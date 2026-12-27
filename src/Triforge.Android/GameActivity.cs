@@ -45,6 +45,7 @@ public sealed class GameActivity : AndroidGameActivity
             TriforgeEngine.Ended = () => RunOnUiThread(Finish);
             _engine = new TriforgeEngine();
             _engine.Content = new EsContent(_engine.Services, _engine.Content.RootDirectory);
+            Presentation.Hd.ShaderFx.Prepared = EsContent.ForPhones;   // (the mods' shaders too)
             var view = (View)_engine.Services.GetService(typeof(View));
             SetContentView(view);
             if (view is SurfaceView shown && view is ISurfaceHolderCallback game)

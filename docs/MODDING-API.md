@@ -247,6 +247,9 @@ is false.
 | `void Progress(string step, int done = 0, int total = 0)` | what the mod is doing, under its name on the loading screen |
 | `string PathOf(string relative)` | path inside the mod folder |
 | `ModImage LoadImage(string relative, int frameW = 0, int frameH = 0)` | PNG cut into frames |
+| `ModShader AddShader(string file, ShaderStep step, ShaderPlace place = Instead)` | a shader in the game's picture, before, after or in place of a step (docs/wiki/Shaders.md; ModApi 14.6) |
+| `ShaderMap AddShaderMap(string file, float scale = 1, bool precise = false)`, `(file, width, height, precise)` | a picture a shader draws first, for the others to read |
+| `ShaderTexture LoadShaderTexture(string relative)` | PNG for the shaders, its channels as they are |
 | `T RegisterSprite<T>(T type)` | registers a `ModSpriteType` |
 | `T RegisterItem<T>(T item)` | registers a `ModItemType` (Link's item menu) |
 | `void AddMenu(string label, Func<ModMenu> build)` / `(label, Func<ModHdScreen>)` / `(label, Func<ModScreen>)` | a line on the mod's page (Options > Mods > the mod) opening a described menu, an HD screen or a retro screen |

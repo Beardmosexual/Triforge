@@ -20,6 +20,7 @@ public sealed class HdLayers
     private readonly HdPrep _prep;
     private Texture2D _noiseTexture;
     private float _flash, _stormFlash;
+    private uint _frame;         // the picture's
     private double _cloudTime;   // the clouds' clock (Presentation.Hd.SkyFx.Wind scales it), one step per game frame
     private float _woods;        // the Lost Woods' trees over the picture: 0 none, 1 under them; half a second between the two, as Link walks in
     private bool _wasOutdoors;
@@ -30,13 +31,18 @@ public sealed class HdLayers
     {
         _gd = gd;
         _prep = new HdPrep(gd, content);
+        Mods = new ModShaders(gd, this);
     }
+
+    /// <summary>The mods' own shaders.</summary>
+    public ModShaders Mods { get; }
 
     /// <summary>While the game loads: what the first picture outdoors needs, made ready.</summary>
     public void Warm()
     {
         _prep.Warm();
         NoiseTexture();
+        Mods.Warm();
     }
 
     public bool WaterOn { get; private set; }
@@ -60,7 +66,8 @@ public sealed class HdLayers
     public bool Incomplete => UnderOn && _underLeft > 0 && !NeedLightMap;
 
     // the light map serves the Lights, Atmosphere and Grade passes, and what is drawn under the HUD
-    private bool NeedLightMap => LightsOn || AtmosphereOn || GradeOn || _underMap;
+    private bool NeedLightMap => LightsOn || AtmosphereOn || GradeOn || _underMap || Mods.NeedLight;
+    private bool NeedWater => WaterOn || Mods.NeedWater;
 
     public bool HasLightMap => _prep.HasLightMap;
     public bool HasWater => _prep.HasWater;
@@ -80,9 +87,10 @@ public sealed class HdLayers
         _underMap = UnderOn && _underLeft > 0;
         if (_underLeft > 0)
             _underLeft--;
+        Mods.Choose(GameHost.PortAdditions && !IsPreview, !WorldMapArt.Drawn && !ZeldaRtl.DungeonMapShown);
         var ppu = ZeldaRtl.Env.ppu;
-        ppu.enhCapture = WaterOn || NeedLightMap;
-        ppu.enhNoMath = LightsOn && HdScene.InDarkRoom() || HdScene.GameRainHidden()
+        ppu.enhCapture = NeedWater || NeedLightMap || Mods.NeedScene;
+        ppu.enhNoMath = (LightsOn || Mods.Takes(FxStep.Lights)) && HdScene.InDarkRoom() || HdScene.GameRainHidden()
             || HdScene.SunHidden();   // (the rain overlay and the woods' sunlit canopy are the color math)
     }
 
@@ -93,10 +101,11 @@ public sealed class HdLayers
         if (ZeldaRtl.Env.ppu.enhCapture)
         {
             var cfg = Config.Instance;
-            HdScene.Update(ZeldaRtl.Env.ppu, snesHeight, (int)frame, pixels, pitch, scale, WaterOn, NeedLightMap,
-                cfg.EnhShadows, cfg.EnhReflections);
+            HdScene.Update(ZeldaRtl.Env.ppu, snesHeight, (int)frame, pixels, pitch, scale, NeedWater, NeedLightMap,
+                cfg.EnhShadows, cfg.EnhReflections || Mods.NeedWater);
         }
         Profiler.End("HD scene (CPU)", pt);
+        _frame = frame;
         if (firstPicture)
         {
             _stormFlash = HdScene.StormLightning(_stormFlash);
@@ -119,8 +128,9 @@ public sealed class HdLayers
         long pt = Profiler.Begin();
         if (ZeldaRtl.Env.ppu.enhCapture)
         {
-            _prep.Run(picture, scale, NeedLightMap, WaterOn);
+            _prep.Run(picture, scale, NeedLightMap, NeedWater, Mods.NeedDepths);
         }
+        Mods.DrawMaps(picture, _frame, picture.Width / scale, picture.Height / scale);
         Profiler.End("HD maps (GPU calls)", pt);
     }
 
@@ -174,7 +184,7 @@ public sealed class HdLayers
     private Texture2D _noHud;
 
     // Weather and sky of the picture, for the cloud shadows and the sky mirrored in the water.
-    private void SetSkyParameters(Effect fx, uint frame)
+    internal void SetSkyParameters(Effect fx, uint frame)
     {
         fx.Parameters["NoiseTexture"]?.SetValue(NoiseTexture());
         fx.Parameters["Time"]?.SetValue((float)(frame / 60.0 % 3600.0));
@@ -185,6 +195,19 @@ public sealed class HdLayers
         fx.Parameters["RainFalls"]?.SetValue(HdScene.Raining && !HdScene.Sheltered ? 1f : 0f);   // none under the bridge
         fx.Parameters["CloudTime"]?.SetValue((float)(_cloudTime % 3600.0));
         fx.Parameters["CloudCover"]?.SetValue(Presentation.Hd.SkyFx.CloudCover is float cc ? Math.Clamp(cc, 0f, 1f) : -1f);
+    }
+
+    /// <summary>The maps a mod's shader reads, by their names in Triforge.fxh; <paramref name="none"/> for one this picture has not.</summary>
+    internal void SetMapParameters(Effect fx, Texture2D none)
+    {
+        fx.Parameters["LightMapTexture"]?.SetValue(HasLightMap ? _prep.LightMap : none);
+        fx.Parameters["LayerTexture"]?.SetValue(HasLightMap ? _prep.Capture : none);
+        fx.Parameters["LayerPlace"]?.SetValue(HasLightMap ? new Vector3(HdPrep.CaptureColumn, _prep.Capture.Width, _prep.Capture.Height) : Vector3.Zero);
+        fx.Parameters["WaterInfoTexture"]?.SetValue(HasWater ? _prep.WaterInfo : none);
+        fx.Parameters["WaterTintTexture"]?.SetValue(HasWater ? _prep.WaterTint : none);
+        fx.Parameters["WaterReflectionTexture"]?.SetValue(HasWater ? _prep.WaterReflection : none);
+        fx.Parameters["WaterDeepTexture"]?.SetValue(HasWater && _prep.HasDepths ? _prep.WaterDeep : none);
+        fx.Parameters["WaterShallowTexture"]?.SetValue(HasWater && _prep.HasDepths ? _prep.WaterShallow : none);
     }
 
     /// <summary>The HD pass's own parameters (nothing for the filters and screen effects).</summary>
@@ -276,7 +299,7 @@ public sealed class HdLayers
     public bool Night => Darkness > 0f;
 
     // the picture's corner in the world
-    private static (int Left, int Top) Corner
+    internal static (int Left, int Top) Corner
     {
         get
         {

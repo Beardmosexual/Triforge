@@ -86,6 +86,8 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [RoomTag](RoomTag) | 64 | A room's tag (its header's two routines, [RoomDefinition.Tag1](RoomDefinition) and [RoomDefinition.Tag2](RoomDefinition)): what opens its shutters, gives its chest, moves its water... NW, NE, SW, SE, W, E, N, S: the room's quarter or half the condition watches. Holes0 to Holes8: a floor switch pressed swaps the room's floor for another of its overlays (holes open or close). |
 | [Season](Season) | 4 | The four seasons, in their order. |
 | [SecretKind](SecretKind) | 5 | What an overworld secret is: one of the specials named here (the game's codes 0x80 on), or an item drop (the game's codes 0x01-0x7F, as `(SecretKind)code`). |
+| [ShaderPlace](ShaderPlace) | 3 | Where a mod's shader goes by its [ShaderStep](ShaderStep). |
+| [ShaderStep](ShaderStep) | 7 | The steps the game's picture goes through on its way to the screen, in their order. A mod's shader goes before one, after one or in its place ([ModContext.AddShader](ModContext)). Those up to [ShaderStep.Hud](ShaderStep) work on the world: they are drawn where Link is, never over the maps, the title screen or the file select. |
 | [SheetKind](SheetKind) | 2 | What a graphics sheet holds. |
 | [ShopWareKind](ShopWareKind) | 10 | A ware of the game's shops (the shopkeeper's subtype, [ShopPlace.Ware](ShopPlace)). |
 | [SideQuests](SideQuests) | 7 | The side quests done in the game file ([GameStory.SideQuests](GameStory)). |

@@ -38,6 +38,7 @@
 - [New enemies and bosses](New-Enemies-and-Bosses)
 - [Texts](Texts)
 - [Graphics](Graphics)
+- [Shaders](Shaders)
 - [Sound](Sound)
 - [The world](The-World)
 - [Items and the game file](Items-and-the-Game-File)

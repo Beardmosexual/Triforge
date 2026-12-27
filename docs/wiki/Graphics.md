@@ -156,5 +156,5 @@ Game.World.Lights.GameFires = true;             // the game's own fires light th
 
 - Colors are RGBA as `0xAABBGGRR`; [Colors](Colors) converts from red, green, blue and from the game's 15-bit
   colors.
-- A mod cannot add its own rendering passes (shaders): it draws pictures and changes colors and light.
+- To work on the finished picture itself, pixel by pixel, a mod adds [shaders](Shaders).
 - Never ship graphics taken out of the game: make them at run time from the game the player has.

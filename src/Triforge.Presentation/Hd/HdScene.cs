@@ -47,6 +47,16 @@ internal static class HdScene
     // (the world map's screen: not the overworld's picture)
     private static bool OnMapScreen => ZeldaRtl.XMapShown || ZeldaRtl.FluteMapShown;
 
+    private static bool IsRoom(int module) => module == 7 || module is 0x06 or 0x11 && player_is_indoors != 0;
+    private static bool IsLand(int module) => OwExtTilemap.IsOverworld(module) && !OnMapScreen;
+
+    /// <summary>The picture to come shows the world, a room or the land, as the game is now (<see cref="Indoors"/>, <see cref="Outdoors"/>).</summary>
+    public static bool InWorld()
+    {
+        int module = ShownModule();
+        return IsRoom(module) || IsLand(module);
+    }
+
     /// <summary>A dark room is being played (the game would draw its lantern cone).</summary>
     public static bool InDarkRoom()
     {
@@ -284,9 +294,9 @@ internal static class HdScene
         int mod = ShownModule();
         // a room shown while it is entered (a hole fallen down: 0x11, a door's fade in: 0x06) is a room already: its
         // water and lights from the first picture, not once Link lands
-        Indoors = mod == 7 || mod is 0x06 or 0x11 && player_is_indoors != 0;
+        Indoors = IsRoom(mod);
         Ambience = !DarkRoom && Indoors && Config.Instance.EnhAmbience && GameHost.PortAdditions;
-        Outdoors = OwExtTilemap.IsOverworld(mod) && !OnMapScreen;
+        Outdoors = IsLand(mod);
         int screen = Overworld.ShownScreen, area = screen & 0xff;
         DarkWorld = Outdoors && (area & 0x40) != 0;
         // under the woods' trees: their overlay (the mist, then the sun through the leaves), the dark world's and a mod's
@@ -794,10 +804,13 @@ internal static class HdScene
     public static readonly List<(float X, float Y, int Born, float Strength)> Ripples = new();
     private static readonly (int X, int Y, int Frame)[] s_rippleLast = new (int, int, int)[1 + ExtSpriteSlots.Most];
 
+    /// <summary>A mod's shader draws them, whatever the player's water is.</summary>
+    public static bool WantsRipples;
+
     private static void FindRipples()
     {
         Ripples.RemoveAll(r => Frame - r.Born is < 0 or >= kRippleFrames);
-        if (Config.Instance.EnhWaterStyle != 1)
+        if (Config.Instance.EnhWaterStyle != 1 && !WantsRipples)
             return;
         if (link_z_coord is 0 or >= 0xff00)
             Ripple(0, link_x_coord + 8, link_y_coord + 20, 1f);
