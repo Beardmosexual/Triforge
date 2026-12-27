@@ -47,6 +47,9 @@ internal static partial class ModHooks
     internal static int PreviousButtons => (int)s_prevButtons;
     internal static void SetFrame(long frame, int previous) => (s_frame, s_prevButtons) = (frame, (Buttons)previous);
 
+    /// <summary>A state was loaded and the mods are not told yet (Game.Events.Game.StateLoaded comes after the next frame).</summary>
+    internal static bool StateLoadedWaits => s_stateLoaded;
+
     /// <summary>What the hooks saw at the end of the last frame (the place, Link's counters...), kept in the states held in memory.</summary>
     internal static (int[] Seen, string World) SaveSeen() =>
         (System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Concat(
