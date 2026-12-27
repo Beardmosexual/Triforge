@@ -13830,6 +13830,52 @@ A ware of the game's shops (the shopkeeper's subtype, [ShopPlace.Ware](#shopplac
 | `WitchGreenPotion` | 15 | The witch's green potion (60 rupees), in the middle. |
 | `WitchBluePotion` | 16 | The witch's blue potion (160 rupees), right of her. |
 
+<a id="showntile"></a>
+## ShownTile
+
+```csharp
+public sealed class ShownTile
+```
+
+An 8 x 8 tile of the scenery as it is on the screen now: where it is, which of the game's graphics it shows, and the color of each of its pixels ([TileRegistry.ShownAt](#tileregistry), [TileRegistry.Recolor](#tileregistry)). Its colors are those before the fades the game plays (a door, a hole), so that what is decided by them holds through a fade.
+
+**Properties**
+
+| | |
+|---|---|
+| `AreaId? Area { get; }` | The area of the game's overworld it is in; null in a room and in a mod's world. |
+| `uint Behind { get; set; }` | The plain ground's color (0xAABBGGRR), seen wherever the tile is transparent: the grass around a tree. 0 where there is none (a room, a layer over the ground, the pyramid with its sky). Setting it changes the picture only inside [TileRegistry.RecolorTiles](#tileregistry); [TileRegistry.Recolor](#tileregistry) gives it its color as any other. |
+| `bool FlipX { get; }` | The game shows its picture turned left to right. |
+| `bool FlipY { get; }` | The game shows its picture upside down. |
+| `int Graphics { get; }` | The number of its picture among the scenery's graphics loaded for its place (0-1023); -1 when it is not the game's ([ShownTile.IsPicture](#showntile), [ShownTile.IsLaid](#showntile)). Places with other graphics loaded show another picture for the same number. |
+| `bool IsDarkWorld { get; }` | It is outdoors in the Dark World. |
+| `bool IsLaid { get; }` | The open world laid it over the game's map (trees where two areas meet): it is in no map of the game. |
+| `bool IsOverlay { get; }` | It is of a picture the game lays over the land or behind it (the woods' fog and canopy, the rain, the clouds): its place is that picture's own, not the land's under it. |
+| `bool IsPicture { get; }` | A mod put this picture there ([TileRegistry.SetPicture](#tileregistry)). |
+| `uint this[int x, int y] { get; set; }` | The color of a pixel (0-7 across, 0-7 down) as RGBA (0xAABBGGRR), 0 where the tile is transparent. Setting it changes the picture only inside [TileRegistry.RecolorTiles](#tileregistry); the nearest color the game can show is taken (5 bits a channel). |
+| `TileLayer Layer { get; }` | The layer it is on, and whether that is over Link. |
+| `OverworldTile? MapTile { get; }` | The 16 x 16 tile of the overworld's map it is a quarter of; null in a room and where the map is not known. |
+| `int Palette { get; }` | Which of the scenery's eight palettes it takes its colors from; -1 when it is not the game's. |
+| `RoomId? Room { get; }` | The room it is in; null outdoors. |
+| `ModWorld World { get; }` | The mod's world it is in; null in the game's own, and in a room. |
+| `int X { get; }` | Its left side, in world pixels (as Game.Link.X). |
+| `int Y { get; }` | Its top, in world pixels. |
+
+**Fields**
+
+| | |
+|---|---|
+| `public const int Size` | A tile's width and height, in pixels. |
+
+**Methods**
+
+| | |
+|---|---|
+| `bool LooksLike(ShownTile other)` | The same picture of the game's in the same palette, flipped or not. |
+| `int NumberAt(int x, int y)` | A pixel's number in its palette (1-15, 0: transparent), as the game's graphics hold it; -1 when the tile is not the game's. |
+| `uint PaletteColor(int number)` | Another color of the palette it is drawn with (1-15), as this place has it now; 0 when the tile is not the game's. |
+| `override string ToString()` | Where it is and what it shows, for logs. |
+
 <a id="sidequests"></a>
 ## SideQuests
 
@@ -15441,6 +15487,29 @@ The game's layer a mod's tile picture goes on (see [TileRegistry.SetPicture](#ti
 | `Upper` | 2 | The foreground (BG1: a room's upper layer, the overworld's overlays), under Link. |
 | `Top` | 3 | The foreground with its high priority: over Link (roofs, tree tops, arches). |
 
+<a id="tilerecolor"></a>
+## TileRecolor
+
+```csharp
+public sealed class TileRecolor
+```
+
+Other colors for tiles of the scenery ([TileRegistry.Recolor](#tileregistry) and the methods beside it): the game's own graphics are drawn, with the colors a mod gives them, any of the 32768 the console knows, whatever their palette has. It lasts until it is off ([TileRecolor.On](#tilerecolor)) or taken away ([TileRecolor.Remove](#tilerecolor)); the game's data never changes.
+
+**Properties**
+
+| | |
+|---|---|
+| `bool On { get; set; }` | Whether it shows (true at first). |
+| `bool Overlays { get; set; }` | It changes the pictures the game lays over the land or behind it too: the woods' fog and canopy, the rain, the clouds ([ShownTile.IsOverlay](#showntile)). False at first. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Refresh()` | Asks for the colors again: a color function is asked once for each color, and its answer kept. To be called when it would answer something else (the season changed, a slider moved). |
+| `void Remove()` | Takes it away: the game's colors are back. |
+
 <a id="tileregistry"></a>
 ## TileRegistry
 
@@ -15457,11 +15526,17 @@ Tiles of the mods: behaviors and pictures, per 8-pixel tile, beyond the game's g
 | `TileBehavior? BehaviorAt(int x, int y)` | What the 8-pixel tile at world pixel (x, y) of the place Link is in does (the game's or a mod's): outdoors anywhere in the area loaded, indoors in the room (either level: water and pits win). Null where nothing is known (outside the area). Read only: e.g. to find ground to spawn on. |
 | `void ClearPicture(ModWorld world, int x, int y, int w, int h, bool darkWorld = false)` | Takes away the pictures' tiles of a w x h pixel rectangle outdoors (both layers): the game's show again. |
 | `void ClearPictureInRoom(RoomId room, int x, int y, int w, int h)` | Takes away the pictures' tiles of a w x h pixel rectangle of a room (both layers). |
+| `bool ReadShown(int x, int y, ShownTile into, TileLayer layer = TileLayer.Ground)` | The same into a tile there is already (from [TileRegistry.ShownAt](#tileregistry)), for a mod that reads hundreds each frame. False where nothing is shown: the tile then holds nothing to go by. |
+| `TileRecolor Recolor(Func<uint, uint> color, Func<ShownTile, bool> where = null)` |  |
+| `TileRecolor RecolorInRoom(RoomId room, int x, int y, int width, int height, Func<uint, uint> color)` | Other colors for a rectangle of a room, in the room's pixels (0-511), on both its layers. |
+| `TileRecolor RecolorOutdoors(ModWorld world, int x, int y, int width, int height, Func<uint, uint> color, bool darkWorld = false)` | Other colors for a rectangle outdoors, in world pixels (as Game.Link.X / Y) of a world (null: the game's overworld; `darkWorld`: its Dark World side). |
+| `TileRecolor RecolorTiles(Action<ShownTile> paint, Func<ShownTile, bool> where = null)` | The same pixel by pixel: `paint` gets each tile shown that `where` takes, in each picture, and sets the pixels it wants others ([ShownTile.Item](#showntile)). |
 | `void SetInRoom(RoomId room, int x, int y, TileBehavior? behavior, bool upper = false)` | In a room: the 8-pixel tile (x, y) (0-63, room tiles like RoomObject) of the lower layer (or the upper one) behaves as `behavior` from the next time Link enters it; null puts the game's back. |
 | `void SetOutdoors(ModWorld world, int x, int y, TileBehavior? behavior)` | Outdoors: the 8-pixel tile at world pixel (x, y) (as Game.Link.X / Y) of a world (null: the game's overworld) behaves as `behavior`; null puts the game's back. |
 | `void SetOutdoors(ModWorld world, int x, int y, int w, int h, TileBehavior? behavior)` | Outdoors: a rectangle of 8-pixel tiles from world pixel (x, y), w x h tiles. |
 | `void SetPicture(ModWorld world, int x, int y, ModImage image, int frame = 0, TileLayer layer = TileLayer.Ground, TileBehavior? behavior = null, bool darkWorld = false)` | Outdoors: a frame of a picture with its top left at world pixel (x, y) (multiples of 8, as Game.Link.X / Y) of a world (null: the game's overworld; `darkWorld`: its Dark World side), on a layer of the game, replacing the game's tiles it covers (its transparent pixels show what is behind that layer). Any size (cut in 8 x 8 tiles). `behavior`: the behavior of the tiles it covers (null: the game's). Placing another picture over it replaces those tiles; [TileRegistry.ClearPicture](#tileregistry) takes them away. |
 | `void SetPictureInRoom(RoomId room, int x, int y, ModImage image, int frame = 0, TileLayer layer = TileLayer.Ground, TileBehavior? behavior = null)` | In a room: a frame of a picture with its top left at room pixel (x, y) (multiples of 8; a room is 512 x 512), as [TileRegistry.SetPicture](#tileregistry). `behavior` goes to the tiles it covers in the layer's behavior table (the lower one for Ground, the upper one for Upper / Top) from the next time Link enters. |
+| `ShownTile ShownAt(int x, int y, TileLayer layer = TileLayer.Ground)` | The tile shown at world pixel (x, y) of the place Link is in, as the game, the open world or a mod's picture has it (what a [TileRecolor](#tilerecolor) makes of it apart): its picture and its colors now. Null where nothing is shown (past the areas that are loaded, no such layer, a map or the title on the screen). Best asked from Game.Events.Frame.Ended. `x`: World pixels, as Game.Link.X. `y`: World pixels, as Game.Link.Y. `layer`: The ground (Ground, GroundHigh: whichever is there) or the layer over it (Upper, Top). |
 
 <a id="timechangedargs"></a>
 ## TimeChangedArgs

@@ -7,17 +7,15 @@
 public static class MapPlaceNames
 ```
 
-The places' names on the world map (Effects: Place names): where each name is (world pixels, the middle of the name), the Light World's then the Dark World's. The game data may have its own (the GD Editor's, from its database: [MapPlaceNames.Own](MapPlaceNames)); else Triforge's.
-
 **Properties**
 
 | Member | What it does |
 |---|---|
-| `static (int, int, string)[][] Now { get; }` | The names shown. |
-| `static (int, int, string)[][] Own { get; set; }` | The game data's own names (null: Triforge's). |
+| `static (int, int, string)[][] Now { get; }` |  |
+| `static (int, int, string)[][] Own { get; set; }` |  |
 
 **Fields**
 
 | Member | What it does |
 |---|---|
-| `public static readonly (int, int, string)[][] Game` | Triforge's own names. |
+| `public static readonly (int, int, string)[][] Game` |  |

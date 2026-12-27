@@ -80,6 +80,60 @@ Game.Events.Frame.Ended.Subscribe(e =>
 `Frame(n).SpriteChars(tile, size, palette)` gives any other square of the graphics the picture was made from: a boss's arm, a flame, to be put
 together by the mod at places of its own.
 
+## The scenery in other colors
+
+A palette's color changes everything that uses it. `Game.World.Tiles` gives other colors to the tiles a mod chooses, and to nothing else:
+the player's own graphics are drawn, animated as they are, in any of the 32768 colors the game can show, whatever is in their palette.
+
+```csharp
+// every bush red, the grass around it as it is
+var bushes = Game.World.Tiles.Recolor(
+    c => Recolor.Green(c) > Recolor.Red(c) && Recolor.Green(c) < 140 ? Recolor.Rgb(Recolor.Green(c) + 60, Recolor.Red(c), 40) : c,   // (the grass is brighter)
+    t => t.MapTile == OverworldTile.Bush);
+
+// an area in autumn; a corner of a room in blue
+Game.World.Tiles.Recolor(c => Recolor.Rgb(Recolor.Green(c), Recolor.Green(c) / 2, 20), t => t.Area == AreaId.LinksHouse);
+Game.World.Tiles.RecolorInRoom(RoomId.EasternPalace1FEntrance, 0, 0, 128, 128, c => Recolor.Rgb(0, 0, Recolor.Red(c)));
+
+bushes.On = false;       // the game's again; Remove() takes it away for good
+```
+
+| Method | What it changes |
+|---|---|
+| `Recolor(color, where)` | Each tile `where` says yes to ([ShownTile](ShownTile): its place, area, room, map tile, graphics, palette). |
+| `RecolorOutdoors(world, x, y, width, height, color)` | A rectangle of a world, to the pixel. |
+| `RecolorInRoom(room, x, y, width, height, color)` | A rectangle of a room, to the pixel. |
+| `RecolorTiles(paint, where)` | Each pixel by itself: `paint` sets those it wants. |
+
+- `color` is asked once for each color and its answer kept. When it would answer something else, call `Refresh()`.
+- `where` is asked for each tile of each picture, about two thousand times: keep it short.
+- The colors a mod sees are those before the game's fades (a door, a hole), and its answers fade as the game's do.
+- Several changes of one tile follow each other, in the order they were made.
+- The fog, the rain and the canopy over the land are left alone unless `Overlays` is set.
+- Through the transparent pixels of a tile outdoors the plain ground is seen (the grass around a tree): `Recolor` changes it as any
+  other color, `RecolorTiles` with `ShownTile.Behind`.
+- The world map keeps the game's colors.
+
+`RecolorTiles` works with the pixels' numbers in their palette too, when the colors do not tell enough:
+
+```csharp
+// where the palette of a tile's picture holds its color 5, its color 6 instead
+Game.World.Tiles.RecolorTiles(t =>
+{
+    for (int y = 0; y < ShownTile.Size; y++)
+        for (int x = 0; x < ShownTile.Size; x++)
+            if (t.NumberAt(x, y) == 5)
+                t[x, y] = t.PaletteColor(6);
+}, t => t.Palette == 2);
+```
+
+To read the scenery without changing it, ask for a tile: its colors now, what it shows, where it comes from.
+
+```csharp
+if (Game.World.Tiles.ShownAt(Game.Link.X + 8, Game.Link.Y + 12) is { } under)
+    context.Log($"Link stands on {under}, its first pixel is {under[0, 0]:x8}");
+```
+
 ## A room as a picture
 
 `Game.Graphics.RoomDrawing` ([RoomDrawing](RoomDrawing)) draws a room with the game's own code, whatever is on the screen: a room of the game,

@@ -298,6 +298,7 @@ internal sealed class ModWorldRules : IWorldRules
     public float DarkRoomLight { get; set; }
     public bool FlashesOff { get; set; }
     public Func<uint, uint> OwnGroundColor;
+    public void TilesDrawing(Triforge.Snes.Ppu ppu) => Triforge.Api.TileRegistry.Instance.BeforeLines(ppu);
     public ushort GroundColor(ushort game) => OwnGroundColor == null ? game : (ushort)Triforge.Api.Colors.ToSnes(OwnGroundColor(Triforge.Api.Colors.FromSnes(game)));
     public bool PowderAnyTime { get; set; }
     public Func<bool, bool> LampCone;
