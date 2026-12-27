@@ -275,14 +275,15 @@ public static partial class Ancilla
             if (Ram.ancilla_type[i] == 0)
                 continue;
             cur_object_index = (byte)i;
-            ExtSpriteSlots.ScratchBegin();
+            ExtSpriteSlots.ExtOamBegin();
             Ancilla_ExecuteOne(Ram.ancilla_type[i], i);
-            ExtSpriteSlots.ScratchEnd();
+            ExtSpriteSlots.ExtOamEnd();
         }
     }
 
     public static void Ancilla_ExecuteOne(byte type, int k)
     {
+        bool part = DungBigRoom.BeginShot(k);   // port: a mod's big room: with the values of the part it is in
         if (k < 6 || k >= ExtAncillaSlots.Ancillae.First)   // port: an extra slot draws like slots 0-5
         {
             ancilla_oam_idx[k] = (byte)Ancilla_AllocateOamFromRegion_A_or_D_or_F(k, ancilla_numspr[k]);
@@ -295,6 +296,7 @@ public static partial class Ancilla
         if (!GameHost.Items.RunsOwnAncilla(k))   // port: a mod's behavior for this ancilla
             kAncilla_Funcs[type - 1](k);
         GameHost.Items.AncillaDrawn(k);
+        if (part) DungBigRoom.EndRun();
     }
 
     /// <summary>The game's own behavior of ancilla k this frame (for a mod's behavior that runs it too).</summary>
@@ -2698,9 +2700,9 @@ public static partial class Ancilla
     {
         Ram.ancilla_type[k] = 0x39;
         ancilla_aux_timer[k] = 7;
-        for (int j = 15; j >= 0; j--)
+        for (int j = ExtSpriteSlots.Last; j >= 0; j--)   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
         {
-            if (sprite_type[j] == 0xed)
+            if (sprite_type[j] == 0xed && !ExtSpriteSlots.IsMods(j))
             {
                 sprite_state[j] = 0;
                 player_on_somaria_platform = 0;

@@ -22,9 +22,15 @@ namespace Triforge.ZeldaGame;
 /// - Which part is current (<see cref="FocusPart"/>): the one Link's center is in, but the part of the object he
 ///   faces when that object is in another part (a chest, pot, block, key door, torch past a seam), so the game's
 ///   code acts on the part the object belongs to; never while a block is moving or a wall is exploding. A torch lit
-///   from afar is done in its own part (<see cref="FocusOnAttr"/>), a block pushed across a seam lands in the part
-///   past it (<see cref="BlockLandsInOtherPart"/>). Every other part's room tags and torch timers run each frame
-///   too (<see cref="RunOtherParts"/>); the lit torches' count (the light of a dark room) is the big room's.
+///   from afar is done in its own part (<see cref="FocusOnAttr"/>), a wall blown up too (<see cref="FocusOnBlasted"/>),
+///   a block pushed across a seam lands in the part past it (<see cref="BlockLandsInOtherPart"/>). Every other part's
+///   room tags and torch timers run each frame too (<see cref="RunOtherParts"/>); the lit torches' count (the light of
+///   a dark room) is the big room's.
+/// - A sprite loaded from a part's list, and what is born from it, runs with its own part's number and flags (a key
+///   taken, a heart piece, a boss beaten: <see cref="BeginSprite"/>); a switch held by a statue or by the block of
+///   Somaria is the switch of the part it is in (<see cref="BeginShot"/>); a floor tile that a sprite takes away or
+///   lays goes into the part it is in (<see cref="PutBlock"/>). A part's overlords run while Link is in it
+///   (<see cref="BeginOverlord"/>), its boss waits until he comes (<see cref="Asleep"/>), as in a room of their own.
 /// - The picture: the PPU takes the tilemap entries of the other parts from their kept state (<see cref="TileAt"/>);
 ///   tile lookups past the current part read their attribute tables (<see cref="TryAttr"/>).
 /// - Exits on the rectangle's outer edges, stairs and warp tiles are the game's: the view first glides inside the
@@ -49,6 +55,12 @@ public static class DungBigRoom
     private static byte[][] s_doorSlots = Array.Empty<byte[]>();   // DoorSlots (a mod's room's door slots 16+)
     // The room (part) each sprite slot loaded from a part's list belongs to (death flags, leaving).
     private static readonly Dictionary<int, int> s_slotRoom = new();
+    // The same for a sprite one of them put in the game (what an enemy drops, a boss's parts): Spawned.
+    private static readonly Dictionary<int, int> s_born = new();
+    // The same for the overlords (a room's spawner, its falling tiles, its moving floor), -1: none.
+    private static readonly int[] s_overlordRoom = { -1, -1, -1, -1, -1, -1, -1, -1 };
+    // The parts Link has been in (by index): the boss of another waits for him (Asleep).
+    private static bool[] s_visited = Array.Empty<bool>();
 
     private const int kPartRamSize = 0x14000;
 
@@ -89,7 +101,16 @@ public static class DungBigRoom
         (0x6A0, 0x60),       // star switches, stairs tables, toggle floor / palace places, dung_chest_locations
         (0x1980, 0x80),      // door_type_and_slot, dung_door_tilemap_address, dung_door_direction, exit doors
         (0xC000, 7),         // dung_hdr_travel_destinations, dung_want_lights_out(_copy)
+        // Since 1.0.6 (state version -4), kNewPartRanges of them:
+        (0x3F4, 1),          // dung_unk6: the places where the block of Somaria becomes a platform
+        (0x44A, 2),          // kind_of_in_room_staircase
+        (0x47C, 2),          // word_7E047C: the water face
+        (0x4BC, 1),          // byte_7E04BC: the star tiles turned over (their picture: UploadTilemaps, TileAt)
+        (0x63E, 3),          // dung_hdr_staircase_plane[1..3]
+        (0xB9B, 1),          // byte_7E0B9B: the room's keys, heart pieces and dash items counted so far
+        (0xFB3, 1),          // sort_sprites_setting
     };
+    private const int kNewPartRanges = 7;
 
     /// <summary>An extra sprite slot for one of the game's sprites (run by the game's code), -1 when none is free.</summary>
     public static Func<int> AllocExtSlot;
@@ -252,6 +273,8 @@ public static class DungBigRoom
                 return;
             Activate(d.head, d.w, d.h);
         }
+        Visit();
+        ReleaseBlockSwitches();
         int room = FocusPart();
         if (room != s_cur)
             Swap(room);
@@ -412,6 +435,9 @@ public static class DungBigRoom
                 continue;
             dungeon_room_index = (ushort)r;
             dung_num_lit_torches = 0;
+            byte_7E04BC = 0;   // (as when the room is entered: ResetStarTileGraphics, Sprite_DisableAll, Dungeon_LoadSprites)
+            byte_7E0B9B = 0;
+            sort_sprites_setting = Assets.GetAssetPtr(Assets.kDungeonSprites_idx)[Assets.GetAssetOffset(Assets.kDungeonSprites_idx) + RoomStore.Sprites(r)];
             Dungeon.Dungeon_LoadRoom();
             lit += dung_num_lit_torches;   // the part's torches lit from the start
             Dungeon.Dungeon_LoadAttributeTable();
@@ -455,13 +481,18 @@ public static class DungBigRoom
 
         // Sprites: the current part's are in the game's slots (loaded by the game); the others' in extra slots.
         s_slotRoom.Clear();
+        s_born.Clear();
         for (int k = 0; k < 16; k++)
             if (sprite_state[k] != 0 && (sprite_N[k] & 0x80) == 0)
                 s_slotRoom[k] = cur;
+        for (int k = 0; k < s_overlordRoom.Length; k++)
+            s_overlordRoom[k] = overlord_type[k] != 0 ? cur : -1;
+        s_visited = new bool[n];
+        Visit();
         if (AllocExtSlot != null)
             foreach (int r in PartsOf(head, w, h))
                 if (r != cur)
-                    Sprite.BigRoom_LoadPartSprites(r, PartX(r), PartY(r), AllocExtSlot, s_slotRoom);
+                    Sprite.BigRoom_LoadPartSprites(r, PartX(r), PartY(r), AllocExtSlot, s_slotRoom, s_overlordRoom);
     }
 
     // room_bounds' b values (the full-size ones) from left / top part to right / bottom part.
@@ -510,6 +541,7 @@ public static class DungBigRoom
     /// </summary>
     private static void Swap(int room, bool upload = true)
     {
+        EndRun();
         int old = s_cur;
         Dungeon.Dung_SaveDataForCurrentRoom();
         Save(old);
@@ -548,6 +580,14 @@ public static class DungBigRoom
                     ppu.vram[adr & 0x7fff] = BitConverter.ToUInt16(g_ram, src + (r * 64 + c) * 2);
                 }
         }
+        // The star tiles' two pictures as this part has them (NMI_UpdateStarTiles), when the parts do not agree.
+        for (int i = 0; i < s_ram.Length; i++)
+            if (IndexRoom(i) != s_cur && s_ram[i][0x4BC] != byte_7E04BC)
+            {
+                for (int n = 0; n < 32; n++)
+                    ppu.vram[0x3ed0 + n] = BitConverter.ToUInt16(g_ram, 0xbdc0 + ((n * 2) ^ (byte_7E04BC != 0 ? 32 : 0)));
+                break;
+            }
     }
 
     /// <summary>
@@ -602,6 +642,7 @@ public static class DungBigRoom
     {
         if (!s_active)
             return;
+        EndRun();
         s_active = false;
         int cur = s_cur;
         if (placeView)
@@ -626,7 +667,16 @@ public static class DungBigRoom
         foreach (var (k, r) in s_slotRoom)
             if (r != cur && sprite_state[k] != 0 && (sprite_N[k] & 0x80) == 0)
                 sprite_state[k] = 0;
+        foreach (var (k, r) in s_born)
+            if (r != cur)
+                sprite_state[k] = 0;
+        for (int k = 0; k < s_overlordRoom.Length; k++)
+            if (s_overlordRoom[k] >= 0 && s_overlordRoom[k] != cur)
+                overlord_type[k] = 0;
         s_slotRoom.Clear();
+        s_born.Clear();
+        Array.Fill(s_overlordRoom, -1);
+        s_visited = Array.Empty<bool>();
         s_ram = Array.Empty<byte[]>();
         s_travelHi = Array.Empty<int[]>();
         s_chests = Array.Empty<List<ushort>>();
@@ -813,7 +863,7 @@ public static class DungBigRoom
     /// <summary>Dungeon_FlipCrystalPegAttribute: the pegs of the other parts flip with the current part's.</summary>
     public static void FlipPegsInOtherParts()
     {
-        if (!s_active)
+        if (!s_active || s_decoding)   // (Activate: each part's own turn when it is decoded)
             return;
         for (int i = 0; i < s_ram.Length; i++)
         {
@@ -832,7 +882,7 @@ public static class DungBigRoom
                  : (x - s_x0) < 4 || (x - s_x0) >= s_w * 0x200 - 0x10;
 
     /// <summary>The room a sprite slot's death flag goes to (its part), else <paramref name="room"/>.</summary>
-    public static int SlotRoom(int k, int room) => s_active && s_slotRoom.TryGetValue(k, out int r) ? r : room;
+    public static int SlotRoom(int k, int room) => s_active && (s_slotRoom.TryGetValue(k, out int r) || s_born.TryGetValue(k, out r)) ? r : room;
 
     /// <summary>Sprite_CheckIfRoomIsClear / ScreenIsClear: the other parts' enemies in the extra slots count too.</summary>
     public static bool ExtSlotsClear(bool onScreen)
@@ -841,10 +891,377 @@ public static class DungBigRoom
         {
             if (k < ExtSpriteSlots.First || sprite_state[k] == 0 || (sprite_flags4[k] & 0x40) != 0)
                 continue;
-            if (!onScreen)
+            if (!onScreen || OnScreen(k))
                 return false;
-            if ((ushort)(Sprite.Sprite_GetX(k) - BG2HOFS_copy2) < 256 && (ushort)(Sprite.Sprite_GetY(k) - BG2VOFS_copy2) < 256)
+        }
+        return true;
+    }
+
+    // ---- What runs for another part ----
+
+    // A sprite's own part: its number, the doors opened and state bits of its flags, its keys' and items' count.
+    private static readonly (int adr, int len)[] kSpriteOwn = { (0x400, 4), (0xB9B, 1) };
+    // The part a thing is in: which layers its tiles collide on, the order its picture is sorted in; for a sprite the
+    // switch or lever it works (a statue, a lever), for the block of Somaria its switch and its platforms' places.
+    private static readonly (int adr, int len)[] kSpritePlace = { (0x46C, 1), (0xFB3, 1), (0x642, 1) };
+    private static readonly (int adr, int len)[] kShotPlace = { (0x46C, 1), (0xFB3, 1) };
+    private static readonly (int adr, int len)[] kBlockPlace = { (0x46C, 1), (0xFB3, 1), (0x646, 1), (0x3F4, 1) };
+    private static (int adr, int len)[] Places(int kind) => kind == 0 ? kSpritePlace : kind == 1 ? kShotPlace : kBlockPlace;
+
+    // The sprite running (-1: none, or none that has a part of its own) and its part (an overlord's too, -1: none); the parts
+    // whose values are in WRAM now in place of the current one's (indexes, -1: none), the current one's being in its own copy
+    // meanwhile.
+    private static int s_running = -1, s_home = -1, s_ownPart = -1, s_placePart = -1, s_placeKind;
+
+    /// <summary>
+    /// Sprite <paramref name="k"/> is about to run: one that a part's list or another such sprite put here runs with the
+    /// values of its own part, and of the part it is in, in WRAM (nothing changes for it in the current part, nor for a
+    /// sprite that a mod put in the room by hand). True: <see cref="EndRun"/> after it.
+    /// </summary>
+    public static bool BeginSprite(int k)
+    {
+        if (!s_active)
+            return false;
+        if (sprite_state[k] == 0)
+        {
+            s_slotRoom.Remove(k);
+            s_born.Remove(k);
+            return false;
+        }
+        int home = HomeOf(k);
+        if (s_ram.Length < 2 || home < 0)
+            return false;
+        EndRun();
+        s_running = k;
+        s_home = home;
+        if (home != s_cur)
+        {
+            Lend(s_ownPart = PartIndex(home), kSpriteOwn);
+            dungeon_room_index = dungeon_room_index2 = (ushort)home;
+        }
+        LendPlace(PartAt(Sprite.Sprite_GetX(k) + 8, Sprite.Sprite_GetY(k) + 8), 0);
+        return true;
+    }
+
+    /// <summary>
+    /// Shot <paramref name="k"/> (an ancilla) is about to run: past a seam, with the values of the part it is in. True:
+    /// <see cref="EndRun"/> after it.
+    /// </summary>
+    public static bool BeginShot(int k)
+    {
+        if (!s_active || s_ram.Length < 2)
+            return false;
+        int at = PartAt(Ancilla.Ancilla_GetX(k), Ancilla.Ancilla_GetY(k));
+        if (at < 0 || IndexRoom(at) == s_cur)
+            return false;
+        bool block = ancilla_type[k] == kSomariaBlock;
+        if (block && !HoldsBlock(PartIndex(s_cur)))
+            dung_flag_somaria_block_switch = 0;   // (pushed out of the current part)
+        EndRun();
+        LendPlace(at, block ? 2 : 1);
+        return true;
+    }
+
+    private static void LendPlace(int part, int kind)
+    {
+        if (part < 0 || IndexRoom(part) == s_cur)
+            return;
+        s_placeKind = kind;
+        Lend(s_placePart = part, Places(kind));
+    }
+
+    // The current part's values into its copy, the other part's into WRAM.
+    private static void Lend(int part, (int adr, int len)[] ranges)
+    {
+        byte[] here = s_ram[PartIndex(s_cur)], there = s_ram[part];
+        foreach (var (adr, len) in ranges)
+        {
+            Buffer.BlockCopy(g_ram, adr, here, adr, len);
+            Buffer.BlockCopy(there, adr, g_ram, adr, len);
+        }
+    }
+
+    // The other way.
+    private static void TakeBack(int part, (int adr, int len)[] ranges)
+    {
+        byte[] here = s_ram[PartIndex(s_cur)], there = s_ram[part];
+        foreach (var (adr, len) in ranges)
+        {
+            Buffer.BlockCopy(g_ram, adr, there, adr, len);
+            Buffer.BlockCopy(here, adr, g_ram, adr, len);
+        }
+    }
+
+    /// <summary>
+    /// After <see cref="BeginSprite"/> or <see cref="BeginShot"/> (and before the current room is saved or changes): the
+    /// current part's values in WRAM again. A flag the sprite set for its part is saved at once: Link may leave before
+    /// that part's next turn (<see cref="RunOtherParts"/>).
+    /// </summary>
+    public static void EndRun()
+    {
+        if (s_placePart >= 0)
+            TakeBack(s_placePart, Places(s_placeKind));
+        if (s_ownPart >= 0)
+        {
+            byte[] own = s_ram[s_ownPart];
+            int before = own[0x402] | own[0x403] << 8;
+            TakeBack(s_ownPart, kSpriteOwn);
+            int bits = own[0x402] | own[0x403] << 8;
+            if (bits != before)
+                Set_save_dung_info(s_home, (ushort)(Get_save_dung_info(s_home) | bits >> 4 & 0xff0));
+            if (dungeon_room_index == s_home) dungeon_room_index = (ushort)s_cur;   // (else changed meanwhile: kept)
+            if (dungeon_room_index2 == s_home) dungeon_room_index2 = (ushort)s_cur;
+        }
+        s_running = s_home = s_ownPart = s_placePart = -1;
+    }
+
+    /// <summary>
+    /// A sprite was just put in slot <paramref name="k"/>: of the part of the sprite or the overlord that is running (what an
+    /// enemy drops, a boss's parts, a spawner's enemies), else of none; what the slot held before is forgotten.
+    /// </summary>
+    public static void Spawned(int k)
+    {
+        if (!s_active)
+            return;
+        s_slotRoom.Remove(k);
+        if (s_home >= 0)
+            s_born[k] = s_home;
+        else
+            s_born.Remove(k);
+    }
+
+    /// <summary>Two slots' sprites exchanged (a boss given the slot its code expects): each keeps its part.</summary>
+    internal static void SlotsSwapped(int a, int b)
+    {
+        if (!s_active)
+            return;
+        foreach (var of in new[] { s_slotRoom, s_born })
+        {
+            bool hadA = of.Remove(a, out int roomA), hadB = of.Remove(b, out int roomB);
+            if (hadA) of[b] = roomA;
+            if (hadB) of[a] = roomB;
+        }
+        s_running = s_running == a ? b : s_running == b ? a : s_running;
+    }
+
+    // The part a sprite belongs to (its room), -1: none, or no big room.
+    private static int HomeOf(int k) => !s_active ? -1 : s_slotRoom.TryGetValue(k, out int r) || s_born.TryGetValue(k, out r) ? r : -1;
+
+    /// <summary>
+    /// Overlord <paramref name="k"/> is about to run: in a big room only while Link is in its part, as in a room of its own
+    /// (a Wallmaster's spawner takes Link wherever he is in the room); what it puts in the game belongs to that part.
+    /// <see cref="EndRun"/> after it.
+    /// </summary>
+    public static bool BeginOverlord(int k)
+    {
+        if (!s_active || s_overlordRoom[k] < 0)
+            return true;
+        if (s_overlordRoom[k] != LinkPart())
+            return false;
+        EndRun();
+        s_home = s_overlordRoom[k];
+        return true;
+    }
+
+    /// <summary>A sprite just put an overlord in the game (Ganon's falling floor): of the same part.</summary>
+    public static void OverlordSpawned(int k)
+    {
+        if (s_active)
+            s_overlordRoom[k] = s_home;
+    }
+
+    // The bosses and what they are made of: Moldorm, the Armos Knights, Lanmolas, Agahnim, Mothula, Arrghus and its puffs, the
+    // Helmasaur King, Kholdstare with its shell and its ice, Vitreous and its eyes, Trinexx's three heads, Blind, Ganon.
+    private static readonly bool[] kBossPart = Table(0x09, 0x53, 0x54, 0x7a, 0x88, 0x8c, 0x8d, 0x92, 0xa2, 0xa3, 0xa4, 0xbd, 0xbe, 0xcb, 0xcc, 0xcd, 0xce, 0xd6, 0xd7);
+
+    private static bool[] Table(params byte[] types)
+    {
+        var t = new bool[256];
+        foreach (byte b in types)
+            t[b] = true;
+        return t;
+    }
+
+    // Link is in this part.
+    private static void Visit()
+    {
+        int i = PartIndex(LinkPart());
+        if (i < s_visited.Length)
+            s_visited[i] = true;
+    }
+
+    /// <summary>
+    /// The boss of a part Link has not been in yet waits, drawn but still, its timers too: its fight (Agahnim's and Ganon's
+    /// words, Blind going to Link's screen) starts as he comes in, as in a room of its own.
+    /// </summary>
+    public static bool Asleep(int k)
+    {
+        if (!s_active || !kBossPart[sprite_type[k]] || ExtSpriteSlots.IsMods(k) || s_visited.Length != s_ram.Length)
+            return false;
+        int home = HomeOf(k);
+        return home >= 0 && !s_visited[PartIndex(home)];
+    }
+
+    /// <summary>What a mod ends does not wait: its end is played at once.</summary>
+    public static void Wake(int k)
+    {
+        if (Asleep(k))
+            s_visited[PartIndex(HomeOf(k))] = true;
+    }
+
+    /// <summary>Two sprites are in the same room of the game: always, but in a big room (their part, else the one they are in).</summary>
+    public static bool SamePart(int a, int b) => !s_active || RoomOf(a) == RoomOf(b);
+
+    /// <summary>
+    /// Sprite <paramref name="k"/> is of the room of boss <paramref name="boss"/>: always, but in a big room (its part; what a mod
+    /// put past the game's slots is of none).
+    /// </summary>
+    public static bool OfBossRoom(int boss, int k) => !s_active || (k < ExtSpriteSlots.First || HomeOf(k) >= 0) && SamePart(boss, k);
+
+    /// <summary>
+    /// Sprite_CheckIfScreenIsClear for boss <paramref name="boss"/> (its second half, its heart container): the enemies and the
+    /// overlords of its own part, not those seen past the seam.
+    /// </summary>
+    public static bool ScreenClearFor(int boss)
+    {
+        for (int k = ExtSpriteSlots.Last; k >= 0; k--)
+            if (sprite_state[k] != 0 && (sprite_flags4[k] & 0x40) == 0 && OfBossRoom(boss, k) && OnScreen(k))
                 return false;
+        int room = RoomOf(boss);
+        for (int o = 0; o < s_overlordRoom.Length; o++)
+            if (overlord_type[o] is 0x14 or 0x18 && (s_overlordRoom[o] < 0 || s_overlordRoom[o] == room))
+                return false;
+        return true;
+    }
+
+    // Sprite_CheckIfScreenIsClear's test
+    private static bool OnScreen(int k) =>
+        (ushort)(Sprite.Sprite_GetX(k) - BG2HOFS_copy2) < 256 && (ushort)(Sprite.Sprite_GetY(k) - BG2VOFS_copy2) < 256;
+
+    private static int RoomOf(int k)
+    {
+        int home = HomeOf(k), at = home >= 0 ? 0 : PartAt(Sprite.Sprite_GetX(k) + 8, Sprite.Sprite_GetY(k) + 8);
+        return home >= 0 ? home : at >= 0 ? IndexRoom(at) : -1;
+    }
+
+    /// <summary>
+    /// The screen (the high byte of x, of y) the game takes from Link's place for a boss (Blind, Ganon's falling floor,
+    /// Trinexx's heart container): Link's, kept inside the boss's part; the boss's own while Link is in another part.
+    /// </summary>
+    public static byte ScreenX(int k) => ScreenOf(k, link_x_coord >> 8, sprite_x_hi[k], true);
+    public static byte ScreenY(int k) => ScreenOf(k, link_y_coord >> 8, sprite_y_hi[k], false);
+
+    private static byte ScreenOf(int k, int links, int own, bool across)
+    {
+        int home = HomeOf(k);
+        if (home < 0)
+            return (byte)links;
+        if (home != LinkPart())
+            return (byte)own;
+        int first = (across ? PartX(home) : PartY(home)) >> 8;
+        return (byte)Math.Clamp(links, first, first + 1);
+    }
+
+    private const int kSomariaBlock = 0x2c;
+
+    // The block of Somaria is in this part (its center).
+    private static bool HoldsBlock(int part)
+    {
+        for (int k = 0; k < ExtAncillaSlots.MaxAncillae; k++)
+            if (ancilla_type[k] == kSomariaBlock && PartAt(Ancilla.Ancilla_GetX(k), Ancilla.Ancilla_GetY(k)) == part)
+                return true;
+        return false;
+    }
+
+    // The switch of a part Link is not in stays down while the block of Somaria is in that part only: the game clears the
+    // current room's when the block goes (broken, made anew, an item received).
+    private static void ReleaseBlockSwitches()
+    {
+        for (int i = 0; i < s_ram.Length; i++)
+            if (s_ram[i][0x646] != 0 && IndexRoom(i) != s_cur && !HoldsBlock(i))
+                s_ram[i][0x646] = 0;
+    }
+
+    /// <summary>
+    /// Dungeon_PrepSpriteInducedDma at a world place (a floor tile that a sprite takes off, lays or freezes, a falling
+    /// floor): its 2 x 2 tiles go into the part each is in. False: all in the current part (or no big room), the game's
+    /// own way.
+    /// </summary>
+    public static bool PutBlock(int wx, int wy, ushort t00, ushort t01, ushort t10, ushort t11, byte attr)
+    {
+        if (!s_active)
+            return false;
+        int cur = PartIndex(s_cur);
+        if (PartAt(wx, wy) == cur && PartAt(wx + 8, wy) == cur && PartAt(wx, wy + 8) == cur)
+            return false;
+        PutTile(wx, wy, t00, attr);
+        PutTile(wx, wy + 8, t01, attr);
+        PutTile(wx + 8, wy, t10, attr);
+        PutTile(wx + 8, wy + 8, t11, attr);
+        return true;
+    }
+
+    /// <summary>
+    /// Dungeon_DeleteRupeeTile at a world place in another part: its floor there, its flag in that part (the floor's rupees
+    /// taken). False: the game's own way.
+    /// </summary>
+    public static bool TakeRupees(int wx, int wy, ushort tile, byte attr)
+    {
+        if (!s_active)
+            return false;
+        int i = PartAt(wx, wy);
+        if (i < 0 || IndexRoom(i) == s_cur)
+            return false;
+        for (int n = 0; n < 4; n++)
+        {
+            int x = wx + (n & 1) * 8, y = wy + (n >> 1) * 8, at = PartAt(x, y);
+            if (at >= 0)
+                PutTile(x, y, (n & 1) == 0 ? tile : TileOf(at, x, y), attr);
+        }
+        s_ram[i][0x403] |= 0x10;   // dung_savegame_state_bits |= 0x1000
+        return true;
+    }
+
+    // The lower tilemap (dung_bg2) and its attributes, of a part.
+    private static ushort TileOf(int i, int wx, int wy)
+    {
+        int p = 0x2000 + (((wy & 0x1f8) << 3) + ((wx & 0x1f8) >> 3)) * 2;
+        return BitConverter.ToUInt16(IndexRoom(i) == s_cur ? g_ram : s_ram[i], p);
+    }
+
+    private static void PutTile(int wx, int wy, ushort tile, byte attr)
+    {
+        int i = PartAt(wx, wy);
+        if (i < 0)
+            return;
+        bool here = IndexRoom(i) == s_cur;
+        byte[] a = here ? g_ram : s_ram[i];
+        int p = ((wy & 0x1f8) << 3) + ((wx & 0x1f8) >> 3);
+        a[0x2000 + p * 2] = (byte)tile;
+        a[0x2000 + p * 2 + 1] = (byte)(tile >> 8);
+        a[0x12000 + p] = attr;
+        if (here)
+            s_uploadPending = true;
+    }
+
+    /// <summary>
+    /// Bomb_CheckForDestructibles: the tile at world pixel (wx, wy) is one that a blast opens (a floor that gives way, a
+    /// wall or a door): its part becomes the current room, whose tables say the rest; <paramref name="pos"/>: its place there.
+    /// </summary>
+    public static bool FocusOnBlasted(int wx, int wy, out int pos)
+    {
+        pos = ((wy & 0x1f8) << 3) + ((wx & 0x1f8) >> 3);
+        int i = PartAt(wx, wy);
+        if (i < 0)
+            return false;
+        byte a = AttrOf(i, wx, wy, 0);
+        if (a != 0x62 && (a & 0xf0) != 0xf0)
+            return false;
+        if (IndexRoom(i) != s_cur)
+        {
+            if (Locked())
+                return false;
+            Swap(IndexRoom(i));
         }
         return true;
     }
@@ -881,7 +1298,10 @@ public static class DungBigRoom
             return -1;
         int a = (layer == 0 ? 0x4000 : 0x2000) + (((wy & 0x1ff) >> 3) * 64 + ((wx & 0x1ff) >> 3)) * 2;
         var r = s_ram[i];
-        return r[a] | r[a + 1] << 8;
+        int w = r[a] | r[a + 1] << 8;
+        if (r[0x4BC] != g_ram[0x4BC] && (w & 0x3ff) is 0x1ED or 0x1EE)   // a star tile, turned over in one part and not in the other
+            w ^= 3;
+        return w;
     }
 
     /// <summary>The parts of the big room Link is in (none when he is not in one).</summary>
@@ -895,17 +1315,32 @@ public static class DungBigRoom
     {
         if (!s_active || !s_defs.TryGetValue(room, out var d) || d.head != s_head)
             return -1;
-        return room == s_cur ? g_ram[adr] : s_ram[PartIndex(room)][adr];
+        // (while something runs with another part's values: BeginSprite, BeginShot)
+        int i = PartIndex(room);
+        bool lent = s_ownPart >= 0 && In(kSpriteOwn, adr) || s_placePart >= 0 && In(Places(s_placeKind), adr);
+        if (lent && (In(kSpriteOwn, adr) ? s_ownPart : s_placePart) == i)
+            return g_ram[adr];
+        return room == s_cur && !lent ? g_ram[adr] : s_ram[i][adr];
+    }
+
+    private static bool In((int adr, int len)[] ranges, int adr)
+    {
+        foreach (var (a, len) in ranges)
+            if (adr >= a && adr < a + len)
+                return true;
+        return false;
     }
 
     // ---- Save states (Modding/ModStates.cs) ----
 
-    private const int kStateVersion = -3;   // -3: the parts' DoorSlots; -2 before
+    // -4: kPartRam's last ranges, the sprites born from a part's, the overlords' parts and the parts visited; -3: the parts' DoorSlots; -2 before
+    private const int kStateVersion = -4;
 
     public static byte[] SaveState()
     {
         if (!s_active)
             return null;
+        EndRun();
         Save(s_cur);   // the current part's state is in the WRAM saved with the state too
         var o = new System.IO.MemoryStream();
         var wr = new System.IO.BinaryWriter(o);
@@ -923,23 +1358,32 @@ public static class DungBigRoom
         }
         wr.Write(s_slotRoom.Count);
         foreach (var (k, r) in s_slotRoom) { wr.Write(k); wr.Write(r); }
+        wr.Write(s_born.Count);
+        foreach (var (k, r) in s_born) { wr.Write(k); wr.Write(r); }
+        foreach (int r in s_overlordRoom) wr.Write(r);
+        for (int i = 0; i < s_w * s_h; i++) wr.Write(i >= s_visited.Length || s_visited[i]);
         return o.ToArray();
     }
 
     public static void LoadState(byte[] a)
     {
         s_active = false;
+        s_running = s_home = s_ownPart = s_placePart = -1;
         s_slotRoom.Clear();
+        s_born.Clear();
         s_ram = Array.Empty<byte[]>();
         s_travelHi = Array.Empty<int[]>();
         s_chests = Array.Empty<List<ushort>>();
         s_doorSlots = Array.Empty<byte[]>();
+        Array.Fill(s_overlordRoom, -1);
+        s_visited = Array.Empty<bool>();
         if (a == null || a.Length < 12)
             return;
         var rd = new System.IO.BinaryReader(new System.IO.MemoryStream(a));
         int first = rd.ReadInt32();
-        bool old = first != kStateVersion && first != -2;   // the first layout: the parts' tilemaps and attribute tables only
-        bool slots = first == kStateVersion;
+        bool old = first >= 0;   // the first layout: the parts' tilemaps and attribute tables only
+        bool slots = first <= -3;
+        int ranges = first <= -4 ? kPartRam.Length : kPartRam.Length - kNewPartRanges;
         s_head = old ? first : rd.ReadInt32();
         s_w = rd.ReadInt32(); s_h = rd.ReadInt32();
         s_cur = old ? dungeon_room_index : rd.ReadInt32();
@@ -967,8 +1411,11 @@ public static class DungBigRoom
                 s_doorSlots[i] = DoorSlots.Snapshot();
                 continue;
             }
-            foreach (var (adr, len) in kPartRam)
-                rd.Read(r, adr, len);
+            for (int j = 0; j < kPartRam.Length; j++)
+                if (j < ranges)
+                    rd.Read(r, kPartRam[j].adr, kPartRam[j].len);
+                else   // (one value for the whole big room before)
+                    Buffer.BlockCopy(g_ram, kPartRam[j].adr, r, kPartRam[j].adr, kPartRam[j].len);
             s_travelHi[i] = new int[RoomStore.CurTravelHi.Length];
             for (int j = 0; j < s_travelHi[i].Length; j++) s_travelHi[i][j] = rd.ReadInt32();
             s_chests[i] = new List<ushort>();
@@ -977,6 +1424,15 @@ public static class DungBigRoom
         }
         for (int c = rd.ReadInt32(); c > 0; c--)
             s_slotRoom[rd.ReadInt32()] = rd.ReadInt32();
+        if (first <= -4)
+            for (int c = rd.ReadInt32(); c > 0; c--)
+                s_born[rd.ReadInt32()] = rd.ReadInt32();
+        if (rd.BaseStream.Position < rd.BaseStream.Length)   // (before: every overlord runs, no boss waits)
+        {
+            for (int i = 0; i < s_overlordRoom.Length; i++) s_overlordRoom[i] = rd.ReadInt32();
+            s_visited = new bool[n];
+            for (int i = 0; i < n; i++) s_visited[i] = rd.ReadBoolean();
+        }
         s_active = true;
         // The current part's state is WRAM's (loaded with the state); its lists the kept ones.
         Restore(s_cur);

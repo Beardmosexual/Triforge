@@ -117,7 +117,7 @@ public static partial class SpriteMain
                 }
             }
             sprite_state[k] = 0;
-            if (Sprite_CheckIfScreenIsClear())
+            if (Sprite_CheckIfBossScreenIsClear(k))
             {
                 SpriteSpawnInfo info;
                 int j = Sprite_SpawnDynamically(k, 0xea, out info);
@@ -339,7 +339,7 @@ public static partial class SpriteMain
         case 5:
             if (sprite_delay_main[k] == 0) {
                 sprite_state[k] = 0;
-                if (Sprite_CheckIfScreenIsClear()) {
+                if (Sprite_CheckIfBossScreenIsClear(k)) {
                     int j = Sprite_SpawnDynamically(k, 0xEA, out SpriteSpawnInfo sinfo);
                     Sprite_SetSpawnedCoordinates(j, ref sinfo);
                     sprite_z_vel[j] = 32;
@@ -1205,9 +1205,10 @@ public static partial class SpriteMain
 
         overlord_type[j] = kGanon_Ov_Type[t];
         overlord_x_lo[j] = kGanon_Ov_X[t];
-        overlord_x_hi[j] = (byte)(link_x_coord >> 8);
+        overlord_x_hi[j] = DungBigRoom.ScreenX(k);   // (Link's screen; port: a mod's big room: in the boss's part)
         overlord_y_lo[j] = kGanon_Ov_Y[t];
-        overlord_y_hi[j] = (byte)(link_y_coord >> 8);
+        overlord_y_hi[j] = DungBigRoom.ScreenY(k);
+        DungBigRoom.OverlordSpawned(j);
         overlord_gen1[j] = 0;
         overlord_gen2[j] = 0;
     }
@@ -1650,8 +1651,8 @@ public static partial class SpriteMain
             sprite_stunned[k]--;
             sprite_ai_state[k] = 0;
         }
-        sprite_x_hi[k] = (byte)(link_x_coord >> 8);
-        sprite_y_hi[k] = (byte)(link_y_coord >> 8);
+        sprite_x_hi[k] = DungBigRoom.ScreenX(k);   // (Link's screen; port: a mod's big room: in the boss's part)
+        sprite_y_hi[k] = DungBigRoom.ScreenY(k);
         switch (sprite_C[k])
         {
             case 0: // blinded
@@ -3726,7 +3727,7 @@ public static partial class SpriteMain
                 if (sprite_delay_main[k] == 0)
                 {
                     sprite_ai_state[k] = 0;
-                    if (!Sprite.Sprite_CheckIfScreenIsClear())
+                    if (!Sprite.Sprite_CheckIfBossScreenIsClear(k))
                     {
                         if (++overlord_x_lo[3] == 4)
                         {

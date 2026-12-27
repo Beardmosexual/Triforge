@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Triforge.Presentation;
 using Triforge.ZeldaGame;
 
 namespace Triforge.Host.DevTools;
@@ -294,12 +295,12 @@ public sealed class TestRun
         return _shotFrames.Count == 0;
     }
 
-    /// <summary>The picture drawn (the back buffer) as a PNG.</summary>
+    /// <summary>The picture drawn on the window, as a PNG.</summary>
     public static void SavePicture(GraphicsDevice gd, string path)
     {
         int vw = gd.PresentationParameters.BackBufferWidth, vh = gd.PresentationParameters.BackBufferHeight;
         var data = new Color[vw * vh];
-        gd.GetBackBufferData(data);
+        WindowPicture.Read(gd, data);
         Directory.CreateDirectory(Path.GetDirectoryName(path));
         using var tex = new Texture2D(gd, vw, vh);
         using var fs = File.Create(path);

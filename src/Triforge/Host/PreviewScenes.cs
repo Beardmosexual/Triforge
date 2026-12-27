@@ -79,6 +79,9 @@ internal sealed class PreviewScenes
     {
         if (_loaded.TryGetValue(k, out var s))
             return s;
+        lock (_making)
+            if (_making.Contains(k))
+                return null;   // (its file is being written: one of another version of the game, open here, could not be replaced)
         string file = EffectPreviews.SceneFile(k);
         if (!File.Exists(file))
             return null;
@@ -143,7 +146,7 @@ internal sealed class PreviewScenes
         catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException) { json = new JsonObject(); }
         JsonObject Part(string name) => json[name] as JsonObject ?? (JsonObject)(json[name] = new JsonObject());
         var d = Part("display");
-        d["resolution"] = "auto"; d["windowScale"] = 1; d["fullscreen"] = false; d["aspectRatio"] = "16x9"; d["tallerScreen"] = false;
+        d["resolution"] = "960x540"; d.Remove("windowScale"); d["renderLines"] = 0; d["fullscreen"] = false; d["aspectRatio"] = "16:9"; d["tallerScreen"] = false;
         d["fpsLimit"] = 60; d["vSync"] = false; d["motionSmoothing"] = false;
         Part("audio")["enabled"] = false;
         var sy = Part("system");
@@ -200,7 +203,7 @@ internal sealed class PreviewScenes
         }
         if (_hd == null)
         {
-            _hd = new HdLayers(gd, content);
+            _hd = new HdLayers(gd, content) { IsPreview = true };
             _renderer = new FrameRenderer(gd, _hd);
             _renderer.Create(scene.Width, scene.Height, renderFlags);
             _shaders = new ShaderPipeline(gd, content, sb, _hd);
@@ -219,7 +222,7 @@ internal sealed class PreviewScenes
                 _renderer.Invalidate();
                 _renderer.Render(scene.Width, scene.Height, WorldMapArt.RenderFlags(flags), frame, 1);
                 _shaders.Output = _target;
-                _shaders.Draw(_renderer.Picture, new Rectangle(0, 0, w, h), frame, scene.Width, scene.Height);
+                _shaders.Draw(_renderer.Picture, new Rectangle(0, 0, w, h), frame, scene.Width, scene.Height, _renderer.Hud);
             });
             _drawn = kind;
             if (ZeldaRtl.StateHash() != before)   // (never: the game's memory is put back whole)

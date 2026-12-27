@@ -72,10 +72,7 @@ public sealed partial class ActorQuery
     {
         if (type < 0 || type > 0xf2)
             throw new ArgumentOutOfRangeException(nameof(type));
-        // (a Swamola keeps its 32 segments in the game's tables of six: only slots 0-5 have room - the game's own
-        // Swamolas are loaded there; past them its code reads beyond its tables)
-        int k = type == 0xCF ? G.Sprite_SpawnDynamicallyEx(0, (byte)type, out _, 5) : G.Sprite_SpawnDynamically(0, (byte)type, out _);
-        if (k < 0 && type == 0xCF) return -1;
+        int k = G.Sprite_SpawnDynamically(0, (byte)type, out _);
         if (k < 0)
         {
             k = ModSpriteRunner.Instance.SpawnGame(type, x, y);

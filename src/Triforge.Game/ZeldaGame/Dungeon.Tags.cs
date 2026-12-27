@@ -1261,38 +1261,50 @@ public static partial class Dungeon
             Overworld.Overworld_BombTiles32x32(x, y);
             return;
         }
+        if (DungBigRoom.Active)   // port: a mod's big room: the same nine places, in whichever part each is
+        {
+            for (int n = 0; n < 9; n++)
+                if (DungBigRoom.FocusOnBlasted(x + (n % 3 - 1) * 16, y + (n / 3 - 1) * 16, out int at) && Bomb_OpensTile(at, r14))
+                    return;
+            return;
+        }
         int k = ((y & 0x1f8) << 3 | (x & 0x1f8) >> 3) - 0x82;
         for (int i = 2; i >= 0; i--)
         {
             // Check 3 tiles per row: k, k+2, k+4
             for (int t = 0; t < 3; t++)
-            {
-                int pos = k + t * 2;
-                byte a = Get_dung_bg2_attr_table(pos);
-                if (a == 0x62)
-                {
-                    if (dungeon_room_index == 0x65) dung_savegame_state_bits |= 0x1000;
-                    var pt = new Point16U();
-                    ThievesAttic_DrawLightenedHole(0, 0, ref pt);
-                    sound_effect_2 = 0x1b;
+                if (Bomb_OpensTile(k + t * 2, r14))
                     return;
-                }
-                if ((a & 0xf0) == 0xf0)
-                {
-                    int j = DoorSlotAt(pos, a);
-                    a = (byte)(Get_door_type_and_slot(j) & 0xfe);
-                    if (a != kDoorType_BreakableWall && a != 0x2A && a != 0x2E) return;
-                    dung_cur_door_pos = (ushort)pos;
-                    Set_door_debris_x(r14, (ushort)(((Get_dung_door_tilemap_address(j) & 0x7e) << 2) + dung_loade_bgoffs_h_copy));
-                    Set_door_debris_y(r14, (ushort)(((Get_dung_door_tilemap_address(j) & 0x1f80) >> 4) + dung_loade_bgoffs_v_copy));
-                    Set_door_debris_direction(r14, (byte)(Get_dung_door_direction(j) & 3));
-                    sound_effect_2 = 0x1b;
-                    submodule_index = 9;
-                    return;
-                }
-            }
             k += 0x80; // advance to next row (0x7c + the 4 we already advanced = 0x80)
         }
+    }
+
+    // One place of Bomb_CheckForDestructibles: true when the search ends there.
+    private static bool Bomb_OpensTile(int pos, byte r14)
+    {
+        byte a = Get_dung_bg2_attr_table(pos);
+        if (a == 0x62)
+        {
+            if (dungeon_room_index == 0x65) dung_savegame_state_bits |= 0x1000;
+            var pt = new Point16U();
+            ThievesAttic_DrawLightenedHole(0, 0, ref pt);
+            sound_effect_2 = 0x1b;
+            return true;
+        }
+        if ((a & 0xf0) == 0xf0)
+        {
+            int j = DoorSlotAt(pos, a);
+            a = (byte)(Get_door_type_and_slot(j) & 0xfe);
+            if (a != kDoorType_BreakableWall && a != 0x2A && a != 0x2E) return true;
+            dung_cur_door_pos = (ushort)pos;
+            Set_door_debris_x(r14, (ushort)(((Get_dung_door_tilemap_address(j) & 0x7e) << 2) + dung_loade_bgoffs_h_copy));
+            Set_door_debris_y(r14, (ushort)(((Get_dung_door_tilemap_address(j) & 0x1f80) >> 4) + dung_loade_bgoffs_v_copy));
+            Set_door_debris_direction(r14, (byte)(Get_dung_door_direction(j) & 3));
+            sound_effect_2 = 0x1b;
+            submodule_index = 9;
+            return true;
+        }
+        return false;
     }
     public static void PushPressurePlate(byte attr)
     {
@@ -1306,7 +1318,7 @@ public static partial class Dungeon
         ushort attrVal = (ushort)(Get_dung_bg2_attr_table(word_7E04B6) | (Get_dung_bg2_attr_table(word_7E04B6 + 1) << 8));
         if ((attrVal & 0xfe00) != 0x2400)
             word_7E04B6++;
-        Dungeon_UpdateTileMapWithCommonTile((word_7E04B6 & 0x3f) << 3, (word_7E04B6 >> 3) & 0x1f8, 0x10);
+        Dungeon_UpdateTileMapWithCommonTile((word_7E04B6 & 0x3f) << 3, (word_7E04B6 >> 3) & 0x1f8, 0x10, inRoom: true);
     }
     public static void Dung_TagRoutine_0x22_0x3B(int k, byte j)
     {

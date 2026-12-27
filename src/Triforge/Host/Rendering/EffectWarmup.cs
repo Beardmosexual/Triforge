@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Triforge.Presentation;
 
 namespace Triforge.Host.Rendering;
 
@@ -34,6 +35,6 @@ internal static class EffectWarmup
                 gd.DrawUserPrimitives(PrimitiveType.TriangleList, quad, 0, 1);
             }
         }
-        gd.SetRenderTarget(null);
+        WindowPicture.Set(gd);
     }
 }

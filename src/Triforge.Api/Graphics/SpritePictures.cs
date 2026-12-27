@@ -658,6 +658,17 @@ public sealed class SpriteFrame
     /// <summary>Its height in pixels.</summary>
     public int Height => Image.Height;
 
+    /// <summary>
+    /// A square of the sprites' graphics the picture was made from: a boss's other parts, put together by the mod at places of its own.
+    /// </summary>
+    /// <param name="ch">Its first 8 x 8 char, 0-511, as <see cref="GraphicsRegistry.SpriteChars"/>'s and <see cref="GamePiece.Tile"/>.</param>
+    /// <param name="size">8 or 16 pixels.</param>
+    /// <param name="palette">Its colors: one of the eight sprite palettes, 0-7.</param>
+    /// <param name="flipX">Turned left to right.</param>
+    public ModImage SpriteChars(int ch, int size, int palette, bool flipX = false) =>
+        SpriteVram == null || Colours.Length < 128 ? new ModImage(size, size, new uint[size * size])
+            : GraphicsRegistry.SpriteChars(SpriteVram, ((ch & 0x100) << 4) - 0x400, Colours, 0, ch, size, palette & 7, flipX);   // (from the word 0x4400 on)
+
     /// <summary>Draws it this frame where the game would draw the sprite at world (<paramref name="x"/>, <paramref name="y"/>),
     /// <paramref name="z"/> pixels above the ground, mirrored with <paramref name="flipX"/> (see <see cref="GraphicsRegistry.DrawWorld"/>).</summary>
     public void Draw(int x, int y, int z = 0, bool flipX = false, int priority = 2) =>

@@ -18,7 +18,7 @@ public sealed class MyModMod : Mod
 
     public override void Load(ModContext context)
     {
-        // Data/*.json: content with no code, read again while the game runs when a file changes (example.json).
+        // Data/*.json: content with no code, read again while the game runs when a file changes (to try: example.json.off, once named example.json).
         // In the game, Ctrl+I opens the inspector (the debug mode is on when Play started it).
         Game.Events.World.RoomEntered.Subscribe(e => Log($"Link is in {e.Room.Name}"));
         Game.Events.World.AreaEntered.Subscribe(e => Log($"Link is in {e.Area.Name}"));

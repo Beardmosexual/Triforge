@@ -644,6 +644,7 @@ public static partial class LoadGfx
 
     public static void PaletteFilter_InitializeWhiteFilter()
     {
+        PaletteFade.KeepWanted();   // port: what the colors the game does not hold go to white from
         for (int i = 0; i < 256; i++) aux_palette_buffer[i] = 0x7fff;
         main_palette_buffer[32] = main_palette_buffer[0];
         palette_filter_countdown = 0;
@@ -1109,6 +1110,28 @@ public static partial class LoadGfx
         incremental_counter_for_vram = 0;
     }
 
+    /// <summary>
+    /// port: before <see cref="LoadTransAuxGFX"/> for the picture of an area Link is not in: the background's tiles its
+    /// theme leaves (a 0) are its world's own, as when that world is loaded (InitializeTilesets), not those in memory -
+    /// while the mirror takes Link away, they are still the other world's, or a dungeon's.
+    /// </summary>
+    public static void LoadMainAuxGFX()
+    {
+        for (int i = 0; i < 4; i++)
+            if (kAuxTilesets[aux_tile_theme_index, i] == 0)
+                Decomp_bg(g_ram, 0x6000 + i * 0x600, kMainTilesets[main_tile_theme_index, 3 + i]);
+    }
+
+    /// <summary>port: the sheets a sprite set leaves as they are in video memory (a 0): bit n, the nth of its four.</summary>
+    public static byte SpriteSheetsLeft(int set)
+    {
+        int left = 0;
+        for (int i = 0; i < 4; i++)
+            if (kSpriteTilesets[set, i] == 0)
+                left |= 1 << i;
+        return (byte)left;
+    }
+
     public static void WriteTo4BPPBuffer_at_7F4000(byte a)
     {
         int srcOfs = 0x14000 + kDecodeAnimatedSpriteTile_Tab[a];
@@ -1253,7 +1276,10 @@ public static partial class LoadGfx
         DecompAndUpload2bpp(0x7800, 0x67);
     }
 
-    public static void TransferFontToVRAM()
+    /// <summary>TransferFontToVRAM: the text's letters into the text layer's tiles. The French, German and Canadian ROMs
+    /// upload twice as many (00:E512, 0x1000 words: kFont_SecondHalf, the credits' Y, Z and signs) except in the
+    /// file select, whose own upload is the USA's (00:E4C9): <paramref name="secondHalf"/> false.</summary>
+    public static void TransferFontToVRAM(bool secondHalf = true)
     {
         if (Messaging.JapaneseText.On) { Messaging.JapaneseText.TransferFontToVRAM(); return; }   // Japan 1.0: from its sheet (00:E596)
         // C: memcpy(&g_zenv.vram[0x7000], FindIndexInMemblk(kDialogueFont(0), 0).ptr, 0x800 * sizeof(uint16));
@@ -1264,6 +1290,8 @@ public static partial class LoadGfx
         {
             Env.vram[0x7000 + i] = WORD(fontBlk.ptr, fontBlk.offset + i * 2);
         }
+        if (secondHalf)
+            VersionTables.Words("kFont_SecondHalf", Array.Empty<ushort>()).CopyTo(Env.vram, 0x7800);
     }
 
     public static void DecompressAnimatedDungeonTiles(byte a)

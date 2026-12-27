@@ -47,7 +47,7 @@ internal sealed class DatabaseLook : ILook
     public void Draw(Actor actor, int priority)
     {
         string anim = _data.Otherwise;
-        if (actor is Sprite s && s.Slot >= 0 && s.Slot < 16)
+        if (actor is Sprite { ModType: null } s)
         {
             string key = $"{Game.Memory.sprite_graphics[s.Slot]}:{Game.Memory.sprite_D[s.Slot]}";
             if (_data.Shows.TryGetValue(key, out var shown)) anim = shown;

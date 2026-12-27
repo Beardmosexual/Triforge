@@ -319,6 +319,9 @@ public static class OwBigArea
         return true;
     }
 
+    /// <summary>Between a <see cref="FarBegin"/> and its <see cref="FarEnd"/>.</summary>
+    public static bool FarOpen => s_farWin >= 0;
+
     /// <summary>End of a <see cref="FarBegin"/>: the tiles changed go to the whole grid (or to the window, with their VRAM update, for those inside it).</summary>
     public static void FarEnd()
     {

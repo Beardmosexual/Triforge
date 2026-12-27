@@ -25,12 +25,11 @@ public static class ConfigTranslation
         var l = new List<(string, string, string)>
         {
             ("Graphics", "WindowSize", string.IsNullOrEmpty(d.Resolution) ? "Auto" : d.Resolution),
-            ("Graphics", "WindowScale", I(d.WindowScale)),
             ("Graphics", "Fullscreen", B(d.Fullscreen)),
             ("Graphics", "FillScreen", B(d.FillScreen)),
             ("Graphics", "VSync", B(d.VSync)),
             ("Graphics", "FpsLimit", I(d.FpsLimit)),
-            ("Graphics", "NewRenderer", B(d.FastRenderer)),
+            ("Graphics", "NewRenderer", "1"),   // (the other one draws the same picture, slower)
             ("Graphics", "Filter", d.Filter ?? ""),
             ("Graphics", "ScreenEffect", d.ScreenEffect ?? ""),
             ("Graphics", "MotionSmoothing", B(d.MotionSmoothing)),
@@ -105,6 +104,7 @@ public static class ConfigTranslation
         ("Features", "MirrorToDarkworld", B(o.MirrorToDarkWorld)),
         ("Features", "CollectItemsWithSword", B(o.SwordCollectsItems)),
         ("Features", "BreakPotsWithSword", B(o.SwordBreaksPots)),
+        ("Features", "BreakPotsWithFirstSword", B(o.FirstSwordBreaksPots)),
         ("Features", "DisableLowHealthBeep", B(o.NoLowHealthBeep)),
         ("Features", "ShowMaxItemsInYellow", B(o.MaxInYellow)),
         ("Features", "MoreActiveBombs", B(o.MoreBombs)),

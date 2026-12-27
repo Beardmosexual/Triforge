@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Triforge.ZeldaGame;
 using static Triforge.ZeldaGame.Ram;
 
@@ -81,6 +82,33 @@ public sealed class ModDungeon
             foreach (var (r, f) in _rooms)
                 if (!Visited.ContainsKey(r))
                     yield return (r, f);
+    }
+
+    private DungeonMap _map;
+    private int _mapSum;
+
+    /// <summary>
+    /// Its map, as a game's dungeon has one (<see cref="Dungeon.Map"/>): the rooms given with <see cref="AddRoom(RoomId, int)"/> and those
+    /// Link has been in, where their ids place them (neighbours one apart across, 16 apart down). Another one once rooms were added or taken.
+    /// </summary>
+    public DungeonMap Map
+    {
+        get
+        {
+            var rooms = Visited.Concat(_rooms).GroupBy(r => r.Key).Select(g => (Room: g.Key, Floor: g.Last().Value)).OrderBy(r => r.Room).ToList();
+            int sum = rooms.Aggregate(BossRoomNumber, (s, r) => HashCode.Combine(s, r.Room, r.Floor));
+            if (_map != null && _mapSum == sum)
+                return _map;
+            // (banks of 256 rooms side by side, 16 by 16 rooms each)
+            static int Column(int room) => (room >> 8) * 16 + (room & 15);
+            static int Row(int room) => room >> 4 & 15;
+            int left = rooms.Count == 0 ? 0 : rooms.Min(r => Column(r.Room)), top = rooms.Count == 0 ? 0 : rooms.Min(r => Row(r.Room));
+            int right = rooms.Count == 0 ? 0 : rooms.Max(r => Column(r.Room)) + 1, bottom = rooms.Count == 0 ? 0 : rooms.Max(r => Row(r.Room)) + 1;
+            _mapSum = sum;
+            return _map = new DungeonMap(new DungeonMap.Source(() => IsCurrent, () => HasMap, room => room, room => WasVisited(room) ? RoomQuarters.All : RoomQuarters.None, _ => null),
+                right - left, bottom - top, rooms.OrderBy(r => Row(r.Room)).ThenBy(r => Column(r.Room)).Select(r => (r.Floor, r.Room, Column(r.Room) - left, Row(r.Room) - top, RoomQuarters.All)),
+                BossRoomNumber, (256, 256));
+        }
     }
 
     /// <summary>Link is in this dungeon now.</summary>

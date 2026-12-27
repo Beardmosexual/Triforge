@@ -8,6 +8,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Triforge.Diagnostics;
 using Triforge.Presentation.Ui;
+using Triforge.Presentation;
 
 namespace Triforge.Host.DevTools;
 
@@ -155,7 +156,7 @@ internal sealed class ReachTest
     {
         int w = gd.PresentationParameters.BackBufferWidth, h = gd.PresentationParameters.BackBufferHeight;
         var data = new Color[w * h];
-        gd.GetBackBufferData(data);
+        WindowPicture.Read(gd, data);
         void Frame(Rectangle r, Color c)
         {
             for (int y = Math.Max(0, r.Top); y < Math.Min(h, r.Bottom); y++)

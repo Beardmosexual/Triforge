@@ -8,6 +8,7 @@ using Triforge.Host.Panel;
 using Triforge.Host.Rendering;
 using Triforge.Presentation.Input;
 using Triforge.Presentation.Ui;
+using Triforge.Presentation;
 using Triforge.ZeldaGame;
 
 namespace Triforge.Host;
@@ -49,7 +50,8 @@ internal sealed class SidePanel
         if (_menuPlace.IsEmpty)
             _painter.Menus.Leave();
 
-        bool free = Playing && !UiScreens.IsOpen && !Api.ModScreens.Instance.IsOpen;
+        // (a replay plays by itself: nothing to touch)
+        bool free = Playing && !UiScreens.IsOpen && !Api.ModScreens.Instance.IsOpen && (!ReplayPlayer.Active || ReplayPlayer.Live);
         while (SecondScreen.TakeTouch(out var finger))
             if (free && second != Point.Zero)
                 Finger(finger);
@@ -139,7 +141,7 @@ internal sealed class SidePanel
                 UiScreens.DrawBeside(batch, gd, _menuPlace);
         }
         catch (Exception ex) { GameLog.LogOnce("panel", $"the panel beside the game: {ex.Message}\n{ex.StackTrace}"); }
-        finally { gd.SetRenderTarget(null); }
+        finally { WindowPicture.Set(gd); }
     }
 
     /// <summary>After the game's picture: the panel under it, or on the second screen.</summary>

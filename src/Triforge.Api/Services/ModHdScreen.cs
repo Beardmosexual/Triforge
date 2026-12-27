@@ -27,6 +27,13 @@ public abstract class ModHdScreen : Presentation.Ui.UiScreen
     public override bool ShowsGame => false;
 
     /// <summary>
+    /// It opens during a replay too: a screen for the one who watches it. False (by default): what opened it while the game was
+    /// recorded opens it again as the replay plays, but it is not shown and closes at once, nobody being there to answer; what
+    /// was chosen on it comes with the recording.
+    /// </summary>
+    public virtual bool OpensInReplays => false;
+
+    /// <summary>
     /// This screen is made for the fingers too (a phone). False: on a touch screen it is drawn between two columns of the
     /// controller's buttons, at its usual size, a tap being a click and a drag the wheel. True: it has the whole screen and no
     /// button beside it, everything a little bigger (<see cref="Presentation.Ui.UiPainter.S"/>), and a Back button at the bottom

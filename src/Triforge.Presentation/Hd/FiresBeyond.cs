@@ -89,7 +89,7 @@ internal static class FiresBeyond
         if (HdScene.Indoors)
             return DungeonWideView.InLinksPart(wx, wy);
         // outdoors: inside the area's own scroll (ow_scroll_vars0: ystart, yend, xstart, xend); the open world has no edge
-        return OpenWorld.Active
+        return OpenWorld.Shown
                || wx >= BitConverter.ToUInt16(g_ram, 0x604) && wx < BitConverter.ToUInt16(g_ram, 0x606) + 256
                && wy >= BitConverter.ToUInt16(g_ram, 0x600) && wy < BitConverter.ToUInt16(g_ram, 0x602) + 224;
     }

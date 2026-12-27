@@ -41,6 +41,8 @@ public static class SettingsExport
                 original = g.Setting.Original,
                 restart = g.Setting.NeedsRestart,
                 color = g.Setting.Swatch?.Invoke() is int c and >= 0 ? Bgr555(c) : null,
+                cards = g.Setting.Cards ? Ui.EngineTexts.PresetWords.Select(w => w.Original).ToArray() : null,   // (all its choices shown, a few words under each)
+                missing = g.Setting.Has is { } has ? Enumerable.Range(0, g.Setting.Choices.Length).Where(i => !has(i)).ToArray() : null,
             }).ToArray(),
         }).Where(t => t.settings.Length > 0).ToArray();
         File.WriteAllText(path, JsonSerializer.Serialize(new { tabs }, s_json));

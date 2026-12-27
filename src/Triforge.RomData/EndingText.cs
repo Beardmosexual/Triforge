@@ -8,14 +8,16 @@ namespace Triforge.RomData;
 /// versions), made into the USA form the game reads: each tile a byte, an index into kEnding_MapData (its 160 words,
 /// the last one the blank the credits fill a line with). The same lines, in the same places, the same tiles.
 /// <para>USA credits line: x, n, then (n + 1) / 2 bytes; a caption: two words, then m + 1 bytes (m: the second word's
-/// bits 9-15). PAL: the same with words instead of the bytes.</para>
+/// bits 9-15). PAL: the same with words instead of the bytes. A caption's first word is its place in the text layer
+/// (high byte first): the USA's for a version that keeps this layer elsewhere (RomLayout.TextLayerMove).</para>
 /// </summary>
 internal static class EndingText
 {
     private const int kCreditLines = 394, kCaptions = 16;
 
-    public static void Compile(AssetFile assets, Rom rom, RomLayout.EndingWords E)
+    public static void Compile(AssetFile assets, Rom rom, RomLayout L)
     {
+        var E = L.Ending;
         var map = new List<int>();
         int Tile(int word)
         {
@@ -68,7 +70,10 @@ internal static class EndingText
             while (p < end)
             {
                 int w0 = rom.GetWord(p), w1 = rom.GetWord(p + 2);
-                data.AddRange(new[] { w0 & 0xff, w0 >> 8, w1 & 0xff, w1 >> 8 });
+                int place = (w0 & 0xff) << 8 | w0 >> 8;
+                if (L.TextLayerMove is { } m0 && place >= m0.From && place < m0.From + m0.Size)
+                    place += m0.To - m0.From;
+                data.AddRange(new[] { place >> 8, place & 0xff, w1 & 0xff, w1 >> 8 });
                 p += 4;
                 for (int m = (w1 >> 9) & 0x7f; m >= 0; m--, p += 2)
                     data.Add(Tile(rom.GetWord(p)));

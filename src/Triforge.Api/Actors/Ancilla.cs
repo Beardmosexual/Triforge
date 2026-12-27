@@ -23,6 +23,7 @@ public sealed class Ancilla : Actor
 
     /// <summary>The ancilla slot (0-9 the game's, 10 and up when a mod raised the limit).</summary>
     public int Slot { get; }
+    internal override int PictureObject => Slot < 10 ? 17 + Slot : -1;
 
     /// <summary>Its type.</summary>
     public AncillaType AncillaType { get; }

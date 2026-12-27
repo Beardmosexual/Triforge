@@ -98,7 +98,7 @@ public static class GameData
             return null;
         lock (s_lock)
         {
-            if (File.Exists(e.DataPath) && (e.Edited || e.Builder == GameDataBuilder.Version))
+            if (File.Exists(e.DataPath) && (e.Edited || GameDataBuilder.IsCurrent(e.Builder, e.Language)))
                 return e.DataPath;   // (a tool's: as it is, never made again)
             if (!File.Exists(e.RomPath))
                 return null;
@@ -112,7 +112,7 @@ public static class GameData
     {
         lock (s_lock)
         {
-            if (File.Exists(e.DataPath) && (e.Edited || e.Builder == GameDataBuilder.Version))
+            if (File.Exists(e.DataPath) && (e.Edited || GameDataBuilder.IsCurrent(e.Builder, e.Language)))
                 return e.DataPath;
             if (!File.Exists(e.RomPath))
                 return null;

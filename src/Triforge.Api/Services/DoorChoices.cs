@@ -54,7 +54,7 @@ internal static class DoorChoices
                 Presentation.Ui.UiScreens.Top?.Close();
             });
         menu.OnClose = () => Go(taken ?? choices[0]);
-        Presentation.Ui.UiScreens.Open(new ModMenuScreen(menu, null));
+        ModScreens.Instance.Open(new ModMenuScreen(menu, null));
     }
 
     private static void Go(Choice c)

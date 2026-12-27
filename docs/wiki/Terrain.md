@@ -7,14 +7,15 @@
 public enum Terrain
 ```
 
-What Link broke on the overworld (Game.Events.World.TerrainBroken).
+What is broken (Game.Events.World.TerrainBroken, [WorldRegistry.Break](WorldRegistry)).
 
 **Reached with** `Game.Events.World.TerrainBroken[...].Kind`
 
 | Value | Number | What it is |
 |---|---|---|
-| `Grass` | 1 |  |
-| `Bush` | 2 |  |
-| `DarkBush` | 3 |  |
-| `Rock` | 4 |  |
-| `BigRock` | 6 |  |
+| `Grass` | 1 | Tall grass. |
+| `Bush` | 2 | A bush. |
+| `DarkBush` | 3 | A dark bush, as in the Dark World. |
+| `Rock` | 4 | A small rock (the gloves lift it). |
+| `Pot` | 5 | A pot, in a room. |
+| `BigRock` | 6 | A big rock (the gloves lift it). |

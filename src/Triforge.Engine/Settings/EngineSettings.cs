@@ -17,6 +17,9 @@ public sealed class EngineSettings
     public TouchSettings Touch { get; set; } = new();
     public SystemSettings System { get; set; } = new();
     public GameFileOptions NewGameDefaults { get; set; } = new();
+    /// <summary>The player's own picture, left for a ready one (<see cref="PicturePresets"/>); null: none to go back to.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public PictureLook OwnPicture { get; set; }
 }
 
 public enum CounterPlace { Off, Title, Screen }
@@ -30,10 +33,13 @@ public enum PanelPage { Items, Map, Menu }
 
 public sealed class DisplaySettings
 {
-    /// <summary>"auto" (the window from WindowScale, the desktop in fullscreen) or "WxH".</summary>
+    /// <summary>"auto" (a window as large as the screen has the room for, the desktop in fullscreen) or "WxH".</summary>
     public string Resolution { get; set; } = "auto";
-    /// <summary>The window as a multiple of the SNES picture (1-6), with Resolution "auto".</summary>
-    public int WindowScale { get; set; } = 3;
+    /// <summary>The window as a multiple of the SNES's picture, before 1.0.6: read once, made a Resolution, never written again.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? WindowScale { get; set; }
+    /// <summary>With a filter or the HD effects, the lines the picture is drawn with at most, then enlarged to its size; 0: all of its size's.</summary>
+    public int RenderLines { get; set; }
     public bool Fullscreen { get; set; }
     /// <summary>The largest picture of its shape, not a whole multiple of the SNES's (a phone or a tablet: its screen is small).</summary>
     public bool FillScreen { get; set; } = OperatingSystem.IsAndroid();
@@ -47,7 +53,8 @@ public sealed class DisplaySettings
     public bool TallerScreen { get; set; }
     /// <summary>With a wide or taller picture, the enemies wake and leave where the SNES's 4:3 picture has them do so.</summary>
     public bool ConsoleEnemies { get; set; }
-    public bool FastRenderer { get; set; }
+    /// <summary>How big the HUD shows, 50-175 % of the game's, as far as the picture has the room; 100: as the game has it.</summary>
+    public int HudSize { get; set; } = 100;
     /// <summary>The game's HUD at the sides of a wide picture, not where the 4:3 one ends.</summary>
     public bool HudAtEdges { get; set; }
     /// <summary>The HUD's pieces the player moved ("Life:R16,T15;Rupees:C-20,T15": from the left, the right or the centre, from
@@ -172,6 +179,10 @@ public sealed class ControlSettings
     public bool StickAsDpad { get; set; } = true;
     /// <summary>The controller shakes when a mod asks (the game itself never does).</summary>
     public bool Vibration { get; set; } = true;
+    /// <summary>The controller plays while another window is in front too (the keyboard and the mouse never do).</summary>
+    public bool InBackground { get; set; }
+    /// <summary>A and B change places on the controllers, X and Y too (one with a Nintendo's letters).</summary>
+    public bool SwapButtons { get; set; }
     /// <summary>1 the SNES's speed, 2 twice as fast.</summary>
     public int GameSpeed { get; set; } = 1;
     public bool TurboKey { get; set; } = true;
@@ -239,6 +250,8 @@ public sealed class GameFileOptions
     public bool MirrorToDarkWorld { get; set; }
     public bool SwordCollectsItems { get; set; }
     public bool SwordBreaksPots { get; set; }
+    /// <summary>With <see cref="SwordBreaksPots"/>, the first sword too.</summary>
+    public bool FirstSwordBreaksPots { get; set; }
     public bool NoLowHealthBeep { get; set; }
     public bool MaxInYellow { get; set; }
     public bool MoreBombs { get; set; }

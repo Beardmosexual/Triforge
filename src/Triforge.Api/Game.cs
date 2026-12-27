@@ -122,6 +122,9 @@ public static partial class Game
     /// <summary>The events with commands (RPG Maker's events): a book of one's own, switches, variables, commands run.</summary>
     public static GameScripts Scripts => GameScripts.Instance;
 
+    /// <summary>The mods running with this one.</summary>
+    public static GameMods Mods => GameMods.Instance;
+
     /// <summary>The mods' log: information, warnings and errors under a source.</summary>
     public static ModsLog Log => ModsLog.Instance;
 

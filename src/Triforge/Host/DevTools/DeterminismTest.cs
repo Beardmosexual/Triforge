@@ -61,7 +61,8 @@ public sealed class DeterminismTest
     {
         for (int i = 0; i < batch && !Done; i++)
             Step(runner);
-        _log.Flush();
+        if (!Done)   // (over: the log is closed; the game may still ask once before it quits)
+            _log.Flush();
         return Done;
     }
 

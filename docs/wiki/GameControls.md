@@ -18,32 +18,48 @@ The player's controls: for each SNES button ([Buttons](Buttons), one at a time) 
 | `IReadOnlyList<Buttons> All { get; }` | The 12 SNES buttons, in the order of zelda3.ini's lines. |
 | `bool ByTouch { get; }` | The game is played with the buttons drawn on a touch screen (never on a computer): what a mod draws over the game to be tapped must then be big enough for a finger. |
 | `GameEvent Changed { get; }` | Raised after any change of the controls (by a mod or on loading). |
+| `Func<ModHdScreen> ChangeScreen { get; set; }` | The mod's own screen to change the buttons, in place of Triforge's: what the options' « Change buttons » opens. Null: Triforge's. |
+| `bool ControllersActive { get; }` | The controllers are the game's: its window is in front, or the player wants them read behind another one too. |
 | `IReadOnlyList<ScreenFinger> Fingers { get; }` | The fingers on a touch screen that are on none of the buttons drawn over the game, in the order they came (always empty on a computer): a mod's own gestures over the game's picture. Places are window pixels, as those a HUD drawing uses ([UiPainter.GamePoint](UiPainter)). |
 | `Buttons Held { get; }` | Every SNES button held now, as the player bound them (keyboard and every controller). |
 | `Buttons HeldBefore { get; }` | The buttons the player held on the frame before (before the mods changed them): a button still held is not pressed again. |
+| `Buttons HeldByTouch { get; }` | The game's buttons held on a touch screen (none on a computer): they are part of [GameControls.Held](GameControls). |
+| `bool KeyboardActive { get; }` | The keyboard and the mouse are the game's: its window is in front. |
 | `IReadOnlyList<ControlInput> MenuController { get; }` | The pause menu's controller inputs (one, or up to four held together; empty: none). |
 | `IReadOnlyList<ControlInput> MenuKeyboard { get; }` | The pause menu's keyboard inputs (one, or up to four held together; empty: Escape only). |
+| `IReadOnlyList<ModControl> OfMods { get; }` | Every control the mods added ([ModContext.AddControl](ModContext)), in the order they did. |
+| `bool RunsFaster { get; }` | The game runs faster now: the turbo's key or button is held, or a mod keeps it on. |
+| `bool Turbo { get; set; }` | The mod keeps the turbo on, until it is set back to false: the game runs faster, as while the turbo's key is held (how fast is the player's choice, in the options). The achievements earned meanwhile are not marked clean. |
+| `bool TurboIsLeftOfOne { get; }` | The turbo is still on the key it comes with, the one left of 1: it writes another character on each kind of keyboard, so no [ControlInput](ControlInput) names it. |
 
 **Methods**
 
 | Member | What it does |
 |---|---|
 | `void Clear(Buttons b, bool keyboard)` | Unbinds the key (keyboard) or the controller input of a SNES button, and saves. |
+| `void ClearShortcut(GameShortcut what, bool keyboard)` | Nothing does it on the keyboard (or on a controller) any more, and saves. The menus' two are the game's own buttons again. |
 | `IReadOnlyList<string> ConnectedControllers()` | The names of the controllers connected now (empty: none). |
 | `ControlInput Controller(Buttons b)` | The controller input of a SNES button (null: none). |
 | `ControlInput DefaultController(Buttons b)` | The engine's own controller input for a button. |
 | `ControlInput DefaultKeyboard(Buttons b)` | The engine's own key for a button. |
+| `IReadOnlyList<ControlInput> HeldInputs(bool keyboard)` | Every input held now on the keyboard, or on the controllers, whatever it does: to show them, or to take several held together. Nothing while they are not the game's ([GameControls.KeyboardActive](GameControls), [GameControls.ControllersActive](GameControls)). |
 | `bool IsHeld(Buttons b)` | The SNES button held now, as the player bound it (keyboard or any controller). |
+| `bool IsHeld(GameShortcut what)` | The inputs of one of Triforge's own shortcuts are held now, all of them. |
 | `bool IsHeld(ControlInput input)` | One input held now (to see a combination being made). |
+| `string KeptFor(ControlInput input)` | What an input already does beside the game's buttons ("the pause menu", "screenshots", a mod's control), or null: it is free. |
 | `ControlInput Keyboard(Buttons b)` | The key of a SNES button (null: none). |
 | `ControlInput Listen()` | While listening, call it every update: the first input pressed since the last call on any device (a key, a controller button, trigger, stick, axis or hat), or null. |
 | `void Reset(Buttons b)` | Puts a SNES button back to its default key and controller input, and saves. |
 | `void ResetAll()` | Puts every SNES button back to the defaults, and saves. |
 | `void ResetMenu()` | Puts the pause menu's inputs back to Escape and the right stick's click, and saves. |
-| `string Set(Buttons b, ControlInput input, out Buttons swappedWith)` | Binds an input to a SNES button (a key replaces its key, anything else its controller input) and saves. When another button had that input, the two swap: `swappedWith` is that button (else None). Returns null, or why the input was refused (a key the engine keeps for itself: Escape, F1-F12, P...). |
+| `void ResetShortcuts()` | Puts every shortcut of Triforge's and every mod's control back as it came, and saves (the game's buttons: [GameControls.ResetAll](GameControls)). |
+| `string Set(Buttons b, ControlInput input, out Buttons swappedWith)` | Binds an input to a SNES button (a key replaces its key, anything else its controller input) and saves. When another button had that input, the two swap: `swappedWith` is that button (else None). Returns null, or why the input was refused (a key the engine keeps for itself: Escape, F1-F12, P..., or a mod's control). |
+| `void SetAll(bool keyboard, IReadOnlyDictionary<Buttons, ControlInput> inputs)` | Binds several buttons of the game at once on one side, and saves: each button named gets that input (null: none), the others keep theirs. Nothing is swapped nor refused, unlike [GameControls.Set](GameControls): for a mod whose own screen sorts out what clashes ([GameControls.KeptFor](GameControls)). |
 | `string SetMenu(params ControlInput[] inputs)` | Sets the pause menu's inputs: one, or up to four held together, all keyboard or all controller (that side is replaced) and saves. Returns null, or why they were refused. An input of a SNES button may be part of a combination (Select + Start...): the game also sees it, as on the console. |
+| `string SetShortcut(GameShortcut what, params ControlInput[] inputs)` | Sets what does one of Triforge's own shortcuts: one input, or up to four held together, all keyboard or all controller (that side is replaced), and saves. [GameShortcut.SaveAndQuit](GameShortcut) takes at least two, what the menus confirm and go back with only one. Returns null, or why they were refused. |
+| `IReadOnlyList<ControlInput> Shortcut(GameShortcut what, bool keyboard)` | What does one of Triforge's own shortcuts on the keyboard or on a controller: one input, or several held together; empty: nothing (or, for the turbo, the key it comes with: [GameControls.TurboIsLeftOfOne](GameControls)). |
 | `void StartListening()` | Starts listening for a new input: what is held now does not count (call it when the player asks). |
 | `void StopVibration()` | Stops the vibration at once. |
 | `void Vibrate(float strong, float weak, int milliseconds)` | Shakes the controller in the player's hands for `milliseconds` (up to 5000): the slow heavy motor at `strong`, the quick light one at `weak`, 0 to 1. Several at once: the strongest is felt. On a phone played with the buttons on its screen, the phone shakes. Nothing happens with the keyboard, or when the player turned the vibration off: never say something by it alone. |
 
-**Types used here:** [Buttons](Buttons), [ControlInput](ControlInput), [GameEvent](GameEvent), [ScreenFinger](ScreenFinger)
+**Types used here:** [Buttons](Buttons), [ControlInput](ControlInput), [GameEvent](GameEvent), [GameShortcut](GameShortcut), [ModControl](ModControl), [ModHdScreen](ModHdScreen), [ScreenFinger](ScreenFinger)

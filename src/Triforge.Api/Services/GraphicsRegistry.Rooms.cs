@@ -76,24 +76,17 @@ public sealed partial class GraphicsRegistry
     /// </summary>
     public ModImage RoomPicture(RoomId room, int x, int y, int width, int height)
     {
-        if (x < 0 || y < 0 || width < 1 || height < 1 || x + width > 64 || y + height > 64)
-            throw new ArgumentOutOfRangeException(nameof(width), "a part of the room's 64 x 64 tiles");
-        var look = RoomRegistry.Instance.Original((int)room);
-        var (main, upper, _) = Draw(look);
-        var (vram, cg) = Look(look);
-        var px = new uint[width * 8 * height * 8];
-        var tile = new uint[64];
-        for (int ty = 0; ty < height; ty++)
-            for (int tx = 0; tx < width; tx++)
-            {
-                Array.Fill(tile, 0xff000000u);
-                Char(vram, cg, main[(y + ty) * 64 + x + tx], tile);
-                Char(vram, cg, upper[(y + ty) * 64 + x + tx], tile);
-                for (int row = 0; row < 8; row++)
-                    Array.Copy(tile, row * 8, px, (ty * 8 + row) * width * 8 + tx * 8, 8);
-            }
-        return new ModImage(width * 8, height * 8, px);
+        return RoomDrawing(room).Picture(x, y, width, height);
     }
+
+    /// <summary>
+    /// A room drawn from <paramref name="definition"/> as the game would draw it, whatever is loaded now: its tiles, what they do and their
+    /// pictures. The definition is a room's (<see cref="Room.Definition"/>, <see cref="Room.Original"/>), changed or not, or one made by the mod.
+    /// </summary>
+    public RoomDrawing RoomDrawing(RoomDefinition definition) => new(Draw(definition), Look(definition));
+
+    /// <summary>A game room drawn as the game's data has it, whatever is loaded now.</summary>
+    public RoomDrawing RoomDrawing(RoomId room) => RoomDrawing(RoomRegistry.Instance.Original((int)room));
 
     // the GD Editor's form: family 1 stretchable, 2 single pieces, 3 special
     internal RoomObjectPicture Object(RoomId room, int family, int id, int sx = 0, int sy = 0, int layer = 0) => Object((int)room, family, id, sx, sy, layer);
@@ -227,7 +220,10 @@ public sealed partial class GraphicsRegistry
         Triforge.ZeldaGame.Dungeon.DrawRoomApart(d.EncodeData(out _), d.TileSet);
 
     // an 8-px tile of a tilemap word into 8 x 8 pixels (its color 0 left as it was)
-    private void Char(ushort[] vram, ushort[] cg, ushort w, uint[] into)
+    private void Char(ushort[] vram, ushort[] cg, ushort w, uint[] into) => Char(vram, cg, w, into, 0, 8);
+
+    // the same into a larger picture: from pixel at, rows stride apart
+    internal static void Char(ushort[] vram, ushort[] cg, ushort w, uint[] into, int at, int stride)
     {
         int ch = w & 0x3ff, pal = w >> 10 & 7;
         bool h = (w & 0x4000) != 0, v = (w & 0x8000) != 0;
@@ -239,7 +235,7 @@ public sealed partial class GraphicsRegistry
             {
                 int bit = h ? x : 7 - x;
                 int i = (p01 >> bit & 1) | (p01 >> (8 + bit) & 1) << 1 | (p23 >> bit & 1) << 2 | (p23 >> (8 + bit) & 1) << 3;
-                if (i != 0) into[y * 8 + x] = Rgba(cg[pal * 16 + i]);
+                if (i != 0) into[at + y * stride + x] = Rgba(cg[pal * 16 + i]);
             }
         }
     }

@@ -48,7 +48,13 @@ public abstract class ModSpriteType
     /// </summary>
     public virtual bool Untouchable => false;
 
-    /// <summary>Called once when a sprite of this type appears.</summary>
+    /// <summary>
+    /// What it is, an enemy by default: the list of <see cref="Game.Actors"/> its sprites are in. A shot of a mod is an
+    /// <see cref="ActorKind.Projectile"/>, a thing to pick up a <see cref="ActorKind.Pickup"/>, a decoration an <see cref="ActorKind.Effect"/>:
+    /// what looks for enemies (an attack, another mod) then leaves it alone. The game's rules for it stay the same.
+    /// </summary>
+    public virtual ActorKind Kind => ActorKind.Enemy;
+
     /// <summary>
     /// Puts a sprite of this type at a world position (the top left of its 16 x 16 body, like the game's sprites), on
     /// Link's floor; <paramref name="onReady"/> runs on it at once. Null when every extra slot is taken.

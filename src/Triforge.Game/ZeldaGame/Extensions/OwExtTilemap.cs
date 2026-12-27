@@ -56,6 +56,10 @@ public static class OwExtTilemap
     public static void BeginFrame(Ppu ppu)
     {
         int mod = Ram.main_module_index == 14 ? Ram.saved_module_for_menu : Ram.main_module_index;
+        // The circle that closes on a door outdoors or opens past it: the open world's picture still (Beardmo). The video
+        // memory's tilemap may be another area's there, the open world drawing without it.
+        if (mod is 0x0f or 0x10 && OpenWorld.Active)
+            mod = 9;
         bool overworld = IsOverworld(mod) && !ZeldaRtl.XMapShown && !ZeldaRtl.FluteMapShown;
         if (!GameHost.PortAdditions || !IsOverworld(mod))
         {
@@ -64,6 +68,7 @@ public static class OwExtTilemap
             ppu.extTileSource = null;
             ppu.extCoreToo = false;
             ppu.extBankSource = null;
+            ppu.extSkyBank = null;
             return;
         }
         var key = new AreaKey
@@ -87,7 +92,7 @@ public static class OwExtTilemap
         }
         if (!cur.Valid && overworld && IsOverworld(Ram.main_module_index) && Ram.submodule_index == 0)
             cur = key;   // playing in the area (e.g. after loading a saved state): the buffer is this area's map
-        bool open = overworld && OpenWorld.Active;   // the open world: every BG2 tile from the world's map, the view may show the neighbours
+        bool open = overworld && OpenWorld.Shown;   // the open world: every BG2 tile from the world's map, the view may show the neighbours
         ppu.extTileSource = overworld && (cur.Valid || prev.Valid || open) ? source : null;
         ppu.extCoreToo = open;
         OpenWorld.BeforeDraw(ppu);   // the neighbours drawn with their own graphics (the PPU's banks)

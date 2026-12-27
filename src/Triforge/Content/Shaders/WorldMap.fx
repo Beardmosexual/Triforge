@@ -77,6 +77,8 @@ float Fade;           // the game's screen brightness (0 black .. 1)
 float CloudTime;      // the clouds' clock (seconds, scaled by the wind)
 float DarkWorld;      // 1: the Dark World's map
 float WorldMargin;    // the land past the world's edges, a part of the texture's width on each side
+float2 Units;         // 1 / 5120 (the world's texture: a pixel of its uv), 1 / 256 (the plane: a pixel of the world's uv). Given:
+                      // of a constant written here the compiled shader keeps six decimals (the land was drawn 0.16 % too large)
 float4x4 MatrixTransform;
 
 struct VertexShaderOutput
@@ -134,7 +136,7 @@ float2 PlaneAt(float2 f)
 float2 MapWorld(float2 uv, out float depth, out float2 f)
 {
     f = CameraView(Untilt(uv, depth));
-    return (PlaneAt(f) - 128.0) / 256.0;
+    return (PlaneAt(f) - 128.0) * Units.y;
 }
 
 // The camera between the world's picture Link was in (MapZoom 0: that picture's own pixels, straight down) and the
@@ -494,12 +496,11 @@ float3 Night(float3 c)
 // between two of them blended, over a screen pixel), smooth with its mipmaps when far.
 float4 WorldAt(float2 t)
 {
-    const float n = 5120.0;   // the texture's size (WorldMapArt.TextureSize)
-    float2 tex = t * n;
+    float2 tex = t * 5120.0;   // (WorldMapArt.TextureSize)
     float2 perPixel = max(fwidth(tex), 1e-4);   // the world's pixels a screen pixel
     float2 base = floor(tex - 0.5) + 0.5;
     float2 f = saturate((tex - base - 0.5) / perPixel + 0.5);
-    return tex2Dgrad(WorldSampler, (base + f) / n, ddx(t), ddy(t));
+    return tex2Dgrad(WorldSampler, (base + f) * Units.x, ddx(t), ddy(t));
 }
 
 float4 WorldMapPS(VertexShaderOutput input) : COLOR
@@ -532,7 +533,7 @@ float4 WorldMapPS(VertexShaderOutput input) : COLOR
         float found = 0.0;
         for (int k = 0; k < 12; k++)
         {
-            float a = k * 0.5236, r = (k % 2 == 0 ? 10.0 : 22.0) / 5120.0;
+            float a = k * 0.5236, r = (k % 2 == 0 ? 10.0 : 22.0) * Units.x;
             float3 s = tex2Dlod(WorldSampler, float4(saturate(t) + float2(cos(a), sin(a)) * r, 0.0, 0.0)).rgb;
             float isWater = GameWater(s);
             sum += s * isWater;

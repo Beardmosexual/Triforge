@@ -23,7 +23,7 @@ Everything a dungeon room is made of, as the game stores it (zelda3 assets: kDun
 |---|---|
 | `int? ArrivalQuadrant { get; set; }` | The quadrant (0 top left, 1 top right, 2 bottom left, 3 bottom right) Link comes into when he comes into this room by stairs from another one, at the same place within the quadrant as he left the stairs (the game keeps his place in the room: stairs and the way they lead to need not be in the same quadrant); null: the game's way. Set, the room's camera also follows its own layout's split (which quadrants are one view) whatever entrance led in (one copied from a room of another layout). |
 | `RoomBackground Background { get; set; }` | How the room's lower layer (BG2) is drawn. |
-| `List<RoomBlock> Blocks { get; }` | Pushable blocks (a game room's come from the game's list; up to 16 blocks and torches together). |
+| `List<RoomBlock> Blocks { get; }` | Pushable blocks (up to 16 blocks and torches together). A room of the game has its own here: change them as any other room's. |
 | `RoomArea? Bounds { get; set; }` | The room's own size: the part of its 512 x 512 that is the room (a small room, a long hall). The view stays in it (centerd on it where it is smaller than the view); null: the game's quadrants. Doors into it are [RoomDefinition.Portals](RoomDefinition) (the game's doors are on the 512 x 512's sides). |
 | `List<RoomChest> Chests { get; }` | Its chests' contents, in the order of its chest objects. |
 | `RoomCollision Collision { get; set; }` | Which layers Link walks on. |

@@ -127,7 +127,8 @@ the one in video memory.
 - Every area drawn with its own graphics (PPU area banks); a fade only where the overlay changes (the woods, the
   mountain's clouds, the swamp). Enemies: those of the map's lists frozen out of the view, those another sprite
   spawned go off the screen as in the C, loot keeps its time; the neighbours' come in as the view nears them, past the
-  16 slots if need be; another area's villagers and game logic drawn but held.
+  16 slots if need be; another area's own things (to take, to pull, to strike) drawn but held, everything else there
+  alive since 1.0.6 (`HeldForeign`: people held in their step, arrows stopped in the air that hurt Link for ever).
 - The bug behind "water enemies on land, soldiers in the water, more enemies than the original": walking into an area
   loaded its list without emptying the table first (sprite_where_in_overworld, as Sprite_ResetAll_noDisable does): the
   area left's sprites came again at the same places of the new one. Fixed (OpenWorld.SwitchSprites).
@@ -153,6 +154,17 @@ the one in video memory.
 - The neighbours' ground takes the colors of Link's area near the border (`BankBlendAt`): only the pictures both areas have
   (`Ppu.AreaBank.Shared`). The others keep their colors: seen from the river, the Palace of Darkness's hedges turned blue, and
   the castle's walls were tinted too.
+
+### 2026-12-27: the view round Link where he comes out, and the open world in 4:3
+- A house, a cave whose door is beside a border (the two brothers' house, 28 / 29): the game loads its area with the view stopped at the
+  area's edge, Link at the side of the picture; in the open world he walked on into the next area that way, with next to nothing to see
+  ahead of him. `OpenWorld.SetCameraAtLoad` (the screen still dark: module 8's end, the fade between two areas) goes on with the
+  game's own camera until Link is in the middle or the view is where it may not go. A place of the game's where Link is off the middle
+  with the view inside the area stays as the game has it.
+- In 4:3 with no HD effect (the default options) the per-pixel renderer drew the picture, which knows neither the world's map nor the
+  neighbours' graphics: past Link's area the ground was junk. `Ppu.ByLines`: the open world is always drawn by the line renderer, and so
+  is any picture an effect reads (a mod's color grade: it covered the HUD and Link there).
+- Tests: PROBE=owtour says where Link comes out of each door in the picture (OUT) and any picture that moves at once (JUMP).
 
 ### 2026-12-25: the option turned off during a game
 - The camera may stand past Link's area then, where the game's own transitions never end (they slide until the camera is at

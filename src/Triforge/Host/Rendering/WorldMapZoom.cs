@@ -127,9 +127,10 @@ public static class WorldMapZoom
     public static void StillKept(int width, int height)
     {
         var ppu = ZeldaRtl.Env.ppu;
-        float left = Ram.BG2HOFS_copy2 - ppu.extraLeftRight + ppu.viewShiftX, top = Ram.BG2VOFS_copy2 + ppu.viewShiftY;   // (the wide camera shifts the view)
+        int first = Ram.BG2VOFS_copy2 + 1;   // (the console shows its line 1 first: the ground's top line is one further than its scroll)
+        float left = Ram.BG2HOFS_copy2 - ppu.extraLeftRight + ppu.viewShiftX, top = first + ppu.viewShiftY;   // (the wide camera shifts the view)
         GameView = new Vector4(left, top, width, height) / WorldMapArt.WorldSize;
-        KeepLink(Ram.BG2HOFS_copy2, Ram.BG2VOFS_copy2);
+        KeepLink(Ram.BG2HOFS_copy2, first);
         s_hasStill = true;
     }
 

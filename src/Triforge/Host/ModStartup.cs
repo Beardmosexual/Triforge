@@ -9,6 +9,7 @@ using Microsoft.Xna.Framework.Input;
 using Triforge.Host.DevTools;
 using Triforge.Modding;
 using Triforge.Presentation.Settings;
+using Triforge.Presentation;
 
 namespace Triforge.Host;
 
@@ -62,7 +63,8 @@ public sealed class ModStartup
         while (_mainThreadWork.TryDequeue(out var work))
             work();
         _loading.Update(gameTime.ElapsedGameTime.TotalSeconds, _task.IsCompleted,
-                        windowActive ? Presentation.Input.PlayerKeys.State : default, !windowActive ? default : Presentation.Input.TouchPad.Shown ? Presentation.Input.TouchPad.AsController() : GamePad.GetState(PlayerIndex.One));
+                        windowActive ? Presentation.Input.PlayerKeys.State : default,
+                        !windowActive && !Triforge.Engine.Settings.SettingsStore.General.Controls.InBackground ? default : Presentation.Input.TouchPad.Shown ? Presentation.Input.TouchPad.AsController() : GamePad.GetState(PlayerIndex.One));
         if (_loading.QuitRequested)
         {
             QuitRequested = true;
@@ -95,7 +97,7 @@ public sealed class ModStartup
         {
             int w = _gd.PresentationParameters.BackBufferWidth, h = _gd.PresentationParameters.BackBufferHeight;
             var data = new Color[w * h];
-            _gd.GetBackBufferData(data);
+            WindowPicture.Read(_gd, data);
             using var tex = new Texture2D(_gd, w, h);
             tex.SetData(data);
             Directory.CreateDirectory(dir);

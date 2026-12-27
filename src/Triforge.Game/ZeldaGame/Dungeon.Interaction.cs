@@ -152,6 +152,7 @@ public static partial class Dungeon
             RevealPotItem(xy, Get_dung_object_tilemap_pos(attr));
             RoomDraw_16x16Single((byte)dung_misc_objs_index);
             ManipBlock_Something(ref pt);
+            GameHost.Events.OnTerrainBroken(Breakables.Pot, pt.x, pt.y);   // port: mods (a pot lifted)
             return (byte)kDungeon_QueryIfTileLiftable_rv[rt & 0xf];
         }
         else if ((rt & 0xf0f0) == 0x2020)
@@ -179,7 +180,8 @@ public static partial class Dungeon
         if ((link_item_in_hand & 2) == 0)
         {
             if ((enhanced_features0 & Features.kFeatures0_BreakPotsWithSword) == 0 ||
-                button_b_frames == 0 || GearStory.Sword == 1)
+                button_b_frames == 0 ||
+                GearStory.Sword == 1 && (enhanced_features0 & Features.kFeatures0_PotsWithFirstSword) == 0)   // port: the first sword too
                 return 0;
         }
         ushort pos = (ushort)((y & 0x1f8) * 8 + x + (link_is_on_lower_level != 0 ? 0x1000 : 0));
@@ -207,6 +209,7 @@ public static partial class Dungeon
                 g_ram[0xB9C] |= 0x80; // BYTE(dung_secrets_unk1)
                 Sprite.Sprite_SpawnImmediatelySmashedTerrain(1, pt.x, pt.y);
                 Ancilla.AncillaAdd_BushPoof(pt.x, pt.y);
+                GameHost.Events.OnTerrainBroken(Breakables.Pot, pt.x, pt.y);   // port: mods
             }
         }
         return 0;
@@ -280,20 +283,28 @@ public static partial class Dungeon
         }
     }
 
-    public static void Dungeon_UpdateTileMapWithCommonTile(int x, int y, byte v)
+    public static void Dungeon_UpdateTileMapWithCommonTile(int x, int y, byte v, bool inRoom = false)
     {
+        // port: a mod's big room: x, y a place of the world (inRoom: of the current room), whose tiles may be another part's
+        int before = vram_upload_offset;
         if (v == 8)
-            Dungeon_PrepSpriteInducedDma(x + 16, y, (byte)(v + 2));
-        Dungeon_PrepSpriteInducedDma(x, y, v);
+            Dungeon_PrepSpriteInducedDma(x + 16, y, (byte)(v + 2), inRoom);
+        Dungeon_PrepSpriteInducedDma(x, y, v, inRoom);
+        if (vram_upload_offset == before && DungBigRoom.Active)
+            return;   // port: nothing for VRAM
         nmi_load_bg_from_vram = 1;
     }
 
     private static readonly ushort[] kPrepSpriteInducedDma_Srcs = { 0xe0, 0xade, 0x5aa, 0x198, 0x210, 0x218, 0x1f3a, 0xeaa, 0xeb2, 0x140 };
 
-    public static void Dungeon_PrepSpriteInducedDma(int x, int y, byte v)
+    public static void Dungeon_PrepSpriteInducedDma(int x, int y, byte v, bool inRoom = false)
     {
         int pos = ((y + 1) & 0x1f8) << 3 | (x & 0x1f8) >> 3;
         ushort srcOff = kPrepSpriteInducedDma_Srcs[v >> 1];
+        if (!inRoom && DungBigRoom.Active &&   // port
+            DungBigRoom.PutBlock(x, y + 1, SrcPtrRead(srcOff, 0), SrcPtrRead(srcOff, 1), SrcPtrRead(srcOff, 2), SrcPtrRead(srcOff, 3),
+                                 Get_attributes_for_tile(SrcPtrRead(srcOff, 3) & 0x3ff)))
+            return;
         int off = vram_upload_offset >> 1;
         Set_vram_upload_data(off + 0, Dungeon_MapVramAddr((ushort)(pos + 0)));
         Set_vram_upload_data(off + 3, Dungeon_MapVramAddr((ushort)(pos + 64)));
@@ -326,6 +337,8 @@ public static partial class Dungeon
 
     public static void Dungeon_DeleteRupeeTile(ushort x, ushort y)
     {
+        if (DungBigRoom.TakeRupees(x, y, 0x190f, Get_attributes_for_tile(0x190f & 0x3ff)))   // port: in another part of a mod's big room
+            return;
         int pos = (y & 0x1f8) * 8 | (x & 0x1f8) >> 3;
         int off = vram_upload_offset >> 1;
         Set_vram_upload_data(off + 2, 0x190f);
@@ -1349,7 +1362,7 @@ public static partial class Dungeon
         }
         ushort x = (ushort)(Get_pushedblocks_x_lo(i) | (Get_pushedblocks_x_hi(i) << 8));
         ushort y = (ushort)(Get_pushedblocks_y_lo(i) | (Get_pushedblocks_y_hi(i) << 8));
-        for (int j = 15; j >= 0; j--)
+        for (int j = ExtSpriteSlots.Last; j >= 0; j--)   // port: the sprites of the extra slots too (15 with none)
         {
             if (sprite_state[j] >= 9)
             {

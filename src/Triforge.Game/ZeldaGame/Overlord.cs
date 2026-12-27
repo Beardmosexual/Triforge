@@ -79,8 +79,11 @@ public static partial class Overlord
             return;
         for (int i = 7; i >= 0; i--)
         {
-            if (Get_overlord_type(i) != 0)
+            if (Get_overlord_type(i) != 0 && DungBigRoom.BeginOverlord(i))   // port: a mod's big room: Link in its part
+            {
                 Overlord_ExecuteSingle(i);
+                DungBigRoom.EndRun();
+            }
         }
     }
 
@@ -368,9 +371,9 @@ public static partial class Overlord
         }
         Set_overlord_gen2(k, (byte)((Misc.GetRandomNumber() & 31) + 96));
         int n = 0;
-        for (int i = 0; i != 16; i++)
+        for (int i = 0; i <= ExtSpriteSlots.Last; i++)   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
         {
-            if (Get_sprite_state(i) != 0 && Get_sprite_type(i) == 0x10)
+            if (sprite_state[i] != 0 && sprite_type[i] == 0x10 && !ExtSpriteSlots.IsMods(i))
                 n++;
         }
         if (n >= 5) return;
@@ -483,9 +486,9 @@ public static partial class Overlord
         }
         Set_overlord_gen2(k, 0xa0);
         int n = 0;
-        for (int i = 0; i != 16; i++)
+        for (int i = 0; i <= ExtSpriteSlots.Last; i++)   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
         {
-            if (Get_sprite_state(i) != 0 && Get_sprite_type(i) == 0x8f)
+            if (sprite_state[i] != 0 && sprite_type[i] == 0x8f && !ExtSpriteSlots.IsMods(i))
                 n++;
         }
         if (n >= 5) return;

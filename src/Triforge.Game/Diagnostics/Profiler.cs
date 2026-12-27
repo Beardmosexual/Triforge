@@ -33,9 +33,15 @@ public static class Profiler
 
     public static void End(string name, long start)
     {
-        if (!On)
-            return;
-        long t = Stopwatch.GetTimestamp() - start;
+        if (On)
+            Add(name, Stopwatch.GetTimestamp() - start);
+    }
+
+    /// <summary>A time measured elsewhere (the graphics card's), in milliseconds.</summary>
+    public static void Add(string name, double took) => Add(name, (long)(took * Stopwatch.Frequency / 1000));
+
+    private static void Add(string name, long t)
+    {
         if (!s_sections.TryGetValue(name, out var s))
         {
             s_sections[name] = s = new Section();

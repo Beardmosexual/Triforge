@@ -85,7 +85,7 @@ public sealed partial class GraphicsRegistry
         s_objects.Clear();
     }
 
-    internal uint Rgba(ushort c) =>
+    internal static uint Rgba(ushort c) =>
         0xff000000u | (uint)(c >> 10 & 31) * 255 / 31 << 16 | (uint)(c >> 5 & 31) * 255 / 31 << 8 | (uint)(c & 31) * 255 / 31;
 
     // An area's background graphics (as InitializeTilesets loads them for the overworld) and colors (as

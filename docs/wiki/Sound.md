@@ -14,6 +14,9 @@ Game.Sound.FadeOutMusic();
 
 [SoundEffect](SoundEffect), [MusicTrack](MusicTrack) and [AmbientSound](AmbientSound) name every sound of the game.
 
+`PlayMusic` plays any track anywhere: the console holds the songs of the overworld, of the rooms or of the ending, one set at a time, and the
+right one is loaded for the track. The place's own music comes back when the game starts its next one, or when the mod asks for it.
+
 ## Your files
 
 Sound files go in the mod's `Content` folder.

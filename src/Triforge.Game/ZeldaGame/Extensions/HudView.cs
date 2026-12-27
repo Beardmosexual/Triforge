@@ -7,11 +7,12 @@ using static Triforge.ZeldaGame.Ram;
 namespace Triforge.ZeldaGame;
 
 /// <summary>
-/// Port: the HUD's pieces shown elsewhere in the picture (spread over a wide one, where the player put them:
-/// <see cref="IHostServices.HudShift"/>). Only the picture: the game lays its HUD out as always, its tiles are there in
+/// Port: the HUD's pieces shown elsewhere in the picture (spread over a wide one, where the player put them) or at another
+/// size: <see cref="IHostServices.HudPlace"/>. Only the picture: the game lays its HUD out as always, its tiles are there in
 /// the video memory; while a picture is drawn those of a moved piece are left out of BG3, and the PPU draws the piece at
-/// its place over the finished lines (<see cref="Ppu.hudPieces"/>), past the 256 pixels BG3 stops at too. With no piece
-/// moved nothing here runs.
+/// its place over the finished lines (<see cref="Ppu.hudPieces"/>), past the 256 pixels BG3 stops at too. At another size
+/// all of them are, for the program to draw over the picture (<see cref="HudSheet"/>). With no piece moved, at the game's
+/// size, nothing here runs.
 /// </summary>
 public static class HudView
 {
@@ -28,6 +29,8 @@ public static class HudView
     private static bool s_sent;
     private static readonly List<(int At, ushort Tile)> s_left = new();
     private static readonly Ppu.ExtImage[] s_images = new Ppu.ExtImage[kPieces];
+    private static readonly HudSheet s_sheet = new();
+    private static Ppu.ExtImage s_rest;   // the tiles that are in no piece
 
     // the HUD's own graphics and colors, for a screen where the game has none loaded
     private static ushort[] s_ownTiles, s_ownGraphics, s_ownColors;
@@ -75,6 +78,7 @@ public static class HudView
     {
         ppu.hudPieces.Clear();
         ppu.hudKept = null;
+        ppu.hudSheet = null;
         ppu.hudAlways = Sample = false;
         bool away = !Editing && GameHost.Services.HudAway;
         if (!GameHost.PortAdditions || !Editing && !away && !GameHost.Services.HudMoved)
@@ -85,13 +89,13 @@ public static class HudView
         Sample = !there;               // (a screen of the game that shows no HUD)
         ppu.hudAlways = Editing;       // (whatever the picture does as the player moves them: fading, black, closing on Link)
 
-        var shift = new (int X, int Y)[kPieces];
+        var spot = new HudSpot[kPieces];
         for (int i = 0; i < kPieces; i++)
-            shift[i] = GameHost.Services.HudShift((HudPiece)i);
+            spot[i] = GameHost.Services.HudPlace((HudPiece)i);
         // The box of Y has no left side of its own: it is the magic meter's right one. Apart, each gets the whole.
         var magic = Moved(HudPiece.Magic);
         bool joined = magic == Moved(HudPiece.ItemBox) && !magic.Hidden;
-        bool apart = joined && shift[0] != shift[1];
+        bool apart = joined && spot[0] != spot[1];
 
         if (there)
             LeavePicturesToPieces(ppu);
@@ -103,17 +107,37 @@ public static class HudView
                     s_left.Add((at, ppu.vram[at]));
                     ppu.vram[at] = kBlank;
                 }
+            FinishSheet(ppu);
             return;
         }
         var tiles = there ? ppu.vram.AsSpan(kMap, Size).ToArray() : s_ownTiles ??= Hud.SampleTiles();
         if (!there)
             LoadOwn();
         for (int i = 0; i < kPieces; i++)
-            if (Editing || shift[i] != (0, 0) || apart && i < 2)
-                Piece(ppu, tiles, (HudPiece)i, shift[i], apart, there);
+            if (Editing || spot[i] != HudSpot.Usual || apart && i < 2)
+                Piece(ppu, tiles, (HudPiece)i, spot[i], apart, there);
+        if (there && GameHost.Services.HudSize != 1)
+            Rest(ppu, tiles);
         if (there)   // (once they are all read: two pieces may share a tile)
             foreach (var (at, _) in s_left)
                 ppu.vram[at] = kBlank;
+        FinishSheet(ppu);
+    }
+
+    // The HUD at another size: its cells put together, unless the layer does not show now.
+    private static void FinishSheet(Ppu ppu)
+    {
+        if (ppu.hudSheet is not { } sheet)
+            return;
+        if (!ppu.HudLayer(out sheet.SlidX, out sheet.SlidY, out int squares))
+        {
+            ppu.hudSheet = null;
+            return;
+        }
+        sheet.Light = ppu.hudAlways ? 1 : ppu.brightness / 15f;
+        sheet.Compose(squares);
+        foreach (var cell in sheet.Cells)
+            ppu.hudPieces.Add(HudSheet.Coarse(cell));
     }
 
     /// <summary>The picture is drawn: the video memory as the game has it.</summary>
@@ -124,7 +148,7 @@ public static class HudView
         s_left.Clear();
     }
 
-    private static void Piece(Ppu ppu, ushort[] tiles, HudPiece piece, (int X, int Y) shift, bool apart, bool there)
+    private static void Piece(Ppu ppu, ushort[] tiles, HudPiece piece, HudSpot spot, bool apart, bool there)
     {
         var (x0, y0, w, h) = Hud.PieceTiles(piece);
         var (dx, dy, hidden) = Moved(piece);
@@ -154,10 +178,44 @@ public static class HudView
             if (side != 0)
                 Tile(ppu, image, 0, y * 8, (ushort)(At(w - 1, y) ^ 0x4000), there);
         }
-        int px = (x0 - side) * 8 + shift.X, py = (y0 + kTopRow) * 8 - 1 + shift.Y;
-        if (!Editing && Covered(ppu, px, py, wide, high))
+        Show(ppu, new Ppu.ExtObj { Image = image, Width = wide, Height = high, X = (x0 - side) * 8, Y = (y0 + kTopRow) * 8 - 1 }, spot);
+    }
+
+    // What a mod writes of its own among the HUD's tiles, in none of its pieces: at another size it goes with what is there.
+    private static void Rest(Ppu ppu, ushort[] tiles)
+    {
+        bool begun = false;
+        for (int at = 0; at < Size; at++)
+        {
+            if ((tiles[at] & 0x3ff) == 0x7f || s_left.Exists(l => l.At == kMap + at))
+                continue;
+            s_rest ??= new Ppu.ExtImage(kColumns * 8, (Size + kColumns - 1) / kColumns * 8, new ushort[kColumns * 8 * ((Size + kColumns - 1) / kColumns * 8)]);
+            if (!begun)
+                Array.Clear(s_rest.Pixels);
+            begun = true;
+            int x = at % kColumns * 8, y = at / kColumns * 8;
+            Tile(ppu, s_rest, x, y, tiles[at], there: true);
+            s_left.Add((kMap + at, tiles[at]));
+            int top = y + kTopRow * 8 - 1;
+            Show(ppu, new Ppu.ExtObj { Image = s_rest, SrcX = x, SrcY = y, Width = 8, Height = 8, X = x, Y = top }, GameHost.Services.HudPicturePlace(x, top, 8, 8, null));
+        }
+    }
+
+    // A piece or a mods' picture (its place the game's) at its spot: by the PPU, or at another size in the sheet.
+    private static void Show(Ppu ppu, Ppu.ExtObj part, HudSpot spot)
+    {
+        var (x, y, w, h) = spot.Of(part.X, part.Y, part.Width, part.Height);
+        if (!Editing && Covered(ppu, x, y, w, h))
             return;
-        ppu.hudPieces.Add(new Ppu.ExtObj { Image = image, Width = wide, Height = high, X = px, Y = py });
+        if (spot.Size == 1)
+        {
+            (part.X, part.Y) = (x, y);
+            ppu.hudPieces.Add(part);
+            return;
+        }
+        if (ppu.hudSheet == null)
+            (ppu.hudSheet = s_sheet).Clear();
+        s_sheet.Add(part, spot);
     }
 
     // The game writes there on the same layer now (a message's box): the piece waits until it is gone.
@@ -194,16 +252,13 @@ public static class HudView
         var kept = new List<Ppu.ExtObj>(ppu.hudObjs.Count);
         foreach (var o in CollectionsMarshal.AsSpan(ppu.hudObjs))
         {
-            var (dx, dy) = GameHost.Services.HudPictureShift(o.X, o.Y, o.Width, o.Height, o.Of);
-            if (dx == 0 && dy == 0 && !Editing)
-            {
-                kept.Add(o);
+            var spot = GameHost.Services.HudPicturePlace(o.X, o.Y, o.Width, o.Height, o.Of);
+            if (spot == HudSpot.None)
                 continue;
-            }
-            var moved = o;
-            (moved.X, moved.Y) = (o.X + dx, o.Y + dy);
-            if (Editing || !Covered(ppu, moved.X, moved.Y, moved.Width, moved.Height))
-                ppu.hudPieces.Add(moved);
+            if (spot == HudSpot.Usual && !Editing)
+                kept.Add(o);
+            else if (o.Image != null)
+                Show(ppu, o, spot);
         }
         ppu.hudKept = kept;
     }

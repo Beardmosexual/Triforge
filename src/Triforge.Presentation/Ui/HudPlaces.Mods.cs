@@ -51,6 +51,8 @@ internal static partial class HudPlaces
         public Rectangle Box;             // where it is made
         public bool Now;                  // it shows now
         public bool JustMoved;            // the player moved it, it was not drawn since
+        public float At = 1;              // an HD drawing: the size of the HUD it was last drawn at
+        public bool AsItIs;               // it covered the picture once: never drawn at another size
         private long _seen;
         private int _times, _moves;
 

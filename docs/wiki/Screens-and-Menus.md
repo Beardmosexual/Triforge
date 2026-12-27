@@ -182,13 +182,53 @@ Game.Ui.Hud.Add("MyMod.Shield", "Shield", p =>
 // a mark over Link: it stays on him
 Game.Ui.Hud.AddFixed(p =>
 {
-    var over = p.GamePoint(Game.Link.ScreenX + 8, Game.Link.ScreenY - 12);
+    var (x, y) = Game.Link.ShownAt;
+    var over = Game.World.PointOn(p, x + 8, y - 12);
     p.TextCentered("!", over.X, over.Y, UiTheme.Gold);
 });
 ```
 
+`ShownAt` is where the picture being drawn has an actor, and `Game.World.PointOn` where a point of the world is in the window. On a
+screen faster than the game (motion smoothing), pictures are drawn between two of its frames, everything part of the way: a mark placed
+by `X` and `Y` would tremble around what it marks.
+
+The player also chooses the HUD's size, and all this follows it: the clock and the drawing are bigger or smaller with the game's
+own hearts, `PlaceOf` is where they are at that size. `Game.Ui.Hud.Under(62)` is how low the foot of the magic's bar is now, for what
+starts just under it; `Game.Ui.Hud.Size` is the size itself, 1 as the game has it.
+
 In a drawing, `p.Moved` tells that the player put it elsewhere (nothing to make way for any more), and `p.WhereShown(box)` where
 one of its boxes is in the window, for what is tapped or clicked.
+
+## In the place, under the HUD
+
+`AddFixed` draws over everything, the hearts and the texts too. What belongs to the place Link is in goes under them, with `AddUnder`: a
+darkness, a fog, a light, a mark on the ground. It is over the world and all its HD effects, and it fades with the game's picture at the
+doors. Nothing is drawn over a map: a dungeon's, or the world's, which it leaves softly as the map opens.
+
+`p.Veil` lays many colors at once, smooth from one to the next: a small field of them (one for 8 to 16 pixels of the window is plenty),
+spread over the picture. `Color.Black * 0.6f` darkens; a color with no alpha adds light.
+
+```csharp
+using Microsoft.Xna.Framework;
+
+Color[] field = [];
+
+Game.Ui.Hud.AddUnder(p =>
+{
+    if (!Game.World.IsIndoors) return;
+    int w = p.GameView.Width / 16, h = p.GameView.Height / 16;
+    if (field.Length != w * h) field = new Color[w * h];
+    var (x, y) = Game.Link.ShownAt;
+    var light = Game.World.PointOn(p, x + 8, y + 12);
+    for (int i = 0; i < field.Length; i++)
+    {
+        var at = new Vector2(i % w + 0.5f, i / w + 0.5f) * 16;                       // this color's place in the picture
+        float far = Vector2.Distance(at, light) / (60 * p.GameScale);                // 1: 60 of the game's pixels from Link
+        field[i] = Color.Black * Math.Clamp(far - 0.3f, 0, 0.8f);
+    }
+    p.Veil(w, h, field, p.GameView);
+});
+```
 
 ## Notices
 
@@ -240,6 +280,74 @@ Game.Events.Frame.Ended.Subscribe(e =>
         Game.Ui.ShowSelectMenu();
 });
 ```
+
+### A key and a button of the mod's own
+
+A [control](ModControl) is a key, and an input of the controller, that the game does not use. `AddControl` gives it a name, a line
+of help and what it is on until the player says otherwise.
+
+```csharp
+using Microsoft.Xna.Framework.Input;
+
+var journal = context.AddControl("journal", "Open the journal", "What happened in Hyrule today.",
+    ControlInput.OfKey(Keys.J), ControlInput.OfController("L2"));
+journal.Pressed.Subscribe(() => Game.Ui.Notifications.Show(null, 0, "Journal", "Nothing new today"));
+```
+
+- The player finds it in the options, Controls, « Change buttons », under the mod's name, with the game's own: they change it, or
+  leave it on nothing. The game keeps their choice.
+- An input that already does something is never taken: the control starts without it, and the player gives it one. Free on a
+  controller as the game comes: `L2`, `R2` (the triggers) and the right stick's ways (`RsUp`...).
+- `IsHeld`, `IsPressed` and `IsReleased` are for the frame of the game: a replay gives back what was held when it was recorded.
+  `IsHeldNow` reads the devices themselves, for a screen of the mod's while the game stands still.
+- `KeyboardText` and `ControllerText` say what it is on now, to write on the screen: `$"Press {journal.KeyboardText}"`.
+- Two or three inputs held together: the same function with a list for each, `new[] { ControlInput.OfKey(Keys.LeftShift), ... }`.
+
+### What A would do
+
+`Game.Link.ActionOfA` is what the A button would do where Link stands, as the game itself chooses: lift, read, open, talk, buy, dash.
+`ActionTarget` is the one it is about.
+
+```csharp
+using Triforge.Presentation.Ui;
+
+Game.Ui.Hud.Add("MyMod.Action", "What A does", p =>
+{
+    string says = Game.Link.ActionOfA switch
+    {
+        LinkAction.Talk => "Talk", LinkAction.Read => "Read", LinkAction.Open => "Open", LinkAction.Lift => "Lift", _ => null,
+    };
+    if (says == null) return;
+    var over = p.GamePoint(Game.Link.ScreenX + 8, Game.Link.ScreenY - 12);
+    p.TextCentered(says, over.X, over.Y, UiTheme.Gold, UiTextSize.Small);
+});
+```
+
+A mod that waits for A itself (a board of its own to read) says so with `Game.Link.TellAction(LinkAction.Read)` at each frame it does.
+
+### The shortcuts
+
+The pause menu, the turbo, the save states and the others are [GameShortcut](GameShortcut)s: `Game.Controls.Shortcut(what, keyboard)` is
+what one is on, `SetShortcut` changes it, `KeptFor(input)` tells what an input already does. `Game.Controls.Turbo` runs the game
+faster until it is set to false. `Game.Controls.ChangeScreen` puts a screen of the mod's in place of « Change buttons »;
+`OfMods` gives it every control the mods added.
+
+## A line in the options
+
+`AddOption` puts a line of the mod's at the end of one of the options' tabs, under the mod's name: a choice, on and off, a menu or a
+screen. The options of a mod that has several stay on its own page (`AddMenu`).
+
+```csharp
+bool shown = context.Settings.Get("clock", true);
+context.AddOption(OptionsPage.Video, "Show the clock", "The hour of Hyrule beside the hearts.",
+    () => shown, on => { shown = on; context.Settings.Set("clock", on); });
+```
+
+## A screen and a recording
+
+A replay, a bug report's for one, plays the buttons again, and there is nobody to answer a screen. A screen a mod opens during the
+game is not shown then: it opens and closes at once, and what was chosen on it is put back from the recording. A mod's screen that must
+be seen in a replay says `OpensInReplays`.
 
 ## The mouse and the fingers
 

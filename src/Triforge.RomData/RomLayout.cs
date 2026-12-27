@@ -132,6 +132,14 @@ public sealed partial class RomLayout
     public (int From, int To, int Size)? TextLayerMove;
 
     /// <summary>
+    /// Where the second half of the text layer's tiles is (0x100-0x1FF, 0x1000 bytes), for a version whose screens
+    /// upload it after its font's (TransferFontToVRAM: 0x1000 words, the USA's 0x800): the credits' small Y and Z,
+    /// their apostrophe, their full stop, their accents. 0: a version without. Written into the tables file as
+    /// kFont_SecondHalf.
+    /// </summary>
+    public int FontSecondHalf;
+
+    /// <summary>
     /// The values this version's code holds its own way where the USA's has them in its instructions (the port's own
     /// tables of them, by name): the codes of the name grid's arrows and END, the item menu's words it does not draw...
     /// </summary>
@@ -149,11 +157,11 @@ public sealed partial class RomLayout
     /// Latin letters with them draws its own (written into the tables file as kHud_NoLatinLetters).</summary>
     public bool HudNoLatinLetters;
 
-    /// <summary>The French, German and Canadian versions' credits letters: small A-L 0xE4-0xEF, M-Z 0xF4-0x101; big
-    /// A-O 0x00-0x0E (I 0xE0), P-Z 0x1F-0x29.</summary>
+    /// <summary>The French, German and Canadian versions' credits letters: small A-L 0xE4-0xEF, M-Z 0xF4-0x101
+    /// (Y and Z in <see cref="FontSecondHalf"/>); big A-P 0x00-0x0F (I 0xE0), Q-Z 0x20-0x29.</summary>
     public static readonly ushort[] CreditsLettersEuropean = Letters(
         Enumerable.Range(0, 26).Select(i => i < 12 ? 0xe4 + i : 0xf4 + i - 12),
-        Enumerable.Range(0, 26).Select(i => i == 8 ? 0xe0 : i < 15 ? i : 0x1f + i - 15), 0xa1);
+        Enumerable.Range(0, 26).Select(i => i == 8 ? 0xe0 : i < 16 ? i : 0x20 + i - 16), 0xa1);
 
     /// <summary>The Japanese versions' credits letters: small A-Z 0x19F, 0x1B0-0x1B1, 0x1B4-0x1B7, 0x1DC-0x1DF,
     /// 0x1F0-0x1FE; big A-F 0x14A-0x14F, G-V 0x160-0x16F, W-Z 0x180-0x183; the apostrophe 0x1A8.</summary>
@@ -369,10 +377,10 @@ public sealed partial class RomLayout
             new("kGeneratedBombosArr", false, 0x8890FC, 256),
             new("kGeneratedEndSequence15", false, 0x8ED755, 256),
             new("kEnding_Credits_Text", false, 0x8EDBA8, 1989),
-            new("kEnding_Credits_Offs", true, 0x8EE31D, 394),
+            new("kEnding_Credits_Offs", true, 0x8EE319, 392),   // (two lines fewer than the USA's: 0E:E820, 0E:E828)
             new("kEnding_MapData", true, 0x8EDA68, 160),   // the credits' letters' tiles (its Credits_CharacterToTile)
             new("kEnding0_Offs", true, 0x8EECC0, 17),
-            new("kEnding0_Data", false, 0x8EE924, 917),
+            new("kEnding0_Data", false, 0x8EE924, 924),   // (seven letters more than the USA's)
             new("kPalette_DungBgMain", true, 0x9BD734, 1800),
             new("kPalette_MainSpr", true, 0x9BD218, 120),
             new("kPalette_ArmorAndGloves", true, 0x9BD308, 75),
@@ -519,10 +527,10 @@ public sealed partial class RomLayout
             new("kGeneratedBombosArr", false, 0x8890FC, 256),
             new("kGeneratedEndSequence15", false, 0x8ED755, 256),
             new("kEnding_Credits_Text", false, 0x8EDBA8, 1989),
-            new("kEnding_Credits_Offs", true, 0x8EE31D, 394),
+            new("kEnding_Credits_Offs", true, 0x8EE319, 392),   // (two lines fewer than the USA's: 0E:E820, 0E:E828)
             new("kEnding_MapData", true, 0x8EDA68, 160),   // the credits' letters' tiles (its Credits_CharacterToTile)
             new("kEnding0_Offs", true, 0x8EECC0, 17),
-            new("kEnding0_Data", false, 0x8EE924, 917),
+            new("kEnding0_Data", false, 0x8EE924, 924),   // (seven letters more than the USA's)
             new("kPalette_DungBgMain", true, 0x9BD734, 1800),
             new("kPalette_MainSpr", true, 0x9BD218, 120),
             new("kPalette_ArmorAndGloves", true, 0x9BD308, 75),
@@ -669,10 +677,10 @@ public sealed partial class RomLayout
             new("kGeneratedBombosArr", false, 0x8890FC, 256),
             new("kGeneratedEndSequence15", false, 0x8ED755, 256),
             new("kEnding_Credits_Text", false, 0x8EDBA8, 1989),
-            new("kEnding_Credits_Offs", true, 0x8EE31D, 394),
+            new("kEnding_Credits_Offs", true, 0x8EE319, 392),   // (two lines fewer than the USA's: 0E:E820, 0E:E828)
             new("kEnding_MapData", true, 0x8EDA68, 160),   // the credits' letters' tiles (its Credits_CharacterToTile)
             new("kEnding0_Offs", true, 0x8EECC0, 17),
-            new("kEnding0_Data", false, 0x8EE924, 917),
+            new("kEnding0_Data", false, 0x8EE924, 924),   // (seven letters more than the USA's)
             new("kPalette_DungBgMain", true, 0x9BD734, 1800),
             new("kPalette_MainSpr", true, 0x9BD218, 120),
             new("kPalette_ArmorAndGloves", true, 0x9BD308, 75),
@@ -761,7 +769,7 @@ public sealed partial class RomLayout
     public static readonly RomLayout Fr = new()
     {
         CodeRevision = "fr",
-        CreditsLetters = CreditsLettersEuropean,
+        CreditsLetters = CreditsLettersEuropean, FontSecondHalf = 0x8CD6E8,
         CodeOperands = FranceOperands,
         NameFileRom = 0x8E982C, NameFileRomLength = 0x2D6,
         MissingMessages = new[] { 4 },   // the numbers' box (the dialogue's own fix renumbers them)
@@ -928,7 +936,7 @@ public sealed partial class RomLayout
     public static readonly RomLayout Fc = new()
     {
         CodeRevision = "fc",
-        CreditsLetters = CreditsLettersEuropean,
+        CreditsLetters = CreditsLettersEuropean, FontSecondHalf = 0x8CE078,
         CodeOperands = CanadaOperands,
         NameFileRom = 0x8E982C, NameFileRomLength = 0x2D6,
         MissingMessages = new[] { 4 },   // the numbers' box (the dialogue's own fix renumbers them)
@@ -1194,7 +1202,7 @@ public sealed partial class RomLayout
     public static readonly RomLayout De = new()
     {
         CodeRevision = "de",
-        CreditsLetters = CreditsLettersEuropean,
+        CreditsLetters = CreditsLettersEuropean, FontSecondHalf = 0x8CD6E8,
         CodeOperands = GermanyOperands,
         NameFileRom = 0x8E9838, NameFileRomLength = 0x2D6,
         MissingMessages = new[] { 4 },   // the numbers' box (the dialogue's own fix renumbers them)

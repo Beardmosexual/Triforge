@@ -15,7 +15,7 @@ A part a mod adds to the HUD, that the player can move: the pictures of a box ([
 |---|---|
 | `Box Area { get; set; }` | The box the mod draws it in, the game's pixels: it may change (more to show). A drawing in HD: the box of what it last drew, always known by itself. |
 | `string Name { get; set; }` | Its name as the player reads it. |
-| `Box Place { get; }` | Where it shows now, the game's pixels: [ModHudPart.Area](ModHudPart), moved as the player did. |
+| `Box Place { get; }` | Where it shows now, the game's pixels: [ModHudPart.Area](ModHudPart), moved as the player did, at the HUD's [HudDrawings.Size](HudDrawings). |
 | `bool Shown { get; set; }` | It is on the HUD now: false, the player does not see it among the parts to move. A drawing in HD: whether it drew something last; set to false, it is not drawn any more. |
 
 **Methods**

@@ -34,7 +34,7 @@ Triforge starts as the Super Nintendo game plays: every option that changes how 
 - In the game, the last line of each tab, **Original game settings**, shows **Restore n…** (n: the options of the tab that differ). It lists them and asks first, then puts them back to the original game's choice; it shows **As the original** when nothing differs.
 - In the launcher, **Back to the original game's** does the same for the tab shown.
 
-Display preferences have no original choice and are kept by a reset: **Resolution**, **Window size**, **Fullscreen**, **Fill screen**, **VSync** and **Achievements**.
+Display preferences have no original choice and are kept by a reset: **Resolution**, **Render resolution**, **Fullscreen**, **Fill screen**, **VSync** and **Achievements**.
 
 In the tables below, a default marked `*` is not the original game's choice: a reset changes it.
 
@@ -70,6 +70,7 @@ How the game plays. Each game file has its own choices.
 | Turn while dashing | Off, On | Off | Link can change direction while dashing with the Pegasus Boots. |
 | Sword picks up items | Off, On | Off | A sword swing picks up hearts, rupees and other items lying on the ground. |
 | Sword breaks pots | Off, On | Off | With the Master Sword or a better sword, a swing breaks pots. |
+| The first sword too | Off, On | Off | With **Sword breaks pots**, the first sword of the game breaks them too. |
 | Four bombs at once | Off, On | Off | Up to four bombs on screen at the same time (the original game allows two). |
 | Big wallet | Off, On | Off | The wallet holds ten times more rupees; the counter shows the extra digit. |
 | Cancel the bird's flight | Off, On | Off | While choosing where the bird flies, X cancels the trip and leaves Link where he was. |
@@ -117,20 +118,34 @@ The options that only mean something on a computer (the window, the keyboard) ar
 
 ## VIDEO
 
-### The window
+### Picture quality
+
+The first line of the tab sets the picture in one choice. The one in use is lit, and a setting changed by hand afterwards makes it **Custom**.
+
+| Choice | What it does |
+|---|---|
+| Fast | The game as the Super Nintendo shows it, with nothing added: no HD effect, no filter, no screen effect. For a small phone, an old computer or a long battery life. |
+| Balanced | The HD effects that ask little: the water with its foam and its reflections, the lights, the clouds' shadows, the mist and the rain, the soft shadows and the Real world map. They are drawn with 1080 lines at most (720 on a phone). For most devices. |
+| Beautiful | Every HD effect, at the full resolution of the screen: also the sky and the sun in the water, the light on its bottom, rooms lit by their torches alone, the haze of the Dark World and the HD zoom effects. For a good graphics card. |
+| Custom | Your own choices, once you have made some. They are kept when you try another one: choose Custom to find them again. |
+
+Nothing chooses for you: a new profile starts as before. The window, the FPS limit, the shape of the picture, the HUD, the brightness, the hair and the strength of the lights are never touched, nor a Parchment map.
+
+### The screen
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
-| Resolution | Auto, then each display mode of the main screen (640x480 and above) | Auto | Auto uses **Window size** in a window and the desktop resolution in fullscreen. A resolution sizes the window exactly, or switches the screen to it in fullscreen. |
-| Window size | x1, x2, x3, x4, x5, x6 | x3 | Size of the window as a multiple of the Super Nintendo picture. Choosing one sets **Resolution** back to Auto. |
 | Fullscreen | Off, On | Off | Shows the game on the whole screen. |
+| Resolution | Auto, then each display mode of the main screen (640x480 and above) | Auto | The size of the game's window: Auto makes it as large as the screen comfortably allows. In fullscreen Auto keeps the screen as it is and a resolution switches the screen to it. |
 | Fill screen | Off, On | Off | Scales the picture to fill the window or the screen. Off keeps every pixel the same size, which can leave black borders. |
-| Aspect ratio | Auto, 4x3, 16x9, 16x10, 18x9, 21x9 | 4x3 | Shows more of the world on the sides. Auto matches the shape of the screen or of the chosen resolution. Rooms stay dark past their walls. |
-| Taller screen | Off, On | Off | Shows sixteen more lines at the bottom of the picture. |
-| Wide camera | Off, On | On `*` | With a wide or taller screen, the view stays inside the current area at its edges, so no black band shows. Link is then off center near the edges. |
-| Enemies as on the console | Off, On | Off | With a wide or taller screen, the enemies wake up and move only once they are where the original 4:3 picture would show them, for those who know the game's timing by heart. Some then appear inside the picture instead of walking in from its edge. |
+| Render resolution | Full, 1440p, 1080p, 720p, 540p | Full | How finely the filters, the HD effects and the drawn world maps are made before the picture is enlarged to the screen. Lower is faster and saves a battery. Without them it changes nothing. The menus stay sharp. |
+| FPS limit | 30, 50, 60, 90, 120, 144, 160, Max | 60 | Most pictures shown per second. The game always runs at its normal speed of sixty frames per second. A limit above what the screen can show follows the screen. Max draws as fast as the computer can; with **VSync** it follows the screen too. |
+| Motion smoothing | Off, On | On `*` | With an **FPS limit** above 60, the pictures between two of the game's frames show the scrolling and the characters part of the way. The game still runs at 60 frames per second; the picture shows about half a frame later. |
+| VSync | Off, On | Off | Waits for the screen to refresh before showing a picture, so no tearing line appears, with **FPS limit** on Max too. With an FPS limit at or above the refresh rate of the screen, the pictures always follow the screen. |
 
-On Android, in place of the window's options:
+A change of **Resolution** or **Fullscreen** asks **Keep this display?**. With no answer, the previous display comes back by itself after 15 seconds.
+
+On Android, in place of **Fullscreen** and **Resolution**:
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
@@ -140,7 +155,14 @@ On Android, in place of the window's options:
 
 On the second screen, or under the game in portrait, the third tab holds any menu your mods add to the options (a randomizer's tracker, a checklist), or the achievements, while you play. Touch the tab to open it, touch it again to choose another menu. The choice is kept. Menus made in the look of the original game are not in the list. On the map of the overworld, the buttons at the right go nearer, further, and to the whole world.
 
-A change of **Resolution**, **Window size** or **Fullscreen** asks **Keep this display?**. With no answer, the previous display comes back by itself after 15 seconds.
+### How much you see
+
+| Option | Choices | Default | What it does |
+|---|---|---|---|
+| Aspect ratio | Auto, 4x3, 16x9, 16x10, 18x9, 21x9 | 4x3 | Shows more of the world on the sides. Auto matches the shape of the screen or of the chosen resolution. Rooms stay dark past their walls. |
+| Taller screen | Off, On | Off | Shows sixteen more lines at the bottom of the picture. |
+| Wide camera | Off, On | On `*` | With a wide or taller screen, the view stays inside the current area at its edges, so no black band shows. Link is then off center near the edges. |
+| Enemies as on the console | Off, On | Off | With a wide or taller screen, the enemies wake up and move only once they are where the original 4:3 picture would show them, for those who know the game's timing by heart. Some then appear inside the picture instead of walking in from its edge. |
 
 ### The picture
 
@@ -149,32 +171,24 @@ A change of **Resolution**, **Window size** or **Fullscreen** asks **Keep this d
 | Filter | Off, Sharp, Smooth, Eagle, Scale2x, 2xSaI, Super 2xSaI, Super Eagle, HQ2x, xBRZ, Scale3x, Bicubic, Catmull-Rom, Mitchell, B-Spline, Lanczos, Sharpened smooth, ScaleFX, Super-xBR, HQ3x, HQ4x, ScaleHQ | Off | How the pixels are scaled to the screen. Off draws every pixel exactly as the Super Nintendo made it. The help of the screen describes the chosen filter. |
 | Screen effect | Off, Scanlines, CRT, LCD, NTSC, NTSC CRT, CRT Lottes, Aperture grille, Shadow mask, Slot mask, NTSC CRT Lottes, Game Boy, VHS, Bloom, Black and white, Sepia | Off | What kind of screen shows the picture. It combines with any filter. |
 | Brightness | 50% to 150%, by steps of 10% | 100% | How bright the game's picture is, after the filter and the effects. Above 100% the dark places get lighter the most: black stays black and white is not washed out. Below 100% the whole picture is dimmer. The menus drawn over the game (the pause menu, the options) keep their own light; the options show a live picture of the game beside the line. |
-| Motion smoothing | Off, On | On `*` | With an **FPS limit** above 60, the pictures between two of the game's frames show the scrolling and the characters part of the way. The game still runs at 60 frames per second; the picture shows about half a frame later. |
-| Fast renderer | Off, On | Off | A faster graphics engine that draws a whole line at once. It is always used for a wide or taller screen. |
 | Hair color | Original, Custom | Original | The color of Link's hair, picked in a color picker among the colors the Super Nintendo can show. Link drawn from other graphics keeps his own colors. |
 
-### Speed
+### The HUD and the menus
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
-| FPS limit | 30, 50, 60, 90, 120, 144, 160, Max | 60 | Most pictures shown per second. The game always runs at its normal speed of sixty frames per second. A limit above what the screen can show follows the screen. Max draws as fast as the computer can; with **VSync** it follows the screen too. |
-| VSync | Off, On | Off | Waits for the screen to refresh before showing a picture, so no tearing line appears, with **FPS limit** on Max too. With an FPS limit at or above the refresh rate of the screen, the pictures always follow the screen. |
-
-### Shown on the screen
-
-| Option | Choices | Default | What it does |
-|---|---|---|---|
+| HUD size | 50%, 60%, 75%, 90%, 100%, 110%, 125%, 150%, 175% | 100% | How big the hearts, the magic, the item, the counters and what your mods add to them are. Above 100% they grow as far as they fit side by side in the picture: a little in the original 4:3 picture, much more in a wide one. |
 | Spread the HUD | Off, On | Off | With a wide screen the magic and the item go to the left of the picture, the counters to its middle and the hearts to its right, with the same space between them, instead of staying where the 4:3 picture ends. On a phone they stop beside the touch buttons. |
 | Move the HUD | Open | | Puts each part of the game's display where you want it, over the game: the hearts, the magic, the item, the counters, the keys, the items on L, R and X, and what your mods add, whatever the mod: anything one of them showed in the last two minutes can be moved. With the controller or the keyboard, choose a part, pick it up, move it, put it down; or drag it with the mouse or a finger. **Put back** and **Put all back** undo it. Each profile of the launcher keeps its own places. |
-| Show FPS | Off, Title, Screen | Off | Pictures shown per second. Title puts it in the window title, Screen in the top right corner. |
-| Show UPS | Off, Title, Screen | Off | Game frames run per second. Sixty is the normal Super Nintendo speed. |
-| Show play time | Off, Title, Screen | Off | The time played on the game file. A plus after it: the game file was begun before its time was counted. |
+| Menu text size | Normal, Large, Larger | Normal | The size of the text in the engine's menus: the pause menu, the options, the achievements and the mods' pages. The game's own text keeps its size; the hearts and the counters have theirs, **HUD size**. |
 
-### Menus
+### Counters
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
-| Menu text size | Normal, Large, Larger | Normal | The size of the text in the engine's menus: the pause menu, the options, the achievements and the mods' pages. The game's own text and its HUD keep their size. |
+| Show play time | Off, Title, Screen | Off | The time played on the game file. A plus after it: the game file was begun before its time was counted. |
+| Show FPS | Off, Title, Screen | Off | Pictures shown per second. Title puts it in the window title, Screen in the top right corner. |
+| Show UPS | Off, Title, Screen | Off | Game frames run per second. Sixty is the normal Super Nintendo speed. |
 
 The VIDEO tab's restore gives no filter, no effect, a brightness of 100% and a four by three picture; the window and screen settings are kept.
 
@@ -236,6 +250,9 @@ All but **HD water** act only when **HD water** is on.
 | Sound effects | Off, On | On | Plays the sound effects. |
 | Effects to the sides | Original, Softer, Off | Original | How far a sound at the side of the screen moves to the speaker of that side. The game plays it almost only there, which can seem faint on headphones. **Softer** plays more of it in the other speaker, **Off** the same in both. |
 
+The game is heard on the sound output your system uses. Plug in a headset, unplug it or choose another output while you play: the game
+follows within a second or two. With no output at all it plays without sound, and is heard as soon as there is one.
+
 ### Quality
 
 | Option | Choices | Default | What it does |
@@ -264,8 +281,10 @@ The keys and buttons themselves are described in [Controls](Controls).
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
+| Swap A/B and X/Y | Off, On | Off | A and B change places on your controller, and so do X and Y. For a controller on which they are the wrong way round, as they can be on a Nintendo or a Super Nintendo style one: see [Controls](Controls#a-and-b-the-wrong-way-round). |
 | Stick moves Link | Off, On | On | A controller's left stick moves Link as the cross does. Off: only the cross moves him. |
 | Stick dead zone | 10%, 20%, 30%, 40%, 50% | 30% | How far a stick must be pushed before it counts. |
+| Controller in the background | Off, On | Off | The controller still plays while another window is in front: a chat, a guide, the program that streams your game. The keyboard and the mouse only play while the game's own window is in front. Not on Android. |
 | Vibration | Off, On | On | The controller shakes when a mod asks for it, such as a fish biting. The game itself has no vibration. |
 
 ## SYSTEM

@@ -52,4 +52,38 @@
     <AndroidAsset Include="..\..\LICENSE" Link="Assets\files\LICENSE.txt" />
     <AndroidAsset Include="..\..\THIRD-PARTY-NOTICES.txt" Link="Assets\files\THIRD-PARTY-NOTICES.txt" />
   </ItemGroup>
+  <!--
+    The game's own code and MonoGame's compiled ahead for the phones' processors (ReadyToRun), in the released app: compiled while
+    playing, a small phone stops at every new thing and runs slow code for minutes. Android's own tools only do it with the
+    libraries trimmed, which the mods forbid (above). Done here on the assemblies as they go into the app, by the same compiler;
+    what the system's libraries have already, and Mono.Android (its bindings, 40 MB, little of it used), stay as they are.
+    CompiledAhead=false: without, to compare.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(CompiledAhead)' == ''">
+    <CompiledAhead>true</CompiledAhead>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CompiledAhead)' == 'true'">
+    <PackageDownload Include="Microsoft.NETCore.App.Crossgen2.$(NETCoreSdkRuntimeIdentifier)" Version="[$(BundledNETCoreAppPackageVersion)]" />
+    <AheadProcessor Include="arm64-v8a" Arch="arm64" />
+    <AheadProcessor Include="x86_64" Arch="x64" />
+  </ItemGroup>
+  <Target Name="CompileAhead" AfterTargets="_LinkAssembliesNoShrink" Condition="'$(CompiledAhead)' == 'true'">
+    <PropertyGroup>
+      <AheadCompiler>$(NuGetPackageRoot)microsoft.netcore.app.crossgen2.$(NETCoreSdkRuntimeIdentifier.ToLowerInvariant())/$(BundledNETCoreAppPackageVersion)/tools/crossgen2</AheadCompiler>
+      <AheadCompiler Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(AheadCompiler).exe</AheadCompiler>
+      <AheadFolder>$(MSBuildProjectDirectory)/$(IntermediateOutputPath)ahead/</AheadFolder>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(AheadCompiler)')" Text="The compiler of the code made ahead is not there: $(AheadCompiler)" />
+    <ItemGroup>
+      <AheadFile Include="$(MonoAndroidIntermediateAssemblyDir)%(AheadProcessor.Identity)/Triforge*.dll;$(MonoAndroidIntermediateAssemblyDir)%(AheadProcessor.Identity)/MonoGame.Framework.dll">
+        <Arch>%(AheadProcessor.Arch)</Arch>
+        <Processor>%(AheadProcessor.Identity)</Processor>
+      </AheadFile>
+    </ItemGroup>
+    <RemoveDir Directories="$(AheadFolder)" />
+    <MakeDir Directories="$(AheadFolder)%(AheadProcessor.Identity)" />
+    <Exec Command="&quot;$(AheadCompiler)&quot; &quot;%(AheadFile.FullPath)&quot; -o:&quot;$(AheadFolder)%(AheadFile.Processor)/%(AheadFile.Filename).dll&quot; -r:&quot;$([System.IO.Path]::GetDirectoryName('%(AheadFile.FullPath)'))/*.dll&quot; --targetos:android --targetarch:%(AheadFile.Arch) -O" StandardOutputImportance="low" />
+    <Copy SourceFiles="$(AheadFolder)%(AheadFile.Processor)/%(AheadFile.Filename).dll" DestinationFiles="%(AheadFile.FullPath)" />
+    <Message Importance="high" Text="Compiled ahead: @(AheadFile->Count()) assemblies" />
+  </Target>
 </Project>

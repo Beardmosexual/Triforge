@@ -9,7 +9,7 @@ public abstract class Actor : IActor, IGameObject, IPlaced
 
 The base of every actor: what all share (place, speed, facing, body, the mods' data, its removal). The kinds add what is theirs; a mod writes once what works on any actor.
 
-**Reached with** `Game.Actors.Alive[...]`, `Game.Actors.Alive.Alive[...]`, `Game.Ancillas[...].Removed[...].Actor`
+**Reached with** `Game.Actors.Alive[...]`, `Game.Link.ActionTarget`, `Game.Actors.Alive.Alive[...]`
 
 **Its kinds** [Ancilla](Ancilla), [Creature](Creature), [RemoteActor](RemoteActor)
 
@@ -33,6 +33,7 @@ The base of every actor: what all share (place, speed, facing, body, the mods' d
 | `PropertyBag Properties { get; }` | The mods' own data kept on this actor ([PropertyKey](PropertyKey-T)). |
 | `GameEvent<ActorEventArgs> Removed { get; }` | This actor is gone (its slot freed or taken by another). |
 | `double? Scale { get; set; }` | Its size: 1.00 the game's, 2.00 twice as big, 0.50 half (0.25 to 4). Its picture (the game's or its look) is drawn that much bigger or smaller around its feet, and its body for touching (its hit box) grows or shrinks with it. Null: its type's ([ActorType.Scale](ActorType)). Sprites and ancillas. |
+| `(int, int) ShownAt { get; }` | Where the picture being drawn shows it: the top left of its body in world pixels, raised by its height. For what a mod draws on it at the window's size ([HudDrawings](HudDrawings)), [WorldRegistry.PointOn](WorldRegistry) gives the window's point. With motion smoothing, pictures are drawn between two of the game's frames and it is part of the way in them: a mark or a light placed by [Actor.X](Actor) and [Actor.Y](Actor) would tremble around it. Elsewhere than in a drawing: its place now. |
 | `abstract ActorType Type { get; }` | What the actor is (its type: the same for every Octorok, every arrow), null for Link. |
 | `abstract int VelocityX { get; set; }` | Speed in 1/16 pixel per frame (16 = one pixel each frame), -128..127. |
 | `abstract int VelocityY { get; set; }` | Speed along y, 1/16 pixel per frame, -128..127. |
@@ -45,6 +46,7 @@ The base of every actor: what all share (place, speed, facing, body, the mods' d
 
 | Member | What it does |
 |---|---|
+| `int BreakTerrain(bool rocks = false)` | Breaks the tall grass, the bushes and the pots its body ([Actor.HitBox](Actor)) touches, on its floor, as Link's sword does ([WorldRegistry.Break](WorldRegistry)): how many. Called each frame, a mod's shot cuts its way through them. `rocks`: the small rocks too. |
 | `int DistanceTo(int x, int y)` | The distance in pixels to a place. |
 | `int DistanceTo(IPlaced other)` | The distance in pixels to another thing's place. |
 | `void FaceMovement()` | Faces the way it moves (the larger axis of its speed), when it moves. |

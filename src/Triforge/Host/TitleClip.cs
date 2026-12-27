@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Triforge.Diagnostics;
 using Triforge.Host.Rendering;
+using Triforge.Presentation;
 using Triforge.ZeldaGame;
 
 namespace Triforge.Host;
@@ -62,7 +63,7 @@ internal sealed class TitleClip
 
     /// <summary>After the game's picture is made: once at the title, the HD passes drawn into a picture of its own,
     /// kept as the clip's one picture.</summary>
-    public void AfterGamePicture(GraphicsDevice gd, ShaderPipeline shaders, Texture2D picture, Display display, uint frame, int w, int h)
+    public void AfterGamePicture(GraphicsDevice gd, ShaderPipeline shaders, FrameRenderer game, Display display, uint frame, int w, int h)
     {
         if (Done || !AtTitle(frame))
             return;
@@ -71,12 +72,12 @@ internal sealed class TitleClip
         shaders.Output = target;
         try
         {
-            shaders.Draw(picture, dest, frame, w, h);
+            shaders.Draw(game.Picture, dest, frame, w, h, game.Hud);
         }
         finally
         {
             shaders.Output = null;
-            gd.SetRenderTarget(null);
+            WindowPicture.Set(gd);
         }
         Write(target);
         Done = true;

@@ -21,6 +21,7 @@ One of the game's dungeons: its name, its prize, and what the game file holds of
 | `DungeonId Id { get; }` | Which dungeon it is. |
 | `bool IsHere { get; }` | Link is in it. |
 | `int Keys { get; set; }` | Small keys of it in the game file (the HUD's count while inside). |
+| `DungeonMap Map { get; }` | Its map: its floors, their rooms where the game's map has them, what Link has seen of them, and its boss's place. The same one each time; what it tells of the game file is read as it is asked. |
 | `string Name { get; set; }` | Its name ("Eastern Palace"); set: one of its own (null: the game's again). |
 | `string OriginalName { get; }` | Its name in the game. |
 | `DungeonPrize? OriginalPrize { get; }` | The game's own prize of it (null for a dungeon with none). |
@@ -32,4 +33,4 @@ One of the game's dungeons: its name, its prize, and what the game file holds of
 |---|---|
 | `override string ToString()` | Its [Dungeon.Name](Dungeon). |
 
-**Types used here:** [DungeonId](DungeonId), [DungeonPrize](DungeonPrize)
+**Types used here:** [DungeonId](DungeonId), [DungeonMap](DungeonMap), [DungeonPrize](DungeonPrize)

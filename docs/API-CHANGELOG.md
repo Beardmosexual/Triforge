@@ -4,6 +4,52 @@ One section per version of the modding API (`ModApi.Version`). A major version m
 
 ## 14.5
 
+- **A mod's own keys and buttons.** `ModContext.AddControl` (`ModControl`): a key and a controller's input with a name, which the player
+  changes in « Change buttons »; a replay gives them back. `Game.Controls`: `Shortcut`, `SetShortcut`, `ClearShortcut`, `ResetShortcuts`
+  (`GameShortcut`: pause menu, turbo, save states...), `KeptFor`, `SetAll`, `OfMods`, `ChangeScreen`, `Turbo`, `RunsFaster`, `HeldInputs`,
+  `HeldByTouch`, `KeyboardActive`, `ControllersActive`. `ControlInput.Word` and `Parse`, to keep one in a file.
+- **What A would do.** `Game.Link.ActionOfA`, `ActionTarget`, `TellAction` (`LinkAction`).
+- **A mod's lines in the options' tabs.** `ModContext.AddOption` (`OptionsPage`): a choice, on and off, a menu, a screen.
+- **Before or after the other mods.** `Subscribe(handler, HandlerOrder)`.
+- **The mods that run.** `Game.Mods`: `All`, `Find`, `IsRunning(id, atLeast)`.
+- **Screens and recordings.** A screen a mod opens during the game is not shown in a replay, and what was chosen on it is put back:
+  `ModScreen.OpensInReplays`, `ModHdScreen.OpensInReplays` for one that must be seen.
+- **Bushes, grass, pots and rocks broken by a mod.** `Game.World.Break`, `BreakableAt`, `Actor.BreakTerrain`; `ModSpriteType.Kind`.
+- **A mod's marks on any map of the world.** `Game.World.Map.PointOn(painter, x, y)`, `Presence`, `Zoom`.
+- **Drawn into the game's picture, under its HUD.** `Game.Ui.Hud.AddUnder(draw)`: over the world and the HD effects, under the HUD, the
+  texts and the menus: a darkness with lights, a fog, a mark on the ground. `UiPainter.Veil`: colors that blend from one to the next.
+- **A dungeon's map as objects.** `Dungeon.Map` and `ModDungeon.Map` (`DungeonMap`): `Floors`, `Rooms`, `Find`, `BossRoom`, `BossAt`,
+  `IsBossBeaten`; a floor's `Number`, `Name`, `Picture`; a room's `Column`, `Row`, `Quarters`, `Seen`, `Shown` (`RoomQuarters`).
+  `Game.World.Floor`: the floor Link is on.
+- **A room drawn apart.** `Game.Graphics.RoomDrawing(definition)` or `(room)` (`RoomDrawing`): `Picture`, `Pixels` (one layer alone), `TileAt`,
+  `BehaviorAt`, `DrawTile`, `Lamp`; read on any thread once made.
+- **The squares of the game's pictures.** In a look: `Game.Graphics.GamePieces`, `DrawGamePicture(change)`, `Recolor.Piece` (`GamePiece`): moved,
+  turned, left out. `SpriteFrame.SpriteChars`: any square of the graphics a sprite's picture was made from. A character with a look keeps
+  the soft shadow of the HD effects.
+- **`Game.Sound.PlayMusic` plays any track anywhere**: the overworld's in a room, the credits' in a dungeon... were silent there (the events and
+  the maps of an edited game data too).
+- **Where the picture shows things.** `Actor.ShownAt`, `Game.World.PointOn(painter, x, y)`, `ShownView`: right in the pictures between two
+  of the game's frames too (motion smoothing), where a mark placed by `X` and `Y` trembles.
+- **The HUD's size**, chosen by the player: `Game.Ui.Hud.Size`, `Under`.
+- A boss a mod or an edited game data puts elsewhere keeps its object (`Sprite`) when the game gives it the slot it expects.
+- **Rooms joined into one (`Rooms.SetBigRoom`): each part has its own flags.** Keys, pieces of heart, bombed walls, statues and blocks on
+  switches, star tiles, rupees on the floor, falling floors and crystal pegs act on the part they are in, wherever Link stands.
+  `Game.World.Here`, `Game.World.Room` and `Room.IsHere` always tell the part Link is in.
+- **The sprites past the game's sixteen** (a big room's other parts, many enemies in one place) are as the others: drawn whole (Mini-Moldorms,
+  Swamolas, Chain Chomps), with their looks, their colors, their shadow and their reflection, and reached by what reaches the others: a
+  statue or a block pushed onto them, bumpers, the fire rod's burst, a block of Somaria, a guard's bomb, a boss's death, thieves. A mod's own
+  sprites only get the blows and the pushes.
+- **A boss in a part of a big room**, or in a room whose sixteen places are taken, is given the place its code expects. It waits, drawn but
+  still, until Link comes into its part; its end, its heart container and its room's mark are that part's, whose neighbors stay as they
+  are. What a room has fall or appear by itself (a Wallmaster, flying tiles, cannon balls) does so while Link is in its part.
+- **`Sprite.Kill()` on one of the game's bosses** ends it as Link's last blow does: its explosions, its heart container once its other parts are
+  beaten too, its room marked. It vanished in a puff, and its room stayed as if it was alive.
+- **`Game.World.EnterEntrance` and `Rooms.Enter` from inside a room** keep what was done in it (chests, doors, enemies) and the dungeon's keys, as a
+  door does; a room just forgotten (`ForgetState`) stays forgotten. The "Transfer" of an edited game data's events too.
+- **Blocks and lamps.** `RoomDefinition.Blocks` and `Torches` of a room of the game are followed when a mod changes them, and a room
+  defined while Link is in a dungeon has its own at once (blocks already pushed stay where they are).
+- `Room.ForgetState` forgets the enemies beaten, the blocks pushed and the lamps lit too.
+- A save state made in a mod's dungeon keeps the enemies beaten, the pots searched, the blocks and the lamps of its rooms.
 - **The panel beside the game** (a second screen, a phone held upright). `Game.World.Map.DrawOnPanel(draw)`: a mod's marks on
   the panel's map of the overworld, with the way from a world point to its place there. The menus of `ModContext.AddMenu` (HD or
   described) can be kept on the panel while the game is played, with nothing to change in them.

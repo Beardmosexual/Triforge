@@ -61,14 +61,21 @@ public sealed partial class GraphicsRegistry
     public ModImage SpriteChars(int ch, int size, int palette, bool flipX = false)
     {
         var ppu = ZeldaRtl.Env.ppu;
-        int baseAdr = (ch & 0x100) != 0 ? ppu.objTileAdr2 : ppu.objTileAdr1;
+        return SpriteChars(ppu.vram, (ch & 0x100) != 0 ? ppu.objTileAdr2 : ppu.objTileAdr1, ppu.cgram, 0x80, ch, size, palette, flipX);
+    }
+
+    // The same from any sprite graphics: words with char 0 (or 0x100) at `table`, colors with the sprites' from `colors`.
+    internal static ModImage SpriteChars(ushort[] vram, int table, ushort[] cgram, int colors, int ch, int size, int palette, bool flipX)
+    {
         var px = new uint[size * size];
         for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
                 int tile = ((((ch & 0xff) >> 4) + (y >> 3)) << 4) | (((ch & 0xf) + (x >> 3)) & 0xf);
-                int c = Pixel(ppu.vram, baseAdr + tile * 16 + (y & 7), 7 - (x & 7));
-                if (c != 0) px[y * size + (flipX ? size - 1 - x : x)] = Rgba(ppu.cgram[0x80 + palette * 16 + c]);
+                int from = table + tile * 16 + (y & 7);
+                if (from < 0 || from + 8 >= vram.Length) continue;   // (graphics that hold a part of the tiles only)
+                int c = Pixel(vram, from, 7 - (x & 7));
+                if (c != 0) px[y * size + (flipX ? size - 1 - x : x)] = Rgba(cgram[colors + palette * 16 + c]);
             }
         return new ModImage(size, size, px);
     }
@@ -139,7 +146,7 @@ public sealed partial class GraphicsRegistry
     }
 
     // A 4 bit pixel: bit planes 0 / 1 in the word at adr, 2 / 3 eight words further.
-    private int Pixel(ushort[] vram, int adr, int bit)
+    private static int Pixel(ushort[] vram, int adr, int bit)
     {
         int p01 = vram[adr & 0x7fff], p23 = vram[(adr + 8) & 0x7fff];
         return (p01 >> bit & 1) | (p01 >> (8 + bit) & 1) << 1 | (p23 >> bit & 1) << 2 | (p23 >> (8 + bit) & 1) << 3;

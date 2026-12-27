@@ -2823,7 +2823,10 @@ public static partial class Ending
 
     private static ushort kEnding_MapData(int i) => Assets.GetAssetU16(Assets.kEnding_MapData_idx, i);
 
-    private static readonly ushort[] kEnding_Credits_Lines = { 394 };   // the credits' lines (a version's own)
+    private static readonly ushort[] kEnding_Credits_Lines = { 394 };
+
+    /// <summary>The lines of the credits' staff roll (a version's own: the Japanese ones' 392).</summary>
+    internal static int CreditsLines => VersionTables.Words("kEnding_Credits_Lines", kEnding_Credits_Lines)[0];
 
     public static void Credits_AddNextAttribution()
     {  // 8ebe24
@@ -2834,7 +2837,7 @@ public static partial class Ending
         Set_vram_upload_data(dst + 2, kEnding_MapData(159));
         dst += 3;
 
-        if (R18 < VersionTables.Words("kEnding_Credits_Lines", kEnding_Credits_Lines)[0])
+        if (R18 < CreditsLines)
         {
             int src = Assets.GetAssetU16(Assets.kEnding_Credits_Offs_idx, R18);  // &kEnding_Credits_Text[kEnding_Credits_Offs[R18]]
             if (Assets.GetAssetU8(Assets.kEnding_Credits_Text_idx, src) != 0xff)

@@ -63,12 +63,53 @@ A registered type is also in `Game.ModTypes` under its full name, with the event
 
 | Member | What it is |
 |---|---|
+| `Kind` | What it is: an enemy, unless it says otherwise (a shot, a thing to pick up, a decoration...). It decides its list in `Game.Actors`, so whether an attack that looks for enemies finds it. |
 | `Health`, `ContactDamage` | Its hit points, and the damage of its touch. |
 | `HitBoxShape` | Its body, one of the game's shapes. |
 | `RulesFrom` | A sprite of the game whose rules it takes (what hurts it, how it dies). |
 | `Untouchable` | Nothing touches it (a decoration). |
 | `StaysOffScreen` | It keeps acting off the screen. |
 | `OnSpawn(sprite)` | Called as each one appears: set it up, or remove it at once. |
+
+## A shot of your own
+
+A shot is a sprite type that flies straight on. This wave cuts the grass, the bushes and the pots on its way, and strikes
+the enemies as Link's sword beam does.
+
+```csharp
+public sealed class Wave : ModSpriteType
+{
+    private readonly ModImage _picture;
+
+    public Wave(ModImage picture) => _picture = picture;
+
+    public override string Id => "Wave";
+    public override ActorKind Kind => ActorKind.Projectile;    // a shot: not one of the enemies it looks for
+    public override int ContactDamage => 0;             // its touch does nothing to Link
+    public override bool Untouchable => true;           // and his weapons nothing to it
+
+    public override void Update(Sprite wave)
+    {
+        wave.Move();
+        wave.BreakTerrain();
+        foreach (var enemy in Game.Actors.Enemies.Alive.Touching(wave.HitBox))
+            enemy.Hurt(Weapon.Beam);
+        if (wave.TouchesWall() || !Game.World.IsOnScreen(wave.X, wave.Y, 16, 16))
+            wave.Remove();
+    }
+
+    public override void Draw(Sprite wave) => Game.Graphics.DrawWorld(_picture, 0, wave.X, wave.Y);
+
+    public void Shoot()                                 // from Link, the way he faces, three pixels a frame
+    {
+        var (x, y) = Game.Link.Facing switch
+        {
+            Facing.Up => (0, -48), Facing.Down => (0, 48), Facing.Left => (-48, 0), _ => (48, 0),
+        };
+        Spawn(Game.Link.X, Game.Link.Y + 4, wave => (wave.VelocityX, wave.VelocityY) = (x, y));
+    }
+}
+```
 
 ## A boss
 

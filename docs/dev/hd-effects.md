@@ -14,6 +14,17 @@ All behind `GameHost.PortAdditions` and their own [Graphics] option; ZeldaDiff n
   water (WaterMask, ShoreStep x16, WaterBehind, EdgeRows, DistColumns, WaterInfo, TintRows, WaterTint, WaterReflection).
 - **The orchestra** (`Host/Rendering/HdLayers.cs`): which passes are on, the scene, the maps, the final passes'
   parameters. **The final passes** (Water, Lights, Atmosphere, Grade in `Screen.fx`) read the maps.
+- **The night's lights** (`NightLights` in `Screen.fx`, only while `HdLayers.Night`): Link's lamp and the mods' 15 lights, drawn once a
+  picture at twice the Super Nintendo's size; Grade only reads them. Worked out for every pixel of the screen, as they were until
+  1.0.5, they made a night three to four times as long to draw as a day (0.98 ms against 0.16 at 2000 x 1200 on this PC, 0.21 now;
+  a tablet fell from 60 pictures a second to 20). What the final passes work out for each pixel is what a phone pays: anything
+  soft goes in a small picture of its own. Compared with the pictures of before: a level at most, but for the very point of the
+  lamp's cone, on Link.
+- **The window** (`Triforge.Presentation/WindowPicture.cs`): each picture is drawn aside and given to the screen whole, in one
+  copy. Whoever draws into a target of their own comes back with `WindowPicture.Set(gd)`, never `SetRenderTarget(null)`, and
+  reads what was drawn with `WindowPicture.Read`, never `GetBackBufferData`. Drawn on the window itself, the picture was wiped
+  to black three times and came last: some fast screens (144 Hz, one player) show it meanwhile, as black flashes. Never seen
+  here: `git grep "SetRenderTarget(null)" src` finds that one file, nothing else.
 - Proven against the CPU maps of before (a temporary byte-by-byte comparison, since removed): identical in the
   house, the woods, Hera, the Eastern Palace, Lake Hylia, Kakariko (contact shadows), the castle's dark sewers; the
   water's tint at most 1 off (the CPU's own float rounding). The fire test and the shadow / color lists were made
@@ -65,6 +76,9 @@ All behind `GameHost.PortAdditions` and their own [Graphics] option; ZeldaDiff n
   none in the first two seconds after a door, where it would pass for the day.
 
 ## Clouds and sky
+- Under the Lost Woods' trees (`HdScene.LostWoods`: their overlay, or the sword's grove) no cloud's shadow is drawn; a mod's overcast sky dims
+  them evenly. The bright and dark patches seen there are the game's own: its mist (overlay 0x9D, drifting by itself, never with the
+  view), then the sun through the leaves once the Master Sword is taken (0x9E, a quarter of the ground's steps across, half up and down).
 - CloudField (two noise layers drifting + a third fraying the edges) drives: CloudDensity (clear edges: shadows,
   mirrored clouds, moon, glints under clouds) and CloudSoft (the penumbra). 2026-10-16: a little more cover (0.51),
   shadows clear with a soft edge, blue-grey (0.64, 0.68, 0.80), sunlit ground a touch warmer; mirrored clouds keep

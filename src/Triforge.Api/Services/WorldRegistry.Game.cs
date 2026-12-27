@@ -58,9 +58,12 @@ public sealed partial class WorldRegistry
     /// <summary>Link is in a safe zone (<see cref="WorldRegistry.SafeZones"/>: a village, a mod's town...): no fight should start here.</summary>
     public bool IsSafe => SafeZoneRegistry.Instance.IsSafeAt(PlayerCharacter.Instance.X, PlayerCharacter.Instance.Y);
     /// <summary>The room Link is in (a building's, a cave's, a dungeon's); null outdoors.</summary>
-    public RoomId? Room => IsIndoors ? (RoomId)dungeon_room_index : null;
+    public RoomId? Room => IsIndoors ? (RoomId)RoomNumber : null;
+    /// <summary>The floor Link is on indoors: 0 the ground floor (1F), 1 the one above it, -1 the first under it (B1). 0 outdoors.</summary>
+    public int Floor => IsIndoors ? (sbyte)dung_cur_floor : 0;
     /// <summary>The room's number, -1 outdoors (the engine's own use).</summary>
-    internal int RoomNumber => IsIndoors ? dungeon_room_index : -1;
+    // (in a big room, still Link's part while a sprite of another part runs)
+    internal int RoomNumber => !IsIndoors ? -1 : DungBigRoom.CurrentPart is >= 0 and int part ? part : dungeon_room_index;
     /// <summary>The part of the world on the screen now (world pixels), the wide sides included.</summary>
     public (int X, int Y, int Width, int Height) View
     {
@@ -71,6 +74,43 @@ public sealed partial class WorldRegistry
                     256 + 2 * ppu.extraLeftRight, Config.Instance.ExtendY ? 240 : 224);
         }
     }
+    /// <summary>
+    /// The same in the picture being drawn: with motion smoothing, a picture between two of the game's frames has the view part
+    /// of the way. For a drawing at the window's size (<see cref="HudDrawings"/>); elsewhere the same as <see cref="View"/>.
+    /// </summary>
+    public (int X, int Y, int Width, int Height) ShownView
+    {
+        get
+        {
+            var v = View;
+            return Presentation.Hd.MotionSmoothing.Drawing ? v with { X = v.X + Presentation.Hd.MotionSmoothing.CamDX, Y = v.Y + Presentation.Hd.MotionSmoothing.CamDY } : v;
+        }
+    }
+
+    /// <summary>
+    /// Where a point of the world (world pixels) is in the window, on the picture <paramref name="painter"/> draws over: the wide
+    /// camera and motion smoothing counted. Off the view, it is out of the game's picture. An actor's point: <see cref="Actor.ShownAt"/>;
+    /// sizes: <see cref="Presentation.Ui.UiPainter.GameScale"/>. On the game's map: <see cref="GameMap.PointOn"/>.
+    /// <code>
+    /// using Triforge.Presentation.Ui;
+    ///
+    /// Game.Ui.Hud.AddFixed(p =&gt;
+    /// {
+    ///     foreach (var enemy in Game.Actors.Enemies)   // a glow on each enemy
+    ///     {
+    ///         var (x, y) = enemy.ShownAt;
+    ///         p.Glow(Game.World.PointOn(p, x + 8, y + 8), 20 * p.GameScale, 20 * p.GameScale, UiTheme.Gold * 0.5f);
+    ///     }
+    /// });
+    /// </code>
+    /// </summary>
+    public Microsoft.Xna.Framework.Vector2 PointOn(Presentation.Ui.UiPainter painter, float x, float y)
+    {
+        ArgumentNullException.ThrowIfNull(painter);
+        var v = ShownView;
+        return painter.GamePoint(x - v.X - ZeldaRtl.Env.ppu.extraLeftRight, y - v.Y);
+    }
+
     /// <summary>Whether a rectangle of the world (world pixels) shows on the screen now, even in part.</summary>
     public bool IsOnScreen(int x, int y, int width, int height)
     {
@@ -94,7 +134,11 @@ public sealed partial class WorldRegistry
         if (IsIndoors)
         {
             // From a room too (a mod's stairs, a warp): the room loads at once (module 06), best with
-            // the screen dark already (a fade)
+            // the screen dark already (a fade). The keys and what was done in the room he leaves are kept, as when a
+            // hand takes him back to the door (Misc.WallMaster_SendPlayerToLastEntrance)
+            ZeldaGame.Dungeon.SaveDungeonKeys();
+            if (!RoomRegistry.Instance.TakeForgotten())
+                ZeldaGame.Dungeon.Dungeon_FlagRoomData_Quadrants();
             which_entrance = (byte)(int)entrance;
             RoomStore.EntranceHi = (int)entrance >> 8;
             link_auxiliary_state = 0;

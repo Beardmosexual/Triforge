@@ -28,6 +28,8 @@ public sealed partial class ShaderPipeline
     /// <summary>Where the last pass draws: the window (null), or a picture of its own (TitleClip's).</summary>
     public RenderTarget2D Output { get; set; }
     private RenderTarget2D _passTarget0, _passTarget1;
+    private RenderTarget2D _nightLights;   // the night's lights, small (Screen.fx, NightLights), for the Grade pass
+    private RenderTarget2D _underTarget;   // what the mods draw under the HUD, for the Under pass
     private readonly RenderTarget2D[] _chainTargets = new RenderTarget2D[8];
     private bool _noHighPrecision;   // the graphics card or its driver has no such targets: the picture without those filters
     private RenderTarget2D _stillTarget;   // the world's last picture before the X map (WorldMapZoom)
@@ -68,7 +70,9 @@ public sealed partial class ShaderPipeline
             _screenEffect ??= _content.Load<Effect>("Shaders/Screen");
             var cfg = Config.Instance;
             var used = Shaders.Passes(cfg.Filter, cfg.ScreenEffect);
-            used.AddRange(new[] { "Water", "Lights", "Atmosphere", "Grade", "Brightness" });
+            used.AddRange(new[] { "Water", "Lights", "Atmosphere", "NightLights", "Grade", "Brightness" });
+            if (Presentation.Ui.UiScreens.HasUnder)
+                used.Add("Under");
             EffectWarmup.Draw(_gd, _screenEffect, used);
             if (cfg.WorldMap >= 2)
             {
@@ -80,8 +84,52 @@ public sealed partial class ShaderPipeline
         catch (Exception ex) { GameLog.LogOnce("warm_err", $"the effects' warm-up stopped: {ex.Message}"); }   // (each is read at its first use then)
     }
 
-    /// <summary>Draws <paramref name="picture"/> (the game's, at the PPU's scale) at <paramref name="dest"/> on the screen.</summary>
-    public void Draw(Texture2D picture, Rectangle dest, uint frame, int snesWidth, int snesHeight)
+    private RenderTarget2D _fewerTarget;   // the picture drawn with fewer lines than it shows with
+    private HudLayer _hudAfter;            // its HUD, drawn over it once enlarged
+
+    // The size the picture is drawn at to show at that one: with fewer lines where the player says so (Render resolution), a
+    // whole multiple of the game's then. As it is with no filter and no effect: its pixels cost nothing.
+    private Point DrawnSize(Point shown, int snesWidth, int snesHeight)
+    {
+        int lines = Engine.Settings.SettingsStore.General.Display.RenderLines;
+        if (lines <= 0 || shown.Y <= lines || _screenEffectFailed || !GameHost.PortAdditions)
+            return shown;
+        var cfg = Config.Instance;
+        if (Shaders.Passes(cfg.Filter, cfg.ScreenEffect).Count == 0 && WorldMapArt.Texture == null && !_hd.UnderOn
+            && !(_hd.WaterOn && _hd.HasWater) && !((_hd.LightsOn || _hd.AtmosphereOn || _hd.GradeOn) && _hd.HasLightMap))
+            return shown;
+        int scale = Math.Max(1, lines / snesHeight);
+        return new Point(snesWidth * scale, snesHeight * scale);
+    }
+
+    /// <summary>Draws <paramref name="picture"/> (the game's, at the PPU's scale) at <paramref name="dest"/> on the screen, its HUD
+    /// over it when it is at another size than the game's (<paramref name="layer"/>).</summary>
+    public void Draw(Texture2D picture, Rectangle dest, uint frame, int snesWidth, int snesHeight, HudLayer layer)
+    {
+        var size = DrawnSize(dest.Size, snesWidth, snesHeight);
+        if (size == dest.Size)
+        {
+            DrawAt(picture, dest, frame, snesWidth, snesHeight, layer, false);
+            return;
+        }
+        var output = Output;
+        Output = PassTarget(ref _fewerTarget, size.X, size.Y);
+        _hudAfter = null;
+        try { DrawAt(picture, new Rectangle(Point.Zero, size), frame, snesWidth, snesHeight, layer, true); }
+        finally { Output = output; }
+        var hud = _hudAfter != null ? MakeHud(_hudAfter, dest.Width, dest.Height, new()) : null;
+        WindowPicture.Set(_gd, Output);
+        _gd.Clear(Color.Black);
+        _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.LinearClamp);
+        _spriteBatch.Draw(_fewerTarget, dest, Color.White);
+        _spriteBatch.End();
+        if (hud != null)
+            DrawHud(hud.Value, dest, _gd.Viewport.Width, _gd.Viewport.Height);
+        GpuTimes.Mark("enlarged");
+    }
+
+    // (enlarged: shown larger once drawn; its HUD is left for then where nothing goes over it)
+    private void DrawAt(Texture2D picture, Rectangle dest, uint frame, int snesWidth, int snesHeight, HudLayer layer, bool enlarged)
     {
         (_frame, _snesWidth, _snesHeight) = (frame, snesWidth, snesHeight);
         var cfg = Config.Instance;
@@ -94,11 +142,19 @@ public sealed partial class ShaderPipeline
         if (_hd.AtmosphereOn && _hd.HasLightMap)
             passes.Insert(at++, "Atmosphere");
         if (_hd.GradeOn && _hd.HasLightMap)
-            passes.Insert(at, "Grade");
+            passes.Insert(at++, "Grade");
+        if (_underPainted != dest.Size)
+            PaintUnder(dest.Size, snesWidth, snesHeight);
+        _underPainted = Point.Zero;
+        if (_underAmount > 0f)
+            passes.Insert(at++, "Under");
         if (Brightness != 100 && GameHost.PortAdditions)
             passes.Add("Brightness");   // the whole picture, once, after everything
         if (_screenEffectFailed)
+        {
             passes.Clear();
+            at = 0;
+        }
         Texture2D src = picture;
         bool filtered = false;
         if (WorldMapArt.Texture != null && WorldMap(picture, dest.Width, dest.Height) is { } map)
@@ -108,13 +164,35 @@ public sealed partial class ShaderPipeline
             src = map;
             filtered = true;
             if (Shaders.FilterIndex(cfg.Filter) > 0 && passes.Count != 0)
+            {
                 passes.RemoveAt(0);
+                at--;
+            }
         }
         else if (!_screenEffectFailed && Shaders.Chain(cfg.Filter) is { } chain)
-            src = RunChain(chain, src);
+            src = RunChain(chain, src, _chainTargets);
+        if (_hd.Night && passes.Contains("Grade") && Pass("NightLights", picture, _snesWidth * 2, _snesHeight * 2, false) is { } night)
+        {
+            var rt = PassTarget(ref _nightLights, _snesWidth * 2, _snesHeight * 2);
+            _gd.SetRenderTarget(rt);
+            DrawQuad(night, rt.Bounds, rt.Width, rt.Height);
+            GpuTimes.Mark("NightLights");
+        }
+        if (enlarged && at == passes.Count && !WorldMapZoom.KeepsStill)
+            (_hudAfter, layer) = (layer, null);
+        var hud = MakeHud(layer, dest.Width, dest.Height, passes.GetRange(at, passes.Count - at));   // (over the first `at` passes)
+        int drawn = 0;
+        if (hud != null && at == 0 && passes.Count != 0)
+        {
+            var rt = PassTarget(ref _passTarget0, dest.Width, dest.Height);
+            src = AsShown(src, filtered ? null : passes[0], rt);
+            filtered = true;
+            DrawHud(hud.Value, rt.Bounds, rt.Width, rt.Height);
+            drawn++;
+        }
         for (int i = 0; i < passes.Count - 1; i++)
         {
-            var rt = PassTarget(ref (i % 2 == 0 ? ref _passTarget0 : ref _passTarget1), dest.Width, dest.Height);
+            var rt = PassTarget(ref (drawn++ % 2 == 0 ? ref _passTarget0 : ref _passTarget1), dest.Width, dest.Height);
             _gd.SetRenderTarget(rt);
             var fx = Pass(passes[i], src, dest.Width, dest.Height, filtered);
             if (IsHdPass(passes[i]))
@@ -127,12 +205,18 @@ public sealed partial class ShaderPipeline
             }
             src = rt;
             filtered = true;
+            GpuTimes.Mark(passes[i]);
+            if (hud != null && i == at - 1)
+            {
+                DrawHud(hud.Value, rt.Bounds, rt.Width, rt.Height);
+                GpuTimes.Mark("HUD");
+            }
         }
         // the last pass: on the screen, or first into the kept picture of the world (the X map pulls back from it)
         bool keep = WorldMapZoom.KeepsStill;
         var target = keep ? PassTarget(ref _stillTarget, dest.Width, dest.Height) : Output;
         var into = keep ? new Rectangle(0, 0, dest.Width, dest.Height) : dest;
-        _gd.SetRenderTarget(target);
+        WindowPicture.Set(_gd, target);
         _gd.Clear(Color.Black);
         Effect last = passes.Count != 0 ? Pass(passes[^1], src, dest.Width, dest.Height, filtered) : null;
         if (passes.Count != 0 && IsHdPass(passes[^1]))
@@ -144,9 +228,15 @@ public sealed partial class ShaderPipeline
             _spriteBatch.Draw(src, into, Color.White);
             _spriteBatch.End();
         }
+        GpuTimes.Mark(passes.Count != 0 ? passes[^1] : "the picture as it is");
+        if (hud != null && at == passes.Count)
+        {
+            DrawHud(hud.Value, into, keep ? dest.Width : _gd.Viewport.Width, keep ? dest.Height : _gd.Viewport.Height);
+            GpuTimes.Mark("HUD");
+        }
         if (keep)
         {
-            _gd.SetRenderTarget(Output);
+            WindowPicture.Set(_gd, Output);
             _gd.Clear(Color.Black);
             _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
             _spriteBatch.Draw(_stillTarget, dest, Color.White);
@@ -156,16 +246,49 @@ public sealed partial class ShaderPipeline
         else if (WorldMapZoom.StillAlpha > 0f && _stillTarget != null)
         {
             // the kept picture over the map (the start of the pull back, the end of the way down) or over the dark game
-            _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.PointClamp);
+            _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, _stillTarget.Height == dest.Height ? SamplerState.PointClamp : SamplerState.LinearClamp);
             _spriteBatch.Draw(_stillTarget, dest, new Color(1f, 1f, 1f, WorldMapZoom.StillAlpha));
             _spriteBatch.End();
         }
     }
 
+    private Point _underPainted;   // the size of what the next Draw finds painted, zero: nothing painted for it
+    private bool _underDrawn;      // the world's last picture has such a drawing
+    private float _underAmount;    // how much of it shows
+
+    /// <summary>
+    /// What the mods draw under the HUD (Game.Ui.Hud.AddUnder), for the Under pass to put over the picture just made, which shows at
+    /// that size on the screen. Called before <see cref="Draw"/> to know whether the picture is to be made again first
+    /// (<see cref="HdLayers.Incomplete"/>), which it does by itself otherwise.
+    /// </summary>
+    public void PaintUnder(Point size, int snesWidth, int snesHeight)
+    {
+        size = DrawnSize(size, snesWidth, snesHeight);
+        _underPainted = size;
+        _underAmount = 0f;
+        if (WorldMapArt.Drawn)
+        {
+            // (the map pulling back from the place, or coming down to it: what was drawn over the place goes and comes back)
+            _underAmount = _underDrawn ? 1f - MathHelper.SmoothStep(0f, 1f, Math.Clamp(WorldMapZoom.Amount / 0.6f, 0f, 1f)) : 0f;
+            return;
+        }
+        _underDrawn = false;
+        if (!_hd.UnderOn || _screenEffectFailed)
+            return;
+        _gd.SetRenderTarget(PassTarget(ref _underTarget, size.X, size.Y));
+        _gd.Clear(Color.Transparent);
+        _underDrawn = Presentation.Ui.UiScreens.DrawUnder(_spriteBatch, _gd, snesWidth, snesHeight);
+        WindowPicture.Set(_gd);
+        if (!_underDrawn)
+            return;
+        _underAmount = 1f;
+        _hd.UnderDrawn();
+    }
+
     // The options' Brightness, in percent.
     private static int Brightness => Math.Clamp(Engine.Settings.SettingsStore.General.Display.Brightness, 50, 150);
 
-    private static bool IsHdPass(string technique) => technique is "Water" or "Lights" or "Atmosphere" or "Grade";
+    private static bool IsHdPass(string technique) => technique is "Water" or "Lights" or "Atmosphere" or "Grade" or "Under";
 
     // Sets the screen effect's technique and sizes for one pass, reading `input`.
     private Effect Pass(string technique, Texture2D input, int outW, int outH, bool filtered)
@@ -195,6 +318,15 @@ public sealed partial class ShaderPipeline
         fx.Parameters["Time"]?.SetValue((float)(_frame / 60.0 % 3600.0));   // (the VHS effect's noise)
         fx.Parameters["Brightness"]?.SetValue(Brightness / 100f);
         fx.Parameters["Fade"]?.SetValue(ZeldaRtl.Env.ppu.enhFade);   // the HD passes fade to black with the game
+        // and leave with a picture that goes to white (not in a dark room: the picture under them has none of its darkness)
+        fx.Parameters["White"]?.SetValue(HdScene.DarkRoom ? 0f : ZeldaRtl.Env.ppu.enhWhite);
+        if (technique == "Grade")
+            fx.Parameters["NightTexture"]?.SetValue(_nightLights);
+        if (technique == "Under")
+        {
+            fx.Parameters["UnderTexture"]?.SetValue(_underTarget);
+            fx.Parameters["UnderAmount"]?.SetValue(_underAmount);
+        }
         _hd.SetParameters(fx, technique, _frame, _snesWidth, _snesHeight);
         return fx;
     }
@@ -217,6 +349,7 @@ public sealed partial class ShaderPipeline
         fx.Parameters["PictureSize"]?.SetValue(new Vector2(_snesWidth, _snesHeight));
         SpriteLayer(fx, "SpriteColors", ref _spritesSnes, ref _spritesShown, w, h);
         SpriteLayer(fx, "SpriteMask", ref _spritesMaskSnes, ref _spritesMaskShown, w, h);
+        GpuTimes.Mark("the map's characters");
         var labels = MapLook(fx, WorldMapArt.DarkWorld, WorldMapArt.Texture, WorldMapArt.Shore, WorldMapArt.FogOn);
         fx.Parameters["SpriteTexture"]?.SetValue(_spritesShown);
         fx.Parameters["SpriteMaskTexture"]?.SetValue(_spritesMaskShown);
@@ -258,7 +391,9 @@ public sealed partial class ShaderPipeline
         fx.Parameters["Mode7Origin"]?.SetValue(new Vector4(m[3], m[4], m[5], m[6]));
         fx.Parameters["Mode7Perspective"]?.SetValue(new Vector2(m[7], m[8]));
         fx.Parameters["SideSpace"]?.SetValue((float)ppu.extraLeftRight);
-        fx.Parameters["Fade"]?.SetValue(WorldMapZoom.Running ? 1f : ppu.enhFade);   // (the camera moving: the map in full light)
+        float fade = WorldMapZoom.Running ? 1f : ppu.enhFade;   // (the camera moving: the map in full light)
+        fx.Parameters["Fade"]?.SetValue(fade);
+        WorldMapView.Tell(m, new Vector2(_snesWidth, _snesHeight), ppu.extraLeftRight, camZoom, camPan, WorldMapZoom.GameView, WorldMapZoom.Amount, fade);
         // Link as the game drew him, kept on the map while the camera pulls back, goes through the names' texture (all
         // of the shader's 8 are taken; the names are not drawn until the camera is far up)
         bool still = WorldMapZoom.StillMix > 0f;
@@ -275,6 +410,7 @@ public sealed partial class ShaderPipeline
         var rt = PassTarget(ref _worldMapTarget, w, h);
         _gd.SetRenderTarget(rt);
         DrawQuad(fx, new Rectangle(0, 0, w, h), w, h, SamplerState.AnisotropicClamp);   // (the world's mipmaps, seen tilted)
+        GpuTimes.Mark("the world map");
         return rt;
     }
 
@@ -312,6 +448,7 @@ public sealed partial class ShaderPipeline
         fx.Parameters["CloudTime"]?.SetValue(_hd.CloudTime);
         fx.Parameters["DarkWorld"]?.SetValue(dark ? 1f : 0f);
         fx.Parameters["WorldMargin"]?.SetValue((float)WorldMapArt.Margin / WorldMapArt.TextureSize);
+        fx.Parameters["Units"]?.SetValue(new Vector2(1f / WorldMapArt.TextureSize, 1f / 256));
         var names = Engine.Settings.SettingsStore.General.Effects.MapNames;
         bool named = names == Engine.Settings.MapNamesMode.Always || names == Engine.Settings.MapNamesMode.Parchment && WorldMapArt.Parchment;
         return named ? WorldMapLabels.For(dark ? 1 : 0, _gd, _content, _spriteBatch) : null;
@@ -340,14 +477,20 @@ public sealed partial class ShaderPipeline
         _gd.SetRenderTarget(small);
         fx.CurrentTechnique = fx.Techniques[technique];
         DrawQuad(fx, new Rectangle(0, 0, _snesWidth, _snesHeight), _snesWidth, _snesHeight);
+        Filter(small, ref shown, w, h, _chainTargets, null);
+    }
+
+    // A layer of the picture through the player's filter to that size in `shown`; with no filter, through `none` (null: its pixels as they are).
+    private void Filter(Texture2D src, ref RenderTarget2D shown, int w, int h, RenderTarget2D[] chainTargets, string none)
+    {
         var cfg = Config.Instance;
-        Texture2D src = small;
         if (!_screenEffectFailed && Shaders.Chain(cfg.Filter) is { } chain)
-            src = RunChain(chain, src);
+            src = RunChain(chain, src, chainTargets);
         var passes = Shaders.FilterIndex(cfg.Filter) > 0 ? Shaders.Passes(cfg.Filter, "") : null;
         var target = PassTarget(ref shown, w, h);
         _gd.SetRenderTarget(target);
-        Effect filter = passes is { Count: > 0 } ? Pass(passes[0], src, w, h, false) : null;
+        string last = passes is { Count: > 0 } ? passes[0] : none;
+        Effect filter = last != null ? Pass(last, src, w, h, false) : null;
         _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque,
             filter != null ? SamplerState.LinearClamp : SamplerState.PointClamp, null, null, filter, null);
         _spriteBatch.Draw(src, new Rectangle(0, 0, w, h), Color.White);
@@ -381,9 +524,9 @@ public sealed partial class ShaderPipeline
         return _hqxEffect;
     }
 
-    // A filter's own passes (Shaders.Chain), each in its own target: a pass may read the chain's first pass
+    // A filter's own passes (Shaders.Chain), each in its own target (of `targets`): a pass may read the chain's first pass
     // (Pass0Texture) and the game's picture (OrigTexture) besides the pass before.
-    private Texture2D RunChain(Shaders.ChainPass[] chain, Texture2D orig)
+    private Texture2D RunChain(Shaders.ChainPass[] chain, Texture2D orig, RenderTarget2D[] targets)
     {
         if (_noHighPrecision && Array.Exists(chain, c => c.Float))
             return orig;
@@ -394,7 +537,7 @@ public sealed partial class ShaderPipeline
             w *= chain[i].Scale;
             h *= chain[i].Scale;
             var format = chain[i].Float ? SurfaceFormat.HalfVector4 : SurfaceFormat.Color;
-            ref var rt = ref _chainTargets[i];
+            ref var rt = ref targets[i];
             if (rt == null || rt.Width != w || rt.Height != h || rt.Format != format)
             {
                 rt?.Dispose();
@@ -416,6 +559,7 @@ public sealed partial class ShaderPipeline
                 _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.LinearClamp, null, null, fx, null);
                 _spriteBatch.Draw(src, new Rectangle(0, 0, w, h), Color.White);
                 _spriteBatch.End();
+                GpuTimes.Mark(chain[i].Technique);
                 first ??= rt;
                 src = rt;
                 continue;
@@ -428,6 +572,7 @@ public sealed partial class ShaderPipeline
                 fx.Parameters["Pass0Size"]?.SetValue(new Vector2(first.Width, first.Height));
             }
             DrawQuad(fx, new Rectangle(0, 0, w, h), w, h);
+            GpuTimes.Mark(chain[i].Technique);
             first ??= rt;
             src = rt;
         }

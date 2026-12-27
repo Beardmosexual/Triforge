@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Triforge.Presentation;
 
 namespace Triforge.Host;
 
@@ -106,7 +107,7 @@ internal sealed class PictureGrab
 
     private static void Copy(GraphicsDevice gd, SpriteBatch batch, Texture2D from, Rectangle part, RenderTarget2D to, Rectangle at, SamplerState sampler)
     {
-        gd.SetRenderTarget(to);
+        WindowPicture.Set(gd, to);
         batch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, sampler);
         batch.Draw(from, at, part, Color.White);
         batch.End();

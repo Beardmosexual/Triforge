@@ -8,7 +8,8 @@ namespace Triforge.Presentation.Input;
 /// <summary>
 /// The controller's vibration (the game itself has none: the mods ask for it, Game.Controls.Vibrate). Short pushes that add
 /// up: at any moment the controller the player holds gets the strongest of those still running. Nothing with the setting off,
-/// with the keyboard in use, in the hidden test runs (--TF_NOAUDIO), nor while the game is paused or behind another window.
+/// with the keyboard in use, in the hidden test runs (--TF_NOAUDIO), nor while the game is paused or behind another window
+/// (unless the controller plays there too).
 /// </summary>
 internal static class Rumble
 {
@@ -55,7 +56,8 @@ internal static class Rumble
     {
         if (!s_used)
             return;
-        InputDevice.Poll(playing, 0);   // (which device is in hand: no screen reads it while the game runs)
+        if (playing)
+            InputDevice.Poll(InputBindings.WindowActive, 0);   // (which device is in hand: no screen reads it while the game runs)
         if (!playing || !InputDevice.IsController || !Enabled)
         {
             if (s_pushes.Count != 0 || s_pad >= 0)

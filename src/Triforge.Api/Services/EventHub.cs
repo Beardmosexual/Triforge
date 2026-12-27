@@ -110,8 +110,9 @@ public sealed partial class EventHub
         /// </summary>
         public GameEvent<SignArgs> SignReading { get; } = new("World.SignReading");
         /// <summary>
-        /// Raised at once when Link breaks the overworld's ground: cuts grass or a bush, lifts a bush or a
-        /// rock (to gather something there, for instance).
+        /// Raised at once when something of the ground is broken: Link cuts grass or a bush, lifts a bush or a rock, breaks or
+        /// lifts a pot, or a mod's attack breaks them (<see cref="WorldRegistry.Break(int, int, int?, bool)"/>). To gather
+        /// something there, for instance.
         /// </summary>
         public GameEvent<TerrainArgs> TerrainBroken { get; } = new("World.TerrainBroken");
         /// <summary>Raised at once when Link's shovel turns the earth over (a stone or a floor: nothing): where.</summary>
@@ -478,10 +479,24 @@ public sealed class ShieldArgs
     public int Blocks { get; set; }
 }
 
-/// <summary>What Link broke on the overworld (Game.Events.World.TerrainBroken).</summary>
-public enum Terrain { Grass = 1, Bush = 2, DarkBush = 3, Rock = 4, BigRock = 6 }
+/// <summary>What is broken (Game.Events.World.TerrainBroken, <see cref="WorldRegistry.Break(int, int, int?, bool)"/>).</summary>
+public enum Terrain
+{
+    /// <summary>Tall grass.</summary>
+    Grass = 1,
+    /// <summary>A bush.</summary>
+    Bush = 2,
+    /// <summary>A dark bush, as in the Dark World.</summary>
+    DarkBush = 3,
+    /// <summary>A small rock (the gloves lift it).</summary>
+    Rock = 4,
+    /// <summary>A pot, in a room.</summary>
+    Pot = 5,
+    /// <summary>A big rock (the gloves lift it).</summary>
+    BigRock = 6,
+}
 
-/// <summary>The ground broken and where (world pixels).</summary>
+/// <summary>What was broken and where (world pixels).</summary>
 /// <param name="Kind">What was broken.</param>
 /// <param name="X">Where, x (world pixels).</param>
 /// <param name="Y">Where, y.</param>

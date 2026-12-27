@@ -3547,7 +3547,7 @@ public static partial class Ancilla
 
     public static int Ancilla_CheckBasicSpriteCollision(int k)  // 88e1f9
     {
-        for (int j = 15; j >= 0; j--)
+        for (int j = ExtSpriteSlots.Last; j >= 0; j--)   // port: the sprites of the extra slots too (15 with none)
         {
             if (((j ^ frame_counter) & 3 | sprite_pause[j] | sprite_hit_timer[j]) != 0)
                 continue;
@@ -5898,9 +5898,9 @@ public static partial class Ancilla
         if (k < 0)
             return;
 
-        for (int i = 15; i >= 0; i--)
+        for (int i = ExtSpriteSlots.Last; i >= 0; i--)   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
         {
-            if (sprite_type[i] == 0x37)
+            if (sprite_type[i] == 0x37 && !ExtSpriteSlots.IsMods(i))
                 sprite_state[i] = 0;
         }
 

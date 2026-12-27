@@ -280,7 +280,7 @@ A throwing handler is logged once and skipped.
 | `Game.Events.World.DoorTaken` | `DoorArgs(int Door)` | Link entered an overworld door (its place in the door table) |
 | `Game.Events.World.StartingPointLoading` | `StartingPointArgs(int Point)` | a starting point is loaded (death, save and quit, the spawn menu) |
 | `Game.Events.World.EntranceEntering` | `EntranceArgs` (`Entrance`, `Room` it leads to, `Area`, `Door`, `GameEntrance`, `Message` settable, `WarpTo(...)`) | at once, when Link is about to go in through an overworld door: `Message` = a text (`Game.Texts[...]` or `Game.Texts.Add(...)`) keeps the door shut and shows it once; null (default) lets him in. mods/ExtendedPlus: the smithy shut at night |
-| `Game.Events.World.TerrainBroken` | `TerrainArgs` (`Kind`: Grass, Bush, DarkBush, Rock, BigRock; `X`, `Y` world) | 3.3: at once, when Link cuts grass or a bush or lifts a bush or rock outdoors (mods/ExtendedPlus: herbs, mushrooms, pearls, ore) |
+| `Game.Events.World.TerrainBroken` | `TerrainArgs` (`Kind`: Grass, Bush, DarkBush, Rock, Pot, BigRock; `X`, `Y` world) | 3.3: at once, when Link cuts grass or a bush or lifts a bush or rock outdoors (mods/ExtendedPlus: herbs, mushrooms, pearls, ore). 14.5: also when he breaks or lifts a pot, and for all that a mod's attack breaks (`Game.World.Break`) |
 | `Game.Events.Player.PushedBack` | `PushBackArgs` (`Sprite`, `VelocityX`, `VelocityY`, `VelocityZ` settable) | 3.3: at once, when a sprite pushes Link back (Sprite_ApplyRecoilToLink: its touch, a bumper...): change the push (0: none). mods/ExtendedPlus: the shield's stars |
 | `Game.Events.Player.ShieldChecking` | `ShieldArgs` (`Shield`, `Blocks` settable) | 3.3: at once, when a sprite checks what Link's shield stops (fireballs: 2 and up, magic beams: 3): `Blocks` = the level it stops as (the look and the shops keep the real one). mods/ExtendedPlus: shield stars 3 and 4 |
 | `Game.Events.Player.Damaged` / `Healed` | `HealthArgs(int Amount, int Health, int MaxHealth)` | Link's health went down / up |
@@ -383,7 +383,7 @@ Bottom, Overlaps, Contains. `Placement`: `a.DistanceTo(b)`, `a.DistanceTo(x, y)`
 new one is another object; keep them across frames safely):
 - All: `Name`, `Kind`, `Type`, `Exists`, `IsAlive`, `X`, `Y`, `Z`, `Floor`, `VelocityX/Y/Z`, `Facing`, `HitBox`,
   `Center`, `Touches(other)`, `SetVelocityToward(x, y | target, speed)`, `SetVelocityAwayFrom(target, speed)`,
-  `Properties`, event `Removed`.
+  `BreakTerrain(rocks = false)` (14.5: the grass, bushes and pots its body touches), `Properties`, event `Removed`.
 - `Sprite`: `Slot`, `Raw` (the modding layer's `Sprite`: all its members), `CreatureType`, `SpriteType` (null for a
   mod's), `ModType` (null for the game's), `GameType`, `State` (6 dying, 8 being set up, 9 active...), `Health`,
   `AiState`, `Timer`, `Timer2`, `Frame`, `Damage(n)` (hit points; dies at 0), `Kill()` (the game's death: animation,
@@ -948,7 +948,7 @@ enum BottleContent { None, Mushroom, Empty, RedPotion, GreenPotion, BluePotion, 
 enum ReceiptId { FightersSwordAndShield = 0x00, ..., SmallKey = 0x24, BigKey = 0x32, Map = 0x33, ..., PegasusBoots = 0x4B }
 Game.World { GameModule Module; bool IsPlaying; bool IsIndoors; bool IsDarkWorld; int Area (-1 indoors);
              int Room (-1 outdoors); AreaId? Area (null indoors); AreaId OverworldArea; WorldKind Kind; string Name; ModWorld ModWorld;
-             Dungeon CurrentDungeon; IPlace Here; int FrameCounter (0-255);
+             Dungeon CurrentDungeon; int Floor /*0 = 1F, -1 = B1*/; IPlace Here; int FrameCounter (0-255);
              (int X, int Y, int Width, int Height) View;   // the world on screen now, wide sides included
              bool IsOnScreen(int x, int y, int w, int h);  // a world rectangle shows, even in part
              void EnterEntrance(EntranceId entrance); }   // as if Link stepped into its door (outdoors); from a room too
@@ -1112,7 +1112,7 @@ Game.Story.EndGame();                                 // ends the game now (the 
 The game's credits piece by piece (Game.Story.Credits, ModApi 2.10):
 ```csharp
 enum CreditsStyle { Small1, Small2, Small3, Big }   // three colors of small letters; big letters on two lines
-Game.Story.Credits {   // Scenes 16, StaffLines 394, LineWidth 32
+Game.Story.Credits {   // Scenes 16, StaffLines 394 (the Japanese versions' 392), LineWidth 32
     void SkipScene(CreditsScene scene); void ShowScene(CreditsScene scene); bool IsSceneSkipped(CreditsScene scene);
     void SetCaption(CreditsScene scene, string title, string name = null);   // small line + big name, centered
     void SetStaffLine(int line, string text, CreditsStyle style = Small1);   // Big takes line and line + 1
@@ -1297,6 +1297,7 @@ abstract class Sprite : Creature
 abstract class ModSpriteType
 {
     abstract string Id { get; }            // unique inside the mod; FullId = "ModId.Id"
+    virtual ActorKind Kind => ActorKind.Enemy;   // 14.5: Projectile, Pickup, Effect...: its list in Game.Actors (rules unchanged)
     virtual int Health => 4;
     virtual int ContactDamage => 1;        // game damage class: 1 half heart, 2 one heart, 3 two hearts...
     virtual SpriteId RulesFrom => (SpriteId)0x8f;        // game type lending weapon damage table, hit box, drops. Some types keep
@@ -1459,6 +1460,13 @@ ModApi 14.4: the player moves the HUD's parts (options, Video), a mod's drawings
 `Game.Ui.Hud.Add`. `Game.Ui.Hud.PlaceOf(part)` says where a part shows now; `AddPart(id, name, x, y, width, height)` (Living
 World's time) and `Add(id, name, draw)` (Extended+'s requests) give a part its own name; `AddFixed(draw)` is never moved (the
 fishing line, in the world).
+ModApi 14.5: the player chooses the HUD's size too (options, Video: 50 to 175 %). What a mod draws on it follows by itself, pictures
+and HD drawings; not `AddFixed`, nor what covers the picture. `Game.Ui.Hud.PlaceOf(part)` is the part at that size. Only what an
+HD drawing measures in the game's pixels to go with the HUD is multiplied by `Game.Ui.Hud.Size` (hearts drawn under the game's:
+Extended+'s Fishing/KitchenHud.cs), and what starts just under it by a number asks `Game.Ui.Hud.Under(62)` where that height is now.
+ModApi 14.5: `Game.Ui.Hud.AddUnder(draw)` draws into the game's picture, over the world and the HD effects, under the HUD, the texts, the
+menus and the mods' `DrawHud` pictures (a darkness, a fog); `UiPainter.Veil(w, h, colors, dest)` lays a field of colors that blend into each
+other. `Actor.ShownAt` and `Game.World.PointOn(p, x, y)` are where the picture being drawn has a thing, between two of the game's frames too.
 ModApi 3.7: `Game.Ui.Hud.HideGameKeyIcon` (the HUD's small key icon left blank, the count kept) and
 `Game.Ui.Hud.HideGameMenuBigKey` (the item menu's big key, tile (28, 27), not drawn): set them each frame they are
 wanted, the mod draws its own there (Extended+'s Tower/Floors/CelestialKeys.cs). `ItemGivingArgs.Picture` /
@@ -1604,7 +1612,8 @@ Game.World.Entrances { int Count; EntranceId AddLike(EntranceId existing, room, 
   to the door he came in by, or to the exit `SetExit` gave it. A mod's room sits at grid place room & 0x7FF for
   coordinates: use `WorldX/WorldY(room, x, y)` for sprite and Link positions. The game's tests on the low byte
   of a room id (special rooms like 0x89) only apply to its rooms. New rooms' blocks and torches are theirs
-  (RoomDefinition.Blocks / Torches); a game room keeps the game's. A door out to the overworld is a normal door
+  (RoomDefinition.Blocks / Torches), and a game room's follow what its mod gives it; a room defined or changed while Link is in a
+  dungeon has them at once (blocks already pushed stay). A door out to the overworld is a normal door
   (type 0x00) with an exit door (0x12) at the same place, like the game's. A full 512 x 512 room is layout 7; its
   outer doors in the middle of each side are top 1, bottom 7, left 1, right 7; copy entrance 9 (a full room by its
   bottom door) with AddLike so the view scrolls over the whole room.
@@ -1633,8 +1642,14 @@ Game.World.Entrances { int Count; EntranceId AddLike(EntranceId existing, room, 
     faces. Crystal switches flip the pegs of every part. In a dark big room every part's lit torches count for
     the light, as one room's. Every part keeps its state while Link stays in the big room (pushed blocks, lit
     torches, opened doors and chests, lifted pots, killed enemies, pegs); once he leaves it the game's rules apply
-    again (its save flags). Save states keep every part's state. A door on a part's inner side opens from inside
+    again (its save flags). Save states keep every part's state.
+    Each part has its own flags too: what a sprite, a shot or a bomb does counts for the part it is in, not Link's (a key or a piece of
+    heart taken, the key an enemy drops, a weak wall blown, a statue or a block of Somaria on a switch, a star tile, rupees on
+    the floor, a floor that falls past a seam). A sprite the mod spawns itself belongs to no part: Link's applies. A door on a part's inner side opens from inside
     that part, as any door.
+  - A boss of the game in a part's list waits, drawn but still, until Link comes into its part (`Kill()` ends it at once). Its end, its heart container and its
+    room's mark are that part's: the enemies of the other parts do not die with it nor hold them back. What a room has fall or appear by
+    itself (a Wallmaster, flying tiles, cannon balls, the archery game's targets) does so while Link is in its part.
   - Exits: leaving by an outer edge, an outer doorway, stairs or a warp tile while the view straddles a seam, the
     view first glides into Link's part (4 pixels a frame, Link held), then the game's transition runs; falls,
     the mirror and continuing after a game over leave once the screen is dark. Holes lead to the room below as
@@ -1728,6 +1743,21 @@ numbers need it, rows of hearts below the game's two (pictures of its own heart 
 stand-in of each value in its own range (engine: `ZeldaGame/Extensions/ExtStats.cs`): health and magic scaled to its 20 hearts
 / 128 units (full only when really full, empty only when really empty), counts at most just under its maximum; the
 places that hurt Link, spend magic or add heart containers use the real values.
+
+## Breaking grass, bushes and pots (Game.World.Break, ModApi 14.5)
+
+```csharp
+Terrain? Game.World.Break(int x, int y /*world px*/, int? floor = null, bool rocks = false);   // null: nothing broken
+int      Game.World.Break(Box area, int? floor = null, bool rocks = false);                    // all a box touches: how many
+Terrain? Game.World.BreakableAt(int x, int y, int? floor = null);                              // looks only
+int      actor.BreakTerrain(bool rocks = false);                                               // its hit box, on its floor
+```
+What Link's sword cuts outdoors (tall grass, bushes, the desert's too) and the pots of the rooms, for any attack of a mod, by the
+game's own code (`Breakables.cs`: Overworld_ToolAndTileInteraction, HandleItemTileAction_Dungeon as under the hammer): pieces, sound, what is
+hidden there (secrets, holes, switches), `TerrainBroken` raised. `rocks`: the small rocks too. Only in the area or the room Link is in, while
+he plays. At most ten bushes or seven pots a frame (the video memory's changes of a frame): call it each frame the attack lasts. The
+pieces and what comes out take the game's 16 sprite places: with none left a bush breaks without them (as under the sword), a
+pot waits (a key would be lost). Example: the wiki's New-Enemies-and-Bosses, "A shot of your own"; trial: the Probe's PBREAK.
 
 ## Tile behaviors (Game.World.Tiles)
 

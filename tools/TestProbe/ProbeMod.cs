@@ -47,6 +47,16 @@ public sealed class ProbeMod : Mod
     {
         string p = Game.Launch.Get("PROBE") ?? "";
         StateChecks.Start(ctx);
+        ProbePad.Start(ctx);
+        ProbeControls.Start(ctx);
+        ProbeStates.Start(ctx);
+        ProbeBreak.Start(ctx);
+        ProbeUnder.Start(ctx);
+        ProbeDungeonMap.Start(ctx);
+        ProbeDrawings.Start(ctx);
+        ProbeSlots.Start(ctx);
+        ProbeSound.Start(ctx);
+        ProbeBigRoom.Start(ctx, p);
         // PSPAWN4=1: a four-place spawn menu (the sanctuary twice), to see the engine's four-line box
         if (Game.Launch.Get("PSPAWN4") == "1")
         {
@@ -74,7 +84,7 @@ public sealed class ProbeMod : Mod
                 bool set = false;
                 Game.Events.Frame.Ended.Subscribe(_ =>
                 {
-                    if (set || !Game.World.IsPlaying) return;
+                    if (set || !Game.World.IsPlaying || !Game.World.IsOutdoorsOnScreen) return;
                     set = true;
                     Triforge.ZeldaGame.Ram.sram_progress_indicator = (byte)progress;
                 });
@@ -181,6 +191,19 @@ public sealed class ProbeMod : Mod
                 if (started || (started = Game.World.IsPlaying))
                     return;
                 if (++bootT % 24 < 3) e.Held |= Buttons.A;
+            });
+        }
+        // PTITLE=FRAME[,FRAME...]: back to the title at those program frames, whatever is going on (what a mod's adventure leaves
+        // on the screen of the next file); start one again with A held (TF_HOLD), some 60 frames later.
+        if (Game.Launch.Get("PTITLE") is { Length: > 0 } backAt)
+        {
+            var frames = backAt.Split(',').Select(int.Parse).ToHashSet();
+            int now = 0;
+            Game.Events.Input.Read.Subscribe(_ =>
+            {
+                if (!frames.Contains(++now)) return;
+                Context.Log($"PTITLE: back to the title at {now}, module {Game.Memory.main_module_index:x2}");
+                Game.Ui.Title.Show();
             });
         }
         // PPAN=DX:DY:FROM:SPEED: a camera move for a trailer: from frame FROM of play outdoors the game's camera travels
@@ -290,6 +313,65 @@ public sealed class ProbeMod : Mod
                 if (it % 8 == 0) ctx.Log($"allitems: at 0x{it:x2}");
                 m.item_receipt_method = (byte)method;
                 Triforge.ZeldaGame.Player.Link_ReceiveItem((byte)it++, 0x0a0c);
+            });
+        }
+        // PTILES=1 (with any other test): every frame outdoors, what Overworld.TileAt says of the places in the view and around it, beside
+        // the game's own maps: wrong, or the other world's (a mirror's way), by the moment of the game (module:part); logged every 600 frames.
+        if (Game.Launch.Get("PTILES") == "1")
+        {
+            var maps = new Dictionary<int, int[,]>();
+            var seen = new SortedDictionary<string, int[]>();
+            int tf = 0;
+            Game.Events.Frame.Ended.Subscribe(_ =>
+            {
+                var m = Game.Memory;
+                if (++tf % 600 == 0)
+                    foreach (var (k, c) in seen) ctx.Log($"tiles, {tf} frames, {k}: {c[0]} right, {c[1]} wrong, {c[2]} of the other world, {c[3]} not known");
+                if (Game.World.IsIndoors || m.overworld_area_index >= 0x80 || m.main_module_index is < 6) return;
+                string key = $"{(int)m.main_module_index:x2}:{(int)m.submodule_index:x2}";
+                if (!seen.TryGetValue(key, out var n)) seen[key] = n = new int[4];
+                int Own(int world, int x, int y)
+                {
+                    int cell = world | (y >> 9) * 8 | x >> 9;
+                    if (!maps.TryGetValue(cell, out var map)) maps[cell] = map = Game.World.Overworld.GameScreenMap((A.AreaId)cell);
+                    return map[y >> 4 & 31, x >> 4 & 31];
+                }
+                int now = m.overworld_screen_index & 0x40, x0 = m.BG2HOFS_copy2 - 128, y0 = m.BG2VOFS_copy2 - 64;
+                for (int y = y0 & ~15; y < y0 + 352; y += 16)
+                    for (int x = x0 & ~15; x < x0 + 512; x += 16)
+                    {
+                        if (x < 0 || y < 0 || x >= 4096 || y >= 4096) continue;
+                        int t = Game.World.Overworld.TileAt(x, y);
+                        int is_ = t < 0 ? 3 : t == Own(now, x, y) ? 0 : t == Own(now ^ 0x40, x, y) ? 2 : 1;
+                        if (n[is_]++ == 0 && is_ == 1)
+                            ctx.Log($"tiles, frame {tf}, {key}: first wrong at {x},{y}: {t:x} instead of {Own(now, x, y):x}, area {m.overworld_area_index:x} screen {m.overworld_screen_index:x}, map from {Triforge.ZeldaGame.Ram.overworld_offset_base_x * 8},{Triforge.ZeldaGame.Ram.overworld_offset_base_y}, Link {Game.Link.X},{Game.Link.Y}");
+                    }
+            });
+        }
+        // PPOND=GIFT:WISH with PROBE=room:0115 PENTRANCE=93: Link walks up to the Pond of Happiness, throws the first or the second
+        // gift (0, 1) and asks for bombs or arrows (0, 1); each question is logged with the game's numbers, then what he has.
+        if (Game.Launch.Get("PPOND") is { Length: > 0 } pond)
+        {
+            var pa = Array.ConvertAll(pond.Split(':'), int.Parse);
+            int clock = 0, last = -1, walked = 0, still = 0, stop = 0, frames = 0;
+            string Has() => $"bombs {Triforge.ZeldaGame.Ram.link_bomb_upgrades} arrows {Triforge.ZeldaGame.Ram.link_arrow_upgrades} rupees {Triforge.ZeldaGame.Ram.link_rupees_goal} in the pond {Triforge.ZeldaGame.Ram.link_rupees_in_pond}";
+            Game.Events.Input.Read.Subscribe(e =>
+            {
+                frames++;
+                if (stop > 1 || !Game.World.IsIndoors || RoomNumbers.Now != 0x115) return;
+                var m = Game.Memory;
+                if (m.main_module_index != 14)
+                {
+                    if (last < 0) { if (m.main_module_index == 7 && m.submodule_index == 0 && walked++ < 400) e.Held |= Buttons.Up; }
+                    else if (++still == 420) { stop = 2; ctx.Log($"pond: after: {Has()}"); }   // (longer than the fairy's coming)
+                    return;
+                }
+                still = 0;
+                int msg = Triforge.ZeldaGame.Ram.dialogue_message_index;
+                if (msg != last) { last = msg; clock = 0; ctx.Log($"pond: frame {frames} message {msg:x} numbers {Triforge.ZeldaGame.Ram.g_ram[0x1cf2]:x2} {Triforge.ZeldaGame.Ram.g_ram[0x1cf3]:x2}, {Has()}, light added {Triforge.ZeldaGame.Ram.COLDATA_copy0:x2} {Triforge.ZeldaGame.Ram.COLDATA_copy1:x2} {Triforge.ZeldaGame.Ram.COLDATA_copy2:x2} by {Triforge.ZeldaGame.Ram.CGADSUB_copy:x2} {Triforge.ZeldaGame.Ram.CGWSEL_copy:x2}"); }
+                int want = msg == 0x14e ? pa[0] : msg == 0x95 ? pa[1] : 0, now = Triforge.ZeldaGame.Ram.choice_in_multiselect_box;
+                if (++clock < 150 && msg is 0x14e or 0x95) return;   // (time for the picture; B would answer too)
+                if (clock % 8 < 3) e.Held |= (msg is 0x14e or 0x95) && now != want ? Buttons.Down : Buttons.A;
             });
         }
         // PSTAIRS=N with PROBE=room:RRRR: once in the room, Link is put below its N-th staircase going to another floor (all
@@ -497,7 +579,7 @@ public sealed class ProbeMod : Mod
                 st++;
                 if (st < 300 || (st - 300) % 60 != 0 || (st - 300) / 60 > steps.Length) return;
                 var cfg = Triforge.ZeldaGame.Config.Instance;
-                ctx.Log($"settings: window {cfg.WindowWidth}x{cfg.WindowHeight} scale {cfg.WindowScale} aspect {cfg.ExtendedAspectRatio} y {cfg.ExtendY} ppu {Triforge.ZeldaGame.ZeldaRtl.Env.ppu.extraLeftRight}");
+                ctx.Log($"settings: window {cfg.WindowWidth}x{cfg.WindowHeight} lines {Triforge.Engine.Settings.SettingsStore.General.Display.RenderLines} aspect {cfg.ExtendedAspectRatio} y {cfg.ExtendY} ppu {Triforge.ZeldaGame.ZeldaRtl.Env.ppu.extraLeftRight}");
                 int i = (st - 300) / 60;
                 if (i >= steps.Length) return;
                 var kv = steps[i].Split(':');
@@ -555,8 +637,264 @@ public sealed class ProbeMod : Mod
             Game.Events.Frame.Ended.Subscribe(_ =>
             {
                 if (++sf != int.Parse(pst)) return;
-                Triforge.ZeldaGame.ZeldaRtl.SaveLoadSlot(Triforge.ZeldaGame.ZeldaRtl.kSaveLoad_Save, 9);
+                ProbeStates.Save();
                 ctx.Log($"state saved f{sf} room {Game.Memory.dungeon_room_index:x} link {Game.Link.X:x} {Game.Link.Y:x}");
+            });
+        }
+        // PROBE=fades: every fade of the game met on the way (a player's recording played again): the colors it wants, put through the
+        // fade read from them (PaletteFade), against those it shows. By module and step: the frames, the mean and the worst gap (levels of 31).
+        if (p == "fades")
+        {
+            var met = new SortedDictionary<string, (int Frames, double Worst, double Sum, uint At, float White)>();
+            uint ran = 0;
+            Game.Events.Frame.Ended.Subscribe(_ =>
+            {
+                var ppu = Triforge.ZeldaGame.ZeldaRtl.Env.ppu;
+                Triforge.ZeldaGame.PaletteFade.BeforeDraw(ppu);
+                var wanted = Triforge.ZeldaGame.PaletteFade.Wanted;
+                foreach (var (name, first, last, link, fade) in new[] { ("background", 0x20, 0x80, false, ppu.bankFade), ("sprites", 0x80, 0x100, false, ppu.objFade), ("Link", 0x80, 0x100, true, ppu.linkFade) })
+                {
+                    int gap = 0, count = 0, moved = 0;
+                    for (int i = first; i < last; i++)
+                    {
+                        if ((i & 15) == 0 || first == 0x80 && Triforge.Snes.Ppu.OfLink(i) != link) continue;
+                        int shown = ppu.cgram[i] & 0x7fff, made = fade?.Of(wanted[i]) ?? wanted[i];
+                        for (int c = 0; c < 15; c += 5) gap += Math.Abs((shown >> c & 31) - (made >> c & 31));
+                        count += 3;
+                        if (shown != wanted[i]) moved++;
+                    }
+                    if (fade == null && moved == 0) continue;
+                    string key = $"{Game.Memory.main_module_index:x2}.{Game.Memory.submodule_index:x2}.{Game.Memory.subsubmodule_index:x2} {name}{(fade == null ? " (no fade seen)" : "")}";
+                    var was = met.GetValueOrDefault(key);
+                    double mean = (double)gap / count;
+                    met[key] = (was.Frames + 1, Math.Max(was.Worst, mean), was.Sum + mean, mean > was.Worst ? ran : was.At, Math.Max(was.White, ppu.enhWhite));
+                }
+                if (++ran % 1000 == 0)
+                {
+                    ctx.Log($"fades, {ran} frames:");
+                    foreach (var (key, m) in met) ctx.Log($"fades {ran} | {key} | {m.Frames} frames, gap {m.Sum / m.Frames:0.00} on average, {m.Worst:0.00} at worst (frame {m.At}), white {m.White:0.00}");
+                }
+            });
+        }
+        // PBODY=1 (with any other test; owsteps' view:N puts the view N pixels aside of him): each frame, where each of Link's pieces shows against where he is; those far from him are counted and
+        // the first ones told, with the areas he was in and how far out of the console's picture he went.
+        if (Game.Launch.Get("PBODY") != null)
+        {
+            Triforge.ZeldaGame.OamOwners.ModsTrack = true;
+            int pieces = 0, far = 0, told = 0, frames = 0, least = 0, most = 0;
+            Game.Events.Frame.Ended.Subscribe(_ =>
+            {
+                if (!Game.World.IsPlaying) return;
+                frames++;
+                int link = (short)(Triforge.ZeldaGame.Ram.link_x_coord - Triforge.ZeldaGame.Ram.BG2HOFS_copy2);
+                least = Math.Min(least, link); most = Math.Max(most, link);
+                var off = new List<string>();
+                for (int i = 0; i < 128; i++)
+                {
+                    if (Triforge.ZeldaGame.OamOwners.Of[i] != 1 || Triforge.ZeldaGame.Ram.g_ram[0x801 + i * 4] == 0xf0) continue;
+                    pieces++;
+                    int x = Triforge.ZeldaGame.Oam.ShownX(i, Triforge.ZeldaGame.Ram.g_ram[0x800 + i * 4] | (Triforge.ZeldaGame.Ram.g_ram[0xa20 + i] & 1) << 8);
+                    if (Math.Abs(x - link) > 100) off.Add($"{i}:{x}");
+                }
+                far += off.Count;
+                if (off.Count > 0 && told++ < 6) ctx.Log($"body frame {frames} area {Game.Memory.overworld_area_index:x2}: Link at {link}, pieces at {string.Join(" ", off)}");
+                if (frames % 300 == 0) ctx.Log($"body, {frames} frames: {pieces} pieces, {far} far from him; he went from {least} to {most} on the picture");
+            });
+        }
+        // PROBE=owsteps:AA:X:Y with POWSTEPS="F:what;..." (outdoors): Link warped to area AA's 16-pixel tile (X, Y) as the game starts, then
+        // at frame F after his arrival: link:XXXX:YYYY (put there, world pixels, hex), save / load (state 9), older (that state as before the 1.0.6), hold:MASK:N (buttons held N frames), walls:1 / walls:0 (Link walks through them), peg:PPP (that peg of the
+        // area hit, its place in the map), break:WHAT (ProbeBreak.cs), pegs:VVVV (the count of the pegs), dam (drained; damstays: a mod keeps it so), list (the
+        // area's sprites, the ones there twice). The dam, the pegs and Turtle Rock's door are logged at each area Link walks into.
+        if (p.StartsWith("owsteps:"))
+        {
+            var a = p.Split(':');
+            var exit = Game.World.Exits.Add((AreaId)Convert.ToInt32(a[1], 16), int.Parse(a[2]), int.Parse(a[3]));
+            var steps = (Game.Launch.Get("POWSTEPS") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Split(':')).ToArray();
+            int f = -40, last = -1, holdMask = 0, holdTo = -1, scrollTo = -1;
+            Game.Events.Input.Read.Subscribe(e => { if (f <= holdTo) e.Held |= (Buttons)holdMask; });
+            string Water() => $"dam {Triforge.ZeldaGame.Ram.Get_save_ow_event_info(0x3b) & 0x20:x}/{Triforge.ZeldaGame.Ram.Get_save_ow_event_info(0x7b) & 0x20:x}/{Triforge.ZeldaGame.Ram.Get_save_dung_info(267) & 0x80:x}/{Triforge.ZeldaGame.Ram.Get_save_dung_info(40) & 0x100:x} "
+                + $"pegs {Triforge.ZeldaGame.Ram.word_7E04C8:x} turtle rock {Triforge.ZeldaGame.Ram.Get_save_ow_event_info(7) & 0x20:x}";
+            Game.Events.Frame.Ended.Subscribe(_ =>
+            {
+                if (f < 0)
+                {
+                    if (f < -20 ? Game.World.IsPlaying : Game.World.IsPlaying && !Game.World.IsIndoors && Game.Memory.submodule_index == 0) f++;
+                    if (f == -20) { f = -19; Game.World.ModWorlds.Warp(null, exit); }
+                    return;
+                }
+                f++;
+                if (Game.Memory.overworld_area_index != last && !Game.World.IsIndoors)
+                    ctx.Log($"owsteps f{f}: area {last:x} -> {last = Game.Memory.overworld_area_index:x2} open {Triforge.ZeldaGame.OpenWorld.Active} {Water()}");
+                if (f <= scrollTo)
+                {
+                    var ppu = Triforge.ZeldaGame.ZeldaRtl.Env.ppu;
+                    ctx.Log($"SCROLL {f} overlay {(byte)Triforge.ZeldaGame.Ram.overlay_index:x2} link {Game.Link.X} {Game.Link.Y} bg1 {(short)Triforge.ZeldaGame.Ram.BG1HOFS_copy2} {(short)Triforge.ZeldaGame.Ram.BG1VOFS_copy2} shift {ppu.bg1ShiftX} {ppu.bg1ShiftY} bg2 {Triforge.ZeldaGame.Ram.BG2HOFS_copy2} {Triforge.ZeldaGame.Ram.BG2VOFS_copy2} shift {ppu.viewShiftX} {ppu.viewShiftY}");
+                }
+                foreach (var s in steps.Where(s => int.Parse(s[0]) == f))
+                {
+                    int H(int i) => Convert.ToInt32(s[i], 16);
+                    switch (s[1])
+                    {
+                        case "link": Game.Memory.link_x_coord = (ushort)H(2); Game.Memory.link_y_coord = (ushort)H(3); break;
+                        case "save": ProbeStates.Save(); break;
+                        case "load": ProbeStates.Load(); break;
+                        case "hold": holdMask = int.Parse(s[2]); holdTo = f + int.Parse(s[3]); break;
+                        case "older":   // the state as an older version wrote it: without the areas of its sprites
+                            string sp = Path.Combine("saves", "save9.sav.mods");
+                            var sj = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(sp)).AsObject();
+                            ctx.Log($"owsteps f{f}: older state, record taken out: {sj.Remove("OpenWorldSprites")}");
+                            File.WriteAllText(sp, sj.ToJsonString());
+                            break;
+                        case "walls": Game.Memory.cheatWalkThroughWalls = (byte)H(2); break;
+                        case "shot":   // shot:ID:DX:DY:VX:VY: one of the game's sprites flying by Link (hex id, pixels, 16ths of a pixel a frame), told every 10 frames
+                            var shot = Game.Sprites[(SpriteId)H(2)].Spawn(Game.Link.X + int.Parse(s[3]), Game.Link.Y + int.Parse(s[4]));
+                            if (shot == null) { ctx.Log($"owsteps f{f}: no slot for the shot"); break; }
+                            int sk = shot.Slot, told = 0, since = f;
+                            Game.Events.Frame.Ended.Subscribe(_ =>
+                            {
+                                if (f == since + 3)   // (its preparation empties them)
+                                {
+                                    Triforge.ZeldaGame.Ram.sprite_x_vel[sk] = (byte)int.Parse(s[5]);
+                                    Triforge.ZeldaGame.Ram.sprite_y_vel[sk] = (byte)int.Parse(s[6]);
+                                }
+                                if (told < 60 && f % 10 == 0)
+                                    ctx.Log($"owsteps f{f}: shot {++told} slot {sk} type {Triforge.ZeldaGame.Ram.sprite_type[sk]:x2} state {Triforge.ZeldaGame.Ram.sprite_state[sk]} at {Triforge.ZeldaGame.Sprite.Sprite_GetX(sk)},{Triforge.ZeldaGame.Sprite.Sprite_GetY(sk)} ({Triforge.ZeldaGame.OpenWorld.Describe(sk)}), link {Game.Link.X},{Game.Link.Y} area {Game.Memory.overworld_area_index:x2}");
+                            });
+                            break;
+                        case "view":   // the view aside of Link by that many pixels: he goes past the side of the console's picture
+                            short by = short.Parse(s[2]);
+                            Triforge.ZeldaGame.Ram.BG2HOFS_copy2 = (ushort)(Triforge.ZeldaGame.Ram.BG2HOFS_copy2 + by);
+                            Triforge.ZeldaGame.Ram.camera_x_coord_scroll_low = (ushort)(Triforge.ZeldaGame.Ram.camera_x_coord_scroll_low + by);
+                            Triforge.ZeldaGame.Ram.camera_x_coord_scroll_hi = (ushort)(Triforge.ZeldaGame.Ram.camera_x_coord_scroll_hi + by);
+                            break;
+                        case "scroll": scrollTo = f + int.Parse(s[2]); break;   // where the picture has the overlay (BG1) and the ground (BG2), frame by frame
+                        case "break": ProbeBreak.Do(s[2]); break;
+                        case "peg": Triforge.ZeldaGame.Overworld.HandlePegPuzzles((ushort)H(2)); break;
+                        case "special":   // into one of the game's special areas, as by its own way (180: the Master Sword's glade, from area 00)
+                            Triforge.ZeldaGame.Ram.dungeon_room_index = (ushort)H(2);
+                            Triforge.ZeldaGame.Ram.g_ram[0x410] = Triforge.ZeldaGame.Ram.g_ram[0x416] = Triforge.ZeldaGame.Ram.link_direction = 8;
+                            Triforge.ZeldaGame.Ram.g_ram[0x418] = Triforge.ZeldaGame.Ram.g_ram[0x419] = Triforge.ZeldaGame.Ram.g_ram[0x69c] = Triforge.ZeldaGame.Ram.g_ram[0x69d] = 0;
+                            (Triforge.ZeldaGame.Ram.main_module_index, Triforge.ZeldaGame.Ram.submodule_index) = (11, 23);
+                            break;
+                        case "pegs": Triforge.ZeldaGame.Ram.word_7E04C8 = (ushort)H(2); break;
+                        // Link drawn with a mod's true colors, the very ones the game gives him: nothing to be seen of it, fades included
+                        case "colors": Game.Graphics.Link.ApplyColors(Game.Graphics.Link.ColorSheet(Game.Graphics.Link.Original, (A.MailColor)Game.Memory.link_armor)); break;
+                        case "damstays" or "dam":
+                            Game.Rules.World.FloodgateStays = s[1] == "damstays";
+                            Triforge.ZeldaGame.Ram.Set_save_ow_event_info(0x3b, (byte)(Triforge.ZeldaGame.Ram.Get_save_ow_event_info(0x3b) | 0x20));
+                            Triforge.ZeldaGame.Ram.Set_save_ow_event_info(0x7b, (byte)(Triforge.ZeldaGame.Ram.Get_save_ow_event_info(0x7b) | 0x20));
+                            Triforge.ZeldaGame.Ram.Set_save_dung_info(267, (ushort)(Triforge.ZeldaGame.Ram.Get_save_dung_info(267) | 0x80));
+                            Triforge.ZeldaGame.Ram.Set_save_dung_info(40, (ushort)(Triforge.ZeldaGame.Ram.Get_save_dung_info(40) | 0x100));
+                            break;
+                        case "list":
+                            var live = Enumerable.Range(0, Triforge.ZeldaGame.ExtSpriteSlots.Last + 1)
+                                .Where(k => Triforge.ZeldaGame.Ram.sprite_state[k] != 0 && Triforge.ZeldaGame.Ram.sprite_N_word[k] != 0xffff).ToArray();
+                            int twice = live.GroupBy(k => (Triforge.ZeldaGame.Ram.sprite_type[k], Triforge.ZeldaGame.Ram.sprite_N_word[k])).Sum(g => g.Count() - 1);
+                            ctx.Log($"owsteps f{f}: SPRITES {live.Length} TWICE {twice} | " + string.Join(" | ", live.Select(k =>
+                                $"{k}:{Triforge.ZeldaGame.Ram.sprite_type[k]:x2} {Triforge.ZeldaGame.Sprite.Sprite_GetX(k):x},{Triforge.ZeldaGame.Sprite.Sprite_GetY(k):x} {Triforge.ZeldaGame.OpenWorld.Describe(k).Split(" bank")[0]}")));
+                            break;
+                    }
+                    ctx.Log($"owsteps f{f}: {string.Join(":", s.Skip(1))} area {Game.Memory.overworld_area_index:x2} link {Game.Link.X:x},{Game.Link.Y:x} {Water()}");
+                }
+            });
+        }
+        // PROBE=owtour:AA:X:Y with POWTOUR="enter:AA:K;leave;go:XXXX:YYYY;..." (outdoors): Link warped to area AA's 16-pixel tile (X, Y), then
+        // one thing after the other: enter (walked there through the walls, then in by the Kth door of area AA), leave (out again by the
+        // way he came), go (to a place, world pixels, hex). A door that does not open is passed over. "doors" writes the list of the world's doors.
+        // OUT: how far from the middle of the picture Link comes out; JUMP: a picture that moves at once by more than a step.
+        if (p.StartsWith("owtour:"))
+        {
+            var a = p.Split(':');
+            var exit = Game.World.Exits.Add((AreaId)Convert.ToInt32(a[1], 16), int.Parse(a[2]), int.Parse(a[3]));
+            var todo = new Queue<string[]>((Game.Launch.Get("POWTOUR") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Split(':')));
+            int f = -40, mask = 0, rest = 0, tries = 0; bool there = false;
+            int Doors() => (int)Triforge.ZeldaGame.Assets.GetAssetSize(Triforge.ZeldaGame.Assets.kOverworld_Entrance_Pos_idx) / 2;
+            (int Area, int X, int Y, int Id) Door(int i)
+            {
+                int area = Triforge.ZeldaGame.Assets.GetAssetU16(Triforge.ZeldaGame.Assets.kOverworld_Entrance_Area_idx, i), pos = Triforge.ZeldaGame.Assets.GetAssetU16(Triforge.ZeldaGame.Assets.kOverworld_Entrance_Pos_idx, i);
+                return (area, ((area & 7) << 9) + (pos & 0x7e) * 8, ((area & 0x38) << 6) + (pos >> 7) * 16, Triforge.ZeldaGame.Assets.GetAssetU8(Triforge.ZeldaGame.Assets.kOverworld_Entrance_Id_idx, i));
+            }
+            (int X, int Y)? view = null;
+            (int X, int Y) View()
+            {
+                Triforge.ZeldaGame.ZeldaRtl.ComputeSideSpace(false, out _, out _, out _, out int sx, out int sy);
+                return (Triforge.ZeldaGame.Ram.BG2HOFS_copy2 + sx, Triforge.ZeldaGame.Ram.BG2VOFS_copy2 - sy);
+            }
+            Game.Events.Input.Read.Subscribe(e => { if (f >= 0) e.Held |= (Buttons)mask; });
+            Game.Events.Frame.Ended.Subscribe(_ =>
+            {
+                if (f < 0)
+                {
+                    if (f < -20 ? Game.World.IsPlaying : Game.World.IsPlaying && !Game.World.IsIndoors && Game.Memory.submodule_index == 0) f++;
+                    if (f == -20) { f = -19; Game.World.ModWorlds.Warp(null, exit); }
+                    return;
+                }
+                f++;
+                mask = 0;
+                // The picture's place in the world, from one frame to the next: a jump while it can be seen; where Link comes out in it
+                if (!Game.World.IsIndoors && Game.Memory.main_module_index is 9 or 0x10)
+                {
+                    var now = View();
+                    if (view is { } was && (Math.Abs(now.X - was.X) > 8 || Math.Abs(now.Y - was.Y) > 8) && Triforge.ZeldaGame.Ram.INIDISP_copy is > 0 and < 0x80 && Game.Memory.submodule_index == 0)
+                        ctx.Log($"owtour f{f}: JUMP {now.X - was.X},{now.Y - was.Y} module {Game.Memory.main_module_index:x} area {Game.Memory.overworld_area_index:x2}");
+                    if (view == null)
+                        ctx.Log($"owtour f{f}: OUT area {Game.Memory.overworld_area_index:x2} link {Game.Link.X},{Game.Link.Y} off the middle {Game.Link.X + 8 - now.X - 128},{Game.Link.Y + 12 - now.Y - 112}");
+                    view = now;
+                }
+                else
+                    view = null;
+                if (todo.Count == 0 || !Game.World.IsPlaying || Game.Memory.submodule_index != 0 || rest-- > 0) return;
+                var s = todo.Peek();
+                bool To(int x, int y)   // a step towards a place, up only once below it (no other door taken on the way); true once there
+                {
+                    int dx = x - Game.Memory.link_x_coord, dy = y - Game.Memory.link_y_coord;
+                    Game.Memory.cheatWalkThroughWalls = (byte)(Math.Abs(dx) > 1 || Math.Abs(dy) > 1 ? 1 : 0);
+                    mask = (dx > 1 ? 128 : dx < -1 ? 64 : 0) | (dy > 1 ? 32 : dy < -1 && Math.Abs(dx) <= 1 ? 16 : 0);
+                    return mask == 0;
+                }
+                bool done = false;
+                switch (s[0])
+                {
+                    case "doors":
+                        ctx.Log("owtour doors: " + string.Join(" ", Enumerable.Range(0, Doors()).Select(i => Door(i)).Select(d => $"{d.Area:x2}@{d.X:x},{d.Y:x}={d.Id:x2}")));
+                        done = true;
+                        break;
+                    case "go": done = To(Convert.ToInt32(s[1], 16), Convert.ToInt32(s[2], 16)); break;
+                    case "enter":
+                        var d = Door(Enumerable.Range(0, Doors()).Where(i => Door(i).Area == Convert.ToInt32(s[1], 16)).ElementAt(int.Parse(s[2])));
+                        if (Game.World.IsIndoors)
+                        {
+                            Game.Memory.cheatWalkThroughWalls = 0;
+                            if (done = Triforge.ZeldaGame.Ram.which_entrance == d.Id) break;
+                            ctx.Log($"owtour {string.Join(":", s)}: another door taken, {Triforge.ZeldaGame.Ram.which_entrance:x2}"); todo.Dequeue(); there = false; tries = 0;
+                            return;
+                        }
+                        if (there || (there = To(d.X + 8, d.Y + 20))) { mask = 16; tries++; }
+                        if (tries > 90) { ctx.Log($"owtour {string.Join(":", s)}: no way in at {Game.Link.X:x},{Game.Link.Y:x}"); todo.Dequeue(); there = false; tries = 0; if (todo.Count > 0 && todo.Peek()[0] == "leave") todo.Dequeue(); return; }
+                        break;
+                    case "leave":
+                        if (!Game.World.IsIndoors) done = true; else mask = 32;
+                        if (++tries > 900) { ctx.Log($"owtour leave: stuck in room {Game.Memory.dungeon_room_index:x}"); todo.Clear(); return; }
+                        break;
+                }
+                if (!done) return;
+                tries = 0;
+                ctx.Log($"owtour {string.Join(":", s)}: done, area {Game.Memory.overworld_area_index:x2} room {(Game.World.IsIndoors ? Game.Memory.dungeon_room_index : -1):x} link {Game.Link.X:x},{Game.Link.Y:x}");
+                todo.Dequeue(); there = false; rest = 30;
+            });
+        }
+        // PROBE=owcolors:AA (the open world on; outdoors): for each border between two areas that show together, the ground within 128 pixels
+        // of it whose colors are not the same in both areas' palettes: what both maps use (the ground, the cliffs), what one of them only uses.
+        if (p.StartsWith("owcolors:"))
+        {
+            var exit = Game.World.Exits.Add((AreaId)Convert.ToInt32(p[9..], 16), 16, 16);
+            int f = -40;
+            Game.Events.Frame.Ended.Subscribe(_ =>
+            {
+                if (f >= 0) return;
+                if (f < -20 ? Game.World.IsPlaying : Game.World.IsPlaying && !Game.World.IsIndoors && Game.Memory.submodule_index == 0) f++;
+                if (f == -20) { f = -19; Game.World.ModWorlds.Warp(null, exit); }
+                if (f == 0) BorderColors.Write(ctx);
             });
         }
         // PSTATELOAD=N[,N...]: that save state (slot 9) loaded back at frame N: what a mod keeps must follow
@@ -567,7 +905,7 @@ public sealed class ProbeMod : Mod
             Game.Events.Frame.Ended.Subscribe(_ =>
             {
                 if (!at.Contains(++lf)) return;
-                Triforge.ZeldaGame.ZeldaRtl.SaveLoadSlot(Triforge.ZeldaGame.ZeldaRtl.kSaveLoad_Load, 9);
+                ProbeStates.Load();
                 ctx.Log($"state loaded f{lf} link {Game.Link.X:x} {Game.Link.Y:x}");
             });
         }
@@ -1435,6 +1773,20 @@ public sealed class ProbeMod : Mod
             });
             Game.Ui.Hud.Add(p => p.Fill(new Microsoft.Xna.Framework.Rectangle(0, 0, p.Width, p.Height), Microsoft.Xna.Framework.Color.Black * 0.15f));
         }
+        // PCARDS=FRAME: three cards of what is picked up (Game.Ui.Notifications) from that frame of play, shown again every second.
+        if (int.TryParse(Game.Launch.Get("PCARDS"), out int cardsAt))
+        {
+            int cf = 0;
+            Game.Events.Frame.Ended.Subscribe(_ =>
+            {
+                if (Game.World.IsPlaying && ++cf >= cardsAt && (cf - cardsAt) % 60 == 0)
+                    for (int i = 0; i < 3; i++)
+                        if (Game.Ui.Notifications.Find("probe" + i) is { } card)
+                            card.Bump();
+                        else
+                            Game.Ui.Notifications.Show(ModImage.Text("7", 0xff20ffff, false), 0, "Card " + (i + 1), i == 1 ? "With a second line" : null, key: "probe" + i);
+            });
+        }
         // PFLOORSHOW=FRAME:FLOOR[,FRAME:FLOOR...]: at that frame of play, the dungeon floor FLOOR (signed) as the floor
         // indicator shows it (dung_cur_floor, hud_floor_changed_timer = 1): the indicator of each version checked.
         if (Game.Launch.Get("PFLOORSHOW") is { Length: > 0 } floors)
@@ -2113,15 +2465,21 @@ public sealed class ProbeMod : Mod
                 ctx.Log($"switch {storySwitch} on");
             });
         }
-        // PROBE=credits: scene 0's caption rewritten, scene 1 skipped, staff line 0 rewritten, then (once Link walks
+        // PROBE=credits (PSKIPALL=1: every scene but the first skipped; =7,12: but those, as the game has them): scene 0's caption rewritten, scene 1 skipped, staff line 0 rewritten, then (once Link walks
         // around) straight to the credits (module 0x1A).
         if (p == "credits")
         {
             Game.Story.Credits.SetCaption(0, "THE PROBE'S RETURN", "TEST KINGDOM 2");
             Game.Story.Credits.SkipScene(CreditsScene.LoyalSage);
-            if (Game.Launch.Get("PSKIPALL") == "1") for (int sc = 1; sc < Game.Story.Credits.SceneCount; sc++) Game.Story.Credits.SkipScene((CreditsScene)sc);
+            if (Game.Launch.Get("PSKIPALL") is { Length: > 0 } shown)
+                for (int sc = 1; sc < Game.Story.Credits.SceneCount; sc++)
+                    if (shown == "1" || !shown.Split(',').Contains(sc.ToString())) Game.Story.Credits.SkipScene((CreditsScene)sc);
+                    else Game.Story.Credits.ShowScene((CreditsScene)sc);
             Game.Story.Credits.SetStaffLine(0, "PROBE PRODUCER", CreditsStyle.Small3);
             Game.Story.Credits.SetStaffLine(4, "TRIFORGE", CreditsStyle.Big);
+            // PSTAFF="line|line|...": the staff roll written so, three lines apart (the notation of SetStaffRoll: "#" big letters)
+            if (Game.Launch.Get("PSTAFF") is { Length: > 0 } roll)
+                Game.Story.Credits.SetStaffRoll(roll.Split('|').SelectMany(l => new[] { l, "", "" }).ToArray());
             bool go = false;
             Game.Events.Frame.Ended.Subscribe(_ =>
             {
@@ -2360,7 +2718,8 @@ public sealed class ProbeMod : Mod
                 }
             }
         }
-        // PGRADE=night|storm|snow|autumn|fog (several with +): the ScreenGrade / Sky APIs, for pictures.
+        // PGRADE=night|lights|deep|storm|snow|autumn|fog (several with +): the ScreenGrade / Sky APIs, for pictures ("lights": the most
+        // a picture shows, 15 around where Link first walks outdoors, small and wide, of every color; "deep": the darkest night).
         foreach (var g in (Game.Launch.Get("PGRADE") ?? "").Split('+', StringSplitOptions.RemoveEmptyEntries))
             switch (g)
             {
@@ -2369,6 +2728,21 @@ public sealed class ProbeMod : Mod
                 case "storm": Game.Graphics.Sky.CloudCover = 1f; Game.Graphics.Sky.Wind = 2.5f; Game.Graphics.Sky.SetFall(Precipitation.Rain, 1f); Game.Graphics.Grade.Saturation = 0.75f; Game.Graphics.Grade.Red = Game.Graphics.Grade.Green = 0.8f; Game.Graphics.Grade.Blue = 0.88f;
                     Game.Events.Frame.Ended.Subscribe(_ => { if (Game.World.FrameCounter == 40) Game.Graphics.Sky.Flash(); }); break;
                 case "snow": Game.Graphics.Grade.Snow = 0.85f; Game.Graphics.Sky.SetFall(Precipitation.Snow, 0.7f); Game.Graphics.Sky.CloudCover = 0.8f; Game.Graphics.Grade.Blue = 1.05f; break;
+                case "deep": Game.Graphics.Grade.Darkness = 3f; break;
+                case "lights":
+                {
+                    var colors = new[] { LightColor.Lantern, LightColor.Fire, LightColor.Magic, LightColor.Crystal, new LightColor(0.9f, 1.25f, 0.55f) };
+                    var reach = new[] { 5f, 13f, 22f, 36f, 60f };
+                    bool set = false;
+                    Game.Events.Frame.Ended.Subscribe(_ =>
+                    {
+                        if (set || !Game.World.IsPlaying || !Game.World.IsOutdoorsOnScreen) return;
+                        set = true;
+                        for (int i = 0; i < 15; i++)
+                            Game.World.Lights.Here(Game.Link.X - 104 + i % 5 * 52, Game.Link.Y - 80 + i / 5 * 70, reach[i % 5], colors[(i * 2 + i / 5) % 5], flicker: i % 3 * 0.5f);
+                    });
+                    break;
+                }
                 case "autumn": Game.Graphics.Grade.Autumn = 0.8f; break;
                 case "fog": Game.Graphics.Grade.Fog = 0.55f; break;
             }
@@ -2780,13 +3154,13 @@ public sealed class ProbeMod : Mod
                 string Rolls() => string.Join(",", Enumerable.Range(0, 6).Select(_ => r.Next(1000)));
                 if (n == 550)
                 {
-                    Triforge.ZeldaGame.ZeldaRtl.SaveLoadSlot(Triforge.ZeldaGame.ZeldaRtl.kSaveLoad_Save, 9);
+                    ProbeStates.Save();
                     afterState = Rolls();
                     ctx.Log($"random: state saved, rolls {afterState}");
                 }
                 if (n == 600)
                 {
-                    Triforge.ZeldaGame.ZeldaRtl.SaveLoadSlot(Triforge.ZeldaGame.ZeldaRtl.kSaveLoad_Load, 9);
+                    ProbeStates.Load();
                     string again = Rolls();
                     ctx.Log($"random: state loaded, rolls {again} -> {(again == afterState ? "SAME" : "DIFFERENT")}");
                 }
@@ -4256,8 +4630,8 @@ public sealed class ProbeMod : Mod
                             if (++n > 6000) { ctx.Log("owoff: the house was not left"); done = true; }
                             return;
                         }
-                        if (state && tk == offAt) Triforge.ZeldaGame.ZeldaRtl.SaveLoadSlot(Triforge.ZeldaGame.ZeldaRtl.kSaveLoad_Save, 9);
-                        if (state && tk == offAt + 60) Triforge.ZeldaGame.ZeldaRtl.SaveLoadSlot(Triforge.ZeldaGame.ZeldaRtl.kSaveLoad_Load, 9);
+                        if (state && tk == offAt) ProbeStates.Save();
+                        if (state && tk == offAt + 60) ProbeStates.Load();
                         if (!house && tk == offAt) Option(false);
                         stuck = mem.submodule_index != 0 ? stuck + 1 : 0;
                         if (tk > offAt + (state ? 63 : 2) && mem.submodule_index == 0)
@@ -4562,14 +4936,14 @@ public sealed class ProbeMod : Mod
                 // PSAVE / PLOAD: a save state (slot 9) saved / loaded once Link has walked that many frames.
                 if (bt == saveAt && saveAt >= 0)
                 {
-                    Triforge.ZeldaGame.ZeldaRtl.SaveLoadSlot(Triforge.ZeldaGame.ZeldaRtl.kSaveLoad_Save, 9);
+                    ProbeStates.Save();
                     ctx.Log($"big state saved t{bt} link {Game.Link.X:x} {Game.Link.Y:x} cam {Game.Camera.X:x} {Game.Camera.Y:x} base {Game.Memory.overworld_offset_base_x << 3:x} {Game.Memory.overworld_offset_base_y:x}");
                     saveAt = -1;
                 }
                 if (bt == loadAt && loadAt >= 0)
                 {
                     ctx.Log($"big state loading t{bt} link {Game.Link.X:x} {Game.Link.Y:x} area {Game.World.Area:x}");
-                    Triforge.ZeldaGame.ZeldaRtl.SaveLoadSlot(Triforge.ZeldaGame.ZeldaRtl.kSaveLoad_Load, 9);
+                    ProbeStates.Load();
                     ctx.Log($"big state loaded link {Game.Link.X:x} {Game.Link.Y:x} area {Game.World.Area:x} cam {Game.Camera.X:x} {Game.Camera.Y:x} base {Game.Memory.overworld_offset_base_x << 3:x} {Game.Memory.overworld_offset_base_y:x}");
                     loadAt = -1;
                 }
@@ -4835,6 +5209,18 @@ public sealed class ProbeMod : Mod
                 Go(0x1140, 0x1f0, 0x180, "out by A's top edge into 0x1140", 400);
                 Do("out", () => ctx.Log($"obj out {Where()}"));
             }
+            else if (bigT == "own")
+                entryRoom = ProbeBigRoom.Own(ctx, NewPart, (r, x, y, w, t) => Go(r, x, y, w, t), Hold, Do, Where);
+            else if (bigT == "floors")
+                entryRoom = ProbeBigRoom.Floors(ctx, NewPart, (r, x, y, w, t) => Go(r, x, y, w, t), Hold, Do, Where);
+            else if (bigT == "extra")
+                entryRoom = ProbeBigRoom.Extra(ctx, NewPart, (r, x, y, w, t) => Go(r, x, y, w, t), Hold, Do, Where);
+            else if (bigT == "seam")
+                entryRoom = ProbeBigRoom.Seam(ctx, NewPart, (r, x, y, w, t) => Go(r, x, y, w, t), Hold, Do, Where);
+            else if (bigT == "live")
+                entryRoom = ProbeBigRoom.Live(ctx, NewPart, (r, x, y, w, t) => Go(r, x, y, w, t), Hold, Do, Where);
+            else if (bigT == "boss")
+                entryRoom = ProbeBigRoom.Boss(ctx, NewPart, (r, x, y, w, t) => Go(r, x, y, w, t), Hold, Do, Where);
             else if (bigT == "dark" || bigT == "stairs")
             {
                 // dark: a dark 2 x 1 (0x11A0, 0x11A1), a torch in each part, lit with the lamp one after the other, then
@@ -4956,7 +5342,7 @@ public sealed class ProbeMod : Mod
                 lastSub3 = sub; lastRoom3 = room; lastMod3 = mod;
                 if (armSaveX && part >= 0 && lastPart >= 0 && part != lastPart)
                 {
-                    Triforge.ZeldaGame.ZeldaRtl.SaveLoadSlot(Triforge.ZeldaGame.ZeldaRtl.kSaveLoad_Save, 9);
+                    ProbeStates.Save();
                     LogObj("saved (first frame past the seam)");
                     armSaveX = false;
                 }
@@ -4981,8 +5367,8 @@ public sealed class ProbeMod : Mod
                         camLog = false;
                     }
                 }
-                if (mod == 0x12 && bt3 % 40 < 3)
-                    e.Held |= Buttons.A;   // the game over menu: Continue
+                if ((mod == 0x12 || mod == 0x0e && bigT is "own" or "boss") && bt3 % 40 < 3)
+                    e.Held |= Buttons.A;   // the game over menu: Continue; a text: go on
                 if (si >= steps.Count || mod != 7 || sub != 0)
                     return;
                 var st = steps[si];
@@ -4990,7 +5376,7 @@ public sealed class ProbeMod : Mod
                 {
                     if (si == saveAt)
                     {
-                        Triforge.ZeldaGame.ZeldaRtl.SaveLoadSlot(Triforge.ZeldaGame.ZeldaRtl.kSaveLoad_Save, 9);
+                        ProbeStates.Save();
                         LogObj($"saved before step {si}");
                         saveAt = -1;
                     }
@@ -5002,7 +5388,7 @@ public sealed class ProbeMod : Mod
                     if (si == loadAt)
                     {
                         loadAt = -1;
-                        Triforge.ZeldaGame.ZeldaRtl.SaveLoadSlot(Triforge.ZeldaGame.ZeldaRtl.kSaveLoad_Load, 9);
+                        ProbeStates.Load();
                         LogObj($"loaded before step {si}");
                         return;
                     }
@@ -6069,3 +6455,67 @@ public sealed class NetSeq { public int N { get; set; } }
 
 /// <summary>PROBE=udp: a numbered message that may be lost.</summary>
 public sealed class NetSeqU { public int N { get; set; } }
+
+/// <summary>PROBE=owcolors: the open world's ground whose colors differ on each side of the areas' borders.</summary>
+internal static class BorderColors
+{
+    public static void Write(ModContext ctx)
+    {
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static;
+        var t = typeof(Triforge.ZeldaGame.OpenWorld);
+        var map = (ushort[])t.GetField("s_map", all).GetValue(null);
+        var banks = (Triforge.Snes.Ppu.AreaBank[])t.GetField("s_banks", all).GetValue(null);
+        int world = Game.Memory.overworld_area_index & 0x40;
+        static int Head(int cell) => Triforge.ZeldaGame.Overworld.GameAreaHead(cell);
+        int Entry(int tx, int ty) => Triforge.ZeldaGame.Assets.GetAssetU16(Triforge.ZeldaGame.Assets.kMap16ToMap8_idx, map[(ty >> 1) * 256 + (tx >> 1)] * 4 + (ty & 1) * 2 + (tx & 1));
+        var uses = new HashSet<(int, int)>();   // (area, picture and palette)
+        for (int ty = 0; ty < 512; ty++)
+            for (int tx = 0; tx < 512; tx++)
+                uses.Add((Head((ty >> 6) * 8 + (tx >> 6)), Entry(tx, ty) & 0x1fff));
+        int looked = 0, colors = 0;
+        for (int cell = 0; cell < 64; cell++)
+            foreach (int next in new[] { (cell & 7) < 7 ? cell + 1 : -1, cell < 56 ? cell + 8 : -1 })
+            {
+                if (next < 0) continue;
+                int a = Head(cell), b = Head(next);
+                if (a == b || !Triforge.ZeldaGame.OpenWorld.LooksAlike(a | world, b | world) || banks[a] == banks[b]) continue;
+                bool across = next == cell + 1;
+                int bx = (next & 7) * 64, by = (next >> 3) * 64;   // the border, in 8-pixel tiles
+                int tiles = 0, both = 0, one = 0, most = 0; long sum = 0; var ones = new HashSet<int>();
+                for (int u = 0; u < 64; u++)
+                    for (int v = -16; v < 16; v++)
+                    {
+                        int tx = across ? bx + v : bx + u, ty = across ? by + u : by + v, e = Entry(tx, ty), c = e & 0x3ff, pal = (e >> 10 & 7) * 16;
+                        tiles++;
+                        int at = c * 16 - 0x0c00;   // (the ground's pictures begin at 0x2000, the areas' own at 0x2c00)
+                        if (at >= 0 && at < 0x1000 && !banks[a].BgChars.AsSpan(at, 16).SequenceEqual(banks[b].BgChars.AsSpan(at, 16))) continue;
+                        int d = 0, drawn = 0;   // (the colors the picture has, bit by bit)
+                        for (int row = 0; row < 8; row++)
+                        {
+                            int low = at >= 0 && at < 0x1000 - 8 ? banks[a].BgChars[at + row] : Triforge.ZeldaGame.ZeldaRtl.Env.ppu.vram[0x2000 + c * 16 + row];
+                            int high = at >= 0 && at < 0x1000 - 8 ? banks[a].BgChars[at + row + 8] : Triforge.ZeldaGame.ZeldaRtl.Env.ppu.vram[0x2000 + c * 16 + row + 8];
+                            for (int bit = 0; bit < 8; bit++)
+                                drawn |= 1 << (low >> bit & 1 | (low >> bit + 8 & 1) << 1 | (high >> bit & 1) << 2 | (high >> bit + 8 & 1) << 3);
+                        }
+                        looked++; colors += System.Numerics.BitOperations.PopCount((uint)drawn & 0xfffe);
+                        for (int i = 1; i < 16; i++)
+                        {
+                            if ((drawn >> i & 1) == 0 || banks[a].Kept[pal + i] || banks[b].Kept[pal + i]) continue;
+                            int x = banks[a].Colors[pal + i], y = banks[b].Colors[pal + i];
+                            d = Math.Max(d, Math.Max(Math.Abs((x & 31) - (y & 31)), Math.Max(Math.Abs((x >> 5 & 31) - (y >> 5 & 31)), Math.Abs((x >> 10 & 31) - (y >> 10 & 31)))));
+                        }
+                        if (d == 0) continue;
+                        if (uses.Contains((a, e & 0x1fff)) && uses.Contains((b, e & 0x1fff))) { both++; sum += d; most = Math.Max(most, d); } else { one++; ones.Add(e & 0x1fff); }
+                    }
+                if (both + one > 0)
+                    ctx.Log($"owcolors {cell | world:x2}|{next | world:x2} ({a | world:x2}/{b | world:x2}): of {tiles} tiles, both maps' {both} (by {(both == 0 ? 0 : sum / both)}, at most {most} of 31), one map's {one} ({ones.Count} pictures)");
+            }
+        // The portals to the other world (the ground's behavior 4b), for the tests of the passage
+        for (int my = 0; my < 256; my++)
+            for (int mx = 0; mx < 256; mx++)
+                if (Triforge.ZeldaGame.Assets.GetAssetU8(Triforge.ZeldaGame.Assets.kMap8DataToTileAttr_idx,
+                        Triforge.ZeldaGame.Assets.GetAssetU16(Triforge.ZeldaGame.Assets.kMap16ToMap8_idx, map[my * 256 + mx] * 4) & 0x1ff) == 0x4b)
+                    ctx.Log($"owcolors portal: area {Head((my >> 5) * 8 + (mx >> 5)) | world:x2} tile {mx - (Head((my >> 5) * 8 + (mx >> 5)) & 7) * 32},{my - (Head((my >> 5) * 8 + (mx >> 5)) >> 3) * 32} world {mx * 16},{my * 16}");
+        ctx.Log($"owcolors: done, {looked} tiles both areas draw alike looked at, {(looked == 0 ? 0 : (double)colors / looked):0.0} colors each");
+    }
+}

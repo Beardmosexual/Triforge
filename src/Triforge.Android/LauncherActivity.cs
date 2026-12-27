@@ -83,6 +83,8 @@ public sealed class LauncherActivity : Activity, ILauncherWindow
         string page = Triforge.Launcher.Shell.Assets.Page(phone: true)
             .Replace("<meta charset=\"utf-8\">", "<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" + bridge);
         _web.LoadDataWithBaseURL("https://launcher.triforge.invalid/", page, "text/html", "utf-8", null);
+        if (TriforgeApp.Debuggable && bundle == null && Intent?.GetStringArrayExtra("game") is { Length: > 0 } game)
+            StartGame(Array.ConvertAll(game, a => a.Replace("\\,", ",")));   // (a trial's own game, at once; `am` leaves the \ of a comma inside a value)
     }
 
     private static Android.Graphics.Color Page => Android.Graphics.Color.Rgb(0x21, 0x19, 0x0f);   // (the page's own background)

@@ -57,7 +57,7 @@ Le jeu d'un joueur qui héberge lit le `server.json` de son profil.
 | `password <mot de passe>` / `password off` | Le mot de passe |
 | `say <texte>` | Un message à tous les joueurs (dans leur chat, comme le serveur) |
 | `reload` | Relit `server.json` (le port change au prochain lancement) |
-| `stop` | Arrête le serveur |
+| `stop` | Arrête le serveur (Ctrl+C et la fermeture de la console aussi ; lancé sans console, comme service, il tourne jusqu'à ce que le système l'arrête) |
 | `share none`, `items`, `all` | (mod Multiplayer) ce que les joueurs se partagent de ce qu'ils trouvent |
 | `multiworld [préréglage]` | (mod Randomizer) un multiworld pour les joueurs connectés |
 
@@ -65,7 +65,8 @@ Sur un serveur dédié, un joueur qui arrive joue tout de suite (aucun hôte ne 
 partie de l'opérateur qui la lance (menu Multiplayer du jeu) : toutes les parties vont à ce moment-là.
 
 ## Le chat
-En jeu, **T** (ou **L3** sur une manette) ouvre la ligne du chat en bas à gauche, sans mettre le jeu en pause ;
+En jeu, **T** ouvre la ligne du chat en bas à gauche (sur une manette, la **gâchette droite** ouvre les phrases rapides ; les deux
+se changent dans les options, « Change buttons »), sans mettre le jeu en pause ;
 Entrée envoie, Échap ferme. Les dernières lignes restent quelques secondes au-dessus du jeu puis s'effacent (leur
 nombre, la taille du texte et le délai se règlent dans le menu Multiplayer). Haut / Bas reprennent ce qu'on a déjà
 envoyé, Tab complète un nom de joueur, Page haut / bas ou la molette remontent l'historique. À la manette, la ligne

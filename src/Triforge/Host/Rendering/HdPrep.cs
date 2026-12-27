@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
 using Triforge.Diagnostics;
 using Triforge.Presentation.Hd;
+using Triforge.Presentation;
 using Triforge.Snes;
 using Triforge.ZeldaGame;
 
@@ -86,7 +87,7 @@ public sealed class HdPrep
             RunWater(w, h);
             HasWater = true;
         }
-        _gd.SetRenderTarget(null);
+        WindowPicture.Set(_gd);
     }
 
     /// <summary>While the game loads: the effect read and each of its passes drawn once (<see cref="EffectWarmup"/>).</summary>
@@ -352,5 +353,7 @@ public sealed class HdPrep
                 _gd.SamplerStates[s] = SamplerState.PointClamp;
             _gd.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _quad, 0, 4, kQuadIndices, 0, 2);
         }
+        if (Profiler.On)
+            GpuTimes.Mark("maps: " + technique);
     }
 }

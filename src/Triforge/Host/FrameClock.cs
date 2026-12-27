@@ -24,7 +24,7 @@ public sealed class FrameClock
     private double _period;      // a refresh of the screen, seconds, as measured (0: the pictures do not follow it)
     private double _over;        // a screen of 60: what is left of the time once its whole frames are run, frames
     private int _tooSoon, _late, _seen;
-    private bool _told;
+    private bool _told, _behind;
     private double _retryAt, _retryIn = FirstRetry;
     private const double FirstRetry = 15;   // seconds
 
@@ -85,6 +85,18 @@ public sealed class FrameClock
         _retryIn = FirstRetry;
     }
 
+    /// <summary>Another window is in front: the system may show the game's pictures late, or not at all, which says nothing
+    /// of the screen. Back in front, the screen is followed again at once.</summary>
+    public void Behind(bool behind)
+    {
+        if (_behind == behind)
+            return;
+        _behind = behind;
+        _late = _seen = 0;
+        if (!behind)
+            TryAgain();
+    }
+
     /// <summary>The game was paused (a screen, the pause key): no catch-up afterwards.</summary>
     public void Hold()
     {
@@ -130,7 +142,7 @@ public sealed class FrameClock
     {
         double n = Math.Round(dt / _period);
         _tooSoon = n < 1 ? _tooSoon + 1 : 0;
-        if (n > 1) _late++;
+        if (n > 1 && !_behind) _late++;
         if (_tooSoon > 30)
         {
             GiveUp(now, "the pictures do not wait for it");

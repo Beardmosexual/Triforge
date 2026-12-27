@@ -143,6 +143,11 @@ public static partial class ZeldaRtl
             else
                 Env.ppu.SetMode7PerspectiveCorrection(0, 0);
         }
+        if (GameHost.PortAdditions && Env.ppu.mode == 7 && (XMapShown || FluteMapShown))
+        {
+            var zooms = hdmaChans[0].table == kMapModeHdma0 ? kMapMode_Zooms1 : hdmaChans[0].table == kMapModeHdma1 ? kMapMode_Zooms2 : null;
+            Env.ppu.NotePlane(zooms?[0] ?? 0, zooms?[223] ?? 0);
+        }
 
         // C reference: if (g_zenv.ppu->extraLeftRight != 0 || render_flags & kPpuRenderFlags_Height240)
         if (Env.ppu.extraLeftRight != 0 || (renderFlags & Ppu.kPpuRenderFlags_Height240) != 0)
@@ -277,10 +282,13 @@ public static partial class ZeldaRtl
                             s_bg1MoreY - (partY - shiftY * s_bg1Quarters - smoothY >> 2));
     }
 
+    /// <summary>Port: whether BG1 moves slower than the ground, by quarters of a pixel.</summary>
+    public static bool Bg1InQuarters => Bg1ShiftQuarters() is 1 or 2;
+
     /// <summary>Port: the quarters of a pixel the game keeps aside for BG1 where it moves slower than the ground. Without
     /// them the layer trembled by a pixel, the camera moving in a wide picture that stands still.</summary>
     public static (int X, int Y) Bg1Part() =>
-        Bg1ShiftQuarters() is 1 or 2 ? (Ram.BG1HOFS_subpixel >> 14, Ram.BG1VOFS_subpixel >> 14) : (0, 0);
+        Bg1InQuarters ? (Ram.BG1HOFS_subpixel >> 14, Ram.BG1VOFS_subpixel >> 14) : (0, 0);
 
     // C reference: zelda_rtl.c lines 140-173
     // Tells the PPU about extra rendering space for overworld/dungeon/attract
@@ -855,6 +863,7 @@ public static partial class ZeldaRtl
         System.Diagnostics.Debug.Assert(st.p == st.pend);
         Array.Copy(s.Hdma, 0, Env.ram, kHdmaCopy, kHdmaCopySize);
         EmuSyncMemoryRegion(kHdmaCopy, kHdmaCopySize);
+        PaletteFade.KeepWanted();   // (a state from before it was kept there)
         PortState.Restore(s.Port);
         // the key log from this moment (as StateRecorder_ClearKeyLog, without replay)
         var sr = state_recorder;
@@ -1360,6 +1369,7 @@ public static partial class ZeldaRtl
             {
                 StateRecorder_Load(state_recorder, f, cmd == kSaveLoad_Replay);
                 GameHost.Events.OnStateLoaded(name);   // port: the mods' part of the state
+                PaletteFade.KeepWanted();   // port
                 if (GameHost.PortAdditions)
                     LinkHair.AfterStateLoad();   // port: the hair color chosen now
             }

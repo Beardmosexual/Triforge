@@ -65,8 +65,11 @@ public interface IEnemyRules
     byte DamageTo(int k, byte damage);
     /// <summary>An active game sprite's behavior this frame: true when another one ran instead of the game's.</summary>
     bool RunsOwnBehavior(int k);
-    /// <summary>Sprite k has run its frame; its OAM entries this frame are oamBytes bytes from oamStart (a mod's look may take their place).</summary>
-    void SpriteDrawn(int k, int oamStart, int oamBytes);
+    /// <summary>What sprite k draws this frame is asked for: <see cref="SpriteDrawn"/> tells it.</summary>
+    bool WatchesDrawing(int k);
+    /// <summary>Sprite k, watched, has run its frame: the OAM entries it drew, wherever the game gave it a place, are those that are no
+    /// longer as in <paramref name="before"/>, the OAM's 0x200 bytes as it began (a mod's look may take their place).</summary>
+    void SpriteDrawn(int k, byte[] before);
     /// <summary>Sprite k's size for its hit box, in thousandths (1000: the game's box, Sprite_SetupHitBox and
     /// Sprite_SetupHitBox00 as the C).</summary>
     int HitBoxScale(int k);

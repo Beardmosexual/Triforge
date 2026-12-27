@@ -50,6 +50,7 @@ public enum Features0 : uint
     MushroomOnce = 262144,         // port-only fix (not in zelda3)
     OpenWorld = 524288,            // port-only (not in zelda3): docs/dev/open-world.md
     PondBigGifts = 1048576,        // port-only (not in zelda3)
+    PotsWithFirstSword = 2097152,  // port-only (not in zelda3)
 }
 
 /// <summary>
@@ -87,6 +88,8 @@ public static class Features
     // Port-only, not in zelda3: the fairy of the pond of happiness takes 100 rupees at once, or as many as all the
     // upgrades left cost (Extensions/PondGifts.cs).
     public const uint kFeatures0_PondBigGifts = 1048576;
+    // Port-only, not in zelda3: with BreakPotsWithSword the first sword breaks the pots too.
+    public const uint kFeatures0_PotsWithFirstSword = 2097152;
 
     public static uint g_wanted_zelda_features;
 

@@ -7,15 +7,17 @@
 public sealed class ControlInput : IEquatable<ControlInput>
 ```
 
-An input of the player's devices: a keyboard key, or a controller's button, trigger, stick or hat direction (any connected controller: the recognised ones by their layout, the others by raw button / axis / hat).
+An input of the player's devices: a keyboard key, or a controller's button, trigger, stick or hat direction (any connected controller: the recognised ones by their layout, the others by raw button / axis / hat). A mod's settings keep one as they keep a number (`ctx.Settings.Set("open", input)`).
 
 **Properties**
 
 | Member | What it does |
 |---|---|
+| `string ControllerName { get; }` | The name [ControlInput.OfController](ControlInput) knows a controller input by ("L3", "Lb", "Joy Button 4"); null for a key. |
 | `bool IsKeyboard { get; }` | A keyboard key (else a controller input). |
 | `Keys? Key { get; }` | The key, for a keyboard input. |
 | `string Name { get; }` | The name to show ("X", "Right Shift", "LB", "D-pad Up", "Button 3", "Axis 2+"...). |
+| `string Word { get; }` | The word to keep it by, the same on every computer and in every version ("Key Tab", "Pad L3"): [ControlInput.Parse](ControlInput) gives the input back. What the player reads is [ControlInput.Name](ControlInput). |
 
 **Methods**
 
@@ -26,4 +28,5 @@ An input of the player's devices: a keyboard key, or a controller's button, trig
 | `override int GetHashCode()` | A hash that agrees with [ControlInput.Equals](ControlInput): equal inputs give the same. |
 | `override string ToString()` | Its [ControlInput.Name](ControlInput). |
 | `static ControlInput OfController(string name)` | A controller input by its zelda3.ini name ("A", "L3", "R3", "Lb", "Rb", "Back", "LsUp"...), to read with [GameControls.IsHeld](GameControls); null when the name is unknown. |
-| `static ControlInput OfKey(Keys key)` | A keyboard key, to bind from code ([GameControls.Set](GameControls)). |
+| `static ControlInput OfKey(Keys key)` | A keyboard key, to bind from code ([GameControls.Set](GameControls)); null for Keys.None. |
+| `static ControlInput Parse(string word)` | The input of a [ControlInput.Word](ControlInput); null when it is none. |

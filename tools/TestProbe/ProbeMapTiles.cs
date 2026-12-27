@@ -45,8 +45,6 @@ internal static class ProbeMapTiles
         });
     }
 
-    /// <summary>PSPAWNSPRITE=ID:DX:DY (hex sprite id, pixels from Link): that game sprite put by Link 120 frames after he
-    /// enters a room (a great fairy over her pond: its reflection on the water).</summary>
     /// <summary>PATTR=1: every 8 x 8 tile on the screen that is not open ground (Floor 0x00, tall grass 0x40) tinted
     /// red, its attribute's value logged once per kind ("attr:").</summary>
     private static void AttrOverlay(ModContext ctx)
@@ -106,11 +104,15 @@ internal static class ProbeMapTiles
         });
     }
 
+    /// <summary>PSPAWNSPRITE=ID:DX:DY[:KILL] (hex sprite id, pixels from Link): that game sprite put by Link 120 frames after he
+    /// enters a room (a great fairy over her pond: its reflection on the water), killed KILL frames later (a boss's end).
+    /// PANYWHERE=1: every sprite with its own graphics, as a mod asks it (LetSpritesWorkAnywhere).</summary>
     public static void SpawnBy(ModContext ctx)
     {
         TilePics(ctx);
         Map16Atlas(ctx);
         AttrOverlay(ctx);
+        MapMarks(ctx);
         // PFINDSPRITE=ID: the rooms whose sprites have it, logged
         if (Game.Launch.Get("PFINDSPRITE") is { Length: > 0 } find)
         {
@@ -124,14 +126,75 @@ internal static class ProbeMapTiles
             return;
         var a = arg.Split(':');
         int t = -1;
+        Sprite put = null;
+        if (Game.Launch.Get("PANYWHERE") == "1") Game.Rules.Enemies.LetSpritesWorkAnywhere();
         Game.Events.World.RoomEntered.Subscribe(_ => t = 0);
         Game.Events.Frame.Ended.Subscribe(_ =>
         {
+            if (t >= 0 && a.Length > 3 && t == 120 + int.Parse(a[3]) && put != null)
+            {
+                put.Kill();
+                ctx.Log($"killed {put.GameType} ({put.State})");
+            }
             if (t < 0 || ++t != 120)
                 return;
             var id = (SpriteId)Convert.ToInt32(a[0], 16);
-            Game.Sprites[id].Spawn(Game.Link.X + int.Parse(a[1]), Game.Link.Y + int.Parse(a[2]));
+            Game.Sprites[id].Spawn(Game.Link.X + int.Parse(a[1]), Game.Link.Y + int.Parse(a[2]), s => put = s);
             ctx.Log($"spawned {id}");
+        });
+    }
+
+    /// <summary>PMAPMARKS=1: purple squares made part of the map, a green point drawn at the window's size where the API says the
+    /// middle of each shows, a frame round PROBE=maptiles' blocks of water, all logged every 30 pictures. PMAPAT=N opens the map at
+    /// frame N of the program, wherever Link is outdoors.</summary>
+    private static void MapMarks(ModContext ctx)
+    {
+        if (int.TryParse(Game.Launch.Get("PMAPAT"), out int openAt))
+        {
+            int frame = 0;
+            Game.Events.Frame.Ended.Subscribe(_ =>
+            {
+                if (++frame < openAt || openAt < 0 || !Game.World.IsPlaying || Game.World.IsIndoors) return;
+                openAt = -1;
+                OpenMap(ctx);
+            });
+        }
+        if (Game.Launch.Get("PMAPMARKS") != "1")
+            return;
+        var purple = new uint[4];
+        Array.Fill(purple, 0xffff00ffu);
+        var square = new ModImage(2, 2, purple);
+        var places = new List<(int X, int Y)>();
+        foreach (int y in new[] { 128, 1024, 2048, 3072, 3968 })
+            foreach (int x in new[] { 128, 1024, 2048, 3072, 3968 })
+            {
+                places.Add((x, y));
+                Game.World.Map.SetPicture(x - 16, y - 16, square);
+                Game.World.Map.SetPicture(x - 16, y - 16, square, 0, true);
+            }
+        int pictures = 0;
+        Game.Ui.Hud.AddFixed(p =>
+        {
+            var map = Game.World.Map;
+            float shown = map.Presence;
+            if (map.IsShown && pictures++ % 30 == 0)
+                ctx.Log($"map marks: scroll {Game.Memory.BG2HOFS_copy2},{Game.Memory.BG2VOFS_copy2}, presence {shown:0.00}, zoom {map.Zoom:0.00}, middle of the world {map.PointOn(p, 2048, 2048)}, game's {(map.ScreenPoint(2048, 2048, out int sx, out int sy) ? p.GamePoint(sx, sy) : null)}, window {p.Width} x {p.Height}");
+            if (shown <= 0 && Game.Launch.Get("PMAPMARKSALL") != "1")
+                return;
+            var green = new Microsoft.Xna.Framework.Color(0, 255, 0);
+            foreach (var (x, y) in places)
+                if (map.PointOn(p, x, y) is { } at)
+                    p.Fill(new Microsoft.Xna.Framework.Rectangle((int)MathF.Floor(at.X) - 1, (int)MathF.Floor(at.Y) - 1, 3, 3), green);
+            var yellow = new Microsoft.Xna.Framework.Color(255, 255, 0);
+            foreach (int left in new[] { 2, 20 })
+            {
+                // (Link's house: area 2C, column 4, row 5 of the world's 8 x 8)
+                int x0 = 4 * 512 + left * 16, y0 = 5 * 512 + 18 * 16, x1 = x0 + 8 * 16, y1 = y0 + 6 * 16;
+                var c = new[] { map.PointOn(p, x0, y0), map.PointOn(p, x1, y0), map.PointOn(p, x1, y1), map.PointOn(p, x0, y1) };
+                for (int i = 0; i < 4; i++)
+                    if (c[i] is { } a && c[(i + 1) % 4] is { } b)
+                        p.Line(a, b, 1, yellow);
+            }
         });
     }
 
@@ -159,14 +222,18 @@ internal static class ProbeMapTiles
             }
             // PMAPOPEN=N: the world map opened N frames after Link first walks outdoors (as the map button does)
             if (t >= 0 && int.TryParse(Game.Launch.Get("PMAPOPEN"), out int open) && t == open && Game.World.IsPlaying)
-            {
-                var m = Game.Memory;
-                m.overworld_map_state = 0;
-                m.saved_module_for_menu = m.main_module_index;
-                m.submodule_index = 7;
-                m.main_module_index = 14;
-                ctx.Log($"maptiles: map opened at {t}");
-            }
+                OpenMap(ctx);
         });
+    }
+
+    // The world map opened, as the map button does.
+    private static void OpenMap(ModContext ctx)
+    {
+        var m = Game.Memory;
+        m.overworld_map_state = 0;
+        m.saved_module_for_menu = m.main_module_index;
+        m.submodule_index = 7;
+        m.main_module_index = 14;
+        ctx.Log($"map opened: Link at {Game.Link.X}, {Game.Link.Y}, view from {m.BG2HOFS_copy2}, {m.BG2VOFS_copy2}");
     }
 }

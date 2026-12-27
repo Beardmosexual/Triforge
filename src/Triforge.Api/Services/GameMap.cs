@@ -1,3 +1,6 @@
+using Microsoft.Xna.Framework;
+using Triforge.Presentation.Hd;
+using Triforge.Presentation.Ui;
 using Triforge.ZeldaGame;
 using static Triforge.ZeldaGame.Ram;
 
@@ -6,7 +9,8 @@ namespace Triforge.Api;
 /// <summary>
 /// The game's own map of the world (X outdoors), for a mod's marks on it: whether it is shown, and where
 /// a world point shows on it now (zoomed in or out, scrolled), as the game places its crystals' and pendants' marks.
-/// Draw the marks with <see cref="GraphicsRegistry.DrawScreen"/> while <see cref="IsOpen"/>. Read only.
+/// Marks in pixel art: <see cref="GraphicsRegistry.DrawScreen"/> at <see cref="ScreenPoint"/> while <see cref="IsOpen"/>; marks at
+/// the window's size: a drawing of the HUD, at <see cref="PointOn"/> with <see cref="Presence"/> as its opacity. Read only.
 /// </summary>
 public sealed partial class GameMap
 {
@@ -53,6 +57,48 @@ public sealed partial class GameMap
     /// <summary>Where world point (<paramref name="x"/>, <paramref name="y"/>) (overworld pixels, the same in both
     /// worlds) shows on the map: a point of the game's view; false when it is off the part shown.</summary>
     public bool ScreenPoint(int x, int y, out int sx, out int sy) => Messaging.WorldMap_PointOf(x, y, out sx, out sy);
+
+    // ---- marks drawn over the map at the window's size ----
+
+    /// <summary>
+    /// Where world point (<paramref name="x"/>, <paramref name="y"/>) (overworld pixels, the same in both worlds) is in the
+    /// window on the picture <paramref name="painter"/> draws over, whichever map the player chose: the game's own, Original HD,
+    /// Real world or Parchment, zoomed, moved and tilted as it is now. Null when it is not there (no map, or past its horizon);
+    /// a point off the view is out of the window.
+    /// <code>
+    /// using Triforge.Presentation.Ui;
+    ///
+    /// Game.Ui.Hud.AddFixed(p =>
+    /// {
+    ///     var map = Game.World.Map;
+    ///     if (map.Presence > 0 &amp;&amp; map.PointOn(p, 2304, 2640) is { } at)   // Link's house
+    ///         p.Circle(at, 5, UiTheme.Gold * map.Presence);
+    /// });
+    /// </code>
+    /// </summary>
+    public Vector2? PointOn(UiPainter painter, int x, int y)
+    {
+        System.ArgumentNullException.ThrowIfNull(painter);
+        if (WorldMapView.Drawn)
+            return WorldMapView.At(x, y) is { } part ? painter.PicturePoint(part) : null;
+        return InOriginal && WorldMapView.Flat(ZeldaRtl.Env.ppu.m7Plane, 0, x, y) is { } at ? painter.GamePoint(at.X, at.Y) : null;
+    }
+
+    /// <summary>
+    /// How much of the map is to be seen on the picture being drawn, 0 (none) to 1: its fades, and in Real world and Parchment
+    /// its camera coming up from the place Link is in and going back down. The opacity of what a mod draws over it.
+    /// </summary>
+    public float Presence => WorldMapView.Drawn ? WorldMapView.Shown : InOriginal ? ZeldaRtl.Env.ppu.enhFade : 0;
+
+    /// <summary>
+    /// How large the map shows the world on the picture being drawn: 1 the game's map of the whole world, 4 its map close on
+    /// Link; in Real world and Parchment all between and beyond, as the player zooms (R and L; a little more than 1 there for the
+    /// whole world, that fills the view).
+    /// </summary>
+    public float Zoom => ((overworld_map_flags & 0x7f) == 0 ? 1f : 4f) * (WorldMapView.Drawn ? WorldMapView.Zoom : 1f);
+
+    // The map drawn by the game itself is on the screen (X's or the flute's).
+    private static bool InOriginal => ZeldaRtl.XMapShown || ZeldaRtl.FluteMapShown;
 
     // ---- the map of the panel beside the game ----
 

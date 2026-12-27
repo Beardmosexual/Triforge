@@ -45,7 +45,7 @@ public static partial class SpriteMain
         switch (sprite_ai_state[k]) {
         case 0:
             sprite_flags4[k] = 10;
-            if (Sprite_CheckDamageToLink_same_layer(k) && (filtered_joypad_L & 0x80) != 0) {
+            if (Sprite_CheckDamageToLink_same_layer(k) && Sprite_PressedA(k)) {
                 sprite_ai_state[k] = 1;
                 ArcheryGameGuy_ShowMsg(k, 0x85);
             }
@@ -111,7 +111,7 @@ public static partial class SpriteMain
                 }
             } else if (sprite_delay_main[k] == 1) {
                 sprite_x_lo[k] = (byte)kArcheryTarget_X[sprite_graphics[k]];
-                sprite_x_hi[k] = (byte)(link_x_coord >> 8);
+                sprite_x_hi[k] = DungBigRoom.ScreenX(k);   // (Link's screen; port: a mod's big room: in its part)
                 sprite_delay_aux1[k] = 32;
                 sprite_G[k] = 0;
             }
@@ -498,7 +498,7 @@ public static partial class SpriteMain
             link_speed_setting = 0;
             Player.Link_CancelDash();
         }
-        if (!Sprite.Sprite_CheckIfLinkIsBusy() && Lumberjack_CheckProximity(k, 1) && (filtered_joypad_L & 0x80) != 0) {
+        if (!Sprite.Sprite_CheckIfLinkIsBusy() && Lumberjack_CheckProximity(k, 1) && Sprite.Sprite_PressedA(k)) {
             int msg = ((byte)link_x_coord >= sprite_x_lo[k] ? 1 : 0) + (GearStory.Sword >= 2 ? 2 : 0);
             Sprite.Sprite_ShowMessageUnconditional(kLumberJackMsg[msg]);
         }
@@ -1197,7 +1197,7 @@ public static partial class SpriteMain
                 sprite_state[j - 1] = 0;
                 BottleMerchant_BuyBee(k);
             } else {
-                sprite_state[j & 0xf] = 0;
+                sprite_state[j & 0x7f] = 0;   // port: 0x7f, a fish of an extra slot too (0xf in the C, the same for the game's 16)
                 BottleMerchant_BuyFish(k);
             }
             sprite_E[k] = 0;
@@ -1258,8 +1258,8 @@ public static partial class SpriteMain
     // C: sprite_main.c:7194
     private static void BottleMerchant_DetectFish(int k)  // 868000
     {
-        for (int i = 15; i >= 0; i--) {
-            if (sprite_state[i] != 0 && sprite_type[i] == 0xd2) {
+        for (int i = ExtSpriteSlots.Last; i >= 0; i--) {   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
+            if (sprite_state[i] != 0 && sprite_type[i] == 0xd2 && !ExtSpriteSlots.IsMods(i)) {
                 Sprite.SpriteHitBox hb = new();
                 hb.r0_xlo = sprite_x_lo[k];
                 hb.r8_xhi = sprite_x_hi[k];
@@ -1462,7 +1462,7 @@ public static partial class SpriteMain
         if (Sprite.Sprite_ReturnIfInactive(k))
             return;
         Sprite.Sprite_BehaveAsBarrier(k);
-        if (!Sprite.Sprite_CheckDamageToLink_same_layer(k) || (filtered_joypad_L & 0x80) == 0)
+        if (!Sprite.Sprite_CheckDamageToLink_same_layer(k) || !Sprite.Sprite_PressedA(k))
             return;
         Player.Link_CancelDash();
         item_receipt_method = 0;
@@ -1494,7 +1494,7 @@ public static partial class SpriteMain
                 PotionCauldron_GoBeep(k);
             return;
         }
-        if (!Sprite.Sprite_CheckDamageToLink_same_layer(k) || (filtered_joypad_L & 0x80) == 0)
+        if (!Sprite.Sprite_CheckDamageToLink_same_layer(k) || !Sprite.Sprite_PressedA(k))
             return;
         if (link_rupees_goal < 60) {
             Sprite.Sprite_ShowMessageUnconditional(0x17c);
@@ -1536,7 +1536,7 @@ public static partial class SpriteMain
                 PotionCauldron_GoBeep(k);
             return;
         }
-        if (!Sprite.Sprite_CheckDamageToLink_same_layer(k) || (filtered_joypad_L & 0x80) == 0)
+        if (!Sprite.Sprite_CheckDamageToLink_same_layer(k) || !Sprite.Sprite_PressedA(k))
             return;
         if (link_rupees_goal < 160) {
             Sprite.Sprite_ShowMessageUnconditional(0x17c);
@@ -1579,7 +1579,7 @@ public static partial class SpriteMain
                 PotionCauldron_GoBeep(k);
             return;
         }
-        if (!Sprite.Sprite_CheckDamageToLink_same_layer(k) || (filtered_joypad_L & 0x80) == 0)
+        if (!Sprite.Sprite_CheckDamageToLink_same_layer(k) || !Sprite.Sprite_PressedA(k))
             return;
         if (link_rupees_goal < 120) {
             Sprite.Sprite_ShowMessageUnconditional(0x17c);
@@ -2119,7 +2119,7 @@ public static partial class SpriteMain
         {
             case 0: // sleeping
                 sprite_flags4[k] = 7;
-                if (Sprite.Sprite_CheckDamageToLink_same_layer(k) && (filtered_joypad_L & 0x80) != 0)
+                if (Sprite.Sprite_CheckDamageToLink_same_layer(k) && Sprite.Sprite_PressedA(k))
                 {
                     sprite_ai_state[k] = 1;
                     int j = sprite_E[k];
@@ -2595,7 +2595,7 @@ public static partial class SpriteMain
         case 1:
             if (link_health_current == link_health_capacity) {
                 sprite_ai_state[k]++;
-                sprite_delay_aux2[0] = 112;
+                sprite_delay_aux2[FairyOf(k)] = 112;
             }
             break;
         case 2:
@@ -2608,6 +2608,17 @@ public static partial class SpriteMain
             }
             break;
         }
+    }
+
+    // port: the fairy the cloud came from, to leave now: the first sprite of the game's own rooms, any other in a mod's (another part
+    // of a big room, more than one put anywhere): the nearest
+    static int FairyOf(int cloud) {
+        int near = 0, best = int.MaxValue;
+        for (int j = ExtSpriteSlots.Last; j >= 0; j--)
+            if (sprite_state[j] != 0 && sprite_type[j] == 0xc8 && sprite_head_dir[j] == 0 && !ExtSpriteSlots.IsMods(j) && sprite_delay_aux2[j] == 0
+                && Math.Abs(Sprite_GetX(j) - Sprite_GetX(cloud)) + Math.Abs(Sprite_GetY(j) - Sprite_GetY(cloud)) is var d && d <= best)
+                (near, best) = (j, d);
+        return near;
     }
 
     static void Sprite_BigFairy(int k) {
@@ -2723,7 +2734,7 @@ public static partial class SpriteMain
             return;
         switch (sprite_ai_state[k]) {
         case 0:  // AwaitSpriteThrownInCircle
-            for (int j = 15; j >= 0; j--) {
+            for (int j = ExtSpriteSlots.Last; j >= 0; j--) {   // port: the sprites of the extra slots too (15 with none)
                 if (j == k || sprite_state[j] != 3)
                     continue;
                 if ((ushort)(cur_sprite_x - Sprite_GetX(j) + 32) < 64 && (ushort)(cur_sprite_y - Sprite_GetY(j) + 32) < 64) {
@@ -4224,6 +4235,8 @@ public static partial class SpriteMain
 
     static bool ShopItem_CheckForAPress(int k)
     {
+        // port: for what shows what A would do (bit 7 of flags2: it never hurts him, so asking if he touches it writes nothing)
+        if ((sprite_flags2[k] & 0x80) != 0 && Sprite.Sprite_CheckDamageToLink_same_layer(k)) Sprite.WareTouched = k;
         if ((filtered_joypad_L & 0x80) == 0) return false;
         return Sprite.Sprite_CheckDamageToLink_same_layer(k);
     }

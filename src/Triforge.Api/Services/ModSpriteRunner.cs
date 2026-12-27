@@ -99,6 +99,7 @@ internal sealed partial class ModSpriteRunner
         s_slotData[i] = null;
         s_slotAge[i] = 0;
         ExtSpriteSlots.IsGame[k] = 1;
+        if (BossesAway.IsBoss(type)) BossesAway.Start(anywhere: false);
         sprite_type[k] = (byte)type;
         G.SpritePrep_LoadProperties(k);
         sprite_floor[k] = link_is_on_lower_level;
@@ -145,13 +146,17 @@ internal sealed partial class ModSpriteRunner
     {
         for (int k = ExtSpriteSlots.First; k < ExtSpriteSlots.First + ExtSpriteSlots.Count; k++)
             if (sprite_state[k] == 0)
+            {
+                DungBigRoom.Spawned(k);
                 return k;
+            }
         int n = ExtSpriteSlots.Count;
         if (n >= MaxSlots)
             return -1;
         int grown = Math.Min(MaxSlots, Math.Max(16, n * 2));
         ExtSpriteSlots.Ensure(grown);
         GrowArrays(grown);
+        DungBigRoom.Spawned(ExtSpriteSlots.First + n);
         return ExtSpriteSlots.First + n;
     }
 

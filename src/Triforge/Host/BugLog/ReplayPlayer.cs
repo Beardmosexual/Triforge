@@ -203,8 +203,10 @@ internal static class ReplayPlayer
         {
             var replay = new ReplayData { Fingerprint = same, Start = state ?? p.Start() };
             replay.Frames.AddRange(p.Frames.Skip(at));
-            for (int i = part + 1; i < s_parts.Count && s_parts[i].GoesOn; i++)
-                replay.Frames.AddRange(s_parts[i].Frames);
+            int next = part + 1;
+            for (; next < s_parts.Count && s_parts[next].GoesOn; next++)
+                replay.Frames.AddRange(s_parts[next].Frames);
+            Replay.MoreAfter = next < s_parts.Count;
             problems = Replay.Play(replay, anyway: true);
         }
         catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or InvalidOperationException) { problems = new() { ex.Message }; }
@@ -244,7 +246,7 @@ internal static class ReplayPlayer
             Add(goesOn: true, s_parts[s_part].Setup, s_parts[s_part].From + s_at);
         bool music = ZeldaRtl.MusicPlayingHeard;
         ZeldaRtl.MusicPlayingGiven = music ? 1 : 0;   // the frame takes what is kept
-        s_parts[s_part].Frames.Add(new FrameInput((ushort)buttons, music));
+        s_parts[s_part].Frames.Add(new FrameInput((ushort)buttons, music, Replay.Controls));
         Total++;
         return buttons;
     }
@@ -253,6 +255,7 @@ internal static class ReplayPlayer
     private static void Cut()
     {
         Replay.StopPlaying();
+        Replay.MoreAfter = false;
         int done = Done, at = s_at;
         var here = s_parts[s_part];
         s_parts.RemoveRange(s_part, s_parts.Count - s_part);
@@ -274,13 +277,12 @@ internal static class ReplayPlayer
         (s_part, s_at) = (s_parts.Count - 1, 0);
     }
 
-    /// <summary>A frame was played.</summary>
-    public static void After()
+    /// <summary>A frame was played: is this game still the recording's?</summary>
+    public static void Check()
     {
         if (!Active)
             return;
         s_at++;
-        bool live = s_live && s_goal < 0;
         var p = s_parts[s_part];
         bool title = !ZeldaRtl.ForeignGame;
         if (!title && s_at % ReplayFile.HashEvery == 0)
@@ -300,6 +302,16 @@ internal static class ReplayPlayer
         }
         if (ReplayLog.On)
             ReplayLog.Played(p.From + s_at, p.Frames[s_at - 1].Buttons, Done >= Total || title, s_checked ? s_parted < 0 : null);
+    }
+
+    /// <summary>It was checked: what comes after it.</summary>
+    public static void After()
+    {
+        if (!Active)
+            return;
+        bool live = s_live && s_goal < 0;
+        var p = s_parts[s_part];
+        bool title = !ZeldaRtl.ForeignGame;
         if (s_goal >= 0 && Done >= s_goal)
             s_goal = -1;
         if (live)
@@ -343,7 +355,8 @@ internal static class ReplayPlayer
             s_next = -1;
             Go(next, afresh: false);
         }
-        bool toggle = windowActive && (Presentation.Input.PlayerKeys.State.IsKeyDown(Keys.Tab) || Enumerable.Range(0, 4).Any(i => GamePad.GetState(i).Buttons.LeftStick == ButtonState.Pressed));
+        bool toggle = windowActive && Presentation.Input.PlayerKeys.State.IsKeyDown(Keys.Tab)
+                      || Presentation.Input.InputBindings.ControllersActive && Enumerable.Range(0, 4).Any(i => GamePad.GetState(i).Buttons.LeftStick == ButtonState.Pressed);
         bool pressed = toggle && !s_toggle;
         s_toggle = toggle;
         if (UiScreens.Top is ReplayControls c)
@@ -364,6 +377,7 @@ internal static class ReplayPlayer
         (s_live, s_goal, s_next, s_chosen, s_parted) = (false, -1, -1, -1, -1);
         s_kept.Clear();
         Replay.StopPlaying();
+        Replay.MoreAfter = false;
         SettingsStore.Impose(null);
         GameHost.Services.ImposeViewShape(null);
         ZeldaRtl.EndForeignGame();

@@ -38,7 +38,7 @@ public static class OamOwners
     public static readonly bool[] SpriteDrawn = new bool[SpriteSlots];
 
     /// <summary>The sprites' slots at most: the game's 16 and the extra ones (ExtSpriteSlots).</summary>
-    public const int SpriteSlots = 256;
+    public const int SpriteSlots = ExtSpriteSlots.Most;
 
     // A sprite about to be drawn, from cur_sprite_x, y: its own place now, or (moved since they were read, or drawn
     // a little beside: a ripple, a boss's part) the one it began the frame with (Clear).

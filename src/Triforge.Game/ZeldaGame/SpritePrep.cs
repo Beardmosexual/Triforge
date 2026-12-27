@@ -626,6 +626,7 @@ public static partial class SpritePrep
     // C: sprite_main.c:7411
     private static void Prep_MiniMoldorm_bounce(int k)  // 8689d3
     {
+        if (k >= SpriteTrails.MoldormSlots) { SpriteTrails.Gather(k); return; }   // port: a slot past the game's tables
         int j = 32 * k;
         for (int i = 0; i < 32; i++, j++) {
             moldorm_x_lo[j] = sprite_x_lo[k];
@@ -721,12 +722,13 @@ public static partial class SpritePrep
                 sprite_state[i] = 0;
         }
         SpriteMain.SpritePrep_Hobo_SpawnFire(k);
+        int his = k >= ExtSpriteSlots.First ? k : 0;   // port: the game's own is the first sprite of his area; in an extra slot, himself
         if ((sram_progress_indicator_3 & 1) != 0)
-            sprite_ai_state[0] = 3;
+            sprite_ai_state[his] = 3;
         if (GameCode.Has(CodeDifference.HoboAddsToSlot0Projectiles))
-            sprite_ignore_projectile[0]++;
+            sprite_ignore_projectile[his]++;
         else
-            sprite_ignore_projectile[0] = 1;
+            sprite_ignore_projectile[his] = 1;
     }
     // C: sprite_main.c:7801
     private static void Prep_MagicBat(int k)  // 868dda
@@ -793,7 +795,7 @@ public static partial class SpritePrep
         if (GameCode.Has(CodeDifference.BonkItemStartsFalling))
         {
             sprite_z_vel[k] = 0xfe;
-            Ram.g_ram[0xF90 + k] = 0;   // sprite_z_subpos
+            sprite_z_subpos[k] = 0;
         }
         if (dungeon_room_index == 0x107) {
             if (link_item_book_of_mudora != 0)
@@ -981,12 +983,13 @@ public static partial class SpritePrep
         byte_7E0B88 = 0;
         sprite_y_lo[k] -= 9;
         for (int i = 7; i != 0; i--) {
+            DungBigRoom.Spawned(i);   // port: a mod's big room
             sprite_type[i] = 0x65;
             sprite_state[i] = 9;
             Sprite.SpritePrep_LoadProperties(i);
-            sprite_x_hi[i] = (byte)(link_x_coord >> 8);
+            sprite_x_hi[i] = DungBigRoom.ScreenX(k);   // (Link's screen; port: a mod's big room: in its part)
             sprite_x_lo[i] = kArcheryGameGuy_X[i];
-            sprite_y_hi[i] = (byte)(link_y_coord >> 8);
+            sprite_y_hi[i] = DungBigRoom.ScreenY(k);
             sprite_y_lo[i] = kArcheryGameGuy_Y[i];
             sprite_A[i] = kArcheryGameGuy_A[i];
             int j = kArcheryGameGuy_A[i] - 1;
@@ -1388,8 +1391,8 @@ public static partial class SpritePrep
     {
         int i = k * 8;
         for (int j = 5; j >= 0; j--, i++) {
-            chainchomp_x_hist[i] = cur_sprite_x;
-            chainchomp_y_hist[i] = cur_sprite_y;
+            SpriteTrails.ChainX(i) = cur_sprite_x;
+            SpriteTrails.ChainY(i) = cur_sprite_y;
         }
         sprite_A[k] = sprite_x_lo[k];
         sprite_B[k] = sprite_x_hi[k];
@@ -1530,6 +1533,7 @@ public static partial class SpritePrep
     // C: sprite_main.c:15202 SpritePrep_Swamola_InitializeSegments
     private static void SpritePrep_Swamola_InitializeSegments(int k)
     {
+        if (k >= SpriteTrails.SwamolaSlots) { SpriteTrails.Gather(k); return; }   // port: a slot past the game's tables
         int j;
         if ((enhanced_features0 & Features.kFeatures0_MiscBugFixes) != 0) {
             j = k * 32;

@@ -22,4 +22,7 @@ One kind of event that tells only that it happened (a person talked to, the cont
 | Member | What it does |
 |---|---|
 | `IDisposable Subscribe(Action handler)` | Calls `handler` each time the event happens. Returns a token that unsubscribes. |
+| `IDisposable Subscribe(Action handler, HandlerOrder order)` | The same, before or after the other mods' handlers. |
 | `void Unsubscribe(Action handler)` | Stops calling `handler` (as disposing its token does). |
+
+**Types used here:** [HandlerOrder](HandlerOrder)

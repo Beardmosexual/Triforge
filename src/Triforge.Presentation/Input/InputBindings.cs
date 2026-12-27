@@ -75,7 +75,7 @@ internal readonly record struct InputBinding(BindingKind Kind, int Code = 0, int
     public string DisplayName => Kind switch
     {
         BindingKind.Key => Config.DisplayNameOfKey(KeyTranslation.ToGame((Keys)Code)),
-        BindingKind.Pad => kPadDisplay[Code],
+        BindingKind.Pad => kPadDisplay[(int)InputBindings.OnPad((PadInput)Code)],
         BindingKind.JoyButton => $"Button {Code + 1}",
         BindingKind.JoyAxis => $"Axis {Code + 1}{(Dir > 0 ? "+" : "-")}",
         BindingKind.JoyHat => $"Hat {kHatDirs[HatIndex(Dir)]}",
@@ -296,15 +296,28 @@ internal static class InputBindings
                 var combo = ShortcutInputs((Shortcut)s, keyboard);
                 if (combo.Length < 2 || !AllHeld(combo, kb))
                     continue;
-                foreach (var b in combo)
-                    if (Array.IndexOf(keyboard ? Keyboard : Controller, b) is >= 0 and var i)
-                        bits |= 1 << Bit[i];
+                bits |= GameBits(combo, keyboard);
             }
+        foreach (var c in ExtraControls.All)   // (a mod's own controls too)
+            foreach (bool keyboard in s_bothSides)
+                if (c.Inputs(keyboard) is { Length: > 1 } combo && AllHeld(combo, kb))
+                    bits |= GameBits(combo, keyboard);
         return bits;
     }
     private static readonly bool[] s_bothSides = { true, false };
 
-    private static bool AllHeld(InputBinding[] combo, KeyboardState kb)
+    // the game's buttons (joypad bits) among those inputs
+    private static int GameBits(InputBinding[] combo, bool keyboard)
+    {
+        int bits = 0;
+        foreach (var b in combo)
+            if (Array.IndexOf(keyboard ? Keyboard : Controller, b) is >= 0 and var i)
+                bits |= 1 << Bit[i];
+        return bits;
+    }
+
+    /// <summary>Those inputs are held now, all of them (none: false).</summary>
+    internal static bool AllHeld(InputBinding[] combo, KeyboardState kb)
     {
         bool any = false;
         foreach (var b in combo)
@@ -394,7 +407,7 @@ internal static class InputBindings
     {
         if (!Injected.IsNone && b.Equals(Injected))
             return true;
-        if (!WindowActive)
+        if (b.IsKeyboard ? !WindowActive : !ControllersActive)
             return false;
         switch (b.Kind)
         {
@@ -450,6 +463,7 @@ internal static class InputBindings
         Array.Clear(s_shortcutKeyboard);
         Array.Clear(s_shortcutController);
         DefaultMark();
+        ExtraControls.Reset();
         ResetMenu();
     }
 
@@ -461,14 +475,30 @@ internal static class InputBindings
     /// <summary>Raised after any change (a binding set, reset or loaded).</summary>
     public static event Action Changed;
 
+    /// <summary>Something that is not kept here changed (a mod's own control).</summary>
+    internal static void Told()
+    {
+        Changes++;
+        Changed?.Invoke();
+    }
+
+    /// <summary>A mod keeps the turbo on, until it puts it off.</summary>
+    public static bool TurboKept { get; set; }
+
+    /// <summary>The game runs faster now: the turbo's inputs held, or kept on (the program sets it at each update).</summary>
+    public static bool RunsFaster { get; set; }
+
 
     // ---------------------------------------------------------------- reading the devices
 
     private const int kPads = 4, kJoysticks = 8;
 
-    /// <summary>The game's window has the focus (set each frame by the game): otherwise no key and no controller is
-    /// held for it, so what is typed in another window, or a key left held when the focus went, does nothing.</summary>
+    /// <summary>The game's window has the focus (set each frame by the game): otherwise no key is held for it, so what is
+    /// typed in another window, or a key left held when the focus went, does nothing.</summary>
     public static bool WindowActive = true;
+
+    /// <summary>The controllers are the game's: its window has the focus, or the player wants them read behind another one too.</summary>
+    public static bool ControllersActive => WindowActive || Triforge.Engine.Settings.SettingsStore.General.Controls.InBackground;
 
     /// <summary>The SNES buttons (game joypad bits) held on the keyboard; <paramref name="menus"/>: as the menus read them.</summary>
     public static int KeyboardBits(KeyboardState kb, bool menus = false)
@@ -488,7 +518,7 @@ internal static class InputBindings
     {
         var Controller = menus ? s_menusController : InputBindings.Controller;
         int bits = TouchPad.Bits;
-        if (!WindowActive)
+        if (!ControllersActive)
             return 0;
         for (int p = 0; p < kPads; p++)
         {
@@ -541,7 +571,14 @@ internal static class InputBindings
         catch (Exception) { return false; }
     }
 
-    private static bool IsDown(GamePadState gp, PadInput p) => p switch
+    /// <summary>The controller's own button that does the work of that one: itself, or the one it changes places with when the
+    /// player swaps A with B and X with Y (options, Controls).</summary>
+    public static PadInput OnPad(PadInput p) => !SettingsStore.General.Controls.SwapButtons ? p : p switch
+    {
+        PadInput.A => PadInput.B, PadInput.B => PadInput.A, PadInput.X => PadInput.Y, PadInput.Y => PadInput.X, _ => p,
+    };
+
+    private static bool IsDown(GamePadState gp, PadInput p) => OnPad(p) switch
     {
         PadInput.A => gp.Buttons.A == ButtonState.Pressed,
         PadInput.B => gp.Buttons.B == ButtonState.Pressed,
@@ -708,10 +745,11 @@ internal static class InputBindings
     };
 
     /// <summary>
-    /// The engine's command already on a key (the save states, pause, cheats...), or null when the key is free for a
-    /// SNES button. Escape always opens the pause menu / goes back.
+    /// The engine's command already on a key (the save states, pause, cheats...) or the mod's (its own control), or null when
+    /// the key is free for a SNES button. Escape always opens the pause menu / goes back. <paramref name="but"/>: the mod's
+    /// control asked for (what the others before it have is not for it).
     /// </summary>
-    public static string ReservedBy(InputBinding b)
+    public static string ReservedBy(InputBinding b, ExtraControl but = null)
     {
         if (!b.IsNone && (b.IsKeyboard ? MenuKeyboard : MenuController) is var menu && menu[0] == b && menu[1].IsNone)
             return "the pause menu";   // (an input of a combination does its own work too)
@@ -720,6 +758,8 @@ internal static class InputBindings
                 return ShortcutName((Shortcut)s);
         if (!b.IsNone && MarkInputs(b.IsKeyboard) is [var mark] && mark == b)
             return "marking a bug";
+        if (!b.IsNone && ExtraControls.Of(b, but) is { } mods)
+            return $"{mods.Name} ({mods.Owner})";
         if (b.Kind != BindingKind.Key)
             return null;
         var k = (Keys)b.Code;

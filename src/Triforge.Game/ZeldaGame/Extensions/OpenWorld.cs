@@ -41,8 +41,12 @@ public static class OpenWorld
         GameHost.PortAdditions && (Features.enhanced_features0 & Features.kFeatures0_OpenWorld) != 0 && GameHost.InModWorld == null;
 
     /// <summary>On, outdoors in the Light or Dark World, with the world's map built.</summary>
-    public static bool Active =>
-        Enabled && player_is_indoors == 0 && overworld_area_index < 0x80 && s_world == (overworld_area_index & 0x40);
+    public static bool Active => Holds(overworld_area_index);
+
+    /// <summary>The same for the picture: also while the mirror takes Link away, until the world he leaves is hidden.</summary>
+    public static bool Shown => Holds(Overworld.ShownArea);
+
+    private static bool Holds(int area) => Enabled && player_is_indoors == 0 && area < 0x80 && s_world == (area & 0x40);
 
     // ---- Areas ----
 
@@ -106,14 +110,19 @@ public static class OpenWorld
         StoreLive();
     }
 
-    /// <summary>A saved state was loaded: the world's map (not in the state) built again for the place it puts Link in.</summary>
-    public static void AfterStateLoad()
+    /// <summary>
+    /// A saved state was loaded: the world's map (not in the state) built again for the place it puts Link in, and the
+    /// other areas' sprites known as theirs again (<paramref name="sprites"/>, <see cref="SaveSprites"/>'s; null in an older state).
+    /// </summary>
+    public static void AfterStateLoad(byte[] sprites = null)
     {
         s_world = -1;
         s_liveArea = -1;
         Array.Clear(s_dirty);
         ForgetSprites();
         s_stateLoaded = true;
+        if (GameHost.PortAdditions && GameHost.InModWorld == null && player_is_indoors == 0 && overworld_area_index < 0x80)
+            RestoreSprites(sprites);
         if (!Enabled || player_is_indoors != 0 || overworld_area_index >= 0x80)
             return;
         int area = overworld_area_index;
@@ -239,6 +248,46 @@ public static class OpenWorld
         TickMusic();
         RegrowUnseen();
         LoadNeighbours();
+        SetBounds();
+    }
+
+    /// <summary>
+    /// The same while the screen is still dark, the game having just loaded the place Link comes out at. The game keeps the
+    /// view inside the area it loads: stopped against an edge of it, it leaves Link far from the middle, and he would walk
+    /// on into the next area with next to nothing to see ahead of him. The view goes on to him as when he walks.
+    /// </summary>
+    public static void SetCameraAtLoad()
+    {
+        SetCameraBounds();
+        if (!Active)
+            return;
+        int area = overworld_area_index, last = AreaSize(area);
+        int x = link_x_coord + 8, left = AreaX(area), right = left + last - 0x100;
+        int y = link_y_coord + 12, top = AreaY(area), bottom = top + last - 0xe2;
+        // One way after the other: the columns the view may show depend on its rows, and the reverse.
+        Follow(BG2HOFS_copy2 == left && x <= camera_x_coord_scroll_low ? -1 : BG2HOFS_copy2 == right && x >= camera_x_coord_scroll_hi ? 1 : 0, 0);
+        Follow(0, BG2VOFS_copy2 == top && y <= camera_y_coord_scroll_low ? -1 : BG2VOFS_copy2 == bottom && y >= camera_y_coord_scroll_hi ? 1 : 0);
+    }
+
+    // The game's own camera that way, until Link is in the middle or a bound stops it (never more than half a screen away).
+    private static void Follow(int dx, int dy)
+    {
+        if (dx == 0 && dy == 0)
+            return;
+        byte vx = link_x_vel, vy = link_y_vel, my = byte_7E069E[0], mx = byte_7E069E[1];
+        link_x_vel = (byte)(dx * 127);
+        link_y_vel = (byte)(dy * 127);
+        Overworld.Overworld_OperateCameraScroll();
+        link_x_vel = vx;
+        link_y_vel = vy;
+        byte_7E069E[0] = my;
+        byte_7E069E[1] = mx;
+        overworld_screen_trans_dir_bits2 = 0;   // (no row of the map to load: the picture takes them from the world's)
+        SetBounds();
+    }
+
+    private static void SetBounds()
+    {
         int area = overworld_area_index, world = area & 0x40;
         int cx = BG2HOFS_copy2, cy = BG2VOFS_copy2;
         // The rows and columns the SNES screen covers. The wide picture's side and bottom bands need no check: the
@@ -275,6 +324,12 @@ public static class OpenWorld
                     return false;
         return true;
     }
+
+    /// <summary>
+    /// The highest place of the background behind the Pyramid of Power and Hyrule Castle (BG1's scroll): the top of
+    /// their area, where the C's view stops, or the view's own once it goes above it: the sky stays behind the pyramid.
+    /// </summary>
+    public static ushort SkyTop => Shown && BG2VOFS_copy2 < 0x600 ? BG2VOFS_copy2 : (ushort)0x600;
 
     private static void MoveCamera(int dx, int dy)
     {
@@ -418,6 +473,69 @@ public static class OpenWorld
         Array.Fill(s_home, -1);
     }
 
+    /// <summary>
+    /// For a saved state: the area of each slot's sprite (2 bytes a slot, 0xffff: Link's area), then the kept tables, each
+    /// after its area's number. Null when every sprite is of Link's area.
+    /// </summary>
+    public static byte[] SaveSprites()
+    {
+        if (!Active)
+            return null;
+        using var m = new System.IO.MemoryStream();
+        foreach (int home in s_home)
+        {
+            m.WriteByte((byte)home);
+            m.WriteByte((byte)(home >> 8));
+        }
+        bool any = Array.Exists(s_home, h => h >= 0);
+        for (int area = 0; area < s_loadedOf.Length; area++)
+            if (s_loadedOf[area] is { } table && Array.Exists(table, b => b != 0))
+            {
+                m.WriteByte((byte)area);
+                m.Write(table, 0, kLoadedBytes);
+                any = true;
+            }
+        return any ? m.ToArray() : null;
+    }
+
+    // Without it the sprites of the areas around, which are in the state, would be loaded again next to themselves.
+    private static void RestoreSprites(byte[] a)
+    {
+        const int homes = kSlots * 2, part = 1 + kLoadedBytes;
+        if (a != null && a.Length >= homes && (a.Length - homes) % part == 0)
+        {
+            for (int k = 0; k < kSlots; k++)
+                s_home[k] = BitConverter.ToInt16(a, k * 2) is var h && h is >= 0 and < 128 ? h : -1;
+            for (int at = homes; at < a.Length; at += part)
+                s_loadedOf[a[at] & 0x7f] = a[(at + 1)..(at + part)];
+            return;
+        }
+        // An older state (or one with no such sprite): a sprite is of the area whose list has it, the nearest one it could
+        // have left from (it may have walked over a border since).
+        int live = overworld_area_index, world = live & 0x40;
+        Array.Clear(s_lists);
+        for (int k = 0; k < SlotEnd; k++)
+        {
+            ushort blk = sprite_N_word[k];
+            if (sprite_state[k] == 0 || blk == 0xffff || k >= ExtSpriteSlots.First && ExtSpriteSlots.IsGame[k] == 0)
+                continue;
+            int x = Sprite.Sprite_GetX(k), y = Sprite.Sprite_GetY(k), home = live, nearest = int.MaxValue;
+            for (int cell = 0; cell < kCells * kCells; cell++)
+            {
+                int area = cell | world;
+                if (Overworld.GameAreaHead(cell) != cell || !LooksAlike(live, area))
+                    continue;
+                foreach (var s in ListOf(area))
+                    if (s.Blk == blk && s.Type == sprite_type[k] && Math.Abs(s.X - x) + Math.Abs(s.Y - y) is var far && far < nearest)
+                        (home, nearest) = (area, far);
+            }
+            if (home == live)
+                continue;
+            s_home[k] = home;
+            (s_loadedOf[home & 0x7f] ??= new byte[kLoadedBytes])[blk >> 3] |= (byte)(0x80 >> (blk & 7));
+        }
+    }
+
     /// <summary>Overworld_LoadProximaSpriteIfAlive put an area sprite in slot <paramref name="k"/>: it is Link's area's.</summary>
     public static void OnSpriteLoaded(int k)
     {
@@ -499,24 +617,23 @@ public static class OpenWorld
     }
 
     /// <summary>
-    /// A sprite of another area than Link's that is no enemy (a villager, a race's judge, a sprite that only runs a
-    /// game's logic): drawn, its code held as the game holds every sprite during its own transitions (flag_unk1), so
-    /// nothing of its area happens while Link is in another one. Enemies of other areas live as Link's area's do; so does
-    /// what Link carries or threw (a bush taken over the border would hang in the air) and what an enemy dropped.
+    /// A sprite of another area than Link's that is that area's own thing: something to take (a heart piece, a mushroom, a key),
+    /// the way in behind the waterfall, what is pulled or struck. It is drawn, its code held as the game holds every sprite during
+    /// its own transitions (flag_unk1): it reads and writes what the game keeps of Link's area, so nothing of it happens while Link
+    /// is in another one. Everything else lives as Link's area's do: people, enemies and what they shoot (an arrow stopped in
+    /// the air would hurt Link there for ever), animals, a chimney's smoke, what an enemy dropped, what Link carries or threw.
     /// </summary>
     public static bool HeldForeign(int k)
     {
-        if (!Active || (uint)k >= kSlots || s_home[k] < 0 || s_home[k] == s_liveArea || sprite_state[k] == 0)
+        if (!Active || (uint)k >= kSlots || s_home[k] < 0 || s_home[k] == s_liveArea || sprite_state[k] is 0 or 10)   // (10: carried)
             return false;
-        if (sprite_state[k] == 10 || sprite_type[k] == 0xec || sprite_type[k] is >= 0xd8 and <= 0xe3)
-            return false;   // carried; a thing thrown; hearts, rupees, bombs, magic, arrows, a fairy
-        return (Sprite.kSpriteInit_Flags4[sprite_type[k]] & 0x40) != 0;
+        return sprite_type[k] is >= 0xe4 and <= 0xeb or 0x37 or >= 0x04 and <= 0x07 or 0x1c or 0x1e;
     }
 
     /// <summary>
     /// After a slot's turn: empty again, it is no area's. What takes it next (the stone Link lifts, a soldier called in)
-    /// is of Link's area, not of the one the last sprite came from: held as its villagers are, a big stone could never
-    /// be thrown, nor Link walk again.
+    /// is of Link's area, not of the one the last sprite came from: held as that area's own things are (<see cref="HeldForeign"/>),
+    /// a prize could never be taken, nor a big stone thrown.
     /// </summary>
     public static void ForgetIfGone(int k)
     {
@@ -632,6 +749,8 @@ public static class OpenWorld
 
     private static readonly Triforge.Snes.Ppu.AreaBank[] s_banks = new Triforge.Snes.Ppu.AreaBank[64];
     private static byte[] s_ramCopy = Array.Empty<byte>();
+    private static readonly ushort[] s_spriteColors = new ushort[128];   // the sprites' colors the banks' rows were made with
+    private static bool s_newBanks;
 
     // An area's background tiles, sprite set and colors, as the game loads them when Link enters it (its own code run
     // on the RAM, the RAM put back after; the video memory is not touched).
@@ -645,6 +764,10 @@ public static class OpenWorld
         {
             g_ram[0x8A] = g_ram[0x40A] = (byte)area;
             Overworld.Overworld_LoadGFXAndScreenSize();
+            // What the area's set leaves (its 0s) is its world's, never what is in memory: the world is built while the
+            // mirror, a portal or Agahnim takes Link there, with the other world's or a room's graphics still in it
+            // (Beardmo: past a border, the trees and the enemies were those of the other world).
+            LoadGfx.LoadMainAuxGFX();
             LoadGfx.LoadTransAuxGFX();
             LoadGfx.PrepTransAuxGfx();
             for (int i = 0; i < Triforge.Snes.Ppu.AreaBank.BgWords; i++)
@@ -652,18 +775,18 @@ public static class OpenWorld
             LoadGfx.LoadNewSpriteGFXSet();
             for (int i = 0; i < Triforge.Snes.Ppu.AreaBank.ObjWords; i++)
                 bank.ObjChars[i] = (ushort)(g_ram[0x10000 + i * 2] | g_ram[0x10001 + i * 2] << 8);
+            bank.ObjLeft = LoadGfx.SpriteSheetsLeft(sprite_graphics_index);
             // The colors the area's palettes leave (the C keeps those of the area before: kOwBgPalInfo's -1) are
-            // marked: on the ground they follow the game's own (Ppu.AreaBank.Kept)
+            // marked: they follow the game's own (Ppu.AreaBank.Kept on the ground, FollowSpriteColors)
             for (int i = 0; i < 256; i++)
                 Set_aux_palette_buffer(i, 0xffff);
-            Overworld.Overworld_LoadPalettes(Overworld.BgPaletteOf(area), Get_overworld_sprite_palettes(area));
+            Overworld.LoadOwnPalettes(Overworld.BgPaletteOf(area), Get_overworld_sprite_palettes(area));
             for (int i = 0; i < 256; i++)
             {
                 ushort v = Get_aux_palette_buffer(i);
                 bank.Kept[i] = v == 0xffff;
                 bank.Colors[i] = (ushort)((bank.Kept[i] ? BitConverter.ToUInt16(s_ramCopy, 0xC300 + i * 2) : v) & 0x7fff);
             }
-            bank.MakeRows();
         }
         finally
         {
@@ -694,8 +817,20 @@ public static class OpenWorld
             s_banks[cell] = bank;
         }
         s_sharedWith = null;
+        s_newBanks = true;
         if (built != 0)
             Triforge.Diagnostics.GameLog.Log($"openworld: {built} area banks made in {sw.ElapsedMilliseconds} ms");
+    }
+
+    /// <summary>
+    /// A state put back (<see cref="PortState"/>, the game's memory before it): the areas' pictures are not in it. They are
+    /// taken again for its world (made if they never were), and its sprites of other areas draw with them.
+    /// </summary>
+    internal static void AfterRestore()
+    {
+        if (s_world >= 0)
+            BuildBanks(s_world);
+        ExtSpriteSlots.TakeBanks();
     }
 
     /// <summary>The PPU's bank for the BG2 tile at a world place: null in Link's area (the video memory's), else its area's.</summary>
@@ -713,10 +848,11 @@ public static class OpenWorld
     /// <summary>The bank a sprite draws with: its area's when that area's sprite set is not the one in video memory, else null.</summary>
     public static Triforge.Snes.Ppu.AreaBank SpriteBank(int k)
     {
-        if (!Active || (uint)k >= kSlots || s_home[k] < 0 || s_world < 0 || sprite_state[k] == 0)
+        if (!Shown || (uint)k >= kSlots || s_home[k] < 0 || s_world < 0 || sprite_state[k] == 0)
             return null;
         int home = s_home[k];
-        if (Get_overworld_sprite_gfx(home) == sprite_graphics_index && Get_overworld_sprite_palettes(home) == Get_overworld_sprite_palettes(s_liveArea))
+        int loaded = Active ? sprite_graphics_index : Get_overworld_sprite_gfx(s_liveArea);   // (the mirror: the index is the other world's already)
+        if (Get_overworld_sprite_gfx(home) == loaded && Get_overworld_sprite_palettes(home) == Get_overworld_sprite_palettes(s_liveArea))
             return null;   // its sprite set is the one in video memory
         return s_banks[home & 0x3f];
     }
@@ -753,18 +889,61 @@ public static class OpenWorld
                     bank.Shared[t] = bank.BgChars.AsSpan(t * 16, 16).SequenceEqual(live.BgChars.AsSpan(t * 16, 16));
     }
 
+    // The sprites' colors an area does not set (those its whole world shares, Link's) are the game's present ones, before
+    // its fades: when the banks were made, the mirror was perhaps still showing the other world's.
+    private static void FollowSpriteColors()
+    {
+        var now = PaletteFade.Wanted[0x80..];
+        if (!s_newBanks && now.SequenceEqual(s_spriteColors))
+            return;
+        s_newBanks = false;
+        now.CopyTo(s_spriteColors);
+        foreach (var bank in s_banks)
+        {
+            if (bank == null)
+                continue;
+            for (int i = 0; i < 128; i++)
+                if (bank.Kept[0x80 + i])
+                    bank.Colors[0x80 + i] = now[i];
+            bank.MakeRows();
+        }
+    }
+
     /// <summary>
     /// Before the PPU draws (OwExtTilemap.BeginFrame): the neighbours drawn with their own graphics. Their colors follow
-    /// what the game does to its own this frame (a fade, a mod's tint): PaletteFade's tables.
+    /// what the game does to its own this frame (a fade, a mod's tint): PaletteFade.
     /// </summary>
     public static void BeforeDraw(Triforge.Snes.Ppu ppu)
     {
-        bool on = Active && s_liveArea >= 0 && s_banks[s_liveArea & 0x3f] != null;
+        bool on = Shown && s_liveArea >= 0 && s_banks[s_liveArea & 0x3f] != null;
         if (on)
+        {
             FindSharedTiles(s_banks[s_liveArea & 0x3f]);
+            FollowSpriteColors();
+        }
         ppu.extBankSource = on ? s_bankSource : null;
         ppu.extBankBlend = on ? s_bankBlend : null;
+        // The pyramid's area shows its sky where its map has nothing, its neighbours the ground's color. The game does one
+        // of the two for the whole picture, by the area Link is in: the other one here.
+        ppu.extBankGround = on && s_liveArea == kPyramid
+            ? GameHost.World.GroundColor(VersionTables.Word("kSetFixedCol_Dark", 0x2A32)) : -1;
+        ppu.extSkyBank = null;
+        if (on && s_liveArea != kPyramid && LooksAlike(s_liveArea, kPyramid) && (byte)overlay_index == 0x96)
+        {
+            // the view as this picture shows it (between two frames of the game: the smooth motion's)
+            int x = BG2HOFS_copy2 + ((ppu.bgLayer[1].hScroll - BG2HOFS_copy2 << 22) >> 22);
+            int y = BG2VOFS_copy2 + ((ppu.bgLayer[1].vScroll - BG2VOFS_copy2 << 22) >> 22);
+            ppu.extSkyBank = s_banks[kPyramid & 0x3f];
+            ppu.extSkyLeft = AreaX(kPyramid);
+            ppu.extSkyTop = AreaY(kPyramid);
+            ppu.extSkySize = AreaSize(kPyramid);
+            // (as Overworld_SetFixedColAndScroll places it for the view, and above the area's top as SkyTop)
+            ppu.extSkyX = x - (x - 0x778 >> 1);
+            ppu.extSkyY = y < 0x600 ? y : Math.Min(0x600 + (y - 0x600 >> 1), 0x6c0);
+        }
     }
+
+    private const int kPyramid = 0x5b;
 
     /// <summary>What enemies, bushes and pots drop (hearts, rupees, bombs, magic, arrows, a fairy): their time runs on off the view.</summary>
     public static bool IsLoot(byte type) => type >= 0xd8 && type <= 0xe3;
@@ -823,6 +1002,7 @@ public static class OpenWorld
         // dash, his bombs, his boomerang, his block... go on with him. Only what belongs to the area left ends.
         is_archer_or_shovel_game = 0;
         tagalong_event_flags = 0;
+        word_7E04C8 = 0;   // (Module09_LoadNewMapAndGFX's) the hammer pegs' count: after a wrong one, Turtle Rock never opened again
         // (OverworldScrollTransition's) what waits for Link to have been elsewhere: the witch's powder, the smiths' sword, the maze race
         flag_overworld_area_did_change = 1;
         if (GameFaults.Corrected(GameFaults.RaceSharesItsFlag)) SpriteMain.RaceLeft = 1;
@@ -853,10 +1033,7 @@ public static class OpenWorld
         LoadGfx.Overworld_CopyPalettesToCache();
 
         // Module09_LoadAuxGFX and the NMI's two uploads of the background tiles
-        Set_save_ow_event_info(0x3b, (byte)(Get_save_ow_event_info(0x3b) & ~0x20));
-        Set_save_ow_event_info(0x7b, (byte)(Get_save_ow_event_info(0x7b) & ~0x20));
-        Set_save_dung_info(267, (ushort)(Get_save_dung_info(267) & ~0x80));
-        Set_save_dung_info(40, (ushort)(Get_save_dung_info(40) & ~0x100));
+        Overworld.FloodgateFills();
         LoadGfx.LoadTransAuxGFX();
         LoadGfx.PrepTransAuxGfx();
         Nmi.NMI_UpdateBGChar3and4();
@@ -895,6 +1072,10 @@ public static class OpenWorld
         }
         // The new area's sprites; those of the area left stay as they are while they may be seen
         SwitchSprites(from, to);
+        // (Module09_LoadNewSprites') the color of the ground, and the background behind the pyramid's area: on with it, off
+        // past it. The rain of the beginning goes on, and an overlay both areas have (the mountain's clouds) as it is.
+        if (OverlayKind(to) == 0 && !GameHost.StoryAnswer(GameHost.kStoryRain, GameHost.Story.WorldStep() < 2))
+            Overworld.Overworld_SetFixedColAndScroll();
 
         Overworld.Overworld_SetCameraBoundaries(overworld_area_is_big != 0 ? 1 : 0, to & 0x3f);
         SetCameraBounds();

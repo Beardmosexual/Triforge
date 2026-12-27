@@ -17,7 +17,7 @@ Drawing of the HD screens at the window's size: the theme's background, panels, 
 | `Vector2 Corner { get; }` | The top right corner left free over the game (window pixels): under the signs the game shows there itself (the time played, the frames per second, the sound off, the game sped up) and beside the touch screen's buttons. What a mod keeps in that corner is drawn left of this point and down from it. |
 | `float FingerHeight { get; }` | How high what is drawn over the game must be to be tapped with a finger (window pixels), about the height of the buttons drawn on the touch screen; 0 when the game is not played by touch. |
 | `float Foot { get; set; }` | The bottom left corner over the game, where what is said is written: the height its lines start from, going up (window pixels: the window's foot until something is written there). A mod that writes there does it above this height, then puts it at the top of its own lines: those of the next mod stand over them. |
-| `float GameScale { get; }` | Window pixels per game pixel. |
+| `float GameScale { get; }` | Window pixels per game pixel. A drawing of the HUD that is to be as big as the game's own there multiplies it by the HUD's size (Game.Ui.Hud.Size). |
 | `Rectangle GameView { get; }` | Where the game's picture is in the window (window pixels). |
 | `int Height { get; }` | The window's height, pixels. |
 | `bool Moved { get; }` | The player put this drawing at a place of their own (the options' Move the HUD): it shows there by itself. What it makes way for at its usual place is not in its way there. |
@@ -25,7 +25,7 @@ Drawing of the HD screens at the window's size: the theme's background, panels, 
 | `float TextZoom { get; }` | How much bigger the text is drawn than the design's (the options' Menu text size: 1, 1.15 or 1.3 on the screens, 1 over the playing game). Lines and boxes sized from [UiPainter.LineHeight](UiPainter) grow with it. |
 | `double Time { get; }` | The screens' clock in seconds, to animate with. |
 | `bool Touching { get; }` | The screen is used with the fingers (a phone, no controller connected), and it is one made for them: it has no key to explain (`Hints` draws nothing), and what is tapped is big enough for a finger, 44 * [UiPainter.S](UiPainter) high or more. |
-| `int Width { get; }` | The window's width, pixels. |
+| `int Width { get; }` | The window's width, pixels (for a drawing of the HUD at another size, [UiPainter.DrawAt](UiPainter): as many of those it draws with). |
 
 **Methods**
 
@@ -57,7 +57,7 @@ Drawing of the HD screens at the window's size: the theme's background, panels, 
 | `void Panel(Rectangle r, Color? accent = null)` | A panel: dark rounded inside, a thin golden frame (brighter with an accent). |
 | `float Paragraph(string text, float x, float y, float width, Color color, UiTextSize size = UiTextSize.Normal, int maxLines = 2147483647)` | Wrapped text in a column of the given width, at most maxLines lines; returns the height used. |
 | `Point Photo(string path, Rectangle dest, Rectangle? source = null, float alpha = 1f)` | A picture file (PNG / JPG) drawn in its true colors and smoothed (an illustration, a photo), not as pixel art: `source` is the part of the picture to show (null: all of it), stretched into `dest`. Loaded once per path. Returns the picture's size (0 x 0: none at that path). |
-| `void Pixels(int w, int h, uint[] rgba, Rectangle dest)` | Pixels (RGBA 0xAABBGGRR, alpha under 128 not drawn) of w x h, drawn enlarged into a rectangle (sharp pixels: as big as fits by a whole number, centered; the whole rectangle when it is smaller than the picture). The textures are reused from frame to frame. |
+| `void Pixels(int w, int h, uint[] rgba, Rectangle dest)` | Pixels (RGBA 0xAABBGGRR, alpha under 128 not drawn) of w x h, drawn enlarged into a rectangle (sharp pixels: as big as fits by a whole number, centered; the whole rectangle when it is smaller than the picture). The textures are reused from frame to frame. For soft colors: [UiPainter.Veil](UiPainter). |
 | `void Ringed(Rectangle r)` | The chosen thing's ring: white outside, dark inside (the Triforge look). |
 | `void Round(Rectangle r, Color c, float radius)` | A rounded rectangle filled with `c` (corners of radius `radius`). |
 | `void RoundFrame(Rectangle r, Color c, float radius)` | A rounded rectangle's frame (about 1.5 pixels at the UI's scale). |
@@ -70,7 +70,8 @@ Drawing of the HD screens at the window's size: the theme's background, panels, 
 | `Rectangle Toggle(float right, float y, bool on, bool focused)` | An on / off switch with its knob, its right edge at x, centerd on y. |
 | `void Triangle(Vector2 c, int dir, float size, Color color)` | A small solid triangle pointing left (-1) or right (+1), centred at c (the values' arrows). |
 | `float UnderAchievement(float y)` | The height `y`, or lower while the card of an achievement shows at the top of the picture: what a mod draws there over the game goes down under that card as it comes, and back. |
-| `Rectangle WhereShown(Rectangle drawn)` | Where a box of this drawing shows in the window, moved by the player or not: for what is clicked or tapped on it. `drawn`: The box as the mod draws it, window pixels. |
+| `void Veil(int w, int h, Color[] colors, Rectangle dest)` | A veil over a rectangle: `w` x `h` colors spread evenly over it, row after row, each going softly into the next: a darkness with holes of light, a fog, the light of a whole room, drawn at once whatever their number. The colors are those of every drawing here: `Color.Black * 0.6f` darkens what is under it, and one without opacity (`new Color(40, 25, 5, 0)`) adds its light to it. |
+| `Rectangle WhereShown(Rectangle drawn)` | Where a box of this drawing shows in the window, moved by the player or not, at any size: for what is clicked or tapped on it. `drawn`: The box as the mod draws it, window pixels. |
 | `List<string> Wrap(string text, float width, UiTextSize size, int maxLines = 2147483647)` | The text cut into lines no wider than `width`, at spaces (a word wider than that, a folder's path, goes on over the next lines); a line break in the text starts a new line. Past `maxLines` the rest is dropped and the last line kept ends with "…". |
 
 **Types used here:** [UiTextSize](UiTextSize)

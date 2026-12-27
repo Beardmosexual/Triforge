@@ -21,7 +21,9 @@ public sealed class HdLayers
     private Texture2D _noiseTexture;
     private float _flash, _stormFlash;
     private double _cloudTime;   // the clouds' clock (Presentation.Hd.SkyFx.Wind scales it), one step per game frame
-    // the Grade shader's world lights (Api.WorldLights; Screen.fx MAX_LIGHTS): x, y, radius, strength; r, g, b, flicker
+    private float _woods;        // the Lost Woods' trees over the picture: 0 none, 1 under them; half a second between the two, as Link walks in
+    private bool _wasOutdoors;
+    // the night's world lights (Api.WorldLights; Screen.fx MAX_LIGHTS): x, y, radius, strength; r, g, b, their edge
     private readonly Vector4[] _gradeLights = new Vector4[Api.LightRegistry.Instance.MaxShown], _gradeLightTints = new Vector4[Api.LightRegistry.Instance.MaxShown];
 
     public HdLayers(GraphicsDevice gd, ContentManager content)
@@ -42,8 +44,23 @@ public sealed class HdLayers
     public bool AtmosphereOn { get; private set; }
     public bool GradeOn { get; private set; }
 
-    // the light map serves the Lights, Atmosphere and Grade passes
-    private bool NeedLightMap => LightsOn || AtmosphereOn || GradeOn;
+    /// <summary>The mods' drawings under the HUD (Game.Ui.Hud.AddUnder) go over this picture: it is the world, not a map.</summary>
+    public bool UnderOn { get; private set; }
+    /// <summary>An effect's scene in the options, another place than the one the mods know: they draw nothing over it.</summary>
+    public bool IsPreview { get; init; }
+    // Where the HUD is, for them: asked of the PPU only while they draw something (a mod that darkens the dungeons draws
+    // nothing outdoors), and a second longer.
+    private bool _underMap;
+    private int _underLeft;
+
+    /// <summary>Something was drawn under this picture's HUD.</summary>
+    public void UnderDrawn() => _underLeft = 60;
+
+    /// <summary>That is the first time in a while, and the picture was made without where its HUD is: it is to be made again.</summary>
+    public bool Incomplete => UnderOn && _underLeft > 0 && !NeedLightMap;
+
+    // the light map serves the Lights, Atmosphere and Grade passes, and what is drawn under the HUD
+    private bool NeedLightMap => LightsOn || AtmosphereOn || GradeOn || _underMap;
 
     public bool HasLightMap => _prep.HasLightMap;
     public bool HasWater => _prep.HasWater;
@@ -52,15 +69,19 @@ public sealed class HdLayers
     public void Choose()
     {
         var cfg = Config.Instance;
-        // none over the real world map and the parchment: they have their own look (WorldMapArt)
-        bool on = GameHost.PortAdditions && !(WorldMapArt.Drawn && cfg.WorldMap >= 2);
+        // none over a world map: the drawn ones have their own look (WorldMapArt), the original is the console's
+        bool on = GameHost.PortAdditions && !WorldMapArt.Drawn;
         WaterOn = on && cfg.EnhWater;
         LightsOn = on && cfg.EnhLights;
         AtmosphereOn = on && (cfg.EnhAtmosphere || cfg.EnhShadows || cfg.EnhCloudShadows || cfg.EnhDarkMiasma);
         // A mod's color grade or sky (Presentation.Hd.ScreenGrade / Sky): its pass needs the HUD map too.
         GradeOn = on && (Presentation.Hd.GradeFx.IsSet || Presentation.Hd.SkyFx.IsSet || HdScene.StormOutside());   // (the storm's night)
+        UnderOn = GameHost.PortAdditions && !IsPreview && Presentation.Ui.UiScreens.HasUnder && !WorldMapArt.Drawn && !ZeldaRtl.DungeonMapShown;
+        _underMap = UnderOn && _underLeft > 0;
+        if (_underLeft > 0)
+            _underLeft--;
         var ppu = ZeldaRtl.Env.ppu;
-        ppu.enhCapture = WaterOn || LightsOn || AtmosphereOn || GradeOn;
+        ppu.enhCapture = WaterOn || NeedLightMap;
         ppu.enhNoMath = LightsOn && HdScene.InDarkRoom() || HdScene.GameRainHidden()
             || HdScene.SunHidden();   // (the rain overlay and the woods' sunlit canopy are the color math)
     }
@@ -83,7 +104,13 @@ public sealed class HdLayers
             // cold light added only)
             _flash = Math.Max(Presentation.Hd.SkyFx.TakeFlash(), _stormFlash * 0.22f);
         }
-        if (firstPicture) _cloudTime += Presentation.Hd.SkyFx.Wind / 60.0;   // (once a game frame, however many pictures)
+        if (firstPicture)   // (once a game frame, however many pictures)
+        {
+            _cloudTime += Presentation.Hd.SkyFx.Wind / 60.0;
+            float over = HdScene.LostWoods ? 1f : 0f;
+            _woods = HdScene.Outdoors && _wasOutdoors ? Math.Clamp(over, _woods - 1 / 32f, _woods + 1 / 32f) : over;
+            _wasOutdoors = HdScene.Outdoors;
+        }
     }
 
     /// <summary>Once the picture is in its texture: the passes' maps, made on the GPU.</summary>
@@ -134,6 +161,18 @@ public sealed class HdLayers
         return _noiseTexture;
     }
 
+    // A picture that has no HUD (its map cannot be made: HdPrep).
+    private Texture2D NoHud()
+    {
+        if (_noHud == null)
+        {
+            _noHud = new Texture2D(_gd, 1, 1);
+            _noHud.SetData(new[] { Color.Transparent });
+        }
+        return _noHud;
+    }
+    private Texture2D _noHud;
+
     // Weather and sky of the picture, for the cloud shadows and the sky mirrored in the water.
     private void SetSkyParameters(Effect fx, uint frame)
     {
@@ -155,7 +194,13 @@ public sealed class HdLayers
         switch (technique)
         {
             case "Grade":
-                SetGradeParameters(fx, frame, snesWidth, snesHeight);
+                SetGradeParameters(fx, frame);
+                break;
+            case "NightLights":
+                SetNightLights(fx, frame, snesWidth, snesHeight);
+                break;
+            case "Under":
+                fx.Parameters["EnhTexture"].SetValue(NeedLightMap && HasLightMap ? _prep.LightMap : NoHud());
                 break;
             case "Atmosphere":
             {
@@ -163,7 +208,7 @@ public sealed class HdLayers
                 fx.Parameters["EnhTexture"].SetValue(_prep.LightMap);
                 SetSkyParameters(fx, frame);
                 fx.Parameters["WorldOrigin"].SetValue(new Vector2(HdScene.WorldLeft % 4096, HdScene.WorldTop % 4096));
-                fx.Parameters["LostWoods"].SetValue(HdScene.LostWoods ? 1f : 0f);
+                fx.Parameters["LostWoods"].SetValue(_woods);
                 fx.Parameters["CloudStrength"].SetValue(cfg.EnhAtmosphere ? 1f : 0f);
                 fx.Parameters["CloudShadowStrength"].SetValue(cfg.EnhCloudShadows ? 1f : 0f);
                 fx.Parameters["MiasmaStrength"].SetValue(cfg.EnhDarkMiasma ? 1f : 0f);
@@ -215,51 +260,82 @@ public sealed class HdLayers
         }
     }
 
-    private void SetGradeParameters(Effect fx, uint frame, int snesWidth, int snesHeight)
+    // The night of the Grade pass: a mod's, or the story's stormy one; a strike shows the world for an instant, cold and white,
+    // before the night falls back.
+    private float Darkness => Math.Clamp(Math.Max(Presentation.Hd.GradeFx.Darkness,
+        HdScene.StormOutside() ? HdScene.kStormDarkness * (1f - Math.Min(_stormFlash * 1.6f, 0.85f)) : 0f), 0f, 5f);
+
+    /// <summary>The Grade pass has a night: its lights are to be drawn first (Screen.fx, NightLights).</summary>
+    public bool Night => Darkness > 0f;
+
+    // the picture's corner in the world
+    private static (int Left, int Top) Corner
     {
-        var ppu = ZeldaRtl.Env.ppu;
+        get
+        {
+            var ppu = ZeldaRtl.Env.ppu;
+            return (Ram.BG2HOFS_copy2 + MotionSmoothing.CamDX + ppu.viewShiftX - ppu.extraLeftRight, Ram.BG2VOFS_copy2 + MotionSmoothing.CamDY - ppu.viewShiftY);
+        }
+    }
+
+    private void SetGradeParameters(Effect fx, uint frame)
+    {
         fx.Parameters["EnhTexture"].SetValue(_prep.LightMap);
         SetSkyParameters(fx, frame);
         fx.Parameters["WorldOrigin"].SetValue(new Vector2(HdScene.WorldLeft % 4096, HdScene.WorldTop % 4096));
         float fade = Presentation.Hd.GradeFx.Fade;   // (a mod's fade over its grade)
         fx.Parameters["GradeTint"].SetValue(new Vector3(Presentation.Hd.GradeFx.Red, Presentation.Hd.GradeFx.Green, Presentation.Hd.GradeFx.Blue) * fade);
         fx.Parameters["GradeSaturation"].SetValue(Presentation.Hd.GradeFx.Saturation);
-        // the story's stormy night outdoors (HdScene.StormOutside): a real night, Link's lamp lighting his way if he has it
-        bool storm = HdScene.StormOutside();
-        fx.Parameters["StormCold"]?.SetValue(storm ? 0.75f : 0f);
-        // a strike shows the world for an instant, cold and white, before the night falls back
-        float darkness = Math.Max(Presentation.Hd.GradeFx.Darkness, storm ? HdScene.kStormDarkness * (1f - Math.Min(_stormFlash * 1.6f, 0.85f)) : 0f);
-        float lamp = storm && Ram.link_item_torch != 0 ? Math.Max(Presentation.Hd.GradeFx.LightRadius, 44f) : Presentation.Hd.GradeFx.LightRadius;
-        fx.Parameters["GradeDarkness"].SetValue(Math.Clamp(darkness, 0f, 5f));
-        fx.Parameters["GradeLightRadius"].SetValue(Math.Max(0f, lamp));
-        fx.Parameters["GradeLightWarmth"].SetValue(Math.Clamp(Presentation.Hd.GradeFx.LightWarmth, 0f, 1f));
+        fx.Parameters["StormCold"]?.SetValue(HdScene.StormOutside() ? 0.75f : 0f);
+        fx.Parameters["GradeDarkness"].SetValue(Darkness);
         fx.Parameters["GradeFog"].SetValue(Math.Clamp(Presentation.Hd.GradeFx.Fog, 0f, 1f));
         fx.Parameters["GradeFogColor"].SetValue(new Vector3(Presentation.Hd.GradeFx.FogRed, Presentation.Hd.GradeFx.FogGreen, Presentation.Hd.GradeFx.FogBlue));
         fx.Parameters["GradeAutumn"].SetValue(Math.Clamp(Presentation.Hd.GradeFx.Autumn, 0f, 1f));
         fx.Parameters["GradeSnow"].SetValue(Math.Clamp(Presentation.Hd.GradeFx.Snow, 0f, 1f));
-        // Link's middle on the picture (the light he carries)
-        float lx = Ram.link_x_coord + MotionSmoothing.LinkDX - Ram.BG2HOFS_copy2 - MotionSmoothing.CamDX - ppu.viewShiftX + ppu.extraLeftRight + 8;
-        float ly = Ram.link_y_coord + MotionSmoothing.LinkDY - Ram.BG2VOFS_copy2 - MotionSmoothing.CamDY + ppu.viewShiftY + 12 - (sbyte)Ram.link_z_coord;
-        fx.Parameters["GradeLightPos"].SetValue(new Vector2(lx, ly));
-        int face = (Ram.link_direction_facing >> 1) & 3;   // 0 up, 1 down, 2 left, 3 right: the lamp's cone
-        fx.Parameters["GradeLightFace"]?.SetValue(new Vector2(face == 2 ? -1 : face == 3 ? 1 : 0, face == 0 ? -1 : face == 1 ? 1 : 0));
-        // the mods' lights in the world (Api.WorldLights) that reach the view, on the picture
-        int left = Ram.BG2HOFS_copy2 + MotionSmoothing.CamDX + ppu.viewShiftX - ppu.extraLeftRight, top = Ram.BG2VOFS_copy2 + MotionSmoothing.CamDY - ppu.viewShiftY;
-        var lights = Api.LightRegistry.Instance.InView(left, top, snesWidth, snesHeight);
-        for (int i = 0; i < _gradeLights.Length; i++)
-        {
-            var l = i < lights.Count ? lights[i] : null;
-            _gradeLights[i] = l == null ? Vector4.Zero : new Vector4(l.X - left, l.Y - top, l.Radius, Math.Clamp(l.Strength, 0f, 1f));
-            _gradeLightTints[i] = l == null ? Vector4.One : new Vector4(l.Color.Red, l.Color.Green, l.Color.Blue, Math.Clamp(l.Flicker, 0f, 1f));
-        }
-        fx.Parameters["GradeLights"].SetValue(_gradeLights);
-        fx.Parameters["GradeLightTints"].SetValue(_gradeLightTints);
+        fx.Parameters["NightTintMax"]?.SetValue(_nightTintMax);
         fx.Parameters["FallKind"].SetValue((float)Presentation.Hd.SkyFx.Fall);
         fx.Parameters["FallAmount"].SetValue(Presentation.Hd.SkyFx.Amount);
         fx.Parameters["WindScale"].SetValue(Presentation.Hd.SkyFx.Wind);
         fx.Parameters["FlashLevel"].SetValue(_flash);
         var sky = Presentation.Hd.SkyFx.RainbowStrength;
+        var (left, top) = Corner;
         fx.Parameters["Rainbow"].SetValue(sky > 0f ? new Vector4(Presentation.Hd.SkyFx.RainbowX - left, Presentation.Hd.SkyFx.RainbowY - top,
             Presentation.Hd.SkyFx.RainbowRadius, sky) : Vector4.Zero);
+    }
+
+    private float _nightTintMax = 1.1f;   // the strongest of the night's lights' colors (their picture holds 0 .. 1)
+
+    // The night's lights (Screen.fx, NightLights): Link's lamp and the mods', flickering a little.
+    private void SetNightLights(Effect fx, uint frame, int snesWidth, int snesHeight)
+    {
+        double t = frame / 60.0 % 3600.0;
+        var (left, top) = Corner;
+        fx.Parameters["EnhTexture"].SetValue(_prep.LightMap);   // (what is drawn over Link)
+        // Link's middle on the picture (the light he carries); outdoors in the story's stormy night (HdScene.StormOutside), his
+        // lamp lights his way if he has it
+        fx.Parameters["GradeLightPos"].SetValue(new Vector2(Ram.link_x_coord + MotionSmoothing.LinkDX - left + 8,
+            Ram.link_y_coord + MotionSmoothing.LinkDY - top + 12 - (sbyte)Ram.link_z_coord));
+        int face = (Ram.link_direction_facing >> 1) & 3;   // 0 up, 1 down, 2 left, 3 right: the lamp's cone
+        fx.Parameters["GradeLightFace"].SetValue(new Vector2(face == 2 ? -1 : face == 3 ? 1 : 0, face == 0 ? -1 : face == 1 ? 1 : 0));
+        float lamp = Math.Max(0f, Presentation.Hd.GradeFx.LightRadius);
+        if (HdScene.StormOutside() && Ram.link_item_torch != 0)
+            lamp = Math.Max(lamp, 44f);
+        fx.Parameters["GradeLightRadius"].SetValue(lamp * 1.6f * (float)(1 + 0.03 * Math.Sin(t * 13) + 0.02 * Math.Sin(t * 7.3)));
+        fx.Parameters["GradeLightWarmth"].SetValue(Math.Clamp(Presentation.Hd.GradeFx.LightWarmth, 0f, 1f));
+        // the mods' lights in the world (Api.WorldLights) that reach the view, on the picture
+        var lights = Api.LightRegistry.Instance.InView(left, top, snesWidth, snesHeight);
+        _nightTintMax = 1.1f;
+        for (int i = 0; i < _gradeLights.Length; i++)
+        {
+            var l = i < lights.Count ? lights[i] : null;
+            _gradeLights[i] = l == null ? Vector4.Zero : new Vector4(l.X - left, l.Y - top, l.Radius, Math.Clamp(l.Strength, 0f, 1f));
+            _gradeLightTints[i] = l == null ? Vector4.One : new Vector4(l.Color.Red, l.Color.Green, l.Color.Blue,
+                (float)(1 + Math.Clamp(l.Flicker, 0f, 1f) * (0.06 * Math.Sin(t * 11 + i * 1.7) + 0.04 * Math.Sin(t * 6.1 + i * 2.9))));
+            if (l != null)
+                _nightTintMax = Math.Max(_nightTintMax, Math.Max(l.Color.Red, Math.Max(l.Color.Green, l.Color.Blue)));
+        }
+        fx.Parameters["GradeLights"].SetValue(_gradeLights);
+        fx.Parameters["GradeLightTints"].SetValue(_gradeLightTints);
+        fx.Parameters["NightTintMax"].SetValue(_nightTintMax);
     }
 }

@@ -107,6 +107,33 @@ internal static class ActorTable
         return a;
     }
 
+    /// <summary>
+    /// Two slots' sprites exchanged (a boss given the slot its code expects): all that is kept by slot goes with them, and
+    /// an object a mod holds stays its sprite's.
+    /// </summary>
+    public static void Swap(int a, int b)
+    {
+        Sync(a);
+        Sync(b);
+        ExtSpriteSlots.SwapSlots(a, b);
+        Triforge.Modding.ModHost.Enemies.SlotsSwapped(a, b);
+        Triforge.Modding.ModHooks.SlotsSwapped(a, b);
+        Triforge.Modding.SpriteVariants.SlotsSwapped(a, b);
+        Triforge.Modding.OwnGraphics.SlotsSwapped(a, b);
+        SpritePalettes.Instance.SlotsSwapped(a, b);
+        (s_on[a], s_on[b]) = (s_on[b], s_on[a]);
+        (s_type[a], s_type[b]) = (s_type[b], s_type[a]);
+        (s_mod[a], s_mod[b]) = (s_mod[b], s_mod[a]);
+        (s_pending[a], s_pending[b]) = (s_pending[b], s_pending[a]);
+        (s_onReady[a], s_onReady[b]) = (s_onReady[b], s_onReady[a]);
+        (s_actor[a], s_actor[b]) = (s_actor[b], s_actor[a]);
+        // (lives neither slot ever had: the object of a sprite long gone stays gone)
+        int life = Math.Max(s_life[a], s_life[b]);
+        (s_life[a], s_life[b]) = (life + 1, life + 2);
+        s_actor[a]?.MovedTo(a, s_life[a]);
+        s_actor[b]?.MovedTo(b, s_life[b]);
+    }
+
     private static ActorType TypeOf(byte type, ModSpriteType mod)
     {
         if (mod != null)

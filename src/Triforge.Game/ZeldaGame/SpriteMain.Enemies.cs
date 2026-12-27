@@ -1812,7 +1812,7 @@ public static partial class SpriteMain
         }
         if (sprite_C[k] == 2)
         {
-            for (int j = 15; j >= 0; j--)
+            for (int j = ExtSpriteSlots.Last; j >= 0; j--)   // port: the sprites of the extra slots too (15 with none)
             {
                 if (j != cur_object_index && sprite_state[j] >= 9 && ((frame_counter ^ j) & 7 | sprite_hit_timer[j]) == 0)
                     SpriteBomb_CheckDamageToSprite(k, j);
@@ -4368,9 +4368,9 @@ public static partial class SpriteMain
 
     public static bool Octoballoon_Find()
     {
-        for (int i = 15; i >= 0; i--)
+        for (int i = ExtSpriteSlots.Last; i >= 0; i--)   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
         {
-            if (sprite_state[i] != 0 && sprite_type[i] == 0x10)
+            if (sprite_state[i] != 0 && sprite_type[i] == 0x10 && !ExtSpriteSlots.IsMods(i))
                 return true;
         }
         return false;
@@ -5094,9 +5094,8 @@ public static partial class SpriteMain
                 if (sprite_delay_main[k] == 0 && (j = kSwamola_Target_Dir[GetRandomNumber() & 7]) != sprite_D[k])
                 {
                     int t = (sprite_B[k] << 8 | sprite_A[k]) + kSwamola_Target_X[j];
-                    Set_swamola_target_x_lo(k, (byte)t); Set_swamola_target_x_hi(k, (byte)(t >> 8));
-                    t = (sprite_head_dir[k] << 8 | sprite_C[k]) + kSwamola_Target_Y[j];
-                    Set_swamola_target_y_lo(k, (byte)t); Set_swamola_target_y_hi(k, (byte)(t >> 8));
+                    int u = (sprite_head_dir[k] << 8 | sprite_C[k]) + kSwamola_Target_Y[j];
+                    SpriteTrails.SetTarget(k, t, u);
                     sprite_ai_state[k] = 1;
                     sprite_x_vel[k] = sprite_y_vel[k] = 0;
                     sprite_z_vel[k] = unchecked((byte)-15);
@@ -5118,8 +5117,7 @@ public static partial class SpriteMain
                 j = sprite_G[k] & 1;
                 sprite_z_vel[k] = (byte)(sprite_z_vel[k] + kSwamola_Z_Accel[j]);
                 if (sprite_z_vel[k] == (byte)kSwamola_Z_Vel_Target[j]) sprite_G[k]++;
-                ushort x = (ushort)(Get_swamola_target_x_hi(k) << 8 | Get_swamola_target_x_lo(k));
-                ushort y = (ushort)(Get_swamola_target_y_hi(k) << 8 | Get_swamola_target_y_lo(k));
+                var (x, y) = SpriteTrails.Target(k);
                 if ((ushort)(cur_sprite_x - x + 8) < 16 && (ushort)(cur_sprite_y - y + 8) < 16)
                     sprite_ai_state[k] = 3;
                 ProjectSpeedRet pt = Swamola_ProjectVelocityTowardsTarget(k);
@@ -5155,8 +5153,7 @@ public static partial class SpriteMain
 
     public static ProjectSpeedRet Swamola_ProjectVelocityTowardsTarget(int k)
     {
-        ushort x = (ushort)(Get_swamola_target_x_hi(k) << 8 | Get_swamola_target_x_lo(k));
-        ushort y = (ushort)(Get_swamola_target_y_hi(k) << 8 | Get_swamola_target_y_lo(k));
+        var (x, y) = SpriteTrails.Target(k);
         return Sprite.Sprite_ProjectSpeedTowardsLocation(k, x, y, 15);
     }
 
@@ -5174,11 +5171,17 @@ public static partial class SpriteMain
         sprite_graphics[k] = kSwamola_Gfx[j];
         sprite_oam_flags[k] = (byte)((sprite_oam_flags[k] & 63) | kSwamola_Draw_OamFlags[j]);
         Sprite.SpriteDraw_SingleLarge(k);
+        bool own = k >= SpriteTrails.SwamolaSlots;   // port: a slot past the game's tables
         j = (sprite_subtype2[k] & 0x1f) + k * 32;
-        Ram.Set_swamola_x_lo(j, sprite_x_lo[k]);
-        Ram.Set_swamola_x_hi(j, sprite_x_hi[k]);
-        Ram.Set_swamola_y_lo(j, sprite_y_lo[k]);
-        Ram.Set_swamola_y_hi(j, sprite_y_hi[k]);
+        if (own)
+            SpriteTrails.Put(k, j);
+        else
+        {
+            Ram.Set_swamola_x_lo(j, sprite_x_lo[k]);
+            Ram.Set_swamola_x_hi(j, sprite_x_hi[k]);
+            Ram.Set_swamola_y_lo(j, sprite_y_lo[k]);
+            Ram.Set_swamola_y_hi(j, sprite_y_hi[k]);
+        }
         j = sign8((sbyte)sprite_y_vel[k]) ? 5 : 0;
         int delta = sign8((sbyte)sprite_y_vel[k]) ? -1 : 1;
         oam_cur_ptr += (ushort)(j * 4);
@@ -5187,8 +5190,8 @@ public static partial class SpriteMain
         {
             sprite_graphics[k] = kSwamola_Gfx2[i];
             j = ((sprite_subtype2[k] - kSwamola_HistOffs[i]) & 31) + k * 32;
-            cur_sprite_x = (ushort)(Ram.Get_swamola_x_hi(j) << 8 | Ram.Get_swamola_x_lo(j));
-            cur_sprite_y = (ushort)(Ram.Get_swamola_y_hi(j) << 8 | Ram.Get_swamola_y_lo(j));
+            (cur_sprite_x, cur_sprite_y) = own ? SpriteTrails.At(k, j)
+                : ((ushort)(Ram.Get_swamola_x_hi(j) << 8 | Ram.Get_swamola_x_lo(j)), (ushort)(Ram.Get_swamola_y_hi(j) << 8 | Ram.Get_swamola_y_lo(j)));
             oam_cur_ptr += (ushort)(delta * 4);
             oam_ext_cur_ptr += (ushort)delta;
             Sprite.SpriteDraw_SingleLarge(k);
@@ -5492,7 +5495,7 @@ public static partial class SpriteMain
         if (sprite_state[k] == 9 && (submodule_index | flag_unk1) == 0 &&
             (ushort)(cur_sprite_x - link_x_coord + 0x18) < 0x30 &&
             (ushort)(link_y_coord - cur_sprite_y + 0x20) < 0x30 &&
-            (filtered_joypad_L & 0x80) != 0)
+            Sprite.Sprite_PressedA(k))
         {
             dialogue_message_index = (ushort)(0x17a + (sprite_subtype[k]++ & 1));
             Sprite.Sprite_ShowMessageMinimal();
@@ -5658,16 +5661,16 @@ public static partial class SpriteMain
         ushort x = (ushort)(sprite_A[k] | sprite_B[k] << 8);
         ushort y = (ushort)(sprite_C[k] | sprite_G[k] << 8);
         int pos = k * 8;
-        ushort x2 = (ushort)(chainchomp_x_hist[pos] - x);
-        ushort y2 = (ushort)(chainchomp_y_hist[pos] - y);
+        ushort x2 = (ushort)(SpriteTrails.ChainX(pos) - x);
+        ushort y2 = (ushort)(SpriteTrails.ChainY(pos) - y);
         pos++;
         for (int i = 5; i >= 0; i--) {
             ushort x3 = (ushort)(x + ChainChomp_OneMult((byte)x2, kChainChomp_Muls[(pos & 7) - 1]));
             ushort y3 = (ushort)(y + ChainChomp_OneMult((byte)y2, kChainChomp_Muls[(pos & 7) - 1]));
-            if (chainchomp_x_hist[pos] - x3 != 0)
-                chainchomp_x_hist[pos] += (ushort)(sign16((ushort)(chainchomp_x_hist[pos] - x3)) ? 1 : -1);
-            if (chainchomp_y_hist[pos] - y3 != 0)
-                chainchomp_y_hist[pos] += (ushort)(sign16((ushort)(chainchomp_y_hist[pos] - y3)) ? 1 : -1);
+            if (SpriteTrails.ChainX(pos) - x3 != 0)
+                SpriteTrails.ChainX(pos) += (ushort)(sign16((ushort)(SpriteTrails.ChainX(pos) - x3)) ? 1 : -1);
+            if (SpriteTrails.ChainY(pos) - y3 != 0)
+                SpriteTrails.ChainY(pos) += (ushort)(sign16((ushort)(SpriteTrails.ChainY(pos) - y3)) ? 1 : -1);
             pos++;
         }
         // sprite_main.c:1514 helper (owned by sprA group; local copy)
@@ -5680,15 +5683,15 @@ public static partial class SpriteMain
 
     static void ChainChomp_HandleLeash(int k) {
         int pos = k * 8;
-        chainchomp_x_hist[pos] = cur_sprite_x;
-        chainchomp_y_hist[pos] = cur_sprite_y;
+        SpriteTrails.ChainX(pos) = cur_sprite_x;
+        SpriteTrails.ChainY(pos) = cur_sprite_y;
         for (int i = 0; i < 6; i++, pos++) {
-            int dx = (short)(chainchomp_x_hist[pos] - chainchomp_x_hist[pos + 1]);
-            if (dx >= 8) chainchomp_x_hist[pos + 1] = (ushort)(chainchomp_x_hist[pos] - 8);
-            else if (dx <= -8) chainchomp_x_hist[pos + 1] = (ushort)(chainchomp_x_hist[pos] + 8);
-            int dy = (short)(chainchomp_y_hist[pos] - chainchomp_y_hist[pos + 1]);
-            if (dy >= 8) chainchomp_y_hist[pos + 1] = (ushort)(chainchomp_y_hist[pos] - 8);
-            else if (dy <= -8) chainchomp_y_hist[pos + 1] = (ushort)(chainchomp_y_hist[pos] + 8);
+            int dx = (short)(SpriteTrails.ChainX(pos) - SpriteTrails.ChainX(pos + 1));
+            if (dx >= 8) SpriteTrails.ChainX(pos + 1) = (ushort)(SpriteTrails.ChainX(pos) - 8);
+            else if (dx <= -8) SpriteTrails.ChainX(pos + 1) = (ushort)(SpriteTrails.ChainX(pos) + 8);
+            int dy = (short)(SpriteTrails.ChainY(pos) - SpriteTrails.ChainY(pos + 1));
+            if (dy >= 8) SpriteTrails.ChainY(pos + 1) = (ushort)(SpriteTrails.ChainY(pos) - 8);
+            else if (dy <= -8) SpriteTrails.ChainY(pos + 1) = (ushort)(SpriteTrails.ChainY(pos) + 8);
         }
     }
 
@@ -5705,8 +5708,8 @@ public static partial class SpriteMain
         int pos = k * 8;
         for (int i = 5; i >= 0; i--, pos++, oam += 4) {
             Oam.SetOamHelper0(oam,
-                          (ushort)(chainchomp_x_hist[pos] + r8 - BG2HOFS_copy2),
-                          (ushort)(chainchomp_y_hist[pos] + r8 - BG2VOFS_copy2),
+                          (ushort)(SpriteTrails.ChainX(pos) + r8 - BG2HOFS_copy2),
+                          (ushort)(SpriteTrails.ChainY(pos) + r8 - BG2VOFS_copy2),
                           0x8b,
                           (byte)(flags & 0xf0 | 0xd), 0);
         }
@@ -5999,8 +6002,8 @@ public static partial class SpriteMain
     }
 
     static byte Thief_ScanForBooty(int k) {
-        for (int j = 15; j >= 0; j--) {
-            if (sprite_state[j] != 0 && (sprite_type[j] == 0xdc || sprite_type[j] == 0xe1 || sprite_type[j] == 0xd9)) {
+        for (int j = ExtSpriteSlots.Last; j >= 0; j--) {   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
+            if (sprite_state[j] != 0 && (sprite_type[j] == 0xdc || sprite_type[j] == 0xe1 || sprite_type[j] == 0xd9) && !ExtSpriteSlots.IsMods(j)) {
                 Thief_TargetBooty(k, j);
                 return (byte)j;
             }
@@ -6016,8 +6019,8 @@ public static partial class SpriteMain
             sprite_x_vel[k] = pt.x;
             sprite_y_vel[k] = pt.y;
         }
-        for (j = 15; j >= 0; j--) {
-            if (((j ^ frame_counter) & 3 | sprite_delay_aux4[j]) == 0 && sprite_state[j] != 0 &&
+        for (j = ExtSpriteSlots.Last; j >= 0; j--) {   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
+            if (((j ^ frame_counter) & 3 | sprite_delay_aux4[j]) == 0 && sprite_state[j] != 0 && !ExtSpriteSlots.IsMods(j) &&
                 (sprite_type[j] == 0xdc || sprite_type[j] == 0xe1 || sprite_type[j] == 0xd9)) {
                 Thief_GrabBooty(k, j);
             }
@@ -7171,16 +7174,23 @@ public static partial class SpriteMain
         oam_cur_ptr += 8;
         oam_ext_cur_ptr += 2;
 
+        bool own = k >= SpriteTrails.MoldormSlots;   // port: a slot past the game's tables
         int j = (sprite_subtype2[k] & 0x1f) + k * 32;
-        moldorm_x_lo[j] = sprite_x_lo[k];
-        moldorm_x_hi[j] = sprite_x_hi[k];
-        moldorm_y_lo[j] = sprite_y_lo[k];
-        moldorm_y_hi[j] = sprite_y_hi[k];
+        if (own)
+            SpriteTrails.Put(k, j);
+        else {
+            moldorm_x_lo[j] = sprite_x_lo[k];
+            moldorm_x_hi[j] = sprite_x_hi[k];
+            moldorm_y_lo[j] = sprite_y_lo[k];
+            moldorm_y_hi[j] = sprite_y_hi[k];
+        }
 
         for (int i = 2; i >= 0; i--, oam += 4) {
             j = ((sprite_subtype2[k] + kMoldorm_Draw_GetOffs[i]) & 0x1f) + k * 32;
-            ushort x = (ushort)((moldorm_x_lo[j] | moldorm_x_hi[j] << 8) - BG2HOFS_copy2 + kMoldorm_Draw_XY[i]);
-            ushort y = (ushort)((moldorm_y_lo[j] | moldorm_y_hi[j] << 8) - BG2VOFS_copy2 + kMoldorm_Draw_XY[i]);
+            var (px, py) = own ? SpriteTrails.At(k, j)
+                : ((ushort)(moldorm_x_lo[j] | moldorm_x_hi[j] << 8), (ushort)(moldorm_y_lo[j] | moldorm_y_hi[j] << 8));
+            ushort x = (ushort)(px - BG2HOFS_copy2 + kMoldorm_Draw_XY[i]);
+            ushort y = (ushort)(py - BG2VOFS_copy2 + kMoldorm_Draw_XY[i]);
             Oam.SetOamHelper0(oam, x, y, kMoldorm_Draw_Char[i], info.flags, kMoldorm_Draw_Big[i]);
         }
     }
@@ -7577,6 +7587,7 @@ public static partial class SpriteMain
         sbyte[] kY = { -8, -12, -8, -12, 0, -20, -1, -12, -24, -20, -1, -12, -24 };
         sbyte[] kGfx = { 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
         for (j = 13; j != 0; j--) {
+            DungBigRoom.Spawned(j);   // port: a mod's big room
             sprite_state[j] = 9;
             sprite_type[j] = 0xbe;
             SpritePrep_LoadProperties(j);

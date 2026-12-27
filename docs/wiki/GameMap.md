@@ -7,7 +7,7 @@
 public sealed class GameMap
 ```
 
-The game's own map of the world (X outdoors), for a mod's marks on it: whether it is shown, and where a world point shows on it now (zoomed in or out, scrolled), as the game places its crystals' and pendants' marks. Draw the marks with [GraphicsRegistry.DrawScreen](GraphicsRegistry) while [GameMap.IsOpen](GameMap). Read only.
+The game's own map of the world (X outdoors), for a mod's marks on it: whether it is shown, and where a world point shows on it now (zoomed in or out, scrolled), as the game places its crystals' and pendants' marks. Marks in pixel art: [GraphicsRegistry.DrawScreen](GraphicsRegistry) at [GameMap.ScreenPoint](GameMap) while [GameMap.IsOpen](GameMap); marks at the window's size: a drawing of the HUD, at [GameMap.PointOn](GameMap) with [GameMap.Presence](GameMap) as its opacity. Read only.
 
 **Reached with** `Game.World.Map`
 
@@ -21,8 +21,10 @@ The game's own map of the world (X outdoors), for a mod's marks on it: whether i
 | `bool IsShown { get; }` | The world's map is the screen: X's (with its fades in and out) or the flute's, where Link picks where the bird takes him. Seen from above the clouds: nothing of the weather falls on it. |
 | `MapLook Look { get; }` | How the Real world map looks now (its night, sky, snow, autumn), set by a mod while it shows. |
 | `Func<bool, IEnumerable<MapMark>> MarksNow { get; set; }` | The marks a world's map shows, asked each time it is drawn (true: the Dark World's; up to 7), whatever the step of the story; null, or an answer of null: those of the story ([GameMap.Marks](GameMap)). |
+| `float Presence { get; }` | How much of the map is to be seen on the picture being drawn, 0 (none) to 1: its fades, and in Real world and Parchment its camera coming up from the place Link is in and going back down. The opacity of what a mod draws over it. |
 | `int Scale { get; }` | World pixels a pixel of the map's own picture stands for (the map shows the world at 1 / 16). |
 | `IReadOnlyList<AreaId> Whirlpools { get; }` | The areas that have a whirlpool, in the game's order. |
+| `float Zoom { get; }` | How large the map shows the world on the picture being drawn: 1 the game's map of the whole world, 4 its map close on Link; in Real world and Parchment all between and beyond, as the player zooms (R and L; a little more than 1 there for the whole world, that fills the view). |
 
 **Fields**
 
@@ -46,6 +48,7 @@ The game's own map of the world (X outdoors), for a mod's marks on it: whether i
 | `(int, int) OriginalFluteIcon(int spot)` | The game's own flute map icon of place `spot`. |
 | `IReadOnlyList<MapMark> OriginalMarks(int step)` | The game's own marks at a step of the story. |
 | `IReadOnlyList<MapPlaceName> PlaceNames(bool darkWorld)` | The places' names of a world on the world map (the Place names effect): the Light World's or the Dark World's. |
+| `Vector2? PointOn(UiPainter painter, int x, int y)` | Where world point (`x`, `y`) (overworld pixels, the same in both worlds) is in the window on the picture `painter` draws over, whichever map the player chose: the game's own, Original HD, Real world or Parchment, zoomed, moved and tilted as it is now. Null when it is not there (no map, or past its horizon); a point off the view is out of the window. `using Triforge.Presentation.Ui; Game.Ui.Hud.AddFixed(p => { var map = Game.World.Map; if (map.Presence > 0 && map.PointOn(p, 2304, 2640) is { } at) // Link's house p.Circle(at, 5, UiTheme.Gold * map.Presence); });` |
 | `void ResetFluteIcons()` | The flute map's icons back to the game's. |
 | `void ResetMarks()` | The world map's marks back to the game's. |
 | `void ResetPlaceNames()` | The places' names back to the engine's. |

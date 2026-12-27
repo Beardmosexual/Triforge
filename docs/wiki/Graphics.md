@@ -54,6 +54,14 @@ Game.Ancillas[AncillaId.Arrow].Look = new Look(context.LoadImage("Content/dart.p
 Game.Enemies[EnemyId.Octorok].Look = null;       // the game's own again
 ```
 
+A [Recolor](Recolor) keeps the game's picture and changes its colors, or the squares it is made of ([GamePiece](GamePiece)): one moved, one
+turned, one left out. A look written by the mod does the same with `Game.Graphics.DrawGamePicture(piece => ...)`.
+
+```csharp
+Game.Ancillas[AncillaId.Arrow].Look = new Recolor(c => Recolor.Blue(c) > Recolor.Red(c) + 40 ? 0xFFF8D8A8 : c);
+Game.Bosses[BossId.Agahnim].Look = new Recolor(c => c) { Piece = piece => piece.Tile == 0x6C ? null : piece };   // without his shadow
+```
+
 ## The game's sprites, by name
 
 A bird, a bee, a soldier drawn by a mod anywhere, made by the game's own code from the player's data. No sheet,
@@ -67,6 +75,21 @@ Game.Events.Frame.Ended.Subscribe(e =>
     var bird = Game.Sprites[SpriteId.LostWoodsBird].Pictures;
     bird.Frame(1).Draw(Game.Link.X + 24, Game.Link.Y, z: 12, flipX: true);   // 12 pixels above the ground
 });
+```
+
+`Frame(n).SpriteChars(tile, size, palette)` gives any other square of the graphics the picture was made from: a boss's arm, a flame, to be put
+together by the mod at places of its own.
+
+## A room as a picture
+
+`Game.Graphics.RoomDrawing` ([RoomDrawing](RoomDrawing)) draws a room with the game's own code, whatever is on the screen: a room of the game,
+or a definition the mod made or changed. It gives the whole room or a part as a picture, one layer alone, each tile and what it does. It is
+made between two frames of the game, and can then be read on another thread.
+
+```csharp
+var drawing = Game.Graphics.RoomDrawing(RoomId.EasternPalace1FEntrance);
+ModImage hall = drawing.Picture(0, 32, 64, 32);                       // the lower half, 512 x 256 pixels
+bool wall = drawing.BehaviorAt(12, 40) == TileBehavior.Solid;
 ```
 
 ## The game's graphics

@@ -46,6 +46,9 @@ public sealed class ModImage
         FrameHeight = frameHeight > 0 ? Math.Min(frameHeight, height) : height;
     }
 
+    // a picture the engine made
+    internal ModImage(Ppu.ExtImage pixels) => (Pixels, FrameWidth, FrameHeight) = (pixels, pixels.Width, pixels.Height);
+
     // ---- Making pictures from pictures: a mod's sprites built from the game's own graphics
 
     /// <summary>The picture's pixels, RGBA (0xAABBGGRR, alpha 0 where nothing is drawn), row by row.</summary>

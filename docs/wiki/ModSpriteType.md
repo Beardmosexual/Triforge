@@ -20,6 +20,7 @@ A kind of sprite added by a mod (an enemy, a boss, a person, an object). Derive 
 | `virtual int Health { get; }` | Health when spawned (the fighter sword takes 2, the master sword 4...). |
 | `virtual HitBoxShape? HitBoxShape { get; }` | The game hit box shape instead of the borrowed type's: [HitBoxShape.Box16x16](HitBoxShape) on the body, [HitBoxShape.Box24x24](HitBoxShape) around it, [HitBoxShape.Box32x28](HitBoxShape) (a 32 x 32 picture drawn by Sprite.Draw), [HitBoxShape.Box48x48](HitBoxShape). Null: keep it. |
 | `abstract string Id { get; }` | Name of the type inside its mod (letters, digits, '_'). Its full id is "ModId.Id". |
+| `virtual ActorKind Kind { get; }` | What it is, an enemy by default: the list of [Game.Actors](Game) its sprites are in. A shot of a mod is an [ActorKind.Projectile](ActorKind), a thing to pick up a [ActorKind.Pickup](ActorKind), a decoration an [ActorKind.Effect](ActorKind): what looks for enemies (an attack, another mod) then leaves it alone. The game's rules for it stay the same. |
 | `Mod Mod { get; }` | The mod that registered this type. |
 | `virtual SpriteId RulesFrom { get; }` | The game sprite type whose rules this one borrows: how much each weapon hurts it, what it drops, its hit box size. A blob (0x8F) by default; any type 0x00-0xD7 works, its own behavior and look are never used. A few game rules still follow the type itself: avoid the bosses' (Mothula and the like: a boss's death, a heart container), 0x13 / 0x26 (a front guard), 0x0D (a sword hit zaps Link), 0x53 / 0x54 / 0x92 / 0x4A (their own death). When the sprite dies its drop takes the slot: from then on it is the game's sprite. |
 | `virtual bool StaysOffScreen { get; }` | True: the sprite stays when it is far off screen (a boss, a person waiting somewhere). False (default): it goes away like the game's enemies once well outside the view. |
@@ -31,7 +32,7 @@ A kind of sprite added by a mod (an enemy, a boss, a person, an object). Derive 
 |---|---|
 | `virtual void Draw(Sprite sprite)` | Called every frame the sprite is active, even while the game is paused (menus, text): its look. |
 | `virtual void OnSpawn(Sprite sprite)` | Called once when a sprite of this type appears. |
-| `Sprite Spawn(int x, int y, Action<Sprite> onReady = null)` | Called once when a sprite of this type appears. |
+| `Sprite Spawn(int x, int y, Action<Sprite> onReady = null)` | Puts a sprite of this type at a world position (the top left of its 16 x 16 body, like the game's sprites), on Link's floor; `onReady` runs on it at once. Null when every extra slot is taken. |
 | `abstract void Update(Sprite sprite)` | Called every frame while the sprite is active and the game is not paused: its behavior. Call [Sprite.CheckContactWithLink](Sprite) there for the game's rules of contact (Link's weapons hurting it, its touch hurting Link), or [Sprite.CheckHitByLink](Sprite) for the first half only. |
 
-**Types used here:** [HitBoxShape](HitBoxShape), [Mod](Mod), [Sprite](Sprite), [SpriteId](SpriteId)
+**Types used here:** [ActorKind](ActorKind), [HitBoxShape](HitBoxShape), [Mod](Mod), [Sprite](Sprite), [SpriteId](SpriteId)

@@ -22,10 +22,10 @@ public sealed class UiPainter
     private readonly List<Texture2D> _pool;
     private int _poolUsed;
 
-    /// <summary>The window's width, pixels.</summary>
+    /// <summary>The window's width, pixels (for a drawing of the HUD at another size, <see cref="DrawAt"/>: as many of those it draws with).</summary>
     public int Width { get; private set; }
     /// <summary>The window's height, pixels.</summary>
-    public int Height { get; }
+    public int Height { get; private set; }
     /// <summary>The scale of the design: 1 when the design's 1280 x 720 just fits the window, more in a bigger window. Multiply sizes by it.</summary>
     public float S { get; internal set; }
 
@@ -47,12 +47,18 @@ public sealed class UiPainter
     /// A point of the game's 256-wide view (game pixels: the wide sides are negative / past 256, as Game.Link.ScreenX)
     /// in window pixels, e.g. to draw around Link.
     /// </summary>
-    public Vector2 GamePoint(float x, float y) => new(
-        GameView.X + (x + (GameWidth - 256) / 2f) * GameView.Width / GameWidth,
-        GameView.Y + y * GameView.Height / GameHeight);
+    public Vector2 GamePoint(float x, float y) => new Vector2(
+        Whole.View.X + (x + (GameWidth - 256) / 2f) * Whole.View.Width / GameWidth,
+        Whole.View.Y + y * Whole.View.Height / GameHeight) / _size;
 
-    /// <summary>Window pixels per game pixel.</summary>
-    public float GameScale => GameView.Height / (float)GameHeight;
+    // A part of the game's picture (0 to 1 across, 0 to 1 down) in window pixels.
+    internal Vector2 PicturePoint(Vector2 part) => new Vector2(Whole.View.X + part.X * Whole.View.Width, Whole.View.Y + part.Y * Whole.View.Height) / _size;
+
+    /// <summary>
+    /// Window pixels per game pixel. A drawing of the HUD that is to be as big as the game's own there multiplies it by the HUD's
+    /// size (Game.Ui.Hud.Size).
+    /// </summary>
+    public float GameScale => Whole.View.Height / (float)GameHeight / _size;
 
     /// <summary>
     /// The top right corner left free over the game (window pixels): under the signs the game shows there itself (the time
@@ -63,10 +69,10 @@ public sealed class UiPainter
     {
         get
         {
-            float px = GameView.Width / (float)GameWidth;
-            var free = Input.TouchPad.ClearCorner(GameView, (int)(56 * px), (int)(30 * px));
+            float px = Whole.View.Width / (float)GameWidth;
+            var free = Input.TouchPad.ClearCorner(Whole.View, (int)(56 * px), (int)(30 * px));
             int counters = PerfCounter.ScreenHeight;
-            return new(free.Right - AudioIcons.Margin * px, free.Y + (AudioIcons.Margin + (counters != 0 ? counters + 2 : 0) + AudioIcons.Height) * px);
+            return new Vector2(free.Right - AudioIcons.Margin * px, free.Y + (AudioIcons.Margin + (counters != 0 ? counters + 2 : 0) + AudioIcons.Height) * px) / _size;
         }
     }
 
@@ -74,7 +80,7 @@ public sealed class UiPainter
     /// How high what is drawn over the game must be to be tapped with a finger (window pixels), about the height of the
     /// buttons drawn on the touch screen; 0 when the game is not played by touch.
     /// </summary>
-    public float FingerHeight => Input.TouchPad.Shown ? Math.Min(40 * Input.TouchPad.Density, Height * 0.12f) : 0;
+    public float FingerHeight => Input.TouchPad.Shown ? Math.Min(40 * Input.TouchPad.Density, Whole.Height * 0.12f) / _size : 0;
 
     /// <summary>
     /// The bottom left corner over the game, where what is said is written: the height its lines start from, going up
@@ -88,7 +94,7 @@ public sealed class UiPainter
     /// draws there over the game goes down under that card as it comes, and back.
     /// </summary>
     public float UnderAchievement(float y) => !Moved && AchievementToast.Place is { IsEmpty: false } card
-        ? MathHelper.Lerp(y, Math.Max(y, card.Bottom + 10 * S), AchievementToast.Presence) : y;
+        ? MathHelper.Lerp(y, Math.Max(y, card.Bottom / _size + 10 * S), AchievementToast.Presence) : y;
 
     internal UiPainter(SpriteBatch sb, GraphicsDevice gd, List<Texture2D> pool, double time)
     {
@@ -117,7 +123,7 @@ public sealed class UiPainter
         _clip = r;
         if (r is Rectangle c)
         {
-            c.Offset(_by);
+            c = WhereShown(c);
             c.Offset(_gd.Viewport.X, _gd.Viewport.Y);   // (the cut is counted from the window's corner)
             _gd.ScissorRectangle = Rectangle.Intersect(c, _gd.Viewport.Bounds);
         }
@@ -125,11 +131,15 @@ public sealed class UiPainter
     }
     internal void End() => _sb.End();
 
-    // ---- A drawing the player moved (HudDrawing) ----
+    // ---- A drawing of the HUD the player moved, or has at another size (HudDrawing) ----
 
     private Point _by;
+    private float _size = 1;
+    private (int Width, int Height, Rectangle View) _whole;   // the window itself, while a drawing has it at another size
     private Matrix? _to;
     private Rectangle? _clip;
+
+    private (int Width, int Height, Rectangle View) Whole => _size == 1 ? (Width, Height, GameView) : _whole;
 
     /// <summary>
     /// The player put this drawing at a place of their own (the options' Move the HUD): it shows there by itself. What it makes
@@ -138,23 +148,41 @@ public sealed class UiPainter
     public bool Moved { get; internal set; }
 
     /// <summary>
-    /// Where a box of this drawing shows in the window, moved by the player or not: for what is clicked or tapped on it.
+    /// Where a box of this drawing shows in the window, moved by the player or not, at any size: for what is clicked or tapped on it.
     /// </summary>
     /// <param name="drawn">The box as the mod draws it, window pixels.</param>
     public Rectangle WhereShown(Rectangle drawn)
     {
+        if (_size != 1)
+        {
+            int x = (int)MathF.Round(drawn.X * _size), y = (int)MathF.Round(drawn.Y * _size);
+            drawn = new Rectangle(x, y, (int)MathF.Round(drawn.Right * _size) - x, (int)MathF.Round(drawn.Bottom * _size) - y);
+        }
         drawn.Offset(_by);
         return drawn;
     }
 
-    /// <summary>From now on everything is drawn that far from where it is said to be.</summary>
-    internal void MoveBy(Point by)
+    /// <summary>
+    /// From now on everything is drawn <paramref name="size"/> times as big, then that far from where it is said to be. What draws has a
+    /// window as many times smaller, the game's view in it too: what it keeps from a side, from a corner or on a point of the
+    /// game stays there, only bigger.
+    /// </summary>
+    internal void DrawAt(float size, Point by)
     {
-        if (by == _by)
+        if (by == _by && size == _size)
             return;
         End();
+        if (size != _size)
+        {
+            int Less(int v) => (int)MathF.Round(v / size);
+            var whole = Whole;
+            Foot = Foot * _size / size;
+            (_whole, _size) = (whole, size);
+            var v = whole.View;
+            (Width, Height, GameView) = size == 1 ? whole : (Less(whole.Width), Less(whole.Height), new Rectangle(Less(v.X), Less(v.Y), Less(v.Right) - Less(v.X), Less(v.Bottom) - Less(v.Y)));
+        }
         _by = by;
-        _to = by == Point.Zero ? null : Matrix.CreateTranslation(by.X, by.Y, 0);
+        _to = size != 1 ? Matrix.CreateScale(size, size, 1) * Matrix.CreateTranslation(by.X, by.Y, 0) : by == Point.Zero ? null : Matrix.CreateTranslation(by.X, by.Y, 0);
         Begin();
     }
 
@@ -702,7 +730,7 @@ public sealed class UiPainter
             if (draw) Key(name, x, cy - LineHeight(UiTextSize.Small) / 2);
             return kw;
         }
-        var p = (Input.PadInput)b.Code;
+        var p = Input.InputBindings.OnPad((Input.PadInput)b.Code);
         float d = 24 * S * TextZoom, r = d / 2;
         switch (p)
         {
@@ -960,13 +988,13 @@ public sealed class UiPainter
         return new Point(tex.Width, tex.Height);
     }
 
-    /// <summary>A picture made while the game runs (a live preview), smoothed, cut to fill <paramref name="dest"/> (its middle kept).</summary>
-    internal void Picture(Texture2D tex, Rectangle dest, float topCut = 0f)
+    /// <summary>A picture made while the game runs (a live preview), smoothed, cut to fill <paramref name="dest"/> (its middle kept; <paramref name="keepTop"/>: its top).</summary>
+    internal void Picture(Texture2D tex, Rectangle dest, float topCut = 0f, bool keepTop = false)
     {
         int top = (int)(tex.Height * topCut), th = tex.Height - top;
         float k = Math.Max(dest.Width / (float)tex.Width, dest.Height / (float)th);
         int sw = (int)(dest.Width / k), sh = (int)(dest.Height / k);
-        var src = new Rectangle((tex.Width - sw) / 2, top + (th - sh) / 2, sw, sh);
+        var src = new Rectangle((tex.Width - sw) / 2, top + (keepTop ? 0 : (th - sh) / 2), sw, sh);
         _sb.End();
         Begin(BlendState.Opaque, SamplerState.LinearClamp);
         Put(tex, dest, src, Color.White * Alpha);
@@ -1012,9 +1040,43 @@ public sealed class UiPainter
     /// <summary>
     /// Pixels (RGBA 0xAABBGGRR, alpha under 128 not drawn) of w x h, drawn enlarged into a rectangle (sharp pixels:
     /// as big as fits by a whole number, centered; the whole rectangle when it is smaller than the picture).
-    /// The textures are reused from frame to frame.
+    /// The textures are reused from frame to frame. For soft colors: <see cref="Veil"/>.
     /// </summary>
     public void Pixels(int w, int h, uint[] rgba, Rectangle dest)
+    {
+        var t = Pooled(w, h);
+        var px = new Color[w * h];
+        for (int i = 0; i < px.Length; i++)
+        {
+            uint c = rgba[i];
+            px[i] = (c >> 24) < 128 ? Color.Transparent : new Color(c | 0xff000000);
+        }
+        t.SetData(px);
+        _sb.End();
+        Begin(BlendState.AlphaBlend, SamplerState.PointClamp);
+        Put(t, Sharp(w, h, dest), null, Color.White * Alpha);
+        _sb.End();
+        Begin();
+    }
+
+    /// <summary>
+    /// A veil over a rectangle: <paramref name="w"/> x <paramref name="h"/> colors spread evenly over it, row after row, each going
+    /// softly into the next: a darkness with holes of light, a fog, the light of a whole room, drawn at once whatever their
+    /// number. The colors are those of every drawing here: <c>Color.Black * 0.6f</c> darkens what is under it, and one without
+    /// opacity (<c>new Color(40, 25, 5, 0)</c>) adds its light to it.
+    /// </summary>
+    public void Veil(int w, int h, Color[] colors, Rectangle dest)
+    {
+        ArgumentNullException.ThrowIfNull(colors);
+        if (w < 1 || h < 1 || colors.Length < w * h)
+            throw new ArgumentException($"{w} x {h} colors are needed", nameof(colors));
+        var t = Pooled(w, h);
+        t.SetData(colors, 0, w * h);
+        Put(t, dest, null, Color.White * Alpha);
+    }
+
+    // The next of the textures reused from picture to picture, of that size.
+    private Texture2D Pooled(int w, int h)
     {
         Texture2D t = null;
         while (_poolUsed < _pool.Count)
@@ -1034,17 +1096,6 @@ public sealed class UiPainter
             _pool.Insert(_poolUsed, t);
         }
         _poolUsed++;
-        var px = new Color[w * h];
-        for (int i = 0; i < px.Length; i++)
-        {
-            uint c = rgba[i];
-            px[i] = (c >> 24) < 128 ? Color.Transparent : new Color(c | 0xff000000);
-        }
-        t.SetData(px);
-        _sb.End();
-        Begin(BlendState.AlphaBlend, SamplerState.PointClamp);
-        Put(t, Sharp(w, h, dest), null, Color.White * Alpha);
-        _sb.End();
-        Begin();
+        return t;
     }
 }

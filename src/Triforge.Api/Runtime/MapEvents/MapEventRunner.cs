@@ -657,10 +657,11 @@ internal sealed class MapEventRunner
     // cannot, the event's own figure stands there instead.
     private void KeepPlaced(Live l)
     {
+        FollowSlot(l);
         if (l.Slot < 0 || l.Page == null || !l.Page.GameBehavior) return;
         if (++l.Age > 8)
         {
-            if (Trace && l.Age == 9 && l.Slot < 16)
+            if (Trace && l.Age == 9)
                 Game.Log.Write("Events", $"Event {l.Event.Name}: slot {l.Slot} type 0x{Game.Memory.sprite_type[l.Slot]:X2} state {Game.Memory.sprite_state[l.Slot]} gfx {Game.Memory.sprite_graphics[l.Slot]} flags2 {Game.Memory.sprite_flags2[l.Slot]:X2} at {(Game.Memory.sprite_x_lo[l.Slot] | Game.Memory.sprite_x_hi[l.Slot] << 8):X},{(Game.Memory.sprite_y_lo[l.Slot] | Game.Memory.sprite_y_hi[l.Slot] << 8):X} api {(l.Sprite?.IsAlive == true ? "alive" : "gone")}");
             // set up: the API follows it from now on, unless the game took it away and it was put back (the API's sprite
             // ended then): its slot stays its own mark
@@ -668,7 +669,7 @@ internal sealed class MapEventRunner
             return;
         }
         int k = l.Slot;
-        if (k < 16 && Game.Memory.sprite_state[k] == 0 && Game.Memory.sprite_type[k] == l.Type)
+        if (Game.Memory.sprite_state[k] == 0 && Game.Memory.sprite_type[k] == l.Type)
         {
             // taken away: first set up again (state 8, its prep runs: its pictures, its OAM size...); taken away by its own
             // prep again (its story: a boss already beaten), kept active as it was set up
@@ -686,7 +687,7 @@ internal sealed class MapEventRunner
                 : $"Event {l.Event.Name}: sprite 0x{l.Type:X2} taken away as the place loaded; set up again");
             return;
         }
-        if (k < 16 && Game.Memory.sprite_type[k] != l.Type && Game.Memory.sprite_state[k] == 0)
+        if (Game.Memory.sprite_type[k] != l.Type && Game.Memory.sprite_state[k] == 0)
         {
             var (ox, oy) = Origin(l.Event.Map);
             l.Sprite = EventActorType.Put(l.Type, l.Page, ox + l.Event.X * 16, oy + l.Event.Y * 16);
@@ -715,14 +716,23 @@ internal sealed class MapEventRunner
         }
     }
 
+    // its game sprite given another slot as it started (a boss: the one its code expects)
+    private static void FollowSlot(Live l)
+    {
+        if (l.Slot >= 0 && l.Sprite is { Exists: true } s) l.Slot = s.Slot;
+    }
+
     // a page's game sprite the game took away as it set it up and KeepPlaced put back: alive in its slot (the API's sprite
     // ended when the game took it away)
-    private static bool PutBack(Live l) => l.Slot >= 0 && l.Slot < 16 && Game.Memory.sprite_type[l.Slot] == l.Type && Game.Memory.sprite_state[l.Slot] >= 8;
+    private static bool PutBack(Live l) => l.Slot >= 0 && Holds(l) && Game.Memory.sprite_state[l.Slot] >= 8;
+
+    // its slot still holds a sprite of the game's of its type
+    private static bool Holds(Live l) => Game.Memory.sprite_type[l.Slot] == l.Type && Game.Actors.At(l.Slot)?.ModType == null;
 
     private static void RemoveLook(Live l)
     {
         if (PutBack(l)) Game.Memory.sprite_state[l.Slot] = 0;
-        if (l.Sprite != null && l.Sprite.IsAlive && (l.Slot < 0 || l.Slot >= 16 || Game.Memory.sprite_type[l.Slot] == l.Type)) l.Sprite.Remove();
+        if (l.Sprite != null && l.Sprite.IsAlive && (l.Slot < 0 || Holds(l))) l.Sprite.Remove();
         l.Sprite = null;
     }
 
@@ -732,15 +742,16 @@ internal sealed class MapEventRunner
     // comes back at its place when its place comes into view again, as the game's own sprites do
     private void Look(Live l)
     {
+        FollowSlot(l);
         if (l.Running != null && l.Running.Done) { l.Running = null; l.Rest = 90; }
         if (l.Rest > 0 && l.Running == null) l.Rest--;
         if (l.Page == null || l.Page.Sprite < 0 || l.Erased) return;
         var (ox, oy) = Origin(l.Event.Map);
         int hx = ox + l.Event.X * 16, hy = oy + l.Event.Y * 16;
         bool homeSeen = hx + 16 > Game.Memory.BG2HOFS_copy2 - 16 && hx < Game.Memory.BG2HOFS_copy2 + 272 && hy + 16 > Game.Memory.BG2VOFS_copy2 - 16 && hy < Game.Memory.BG2VOFS_copy2 + 240;
-        bool alive = l.Sprite != null && l.Sprite.IsAlive && (l.Slot < 0 || l.Slot >= 16 || Game.Memory.sprite_type[l.Slot] == l.Type)
+        bool alive = l.Sprite != null && l.Sprite.IsAlive && (l.Slot < 0 || Holds(l))
             || PutBack(l) || l.Slot >= 0 && l.Age <= 8;   // (its first frames: the game may take it away as it sets it up)
-        if (alive && l.Slot >= 0 && l.Slot < 16)
+        if (alive && l.Slot >= 0)
         {
             if (Game.Memory.sprite_state[l.Slot] == 6) l.Killed = true;   // dying
             if (_blocking != null) { Game.Memory.sprite_pause[l.Slot] = 1; l.Paused = true; }
@@ -800,8 +811,11 @@ internal sealed class MapEventRunner
         if (_linkRoute is { Done: false, Way: >= 0 } lr && Game.Memory.main_module_index != 0x0e) return lr.Way switch { 0 => Buttons.Up, 1 => Buttons.Down, 2 => Buttons.Left, _ => Buttons.Right };
         if (_linkRoute is { Done: false, Repeat: false } && Game.Memory.main_module_index != 0x0e) return Buttons.None;
         if (_blocking != null && Game.Memory.main_module_index != 0x0e) return Buttons.None;
-        if (Game.World.IsPlaying && (held & ~previous & Buttons.A) != 0 && _map != null && ActionEvent() is { } l)
+        if (Game.World.IsPlaying && _map != null && ActionEvent() is { } l)
         {
+            Game.Link.TellAction(l.Sprite != null ? LinkAction.Talk : LinkAction.Use, l.Sprite);
+            if ((held & ~previous & Buttons.A) == 0)
+                return held;
             Start(l, blocking: true);
             return held & ~Buttons.A;
         }

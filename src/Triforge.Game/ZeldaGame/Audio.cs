@@ -212,6 +212,7 @@ public static partial class Audio
         if (mp.enabled == 0)
         {
             mp.resume_info.tag = 0;
+            LoadSongsOf(music_ctrl);   // port: a mod's track of another set of songs
             zelda_apu_write(SnesRegs.APUI00, music_ctrl);
             return;
         }
@@ -226,6 +227,7 @@ public static partial class Audio
 
         if (mp.state == 0)
         {
+            LoadSongsOf(music_ctrl);   // port
             zelda_apu_write(SnesRegs.APUI00, music_ctrl);
         }
         else

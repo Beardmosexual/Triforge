@@ -1188,7 +1188,7 @@ public static partial class Dungeon
     {
         if (--subsubmodule_index != 0) return;
         link_y_coord -= 2;
-        Dungeon_UpdateTileMapWithCommonTile((word_7E04B6 & 0x3f) << 3, (word_7E04B6 >> 3) & 0x1f8, 0xe);
+        Dungeon_UpdateTileMapWithCommonTile((word_7E04B6 & 0x3f) << 3, (word_7E04B6 >> 3) & 0x1f8, 0xe, inRoom: true);
         submodule_index = (byte)saved_module_for_menu;
     }
     // C: dungeon.c:7684 - Rescued maiden cutscene (11 states)

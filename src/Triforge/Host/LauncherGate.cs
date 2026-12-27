@@ -97,10 +97,11 @@ internal static class LauncherGate
         return false;
     }
 
-    // The message with its buttons (Open the launcher, Close); kClose when SDL cannot show it.
+    // The message with its buttons (Open the launcher, Close); kClose when SDL cannot show it, or for a run nobody
+    // sees (it would wait for an answer no one can give: the launcher filming the title screen of a new game data).
     private static int Ask(string title, string message, bool canOpen)
     {
-        var show = LoadSdl();
+        var show = HiddenRun.Active ? null : LoadSdl();
         if (show == null)
         {
             Console.Error.WriteLine(message);

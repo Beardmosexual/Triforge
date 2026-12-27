@@ -109,10 +109,10 @@ internal static class InputDevice
     /// </summary>
     public static void Poll(bool active, int scripted)
     {
-        if (!active && ScriptedMouse == null)
+        if (!active && ScriptedMouse == null && !InputBindings.ControllersActive)
             return;
-        var kb = PlayerKeys.State;
-        var mouse = ScriptedMouse?.Invoke() ?? Mouse.GetState();
+        var kb = active ? PlayerKeys.State : default;   // (behind another window, only the controllers are the game's)
+        var mouse = ScriptedMouse?.Invoke() ?? (active ? Mouse.GetState() : s_prevMouse);
         if (!s_primed)
         {
             s_primed = true;

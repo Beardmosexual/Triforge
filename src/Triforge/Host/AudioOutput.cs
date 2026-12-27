@@ -8,7 +8,8 @@ namespace Triforge.Host;
 
 /// <summary>
 /// The game's sound to the sound card: a block of samples rendered after each game frame (the turbo's frames squeezed
-/// together, higher pitched), or on its own while a screen that keeps the sound pauses the game.
+/// together, higher pitched), or on its own while a screen that keeps the sound pauses the game. With no output for now
+/// (<see cref="AudioDevice"/>), it is made all the same and thrown away: the music keeps pace with the game.
 /// <see cref="Lock"/> keeps the game frame, the sound rendering and the saves apart.
 /// Tests: --TF_AUDIOWAV=&lt;file&gt; renders the sound as usual but writes it to that WAV file, never to the sound card
 /// (with --TF_NOAUDIO too: the hidden runs hear nothing).
@@ -21,7 +22,7 @@ public sealed class AudioOutput : IDisposable
     // under 60 pictures a second (59.94: the game follows it, the sound card does not), leaves it with nothing to play.
     private const int kAhead = 4;
 
-    private DynamicSoundEffectInstance _instance;
+    private AudioDevice _device;
     private int _framesPerBlock;
     private byte _channels;
     private short[] _turboAudio = new short[0];
@@ -29,8 +30,24 @@ public sealed class AudioOutput : IDisposable
     private FileStream _wav;
     private int _wavRate;
 
-    private bool Running => _instance != null || _wav != null;
-    private int Pending => _instance?.PendingBufferCount ?? 0;
+    private int _loudest, _peak, _peakBlocks;   // the loudest sample of the last second, and of the one being made
+    private static AudioOutput s_playing;
+
+    private bool Running => _device != null || _wav != null;
+
+    /// <summary>The game's sound now, in a few words (the bug reports: a game not heard).</summary>
+    public static string Told
+    {
+        get
+        {
+            var a = s_playing;
+            if (a?._device == null)
+                return "off";
+            return $"{(a._heard ? "playing" : "no output takes it")}, loudest {a._loudest * 100 / 32768}%, " +
+                $"{a._device.Outputs} outputs on this computer, moved {a._device.Moves} times";
+        }
+    }
+    private bool _heard;
 
     /// <summary>Per the settings' audio; none at all with TF_NOAUDIO (the hidden test runs, tools/run-hidden.ps1).</summary>
     public void Start(Config cfg)
@@ -51,8 +68,8 @@ public sealed class AudioOutput : IDisposable
             return;
         }
 
-        _instance = new DynamicSoundEffectInstance(freq, _channels == 2 ? AudioChannels.Stereo : AudioChannels.Mono);
-        _instance.Play();
+        _device = new AudioDevice(freq, _channels == 2 ? AudioChannels.Stereo : AudioChannels.Mono);
+        s_playing = this;
     }
 
     /// <summary>After a game frame run unseen (the editor's test getting ready): its sound made and thrown away.</summary>
@@ -96,8 +113,9 @@ public sealed class AudioOutput : IDisposable
                     if (++_turboAudioFrames >= speed)
                     {
                         _turboAudioFrames = 0;
-                        if (Pending < 3)
-                            Submit(Compress(_turboAudio, n, speed));
+                        var card = _device?.Now;
+                        if ((card?.PendingBufferCount ?? 0) < 3)
+                            Submit(card, Compress(_turboAudio, n, speed));
                     }
                 }
             }
@@ -113,30 +131,47 @@ public sealed class AudioOutput : IDisposable
     {
         if (!Running)
             return;
-        lock (Lock)
+        try
         {
-            if (menuSounds)
-                Audio.PausedEffects();   // a menu's sounds (the ring menu's turns)
-            RenderAhead();
+            lock (Lock)
+            {
+                if (menuSounds)
+                    Audio.PausedEffects();   // a menu's sounds (the ring menu's turns)
+                RenderAhead();
+            }
+        }
+        catch (Exception ex)
+        {
+            GameLog.LogOnce("audio_err", $"Audio error: {ex.Message}");
         }
     }
 
     // The blocks the sound card is short of (lock held): one a game frame as a rule, more after a late one.
     private void RenderAhead()
     {
-        if (_instance != null)
+        var card = _device?.Now;
+        if (card != null)
             Microsoft.Xna.Framework.FrameworkDispatcher.Update();   // (the count is of the last update: before a late frame)
-        for (int n = 0; _instance != null ? Pending < kAhead : n < 1; n++)   // to a file: one block a call
+        for (int n = 0; card != null ? card.PendingBufferCount < kAhead : n < 1; n++)   // to a file, or nowhere for now: one block a call
         {
             short[] audioBuffer = new short[_framesPerBlock * _channels];
             ZeldaRtl.RenderAudio(audioBuffer, _framesPerBlock, _channels);
             Audio.DiscardUnusedAudioFrames();
-            Submit(audioBuffer);
+            Submit(card, audioBuffer);
         }
     }
 
-    private void Submit(short[] samples)
+    // card null: to the file, or nowhere.
+    private void Submit(DynamicSoundEffectInstance card, short[] samples)
     {
+        foreach (short s in samples)
+            _peak = Math.Max(_peak, Math.Abs((int)s));
+        if (++_peakBlocks >= 60)
+        {
+            _loudest = _peak;
+            _peak = _peakBlocks = 0;
+        }
+        _heard = card != null;
         if (_wav != null)
         {
             var bytes = new byte[samples.Length * 2];
@@ -144,10 +179,12 @@ public sealed class AudioOutput : IDisposable
             _wav.Write(bytes);
             return;
         }
-        _instance.Volume = Math.Clamp(Triforge.Engine.Settings.SettingsStore.General.Audio.Volume, 0, 100) / 100f;   // the options' Volume, live
+        if (card == null)
+            return;
+        card.Volume = Math.Clamp(Triforge.Engine.Settings.SettingsStore.General.Audio.Volume, 0, 100) / 100f;   // the options' Volume, live
         byte[] byteBuffer = new byte[samples.Length * 2];
         Buffer.BlockCopy(samples, 0, byteBuffer, 0, byteBuffer.Length);
-        _instance.SubmitBuffer(byteBuffer);
+        card.SubmitBuffer(byteBuffer);
     }
 
     // `speed` blocks of n interleaved samples squeezed into one block: each output sample averages `speed` inputs.
@@ -168,8 +205,7 @@ public sealed class AudioOutput : IDisposable
 
     public void Dispose()
     {
-        _instance?.Stop();
-        _instance?.Dispose();
+        _device?.Dispose();
         if (_wav != null)
         {
             lock (Lock)

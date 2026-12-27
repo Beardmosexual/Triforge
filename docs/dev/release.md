@@ -111,6 +111,8 @@ the C library stays the system's, as AppImage's own list of excluded libraries s
 
 ## Checking a package
 
+- **First, a bug report of the last released version is played again** (its `.tfreplay`, `TF_REPLAY`): the players' recordings and
+  their reports come from it. A game's variable renamed, retyped or added must still be read (`PortState.ByName`).
 - **Windows**, x64 and x86: install the setup silently in a folder of its own (`/VERYSILENT /SUPPRESSMSGBOXES /NOICONS
   /DIR=...`), run the launcher's `--TF_SELFTEST` there (hidden), uninstall: the profiles are still there.
 - **Linux**: a recent system in WSL or a container, with Xvfb: the launcher's `--TF_SELFTEST`, a picture of its window,

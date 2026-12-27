@@ -36,8 +36,8 @@ internal static class MotionSmoothing
     }
 
     private const int ExtObjects = 28, Objects = ExtObjects + OamOwners.SpriteSlots - ExtSpriteSlots.First;
-    // a sprite's slot as its object
-    private static int SpriteObject(int k) => k < ExtSpriteSlots.First ? 1 + k : ExtObjects + k - ExtSpriteSlots.First;
+    /// <summary>A sprite's slot as its object (<see cref="ObjDX"/>).</summary>
+    public static int SpriteObject(int k) => k < ExtSpriteSlots.First ? 1 + k : ExtObjects + k - ExtSpriteSlots.First;
     private static Snap s_prev = new(), s_cur = new();
     private static bool s_havePrev, s_haveCur;
     private static readonly ushort[] s_saveOam = new ushort[0x110];
@@ -54,6 +54,10 @@ internal static class MotionSmoothing
     /// passes, which place their lights, water and shadows in the world, use them: 0 but while a picture between
     /// frames is drawn).</summary>
     public static int CamDX, CamDY, LinkDX, LinkDY;
+
+    /// <summary>A picture is being drawn (and what goes over it): the shifts here are its own. Between two pictures they are
+    /// those of the last one: the game's frames have nothing to do with them.</summary>
+    public static bool Drawing { get; set; }
 
     /// <summary>
     /// Each game object's place in the picture being drawn less its place in the world (0 Link, 1-16 the sprites'
@@ -168,7 +172,7 @@ internal static class MotionSmoothing
         s_cur.ObjY[OamOwners.Follower] = OamOwners.FollowerY;
         s_cur.Module = Ram.main_module_index;
         s_cur.Sub = Ram.submodule_index;
-        s_cur.Place = Ram.player_is_indoors != 0 ? Ram.dungeon_room_index : 0x10000 + Ram.overworld_screen_index;
+        s_cur.Place = Ram.player_is_indoors != 0 ? Ram.dungeon_room_index : 0x10000 + Overworld.ShownScreen;
         s_cur.Mode7 = ppu.mode == 7;
         s_cur.Ext.Clear();
         foreach (var o in ppu.extObjs)
@@ -208,7 +212,20 @@ internal static class MotionSmoothing
             return false;
         dx1 = (short)(p.Bg1X - c.Bg1X); dy1 = (short)(p.Bg1Y - c.Bg1Y);
         dx2 = (short)(p.Bg2X - c.Bg2X); dy2 = (short)(p.Bg2Y - c.Bg2Y);
+        // (walked on into an area whose sky or haze is placed anew: it goes with the ground for that frame, the rest does not stop)
+        if (p.Place != c.Place && (Math.Abs(dx1) > 16 || Math.Abs(dy1) > 16)) (dx1, dy1) = (dx2, dy2);
         return Math.Abs(dx1) <= 16 && Math.Abs(dy1) <= 16 && Math.Abs(dx2) <= 16 && Math.Abs(dy2) <= 16;
+    }
+
+    // BG1 moved back toward the last frame, and the quarters of a pixel left: to the quarter, it may move slower than the
+    // ground. Where it moved as the ground did, rounded as the ground is: the quarters cut off, not rounded, put the two a
+    // pixel apart in some of the pictures (a dungeon's walls and its floor, the pyramid's sky seen from above it).
+    private static (int Pixels, int Part) Bg1Move(int move, int ground, int partBefore, int part, double back)
+    {
+        if (!ZeldaRtl.Bg1InQuarters || move == ground && partBefore == part)
+            return ((int)Math.Round(move * back), part);
+        int quarters = part + (int)Math.Round((move * 4 + partBefore - part) * back);
+        return (quarters >> 2, quarters & 3);
     }
 
     /// <summary>
@@ -225,11 +242,8 @@ internal static class MotionSmoothing
         double back = 1 - Math.Clamp(t, 0, 1);
         var ppu = ZeldaRtl.Env.ppu;
         // the backgrounds: BG1 and BG2 by their own cameras (BG3, the HUD, stays, but as the item menu it carries slides)
-        // (BG1 to the quarter of a pixel: it may move slower than the ground)
-        s_bg1PartX = s_cur.Bg1PartX + (int)Math.Round((dx1 * 4 + s_prev.Bg1PartX - s_cur.Bg1PartX) * back);
-        s_bg1PartY = s_cur.Bg1PartY + (int)Math.Round((dy1 * 4 + s_prev.Bg1PartY - s_cur.Bg1PartY) * back);
-        ppu.interpH[0] = s_bg1PartX >> 2; ppu.interpV[0] = s_bg1PartY >> 2;
-        s_bg1PartX &= 3; s_bg1PartY &= 3;
+        (ppu.interpH[0], s_bg1PartX) = Bg1Move(dx1, dx2, s_prev.Bg1PartX, s_cur.Bg1PartX, back);
+        (ppu.interpV[0], s_bg1PartY) = Bg1Move(dy1, dy2, s_prev.Bg1PartY, s_cur.Bg1PartY, back);
         ppu.interpH[1] = (int)Math.Round(dx2 * back); ppu.interpV[1] = (int)Math.Round(dy2 * back);
         ppu.interpV[2] = (int)Math.Round(dy3 * back);
         ppu.interpH[2] = ppu.interpH[3] = ppu.interpV[3] = 0;

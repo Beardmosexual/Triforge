@@ -115,26 +115,139 @@ public static class RoomStore
     // the mods' room definitions by ResetObjects (where the game fills its tables), changed by the game code.
     // A slot with bit 15 set (dung_object_pos_in_objdata) is one of these.
 
-    /// <summary>The mods' rooms' blocks and torches, as their definitions give them (tile word: (y * 64 + x) * 2, bit 14 the upper layer; torches: bit 15 lit).</summary>
+    /// <summary>The mods' rooms' blocks and torches, as their definitions give them (tile word: (y * 64 + x) * 2, bit 14 the upper layer; torches: bit 15 lit).
+    /// A room of the game is here when its mod gave it others than the game's (none: an empty list): the game's own are then left out.</summary>
     public static readonly Dictionary<int, ushort[]> ModBlocks = new(), ModTorches = new();
 
-    /// <summary>Blocks now (room, tile word), and torches now per room.</summary>
+    /// <summary>Blocks now (room, tile word), and torches now per room. A block keeps its place in the list as long as Link is in the dungeon.</summary>
     public static readonly List<(ushort room, ushort tile)> Blocks = new();
     public static readonly Dictionary<int, ushort[]> Torches = new();
+
+    // Where each of them comes from: the room and the tile of its definition (kNoRoom: a block its mod took away).
+    private static readonly List<(ushort room, ushort tile)> s_blockHomes = new();
+    private static readonly Dictionary<int, ushort[]> s_torchHomes = new();
+    private static readonly HashSet<int> s_notYet = new();   // rooms a state speaks of that no mod has defined yet
+    private const ushort kNoRoom = 0xffff;
 
     public const ushort ExtSlot = 0x8000;
 
     /// <summary>Called where the game fills movable_block_datas / dung_torch_data (entering a dungeon).</summary>
     public static void ResetObjects()
     {
-        Blocks.Clear();
-        Torches.Clear();
-        foreach (var (room, tiles) in ModBlocks)
-            foreach (ushort t in tiles)
-                Blocks.Add(((ushort)room, t));
-        foreach (var (room, tiles) in ModTorches)
-            Torches[room] = (ushort[])tiles.Clone();
+        Blocks.Clear(); s_blockHomes.Clear();
+        Torches.Clear(); s_torchHomes.Clear();
+        s_notYet.Clear();
+        UpdateObjects();
     }
+
+    /// <summary>
+    /// The rooms a mod defined, changed or took away since: the blocks their definitions have more are added after the others
+    /// (the room Link is in knows its own by their place), those they have no more leave, the rest stay where Link pushed
+    /// them; a room's torches are those of its definition as soon as it has others.
+    /// </summary>
+    public static void UpdateObjects()
+    {
+        if (ModBlocks.Count + ModTorches.Count + Blocks.Count + s_torchHomes.Count == 0)
+            return;
+        while (s_blockHomes.Count < Blocks.Count) s_blockHomes.Add(Blocks[s_blockHomes.Count]);
+        if (s_blockHomes.Count > Blocks.Count) s_blockHomes.RemoveRange(Blocks.Count, s_blockHomes.Count - Blocks.Count);
+        s_notYet.RemoveWhere(DataOffs.ContainsKey);
+        var left = new Dictionary<int, List<ushort>>();   // what each definition has that is not in the list yet
+        foreach (var (room, tiles) in ModBlocks)
+            left[room] = new List<ushort>(tiles);
+        for (int e = 0; e < Blocks.Count; e++)
+            if (s_blockHomes[e].room != kNoRoom && !s_notYet.Contains(s_blockHomes[e].room)
+                && !(left.TryGetValue(s_blockHomes[e].room, out var tiles) && tiles.Remove(s_blockHomes[e].tile)))
+                Blocks[e] = s_blockHomes[e] = (kNoRoom, 0);
+        foreach (var (room, tiles) in left)
+            foreach (ushort t in tiles)
+            {
+                Blocks.Add(((ushort)room, t));
+                s_blockHomes.Add(((ushort)room, t));
+            }
+        foreach (int room in new List<int>(s_torchHomes.Keys))
+            if (!ModTorches.ContainsKey(room) && !s_notYet.Contains(room))
+            {
+                s_torchHomes.Remove(room);
+                Torches.Remove(room);
+            }
+        foreach (var (room, tiles) in ModTorches)
+            if (!s_torchHomes.TryGetValue(room, out var home) || !System.MemoryExtensions.SequenceEqual<ushort>(home, tiles))
+            {
+                s_torchHomes[room] = tiles;
+                Torches[room] = (ushort[])tiles.Clone();
+            }
+    }
+
+    /// <summary>A room built again: its blocks and torches as its definition has them.</summary>
+    public static void ForgetObjects(int room)
+    {
+        for (int e = 0; e < Blocks.Count; e++)
+            if (s_blockHomes[e].room == room)
+                Blocks[e] = s_blockHomes[e];
+        if (s_torchHomes.TryGetValue(room, out var home))
+            Torches[room] = (ushort[])home.Clone();
+    }
+
+    /// <summary>For a state: each block (its room and tile now, then those of its definition).</summary>
+    public static List<int[]> SaveBlocks()
+    {
+        var l = new List<int[]>();
+        for (int e = 0; e < Blocks.Count; e++)
+        {
+            var home = e < s_blockHomes.Count ? s_blockHomes[e] : Blocks[e];
+            l.Add(new int[] { Blocks[e].room, Blocks[e].tile, home.room, home.tile });
+        }
+        return l;
+    }
+
+    /// <summary>The torches of each room as its definition has them, for a state.</summary>
+    public static IReadOnlyDictionary<int, ushort[]> TorchHomes => s_torchHomes;
+
+    /// <summary>
+    /// A state's blocks and torches put back; the rooms defined since it was made have theirs too. A state of 1.0.5 and
+    /// before says where the blocks are, not where they come from: they are the definitions', in the same order. A room its
+    /// mod defines again a moment later (a floor made as Link goes up) finds what the state says of it.
+    /// </summary>
+    public static void RestoreObjects(List<int[]> blocks, Dictionary<int, ushort[]> torches, Dictionary<int, ushort[]> torchHomes)
+    {
+        ResetObjects();
+        if (blocks != null)
+        {
+            var now = s_blockHomes.ToArray();
+            Blocks.Clear(); s_blockHomes.Clear();
+            for (int e = 0; e < blocks.Count; e++)
+            {
+                var b = blocks[e];
+                Blocks.Add(((ushort)b[0], (ushort)b[1]));
+                s_blockHomes.Add(b.Length >= 4 ? ((ushort)b[2], (ushort)b[3]) : now.Length == blocks.Count ? now[e] : Blocks[e]);
+            }
+        }
+        if (torches != null)
+        {
+            Torches.Clear();
+            foreach (var (room, tiles) in torches)
+                Torches[room] = tiles;
+        }
+        if (torchHomes != null)
+        {
+            s_torchHomes.Clear();
+            foreach (var (room, tiles) in torchHomes)
+                s_torchHomes[room] = tiles;
+        }
+        foreach (var (room, _) in s_blockHomes)
+            if (room != kNoRoom && !DataOffs.ContainsKey(room)) s_notYet.Add(room);
+        foreach (int room in s_torchHomes.Keys)
+            if (!DataOffs.ContainsKey(room)) s_notYet.Add(room);
+        UpdateObjects();
+    }
+
+    /// <summary>A room of the game whose mod gave it other blocks: the entry at <paramref name="offs"/> (bytes) of the game's table was one of its own.</summary>
+    internal static bool GameBlockLeftOut(int offs, int room) =>
+        ModBlocks.Count != 0 && IsGameRoom(room) && ModBlocks.ContainsKey(room) && Assets.GetAssetU16(Assets.kMovableBlockDataInit_idx, offs >> 1) == room;
+
+    /// <summary>A room of the game whose mod gave it other torches: the game's table is not read for it.</summary>
+    internal static bool GameTorchesLeftOut(int room) => ModTorches.Count != 0 && IsGameRoom(room) && ModTorches.ContainsKey(room);
 
     /// <summary>The game code's movable_block_datas[k] write (a block fell to the room below), for a mods' block slot.</summary>
     public static void SetBlock(int slot, ushort room, ushort tile)

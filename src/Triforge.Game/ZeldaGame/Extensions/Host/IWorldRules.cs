@@ -69,7 +69,7 @@ public interface IWorldRules
     bool MirrorBonksAt(int x, int y);
     /// <summary>The frog / the smith may follow Link through any door (the game: not the caves of several doors).</summary>
     bool SmithEntersAnyDoor { get; }
-    /// <summary>The flute's travel keeps the floodgate's water (drained for good).</summary>
+    /// <summary>The floodgate's water, once drained, never comes back (the game: as Link walks into another area, or travels by the flute).</summary>
     bool FloodgateStays { get; }
     /// <summary>The potion shop's powder is there without leaving the area first.</summary>
     bool PowderAnyTime { get; }

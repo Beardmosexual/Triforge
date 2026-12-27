@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -304,8 +303,7 @@ internal static class ReportBug
         UiScreens.Open(new ConfirmScreen(question, () =>
         {
             Clipboard.Text = kInvite;
-            try { Process.Start(new ProcessStartInfo(kInvite) { UseShellExecute = true })?.Dispose(); }
-            catch (Exception ex) { GameLog.Log($"[BUGLOG] the invite was not opened: {ex.Message}"); }   // (no browser: the link is copied)
+            WebPages.Open(kInvite);   // (no browser: the link is copied)
             Post(kept, then, opened: true);
         }));
     }

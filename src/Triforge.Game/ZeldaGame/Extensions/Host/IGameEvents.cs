@@ -8,7 +8,7 @@ public interface IGameEvents
     /// <summary>The damage taken brought sprite k's health to 0 (Sprite_MiniMoldorm_Recoil, the C's 86eec8): it starts
     /// to die, the game about to set its dying state (a boss's: its own).</summary>
     void OnSpriteKilled(int k);
-    /// <summary>Overworld ground broken (kind: 1 grass cut, 2 bush cut or lifted, 3 dark bush, 4 small rock lifted, 6 big rock lifted; world x, y).</summary>
+    /// <summary>Something broken (kind: 1 grass cut, 2 bush cut or lifted, 3 dark bush, 4 small rock lifted, 5 a room's pot broken or lifted, 6 big rock lifted; world x, y).</summary>
     void OnTerrainBroken(int kind, int x, int y);
     /// <summary>Link's shovel turned the earth over (not stone nor a floor), at world x, y.</summary>
     void OnGroundDug(int x, int y);

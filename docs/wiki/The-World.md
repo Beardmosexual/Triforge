@@ -64,7 +64,13 @@ room.Sprites.Add(new RoomSprite(SpriteId.Stalfos, 12, 10));
 Game.World.Rooms[cave].Set(room);
 ```
 
-A room is 512 x 512 pixels. A bigger one joins several, played as one: `Game.World.Rooms.SetBigRoom`.
+A room is 512 x 512 pixels. A bigger one joins several, played as one: `Game.World.Rooms.SetBigRoom`. Link walks from one to the next
+with no transition, and each keeps what is its own: its keys, its doors, its switches, the enemies beaten there. `Game.World.Room` is the
+one he is in.
+
+A room may be defined, or changed, at any time: the next time Link enters it, he finds it as it was last given. Its blocks and its lamps are
+followed even while he is in the dungeon. For a room made again at each visit, `ForgetState` first: its chests are shut again, its
+enemies back.
 
 ## Entrances and exits
 
@@ -105,6 +111,27 @@ Game.World.Areas[AreaId.LinksHouse].SetPicture(22, 30, plank, behavior: TileBeha
 
 `Game.World.Tiles.BehaviorAt(x, y)` says what the tile at a world pixel does, the game's or a mod's.
 
+## Breaking grass, bushes and pots
+
+A mod's attack breaks them as Link's sword does, at a place or everywhere a box touches (world pixels):
+
+```csharp
+if (Game.World.Break(Game.Link.X + 8, Game.Link.Y - 8) == Terrain.Bush)      // null: nothing to break there
+    context.Log("one bush less");
+
+int broken = Game.World.Break(new Box(Game.Link.X - 24, Game.Link.Y - 16, 64, 64));    // a blast around Link
+```
+
+The pieces fly, the sound plays and what was hidden there comes out: rupees, hearts, a hole, a switch.
+
+- An actor breaks what its own body touches with `actor.BreakTerrain()`, called each frame: see
+  [a shot of your own](New-Enemies-and-Bosses).
+- `Game.World.BreakableAt(x, y)` only looks.
+- `rocks: true` breaks the small rocks too, which the game leaves to the gloves.
+- In a room with two floors, `floor` is the attack's: 0 the upper one, 1 the lower. Left out, it is Link's.
+- A frame breaks ten bushes or seven pots at most, so a wide blast is called for a few frames in a row.
+- `Game.Events.World.TerrainBroken` tells what breaks and where, whoever breaks it.
+
 ## Dungeons
 
 ```csharp
@@ -124,6 +151,22 @@ hollow.AddRoom(bossRoom + 16, floor: -1);
 hollow.AddRoom(bossRoom, floor: -1);
 hollow.BossRoom = bossRoom;
 ```
+
+`Map` ([DungeonMap](DungeonMap)) is a dungeon's map as objects, the game's and a mod's alike: its floors from the highest, the
+rooms on each with their column, their row and the quarters of a room they have, what Link has seen of them, and the boss's room.
+A map of a mod's own is drawn from it, and nothing has to be read in the game's tables.
+
+```csharp
+var map = Game.World.Dungeons[DungeonId.EasternPalace].Map;
+foreach (var floor in map.Floors)
+    foreach (var room in floor.Rooms)
+        context.Log($"{floor.Name}, column {room.Column}, row {room.Row}: {room.Id}, seen {room.Seen}, has {room.Quarters}");
+context.Log($"the boss is in {map.BossRoom}, beaten: {map.IsBossBeaten}");
+```
+
+- `Map.Find(roomId)` is the place that shows a room: three small rooms of the game are shown by the room next to them.
+- `Shown` is what the game's own map would show now: what was seen, and all of it once the dungeon's map is found.
+- `floor.Picture()` is the floor as the game draws it, 80 x 80 pixels. The game has none for a mod's dungeon.
 
 ## Worlds of your own
 

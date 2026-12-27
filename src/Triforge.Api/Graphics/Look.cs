@@ -110,6 +110,12 @@ public sealed class Recolor : ILook
     /// <summary>The colors' change (0xAABBGGRR in, 0xAABBGGRR out; a color with alpha 0 is not drawn).</summary>
     public Func<uint, uint> Color { get; }
 
+    /// <summary>
+    /// Changes the pieces too, each before it is drawn: moved, turned, or null to leave it out
+    /// (<see cref="GraphicsRegistry.DrawGamePicture(Func{GamePiece, GamePiece?})"/>). Null: they stay where the game drew them.
+    /// </summary>
+    public Func<GamePiece, GamePiece?> Piece { get; set; }
+
     /// <summary>A color's red, 0-255.</summary>
     public static int Red(uint c) => (int)(c & 0xff);
     /// <summary>A color's green, 0-255.</summary>
@@ -126,7 +132,7 @@ public sealed class Recolor : ILook
     public void Draw(Actor actor, int priority)
     {
         var cg = Triforge.ZeldaGame.ZeldaRtl.Env.ppu.cgram;
-        GraphicsRegistry.Instance.DrawPieces(LookRunner.Pieces, p =>
+        GraphicsRegistry.Instance.DrawPieces(Piece == null ? LookRunner.Pieces : LookRunner.Changed(Piece), p =>
         {
             int pal = p.Attr >> 1 & 7;
             ulong colors = 1469598103934665603UL;
@@ -145,6 +151,47 @@ public sealed class Recolor : ILook
     }
 }
 
+/// <summary>
+/// One of the squares the game's picture of an actor is made of (<see cref="GraphicsRegistry.GamePieces"/>): the console draws a character
+/// with a few squares of 8 or 16 pixels. Changed with <c>with</c>.
+/// <code>
+/// // Agahnim without his shadow
+/// Game.Bosses[BossId.Agahnim].Look = new Recolor(c =&gt; c) { Piece = piece =&gt; piece.Tile == 0x6c ? null : piece };
+/// </code>
+/// </summary>
+public readonly record struct GamePiece
+{
+    internal GamePiece(LookRunner.Piece p) =>
+        (X, Y, Tile, Size, Palette, Priority, FlipX, FlipY) = (p.X, p.Y, p.Char, p.Size, p.Attr >> 1 & 7, p.Attr >> 4 & 3, (p.Attr & 0x40) != 0, (p.Attr & 0x80) != 0);
+
+    internal LookRunner.Piece AsDrawn() =>
+        new(X, Y, Tile & 0x1ff, Tile >> 8 & 1 | (Palette & 7) << 1 | (Priority & 3) << 4 | (FlipX ? 0x40 : 0) | (FlipY ? 0x80 : 0), Size);
+
+    /// <summary>Its left side, pixels from the left of the game's view.</summary>
+    public int X { get; init; }
+
+    /// <summary>Its top, pixels from the top of the game's view.</summary>
+    public int Y { get; init; }
+
+    /// <summary>Its first tile in the sprites' graphics loaded, 0-511 (<see cref="GraphicsRegistry.SpriteChars"/>).</summary>
+    public int Tile { get; init; }
+
+    /// <summary>Its width and height: 8 or 16 pixels.</summary>
+    public int Size { get; }
+
+    /// <summary>Its colors: one of the eight sprite palettes, 0-7.</summary>
+    public int Palette { get; init; }
+
+    /// <summary>In front of what (0-3, as <see cref="GraphicsRegistry.DrawWorld"/>).</summary>
+    public int Priority { get; init; }
+
+    /// <summary>Turned left to right.</summary>
+    public bool FlipX { get; init; }
+
+    /// <summary>Upside down.</summary>
+    public bool FlipY { get; init; }
+}
+
 /// <summary>Puts the looks in the game's place: what the game drew of the actor hidden, the look drawn.</summary>
 internal static class LookRunner
 {
@@ -157,7 +204,8 @@ internal static class LookRunner
         if (s_installed)
             return;
         s_installed = true;
-        ModHost.Enemies.SpriteAfterDraw += SpriteDrawn;   // (the debug overlay listens too)
+        ModHost.Enemies.LookWatches = k => ActorTable.At(k) is { } a && (a.ActiveLook != null || a.IsScaled);
+        ModHost.Enemies.LookDrawn = SpriteDrawn;
         ModHost.Items.AncillaBeforeDraw = AncillaDrawing;
         ModHost.Items.AncillaAfterDraw = AncillaDrawn;
         ModSpriteRunner.Instance.DrawOverride = DrawsModSprite;
@@ -167,7 +215,7 @@ internal static class LookRunner
     // The game's picture of each piece, as it is (a sprite drawn again at another size).
     private static readonly Recolor s_asIs = new(c => c);
 
-    private static void SpriteDrawn(int k, int oamStart, int oamBytes)
+    private static void SpriteDrawn(int k, byte[] before)
     {
         var a = ActorTable.At(k);
         if (a == null)
@@ -181,7 +229,7 @@ internal static class LookRunner
             return;
         if (look != null && st is not (6 or 9 or 10 or 11))
             look = null;   // falling, drowning, burning: the game's picture (at its size)
-        int priority = Hide(oamStart, oamStart + oamBytes, null);
+        int priority = Hide(before);
         if (st == 6 && (frame_counter & 2) != 0 && look != null)
             return;   // dying: it blinks (the game's own picture blinks by itself)
         int mark = GraphicsRegistry.Instance.QueueMark;
@@ -229,8 +277,7 @@ internal static class LookRunner
         s_watching = -1;
         if (AncillaTable.At(k) is not { } a || a.ActiveLook == null && !a.IsScaled)
             return;
-        int start = Triforge.ZeldaGame.Oam.oam_buf;
-        int priority = Hide(start, start + 0x200, s_oam);
+        int priority = Hide(s_oam);
         int mark = GraphicsRegistry.Instance.QueueMark;
         Draw(a, a.ActiveLook ?? s_asIs, priority);
         if (a.IsScaled)
@@ -243,30 +290,33 @@ internal static class LookRunner
     /// <summary>The pieces the game drew of the actor whose look is drawn now (for <see cref="Recolor"/>).</summary>
     internal static readonly System.Collections.Generic.List<Piece> Pieces = new();
 
-    // The OAM entries of [from, to) hidden (those that changed from `before` when given); the priority of the first.
-    private static int Hide(int from, int to, byte[] before)
+    /// <summary>These pieces after a mod's change (null: left out).</summary>
+    internal static System.Collections.Generic.List<Piece> Changed(Func<GamePiece, GamePiece?> change)
+    {
+        var changed = new System.Collections.Generic.List<Piece>(Pieces.Count);
+        foreach (var p in Pieces)
+            if (change(new GamePiece(p)) is { } to)
+                changed.Add(to.AsDrawn());
+        return changed;
+    }
+
+    // The OAM entries the actor has drawn (no longer as in `before`) hidden, and noted; the priority of the first.
+    private static int Hide(byte[] before)
     {
         Pieces.Clear();
         int priority = -1;
-        int end = Math.Min(to, g_ram.Length - 3);
-        for (int at = from; at < end; at += 4)
+        for (int i = 0; i < 0x200; i += 4)
         {
-            if (before != null)
-            {
-                int i = at - from;
-                if (g_ram[at] == before[i] && g_ram[at + 1] == before[i + 1] && g_ram[at + 2] == before[i + 2] && g_ram[at + 3] == before[i + 3])
-                    continue;
-            }
+            int at = Triforge.ZeldaGame.Oam.oam_buf + i;
+            if (g_ram[at] == before[i] && g_ram[at + 1] == before[i + 1] && g_ram[at + 2] == before[i + 2] && g_ram[at + 3] == before[i + 3])
+                continue;
             if (g_ram[at + 1] == 0xf0)
                 continue;
             if (priority < 0)
                 priority = g_ram[at + 3] >> 4 & 3;
-            if (at >= Triforge.ZeldaGame.Oam.oam_buf && at < Triforge.ZeldaGame.Oam.oam_buf + 0x200)
-            {
-                int ext = g_ram[0xa20 + ((at - Triforge.ZeldaGame.Oam.oam_buf) >> 2)];
-                int x = g_ram[at] | (ext & 1) << 8, y = g_ram[at + 1];
-                Pieces.Add(new Piece(Triforge.ZeldaGame.Oam.ShownX((at - Triforge.ZeldaGame.Oam.oam_buf) >> 2, x), y >= 0xe0 ? y - 256 : y, g_ram[at + 2] | (g_ram[at + 3] & 1) << 8, g_ram[at + 3], (ext & 2) != 0 ? 16 : 8));
-            }
+            int ext = g_ram[0xa20 + (i >> 2)];
+            int x = g_ram[at] | (ext & 1) << 8, y = g_ram[at + 1];
+            Pieces.Add(new Piece(Triforge.ZeldaGame.Oam.ShownX(i >> 2, x), y >= 0xe0 ? y - 256 : y, g_ram[at + 2] | (g_ram[at + 3] & 1) << 8, g_ram[at + 3], (ext & 2) != 0 ? 16 : 8));
             g_ram[at + 1] = 0xf0;
         }
         return priority < 0 ? 2 : priority;

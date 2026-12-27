@@ -152,7 +152,7 @@ internal static class Recorder
         }
         if (w != s_w || h != s_h)
             return;   // the window changed size: not recorded
-        gd.GetBackBufferData(s_pixels);
+        WindowPicture.Read(gd, s_pixels);
         s_video.Write(s_pixels);
     }
 

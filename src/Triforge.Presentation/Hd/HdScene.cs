@@ -286,9 +286,11 @@ internal static class HdScene
         Indoors = mod == 7 || mod is 0x06 or 0x11 && player_is_indoors != 0;
         Ambience = !DarkRoom && Indoors && Config.Instance.EnhAmbience && GameHost.PortAdditions;
         Outdoors = OwExtTilemap.IsOverworld(mod) && !OnMapScreen;
-        int area = overworld_screen_index & 0xff;
+        int screen = Overworld.ShownScreen, area = screen & 0xff;
         DarkWorld = Outdoors && (area & 0x40) != 0;
-        LostWoods = Outdoors && (area & 0x3f) == 0x00;
+        // under the woods' trees: their overlay (the mist, then the sun through the leaves), the dark world's and a mod's
+        // area that looks like them too; and the grove of the Master Sword among them (none once it is taken)
+        LostWoods = Outdoors && ((byte)overlay_index is 0x9d or 0x9e || area == 0x80 && dungeon_room_index == 0x180);
         // As OverworldOverlay_HandleRain decides it (the story's rain rule: mods may turn it off or on).
         Raining = Outdoors && (area == 0x70 || GameHost.StoryAnswer(GameHost.kStoryRain, GameHost.Story.WorldStep() < 2)) && (Get_save_ow_event_info(0x70) & 0x20) == 0
             && !(SkyFx.HideGameRain && GameRainHidden());   // a mod's rain instead (the HD atmosphere's: its own drops)
@@ -296,7 +298,7 @@ internal static class HdScene
         StormNight = Ambience && Indoors && cur_palace_index_x2 == 0xff && lights
             && GameHost.StoryAnswer(GameHost.kStoryRain, GameHost.Story.WorldStep() < 2) && (Get_save_ow_event_info(0x70) & 0x20) == 0;
         UpdateStorm(frame);
-        Place = Indoors ? dungeon_room_index : 0x10000 | overworld_screen_index;
+        Place = Indoors ? dungeon_room_index : 0x10000 | screen;
         WorldLeft = BG2HOFS_copy2 + MotionSmoothing.CamDX + ppu.viewShiftX - e;
         WorldTop = BG2VOFS_copy2 + MotionSmoothing.CamDY - ppu.viewShiftY + 1;
         Chests = lights && player_is_indoors != 0;
@@ -771,13 +773,14 @@ internal static class HdScene
             // (her own 16 pixels across only: Link, often right by her, would lend her his feet and his pixels)
             Mirror(ppu, fx - BG2HOFS_copy2 - MotionSmoothing.CamDX, fy - BG2VOFS_copy2 - MotionSmoothing.CamDY, 0, 16, -12, 30);
         }
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i <= ExtSpriteSlots.Last; i++)
         {
-            if (sprite_state[i] == 0)
+            if (sprite_state[i] == 0 || ExtSpriteSlots.IsMods(i))
                 continue;
-            int x = Sprite.Sprite_GetX(i) + MotionSmoothing.ObjDX[1 + i] - BG2HOFS_copy2 - MotionSmoothing.CamDX;
+            int o = MotionSmoothing.SpriteObject(i);
+            int x = Sprite.Sprite_GetX(i) + MotionSmoothing.ObjDX[o] - BG2HOFS_copy2 - MotionSmoothing.CamDX;
             int z = sprite_z[i];
-            int y = Sprite.Sprite_GetY(i) + MotionSmoothing.ObjDY[1 + i] - BG2VOFS_copy2 - MotionSmoothing.CamDY - z;
+            int y = Sprite.Sprite_GetY(i) + MotionSmoothing.ObjDY[o] - BG2VOFS_copy2 - MotionSmoothing.CamDY - z;
             // floating (a great fairy over her pond): the water under it is where its shadow lies, z further down (its
             // place on the ground); its body mirrored from there, the shadow and the air under the body left out
             Mirror(ppu, x, y, -8, 24, -16, 24, z > 0 ? y + z + 8 : int.MinValue, y + 24);
@@ -788,7 +791,7 @@ internal static class HdScene
     // stay. In the world's pixels: they stay where they began.
     public const int kMaxRipples = 20, kRippleFrames = 100;
     public static readonly List<(float X, float Y, int Born, float Strength)> Ripples = new();
-    private static readonly (int X, int Y, int Frame)[] s_rippleLast = new (int, int, int)[17];
+    private static readonly (int X, int Y, int Frame)[] s_rippleLast = new (int, int, int)[1 + ExtSpriteSlots.Most];
 
     private static void FindRipples()
     {
@@ -797,8 +800,8 @@ internal static class HdScene
             return;
         if (link_z_coord is 0 or >= 0xff00)
             Ripple(0, link_x_coord + 8, link_y_coord + 20, 1f);
-        for (int i = 0; i < 16; i++)
-            if (sprite_state[i] != 0 && sprite_z[i] == 0)
+        for (int i = 0; i <= ExtSpriteSlots.Last; i++)
+            if (sprite_state[i] != 0 && sprite_z[i] == 0 && !ExtSpriteSlots.IsMods(i))
                 Ripple(1 + i, Sprite.Sprite_GetX(i) + 8, Sprite.Sprite_GetY(i) + 12, 0.7f);
     }
 
@@ -1095,12 +1098,13 @@ internal static class HdScene
         FindDrawn(ppu);
         int e = ppu.extraLeftRight;
         const int k = Ppu.kPpuExtraLeftRight;
-        for (int i = 0; i < 16 && Shadows.Count < kMaxShadows; i++)
+        for (int i = 0; i <= ExtSpriteSlots.Last && Shadows.Count < kMaxShadows; i++)
         {
-            if (sprite_state[i] != 9 || sprite_z[i] != 0)
-                continue;   // not in play, or in the air
-            int relX = Sprite.Sprite_GetX(i) + MotionSmoothing.ObjDX[1 + i] - BG2HOFS_copy2 - MotionSmoothing.CamDX;
-            int relY = Sprite.Sprite_GetY(i) + MotionSmoothing.ObjDY[1 + i] - BG2VOFS_copy2 - MotionSmoothing.CamDY;
+            if (sprite_state[i] != 9 || sprite_z[i] != 0 || ExtSpriteSlots.IsMods(i))
+                continue;   // not in play, or in the air, or a mod's own (what it draws is its mod's affair)
+            int o = MotionSmoothing.SpriteObject(i);
+            int relX = Sprite.Sprite_GetX(i) + MotionSmoothing.ObjDX[o] - BG2HOFS_copy2 - MotionSmoothing.CamDX;
+            int relY = Sprite.Sprite_GetY(i) + MotionSmoothing.ObjDY[o] - BG2VOFS_copy2 - MotionSmoothing.CamDY;
             if (sprite_type[i] == 0x41 && sprite_C[i] != 0)
                 continue;   // a guard's probe (Sprite_SpawnProbeAlways): invisible, flying ahead of him to look for Link
             if (sprite_type[i] == 0xbb && sprite_subtype2[i] == 0 && GameHost.Menus.IsShopKeeperHidden())
@@ -1125,7 +1129,7 @@ internal static class HdScene
     }
 
     // Whether each of the game's sprites has a piece in this picture's OAM (a mod's look for it is in extObjs instead).
-    private static readonly bool[] s_drew = new bool[16];
+    private static readonly bool[] s_drew = new bool[ExtSpriteSlots.Most];
     private static readonly byte[] s_owners = new byte[128];
 
     private static void FindDrawn(Ppu ppu)
@@ -1136,8 +1140,8 @@ internal static class HdScene
         for (int e = 0; e < 128; e++)
             if (s_owners[e] is >= 2 and <= 17 && ppu.oam[e * 2] >> 8 != 0xf0)   // (object + 1: Link's 1, then the slots)
                 s_drew[s_owners[e] - 2] = true;
-        foreach (int slot in ExtSpriteSlots.OamSlot)   // (and those of a full region, past the 128)
-            if (slot is >= 0 and < 16)
+        foreach (int slot in ExtSpriteSlots.OamSlot)   // (and past the 128: those of a full region, those of the extra slots)
+            if (slot >= 0)
                 s_drew[slot] = true;
     }
 

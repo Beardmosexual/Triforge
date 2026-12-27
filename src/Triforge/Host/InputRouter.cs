@@ -30,7 +30,8 @@ public sealed class InputRouter
     private KeyboardState _keyboard;  // this update's
     private readonly bool[] _shortcutHeld = new bool[Presentation.Input.InputBindings.Shortcuts];
     private int _gameDown, _shortcutKept;   // the game's buttons down at its last frame; those that completed a shortcut, not for the game
-    private bool _screenWasOpen;      // a screen was open: the game ignores the buttons until they are released
+    private bool _screenWasOpen;      // a screen was open: the buttons still down as it closes are not the game's until they are released
+    private int _screenKept;          // those buttons
 
     /// <param name="openPauseMenu">opens the pause menu, on a question ("Reset") or none</param>
     /// <param name="saveAndQuit">saves and goes back to the game files; false: not at this moment, asked again while the
@@ -65,31 +66,38 @@ public sealed class InputRouter
     public int ScreenButtons => _screenState;
 
     /// <summary>A screen is open over the game: its buttons are not the game's once it closes.</summary>
-    public void ScreenOpen() => _screenWasOpen = true;
+    public void ScreenOpen()
+    {
+        _screenWasOpen = true;
+        Modding.ModControls.ScreenOpen();
+    }
 
-    /// <summary>Reads the keyboard and the controllers (only while the window has the focus); <paramref name="scripted"/>: a test's buttons.</summary>
+    /// <summary>Reads the keyboard and the controllers, only while the window has the focus (the controllers behind another
+    /// window too, where the player wants it); <paramref name="scripted"/>: a test's buttons.</summary>
     public void Update(bool windowActive, int scripted = 0)
     {
         Presentation.Input.InputBindings.Scripted = scripted;
         // Keys typed in another window (or one left held when the focus went) must not move Link.
         Presentation.Input.InputBindings.WindowActive = windowActive;
+        bool reads = Presentation.Input.InputBindings.ControllersActive || scripted != 0;   // (without the focus the bindings see no key)
         KeyboardState kb = windowActive ? Presentation.Input.PlayerKeys.State : default;
         GamePad.GetState(PlayerIndex.One);
 
-        int padBits = windowActive ? Presentation.Input.InputBindings.ControllerBits() : 0;
+        int padBits = Presentation.Input.InputBindings.ControllerBits();
         _inputState = Presentation.Input.InputBindings.KeyboardBits(kb) | padBits & ~0xf0;
         _gamepadButtons = (byte)(padBits & 0xf0);
-        _screenState = !windowActive ? 0 : Presentation.Input.InputBindings.KeyboardBits(kb, menus: true) | Presentation.Input.InputBindings.ControllerBits(menus: true);
+        _screenState = Presentation.Input.InputBindings.KeyboardBits(kb, menus: true) | Presentation.Input.InputBindings.ControllerBits(menus: true);
 
         // the inspector types and has its own keys: the host's wait (only Ctrl+I closes it)
         bool keysFree = !Presentation.Ui.UiScreens.TakesKeyboard;
         if (keysFree && Pressed(kb, Keys.P))
             Paused = !Paused;
         _keyboard = kb;
-        bool listens = keysFree && (windowActive || scripted != 0);
-        Turbo = TurboLatched || Config.Instance.TurboKey && listens
+        bool listens = keysFree && reads;
+        Turbo = TurboLatched || Presentation.Input.InputBindings.TurboKept || Config.Instance.TurboKey && listens
                     && Presentation.Input.InputBindings.ShortcutHeld(Presentation.Input.Shortcut.Turbo, kb)
                 || Presentation.Input.TouchPad.FastForward;   // the key left of 1 (² on AZERTY), or the player's own
+        Presentation.Input.InputBindings.RunsFaster = Turbo;
         if (Shortcut(Presentation.Input.Shortcut.Screenshot, listens, kb)
             || keysFree && OperatingSystem.IsMacOS() && Pressed(kb, Keys.G) && (kb.IsKeyDown(Keys.LeftWindows) || kb.IsKeyDown(Keys.RightWindows)))
         {
@@ -111,7 +119,7 @@ public sealed class InputRouter
         }
 
         // The pause menu: Escape, or the player's menu key / controller input (one, or two held together)
-        bool menuHeld = (windowActive || scripted != 0) && Presentation.Input.InputBindings.MenuHeld(kb);
+        bool menuHeld = reads && Presentation.Input.InputBindings.MenuHeld(kb);
         bool menuPressed = Pressed(kb, Keys.Escape) || menuHeld && !_menuHeld;
         _menuHeld = menuHeld;
         if (menuPressed && Api.ModScreens.Instance.IsOpen)
@@ -119,9 +127,9 @@ public sealed class InputRouter
         else if (menuPressed && !Presentation.Ui.UiScreens.IsOpen)
             _openPauseMenu(null);   // pause menu instead of closing the game at once (an HD screen takes it as Back)
 
-        SaveAndQuit(keysFree && (windowActive || scripted != 0) && Presentation.Input.InputBindings.QuitHeld(kb));
+        SaveAndQuit(listens && Presentation.Input.InputBindings.QuitHeld(kb));
 
-        bool markHeld = windowActive && Presentation.Input.InputBindings.MarkHeld(kb);
+        bool markHeld = Presentation.Input.InputBindings.MarkHeld(kb);
         if (markHeld && !_markHeld && !Presentation.Ui.UiScreens.IsOpen && !Api.ModScreens.Instance.IsOpen && !ReplayPlayer.Active)
             _markBug();
         _markHeld = markHeld;
@@ -198,8 +206,8 @@ public sealed class InputRouter
     /// <summary>
     /// The game's buttons this frame, with <paramref name="scripted"/> ones added (autotest, TF_HOLD). A screen just
     /// closed: the buttons still down (the one that closed it) are not presses for the game (the file select would
-    /// take the B that closed the options as choosing them again). The d-pad goes through at once: a direction held
-    /// from the menu walks on, as after the game's own item menu.
+    /// take the B that closed the options as choosing them again), each until it is let go; another one pressed meanwhile
+    /// is. The d-pad goes through at once: a direction held from the menu walks on, as after the game's own item menu.
     /// </summary>
     public int GameButtons(int scripted)
     {
@@ -210,13 +218,11 @@ public sealed class InputRouter
         inputs = WithoutShortcuts(WithoutQuit(inputs | scripted));
         if (_screenWasOpen)
         {
-            const int kButtons = JoypadButtons.All & ~JoypadButtons.Directions;
-            if ((inputs & kButtons) != 0)
-                inputs &= ~kButtons;
-            else
-                _screenWasOpen = false;
+            _screenWasOpen = false;
+            _screenKept = inputs & JoypadButtons.All & ~JoypadButtons.Directions;
         }
-        return inputs;
+        _screenKept &= inputs;
+        return inputs & ~_screenKept;
     }
 
     // F3 as Minecraft's: released with no other key, the debug overlay on or off; F3+B, the hitboxes

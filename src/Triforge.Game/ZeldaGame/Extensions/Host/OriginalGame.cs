@@ -102,7 +102,8 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public ushort[][] ColorsOf(int k) => null;
     public byte DamageTo(int k, byte damage) => damage;
     public bool RunsOwnBehavior(int k) => false;
-    public void SpriteDrawn(int k, int oamStart, int oamBytes) { }
+    public bool WatchesDrawing(int k) => false;
+    public void SpriteDrawn(int k, byte[] before) { }
     public bool IsRemoved(int k) => false;
     public void OnSpriteHit(int k, int damageClass, bool hammer, bool thrown) { }
     public int RespawnSprite(string type, int x, int y) => -1;

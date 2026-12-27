@@ -84,7 +84,7 @@ internal static class ProbeKeys
             Press(ctx, "F11: a screenshot in the profile's folder", -1, F11, 0, "play", 40);
             Press(ctx, "F11 with a button: one more", B, F11, 0, "play");
             string shots = System.IO.Path.Combine(Triforge.ZeldaGame.GameFolders.Profile, "Screenshots");
-            int saved = System.IO.Directory.Exists(shots) ? System.IO.Directory.GetFiles(shots, "*.bmp").Length : 0;
+            int saved = System.IO.Directory.Exists(shots) ? System.IO.Directory.GetFiles(shots, "*.png").Length : 0;
             ctx.Log($"echo: {(saved == 2 ? "OK   " : "WRONG")} screenshots: {saved} (expected 2)");
             Press(ctx, "B with Escape", B, Escape, 0, "play");
             Press(ctx, "B, Escape 30 ms after", B, Escape, 30, "play");

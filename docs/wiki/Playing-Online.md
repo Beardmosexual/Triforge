@@ -123,7 +123,7 @@ When the host leaves, the game ends for everyone. For a server that stays up wit
 
 ## The chat
 
-While playing together, `T` on the keyboard, or L3 (a click of the left stick) on a controller, opens the chat line at the bottom left. The game goes on under it.
+While playing together, `T` on the keyboard, or the right trigger (R2) of a controller, opens the chat line at the bottom left. The game goes on under it. Both are the player's to change, in the options: Controls, **Change buttons**, the lines **Write to the others** and **Quick phrases**.
 
 | Key | Does |
 |---|---|
@@ -134,7 +134,7 @@ While playing together, `T` on the keyboard, or L3 (a click of the left stick) o
 | `Page Up` / `Page Down`, mouse wheel | Scrolls through the older lines |
 | `Ctrl` + `Backspace` | Erases a word |
 
-Opened with L3, the line offers ten quick phrases ("Hello!", "Wait for me!", "Need help!" …): up / down choose one, A says it, B or Start closes. The same phrases are in the mod's page, under **Say**.
+Opened with the right trigger, the line offers ten quick phrases ("Hello!", "Wait for me!", "Need help!" …): up / down choose one, A says it, B or Start closes. The same phrases are in the mod's page, under **Say**.
 
 ### Commands
 

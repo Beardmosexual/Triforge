@@ -55,7 +55,7 @@ public sealed partial class GameControls
     /// <summary>
     /// Binds an input to a SNES button (a key replaces its key, anything else its controller input) and saves. When
     /// another button had that input, the two swap: <paramref name="swappedWith"/> is that button (else None).
-    /// Returns null, or why the input was refused (a key the engine keeps for itself: Escape, F1-F12, P...).
+    /// Returns null, or why the input was refused (a key the engine keeps for itself: Escape, F1-F12, P..., or a mod's control).
     /// </summary>
     public string Set(Buttons b, ControlInput input, out Buttons swappedWith)
     {

@@ -22,7 +22,7 @@ public sealed class Display
 
     private readonly GraphicsDeviceManager _graphics;
     private readonly GameWindow _window;
-    private (int, int, int, int, int, int, Engine.Settings.ScreenTurn) _appliedDisplay;
+    private (int, int, int, int, int, Engine.Settings.ScreenTurn) _appliedDisplay;
     private bool _titlePerf;
 
     public Display(GraphicsDeviceManager graphics, GameWindow window)
@@ -119,10 +119,10 @@ public sealed class Display
             if (OperatingSystem.IsAndroid() && aspect < 1)
                 aspect = 1 / aspect;   // (a phone's screen as it is held upright; the game is played lying down)
         }
+        if (s_upright)
+            aspect = 0;   // (played upright: the game's own shape, as wide as the screen)
         if (ultraWide && aspect is (< 2.3 or > 2.45))
             return;   // (another kind of screen: the shape asked for, with its bars)
-        if (s_upright && !ultraWide)
-            aspect = 0;   // (played upright: the game's own shape, as wide as the screen)
         int extra = (int)Math.Round((aspect * h - 256) / 2);
         cfg.ExtendedAspectRatio = (byte)Math.Clamp(extra, 0, (int)Ppu.kPpuExtraLeftRight);
         if (ultraWide)
@@ -153,34 +153,74 @@ public sealed class Display
         SnesHeight = cfg.ExtendY ? 240 : 224;
     }
 
-    private (int, int, int, int, int, int, Engine.Settings.ScreenTurn) DisplayKey()
+    private (int, int, int, int, int, Engine.Settings.ScreenTurn) DisplayKey()
     {
         var cfg = Config.Instance;
         // (a phone's window is the whole screen whatever the picture's shape: the screen is not to be set up again, and
         // perhaps lost, for a new aspect ratio)
         if (OperatingSystem.IsAndroid())
-            return (0, 0, 0, 0, 0, 0, Engine.Settings.SettingsStore.General.Display.Orientation);
-        return (cfg.WindowScale, cfg.WindowWidth, cfg.WindowHeight, cfg.Fullscreen, SnesWidth, SnesHeight, Engine.Settings.SettingsStore.General.Display.Orientation);
+            return (0, 0, 0, 0, 0, Engine.Settings.SettingsStore.General.Display.Orientation);
+        return (cfg.WindowWidth, cfg.WindowHeight, cfg.Fullscreen, SnesWidth, SnesHeight, Engine.Settings.SettingsStore.General.Display.Orientation);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SdlRect
+    {
+        public int X, Y, Width, Height;
+    }
+
+    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern int SDL_GetDisplayUsableBounds(int display, out SdlRect rect);
+
+    // The window the game takes by itself: the largest whole multiple of its picture that leaves some of the desktop to be seen.
+    private (int, int) WindowOfItsOwn()
+    {
+        var mode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+        var (w, h) = (mode.Width, mode.Height - 48);   // (a task bar, where the system does not say)
+        try
+        {
+            if (SDL_GetDisplayUsableBounds(Math.Max(0, SDL_GetWindowDisplayIndex(_window.Handle)), out var free) == 0 && free is { Width: > 0, Height: > 0 })
+                (w, h) = (free.Width, free.Height);
+        }
+        catch (Exception ex) { GameLog.LogOnce("usable", "the desktop's free part: " + ex.Message); }
+        const int Bar = 32;   // the window's title
+        int scale = (int)Math.Clamp(Math.Min(w * 0.97 / SnesWidth, (h - Bar) * 0.97 / SnesHeight), 1, 10);
+        GameLog.LogOnce("window", $"the window: {SnesWidth * scale} x {SnesHeight * scale}, in {w} x {h} free on a screen of {mode.Width} x {mode.Height}");
+        return (SnesWidth * scale, SnesHeight * scale);
+    }
+
+    // The window's size of before 1.0.6, x1 to x6: the size it gave, once and for all (x3, the usual one: as the screen has the room).
+    private void TakeOldScale(Config cfg)
+    {
+        var d = Engine.Settings.SettingsStore.General.Display;
+        if (d.WindowScale is not { } scale)
+            return;
+        d.WindowScale = null;
+        if (scale is < 1 or 3 or > 10 || d.Fullscreen || cfg.WindowWidth > 0 || OperatingSystem.IsAndroid())
+            return;
+        (cfg.WindowWidth, cfg.WindowHeight) = (Math.Max(SnesWidth * scale, kMinWindowWidth), Math.Max(SnesHeight * scale, kMinWindowHeight));
+        d.Resolution = $"{cfg.WindowWidth}x{cfg.WindowHeight}";
     }
 
     /// <summary>
-    /// Window / fullscreen size from WindowScale, WindowSize ("Auto" or WxH) and Fullscreen:
-    /// windowed = WxH or the SNES picture times WindowScale; fullscreen = WxH as a real video mode
-    /// switch, or the desktop resolution (borderless) when WindowSize is Auto.
+    /// Window / fullscreen size from WindowSize ("Auto" or WxH) and Fullscreen: windowed = WxH, or as large as the screen has the
+    /// room for; fullscreen = WxH as a real video mode switch, or the desktop resolution (borderless) when WindowSize is Auto.
     /// </summary>
     public void ApplyMode()
     {
         var cfg = Config.Instance;
-        int windowScale = cfg.WindowScale == 0 ? 3 : Math.Min((int)cfg.WindowScale, 10);
+        TakeOldScale(cfg);
         bool fixedSize = cfg.WindowWidth > 0 && cfg.WindowHeight > 0;
         bool fullscreen = cfg.Fullscreen != 0;
+        if (fullscreen && fixedSize && !IsMode(cfg.WindowWidth, cfg.WindowHeight))
+            fixedSize = false;   // (a window's size the screen has no mode for)
         int w, h;
         if (fixedSize)
             (w, h) = (cfg.WindowWidth, cfg.WindowHeight);
         else if (fullscreen)
             (w, h) = (GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Width, GraphicsAdapter.DefaultAdapter.CurrentDisplayMode.Height);
         else
-            (w, h) = (SnesWidth * windowScale, SnesHeight * windowScale);
+            (w, h) = WindowOfItsOwn();
         if (OperatingSystem.IsAndroid())   // (the whole screen: no window, no video mode)
         {
             var mode = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
@@ -208,6 +248,14 @@ public sealed class Display
         if (MinWindow && !OperatingSystem.IsAndroid())
             try { SDL_SetWindowMinimumSize(_window.Handle, kMinWindowWidth, kMinWindowHeight); }
             catch (Exception ex) { GameLog.LogOnce("minsize", "window minimum size: " + ex.Message); }
+    }
+
+    private static bool IsMode(int width, int height)
+    {
+        foreach (var m in GraphicsAdapter.DefaultAdapter.SupportedDisplayModes)
+            if (m.Width == width && m.Height == height)
+                return true;
+        return false;
     }
 
     /// <summary>

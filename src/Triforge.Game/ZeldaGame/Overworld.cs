@@ -238,6 +238,15 @@ public static partial class Overworld
     private static void Hud_HandleItemSwitchInputs() { Hud.Hud_HandleItemSwitchInputs(); }
     private static void Hud_SuperBombIndicator() { Hud.Hud_SuperBombIndicator(); }
     private static void Hud_FloorIndicator() { Hud.Hud_FloorIndicator(); }
+    // port: the mirror's passage (Module09_MirrorWarp) names the other world's area at once, while the one Link leaves stays
+    // on the screen until all of it is white: only then are the other's tiles and map put there (AnimateMirrorWarp, its step 7).
+    private static bool MirrorLeaves =>
+        main_module_index == 9 && submodule_index is 35 or 44 && subsubmodule_index != 0 && overworld_map_state < 8;
+    /// <summary>port: overworld_area_index as the screen has it, the one left through the mirror until it is white.</summary>
+    public static int ShownArea => overworld_area_index ^ (MirrorLeaves ? 0x40 : 0);
+    /// <summary>port: overworld_screen_index the same way.</summary>
+    public static int ShownScreen => overworld_screen_index ^ (MirrorLeaves ? 0x40 : 0);
+
     /// <summary>
     /// The area whose look the screen has (its colours, backdrop, graphics, animated tiles): the screen itself, or in a
     /// mod's world the game area its area looks like (a dark world one: the dark world's colours; Death Mountain: the
@@ -284,6 +293,19 @@ public static partial class Overworld
         LoadGfx.Palette_Load_Sp5L();
         LoadGfx.Palette_Load_Sp6L();
         GameHost.InModWorld?.Palette();   // port: a mod's world's colors
+    }
+
+    /// <summary>port: of <see cref="Overworld_LoadPalettes"/>, only the palettes the area sets itself (not those it leaves as they are, -1).</summary>
+    internal static void LoadOwnPalettes(int bg, int spr)
+    {
+        overworld_palette_aux_or_main = 0;
+        var b = LoadGfx.kOwBgPalInfo.AsSpan(bg * 3, 3);
+        var s = LoadGfx.kOwSprPalInfo.AsSpan(spr * 2, 2);
+        if (b[0] >= 0) { overworld_palette_aux1_bp2to4_hi = (byte)b[0]; LoadGfx.Palette_Load_OWBG1(); }
+        if (b[1] >= 0) { overworld_palette_aux2_bp5to7_hi = (byte)b[1]; LoadGfx.Palette_Load_OWBG2(); }
+        if (b[2] >= 0) { overworld_palette_aux3_bp7_lo = (byte)b[2]; LoadGfx.Palette_Load_OWBG3(); }
+        if (s[0] >= 0) { palette_sp5l = (byte)s[0]; LoadGfx.Palette_Load_Sp5L(); }
+        if (s[1] >= 0) { palette_sp6l = (byte)s[1]; LoadGfx.Palette_Load_Sp6L(); }
     }
 
     private static void Palette_SpecialOw()
@@ -653,7 +675,7 @@ public static partial class Overworld
     public static void Module08_02_LoadAndAdvance()
     {
         Overworld_LoadAndBuildScreen();
-        OpenWorld.SetCameraBounds();   // port: the open world's camera bounds set while the screen is still dark (no slide once seen)
+        OpenWorld.SetCameraAtLoad();   // port: the open world's camera and its bounds set while the screen is still dark (no slide once seen)
         main_module_index = 16;
         submodule_index = 0;
         subsubmodule_index = 0;
@@ -866,12 +888,23 @@ public static partial class Overworld
         }
     }
 
-    public static void Module09_LoadAuxGFX()
+    /// <summary>
+    /// The floodgate's water back as Link leaves for another area (the C's four lines, in Module09_LoadAuxGFX and
+    /// FluteMenu_LoadSelectedScreen). Port: a mod keeps it drained for good (the dam may be on the other side of the world).
+    /// </summary>
+    public static void FloodgateFills()
     {
+        if (GameHost.World.FloodgateStays)
+            return;
         Set_save_ow_event_info(0x3b, (byte)(Get_save_ow_event_info(0x3b) & ~0x20));
         Set_save_ow_event_info(0x7b, (byte)(Get_save_ow_event_info(0x7b) & ~0x20));
         Set_save_dung_info(267, (ushort)(Get_save_dung_info(267) & ~0x80));
         Set_save_dung_info(40, (ushort)(Get_save_dung_info(40) & ~0x100));
+    }
+
+    public static void Module09_LoadAuxGFX()
+    {
+        FloodgateFills();
         LoadTransAuxGFX();
         PrepTransAuxGfx();
         nmi_disable_core_updates = nmi_subroutine_index = 9;
@@ -1210,7 +1243,7 @@ public static partial class Overworld
                 byte sc = (byte)overworld_screen_index;
                 Overworld_LoadPalettes(KOverworldBgPalettes(sc), Get_overworld_sprite_palettes(sc));
                 OverworldMosaicTransition_LoadSpriteGraphicsAndSetMosaic();
-                OpenWorld.SetCameraBounds();   // port: the open world: the view put where it may be while the screen is still dark
+                OpenWorld.SetCameraAtLoad();   // port: the open world: the view put where it may be while the screen is still dark
                 break;
             }
             case 1:
@@ -1862,7 +1895,11 @@ public static partial class Overworld
                 BG1VOFS_copy2 = (ushort)(tmp >> 16);
                 if ((overworld_screen_index & 0x3f) == 0x1b)
                 {
-                    if (BG1VOFS_copy2 <= 0x600) BG1VOFS_copy2 = 0x600;
+                    if (BG1VOFS_copy2 <= 0x600)
+                    {
+                        BG1VOFS_copy2 = OpenWorld.SkyTop;
+                        if (BG1VOFS_copy2 < 0x600) BG1VOFS_subpixel = 0;   // port: the view above the area's top, the sky with the ground
+                    }
                     else if (BG1VOFS_copy2 >= 0x6c0) BG1VOFS_copy2 = 0x6c0;
                 }
             }
@@ -2248,7 +2285,11 @@ public static partial class Overworld
                 yv >>= 1;
                 BG1HOFS_copy2 = (ushort)(BG2HOFS_copy2 - yv);
                 ushort a = BG1VOFS_copy2;
-                if (a >= 0x6C0)
+                if (OpenWorld.SkyTop < 0x600)   // port: the view above the area's top
+                {
+                    BG1VOFS_copy2 = OpenWorld.SkyTop;
+                }
+                else if (a >= 0x6C0)
                 {
                     a = (ushort)((a - 0x600) & 0x3ff);
                     BG1VOFS_copy2 = (ushort)(a < 0x180 ? (a >> 1) | 0x600 : 0x6c0);

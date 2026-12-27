@@ -1264,13 +1264,13 @@ public sealed partial class MainWindow
     private object NewQuick(string kind, int x, int y)
     {
         var e = new ScriptEvent { Id = _book.NewEventId(), Map = OpenMapKey, X = x, Y = y };
-        MakeQuick(e, kind, _open.Kind == MapKind.Room, _open.Id);
+        MakeQuick(e, kind, _open.Kind == MapKind.Room, _open.Id, _open.Kind == MapKind.Field ? _project.Map(_open.Id) : null);
         _book.Events.Add(e);
         return new ScriptRef(e.Id);
     }
 
-    /// <summary>A quick event's name and pages (<paramref name="room"/>: its map is a room, <paramref name="mapId"/> its id).</summary>
-    internal static void MakeQuick(ScriptEvent e, string kind, bool room, int mapId)
+    /// <summary>A quick event's name and pages (<paramref name="room"/>: its map is a room, <paramref name="mapId"/> its id; <paramref name="own"/>: a map of the project's own).</summary>
+    internal static void MakeQuick(ScriptEvent e, string kind, bool room, int mapId, BookMap own = null)
     {
         int x = e.X, y = e.Y;
         EventCommand Cmd(string op, string text, params int[] n) => new() { Op = op, N = n, T = text ?? "" };
@@ -1295,7 +1295,7 @@ public sealed partial class MainWindow
             default:
                 e.Name = "Door";
                 e.Pages[0] = new EventPage { Trigger = EventTrigger.Touch,
-                    Commands = { Cmd("sound", null, (int)SoundEffect.DoorOpen), Cmd("transfer", null, room ? 2 : 0, mapId, x, Math.Min(y + 2, room ? 31 : 63), 2, 1) } };
+                    Commands = { Cmd("sound", null, (int)SoundEffect.DoorOpen), Cmd("transfer", null, own != null ? 3 : room ? 2 : 0, mapId, x, Math.Min(y + 2, own != null ? own.Height - 1 : room ? 31 : 63), 2, 1) } };
                 break;
         }
     }

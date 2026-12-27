@@ -1523,7 +1523,7 @@ public static partial class SpriteMain
             ancilla_type[0] | ancilla_type[1] | ancilla_type[2] | ancilla_type[3] | ancilla_type[4]) != 0)
             return;
         sprite_flags4[k] = 0xA;
-        if (Sprite_CheckDamageToLink_same_layer(k) && (filtered_joypad_L & 0x80) != 0) {
+        if (Sprite_CheckDamageToLink_same_layer(k) && Sprite_PressedA(k)) {
             ArcheryGameGuy_ShowMsg(k, 0x88);
             sprite_ai_state[k] = 3;
         }

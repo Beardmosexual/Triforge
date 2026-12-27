@@ -494,6 +494,11 @@ float3 BaseColor(float2 uv)
     return (Filtered > 0.5 ? tex2D(SpriteTextureSampler, uv).rgb : SharpSample(uv)) / max(Fade, 1.0 / 15.0);
 }
 
+// White = how far the game is taking the picture to white (the mirror's passage, a flash; 0 .. 1): what a pass adds leaves
+// with the picture under it. Its result c at uv, over the picture it was given.
+float White;
+float4 PassColor(float3 c, float2 uv) { return float4(lerp(c, BaseColor(uv), White) * Fade, 1.0); }
+
 // 1 while the game's spotlight closes on a door or opens past it: the black around it stays black, whatever light, rain or
 // mist there is in the picture behind (Lights, Atmosphere and Grade).
 float Spotlight;
@@ -725,7 +730,7 @@ VertexShaderOutput QuadVS(QuadInput v)
     return o;
 }
 
-float4 WaterPS(VertexShaderOutput input) : COLOR { return float4(WaterPSFull(input).rgb * Fade, 1.0); }
+float4 WaterPS(VertexShaderOutput input) : COLOR { return PassColor(WaterPSFull(input).rgb, input.TextureCoordinates); }
 
 // ---- The Realistic style of the water (WaterStyle): waves of Blender's ocean, each travelling at its own speed, in an
 // endless loop baked into Content/Water/waves.png (8 x 8 moments of 192 + a border texel around; R, G slope, B height, A the
@@ -892,7 +897,7 @@ float4 WaterRealPS(VertexShaderOutput input) : COLOR
     // the game darkening the water itself: none of this light on water it shows black
     float4 seen4 = WaterTint(uv);
     water = lerp(baseColor, water, saturate(dot(seen4.a > 0.002 ? seen4.rgb : baseColor, float3(0.30, 0.59, 0.11)) * 6.0));
-    return float4(saturate(water) * Fade, 1.0);
+    return float4(lerp(saturate(water), baseColor, White) * Fade, 1.0);
 }
 technique WaterReal { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL WaterRealPS(); } };
 
@@ -1005,7 +1010,7 @@ float4 LightsPSFull(VertexShaderOutput input)
     return float4(saturate(c), 1.0);
 }
 
-float4 LightsPS(VertexShaderOutput input) : COLOR { return float4(LightsPSFull(input).rgb * Fade, 1.0); }
+float4 LightsPS(VertexShaderOutput input) : COLOR { return PassColor(LightsPSFull(input).rgb, input.TextureCoordinates); }
 
 technique Lights { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL LightsPS(); } };
 
@@ -1058,7 +1063,9 @@ float4 AtmospherePSFull(VertexShaderOutput input)
         else
         {
             // a clear shadow with a soft edge, a little blue; the ground in the sun a touch warmer
-            float sh = saturate(CloudDensity(wp) * 0.78 + CloudSoft(wp) * 0.22) * CloudShadowStrength;
+            float sh = saturate(CloudDensity(wp) * 0.78 + CloudSoft(wp) * 0.22);
+            // Under the Lost Woods' trees no cloud's shape is seen: the light only goes down as a mod's sky gets covered.
+            sh = lerp(sh, smoothstep(0.5, 1.0, CloudCover), LostWoods) * CloudShadowStrength;
             c *= lerp(lerp(float3(1.0, 1.0, 1.0), float3(1.025, 1.015, 0.985), CloudShadowStrength), float3(0.64, 0.68, 0.80), sh);
         }
     }
@@ -1074,10 +1081,10 @@ float4 AtmospherePSFull(VertexShaderOutput input)
 
     if (Outdoors > 0.5 && CloudStrength > 0.0)
     {
-        if (LostWoods > 0.5)
+        if (LostWoods > 0.0)
         {
             float mist = Fbm(wp / 80.0 + float2(t * 0.05, -t * 0.02));
-            c = lerp(c, float3(0.86, 0.92, 0.86), smoothstep(0.40, 0.90, mist) * 0.22 * CloudStrength);
+            c = lerp(c, float3(0.86, 0.92, 0.86), smoothstep(0.40, 0.90, mist) * 0.22 * CloudStrength * LostWoods);
         }
         if (RainFalls > 0.5)   // the drops, their splashes (not under cover)
         {
@@ -1109,11 +1116,17 @@ float StormCold;   // the story's stormy night: how much of its colors a strike'
 float GradeSaturation, GradeDarkness, GradeLightRadius, GradeLightWarmth, GradeFog, GradeAutumn, GradeSnow;
 float2 GradeLightPos;   // Link in picture pixels
 float2 GradeLightFace;  // where Link faces (unit: the lamp's cone)
-// The mods' lights in the world (Modding.WorldLights, Game1 fills them): x, y in picture pixels, radius, strength
-// (0: none); their color and flicker.
+// The mods' lights in the world (Modding.WorldLights, HdLayers fills them): x, y in picture pixels, radius, strength
+// (0: none); their color, and how far their flicker takes their edge now (1: their radius).
 #define MAX_LIGHTS 15
 float4 GradeLights[MAX_LIGHTS];
 float4 GradeLightTints[MAX_LIGHTS];
+// The night's light, what NightLights draws: RGB = its color (over NightTintMax), A = how much it lights. A small picture,
+// twice the Super Nintendo's size: a light is soft, and each pixel of the screen only reads it. (Worked out for each of
+// them, the lights made a tablet's night three times as long to draw as its day: 20 pictures a second.)
+Texture2D NightTexture;
+sampler2D NightSampler : register(s3) = sampler_state { Texture = <NightTexture>; };
+float NightTintMax;
 float FallKind, FallAmount, WindScale, FlashLevel;
 float4 Rainbow;   // its circle's centre (picture pixels), radius, strength (0: none)
 
@@ -1158,6 +1171,31 @@ float OverLink(float2 sp)
                 lerp(OverLinkAt(p + float2(0.0, 1.0)), OverLinkAt(p + float2(1.0, 1.0)), f.x), f.y);
 }
 
+// The night's light at a point of the picture: around Link the warm light he carries (his lamp's cone only: GradeLightRadius 0
+// without the lamp), and the mods' lights in the world, each its color (where they meet: their light added, their colors mixed).
+float4 NightLightsPS(VertexShaderOutput input) : COLOR
+{
+    float2 sp = input.TextureCoordinates * SourceSize;
+    float lightA = LampCone((sp - GradeLightPos) * float2(1.0, 1.15), GradeLightFace, GradeLightRadius);
+    lightA *= 1.0 - OverLink(sp);   // (he holds it low: it does not light the roof he is behind)
+    float3 tint = lerp(float3(1.0, 1.0, 1.0), float3(1.10, 0.93, 0.72), GradeLightWarmth) * lightA;
+    float weight = lightA, unlit = 1.0 - lightA;
+    for (int i = 0; i < MAX_LIGHTS; i++)
+    {
+        float4 l = GradeLights[i];
+        float4 lt = GradeLightTints[i];
+        float ld = length((sp - l.xy) * float2(1.0, 1.15));
+        float la = l.z > 0.0 ? l.w * (1.0 - smoothstep(l.z * 0.30, l.z * lt.a, ld)) : 0.0;
+        tint += lt.rgb * la;
+        weight += la;
+        unlit *= 1.0 - la;
+    }
+    tint = weight > 0.0 ? tint / weight : float3(1.0, 1.0, 1.0);
+    return float4(tint / NightTintMax, 1.0 - unlit);
+}
+
+technique NightLights { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL NightLightsPS(); } };
+
 float4 GradePSFull(VertexShaderOutput input)
 {
     float2 uv = input.TextureCoordinates;
@@ -1196,29 +1234,12 @@ float4 GradePSFull(VertexShaderOutput input)
         c = lerp(c, GradeFogColor, saturate(GradeFog * bank));
     }
 
-    // The night: a dim moonlit blue, less color; around Link the warm light he carries, flickering a little, and
-    // the mods' lights in the world, each its color (where they meet: their light added, their colors mixed).
+    // The night: a dim moonlit blue, less color; its lights, flickering a little (NightLights).
     if (GradeDarkness > 0.0)
     {
-        float flicker = 1.0 + 0.03 * sin(t * 13.0) + 0.02 * sin(t * 7.3);
-        // Link's light: his lamp's cone only (GradeLightRadius 0 without the lamp)
-        float lightA = LampCone((sp - GradeLightPos) * float2(1.0, 1.15), GradeLightFace, GradeLightRadius * 1.6 * flicker);
-        lightA *= 1.0 - OverLink(sp);   // (he holds it low: it does not light the roof he is behind)
-        float3 tint = lerp(float3(1.0, 1.0, 1.0), float3(1.10, 0.93, 0.72), GradeLightWarmth) * lightA;
-        float weight = lightA, unlit = 1.0 - lightA;
-        for (int i = 0; i < MAX_LIGHTS; i++)
-        {
-            float4 l = GradeLights[i];
-            float4 lt = GradeLightTints[i];
-            float ld = length((sp - l.xy) * float2(1.0, 1.15));
-            float lf = 1.0 + lt.a * (0.06 * sin(t * 11.0 + i * 1.7) + 0.04 * sin(t * 6.1 + i * 2.9));
-            float la = l.z > 0.0 ? l.w * (1.0 - smoothstep(l.z * 0.30, l.z * lf, ld)) : 0.0;
-            tint += lt.rgb * la;
-            weight += la;
-            unlit *= 1.0 - la;
-        }
-        lightA = 1.0 - unlit;
-        tint = weight > 0.0 ? tint / weight : float3(1.0, 1.0, 1.0);
+        float4 lights = tex2Dlod(NightSampler, float4(uv, 0.0, 0.0));
+        float lightA = lights.a;
+        float3 tint = lights.rgb * NightTintMax;
         lum = dot(c, float3(0.299, 0.587, 0.114));
         float3 night = lerp(lum.xxx, c, 0.45) * float3(0.40, 0.48, 0.76);
         night *= exp(-0.7 * max(GradeDarkness - 1.0, 0.0));   // past 1: a deeper night (2: half as bright, 5: nearly black)
@@ -1277,11 +1298,29 @@ float4 GradePSFull(VertexShaderOutput input)
     return float4(saturate(c), 1.0);
 }
 
-float4 GradePS(VertexShaderOutput input) : COLOR { return float4(GradePSFull(input).rgb * Fade, 1.0); }
+float4 GradePS(VertexShaderOutput input) : COLOR { return PassColor(GradePSFull(input).rgb, input.TextureCoordinates); }
 
 technique Grade { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL GradePS(); } };
 
-float4 AtmospherePS(VertexShaderOutput input) : COLOR { return float4(AtmospherePSFull(input).rgb * Fade, 1.0); }
+// What the mods draw into the game's picture (Game.Ui.Hud.AddUnder): UnderTexture, as large as the picture on the screen, its colors
+// premultiplied. Over the world and the passes above; the HUD, the texts and the black round the spotlight stay as they are.
+float UnderAmount;                 // 1: whole; less while the world's map pulls back from the place it was drawn over
+Texture2D UnderTexture;
+sampler2D UnderSampler : register(s3) = sampler_state { Texture = <UnderTexture>; };
+
+float4 UnderPS(VertexShaderOutput input) : COLOR
+{
+    float2 uv = input.TextureCoordinates;
+    float3 c = BaseColor(uv);
+    float4 over = tex2D(UnderSampler, uv) * UnderAmount;
+    if (tex2D(EnhSampler, uv).a > 0.5 || PastSpotlight(c))
+        over = float4(0.0, 0.0, 0.0, 0.0);
+    return PassColor(saturate(c * (1.0 - over.a) + over.rgb), uv);
+}
+
+technique Under { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL UnderPS(); } };
+
+float4 AtmospherePS(VertexShaderOutput input) : COLOR { return PassColor(AtmospherePSFull(input).rgb, input.TextureCoordinates); }
 
 technique Atmosphere { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL AtmospherePS(); } };
 technique Sharp { pass P0 { PixelShader = compile PS_SHADERMODEL SharpPS(); } };
@@ -1968,6 +2007,15 @@ float4 SuperXbr2PS(VertexShaderOutput input) : COLOR
                            1.0, 0.0, 2.0, 3.0, -2.0, 1.0, XBR_WEIGHT * 1.29633 / 10.0, XBR_WEIGHT * 1.75068 / 10.0 / 2.0), 1.0);
 }
 
+// The HUD at another size (ShaderPipeline.Hud.cs): its colors on black (SpriteTexture) and what they cover (OrigTexture), each
+// through the filter, joined to go over the picture; no color brighter than what is covered (a filter draws an edge its own way in each).
+float4 HudJoinPS(VertexShaderOutput input) : COLOR
+{
+    float cover = tex2D(OrigSampler, input.TextureCoordinates).r;
+    return float4(min(tex2D(SpriteTextureSampler, input.TextureCoordinates).rgb, cover.xxx), cover);
+}
+
+technique HudJoin { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL HudJoinPS(); } };
 technique ScaleFx0 { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL ScaleFx0PS(); } };
 technique ScaleFx1 { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL ScaleFx1PS(); } };
 technique ScaleFx2 { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); PixelShader = compile PS_SHADERMODEL ScaleFx2PS(); } };

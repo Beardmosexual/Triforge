@@ -1248,13 +1248,7 @@ public static partial class Messaging
 
     public static void FluteMenu_LoadSelectedScreen()
     {
-        if (!GameHost.World.FloodgateStays)   // port: a mod keeps the floodgate's water drained
-        {
-            Set_save_ow_event_info(0x3b, (byte)(Get_save_ow_event_info(0x3b) & ~0x20));
-            Set_save_ow_event_info(0x7b, (byte)(Get_save_ow_event_info(0x7b) & ~0x20));
-            Set_save_dung_info(267, (ushort)(Get_save_dung_info(267) & ~0x80));
-            Set_save_dung_info(40, (ushort)(Get_save_dung_info(40) & ~0x100));
-        }
+        Overworld.FloodgateFills();
         if ((some_menu_ctr & 0x40) == 0)
             FluteMenu_LoadTransport();
         FluteMenu_LoadSelectedScreenPalettes();

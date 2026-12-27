@@ -189,7 +189,7 @@ public static partial class SpriteMain
         switch (sprite_ai_state[k]) {
         case 0:  // waiting
             if (Sprite_CheckIfLinkIsBusy() || !Sprite_CheckDamageToLink_same_layer(k) || link_direction_facing != 2 ||
-                (filtered_joypad_L & 0x80) == 0 || !GameHost.StoryAnswer(GameHost.kStoryMasterSword, (link_which_pendants & 7) == 7))
+                !GameHost.StoryAnswer(GameHost.kStoryMasterSword, (link_which_pendants & 7) == 7) || !Sprite_PressedA(k))
                 return;
 
             music_control = 10;
@@ -563,8 +563,8 @@ public static partial class SpriteMain
                 bool onLink = dungeon_room_index == GameHost.Enemies.HeartContainerOnLinkRoom;
                 sprite_x_lo[k] = onLink ? (byte)link_x_coord : (byte)0x78;
                 sprite_y_lo[k] = onLink ? (byte)link_y_coord : (byte)0x78;
-                sprite_x_hi[k] = (byte)(link_x_coord >> 8);
-                sprite_y_hi[k] = (byte)(link_y_coord >> 8);
+                sprite_x_hi[k] = DungBigRoom.ScreenX(k);
+                sprite_y_hi[k] = DungBigRoom.ScreenY(k);
             }
             LoadGfx.DecodeAnimatedSpriteTile_variable(3);
             Sprite.Sprite_Get16BitCoords(k);
@@ -797,7 +797,7 @@ public static partial class SpriteMain
         if (!doAction)
         {
             j = 0;
-            if ((filtered_joypad_L & 0x80) == 0)
+            if (!Sprite.Sprite_PressedA(k))
                 return;
         }
         if (j != 0)
@@ -828,7 +828,7 @@ public static partial class SpriteMain
         if (!doAction)
         {
             j = 0;
-            if ((filtered_joypad_L & 0x80) == 0)
+            if (!Sprite.Sprite_PressedA(k))
                 return;
         }
         if (j != 0)
@@ -1622,7 +1622,7 @@ public static partial class SpriteMain
 
     public static void Statue_BlockSprites(int k)
     {
-        for (int j = 15; j >= 0; j--)
+        for (int j = ExtSpriteSlots.Last; j >= 0; j--)   // port: the sprites of the extra slots too (15 with none)
         {
             if (sprite_type[j] == 0x1c || j == k || ((j ^ frame_counter) & 1) != 0 || sprite_state[j] < 9)
                 continue;
@@ -2616,7 +2616,7 @@ public static partial class SpriteMain
             Player.Link_ResetSwimmingState();
             Misc.SpriteSfx_QueueSfx3WithPan(k, 0x32);
         }
-        for (int j = 15; j >= 0; j--)
+        for (int j = ExtSpriteSlots.Last; j >= 0; j--)   // port: the sprites of the extra slots too (15 with none)
         {
             if (((j ^ frame_counter) & 3 | sprite_z[j]) != 0)
                 continue;
@@ -2733,9 +2733,9 @@ public static partial class SpriteMain
 
     static bool SpikeBlock_CheckStatueCollision(int k)
     {
-        for (int j = 15; j >= 0; j--)
+        for (int j = ExtSpriteSlots.Last; j >= 0; j--)   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
         {
-            if (((j ^ frame_counter) & 1) == 0 && sprite_state[j] != 0 && sprite_type[j] == 0x1c)
+            if (((j ^ frame_counter) & 1) == 0 && sprite_state[j] != 0 && sprite_type[j] == 0x1c && !ExtSpriteSlots.IsMods(j))
             {
                 int x0 = Sprite.Sprite_GetX(k), y0 = Sprite.Sprite_GetY(k);
                 int x1 = Sprite.Sprite_GetX(j), y1 = Sprite.Sprite_GetY(j);
@@ -2989,7 +2989,7 @@ public static partial class SpriteMain
             }
             else
             {
-                if ((filtered_joypad_L & 0x80) == 0) return;
+                if (!Sprite.Sprite_PressedA(k)) return;
                 Sprite.Sprite_ShowMessageUnconditional(0xb6);
             }
         }
@@ -3008,7 +3008,7 @@ public static partial class SpriteMain
             }
             else
             {
-                if ((filtered_joypad_L & 0x80) == 0) return;
+                if (!Sprite.Sprite_PressedA(k)) return;
                 Sprite.Sprite_ShowMessageUnconditional(0xbc);
             }
         }

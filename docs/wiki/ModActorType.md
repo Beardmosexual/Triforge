@@ -7,7 +7,7 @@
 public sealed class ModActorType : CreatureType
 ```
 
-A mod's sprite type ([ModSpriteType](ModSpriteType)) as an actor type: its sprites are enemies, or people for the game's people put by a mod ([ActorQuery.Spawn](ActorQuery)).
+A mod's sprite type ([ModSpriteType](ModSpriteType)) as an actor type: its sprites are of the kind it says, enemies when it says nothing ([ModSpriteType.Kind](ModSpriteType)).
 
 **Is a** [CreatureType](CreatureType) › [ActorType](ActorType)
 
@@ -15,7 +15,7 @@ A mod's sprite type ([ModSpriteType](ModSpriteType)) as an actor type: its sprit
 
 | Member | What it does |
 |---|---|
-| `override ActorKind Kind { get; }` | [ActorKind.Npc](ActorKind) for the game's people put by a mod, [ActorKind.Enemy](ActorKind) for every other mod's sprite. |
+| `override ActorKind Kind { get; }` | What the mod says its sprites are: enemies unless it says otherwise, people for the game's people put by a mod. |
 | `ModSpriteType ModType { get; }` | The mod's own sprite type object. |
 | `override string Name { get; }` | The type's full id: the mod's id, a dot, the type's ("MyMod.Slime"). |
 

@@ -333,6 +333,14 @@ internal static class EngineTexts
     public static readonly EngineText TouchLayoutReset = Add("touch.layout.reset", "Reset", "the touch screen's buttons moved (options, Touch)");
     public static readonly EngineText TouchLayoutDone = Add("touch.layout.done", "Done", "the touch screen's buttons moved (options, Touch)");
 
+    // the picture's presets, a few words under each name (PicturePreset's order)
+    public static readonly EngineText[] PresetWords =
+    {
+        Add("options.preset.fast", "As on the console", "the options, Video: the picture's presets"),
+        Add("options.preset.balanced", "Light HD effects", "the options, Video: the picture's presets"),
+        Add("options.preset.beautiful", "Every HD effect", "the options, Video: the picture's presets"),
+        Add("options.preset.custom", "Your own choices", "the options, Video: the picture's presets"),
+    };
     public static readonly EngineText PanelItems = Add("panel.items", "Items", "the panel beside the game (a second screen, a phone held upright): its page of items");
     public static readonly EngineText PanelMap = Add("panel.map", "Map", "the panel beside the game: its page of the map");
     public static readonly EngineText PanelMenus = Add("panel.menus", "Menus", "the panel beside the game: its page of the mods' menus, while none is chosen");
@@ -419,6 +427,7 @@ internal static class EngineTexts
     public static readonly EngineText ButtonsSelectWhat = Add("buttons.what.select", "Options", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsMark = Add("buttons.mark", "Mark a bug", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsMarkHelp = Add("buttons.mark.help", "Marks this moment for a bug report while you play: one button, or several held together.", "the buttons (options, Controls, Change buttons)");
+    public static readonly EngineText ButtonsModsHelp = Add("buttons.mods.help", "A control of the mod {0}: one button, or several held together.", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsMenuWhat = Add("buttons.what.menu", "One, or more together", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsQuitWhat = Add("buttons.what.quit", "Held together", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsInMenusWhat = Add("buttons.what.inmenus", "In the menus only", "the buttons (options, Controls, Change buttons)");
@@ -593,6 +602,7 @@ internal static class EngineTexts
     public static readonly EngineText LoadingProblems = Add("loading.problems", "Some mods had problems", "the loading screen");
     public static readonly EngineText LoadingMore = Add("loading.more", "+ {0} more in the log ({1})", "the loading screen ({0}: how many, {1}: the log's file)");
     public static readonly EngineText LoadingPrompt = Add("loading.prompt", "Enter / A: continue without them      L / Y: open the log      Esc: quit", "the loading screen");
+    public static readonly EngineText LoadingPromptPhone = Add("loading.prompt.phone", "A: continue without them      Select: quit", "the loading screen, on a phone");
     public static readonly EngineText LoadingDone = Add("loading.phase.done", "Done", "the loading screen: the step");
     public static readonly EngineText LoadingDoneErrors = Add("loading.phase.doneerrors", "Done, with errors", "the loading screen: the step");
     public static readonly EngineText LoadingDoneFailedOne = Add("loading.phase.donefailed.one", "Done: {0} mod could not load", "the loading screen: the step ({0}: 1)");

@@ -13,7 +13,8 @@ namespace Triforge.Presentation.Ui;
 /// controller column): taken at once and saved. The pause menu, saving and quitting, the shortcuts take several inputs held together: they
 /// are taken when one of them is let go. An input another button had moves there (the two swap); the engine's own keys are
 /// refused. Clear unbinds a cell (the menus' two: as in the game again); the last
-/// line puts every button back (asked first). Beside the lines, when there is room, the Super Nintendo controller
+/// line puts every button back (asked first). The mods' own controls (<see cref="ExtraControls"/>) come before it, a line each,
+/// under their mod's name. Beside the lines, when there is room, the Super Nintendo controller
 /// (SnesPad): the chosen button glows on it, and a button held lights up.
 /// </summary>
 internal sealed class ButtonsScreen : UiScreen
@@ -26,12 +27,25 @@ internal sealed class ButtonsScreen : UiScreen
         SnesButton.Y, SnesButton.L, SnesButton.R, SnesButton.Start, SnesButton.Select,
     };
     private const int MenuRow = 12, QuitRow = 13, TurboRow = 14, SaveStateRow = 15, LoadStateRow = 16, PictureRow = 17,
-        MarkRow = 18, ConfirmRow = 19, BackRow = 20, RestoreRow = 21, Rows = 22;
+        MarkRow = 18, ConfirmRow = 19, BackRow = 20, FirstModRow = 21;
+    private static int RestoreRow => FirstModRow + ExtraControls.All.Count;
+    private static int Rows => RestoreRow + 1;
 
     private static bool IsShortcut(int row) => row is >= TurboRow and <= PictureRow;
-    private static bool TakesSeveral(int row) => row is MenuRow or QuitRow or MarkRow || IsShortcut(row);
+    private static bool TakesSeveral(int row) => row is MenuRow or QuitRow or MarkRow || IsShortcut(row) || ModOf(row) != null;
     private static Shortcut ShortcutOf(int row) => (Shortcut)(row - TurboRow);
+    private static ExtraControl ModOf(int row) => row >= FirstModRow && row < RestoreRow ? ExtraControls.All[row - FirstModRow] : null;
     private const double ListenFor = 6;
+
+    /// <summary>A mod's own screen in its place (null: none): opens it.</summary>
+    public static Action Instead { get; set; }
+
+    /// <summary>Opens it, or the mod's in its place.</summary>
+    public static void Show()
+    {
+        if (Instead != null) Instead();
+        else UiScreens.Open(new ButtonsScreen());
+    }
 
     private int _row, _col, _top, _visible = Rows;
     private bool _listening;
@@ -114,7 +128,7 @@ internal sealed class ButtonsScreen : UiScreen
         _together.Clear();
         _before.Clear();
         _before.UnionWith(InputBindings.HeldNow(_col == 0));
-        Status(_row is MenuRow or MarkRow || IsShortcut(_row) ? EngineTexts.ButtonsPressTogether : _row == QuitRow ? EngineTexts.ButtonsPressSeveral
+        Status(_row is MenuRow or MarkRow || IsShortcut(_row) || ModOf(_row) != null ? EngineTexts.ButtonsPressTogether : _row == QuitRow ? EngineTexts.ButtonsPressSeveral
             : _col == 0 ? EngineTexts.ButtonsPressKey : EngineTexts.ButtonsPressPad, UiTheme.Section);
     }
 
@@ -137,6 +151,8 @@ internal sealed class ButtonsScreen : UiScreen
             InputBindings.SetShortcut(ShortcutOf(_row), keyboard, Array.Empty<InputBinding>());
         else if (_row == MarkRow)
             InputBindings.SetMark(keyboard);
+        else if (ModOf(_row) is { } mods)
+            ExtraControls.Set(mods, keyboard, Array.Empty<InputBinding>());
         else
             InputBindings.Clear(kOrder[_row], keyboard);
         Status(EngineTexts.ButtonsCleared.Format(RowName(_row)), UiTheme.Dim);
@@ -189,14 +205,14 @@ internal sealed class ButtonsScreen : UiScreen
             return;
         }
         foreach (var b in inputs)
-            if (InputBindings.ReservedBy(b) is { } kept && kept != (_row == MarkRow ? "marking a bug" : "the pause menu") && !(IsShortcut(_row) && kept == InputBindings.ShortcutName(ShortcutOf(_row))))
+            if (InputBindings.ReservedBy(b, ModOf(_row)) is { } kept && kept != (_row == MarkRow ? "marking a bug" : "the pause menu") && !(IsShortcut(_row) && kept == InputBindings.ShortcutName(ShortcutOf(_row))))
             {
                 Status(EngineTexts.ButtonsReserved.Format(b.DisplayName, kept), UiTheme.Bad);
                 return;
             }
         // the same ones cannot do two things
-        for (int row = MenuRow; row <= MarkRow; row++)
-            if (row != _row && Inputs(row, keyboard) is { Count: > 0 } other && other.ToHashSet().SetEquals(inputs))
+        for (int row = MenuRow; row < RestoreRow; row++)
+            if (row != _row && row is not (ConfirmRow or BackRow) && Inputs(row, keyboard) is { Count: > 0 } other && other.ToHashSet().SetEquals(inputs))
             {
                 Status(EngineTexts.ButtonsReserved.Format(Names(inputs), RowName(row)), UiTheme.Bad);
                 return;
@@ -204,6 +220,7 @@ internal sealed class ButtonsScreen : UiScreen
         if (_row == QuitRow) InputBindings.SetQuit(keyboard, inputs);
         else if (IsShortcut(_row)) InputBindings.SetShortcut(ShortcutOf(_row), keyboard, inputs);
         else if (_row == MarkRow) InputBindings.SetMark(keyboard, inputs);
+        else if (ModOf(_row) is { } mods) ExtraControls.Set(mods, keyboard, inputs);
         else InputBindings.SetMenu(keyboard, inputs);
         Status(EngineTexts.ButtonsSet.Format(RowName(_row), Names(inputs)), UiTheme.Ok);
     }
@@ -285,7 +302,7 @@ internal sealed class ButtonsScreen : UiScreen
     {
         MenuRow => EngineTexts.ButtonsMenu, QuitRow => EngineTexts.ButtonsQuit, TurboRow => EngineTexts.ButtonsTurbo,
         SaveStateRow => EngineTexts.ButtonsSaveState, LoadStateRow => EngineTexts.ButtonsLoadState, PictureRow => EngineTexts.ButtonsPicture, MarkRow => EngineTexts.ButtonsMark, ConfirmRow => EngineTexts.ButtonsConfirm,
-        BackRow => EngineTexts.ButtonsBack, _ => ButtonName(kOrder[row]),
+        BackRow => EngineTexts.ButtonsBack, _ => ModOf(row)?.Name ?? ButtonName(kOrder[row]),
     };
 
     private static string RowHelp(int row) => row switch
@@ -293,7 +310,9 @@ internal sealed class ButtonsScreen : UiScreen
         MenuRow => EngineTexts.ButtonsMenuHelp, QuitRow => EngineTexts.ButtonsQuitHelp, TurboRow => EngineTexts.ButtonsTurboHelp,
         SaveStateRow => EngineTexts.ButtonsSaveStateHelp, LoadStateRow => EngineTexts.ButtonsLoadStateHelp,
         PictureRow => EngineTexts.ButtonsPictureHelp, MarkRow => EngineTexts.ButtonsMarkHelp, ConfirmRow => EngineTexts.ButtonsConfirmHelp,
-        BackRow => EngineTexts.ButtonsBackHelp, RestoreRow => EngineTexts.ButtonsRestoreHelp, _ => EngineTexts.ButtonsHelp,
+        BackRow => EngineTexts.ButtonsBackHelp,
+        _ => row == RestoreRow ? EngineTexts.ButtonsRestoreHelp : ModOf(row) is not { } mods ? EngineTexts.ButtonsHelp
+            : mods.Help.Length != 0 ? mods.Help : EngineTexts.ButtonsModsHelp.Format(mods.Owner),
     };
 
     private static string RowWhat(int row) => row switch
@@ -301,6 +320,7 @@ internal sealed class ButtonsScreen : UiScreen
         MenuRow or MarkRow => EngineTexts.ButtonsMenuWhat, QuitRow => EngineTexts.ButtonsQuitWhat, TurboRow => EngineTexts.ButtonsTurboWhat,
         SaveStateRow => EngineTexts.ButtonsSaveStateWhat, LoadStateRow => EngineTexts.ButtonsLoadStateWhat, PictureRow => EngineTexts.ButtonsPictureWhat,
         ConfirmRow or BackRow => EngineTexts.ButtonsInMenusWhat,
+        >= FirstModRow => ModOf(row)?.Owner,
         _ => kOrder[row] switch
         {
             SnesButton.Up or SnesButton.Down or SnesButton.Left or SnesButton.Right => EngineTexts.ButtonsMoveWhat,
@@ -501,6 +521,7 @@ internal sealed class ButtonsScreen : UiScreen
             QuitRow => InputBindings.QuitInputs(keyboard),
             >= TurboRow and <= PictureRow => InputBindings.ShortcutInputs(ShortcutOf(row), keyboard),
             MarkRow => InputBindings.MarkInputs(keyboard),
+            >= FirstModRow => ModOf(row)?.Inputs(keyboard) ?? Array.Empty<InputBinding>(),
             ConfirmRow => new[] { InputBindings.InMenus(keyboard)[(int)SnesButton.A] },
             BackRow => new[] { InputBindings.InMenus(keyboard)[(int)SnesButton.B] },
             _ => new[] { (keyboard ? InputBindings.Keyboard : InputBindings.Controller)[(int)kOrder[row]] },

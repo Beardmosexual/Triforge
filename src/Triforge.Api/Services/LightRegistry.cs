@@ -189,9 +189,9 @@ public sealed partial class LightRegistry
         for (int k = 0; k < n; k++)
             if (s_fireAncillae.TryGetValue(ZeldaGame.Ram.ancilla_type[k], out var a))
                 s_fires.Add(At(new WorldLight { X = ZeldaGame.Ancilla.Ancilla_GetX(k) + 8, Y = ZeldaGame.Ancilla.Ancilla_GetY(k) + 8, Radius = a.r, Color = LightColor.Fire, Flicker = a.f }));
-        for (int k = 0; k < 16; k++)
+        for (int k = 0; k <= ZeldaGame.ExtSpriteSlots.Last; k++)
         {
-            if (ZeldaGame.Ram.sprite_state[k] == 0) continue;
+            if (ZeldaGame.Ram.sprite_state[k] == 0 || ZeldaGame.ExtSpriteSlots.IsMods(k)) continue;
             int t = ZeldaGame.Ram.sprite_type[k];
             float r = s_fireSprites.TryGetValue(t, out float fr) ? fr
                     : t == 0x55 && (ZeldaGame.Ram.sprite_flags3[k] & 0x40) != 0 ? 30   // a zora's fireball (Sprite_SpawnFireball)

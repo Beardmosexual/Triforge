@@ -36,10 +36,9 @@ public sealed class GameRunner
     public void ApplySettings()
     {
         var cfg = Config.Instance;
-        int flags = 0;
-        // Only the line renderer draws the extra side / bottom space (the per-pixel one blanks it, like the C).
-        // Enhancements read data the line renderer captures, so they need it too.
-        if (cfg.NewRenderer || cfg.ExtendedAspectRatio != 0 || cfg.ExtendY || ((cfg.EnhWater || cfg.EnhLights || cfg.EnhAtmosphere || cfg.EnhShadows || cfg.EnhCloudShadows || cfg.EnhDarkMiasma) && GameHost.PortAdditions)) flags |= Ppu.kPpuRenderFlags_NewRenderer;
+        // Always the line renderer: the same picture as the per-pixel one, faster; only it draws the extra side and bottom space
+        // and gives the HD effects what they read.
+        int flags = Ppu.kPpuRenderFlags_NewRenderer;
         if (cfg.EnhancedMode7) flags |= Ppu.kPpuRenderFlags_4x4Mode7;
         if (cfg.ExtendY) flags |= Ppu.kPpuRenderFlags_Height240;
         if (cfg.NoSpriteLimits) flags |= Ppu.kPpuRenderFlags_NoSpriteLimits;
@@ -55,12 +54,14 @@ public sealed class GameRunner
     {
         lock (_audio.Lock)
         {
+            Engine.Play.Replay.Controls = Modding.ModHooks.Started ? Modding.ModControls.HeldByPlayer() : 0;
             inputs = ReplayPlayer.Before(inputs);
             inputs = Engine.Play.Replay.Frame(inputs);   // a replay played gives the frame's input; one recorded keeps it
             long pt = Profiler.Begin();
             BugLog.Before(inputs);
             Profiler.End("bug log", pt);
             pt = Profiler.Begin();
+            Modding.ModHooks.InFrame = true;
             if (Modding.ModHooks.Started)
                 inputs = Modding.ModHooks.BeforeFrame(inputs);
             Profiler.End("mods before frame", pt);
@@ -70,6 +71,7 @@ public sealed class GameRunner
             pt = Profiler.Begin();
             if (Modding.ModHooks.Started)
                 Modding.ModHooks.AfterFrame();
+            Modding.ModHooks.InFrame = false;
             Profiler.End("mods after frame", pt);
             Engine.Play.Replay.AfterFrame();
         }
@@ -78,6 +80,8 @@ public sealed class GameRunner
         long pb = Profiler.Begin();
         BugLog.After(inputs);
         Profiler.End("bug log", pb);
+        ReplayPlayer.Check();
+        Api.ModScreens.Instance.CloseNotShown();   // (as when the game went on, before the state it had then)
         ReplayPlayer.After();
         PerfCounter.OnUpdate();
         MotionSmoothing.AfterGameFrame();   // (motion smoothing: this frame's camera and sprites kept)

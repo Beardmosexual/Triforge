@@ -74,6 +74,7 @@ public static class WorldMapArt
         var ppu = ZeldaRtl.Env.ppu;
         ppu.m7Overlay = false;
         Texture = null;
+        Presentation.Hd.WorldMapView.Clear();
         Seconds = frames / 60.0;
         WorldMapZoom.Update(Seconds);
         bool kept = WorldMapZoom.KeepMap && s_textures[DarkWorld ? 1 : 0] != null;
@@ -240,32 +241,6 @@ public static class WorldMapArt
     /// place of the last 240 pixels of the world on one line: the flute's 6, 7 and 8 in the sea).</summary>
     public static readonly Microsoft.Xna.Framework.Vector4[] MarkShifts = new Microsoft.Xna.Framework.Vector4[MaxMarks];
 
-    // The plane of this picture's map (Ppu.m7Frame, as the shader's PlaneAt reads it) the other way: where a world point is.
-    private static bool TruePlace(int x, int y, int side, out float px, out float py)
-    {
-        px = py = 0;
-        var m = ZeldaRtl.Env.ppu.m7Frame;
-        if (m[1] != 0 || m[2] != 0 || m[7] <= 0 && m[0] <= 0)
-            return false;
-        float q = 128 + y / 16f - m[6], line, a;
-        if (m[7] > 0)
-        {
-            float slope = 1 - q * (m[8] - m[7]) / 223f;
-            if (slope <= 0.01f)
-                return false;
-            line = (q * m[7] - 0.5f - m[4]) / slope;
-            a = 1f / (m[7] + (m[8] - m[7]) * line / 223f);
-        }
-        else
-        {
-            a = m[0];
-            line = q / a - 0.5f - m[4];
-        }
-        px = (128 + x / 16f - m[5]) / a + side + 0.5f - m[3] + 0.125f;
-        py = line + 0.125f;
-        return true;
-    }
-
     private static Microsoft.Xna.Framework.Vector4 ShiftOf((int x0, int y0, int x1, int y1) b, int w, int h)
     {
         int side = ZeldaRtl.Env.ppu.extraLeftRight;
@@ -274,10 +249,10 @@ public static class WorldMapArt
         foreach (var p in Messaging.MapPoints)
         {
             float d = Math.Max(Math.Abs(p.SX + side - cx), Math.Abs(p.SY - cy));
-            if (d >= near || !TruePlace(p.X, p.Y, side, out float tx, out float ty) || Math.Abs(ty - p.SY) > 24)
+            if (d >= near || Presentation.Hd.WorldMapView.Flat(ZeldaRtl.Env.ppu.m7Frame, side, p.X, p.Y) is not { } at || Math.Abs(at.Y - p.SY) > 24)
                 continue;
             near = d;
-            shift = new Microsoft.Xna.Framework.Vector4((tx - p.SX - side) / w, (ty - p.SY) / h, 0, 0);
+            shift = new Microsoft.Xna.Framework.Vector4((at.X - p.SX - side) / w, (at.Y - p.SY) / h, 0, 0);
         }
         return shift;
     }

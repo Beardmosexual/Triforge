@@ -24,6 +24,7 @@ A mod's dungeon: its own small keys, big key, map and compass, as the game's dun
 | `string Id { get; }` | Name of the dungeon inside its mod (letters, digits, '_'); full id "ModId.Id". |
 | `bool IsCurrent { get; }` | Link is in this dungeon now. |
 | `int Keys { get; set; }` | Small keys Link holds for this dungeon. |
+| `DungeonMap Map { get; }` | Its map, as a game's dungeon has one ([Dungeon.Map](Dungeon)): the rooms given with [ModDungeon.AddRoom](ModDungeon) and those Link has been in, where their ids place them (neighbours one apart across, 16 apart down). Another one once rooms were added or taken. |
 | `Func<ModScreen> MapScreen { get; set; }` | Its own map screen, opened with X in it instead of the engine's (the screen made each time X is pressed; null: the engine's: floors, rooms seen, Link, the compass's marks). |
 | `Mod Mod { get; }` | The mod it is of (null: one of the game data's own, made by the GD Editor). |
 | `string Name { get; set; }` | The name its map screen shows (default: its id). |
@@ -37,4 +38,4 @@ A mod's dungeon: its own small keys, big key, map and compass, as the game's dun
 | `void AddRoom(RoomId room, int floor = 0)` | A room of the dungeon, on a floor (0 = 1F, 1 = 2F, -1 = B1...): the map screen shows it once Link has the dungeon's map (rooms Link has been in show anyway, on the floor he was on). |
 | `void ClearRooms()` | Takes every room off its map (a dungeon whose rooms change: AddRoom the new ones). |
 
-**Types used here:** [DungeonId](DungeonId), [DungeonPrize](DungeonPrize), [Mod](Mod), [ModScreen](ModScreen), [RoomId](RoomId)
+**Types used here:** [DungeonId](DungeonId), [DungeonMap](DungeonMap), [DungeonPrize](DungeonPrize), [Mod](Mod), [ModScreen](ModScreen), [RoomId](RoomId)

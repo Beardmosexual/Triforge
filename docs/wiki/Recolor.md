@@ -25,6 +25,7 @@ Game.Ancillas[AncillaId.Arrow].Look = new Recolor(c => Recolor.Blue(c) > Recolor
 | Member | What it does |
 |---|---|
 | `Func<uint, uint> Color { get; }` | The colors' change (0xAABBGGRR in, 0xAABBGGRR out; a color with alpha 0 is not drawn). |
+| `Func<GamePiece, GamePiece?> Piece { get; set; }` | Changes the pieces too, each before it is drawn: moved, turned, or null to leave it out ([GraphicsRegistry.DrawGamePicture](GraphicsRegistry)). Null: they stay where the game drew them. |
 
 **Methods**
 
@@ -36,4 +37,4 @@ Game.Ancillas[AncillaId.Arrow].Look = new Recolor(c => Recolor.Blue(c) > Recolor
 | `static int Red(uint c)` | A color's red, 0-255. |
 | `static uint Rgb(int r, int g, int b)` | A color (0xAABBGGRR, opaque) from its red, green and blue. |
 
-**Types used here:** [Actor](Actor)
+**Types used here:** [Actor](Actor), [GamePiece](GamePiece)

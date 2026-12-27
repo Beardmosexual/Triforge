@@ -576,6 +576,11 @@ public static partial class Hud
             k++;
             j = dung_cur_floor ^ 0xff;
         }
+        if (j >= kDungFloorIndicator_Gfx0.Length)
+        {
+            Hud_RemoveSuperBombIndicator();   // port: a mod's dungeon higher or deeper than the game has numbers for: none shown
+            return;
+        }
         hud_write(k + 0xf2 / 2, kDungFloorIndicator_Gfx0[j]);
         hud_write(k + 0x132 / 2, kDungFloorIndicator_Gfx1[j]);
         flag_update_hud_in_nmi++;

@@ -17,6 +17,8 @@ Link, the player's character ([Game.Link](Game)): where he is (world pixels, on 
 
 | Member | What it does |
 |---|---|
+| `LinkAction ActionOfA { get; }` | What the A button would do if it were pressed now, where Link stands and as the game would choose: for a hint on the screen, or a control of one of its actions alone (a button that only dashes). Read as often as wanted: it is worked out once a frame, and changes nothing in the game. |
+| `Actor ActionTarget { get; }` | Who or what [PlayerCharacter.ActionOfA](PlayerCharacter) is about when it is a sprite: the one he would talk to, the ware he would buy. Null otherwise. |
 | `int AnimationStep { get; }` | The game's step of Link's walk / action animation (0-8). |
 | `int Arrows { get; set; }` | His arrows. |
 | `int ArrowUpgrades { get; set; }` | The arrows he can carry more than the game's 30 (the fairy's upgrades, and a mod's), 0-99. |
@@ -86,11 +88,12 @@ Link, the player's character ([Game.Link](Game)): where he is (world pixels, on 
 | `bool Receive(ReceiptId receipt)` | He holds up a game item (as in Game.Events.Player.ItemGiving) and gets it with its text, as from a chest. Only while he walks around ([WorldRegistry.IsPlaying](WorldRegistry)); false otherwise (call it again later). Game.Events.Player.ItemGiving is raised with an [ItemSourceKind.Other](ItemSourceKind) source. |
 | `bool ReceivePicture(ModImage image, int frame = 0)` | He holds up a mod's picture (a 16 x 16 frame) as a chest's item, with the item fanfare; nothing of the game's is given (the mod gives what it stands for). A text shown then (Game.Texts.Show) comes once he has put it down. Only while he walks around ([WorldRegistry.IsPlaying](WorldRegistry)); false otherwise (call it again later). The game's item events are not raised. |
 | `void SetBonusHealth(ModContext ctx, string name, int eighths)` | Heart containers the mod lends Link under a name of its own (eighths of a heart; 0 takes them back): added full, never written into the game's save, several mods' adding up (all of them: [PlayerCharacter.BonusHealth](PlayerCharacter)). Lend them again when a game file starts (Game.Events.Game.FileStarted). |
+| `void TellAction(LinkAction what, Actor who = null)` | Something of the mod's waits for A where Link stands (a board, a character it talks for itself): [PlayerCharacter.ActionOfA](PlayerCharacter) gives it instead of the game's own. Told at each frame it does, from Input.Read or Frame.Starting. |
 | `bool Wear(Equipment e, int level)` | Wears that sword / shield / armor level (1.. the best owned; armor 0..), a lesser one by choice: the game plays with it, the story's checks and the save keep the best owned ([ItemRegistry.BestOwned](ItemRegistry)). False: not owned, or not now (no game played). [ItemRegistry.Level](ItemRegistry) is the one worn. |
 | `static int StepsOf(BodyPose pose)` | How many steps a pose has. |
 
 **From [Creature](Creature):** `Damage()`, `Damaged`, `Died`, `Health`, `Kill()`
 
-**From [Actor](Actor):** `ActiveBehavior`, `ActiveLook`, `ActiveScale`, `Behavior`, `Center`, `DistanceTo()`, `Exists`, `FaceMovement()`, `Facing`, `FacingToward()`, `Floor`, `HitBox`, `IsAlive`, `Kind`, `Look`, `Move()`, `Name`, `Properties`, `Removed`, `RunOriginal()`, `Scale`, `SetVelocityAwayFrom()`, `SetVelocityToward()`, `Step()`, `ToString()`, `Touches()`, `TouchesWall()`, `Type`, `VelocityX`, `VelocityY`, `VelocityZ`, `X`, `Y`, `Z`
+**From [Actor](Actor):** `ActiveBehavior`, `ActiveLook`, `ActiveScale`, `Behavior`, `BreakTerrain()`, `Center`, `DistanceTo()`, `Exists`, `FaceMovement()`, `Facing`, `FacingToward()`, `Floor`, `HitBox`, `IsAlive`, `Kind`, `Look`, `Move()`, `Name`, `Properties`, `Removed`, `RunOriginal()`, `Scale`, `SetVelocityAwayFrom()`, `SetVelocityToward()`, `ShownAt`, `Step()`, `ToString()`, `Touches()`, `TouchesWall()`, `Type`, `VelocityX`, `VelocityY`, `VelocityZ`, `X`, `Y`, `Z`
 
-**Types used here:** [ActorKind](ActorKind), [ActorPicture](ActorPicture), [ActorType](ActorType), [BodyPose](BodyPose), [Box](Box), [Equipment](Equipment), [Facing](Facing), [Follower](Follower), [ItemId](ItemId), [LinkLimits](LinkLimits), [LinkSpeeds](LinkSpeeds), [LinkState](LinkState), [ModContext](ModContext), [ModImage](ModImage), [ModItemType](ModItemType), [ReceiptId](ReceiptId)
+**Types used here:** [Actor](Actor), [ActorKind](ActorKind), [ActorPicture](ActorPicture), [ActorType](ActorType), [BodyPose](BodyPose), [Box](Box), [Equipment](Equipment), [Facing](Facing), [Follower](Follower), [ItemId](ItemId), [LinkAction](LinkAction), [LinkLimits](LinkLimits), [LinkSpeeds](LinkSpeeds), [LinkState](LinkState), [ModContext](ModContext), [ModImage](ModImage), [ModItemType](ModItemType), [ReceiptId](ReceiptId)

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Triforge.Api;
+using Triforge.ZeldaGame;
 using static Triforge.ZeldaGame.Ram;
 
 namespace Triforge.Modding;
@@ -11,7 +12,7 @@ internal static partial class ModHooks
     private static bool s_introSeen, s_titleShown, s_skipIntro, s_itemMenu, s_bunny, s_bossBeaten;
     private static int s_introStep, s_dungeon = -1, s_bossRoom = -1, s_openMessage = -1;
     private static readonly List<int> s_killedNow = new();          // sprites killed this frame (the game's Sprite_MiniMoldorm_Recoil)
-    private static readonly bool[] s_killedInRoom = new bool[16];  // the game's slots killed since they came in
+    private static readonly bool[] s_killedInRoom = new bool[ExtSpriteSlots.Most];  // the slots killed since they came in
     private static readonly List<(ItemSource Source, int Item)> s_chests = new();
 
     // The bosses whose fall ends the fight (their parts - Arrghus's puffs, Kholdstare's shell, Vitreous's eyes,
@@ -204,8 +205,7 @@ internal static partial class ModHooks
     private static void SpriteKilled(int k)
     {
         s_killedNow.Add(k);
-        if (k < s_killedInRoom.Length)
-            s_killedInRoom[k] = true;
+        s_killedInRoom[k] = true;
     }
 
     private static bool KilledThisFrame(int k) => s_killedNow.Contains(k);
@@ -218,12 +218,12 @@ internal static partial class ModHooks
             s_bossRoom = room;
             s_bossBeaten = false;
         }
-        for (int j = 0; j < s_killedInRoom.Length; j++)
+        for (int j = 0; j <= ExtSpriteSlots.Last; j++)
             if (sprite_state[j] == 0)
                 s_killedInRoom[j] = false;
         foreach (int k in s_killedNow)
         {
-            if (k >= 16 || s_bossBeaten || ModSpriteRunner.Instance.TypeAt(k) != null)
+            if (s_bossBeaten || ModSpriteRunner.Instance.TypeAt(k) != null)
                 continue;
             int type = sprite_type[k];
             if (!EndsFight(type) || OneOfSeveral(type) && AnotherStands(type, k))
@@ -240,8 +240,8 @@ internal static partial class ModHooks
     // another of this boss's bodies still fights (in its slot, not killed)
     private static bool AnotherStands(int type, int k)
     {
-        for (int j = 0; j < 16; j++)
-            if (j != k && sprite_state[j] != 0 && sprite_type[j] == type && !s_killedInRoom[j])
+        for (int j = 0; j <= ExtSpriteSlots.Last; j++)
+            if (j != k && sprite_state[j] != 0 && sprite_type[j] == type && !ExtSpriteSlots.IsMods(j) && !s_killedInRoom[j])
                 return true;
         return false;
     }

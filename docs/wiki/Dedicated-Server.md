@@ -57,7 +57,15 @@ The console prints what the server does, each line with the time:
 [HH:mm:ss] Listening on port 47631 (the router must let it in from the Internet). Type help for the commands.
 ```
 
-`stop`, or closing the console, stops the server.
+`stop`, Ctrl+C, or closing the console, stops the server. Started without a console, as a service of the system, it runs until
+the system ends it, then leaves its players and writes its rules as `stop` does. On Linux, a service of systemd:
+
+```ini
+[Service]
+WorkingDirectory=/opt/triforge
+ExecStart=/opt/triforge/Triforge.Server
+Restart=on-failure
+```
 
 ## The server's folder
 

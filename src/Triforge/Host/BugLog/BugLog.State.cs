@@ -222,11 +222,11 @@ internal static partial class BugLog
     private static JsonArray Sprites()
     {
         var list = new JsonArray();
-        for (int k = 0; k < 16; k++)
+        for (int k = 0; k <= ExtSpriteSlots.Last; k++)
             if (Ram.sprite_state[k] != 0)
                 list.Add(new JsonObject
                 {
-                    ["slot"] = k, ["type"] = Hex(Ram.sprite_type[k]), ["name"] = Enum.GetName((SpriteId)Ram.sprite_type[k]),
+                    ["slot"] = k, ["type"] = Hex(Ram.sprite_type[k]), ["name"] = ExtSpriteSlots.IsMods(k) ? ModSpriteRunner.Instance.TypeAt(k)?.FullId : Enum.GetName((SpriteId)Ram.sprite_type[k]),
                     ["state"] = Ram.sprite_state[k], ["ai"] = Ram.sprite_ai_state[k], ["health"] = Ram.sprite_health[k],
                     ["x"] = Ram.sprite_x_lo[k] | Ram.sprite_x_hi[k] << 8, ["y"] = Ram.sprite_y_lo[k] | Ram.sprite_y_hi[k] << 8,
                 });

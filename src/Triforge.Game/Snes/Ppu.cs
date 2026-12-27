@@ -313,7 +313,7 @@ namespace Triforge.Snes
         private void ClearBackdrop(ushort[] buf)
         {
             for (int i = 0; i < buf.Length; i++)
-                buf[i] = 0x0500;
+                buf[i] = kBackdrop;
         }
 
         // Window calculation helper struct
@@ -1136,6 +1136,11 @@ namespace Triforge.Snes
             public const int BgFirst = 0x2c00, BgWords = 0x1000, ObjFirst = 0x5000, ObjWords = 0x1000;
             public ushort[] BgChars = new ushort[BgWords];
             public ushort[] ObjChars = new ushort[ObjWords];
+            /// <summary>Of its sprite set's four sheets, those the game leaves as they are in the video memory when Link
+            /// enters the area (bit n: the nth, 0x400 words): drawn from there, whatever was in memory as the bank was made.</summary>
+            public byte ObjLeft;
+            /// <summary>Whether the 8 x 8 picture at a video memory address is one of its own sprites' (not left as it is).</summary>
+            public bool HasObj(int addr) => (uint)(addr - ObjFirst) < ObjWords - 8 && (ObjLeft >> (addr - ObjFirst >> 10) & 1) == 0;
             /// <summary>Optional (a sprite's own graphics): VRAM words 0x4400-0x4FFF too, the misc sheet and sheets 6, 7.</summary>
             public ushort[] LowChars;
             public const int LowFirst = 0x4400, LowWords = 0x0c00;
@@ -1150,7 +1155,7 @@ namespace Triforge.Snes
             {
                 for (int r = 0; r < 8; r++)
                 {
-                    var row = ObjRows[r] = new ushort[16];
+                    var row = ObjRows[r] ??= new ushort[16];
                     for (int i = 1; i < 16; i++)
                         row[i] = (ushort)(Colors[0x80 + r * 16 + i] | 0x8000);
                 }
@@ -1166,18 +1171,66 @@ namespace Triforge.Snes
         public delegate int BankBlendSource(int worldX, int worldY);
         public BankBlendSource extBankBlend;
         private readonly int[] extBankBlendLine = new int[extLineLen];
-        /// <summary>The background's colors as the game shows its own this frame (a fade, a mod's tint: ZeldaGame.PaletteFade):
-        /// BGR555 to BGR555, null as they are. For the colors the game does not hold: another area's background.</summary>
-        public ushort[] bankLut;
-        /// <summary>The same for the sprites' colors: the mods' pictures, a mod's look of Link, another area's sprites.</summary>
-        public ushort[] objFadeLut;
+        /// <summary>
+        /// The color (BGR555) another area's background shows where its tiles have nothing, -1: the game's backdrop, as
+        /// everywhere. For Link in an area with something else behind its map (the pyramid's sky): it is not theirs.
+        /// </summary>
+        public int extBankGround = -1;
+        private const ushort kBackdrop = 0x0500;   // a line's pixel with nothing drawn yet
+        /// <summary>
+        /// The reverse: another area with something behind its own map (the pyramid's sky, a picture of BG1), seen from
+        /// Link's area, which shows none. Its bank (null: none in view), its place in the world (a square), and the
+        /// scroll BG1 would have there. The video memory holds the sky's tilemap wherever Link is.
+        /// </summary>
+        public AreaBank extSkyBank;
+        public int extSkyLeft, extSkyTop, extSkySize, extSkyX, extSkyY;
+        /// <summary>
+        /// What the game does to its colors this frame (a fade, a mod's tint: ZeldaGame.PaletteFade), for the colors it does
+        /// not hold; null when it shows them as they are. The background's: another area's.
+        /// </summary>
+        public ColorFade bankFade;
+        /// <summary>The same for the sprites' colors: the mods' pictures, another area's sprites.</summary>
+        public ColorFade objFade;
+        /// <summary>The same for Link's own colors (<see cref="OfLink"/>): a mod's look of him.</summary>
+        public ColorFade linkFade;
+
+        /// <summary>A fade of the game's colors: the level shown for each level of each channel (red, green, blue).</summary>
+        public sealed class ColorFade
+        {
+            public readonly byte[][] Levels = { new byte[32], new byte[32], new byte[32] };
+
+            /// <summary>The color (BGR555) as it is shown.</summary>
+            public ushort Of(ushort c) => (ushort)(Levels[0][c & 31] | Levels[1][c >> 5 & 31] << 5 | Levels[2][c >> 10 & 31] << 10);
+
+            /// <summary>How far black is on its way to white (0-1): the mirror's passage, a flash; 0 when a level gets darker.</summary>
+            public float White
+            {
+                get
+                {
+                    int least = 31;
+                    foreach (var channel in Levels)
+                    {
+                        for (int level = 0; level < 32; level++)
+                            if (channel[level] < level)
+                                return 0f;
+                        least = System.Math.Min(least, channel[0]);
+                    }
+                    return least / 31f;
+                }
+            }
+        }
+
+        /// <summary>A color's place in the palette is of Link's own: his mail (row 7 of the sprites'), his sword and shield (row 5's second half).</summary>
+        public static bool OfLink(int place) => place >= 0xf0 || (place & 0xf8) == 0xd8;
         private readonly AreaBank[] extBankLine = new AreaBank[extLineLen];
         /// <summary>Each OAM entry's sprite set when not the video memory's (another area's, a sprite's own graphics):
         /// uploaded with the OAM at the NMI (ZeldaGame.Sprite.UploadOamBanks), null for the others.</summary>
         public readonly AreaBank[] oamBank = new AreaBank[128];
 
-        private ushort BankColor(ushort c) => bankLut != null ? bankLut[c & 0x7fff] : (ushort)(c & 0x7fff);
-        private ushort ObjColor(ushort c) => objFadeLut != null ? objFadeLut[c & 0x7fff] : (ushort)(c & 0x7fff);
+        private ushort BankColor(ushort c) => bankFade != null ? bankFade.Of(c) : (ushort)(c & 0x7fff);
+        // place: that of the palette's color it stands for (a mod's picture stands for none)
+        private ushort ObjColor(ushort c, int place = 0x80) =>
+            (OfLink(place) ? linkFade : objFade) is { } fade ? fade.Of(c) : (ushort)(c & 0x7fff);
 
         // a + (b - a) * w / 256 on each channel (BGR555)
         private static ushort BlendColor(ushort a, ushort b, int w)
@@ -1250,7 +1303,8 @@ namespace Triforge.Snes
                     ushort own = (ushort)(cgram[ci] & 0x7fff);
                     if (bank != null && !bank.Kept[ci])
                         own = blend == 0 ? BankColor(bank.Colors[ci]) : BlendColor(BankColor(bank.Colors[ci]), own, blend);
-                    colors[row * 8 + i] = pixel == 0 ? (ushort)0 : (ushort)(own | 0x8000);
+                    colors[row * 8 + i] = pixel != 0 ? (ushort)(own | 0x8000)
+                        : bank != null && extBankGround >= 0 ? (ushort)(BankColor((ushort)extBankGround) | 0x8000) : (ushort)0;
                 }
             }
             return true;
@@ -1268,7 +1322,8 @@ namespace Triforge.Snes
             uint bits = (uint)bi < AreaBank.BgWords - 8
                 ? (uint)(bank.BgChars[bi] | (bank.BgChars[bi + 8] << 16))
                 : (uint)(vram[vi] | (vram[(vi + 8) & 0x7fff] << 16));
-            if (bits == 0)
+            bool ground = extBankGround >= 0 && screen == 0;
+            if (bits == 0 && !ground)
                 return;
             ushort z = (tile & 0x2000) != 0 ? zhi : zlo;
             int pal = (int)((tile & 0x1c00) >> 6);
@@ -1286,6 +1341,11 @@ namespace Triforge.Snes
                     int ci = (pal + pixel) & 0xff;
                     ushort own = bank.Kept[ci] ? (ushort)(cgram[ci] & 0x7fff) : BankColor(bank.Colors[ci]);
                     colors[dst] = blend == 0 ? own : BlendColor(own, (ushort)(cgram[ci] & 0x7fff), blend);
+                }
+                else if (ground && pixel == 0 && dstz[dst] == kBackdrop)
+                {
+                    dstz[dst] = (ushort)(zlo & 0x0f00);   // the layer's, behind everything
+                    colors[dst] = BankColor((ushort)extBankGround);
                 }
             }
         }
@@ -1389,6 +1449,21 @@ namespace Triforge.Snes
         // a, b, c (1 = 256; d is a here, as below), clipped H, clipped V, centre X, centre Y, then the map's own perspective
         // (mode7PerspectiveLow, High: 1 / a at the first and the last line, 0 none)
         public readonly float[] m7Frame = new float[9];
+
+        // Port: the same numbers for the plane of the game's own map, whichever way its lines are drawn (NotePlane, as the
+        // picture begins), for what is laid over it at the window's size (Game.World.Map.PointOn).
+        public readonly float[] m7Plane = new float[9];
+
+        /// <summary>Port: a map's picture begins; its perspective: a (1/256) at its first and its last line, 0 none.</summary>
+        public void NotePlane(int low, int high)
+        {
+            int xCenter = (short)(m7matrix[4] << 3) >> 3, yCenter = (short)(m7matrix[5] << 3) >> 3;
+            for (int i = 0; i < 3; i++)
+                m7Plane[i] = m7matrix[i] / 256f;
+            (m7Plane[3], m7Plane[4]) = (((short)(m7matrix[6] << 3) >> 3) - xCenter, ((short)(m7matrix[7] << 3) >> 3) - yCenter);
+            (m7Plane[5], m7Plane[6]) = (xCenter, yCenter);
+            (m7Plane[7], m7Plane[8]) = (low != 0 ? 256f / low : 0, high != 0 ? 256f / high : 0);
+        }
 
         // The mods' plane pixel at plane pixel (px, py): BGR555 | 0x8000, or 0.
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1523,6 +1598,7 @@ namespace Triforge.Snes
         // line buffers; the HD passes take them as they are (textures of the line buffers' width).
         public bool enhCapture;
         public float enhFade = 1f;   // the frame's screen brightness (0 black .. 1): the HD passes fade with it
+        public float enhWhite;   // how far the background is on its way to white (0 .. 1, ColorFade.White): the HD passes leave with it
         public bool enhNoMath;   // dark room with HD lights: no color math (the game's darkness), the shader darkens
         /// <summary>
         /// The main screen pixel's layer (bits 0-3) and priority level (bits 8-11, 0-15, see DrawBackgrounds: sprites of
@@ -2316,7 +2392,7 @@ namespace Triforge.Snes
                         int usedTile = ((((oam1 & 0xff) >> 4) + (row >> 3)) << 4) | (((oam1 & 0xf) + (usedCol >> 3)) & 0xf);
                         int addrIdx = (objAdr + usedTile * 16 + (row & 0x7)) & 0x7fff;
                         uint plane = (uint)(vram[addrIdx] | (vram[(addrIdx + 8) & 0x7fff] << 16));
-                        if (obank != null && (uint)(addrIdx - AreaBank.ObjFirst) < AreaBank.ObjWords - 8)
+                        if (obank != null && obank.HasObj(addrIdx))
                             plane = (uint)(obank.ObjChars[addrIdx - AreaBank.ObjFirst] | (obank.ObjChars[addrIdx - AreaBank.ObjFirst + 8] << 16));   // port: its area's sprite set
                         else if (obank?.LowChars != null && (uint)(addrIdx - AreaBank.LowFirst) < AreaBank.LowWords - 8)
                             plane = (uint)(obank.LowChars[addrIdx - AreaBank.LowFirst] | (obank.LowChars[addrIdx - AreaBank.LowFirst + 8] << 16));   // port: a sprite's own graphics
@@ -2335,7 +2411,7 @@ namespace Triforge.Snes
                                 if ((cv & 0x8000) != 0 && (objBuffer[dstIdx] & 0xff) == 0)
                                 {
                                     objBuffer[dstIdx] = zt;
-                                    extObjColor[dstIdx] = ObjColor(cv);   // (port: as the game fades its own)
+                                    extObjColor[dstIdx] = ObjColor(cv, paletteBase | 8);   // (port: as the game fades its own; row 5: his sword, his shield)
                                     trueColorLine = true;
                                 }
                             }
@@ -2353,7 +2429,7 @@ namespace Triforge.Snes
                                 {
                                     // port (modding): the sprite's own color, marked as its palette's color 0
                                     objBuffer[dstIdx] = z;
-                                    extObjColor[dstIdx] = ObjColor(own[pixel]);
+                                    extObjColor[dstIdx] = ObjColor(own[pixel], paletteBase + pixel);
                                     trueColorLine = true;
                                 }
                                 else
@@ -2438,7 +2514,7 @@ namespace Triforge.Snes
                     int usedTile = ((((oam1 & 0xff) >> 4) + (row >> 3)) << 4) | (((oam1 & 0xf) + (usedCol >> 3)) & 0xf);
                     int addrIdx = (objAdr + usedTile * 16 + (row & 0x7)) & 0x7fff;
                     uint plane = (uint)(vram[addrIdx] | (vram[(addrIdx + 8) & 0x7fff] << 16));
-                    if (ebank != null && (uint)(addrIdx - AreaBank.ObjFirst) < AreaBank.ObjWords - 8)
+                    if (ebank != null && ebank.HasObj(addrIdx))
                         plane = (uint)(ebank.ObjChars[addrIdx - AreaBank.ObjFirst] | (ebank.ObjChars[addrIdx - AreaBank.ObjFirst + 8] << 16));   // port: its area's sprite set
                     else if (ebank?.LowChars != null && (uint)(addrIdx - AreaBank.LowFirst) < AreaBank.LowWords - 8)
                         plane = (uint)(ebank.LowChars[addrIdx - AreaBank.LowFirst] | (ebank.LowChars[addrIdx - AreaBank.LowFirst + 8] << 16));   // port: a sprite's own graphics
@@ -2455,14 +2531,14 @@ namespace Triforge.Snes
                             if (own != null && (own[pixel] & 0x8000) != 0)
                             {
                                 objBuffer[dstIdx] = z;   // the sprite's own color, as in EvaluateSprites
-                                extObjColor[dstIdx] = ObjColor(own[pixel]);
+                                extObjColor[dstIdx] = ObjColor(own[pixel], paletteBase + pixel);
                                 trueColorLine = true;
                             }
                             else if (ebank != null)
                             {
                                 // port: the open world, its area's colors (as a sprite's own colors)
                                 objBuffer[dstIdx] = z;
-                                extObjColor[dstIdx] = ObjColor(ebank.Colors[paletteBase + pixel]);
+                                extObjColor[dstIdx] = ObjColor(ebank.Colors[paletteBase + pixel], paletteBase + pixel);
                                 trueColorLine = true;
                             }
                             else
@@ -2502,7 +2578,8 @@ namespace Triforge.Snes
             public bool Front;                     // in front of the game's own sprites where both overlap
             public bool Shadow;                    // the game's own shadow of a sprite, drawn as a picture (the HD shadows add none there)
             public int[] FrontRects;               // in front of them only in these rectangles (x0, y0, x1, y1 each, as X, Y)
-            public string Of;                      // on the HUD: what it is a part of there (IHostServices.HudPictureShift); null: nothing told
+            public string Of;                      // on the HUD: what it is a part of there (IHostServices.HudPicturePlace); null: nothing told
+            public bool OnlyTold;                  // among hudPieces, not drawn: the program draws it (hudSheet)
         }
 
         /// <summary>Front to back. Filled by the mod layer during a game frame, emptied before the next one.</summary>
@@ -2523,25 +2600,35 @@ namespace Triforge.Snes
         public readonly System.Collections.Generic.List<ExtObj> hudPieces = new();
         /// <summary>The mods' HUD pictures that stay where they are (the others are on a piece moved): null, all of <see cref="hudObjs"/>.</summary>
         public System.Collections.Generic.List<ExtObj> hudKept;
+        /// <summary>The HUD at another size than the game's: drawn by the program over the finished picture, not here (null: none is).</summary>
+        public Triforge.ZeldaGame.HudSheet hudSheet;
         /// <summary>The pieces show whatever the layers, the windows and the brightness are (the player moves them).</summary>
         public bool hudAlways;
         private System.Collections.Generic.List<ExtObj> HudPictures => hudKept ?? hudObjs;
 
+        /// <summary>How the HUD's layer is now: false when nothing of it shows; how far it has slid, the squares of its mosaic (1: none).</summary>
+        internal bool HudLayer(out int slidX, out int slidY, out int squares)
+        {
+            (slidX, slidY, squares) = (0, 0, 1);
+            if (hudAlways)
+                return true;
+            if (forcedBlank || !IsScreenEnabled(0, 2) || GetCurrentRenderScale(renderFlags) != 1)
+                return false;
+            slidX = bgLayer[2].hScroll & 0x3ff;
+            slidY = bgLayer[2].vScroll & 0x3ff;
+            if (slidX >= 0x200) slidX -= 0x400;
+            if (slidY >= 0x200) slidY -= 0x400;
+            if (IsMosaicEnabled(2))
+                squares = Math.Max(1, (int)mosaicSize);
+            return slidY > -224;   // (the item menu all the way down: the HUD is past the picture's foot)
+        }
+
         private void DrawHudPieces(int line)
         {
-            if (forcedBlank && !hudAlways || !hudAlways && !IsScreenEnabled(0, 2))
+            if (!HudLayer(out int hs, out int vs, out int m))
                 return;
             int scale = GetCurrentRenderScale(renderFlags);
-            if (scale != 1 && !hudAlways)
-                return;
-            BgLayer bg = bgLayer[2];
-            int hs = hudAlways ? 0 : bg.hScroll & 0x3ff, vs = hudAlways ? 0 : bg.vScroll & 0x3ff;
-            if (hs >= 0x200) hs -= 0x400;
-            if (vs >= 0x200) vs -= 0x400;
-            if (vs <= -224)
-                return;   // the item menu is all the way down: the HUD is past the picture's foot
-            bool mos = !hudAlways && IsMosaicEnabled(2);
-            int m = Math.Max(1, (int)mosaicSize);
+            bool mos = m > 1;
             int hy = (mos ? mosaicModulo[line] : line) - 1 + vs;
             int from = -extraLeftRight, to = 256 + extraLeftRight;
             PpuWindows win = hudAlways || !IsScreenWindowed(0, 2) ? PpuWindowsClear(0) : PpuWindowsCalc(2, true);
@@ -2551,12 +2638,14 @@ namespace Triforge.Snes
             int start = (line - 1) * (int)renderPitch * scale;
             if (start < 0)
                 return;
+            if (hudSheet != null && !hudAlways && IsScreenWindowed(0, 2))
+                hudSheet.CutLine(line - 1, win.edges, win.nr, win.bits);
             var span = CollectionsMarshal.AsSpan(hudPieces);
             for (int n = span.Length - 1; n >= 0; n--)   // (the front one last)
             {
                 ref var o = ref span[n];
                 int row = hy - o.Y;
-                if ((uint)row >= (uint)o.Height || o.Image == null)
+                if ((uint)row >= (uint)o.Height || o.Image == null || o.OnlyTold)
                     continue;
                 int src = (o.SrcY + (o.VFlip ? o.Height - 1 - row : row)) * o.Image.Width + o.SrcX;
                 for (int windex = 0; windex < win.nr; windex++)
@@ -2678,7 +2767,7 @@ namespace Triforge.Snes
             if (IsColorTilePixel(v))
                 return extBgColor[screen][i];
             // The backdrop (layer 5, nothing drawn) shows the mods' backdrop pictures where they are.
-            if (v == 0x0500 && extBackLine && extBackColor[i] != 0)
+            if (v == kBackdrop && extBackLine && extBackColor[i] != 0)
                 return (uint)(extBackColor[i] & 0x7fff);
             return cgram[v & 0xff];
         }
@@ -2722,6 +2811,47 @@ namespace Triforge.Snes
                     extBackLine = true;
                 }
             }
+            if (extSkyBank != null)
+                DrawSkyLine(line + 1);
+        }
+
+        // Port: another area's sky (extSkyBank) on a row of its part of the picture, behind everything as the mods' pictures.
+        private void DrawSkyLine(int row)
+        {
+            BgLayer bg1 = bgLayer[0], bg2 = bgLayer[1];
+            int wy = extWorldY + (((bg2.vScroll - extWorldY) << 22) >> 22) + row;
+            if ((uint)(wy - extSkyTop) >= (uint)extSkySize)
+                return;
+            // the world's x of the picture's pixel 0 (its first one is extraLeftRight before it)
+            int wx0 = extWorldX + (((bg2.hScroll - extWorldX) << 22) >> 22) + viewShiftX;
+            int x0 = Math.Max(-extraLeftRight, extSkyLeft - wx0), x1 = Math.Min(256 + extraLeftRight, extSkyLeft + extSkySize - wx0);
+            int y = row + viewShiftY - ShiftY(0) + extSkyY;
+            int map = bg1.tilemapAdr + (y >> 3 & 31) * 32 + ((y & 0x100) != 0 && bg1.tilemapHigher ? (bg1.tilemapWider ? 0x800 : 0x400) : 0);
+            uint bits = 0;
+            int pal = 0, at = -1;
+            bool flip = false;
+            for (int i = x0; i < x1; i++)
+            {
+                int x = i + ShiftX(0) + extSkyX;
+                if (x >> 3 != at)
+                {
+                    at = x >> 3;
+                    int tile = vram[map + (at & 31) + ((x & 0x100) != 0 && bg1.tilemapWider ? 0x400 : 0) & 0x7fff];
+                    int vi = (bg1.tileAdr + (tile & 0x3ff) * 16 + ((tile & 0x8000) != 0 ? 7 - (y & 7) : y & 7)) & 0x7fff;
+                    int bi = vi - AreaBank.BgFirst;
+                    bits = (uint)bi < AreaBank.BgWords - 8 ? (uint)(extSkyBank.BgChars[bi] | extSkyBank.BgChars[bi + 8] << 16)
+                                                           : (uint)(vram[vi] | vram[(vi + 8) & 0x7fff] << 16);
+                    pal = (tile & 0x1c00) >> 6;
+                    flip = (tile & 0x4000) != 0;
+                }
+                uint b = bits >> (flip ? x & 7 : 7 - (x & 7));
+                int pixel = (int)((b & 1) | (b >> 7) & 2 | (b >> 14) & 4 | (b >> 21) & 8);
+                int ci = pal + pixel;
+                ref ushort to = ref extBackColor[i + kPpuExtraLeftRight];
+                if (to == 0)   // (a mod's picture is before it)
+                    to = (ushort)((pixel == 0 ? 0 : extSkyBank.Kept[ci] ? cgram[ci] & 0x7fff : BankColor(extSkyBank.Colors[ci])) | 0x8000);
+            }
+            extBackLine |= x1 > x0;
         }
 
         private uint Rgb(ushort c) =>
@@ -2784,6 +2914,11 @@ namespace Triforge.Snes
             return extObjLine;
         }
 
+        // Port: what only the line renderer knows makes it draw whatever the option says: the open world (the world's map and
+        // the neighbours' own graphics) and what the effects read of the picture (enhInfo: a mod's color grade leaves the HUD and
+        // Link as they are). Not in mode 7, whose picture's size comes from the option (GetCurrentRenderScale).
+        private bool ByLines => (renderFlags & kPpuRenderFlags_NewRenderer) != 0 || mode != 7 && (extCoreToo || enhCapture);
+
         // ---- Public API ----
 
         public void RunLine(int line)
@@ -2807,7 +2942,7 @@ namespace Triforge.Snes
                 extObjLine = trueColorLine;
                 if (extObjs.Count != 0 && !forcedBlank)
                     lineHasSprites |= EvaluateExtObjs(line - 1 - viewShiftY);
-                if ((backObjs.Count != 0 || extBackLine) && !forcedBlank)
+                if ((backObjs.Count != 0 || extBackLine || extSkyBank != null) && !forcedBlank)
                     EvaluateBackObjs(line - 1 - viewShiftY);
 
                 if (line >= 225 + extraBottomCur)
@@ -2821,7 +2956,7 @@ namespace Triforge.Snes
                     return;
                 }
 
-                if ((renderFlags & kPpuRenderFlags_NewRenderer) != 0)
+                if (ByLines)
                 {
                     DrawWholeLine(line);
                 }

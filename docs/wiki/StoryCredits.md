@@ -19,8 +19,8 @@ The game's ending credits, changed piece by piece (for the whole ending replaced
 | `Func<bool> IsFast { get; set; }` | The credits go four times as fast while this says so (asked at each frame); null (default): never. |
 | `int LineWidth { get; }` | Letters in a staff line. |
 | `int SceneCount { get; }` | How many scenes the credits have. |
-| `int StaffLineCount { get; }` | How many staff lines the credits have. |
-| `string[] StaffRoll { get; }` | The staff roll of a game data in the editor's notation: a line each (394), empty for none; "~" Small2, "^" Small3, "#" big letters (the line after it their lower half: empty here); {XXXX} a tilemap word of its own. |
+| `int StaffLineCount { get; }` | How many staff lines the credits have: 394, two fewer in the Japanese versions. |
+| `string[] StaffRoll { get; }` | The staff roll as it is now, in the notation of [StoryCredits.SetStaffRoll](StoryCredits). |
 | `bool TellsDeaths { get; set; }` | The staff roll ends with the deaths in each dungeon, as the game's (default). |
 
 **Methods**
@@ -32,7 +32,7 @@ The game's ending credits, changed piece by piece (for the whole ending replaced
 | `void Reset()` | Every scene shown again, the credits as the game's (the captions and the staff roll stay as set: Game.Data.Assets.Restore). |
 | `void SetCaption(CreditsScene scene, string title, string name = null)` | Replaces a scene's caption: a line of small letters (Small2, as the game's; a second one after a line feed, in Small1, as the last scene's) and a name in big letters below (null or empty: none). |
 | `void SetStaffLine(int line, string text, CreditsStyle style = CreditsStyle.Small1)` | Sets line `line` (0-393, 8 pixels each) of the staff roll; null or empty: an empty line. Big letters take this line and the next. At its end the roll shows the deaths per dungeon on the lines 328, 332, ... 392 (the game's last page): keep those lines for its dungeon names or leave them empty. |
-| `void SetStaffRoll(string[] notation)` | The whole staff roll, a line each (394, empty for none): "~" before a line its second small style, "^" its third, "#" big letters (the line after it, their lower half, left empty); {XXXX} a tilemap word of one's own. A line the same as the game's is kept as the game has it. [StoryCredits.StaffRoll](StoryCredits) reads it back. |
+| `void SetStaffRoll(string[] notation)` | The whole staff roll, a line each ([StoryCredits.StaffLineCount](StoryCredits), empty for none): "~" before a line its second small style, "^" its third, "#" big letters (the line after it, their lower half, left empty); {XXXX} a tilemap word of one's own. A line the same as the game's is kept as the game has it. [StoryCredits.StaffRoll](StoryCredits) reads it back. |
 | `void ShowScene(CreditsScene scene)` | Shows a scene skipped by [StoryCredits.SkipScene](StoryCredits) again. |
 | `void SkipScene(CreditsScene scene)` | Skips a scene of the credits ([StoryCredits.ShowScene](StoryCredits) shows it again). |
 

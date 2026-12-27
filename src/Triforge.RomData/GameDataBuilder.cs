@@ -16,7 +16,12 @@ public static class GameDataBuilder
     public const string FileName = "zelda3_assets.dat";
 
     /// <summary>The way the data is made: one more when it changes (the data made before is made again).</summary>
-    public const int Version = 20;   // 20: the European versions' messages in their own codes; 19: the name screen's bank as the ROM has it (kNameFile_Rom); 18: the messages' own pointers; 17: Europe, the PAL operands; 16: Japan 1.1 / 1.2, Germany, the PAL text waits; 15: (its altar scene); 14: Japan 1.0's attract leftovers and legend picture; 13: the France one's night tint; 12: the France one's spotlight; 11: (its game line's operand); 10: (its operands); 9: the France one's PAL polyhedron lines; 8: the 16x16 tiles' own numbers (kMap16ToOwnNumber); 7: Japan 1.0's title triangles; 6: Japan 1.0's own tile sets; 5: the version of its code in its tables' file; 4: its dungeon map floors; 2: the France version (its tiles renumbered, its code's tables beside the data); 3: its floor indicator, map label, name filter, colours
+    public const int Version = 21;   // 21: the French, German and Canadian versions' second half of the text's tiles, their end's captions in the text layer's place, their credits' big P, and the Japanese ones' last caption whole, their roll's lines from the first; 20: the European versions' messages in their own codes; 19: the name screen's bank as the ROM has it (kNameFile_Rom); 18: the messages' own pointers; 17: Europe, the PAL operands; 16: Japan 1.1 / 1.2, Germany, the PAL text waits; 15: (its altar scene); 14: Japan 1.0's attract leftovers and legend picture; 13: the France one's night tint; 12: the France one's spotlight; 11: (its game line's operand); 10: (its operands); 9: the France one's PAL polyhedron lines; 8: the 16x16 tiles' own numbers (kMap16ToOwnNumber); 7: Japan 1.0's title triangles; 6: Japan 1.0's own tile sets; 5: the version of its code in its tables' file; 4: its dungeon map floors; 2: the France version (its tiles renumbered, its code's tables beside the data); 3: its floor indicator, map label, name filter, colours
+
+    /// <summary>The data of a ROM in <paramref name="language"/> made by that version of the builder is the one it makes
+    /// now: what changed since is in other versions of the game only (their players' alone is made again).</summary>
+    public static bool IsCurrent(int madeBy, string language) =>
+        madeBy == Version || madeBy == 20 && (language is "us" or "en");
 
     /// <summary>
     /// The game's data made from that ROM; <paramref name="dialogueRoms"/>: other versions whose dialogue (and its
@@ -78,7 +83,7 @@ public static class GameDataBuilder
             if (L.Ending != null && m.Name is "kEnding_Credits_Offs" or "kEnding_MapData" or "kEnding0_Offs" or "kEnding0_Data")
                 continue;
             if (L.Ending != null && m.Name == "kEnding_Credits_Text")
-                EndingText.Compile(assets, rom, L.Ending);
+                EndingText.Compile(assets, rom, L);
             else if (m.Words)
                 assets.Uint16(m.Name, rom.GetWords(m.Addr, m.Count));
             else
@@ -129,6 +134,8 @@ public static class GameDataBuilder
         var constants = (L.CodeConstants ?? Array.Empty<(string, byte[])>()).Append(("kGfxSheetEnds", GfxSheetEnds(rom, L))).ToList();
         if (L.CreditsLetters != null)
             constants.Add(("kCredits_Letters", L.CreditsLetters.SelectMany(t => new[] { (byte)t, (byte)(t >> 8) }).ToArray()));   // its credits' letters
+        if (L.FontSecondHalf != 0)
+            constants.Add(("kFont_SecondHalf", rom.GetBytes(L.FontSecondHalf, 0x1000)));   // its text's tiles 0x100-0x1FF
         if (L.HudNoLatinLetters)
             constants.Add(("kHud_NoLatinLetters", Array.Empty<byte>()));   // its HUD's letters are another alphabet
         if (L.Map16Renumber != null)

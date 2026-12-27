@@ -36,7 +36,7 @@ public sealed partial class WorldRules
         set => ModHost.World.SmithEntersAnyDoor = value;
     }
 
-    /// <summary>The flute's travel no longer floods the floodgate's water back.</summary>
+    /// <summary>Drained once, the floodgate stays so: Link walking into another area or the flute's travel no longer brings its water back.</summary>
     public bool FloodgateStays
     {
         get => ModHost.World.FloodgateStays;

@@ -33,8 +33,10 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [GameModule](GameModule) | 26 | The game's main modules (main_module_index): what the game is doing as a whole. Dungeon and Overworld are play indoors and outdoors (OverworldSpecial: the areas off the main map), PreDungeon and PreOverworld their loading; Interface is play held by a text box, the item menu or a map; SpotlightClose and SpotlightOpen are the closing and opening circle of a doorway; HoleToDungeon is the fall from the overworld into a room; Attract is the title's story and demo; SpawnSelect asks where to start after loading a game file. |
 | [GameOverChoice](GameOverChoice) | 3 | What Link chooses on the game over screen. |
 | [GameRegion](GameRegion) | 6 | The region a version of the game was sold in. |
+| [GameShortcut](GameShortcut) | 9 | What Triforge itself does at an input of the player's choice, beside the game's buttons ([GameControls.Shortcut](GameControls)). |
 | [GateKind](GateKind) | 6 | How a story gate opens ([StoryGate](StoryGate)): Game, by the game's own rule (the gate is left alone); Always; Never; Switch, while switch A is on; Variable, while variable A is at least B; Item, while Link has item A. |
 | [GraveKind](GraveKind) | 3 | What a gravestone does when Link moves it. |
+| [HandlerOrder](HandlerOrder) | 5 | When a handler of an event is called, beside the other mods' ([GameEvent.Subscribe](GameEvent-T)): the first ones first, and in the order they subscribed within one of these. One called later sees what those before it changed. |
 | [HazardId](HazardId) | 28 | The game's sprite types of kind Hazard (the same values as [SpriteId](SpriteId)). |
 | [HeartColor](HeartColor) | 4 | The color of Link's hearts ([HudDrawings.HeartColor](HudDrawings)): the game's red, or another of the HUD's. |
 | [HitBoxShape](HitBoxShape) | 32 | The body shapes the game has for its sprites ([Sprite.HitBoxShape](Sprite), [ModSpriteType.HitBoxShape](ModSpriteType)): a box by its width and height in pixels, placed from the sprite's position (each member says where). |
@@ -42,6 +44,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [HudPart](HudPart) | 7 | A part of the game's HUD ([HudDrawings.SetPart](HudDrawings)). |
 | [ItemId](ItemId) | 21 | The game's Y items, in the item menu's order (its HUD item numbers 1-20): `Game.Items[ItemId.Hookshot]`. |
 | [ItemSourceKind](ItemSourceKind) | 4 | What gives Link an item (Game.Events.Player.ItemGiving). |
+| [LinkAction](LinkAction) | 11 | What the A button does ([PlayerCharacter.ActionOfA](PlayerCharacter)). |
 | [LinkState](LinkState) | 26 | The game's player states (what Link is doing), for Game.Link.State. |
 | [MagicMeterColor](MagicMeterColor) | 5 | What fills the magic meter: the game's green, or another of the HUD's colors ([HudDrawings.MagicColor](HudDrawings)). |
 | [MailColor](MailColor) | 3 | The color of Link's mail (his tunic): the game's levels 0-2. |
@@ -54,6 +57,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [MusicTrack](MusicTrack) | 39 | The game's music tracks, numbered as the game asks for them (music_control) and as the MSU-1 packs number their files: [GameSound.PlayMusic](GameSound), [GameSound.ReplaceMusic](GameSound), an area's or an entrance's music. The last four are commands, not tracks. A music pack's extra tracks (MSU Deluxe, 35 on) are reached by number: `(MusicTrack)40`. |
 | [MusicTransition](MusicTransition) | 4 | How a music pack changes tracks ([GameSound.SetMusicPackTransition](GameSound)). |
 | [NpcId](NpcId) | 51 | The game's sprite types of kind Npc (the same values as [SpriteId](SpriteId)). |
+| [OptionsPage](OptionsPage) | 7 | The options' pages ([ModContext.AddOption](ModContext)). |
 | [OverworldTile](OverworldTile) | 4 | A few of the game's overworld map16 tiles by name (the ones mods use most; the game has thousands with no names: give the number for the others). With [OverworldMap.SetTile](OverworldMap), or cast to int. |
 | [PaletteId](PaletteId) | 15 | The game's palettes ([PaletteRegistry](PaletteRegistry): `Game.Graphics.Palettes[PaletteId.MainSprites]`). |
 | [ParamKind](ParamKind) | 26 | What a command's number is: how the editor offers it, how a line shows it. Most name a thing of the game by its number (Item, Sprite, Sound, Area, Room, Message...). The others: Number, a plain number; SwitchValue, off, on or the other way (0-2); SelfSwitch, A to D (0-3); Receipt, an item as Link receives it; Common, a common event's id; Frames, a time in frames (60 a second); Target, whom it is about (below 0 this event, 0 Link, else an event's id); YesNo, 0 or 1; Event, an event's id; Field, a map of the game data's own; OwnItem, an item of the project's own. |
@@ -75,6 +79,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [RoomLayout](RoomLayout) | 8 | How a room's 512 x 512 pixels are cut into parts, each seen alone with walls around it ([RoomDefinition.Layout](RoomDefinition)). |
 | [RoomObjectFamily](RoomObjectFamily) | 3 | The three families of a room's objects, each with its own ids. |
 | [RoomObjectId](RoomObjectId) | 145 | The game's room objects by name: stretchable objects (walls, floors, rails...). Made with `new RoomObject(id, x, y)`. Names that occur more than once are numbered in the order of their ids. |
+| [RoomQuarters](RoomQuarters) | 6 | Quarters of a room: a room is two by two, each about a screen large. |
 | [RoomSecretKind](RoomSecretKind) | 27 | What hides under a pot (or a bush-like object) of a room. The items are the game's for each code: a game data or a mod may change what a code gives ([ItemFunctions](ItemFunctions)). |
 | [RoomSingleObject](RoomSingleObject) | 48 | The game's room objects by name: single pieces. Made with `new RoomObject(id, x, y)`. Names that occur more than once are numbered in the order of their ids. |
 | [RoomSpecialObject](RoomSpecialObject) | 63 | The game's room objects by name: special objects (chests, pots, stairs, switches...). Made with `new RoomObject(id, x, y)`. Names that occur more than once are numbered in the order of their ids. |
@@ -95,7 +100,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [StoryNpc](StoryNpc) | 5 | The game's characters of the main story a mod may take away (or give to its own sprite). |
 | [StoryProgress](StoryProgress) | 4 | The story's step in the game file ([GameStory.Progress](GameStory), [GameStory.WorldStep](GameStory)). |
 | [StoryRule](StoryRule) | 10 | A question the game asks of its main story. Each rule has the game's own answer (given with it); a mod may answer it otherwise with [GameStory.SetRule](GameStory). |
-| [Terrain](Terrain) | 5 | What Link broke on the overworld (Game.Events.World.TerrainBroken). |
+| [Terrain](Terrain) | 6 | What is broken (Game.Events.World.TerrainBroken, [WorldRegistry.Break](WorldRegistry)). |
 | [TileBehavior](TileBehavior) | 9 | How the game treats a tile (its tile attribute): Link, enemies and shots all follow it. |
 | [TileLayer](TileLayer) | 4 | The game's layer a mod's tile picture goes on (see [TileRegistry.SetPicture](TileRegistry)). |
 | [TransportEventKind](TransportEventKind) | 3 | What happened on a transport: a connection opened or closed, a frame of bytes arrived. |

@@ -18,7 +18,8 @@ public sealed class Sky
 
     private Sky() { }
 
-    /// <summary>How much of the sky the clouds cover, 0 clear (no cloud at all) .. 1 overcast (no gap left: no sun anywhere); null: the engine's own (a few clouds).</summary>
+    /// <summary>How much of the sky the clouds cover, 0 clear (no cloud at all) .. 1 overcast (no gap left: no sun anywhere); null: the engine's own (a few clouds).
+    /// Under the trees of the Lost Woods no cloud's shadow is seen: the light only goes down as the sky gets covered.</summary>
     public float? CloudCover { get => SkyFx.CloudCover; set => SkyFx.CloudCover = value; }
 
     /// <summary>The wind: how fast the clouds drift and how slanted the rain and snow fall (1 the engine's, 0 calm, up to 4),

@@ -20,7 +20,10 @@ internal static class ModStates
                                 List<int[]> Blocks = null, Dictionary<string, ushort[]> Torches = null,
                                 int EntranceHi = 0, byte[] Ancillae = null, byte[] Garnish = null, byte[] OwArea = null,
                                 byte[] BigRoom = null, byte[] Doors = null, long Frame = -1, int PrevButtons = 0,
-                                int[] Seen = null, string SeenWorld = null, Dictionary<string, byte[]> Entrance = null);
+                                int[] Seen = null, string SeenWorld = null, Dictionary<string, byte[]> Entrance = null,
+                                byte[] OpenWorldSprites = null, Dictionary<string, ushort[]> TorchHomes = null,
+                                Dictionary<string, ushort> Pots = null, Dictionary<string, ushort> Beaten = null,
+                                ushort[] ChestPlaces = null, int[] Travel = null);
 
     private static string PathOf(string statePath) => statePath + ".mods";
 
@@ -73,12 +76,25 @@ internal static class ModStates
         BottleHolds.Instance.ToFileData();
         var state = new State(ExtSpriteSlots.Snapshot(), ModSpriteRunner.Instance.SaveSlots(), ModLoader.CoreFileData.File,
                               ModLoader.FileStores.ToDictionary(d => d.Id, d => d.Export()),
-                              RoomStore.Blocks.Select(b => new int[] { b.room, b.tile }).ToList(),
-                              RoomStore.Torches.ToDictionary(kv => kv.Key.ToString("x"), kv => kv.Value),
+                              RoomStore.SaveBlocks(), Hex(RoomStore.Torches),
                               RoomStore.EntranceHi, ExtAncillaSlots.Ancillae.Snapshot(), ExtAncillaSlots.Garnish.Snapshot(),
                               OwBigArea.SaveState(), DungBigRoom.SaveState(), ZeldaGame.DoorSlots.Snapshot(),
-                              Entrance: EntranceRegistry.Instance.Record(RoomStore.Entrance));
+                              Entrance: EntranceRegistry.Instance.Record(RoomStore.Entrance),
+                              OpenWorldSprites: ZeldaGame.OpenWorld.SaveSprites(), TorchHomes: Hex(RoomStore.TorchHomes),
+                              Pots: Hex(RoomStore.ExtPots), Beaten: Hex(Ram.sprite_where_in_room.Ext),
+                              ChestPlaces: RoomStore.ExtChestLocations.ToArray(), Travel: (int[])RoomStore.CurTravelHi.Clone());
         return state;
+    }
+
+    // by room, its number in hexadecimal in the file
+    private static Dictionary<string, T> Hex<T>(IEnumerable<KeyValuePair<int, T>> of) => of?.ToDictionary(kv => kv.Key.ToString("x"), kv => kv.Value);
+    private static Dictionary<int, T> Rooms<T>(Dictionary<string, T> of) => of?.ToDictionary(kv => Convert.ToInt32(kv.Key, 16), kv => kv.Value);
+    private static void Put<T>(Dictionary<int, T> into, Dictionary<string, T> of)
+    {
+        into?.Clear();
+        if (into != null && of != null)
+            foreach (var (room, v) in Rooms(of))
+                into[room] = v;
     }
 
     /// <summary>Puts back the mods' part of a state; false when the state has none (saved without mods).</summary>
@@ -116,19 +132,20 @@ internal static class ModStates
                 d.Import(state.File, values);
         RoomRegistry.Instance.FlagsFromFileData();
         GameMap.Instance.FromState();
-        RoomStore.ResetObjects();
-        if (state.Blocks != null)
+        RoomStore.RestoreObjects(state.Blocks, Rooms(state.Torches), Rooms(state.TorchHomes));
+        // the mods' rooms since Link came into the dungeon: pots lifted, enemies beaten (none known in a state of before 1.0.6)
+        Put(RoomStore.ExtPots, state.Pots);
+        Put(Ram.sprite_where_in_room.Ext, state.Beaten);
+        // the room he is in: its chests past the game's 6, where its stairs and holes lead
+        if (state.ChestPlaces != null)
         {
-            RoomStore.Blocks.Clear();
-            foreach (var b in state.Blocks)
-                RoomStore.Blocks.Add(((ushort)b[0], (ushort)b[1]));
+            RoomStore.ExtChestLocations.Clear();
+            RoomStore.ExtChestLocations.AddRange(state.ChestPlaces);
         }
-        if (state.Torches != null)
-        {
-            RoomStore.Torches.Clear();
-            foreach (var (k, v) in state.Torches)
-                RoomStore.Torches[Convert.ToInt32(k, 16)] = v;
-        }
+        if (state.Travel?.Length == RoomStore.CurTravelHi.Length)
+            state.Travel.CopyTo(RoomStore.CurTravelHi, 0);
+        else if (Ram.player_is_indoors != 0)
+            RoomStore.LoadTravel(Ram.dungeon_room_index);
         ModWorldRegistry.Instance.Load();
         LinkLimits.Instance.FileStarted();
         LinkBonusHealth.Instance.FromFileData();
@@ -142,7 +159,7 @@ internal static class ModStates
         ZeldaGame.DoorSlots.Restore(state.Doors);   // a mod's room's door slots past the game's 16
         DungBigRoom.LoadState(state.BigRoom);   // a mod's big room: its parts' copies, its sprites' parts
         if (!exact)
-            ZeldaGame.OpenWorld.AfterStateLoad();   // the open world: the whole world's map built again for the place loaded
+            ZeldaGame.OpenWorld.AfterStateLoad(state.OpenWorldSprites);   // the open world: the whole world's map built again for the place loaded
         return true;
     }
 }

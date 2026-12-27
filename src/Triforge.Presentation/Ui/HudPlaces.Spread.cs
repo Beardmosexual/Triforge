@@ -8,27 +8,36 @@ using Triforge.ZeldaGame;
 namespace Triforge.Presentation.Ui;
 
 /// <summary>
-/// The HUD spread over a wide picture (the options' Spread the HUD): its three parts, the magic and the item at the left, the
-/// counters in the middle, the hearts at the right, as far from their side of the picture one as the other and with the same
-/// space on both sides of the counters. Beside a touch screen's buttons, never under them.
+/// The HUD's three parts: the magic and the item at the left, the counters in the middle, the hearts at the right. Spread over a
+/// wide picture (the options' Spread the HUD), the ends are as far from their side of the picture one as the other, with the
+/// same space on both sides of the counters; beside a touch screen's buttons, never under them. At another size than the
+/// game's, each part grows or shrinks from its side.
 /// </summary>
 internal static partial class HudPlaces
 {
     private enum Part { Left, Middle, Right }
 
-    private const int kMargin = 20;                                        // from the picture's side to what is seen of the HUD
+    private const int kMargin = 20, kTop = 15;                             // from the picture's side to what is seen of the HUD, from its top
     private const int kUnderHud = 64, kUnderItems = 112, kWidest = 128;    // what is as high and as narrow as that is of the HUD's
-    private const int kCounters = 64, kHearts = 160;                       // where the counters begin, and the hearts
+    private const int kCounters = 64, kHearts = 160, kCountersMiddle = 112;   // where the counters begin, and the hearts
 
-    // How far a piece left at its place goes with its part (a mod's in the middle of the picture stays).
-    private static (int X, int Y) Spread(Piece p, Rectangle usual) => p switch
+    // Where a piece left at its place shows: with its part of the HUD; a mod's elsewhere in the picture, from its nearest side.
+    private static HudSpot Spread(Piece p, Rectangle usual, float size) => p switch
     {
-        { OfGame: HudPiece.Magic or HudPiece.ItemBox } => (Spread(Part.Left), 0),
-        { OfGame: HudPiece.Life or HudPiece.Floor } => (Spread(Part.Right), 0),
-        { OfGame: not null } => (Spread(Part.Middle), 0),
-        Found { InHd: true } => (0, 0),   // (drawn from the picture's sides already)
-        _ => usual.Center.Y >= 0 && usual.Center.Y < (p is Found ? kUnderHud : kUnderItems) && usual.Width <= kWidest ? (Spread(PartAt(usual.Center.X)), 0) : (0, 0),
+        { OfGame: HudPiece.Magic or HudPiece.ItemBox } => Spread(Part.Left),
+        { OfGame: HudPiece.Life or HudPiece.Floor } => Spread(Part.Right),
+        { OfGame: not null } => Spread(Part.Middle),
+        Found { InHd: true } => HudSpot.Usual,   // (drawn from the picture's sides already)
+        _ => usual.Center.Y >= 0 && usual.Center.Y < (p is Found ? kUnderHud : kUnderItems) && usual.Width <= kWidest ? Spread(PartAt(usual.Center.X)) : FromSide(usual, size),
     };
+
+    private static HudSpot FromSide(Rectangle box, float size)
+    {
+        var pic = Picture;
+        var place = Place.Of(box, pic);
+        int x = place.SideX switch { 'L' => pic.X, 'R' => pic.Right, _ => 128 };
+        return new(size, x * (1 - size), place.SideY == 'B' ? pic.Bottom * (1 - size) : 0);
+    }
 
     private static Part PartAt(int x) => x < kCounters ? Part.Left : x < Math.Max(kHearts, BoxOf(HudPiece.Life).X) ? Part.Middle : Part.Right;
 
@@ -49,48 +58,58 @@ internal static partial class HudPlaces
     private static Rectangle SeenOf(params HudPiece[] pieces) =>
         pieces.Select(SeenOf).Where(b => !b.IsEmpty).Aggregate(Rectangle.Empty, (a, b) => a.IsEmpty ? b : Rectangle.Union(a, b));
 
-    private static (int Side, (Rectangle, int, int) View, bool Touch, Rectangle Left, Rectangle Middle, Rectangle Right) s_spreadFor;
-    private static readonly int[] s_spread = new int[3];
+    private static (float Size, int Side, (Rectangle, int, int) View, bool Touch, Rectangle Left, Rectangle Middle, Rectangle Right) s_spreadFor;
+    private static readonly HudSpot[] s_spread = new HudSpot[3];
     private static bool s_buttonsMoved = true;
 
     static HudPlaces() => TouchPad.Placed += () => s_buttonsMoved = true;
 
-    private static int Spread(Part part)
+    private static HudSpot Spread(Part part)
     {
         int side = Side;
+        float size = Size, down = size > 1 ? kTop * (1 - size) : 0;   // (bigger: not lower)
         if (!Set.HudAtEdges || side == 0)
-            return 0;
+            // where the game has it: bigger, as one from the middle, that nothing covers another; smaller, each part at its own end
+            return size > 1 ? new(size, 128 * (1 - size), down)
+                : new(size, (part switch { Part.Left => 0, Part.Middle => kCountersMiddle, _ => 256 }) * (1 - size), 0);
         var left = SeenOf(HudPiece.Magic, HudPiece.ItemBox);
         var right = SeenOf(HudPiece.Life);
         // (the keys are counted in the dungeons only)
         var middle = Ram.link_num_keys != 0xff ? SeenOf(HudPiece.Rupees, HudPiece.Bombs, HudPiece.Arrows, HudPiece.Keys) : SeenOf(HudPiece.Rupees, HudPiece.Bombs, HudPiece.Arrows);
         bool touch = TouchPad.Shown && TouchPad.Column == 0;
-        var now = (side, View, touch, left, middle, right);
+        var now = (size, side, View, touch, left, middle, right);
         if (s_buttonsMoved || s_spreadFor != now)
         {
             s_buttonsMoved = false;
             s_spreadFor = now;
             var pic = Picture;
             var buttons = touch ? TouchPad.Parts().Select(p => p.Box).ToList() : new List<Rectangle>();
-            int toLeft = left.IsEmpty ? 0 : Math.Max(0, left.X - pic.X - kMargin), toRight = right.IsEmpty ? 0 : Math.Max(0, pic.Right - right.Right - kMargin);
-            while (toLeft > 0 && OnButton(buttons, left, -toLeft))
-                toLeft--;
-            while (toRight > 0 && OnButton(buttons, right, toRight))
-                toRight--;
-            int from = left.Right - toLeft, to = right.X + toRight, wide = middle.Width;
-            s_spread[(int)Part.Left] = -toLeft;
-            s_spread[(int)Part.Right] = toRight;
-            s_spread[(int)Part.Middle] = middle.IsEmpty ? 0
-                : left.IsEmpty || right.IsEmpty ? 128 - wide / 2 - middle.X   // (a mod hides one: the counters in the picture's middle)
-                : to - from < wide ? 0 : (from + to - wide) / 2 - middle.X;
+            // where they show as one from the middle: from there to the picture's sides, no further than the buttons
+            float usual = 128 * (1 - size);
+            HudSpot atLeft = new(size, usual, down), atRight = atLeft, inMiddle = atLeft;
+            // (bigger, they may be as wide as the picture: the free space at its sides is what is left)
+            float margin = Math.Min(kMargin * Math.Min(1, size), size > 1 ? (pic.Width - (left.Width + middle.Width + right.Width + 8) * size) / 2 : kMargin);
+            float toLeft = left.IsEmpty ? 0 : Math.Max(0, left.X * size + usual - pic.X - margin), toRight = right.IsEmpty ? 0 : Math.Max(0, pic.Right - right.Right * size - usual - margin);
+            for (; toLeft > 0 && OnButton(buttons, left, atLeft with { X = usual - toLeft }); toLeft--) { }
+            for (; toRight > 0 && OnButton(buttons, right, atRight with { X = usual + toRight }); toRight--) { }
+            atLeft = atLeft with { X = usual - Math.Max(0, toLeft) };
+            atRight = atRight with { X = usual + Math.Max(0, toRight) };
+            float from = left.Right * size + atLeft.X, to = right.X * size + atRight.X, wide = middle.Width * size;
+            static float Half(float v, float size) => size == 1 ? MathF.Truncate(v / 2) : v / 2;
+            if (!middle.IsEmpty && (left.IsEmpty || right.IsEmpty))
+                inMiddle = inMiddle with { X = 128 - Half(wide, size) - middle.X * size };   // (a mod hides one: the counters in the picture's middle)
+            else if (!middle.IsEmpty && to - from >= wide)
+                inMiddle = inMiddle with { X = Half(from + to - wide, size) - middle.X * size };
+            (s_spread[(int)Part.Left], s_spread[(int)Part.Middle], s_spread[(int)Part.Right]) = (atLeft, inMiddle, atRight);
         }
         return s_spread[(int)part];
     }
 
-    private static bool OnButton(List<Rectangle> buttons, Rectangle box, int by)
+    private static bool OnButton(List<Rectangle> buttons, Rectangle box, HudSpot spot)
     {
-        box.Offset(by, 0);
-        var shown = InWindow(box);
+        if (buttons.Count == 0)
+            return false;
+        var shown = InWindow(On(spot, box));
         return buttons.Any(shown.Intersects);
     }
 
@@ -116,10 +135,10 @@ internal static partial class HudPlaces
                 var at = p.Area();
                 if (at.IsEmpty)
                     continue;
+                var spot = SpotOf(p);
                 if (p.OfGame is HudPiece.Life && Ram.link_health_capacity <= 80)
                     at.Height -= 8;   // (one row of hearts)
-                var (dx, dy) = Shift(p);
-                at.Offset(dx, dy);
+                at = On(spot, at);
                 if (!at.Intersects(box with { Y = box.Y + down }))
                     continue;
                 down = at.Bottom + 2 - box.Y;

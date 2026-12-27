@@ -52,6 +52,25 @@ internal static class SelfTest
                 Check("its tables beside its data", File.Exists(Path.Combine(e2.Folder, Triforge.RomData.GameDataBuilder.TablesFileName)));
                 GameData.Add(File.ReadAllBytes(rom2), null, out bool again);
                 Check("the same ROM again: seen as there", again);
+                // a data made by an older Triforge (its Builder, a byte of its own): made again when it is next needed,
+                // but not where nothing changed for its version (GameDataBuilder.IsCurrent)
+                foreach (var e in new[] { GameData.Find(e2.Sha1), GameData.All().FirstOrDefault(x => x.Label == "USA") })
+                {
+                    if (e == null) continue;
+                    byte[] made = File.ReadAllBytes(e.DataPath), old = (byte[])made.Clone();
+                    old[^1] ^= 0x5a;
+                    int now = e.Builder;
+                    e.Builder = Triforge.RomData.GameDataBuilder.Version - 1;
+                    e.Save();
+                    File.WriteAllBytes(e.DataPath, old);
+                    bool keep = Triforge.RomData.GameDataBuilder.IsCurrent(e.Builder, e.Language);
+                    var got = File.ReadAllBytes(GameData.DataOf(GameData.Find(e.Sha1)));
+                    Check($"{e.Label}, made by the Triforge before: {(keep ? "kept, nothing changed for it" : "made again")}",
+                        got.AsSpan().SequenceEqual(keep ? old : made) && GameData.Find(e.Sha1).Builder == (keep ? e.Builder : now) && GameData.Find(e.Sha1).Shown == e.Shown);
+                    File.WriteAllBytes(e.DataPath, made);
+                    e.Builder = now;
+                    e.Save();
+                }
             }
             Check("SteamOS known by its name, a Steam Deck by its machine, another Linux not",
                 GameSystem.OnSteamOS("NAME=\"SteamOS\"\nID=steamos\nID_LIKE=arch\n", "") && GameSystem.OnSteamOS("ID=\"steamos\"", "") && GameSystem.OnSteamOS("ID=bazzite", "Galileo\n")

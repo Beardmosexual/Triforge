@@ -9,7 +9,7 @@ public enum Buttons
 
 Controller buttons, as the game reads them.
 
-**Reached with** `Game.Controls.Held`, `Game.Controls.HeldBefore`, `Game.Events.Input.Read[...].Held`
+**Reached with** `Game.Controls.Held`, `Game.Controls.HeldBefore`, `Game.Controls.HeldByTouch`
 
 | Value | Number | What it is |
 |---|---|---|

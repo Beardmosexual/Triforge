@@ -25,6 +25,34 @@ public sealed partial class ModScreens
     /// <summary>The open screen dims the game under it (<see cref="ModScreen.DimsGame"/>).</summary>
     internal bool DimsGame => Current?.DimsGame != false;
 
+    // ---- A replay played: what opens a screen then comes with it (a control of the mod's, an item used), and nobody is there
+    // to answer. The screen is not shown: it closes once that frame is played, as when the game went on. What was chosen on it
+    // comes with the recording: the game as it was then. (Opened by the recording's last frame, it stays: that is where the
+    // player stopped, often the very thing to look at.)
+    private readonly System.Collections.Generic.Queue<Action> _notShown = new();
+
+    private bool NotShown(bool opens, Action close)
+    {
+        if (opens || !Engine.Play.Replay.Unattended || !ModHooks.InFrame)
+            return false;
+        _notShown.Enqueue(close);
+        return true;
+    }
+
+    /// <summary>A frame was played: the screens it opened in a replay close (host).</summary>
+    internal void CloseNotShown()
+    {
+        while (_notShown.TryDequeue(out var close))
+            close();
+    }
+
+    /// <summary>Opens a menu of the engine's own for a mod's choice, as a mod's.</summary>
+    internal void Open(ModMenuScreen screen)
+    {
+        if (!NotShown(false, () => Presentation.Ui.UiScreens.Dismiss(screen)))
+            Presentation.Ui.UiScreens.Open(screen);
+    }
+
     private readonly ScreenInput s_input = new();
     private Buttons s_prev;
     private double s_heldFor;   // seconds the same buttons have been held (repeat in real time)
@@ -33,6 +61,12 @@ public sealed partial class ModScreens
     public void Open(ModScreen screen)
     {
         ArgumentNullException.ThrowIfNull(screen);
+        if (NotShown(screen.OpensInReplays, () =>
+            {
+                screen.Close();
+                Closed(screen);
+            }))
+            return;
         Current = screen;
         s_input.Frame = 0;
         s_input.Seconds = 0;
@@ -44,7 +78,8 @@ public sealed partial class ModScreens
     public void Open(ModHdScreen screen)
     {
         ArgumentNullException.ThrowIfNull(screen);
-        Presentation.Ui.UiScreens.Open(screen);
+        if (!NotShown(screen.OpensInReplays, () => Presentation.Ui.UiScreens.Dismiss(screen)))
+            Presentation.Ui.UiScreens.Open(screen);
     }
 
     /// <summary>Opens a menu the mod described (drawn and run by the engine, over the paused game).</summary>
@@ -52,7 +87,7 @@ public sealed partial class ModScreens
     public void Open(ModMenu menu)
     {
         ArgumentNullException.ThrowIfNull(menu);
-        Presentation.Ui.UiScreens.Open(new ModMenuScreen(menu, ModLoader.OwnerOf(System.Reflection.Assembly.GetCallingAssembly())));
+        Open(new ModMenuScreen(menu, ModLoader.OwnerOf(System.Reflection.Assembly.GetCallingAssembly())));
     }
 
     /// <summary>Opens an entry of a mod's page (from the options) or a startup screen; false if the mod's code threw.</summary>
@@ -61,7 +96,7 @@ public sealed partial class ModScreens
         try
         {
             if (entry.Build != null)
-                Presentation.Ui.UiScreens.Open(new ModMenuScreen(entry.Build(), entry.Mod));
+                Open(new ModMenuScreen(entry.Build(), entry.Mod));
             else if (entry.OpenHd != null)
                 Open(entry.OpenHd());
             else
@@ -96,9 +131,14 @@ public sealed partial class ModScreens
         if (screen.IsClosed && Current == screen)
         {
             Current = null;
-            try { screen.OnClose(); }
-            catch (Exception ex) { Fail(screen, "OnClose", ex); }
+            Closed(screen);
         }
+    }
+
+    private void Closed(ModScreen screen)
+    {
+        try { screen.OnClose(); }
+        catch (Exception ex) { Fail(screen, "OnClose", ex); }
     }
 
     /// <summary>Draws the open screen onto a canvas of the game picture's size (host).</summary>

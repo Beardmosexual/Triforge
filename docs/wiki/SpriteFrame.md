@@ -26,5 +26,6 @@ One picture of a game sprite ([SpritePictures.Frame](SpritePictures)): the image
 |---|---|
 | `void Draw(int x, int y, int z = 0, bool flipX = false, int priority = 2)` | Draws it this frame where the game would draw the sprite at world (`x`, `y`), `z` pixels above the ground, mirrored with `flipX` (see [GraphicsRegistry.DrawWorld](GraphicsRegistry)). |
 | `void DrawStanding(int x, int y, int foot = 16, int z = 0, bool flipX = false, int priority = 2)` | Same as [SpriteFrame.Draw](SpriteFrame), standing on the ground among the other sprites by its foot (the sprite's place plus `foot`: 16 for a sprite of 16 pixels; see [GraphicsRegistry.DrawWorldStanding](GraphicsRegistry)). |
+| `ModImage SpriteChars(int ch, int size, int palette, bool flipX = false)` | A square of the sprites' graphics the picture was made from: a boss's other parts, put together by the mod at places of its own. `ch`: Its first 8 x 8 char, 0-511, as [GraphicsRegistry.SpriteChars](GraphicsRegistry)'s and [GamePiece.Tile](GamePiece). `size`: 8 or 16 pixels. `palette`: Its colors: one of the eight sprite palettes, 0-7. `flipX`: Turned left to right. |
 
 **Types used here:** [ModImage](ModImage)

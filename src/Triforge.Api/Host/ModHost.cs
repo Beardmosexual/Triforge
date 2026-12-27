@@ -184,8 +184,15 @@ internal sealed class ModEnemyRules : IEnemyRules
     public bool RunsOwnBehavior(int k) => SpriteBehavior?.Invoke(k) == true;
     public Func<int, int> SpriteHitBoxScale;
     public int HitBoxScale(int k) => SpriteHitBoxScale?.Invoke(k) ?? 1000;
-    public Action<int, int, int> SpriteAfterDraw;
-    public void SpriteDrawn(int k, int oamStart, int oamBytes) => SpriteAfterDraw?.Invoke(k, oamStart, oamBytes);
+    // what a sprite drew, for the looks and for the debug overlay
+    public Func<int, bool> LookWatches, OverlayWatches;
+    public Action<int, byte[]> LookDrawn, OverlayDrawn;
+    public bool WatchesDrawing(int k) => LookWatches?.Invoke(k) == true || OverlayWatches?.Invoke(k) == true;
+    public void SpriteDrawn(int k, byte[] before)
+    {
+        if (OverlayWatches?.Invoke(k) == true) OverlayDrawn(k, before);
+        if (LookWatches?.Invoke(k) == true) LookDrawn(k, before);
+    }
     public Action<int, bool> Starts;
     public Action<int, bool> BossStarts;   // (BossesAway: a boss put away from its room)
     public void SpriteStarts(int k, bool prepared)
@@ -199,7 +206,7 @@ internal sealed class ModEnemyRules : IEnemyRules
     }
     private readonly Dictionary<int, int> _kept = new();   // by slot, its type: set up, whatever the game's set-up decides
     public void KeepOnceSetUp(int k, int type) => _kept[k] = type;
-    public readonly bool[] Unguarded = new bool[64], PulledFromAfar = new bool[64], Untouchable = new bool[64];   // by slot
+    public readonly bool[] Unguarded = new bool[ExtSpriteSlots.Most], PulledFromAfar = new bool[ExtSpriteSlots.Most], Untouchable = new bool[ExtSpriteSlots.Most];   // by slot
     public bool IsUnguarded(int k) => k < Unguarded.Length && Unguarded[k];
     public bool IsUntouchable(int k) => k < Untouchable.Length && Untouchable[k];
     // (a lever back up, its room left for a moment, is Link's to pull again)
@@ -210,8 +217,18 @@ internal sealed class ModEnemyRules : IEnemyRules
     public Action<int, int, bool, bool> SpriteHit;
     public void OnSpriteHit(int k, int damageClass, bool hammer, bool thrown) => SpriteHit?.Invoke(k, damageClass, hammer, thrown);
     public bool AllHeld { get; set; }
-    public readonly int[] LostFrames = new int[64];   // by slot: for how long the sprite has lost sight of Link
+    public readonly int[] LostFrames = new int[ExtSpriteSlots.Most];   // by slot: for how long the sprite has lost sight of Link
     public bool LosesLink(int k) => k < LostFrames.Length && LostFrames[k] > 0 && LostFrames[k]-- > 0;
+    /// <summary>Two slots' sprites exchanged: what is kept here by slot too.</summary>
+    public void SlotsSwapped(int a, int b)
+    {
+        foreach (var flags in new[] { Unguarded, PulledFromAfar, Untouchable }) (flags[a], flags[b]) = (flags[b], flags[a]);
+        (LostFrames[a], LostFrames[b]) = (LostFrames[b], LostFrames[a]);
+        if (SpriteSlotSpeeds is { } speeds) (speeds[a], speeds[b]) = (speeds[b], speeds[a]);
+        bool keepA = _kept.Remove(a, out int typeA), keepB = _kept.Remove(b, out int typeB);
+        if (keepA) _kept[b] = typeA;
+        if (keepB) _kept[a] = typeB;
+    }
     public Func<string, int, int, int> RespawnModSprite;
     public int RespawnSprite(string type, int x, int y) => RespawnModSprite?.Invoke(type, x, y) ?? -1;
 }

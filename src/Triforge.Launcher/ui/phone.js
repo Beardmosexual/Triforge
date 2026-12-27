@@ -278,6 +278,7 @@ function phOptions(p) {
   let rows = '', group = null;
   for (const s of tab.settings) {
     if (s.group !== group) { group = s.group; if (group) rows += phSec(esc(group)); }
+    if (s.cards) { rows += optCards(s) + `<p class="m-say">${esc(s.choiceHelp[s.current])}</p>`; continue; }
     const changed = s.original >= 0 && s.current !== s.original;
     const name = `<b>${esc(s.label)}${changed ? '<i class="dot" title="Not the original game\'s"></i>' : ''}</b>${s.restart ? '<small>At the next start</small>' : ''}`;
     rows += isToggle(s)

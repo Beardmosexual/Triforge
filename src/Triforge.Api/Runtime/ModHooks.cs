@@ -39,6 +39,9 @@ internal static partial class ModHooks
     /// <summary>The hooks run: a mod is loaded, or the game data has events with commands (MapEventRunner).</summary>
     public static bool Started { get; private set; }
 
+    /// <summary>A frame of the game is being played: what the mods do now comes from it (host).</summary>
+    public static bool InFrame { get; set; }
+
     /// <summary>The mods' frame count (Game.Events' FrameArgs), kept in the states held in memory.</summary>
     internal static long Frame => s_frame;
     internal static int PreviousButtons => (int)s_prevButtons;
@@ -378,6 +381,7 @@ internal static partial class ModHooks
         GraphicsRegistry.Instance.BeginFrame();
         RawPrevious = HeldButtons;
         HeldButtons = (Buttons)(inputs & 0xfff);
+        ModControls.BeforeFrame();
         if (EventHub.Instance.Input.Read.HasHandlers)
         {
             s_input.Frame = s_frame;
@@ -394,6 +398,7 @@ internal static partial class ModHooks
         LinkBonusHealth.Instance.Apply();
         LinkWornGear.Instance.BeforeFrame();
         LinkLimits.Instance.BeforeFrame();
+        (ZeldaGame.Sprite.AskedForA, ZeldaGame.Sprite.WareTouched, GamePeople.Asked) = (-1, -1, null);   // (told again by the sprites of this frame)
         return inputs;
     }
 
@@ -539,14 +544,7 @@ internal static partial class ModHooks
         GameStory.Instance.RaiseEvents();
 
         // Sprites (the game's 16 slots and the mods' extra ones)
-        int slots = ExtSpriteSlots.First + ExtSpriteSlots.Count;
-        if (s_spriteState.Length < slots)
-        {
-            System.Array.Resize(ref s_spriteState, slots);
-            System.Array.Resize(ref s_spriteHealth, slots);
-            System.Array.Resize(ref s_spriteType, slots);
-            System.Array.Resize(ref s_spriteMod, slots);
-        }
+        int slots = FitSlots();
         for (int k = 0; k < slots; k++)
         {
             byte st = sprite_state[k], hp = sprite_health[k];
@@ -613,7 +611,19 @@ internal static partial class ModHooks
         s_frame++;
     }
 
-    private static void ResyncSprites()
+    /// <summary>Two slots' sprites exchanged in the middle of a frame: what the last one saw of them as well.</summary>
+    internal static void SlotsSwapped(int a, int b)
+    {
+        FitSlots();
+        (s_spriteState[a], s_spriteState[b]) = (s_spriteState[b], s_spriteState[a]);
+        (s_spriteHealth[a], s_spriteHealth[b]) = (s_spriteHealth[b], s_spriteHealth[a]);
+        (s_spriteType[a], s_spriteType[b]) = (s_spriteType[b], s_spriteType[a]);
+        (s_spriteMod[a], s_spriteMod[b]) = (s_spriteMod[b], s_spriteMod[a]);
+        (s_killedInRoom[a], s_killedInRoom[b]) = (s_killedInRoom[b], s_killedInRoom[a]);
+    }
+
+    // The tables by slot as long as there are slots (the extra ones come as they are needed).
+    private static int FitSlots()
     {
         int slots = ExtSpriteSlots.First + ExtSpriteSlots.Count;
         if (s_spriteState.Length < slots)
@@ -623,6 +633,12 @@ internal static partial class ModHooks
             System.Array.Resize(ref s_spriteType, slots);
             System.Array.Resize(ref s_spriteMod, slots);
         }
+        return slots;
+    }
+
+    private static void ResyncSprites()
+    {
+        int slots = FitSlots();
         for (int k = 0; k < slots; k++)
         {
             s_spriteState[k] = sprite_state[k];

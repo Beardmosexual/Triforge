@@ -28,12 +28,6 @@ public sealed partial class GraphicsRegistry
     }
 
     /// <summary>
-    /// The game's OAM pieces of one actor drawn again (a look: <see cref="Triforge.Api.LookRunner.Pieces"/>), in
-    /// the game's order: all at the actor's depth (the lowest piece's bottom), the first OAM entry in front of the
-    /// next ones, as the PPU shows them (each piece put in by its own bottom, a boss's overlapping rings would mix
-    /// their halves).
-    /// </summary>
-    /// <summary>
     /// Inside a look's drawing (<see cref="ILook"/>): the game's own picture of the actor, as the game drew it this
     /// frame (its pieces, hidden for the look), drawn again (a look that adds to the game's picture instead of
     /// replacing it).
@@ -41,6 +35,22 @@ public sealed partial class GraphicsRegistry
     public void DrawGamePicture() =>
         DrawPieces(LookRunner.Pieces, p => SpriteChars(p.Char, p.Size, p.Attr >> 1 & 7));
 
+    /// <summary>
+    /// Inside a look's drawing: the squares the game made its picture of the actor with this frame, the first in front of the next ones.
+    /// Empty anywhere else.
+    /// </summary>
+    public System.Collections.Generic.IReadOnlyList<GamePiece> GamePieces =>
+        System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(LookRunner.Pieces, p => new GamePiece(p)));
+
+    /// <summary>
+    /// Inside a look's drawing: the game's picture of the actor with its pieces changed: each goes through <paramref name="change"/>, which gives
+    /// it back as it is, moved, turned, in other colors (<c>piece with { X = piece.X + 8 }</c>), or null to leave it out (a shadow, a weapon).
+    /// </summary>
+    public void DrawGamePicture(System.Func<GamePiece, GamePiece?> change) =>
+        DrawPieces(LookRunner.Changed(change), p => SpriteChars(p.Char, p.Size, p.Attr >> 1 & 7));
+
+    // OAM pieces drawn in the game's order: all at the actor's depth (the lowest piece's bottom), the first OAM entry in front of the
+    // next ones, as the PPU shows them (each piece put in by its own bottom, a boss's overlapping rings would mix their halves).
     internal void DrawPieces(System.Collections.Generic.IReadOnlyList<Triforge.Api.LookRunner.Piece> pieces, System.Func<Triforge.Api.LookRunner.Piece, ModImage> image)
     {
         int depth = int.MinValue;
@@ -50,8 +60,8 @@ public sealed partial class GraphicsRegistry
         {
             var p = pieces[i];
             var img = image(p);
-            if (img != null)
-                Queue(img, 0, p.X, p.Y, p.Attr >> 4 & 3, (p.Attr & 0x40) != 0, (p.Attr & 0x80) != 0, false, depth);
+            if (img != null)   // (the common shadow stays one for the HD shadows: none is added under it)
+                Queue(img, 0, p.X, p.Y, p.Attr >> 4 & 3, (p.Attr & 0x40) != 0, (p.Attr & 0x80) != 0, false, depth, shadow: p.Char is 0x6c or 0x38 && (p.Attr & 0x0e) == 0x08);
         }
     }
 
@@ -141,8 +151,8 @@ public sealed partial class GraphicsRegistry
     /// Same as <see cref="DrawScreen"/> on the HUD layer (the game's status bar and menus, which stay put when
     /// the wide camera moves the world), above everything (the HUD's tiles included). Draw it while
     /// <see cref="IsHudShown"/> for a part of the game's HUD. The player can move it (the options' Move the HUD): a picture on
-    /// a part of the game's HUD goes with it, the others are a part of their own under the mod's name (or the one it gives:
-    /// <see cref="HudDrawings.AddPart"/>).
+    /// a part of the game's HUD goes with it (out of the picture too, when that HUD is on a panel beside the game), the others
+    /// are a part of their own under the mod's name (or the one it gives: <see cref="HudDrawings.AddPart"/>).
     /// </summary>
     [MethodImpl(MethodImplOptions.NoInlining)]   // (whose code calls is asked)
     public void DrawHud(ModImage image, int frame, int x, int y)

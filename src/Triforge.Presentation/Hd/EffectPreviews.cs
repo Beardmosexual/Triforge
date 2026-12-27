@@ -36,16 +36,20 @@ public static class EffectPreviews
 
     private static readonly Dictionary<string, Kind> s_byKey = new()
     {
-        ["EnhWater"] = Water, ["EnhWaterSurface"] = Water, ["EnhWaterFoam"] = Water, ["EnhWaterMist"] = Water,
+        ["Quality"] = Water, ["EnhWater"] = Water, ["EnhWaterSurface"] = Water, ["EnhWaterFoam"] = Water, ["EnhWaterMist"] = Water,
         ["EnhReflections"] = Water, ["EnhWaterStyle"] = Water, ["EnhSkyReflection"] = Water, ["EnhWaterGlints"] = Water, ["EnhCaustics"] = Water,
         ["EnhLights"] = Lights, ["EnhAmbience"] = Lights, ["LightStrength"] = Lights, ["Brightness"] = Lights,
         ["EnhCloudShadows"] = Outdoors, ["EnhAtmosphere"] = Outdoors, ["EnhShadows"] = Outdoors, ["NoSpriteLimits"] = Outdoors,
+        ["HudSize"] = Outdoors, ["HudAtEdges"] = Outdoors,
         ["EnhDarkMiasma"] = DarkWorld,
         ["WorldMap"] = Map, ["MapNames"] = Map, ["EnhancedMode7"] = Map,
     };
 
     /// <summary>The picture a setting shows (its key), null for one with none.</summary>
     public static Kind Of(string key) => key != null && s_byKey.TryGetValue(key, out var k) ? k : null;
+
+    /// <summary>A setting of the game's HUD: only a scene drawn with it shows it, its top too.</summary>
+    internal static bool OfHud(string key) => key is "HudSize" or "HudAtEdges";
 
     /// <summary>The folder of the pictures (the player's saves).</summary>
     public static string Folder => Path.Combine(SettingsStore.Folder, "saves", "previews");

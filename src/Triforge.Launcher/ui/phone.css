@@ -99,6 +99,7 @@
 .m-set .val { display: flex; align-items: center; gap: 6px; margin: 2px; padding: 6px 8px 6px 12px; background: var(--val); font-weight: 600; line-height: 1.25; } .m-set .val span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .m-set .val svg { width: 18px; height: 18px; flex: none; color: var(--mut); }
 .m-set .seg2 { margin: 2px; width: auto; } button.m-set:active, .m-set .lab:active { background: var(--press); } .m-set:disabled { opacity: .55; }
 .m-set .dot { display: inline-block; width: 8px; height: 8px; margin-left: 8px; background: var(--gold); vertical-align: 1px; }
+.m-sets .ocards { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 6px; margin: 0; } .m-sets .m-say { margin: 6px 2px 4px; color: var(--mut); }
 .m-sets .m-sec { margin-top: 22px; } .m-sets .m-sec:first-child { margin-top: 0; } .m-sets .m-sec { margin-bottom: 6px; }
 
 /* two or three cases side by side */

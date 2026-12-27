@@ -23,6 +23,12 @@ The controller column is for a controller the system recognises (Xbox, PlayStati
 
 `Select` opens the game's options while playing and in the item menu: see [Game Options](Game-Options).
 
+### A and B the wrong way round
+
+A Nintendo Switch controller, and many made like the Super Nintendo's, tell their buttons by the letters written on them, and these letters are not at the same places as on an Xbox controller: A and B come out the wrong way round, and so do X and Y. Turn on **Swap A/B and X/Y** in the options, tab CONTROLS, group **Controller**. It changes the game, the menus and everything else at once, and the buttons drawn on the screen follow.
+
+Some of these controllers have several modes, chosen when they are switched on (8BitDo: Start + X for Windows, Start + A for a Mac, Start + Y for the Switch): in the Windows and Mac modes nothing has to be swapped.
+
 ## The engine's keys
 
 These keys belong to Triforge itself, not to a Super Nintendo button.
@@ -47,7 +53,7 @@ Closing the window while a game is played asks first, as **Quit game** does.
 
 With **Debug mode** on (the mod makers' tools), `F3` shows the debug overlay, `F3` + `B` the hitboxes and `Ctrl` + `I` the inspector; `F3` alone then no longer loads save state 3.
 
-Keys act only while the game's window has the focus.
+Keys act only while the game's window has the focus. So does the controller, unless **Controller in the background** is on (options, Controls, Controller).
 
 ## Save and quit at once
 
@@ -157,4 +163,4 @@ The keys of [the engine](#the-engines-keys) (`Esc`, `P`, `F1` … `F12`, the tur
 
 ## Playing online
 
-In a game played together, `T` (or L3 on a controller) opens the chat. It belongs to the Multiplayer mod: see [Playing Online](Playing-Online#the-chat).
+In a game played together, `T` (or the right trigger, R2, of a controller) opens the chat. It belongs to the Multiplayer mod: see [Playing Online](Playing-Online#the-chat).

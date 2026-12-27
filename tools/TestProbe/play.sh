@@ -21,7 +21,9 @@ tag=$1; hold=$2; fr=$3; shift 3
 mkdir -p "$T/saves"
 # The save file (file 1 starts in Link's house); taken once from the manual test copy.
 [ -f "$T/sram_user.dat" ] || cp "$U/saves/sram.dat" "$T/sram_user.dat"
-cp -r "$B"/*.dll "$B"/Triforge.exe "$B"/Triforge.pdb "$B"/Triforge.runtimeconfig.json "$B"/Triforge.deps.json "$B"/Content "$T"/
+# (a game still running there keeps its files: the run would be made with an older build)
+cp -r "$B"/*.dll "$B"/Triforge.exe "$B"/Triforge.pdb "$B"/Triforge.runtimeconfig.json "$B"/Triforge.deps.json "$B"/Content "$T"/ ||
+  { echo "STOP: the build was not copied to $T (a game still running there?)"; exit 1; }
 [ -d "$T/Assets" ] || cp -r "$B/Assets" "$T/"
 [ -d "$T/runtimes" ] || cp -r "$B/runtimes" "$T/" 2>/dev/null
 [ -d "$B/Branding" ] && cp -r "$B/Branding" "$T/"   # the HD screens' logo

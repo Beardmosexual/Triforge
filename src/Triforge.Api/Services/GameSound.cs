@@ -47,8 +47,16 @@ public sealed partial class GameSound
     /// </summary>
     public AmbientSound Ambient => (AmbientSound)(sound_effect_ambient != 0 ? sound_effect_ambient : sound_effect_ambient_last);
 
-    /// <summary>Starts one of the game's music tracks, as the game itself does (a command: as the methods below).</summary>
-    public void PlayMusic(MusicTrack track) => music_control = (byte)track;
+    /// <summary>
+    /// Starts one of the game's music tracks, as the game itself does (a command: as the methods below). Any track, anywhere: the
+    /// console holds one set of songs at a time (the overworld's, the rooms', the ending's), the track's own is loaded for it and the
+    /// place's comes back with the next music the game starts.
+    /// </summary>
+    public void PlayMusic(MusicTrack track)
+    {
+        music_control = (byte)track;
+        Audio.ModsTrack = (byte)track;
+    }
 
     /// <summary>The music fades out, as the game's does.</summary>
     public void FadeOutMusic() => music_control = 0xf1;

@@ -4,22 +4,31 @@ using Triforge.Presentation.Ui;
 
 namespace Triforge.Api;
 
-// Where the HUD's parts show: the player moves them in the options (Video: Spread the HUD, Move the HUD).
+// Where the HUD's parts show and how big: the player's options (Video: HUD size, Spread the HUD, Move the HUD).
 public sealed partial class HudDrawings
 {
     /// <summary>
     /// Where a part of the game's HUD shows now, in the game's pixels (<see cref="UiPainter.GamePoint"/>; the wide sides are below
-    /// 0 and past 256): where the game has it, where the HUD spread over a wide screen has it, or where the player put it. Empty while it is hidden.
+    /// 0 and past 256): where the game has it, where the HUD spread over a wide screen has it, or where the player put it, at the
+    /// HUD's <see cref="Size"/>. Empty while it is hidden.
     /// What a mod draws with <see cref="GraphicsRegistry.DrawHud"/> on a part goes with it by itself; what it draws in HD
     /// beside one starts from here.
     /// </summary>
-    public Box PlaceOf(HudPart part)
-    {
-        var of = (ZeldaGame.HudPiece)part;
-        var (x, y, w, h) = ZeldaGame.HudView.Box(of);
-        var (dx, dy) = HudPlaces.Shift(of);
-        return new Box(x + dx, y + dy, w, h);
-    }
+    public Box PlaceOf(HudPart part) => HudPlaces.PlaceOf((ZeldaGame.HudPiece)part) is var at ? new Box(at.X, at.Y, at.Width, at.Height) : default;
+
+    /// <summary>
+    /// How big the HUD shows now, 1 as the game has it: the player's option, as far as the picture has the room. What a mod draws
+    /// on the HUD, pictures and HD drawings, is drawn at that size by itself. Only what it measures in the game's pixels in
+    /// an HD drawing, to be as big as the game's own HUD (<see cref="UiPainter.GameScale"/>) or so far from one of its parts,
+    /// is to be multiplied by it.
+    /// </summary>
+    public float Size => HudPlaces.Size;
+
+    /// <summary>
+    /// How low a height of the game's HUD is at its <see cref="Size"/>, the game's pixels: what a mod draws in HD just under the HUD
+    /// (62: under the magic's bar at the left; 46: under two rows of hearts at the right) starts there, lower when the HUD is bigger.
+    /// </summary>
+    public float Under(float y) => HudPlaces.Under(y);
 
     /// <summary>
     /// A part the mod adds to the HUD, that the player can move as the game's own (the options' Move the HUD): what the mod
@@ -87,8 +96,8 @@ public sealed class ModHudPart
         }
     }
 
-    /// <summary>Where it shows now, the game's pixels: <see cref="Area"/>, moved as the player did.</summary>
-    public Box Place => HudPlaces.PlaceOf(_piece) is var at && Area is var area ? new Box(at.X, at.Y, area.Width, area.Height) : default;
+    /// <summary>Where it shows now, the game's pixels: <see cref="Area"/>, moved as the player did, at the HUD's <see cref="HudDrawings.Size"/>.</summary>
+    public Box Place => HudPlaces.PlaceOf(_piece) is var at ? new Box(at.X, at.Y, at.Width, at.Height) : default;
 
     /// <summary>Takes it away: what the mod draws in that box is no part with a name any more; a drawing in HD is not drawn any more.</summary>
     public void Remove()

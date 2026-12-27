@@ -66,6 +66,18 @@ Game.Events.Frame.Ended.Subscribe(e =>
 });
 ```
 
+## Before or after the other mods
+
+The handlers of an event are called in the order they came. A mod that must have the first word, or the last one, says it: a
+[HandlerOrder](HandlerOrder).
+
+```csharp
+// what the other mods made of the damage, seen after them
+Game.Events.Player.Damaging.Subscribe(e => context.Log($"Link loses {e.Amount}"), HandlerOrder.Last);
+```
+
+`Early` and `Late` are for most cases; `First` and `Last` for what has to stand before or after everything.
+
 ## Stop listening
 
 `Subscribe` gives back what ends the subscription.

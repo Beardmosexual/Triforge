@@ -40,8 +40,8 @@ public sealed partial class StoryCredits
 
     /// <summary>How many scenes the credits have.</summary>
     public int SceneCount => 16;
-    /// <summary>How many staff lines the credits have.</summary>
-    public int StaffLineCount => 394;
+    /// <summary>How many staff lines the credits have: 394, two fewer in the Japanese versions.</summary>
+    public int StaffLineCount => ZeldaGame.Ending.CreditsLines;
     /// <summary>Letters in a staff line.</summary>
     public int LineWidth => 32;
 
@@ -134,17 +134,19 @@ public sealed partial class StoryCredits
             lines[line] = null;
         else if (style == CreditsStyle.Big)
         {
-            lines[line] = Encode(text, style, false);
-            lines[line + 1] = Encode(text, style, true);
+            lines[line] = Centred(Encode(text, style, false));
+            lines[line + 1] = Centred(Encode(text, style, true));
         }
         else
-            lines[line] = Encode(text, style, false);
-        WriteStaff(lines);
+            lines[line] = Centred(Encode(text, style, false));
+        WriteRaw(lines);
     }
 
     /// <summary>Empties the whole staff roll (every line), to write a mod's own.</summary>
-    public void ClearStaffRoll() => WriteStaff(new byte[StaffLineCount][]);
+    public void ClearStaffRoll() => WriteRaw(new byte[StaffLineCount][]);
 
+    // each line's bytes as the game data has them: its position, its length, its letters (null: an empty line); the
+    // dungeons' lines have halves of other lengths ("1 DARK PALACE" over "LEVEL 1 DARK PALACE"), each with its own position
     private byte[][] ReadStaff()
     {
         var offs = GameData.Instance.Assets.Get("kEnding_Credits_Offs");
@@ -153,15 +155,11 @@ public sealed partial class StoryCredits
         for (int i = 0; i < StaffLineCount; i++)
         {
             int o = U16(offs, i);
-            if (text[o] == 0xff)
-                continue;
-            int n = (text[o + 1] + 1) >> 1;
-            r[i] = text.Skip(o + 2).Take(n).ToArray();
+            if (text[o] != 0xff)
+                r[i] = text.Skip(o).Take(2 + ((text[o + 1] + 1) >> 1)).ToArray();
         }
         return r;
     }
-
-    private void WriteStaff(byte[][] lines) => WriteRaw(lines.Select(l => l == null || l.Length == 0 ? null : Centred(l)).ToArray());
 
     // a line's letters with their position (centred) and length, as the game reads them
     private byte[] Centred(byte[] letters)
@@ -208,8 +206,8 @@ public sealed partial class StoryCredits
         .Append(0xa1).Select(t => (ushort)t).ToArray();
     private static readonly ushort[] kUsaDigits = { 0x3ce6, 0x3cf6 };
 
-    private static ushort[] Letters => ZeldaGame.VersionTables.Words("kCredits_Letters", kUsaLetters);
-    private static int DigitTile => ZeldaGame.VersionTables.Words("kEnding_Credits_DigitChar", kUsaDigits)[0] & 0x3ff;
+    internal static ushort[] Letters => ZeldaGame.VersionTables.Words("kCredits_Letters", kUsaLetters);
+    internal static int DigitTile => ZeldaGame.VersionTables.Words("kEnding_Credits_DigitChar", kUsaDigits)[0] & 0x3ff;
 
     private static int Palette(CreditsStyle s) => s switch { CreditsStyle.Small1 => 2, CreditsStyle.Small2 => 3, CreditsStyle.Small3 => 6, _ => 7 };
 
@@ -320,17 +318,17 @@ public sealed partial class StoryCredits
         return t.Length == 0 ? ("", false) : (kMarks[(int)(style ?? CreditsStyle.Small1)] + t, bottom);
     }
 
-    /// <summary>
-    /// The staff roll of a game data in the editor's notation: a line each (394), empty for none; "~" Small2, "^" Small3,
-    /// "#" big letters (the line after it their lower half: empty here); {XXXX} a tilemap word of its own.
-    /// </summary>
     /// <summary>The staff roll as it is now, in the notation of <see cref="SetStaffRoll"/>.</summary>
     public string[] StaffRoll => StaffNotation(GameData.Instance.Assets.Get("kEnding_Credits_Offs"),
         GameData.Instance.Assets.Get("kEnding_Credits_Text"), GameData.Instance.Assets.Get("kEnding_MapData"));
 
+    /// <summary>
+    /// The staff roll of a game data in that notation: a line each, empty for none; "~" Small2, "^" Small3, "#" big letters
+    /// (the line after it their lower half: empty here); {XXXX} a tilemap word of its own.
+    /// </summary>
     internal static string[] StaffNotation(byte[] offs, byte[] text, byte[] map)
     {
-        var r = new string[394];
+        var r = new string[offs.Length / 2];
         for (int i = 0; i < r.Length; i++)
         {
             int o = offs[i * 2] | offs[i * 2 + 1] << 8;
@@ -368,7 +366,7 @@ public sealed partial class StoryCredits
     }
 
     /// <summary>
-    /// The whole staff roll, a line each (394, empty for none): "~" before a line its second small style, "^" its third,
+    /// The whole staff roll, a line each (<see cref="StaffLineCount"/>, empty for none): "~" before a line its second small style, "^" its third,
     /// "#" big letters (the line after it, their lower half, left empty); {XXXX} a tilemap word of one's own. A line the
     /// same as the game's is kept as the game has it. <see cref="StaffRoll"/> reads it back.
     /// </summary>
@@ -377,12 +375,7 @@ public sealed partial class StoryCredits
         var offs = GameData.Instance.Assets.Get("kEnding_Credits_Offs");
         var text = GameData.Instance.Assets.Get("kEnding_Credits_Text");
         var game = StaffNotation(offs, text, GameData.Instance.Assets.Get("kEnding_MapData"));
-        var raw = new byte[StaffLineCount][];   // each line's bytes as the game data has them (position, length, letters)
-        for (int i = 0; i < StaffLineCount; i++)
-        {
-            int o = U16(offs, i);
-            if (text[o] != 0xff) raw[i] = text.Skip(o).Take(2 + ((text[o + 1] + 1) >> 1)).ToArray();
-        }
+        var raw = ReadStaff();
         var lines = new byte[StaffLineCount][];
         for (int i = 0; i < StaffLineCount && i < notation.Length; i++)
         {

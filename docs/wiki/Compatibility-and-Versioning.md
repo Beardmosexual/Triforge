@@ -70,6 +70,8 @@ The changes of each version of the API are listed in `docs/API-CHANGELOG.md` of 
   exactly its versions ([Multiplayer](Multiplayer)). That is why old versions stay available.
 - **Saved data crosses versions.** A game file saved with an older version of a mod is loaded by a newer one;
   `context.FileData.SavedVersion` says which version last saved it.
+- **A mod that only gets on with another one asks whether it is there**, in place of depending on it: `Game.Mods.IsRunning("Seasons",
+  new Version(2, 0))`, from `PostLoad` on.
 - **Dependencies name the oldest version that suits**: `"Seasons>=2.0"`. A mod whose dependency is missing or too old
   is not loaded, and the loading screen says which one.
 

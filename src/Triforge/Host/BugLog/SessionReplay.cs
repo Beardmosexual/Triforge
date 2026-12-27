@@ -26,7 +26,7 @@ internal sealed class SessionReplay
     private readonly byte[] _ram = new byte[0x20000], _sram = new byte[0x2000];   // as the last frame left them
     private readonly List<FrameInput> _frames = new();   // since the last piece
     private readonly List<ulong> _hashes = new();
-    private bool _playing;
+    private bool _playing, _changed;
     private int _since;     // the frames since the last state
     private int _states;
     private byte[] _last;   // the last state written (the file's thread)
@@ -48,6 +48,21 @@ internal sealed class SessionReplay
         _file.Add(() => piece);
     }
 
+    /// <summary>The player changed the game between two frames, by no button (an item touched on the panel): the next frame has a
+    /// state of its own, however soon it comes.</summary>
+    public void Changed() => _changed = true;
+
+    private byte[] _mods;   // the mods' part of the game as it was paused, null: it was not
+
+    /// <summary>The game is paused (a screen): what is chosen there, for the game or for a mod, is not in the buttons.</summary>
+    public void Paused()
+    {
+        if (_playing)
+            _mods ??= ModsPart;
+    }
+
+    private static byte[] ModsPart => GameHost.Events.CaptureState() ?? Array.Empty<byte>();
+
     /// <summary>A line of the bug log, kept with the game.</summary>
     public void Tell(Lazy<string> line) => _file.Add(() =>
     {
@@ -66,12 +81,14 @@ internal sealed class SessionReplay
             Stop();
             return;
         }
-        if (!_playing || _since >= kState || _since >= kShortest && !Same())
+        bool chosen = _playing && _mods != null && !(Same() && ModsPart.AsSpan().SequenceEqual(_mods));
+        _mods = null;
+        if (!_playing || _changed || chosen || _since >= kState || _since >= kShortest && !Same())
         {
             Write();
             var state = ZeldaRtl.CaptureState();
-            bool whole = _states++ % kWhole == 0, goesOn = _playing && Same();
-            (_playing, _since) = (true, 0);
+            bool whole = _states++ % kWhole == 0, goesOn = _playing && !chosen && Same();
+            (_playing, _changed, _since) = (true, false, 0);
             _file.Add(() =>
             {
                 byte[] now = state.ToBytes(), piece = ReplayFile.State(s_salt, frame, now, whole ? null : _last, goesOn);
@@ -81,7 +98,7 @@ internal sealed class SessionReplay
         }
         bool music = ZeldaRtl.MusicPlayingGiven >= 0 ? ZeldaRtl.MusicPlayingGiven != 0 : ZeldaRtl.MusicPlayingHeard;
         ZeldaRtl.MusicPlayingGiven = music ? 1 : 0;   // the frame takes what was kept (the sound goes on beside it)
-        _frames.Add(new FrameInput((ushort)buttons, music));
+        _frames.Add(new FrameInput((ushort)buttons, music, Replay.Controls));
         _since++;
     }
 

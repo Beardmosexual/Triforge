@@ -34,6 +34,13 @@ public abstract class ModScreen
 
     /// <summary>The game's picture is dimmed under the screen (by default when the game is paused under it).</summary>
     public virtual bool DimsGame => !RunsGame;
+
+    /// <summary>
+    /// It opens during a replay too: a screen for the one who watches it. False (by default): what opened it while the game was
+    /// recorded opens it again as the replay plays, but it is not shown and closes at once (<see cref="OnClose"/>), nobody being
+    /// there to answer; what was chosen on it comes with the recording.
+    /// </summary>
+    public virtual bool OpensInReplays => false;
 }
 
 /// <summary>Buttons for a mod screen (keyboard and controller, as mapped for the game).</summary>

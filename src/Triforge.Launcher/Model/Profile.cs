@@ -51,8 +51,8 @@ public sealed class Profile
     }
 
     /// <summary>
-    /// The controller's button that confirms in its game's menus, by its name in settings.json ("A", "B"...), where the player
-    /// chose another than the game's; null: the game's. The launcher's pages follow it.
+    /// The controller's button that confirms in its game's menus, by its name ("A", "B"...), where the player chose another than
+    /// the game's or swaps A with B; null: the game's. The launcher's pages follow it.
     /// </summary>
     [JsonIgnore]
     public string Confirms
@@ -62,8 +62,12 @@ public sealed class Profile
             try
             {
                 using var s = JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder, "settings.json")));
-                return s.RootElement.TryGetProperty("controls", out var c) && c.TryGetProperty("gamepadInMenus", out var line) && line.ValueKind == JsonValueKind.String
-                    && line.GetString().Split(',')[0].Trim() is { Length: > 0 } name ? name : null;
+                if (!s.RootElement.TryGetProperty("controls", out var c))
+                    return null;
+                string name = c.TryGetProperty("gamepadInMenus", out var line) && line.ValueKind == JsonValueKind.String
+                    && line.GetString().Split(',')[0].Trim() is { Length: > 0 } chosen ? chosen : null;
+                bool swapped = c.TryGetProperty("swapButtons", out var swap) && swap.ValueKind == JsonValueKind.True;
+                return !swapped ? name : (name ?? "B") switch { "A" => "B", "B" => "A", "X" => "Y", "Y" => "X", var other => other };
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException) { return null; }
         }

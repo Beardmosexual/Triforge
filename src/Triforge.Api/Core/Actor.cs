@@ -184,6 +184,25 @@ public abstract class Actor : IActor
         }
     }
 
+    /// <summary>
+    /// Where the picture being drawn shows it: the top left of its body in world pixels, raised by its height. For what a mod
+    /// draws on it at the window's size (<see cref="HudDrawings"/>), <see cref="WorldRegistry.PointOn"/> gives the window's point.
+    /// With motion smoothing, pictures are drawn between two of the game's frames and it is part of the way in them: a mark
+    /// or a light placed by <see cref="X"/> and <see cref="Y"/> would tremble around it. Elsewhere than in a drawing: its
+    /// place now.
+    /// </summary>
+    public (int X, int Y) ShownAt
+    {
+        get
+        {
+            int i = Presentation.Hd.MotionSmoothing.Drawing ? PictureObject : -1;
+            return i < 0 ? (X, Y - Z) : (X + Presentation.Hd.MotionSmoothing.ObjDX[i], Y - Z + Presentation.Hd.MotionSmoothing.ObjDY[i]);
+        }
+    }
+
+    // its number among the objects of a picture between two frames (MotionSmoothing.ObjDX); -1: none
+    internal virtual int PictureObject => -1;
+
     /// <summary>The distance in pixels to another thing's place.</summary>
     public int DistanceTo(IPlaced other) => Placement.DistanceTo(this, other);
 
@@ -195,6 +214,13 @@ public abstract class Actor : IActor
 
     /// <summary>Its body touches the other's.</summary>
     public bool Touches(IActor other) => HitBox.Overlaps(other.HitBox);
+
+    /// <summary>
+    /// Breaks the tall grass, the bushes and the pots its body (<see cref="HitBox"/>) touches, on its floor, as Link's sword does
+    /// (<see cref="WorldRegistry.Break(Box, int?, bool)"/>): how many. Called each frame, a mod's shot cuts its way through them.
+    /// <paramref name="rocks"/>: the small rocks too.
+    /// </summary>
+    public int BreakTerrain(bool rocks = false) => WorldRegistry.Instance.Break(HitBox, Floor, rocks);
 
     /// <summary>
     /// Speed set toward a place (its X, Y going there, as distances are counted), <paramref name="speed"/> in 1/16

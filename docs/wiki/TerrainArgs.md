@@ -7,7 +7,7 @@
 public struct TerrainArgs : IEquatable<TerrainArgs>
 ```
 
-The ground broken and where (world pixels). `Kind`: What was broken. `X`: Where, x (world pixels). `Y`: Where, y.
+What was broken and where (world pixels). `Kind`: What was broken. `X`: Where, x (world pixels). `Y`: Where, y.
 
 **Reached with** `Game.Events.World.TerrainBroken[...]`
 
@@ -15,7 +15,7 @@ The ground broken and where (world pixels). `Kind`: What was broken. `X`: Where,
 
 | Member | What it does |
 |---|---|
-| `TerrainArgs(Terrain Kind, int X, int Y)` | The ground broken and where (world pixels). `Kind`: What was broken. `X`: Where, x (world pixels). `Y`: Where, y. |
+| `TerrainArgs(Terrain Kind, int X, int Y)` | What was broken and where (world pixels). `Kind`: What was broken. `X`: Where, x (world pixels). `Y`: Where, y. |
 
 **Properties**
 

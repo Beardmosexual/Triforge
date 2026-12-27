@@ -78,26 +78,21 @@ public sealed class DebugOverlay
     {
         s_host = host;
         UiScreens.AddHud(DrawHud);
-        ModHost.Enemies.SpriteAfterDraw += SpriteDrawn;
+        ModHost.Enemies.OverlayWatches = _ => Inspector.Instance.IsAvailable;
+        ModHost.Enemies.OverlayDrawn = SpriteDrawn;
     }
 
     // ---- what the game's sprites drew: one that drew nothing on the screen this frame is hidden (an item in a tree
     // waiting for Link's dash, a sprite under a bush...)
-    private static readonly byte[] s_drawnAt = new byte[16];
-    private static readonly bool[] s_shown = new bool[16];
+    private static readonly byte[] s_drawnAt = new byte[Triforge.ZeldaGame.ExtSpriteSlots.Most];
+    private static readonly bool[] s_shown = new bool[Triforge.ZeldaGame.ExtSpriteSlots.Most];
 
-    private static void SpriteDrawn(int k, int oamStart, int oamBytes)
+    private static void SpriteDrawn(int k, byte[] before)
     {
-        if (k < 0 || k >= 16)
-            return;
         bool shown = false;
-        var ram = Triforge.ZeldaGame.Ram.g_ram;
-        for (int a = oamStart; a < oamStart + oamBytes && a + 1 < Triforge.ZeldaGame.Oam.oam_buf + 0x200; a += 4)
-            if (ram[a + 1] < 0xf0)   // (0xF0 and below the picture: the game's hidden entries; 0xE0-0xEF show in the extra lines)
-            {
-                shown = true;
-                break;
-            }
+        var ram = Triforge.ZeldaGame.Ram.g_ram.AsSpan(Triforge.ZeldaGame.Oam.oam_buf, before.Length);
+        for (int i = 0; i < before.Length && !shown; i += 4)   // (0xF0 and below the picture: the game's hidden entries; 0xE0-0xEF show in the extra lines)
+            shown = ram[i + 1] < 0xf0 && !ram.Slice(i, 4).SequenceEqual(before.AsSpan(i, 4));
         s_shown[k] = shown;
         s_drawnAt[k] = frame_counter;
     }
@@ -112,7 +107,7 @@ public sealed class DebugOverlay
 
     /// <summary>The actor shows nothing on the screen now (a game's sprite that drew nothing this frame, in the picture).</summary>
     internal static bool IsHidden(Actor a) =>
-        a is Sprite s && s.Slot < 16 && s.ModType == null && (s_drawnAt[s.Slot] != frame_counter || !s_shown[s.Slot]);
+        a is Sprite s && s.ModType == null && (s_drawnAt[s.Slot] != frame_counter || !s_shown[s.Slot]);
 
     /// <summary>
     /// The game shows its world steadily (in a room or an area, no transition, no menu): only then do the actors'
@@ -401,21 +396,10 @@ public sealed class DebugOverlay
     internal static Rectangle ScreenBox(UiPainter p, Actor a)
     {
         var box = a.HitBox;
-        // where the picture shows it: the picture's camera and view shift (as Game.Link.PictureCenter) and, between two
-        // of the game's frames (motion smoothing), the object part of the way as the picture draws it
-        var ppu = Triforge.ZeldaGame.ZeldaRtl.Env.ppu;
-        int i = a switch
-        {
-            PlayerCharacter => 0,
-            Sprite s when s.Slot < 16 => 1 + s.Slot,
-            Ancilla n when n.Slot < 10 => 17 + n.Slot,
-            _ => -1,
-        };
-        int dx = i < 0 ? 0 : Triforge.Presentation.Hd.MotionSmoothing.ObjDX[i], dy = i < 0 ? 0 : Triforge.Presentation.Hd.MotionSmoothing.ObjDY[i];
-        int ox = dx - GameCamera.Instance.X - Triforge.Presentation.Hd.MotionSmoothing.CamDX - ppu.viewShiftX;
-        int oy = dy - GameCamera.Instance.Y - Triforge.Presentation.Hd.MotionSmoothing.CamDY + ppu.viewShiftY;
-        var tl = p.GamePoint(box.X + ox, box.Y - a.Z + oy);
-        var br = p.GamePoint(box.Right + ox, box.Bottom - a.Z + oy);
+        var (x, y) = a.ShownAt;   // (where the picture has it, between two of the game's frames too)
+        var world = WorldRegistry.Instance;
+        var tl = world.PointOn(p, box.X + x - a.X, box.Y + y - a.Y);
+        var br = world.PointOn(p, box.Right + x - a.X, box.Bottom + y - a.Y);
         return new Rectangle((int)tl.X, (int)tl.Y, Math.Max(1, (int)(br.X - tl.X)), Math.Max(1, (int)(br.Y - tl.Y)));
     }
 

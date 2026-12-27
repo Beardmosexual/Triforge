@@ -539,6 +539,8 @@ public static class ExtSpriteSlots
 
     /// <summary>First extra slot index.</summary>
     public const int First = 16;
+    /// <summary>The slots there can be at most, the game's 16 and the extra ones: the size of a table by slot.</summary>
+    public const int Most = 256;
     /// <summary>The last slot there is: 15, the game's own, with no extra one.</summary>
     public static int Last => First + Count - 1;
 
@@ -547,16 +549,20 @@ public static class ExtSpriteSlots
 
     /// <summary>1: the extra slot holds one of the game's sprite types, run by the game's own code.</summary>
     public static readonly SpriteByteArray IsGame = new(new byte[16], 0);
+    /// <summary>The slot is a mod's own sprite: its type is only the one it borrows its rules from, so what the game does to a type leaves it alone.</summary>
+    public static bool IsMods(int k) => k >= First && IsGame[k] == 0;
 
     // ---- Extended OAM ----
-    // The sprites of the extra slots draw into these OAM entries instead of the game's 128: each slot's entries
-    // are written in a scratch part of the OAM buffer, then moved here (ExtOamTake), and the PPU draws them after
-    // the game's ones, with no count or per-line limit.
+    // The objects of the extra slots (sprites, ancillae, garnishes) draw into these OAM entries instead of the game's 128: while
+    // one runs, the whole OAM buffer is its own - what the others drew is put aside -, every place it asks for (Oam_GetBufferPosition)
+    // is given in it; then its entries are moved here, and the PPU draws them after the game's ones, with no count or per-line limit.
 
     /// <summary>The open world: each extended entry's area bank (null: the video memory's sprite set), with <see cref="Oam"/>.</summary>
     public static readonly System.Collections.Generic.List<Triforge.Snes.Ppu.AreaBank> OamBank = new();
     /// <summary>The bank of the extra slot running now (OpenWorld.SpriteBank), null for the others.</summary>
     public static Triforge.Snes.Ppu.AreaBank CurrentBank;
+    /// <summary>The colors of its own the extra slot running now draws in, by palette (null: the palettes').</summary>
+    public static ushort[][] CurrentColors;
 
     /// <summary>OAM entries of this frame: the 4 bytes of an entry and its 2 high bits (x bit 8, size).</summary>
     public static readonly System.Collections.Generic.List<(uint entry, byte high)> Oam = new();
@@ -568,54 +574,75 @@ public static class ExtSpriteSlots
     public static readonly System.Collections.Generic.List<byte> OamOrder = new();
     /// <summary>Each <see cref="Oam"/> entry's own colors (a sprite carrying its palette, as Ppu.oamColors), else null.</summary>
     public static readonly System.Collections.Generic.List<ushort[]> OamColors = new();
-    private static readonly byte[] s_oamSave = new byte[0x80], s_oamExtSave = new byte[0x20];
+    private const int kOamBytes = 0x200, kOamEntries = 0x80;
+    private static readonly byte[] s_oamSave = new byte[kOamBytes], s_oamExtSave = new byte[kOamEntries];
     // the whole x the game's own entries had noted, put back with them (the slot's entries are written over them)
-    private static readonly short[] s_trueXSave = new short[0x20];
-    private static readonly int[] s_trueXStampSave = new int[0x20];
-    private static int s_oamBytes;
-    private static readonly byte[] s_orders = new byte[0x20];   // each entry's OamOrder
+    private static readonly short[] s_trueXSave = new short[kOamEntries];
+    private static readonly int[] s_trueXStampSave = new int[kOamEntries];
+    private static readonly byte[] s_orders = new byte[kOamEntries];   // each entry's OamOrder
 
-    /// <summary>Sprite_TimersAndOam for an extra slot: its entries go to the start of the buffer, kept aside, to be drawn
-    /// before the game's entry <paramref name="order"/> (its region's end: in front of Link or behind him as in the game).</summary>
-    public static void ExtOamBegin(int bytes, byte order)
+    /// <summary>True while an extra slot's object runs: Oam_GetBufferPosition gives it places of its own buffer.</summary>
+    public static bool OamScratch { get; private set; }
+    private static int s_scratchPos;
+
+    /// <summary>An extra slot's object about to run: the OAM buffer is its own until <see cref="ExtOamEnd"/>.</summary>
+    public static void ExtOamBegin()
     {
-        System.Array.Fill(s_orders, order);
-        s_oamBytes = System.Math.Min(bytes, 0x80);
-        System.Array.Copy(Ram.g_ram, 0x800, s_oamSave, 0, s_oamBytes);
-        System.Array.Copy(Ram.g_ram, 0xa20, s_oamExtSave, 0, s_oamBytes >> 2);
+        for (int e = 0; e < kOamEntries; e++)
+            s_orders[e] = (byte)e;   // (a piece put at a place of the buffer, not asked for: drawn where that place is)
+        System.Array.Copy(Ram.g_ram, 0x800, s_oamSave, 0, kOamBytes);
+        System.Array.Copy(Ram.g_ram, 0xa20, s_oamExtSave, 0, kOamEntries);
         if (ZeldaRtl.Env.ppu is { } ppu)
         {
-            System.Array.Copy(ppu.oamTrueX, s_trueXSave, s_oamBytes >> 2);
-            System.Array.Copy(ppu.oamTrueXStamp, s_trueXStampSave, s_oamBytes >> 2);
+            System.Array.Copy(ppu.oamTrueX, s_trueXSave, kOamEntries);
+            System.Array.Copy(ppu.oamTrueXStamp, s_trueXStampSave, kOamEntries);
         }
-        for (int i = 0; i < s_oamBytes; i += 4)
+        for (int i = 0; i < kOamBytes; i += 4)
             Ram.g_ram[0x800 + i + 1] = 0xf0;   // unused entries stay hidden
-        Ram.oam_cur_ptr = 0x800;
-        Ram.oam_ext_cur_ptr = 0xa20;
+        OamScratch = true;
+        s_scratchPos = 0;
     }
 
     /// <summary>After the slot ran: its entries move to <see cref="Oam"/> and the buffer is put back.</summary>
     public static void ExtOamEnd(int slot = -1)
     {
-        if (s_oamBytes == 0)
+        if (!OamScratch)
             return;
+        OamScratch = false;
         var ppu = ZeldaRtl.Env.ppu;
-        for (int i = 0; i < s_oamBytes; i += 4)
+        for (int i = 0; i < kOamBytes; i += 4)
             if (Ram.g_ram[0x800 + i + 1] != 0xf0)
             {
                 byte high = (byte)(Ram.g_ram[0xa20 + (i >> 2)] & 3);
                 int e = i >> 2, x9 = Ram.g_ram[0x800 + i] | (high & 1) << 8;
                 AddOam(System.BitConverter.ToUInt32(Ram.g_ram, 0x800 + i), high,
-                    ppu != null && ppu.oamTrueXStamp[e] == ppu.oamStamp && (ppu.oamTrueX[e] & 0x1ff) == x9 ? ppu.oamTrueX[e] : short.MinValue, slot, null, s_orders[e]);
+                    ppu != null && ppu.oamTrueXStamp[e] == ppu.oamStamp && (ppu.oamTrueX[e] & 0x1ff) == x9 ? ppu.oamTrueX[e] : short.MinValue, slot,
+                    CurrentColors?[Ram.g_ram[0x803 + i] >> 1 & 7], s_orders[e]);
             }
-        System.Array.Copy(s_oamSave, 0, Ram.g_ram, 0x800, s_oamBytes);
-        System.Array.Copy(s_oamExtSave, 0, Ram.g_ram, 0xa20, s_oamBytes >> 2);
+        System.Array.Copy(s_oamSave, 0, Ram.g_ram, 0x800, kOamBytes);
+        System.Array.Copy(s_oamExtSave, 0, Ram.g_ram, 0xa20, kOamEntries);
         if (ppu != null)
         {
-            System.Array.Copy(s_trueXSave, ppu.oamTrueX, s_oamBytes >> 2);
-            System.Array.Copy(s_trueXStampSave, ppu.oamTrueXStamp, s_oamBytes >> 2);
+            System.Array.Copy(s_trueXSave, ppu.oamTrueX, kOamEntries);
+            System.Array.Copy(s_trueXStampSave, ppu.oamTrueXStamp, kOamEntries);
         }
-        s_oamBytes = 0;
+    }
+
+    /// <summary>The next <paramref name="bytes"/> of the running object's buffer (its start again when full), from 0x800,
+    /// drawn before the game's entry <paramref name="order"/>: the end of the region it asked for (in front of Link or behind him
+    /// as in the game). Never where it has drawn already: some draw more than they ask for (the water around Arrghus: nothing asked).</summary>
+    public static int ScratchTake(int bytes, byte order)
+    {
+        for (int at = s_scratchPos; at < s_scratchPos + System.Math.Max(bytes, 4) && at < kOamBytes; at += 4)
+            if (Ram.g_ram[0x801 + at] != 0xf0)
+                s_scratchPos = at + 4;
+        if (s_scratchPos + bytes > kOamBytes)
+            s_scratchPos = 0;
+        int p = s_scratchPos;
+        s_scratchPos += bytes;
+        for (int e = p >> 2; e < p + bytes + 3 >> 2 && e < s_orders.Length; e++)
+            s_orders[e] = order;
+        return p;
     }
 
     /// <summary>One more <see cref="Oam"/> entry, with the running slot's bank, behind those drawn at the same place.</summary>
@@ -632,9 +659,22 @@ public static class ExtSpriteSlots
         OamOrder.Insert(at, order);
     }
 
+    /// <summary>A state put back (<see cref="PortState"/>), with the entries of its frame: their banks, which it does not keep.</summary>
+    internal static void TakeBanks()
+    {
+        CurrentBank = null;
+        OamBank.Clear();
+        foreach (int slot in OamSlot)
+        {
+            int k = slot >= 0 ? slot : -3 - slot;   // (-2 - n: object n of OamOwners, a sprite of the game's slots from 1 to 16)
+            OamBank.Add(slot >= 0 || k is >= 0 and < First ? Sprite.BankOf(k) : null);
+        }
+    }
+
     /// <summary>A new frame's OAM: none.</summary>
     internal static void ClearOam()
     {
+        OamScratch = false;   // (a frame that failed in the middle of an extra slot)
         Oam.Clear();
         OamBank.Clear();
         OamTrueX.Clear();
@@ -643,48 +683,18 @@ public static class ExtSpriteSlots
         OamOrder.Clear();
     }
 
-    // ---- Scratch OAM for an extra ancilla / garnish slot ----
-    // Their routines take their OAM entries through Oam_GetBufferPosition (regions A-F) as they go: while one runs,
-    // every allocation is handed out in the scratch part instead, the game's regions untouched.
-
-    /// <summary>True while an extra ancilla or garnish slot runs (Oam_GetBufferPosition gives scratch entries).</summary>
-    public static bool OamScratch { get; private set; }
-    private static int s_scratchPos;
-
-    public static void ScratchBegin()
-    {
-        ExtOamBegin(0x80, 128);
-        OamScratch = true;
-        s_scratchPos = 0;
-    }
-
-    public static void ScratchEnd()
-    {
-        OamScratch = false;
-        ExtOamEnd();
-    }
-
-    /// <summary>The next <paramref name="bytes"/> of the scratch part (its start again when full), from 0x800,
-    /// drawn before the game's entry <paramref name="order"/>.</summary>
-    public static int ScratchTake(int bytes, byte order)
-    {
-        if (s_scratchPos + bytes > 0x80)
-            s_scratchPos = 0;
-        int p = s_scratchPos;
-        s_scratchPos += bytes;
-        for (int e = p >> 2; e < p + bytes + 3 >> 2 && e < s_orders.Length; e++)
-            s_orders[e] = order;
-        return p;
-    }
-
     internal static void Register(SpriteByteArray a) => s_bytes.Add(a);
     internal static void Register(SpriteUshortArray a) => s_words.Add(a);
 
     /// <summary>Port (modding): two sprite slots' every per-slot value exchanged (a sprite moved to another slot).</summary>
     public static void SwapSlots(int a, int b)
     {
+        SpriteTrails.Swap(a, b);
+        DungBigRoom.SlotsSwapped(a, b);
         foreach (var x in s_bytes) (x[a], x[b]) = (x[b], x[a]);
         foreach (var x in s_words) (x[a], x[b]) = (x[b], x[a]);
+        if (a < First != b < First)   // (a game's slot holds only the game's sprites)
+            (IsGame[System.Math.Min(a, b)], IsGame[System.Math.Max(a, b)]) = (0, 1);
     }
 
     /// <summary>Grows the extra slots to at least <paramref name="count"/> (contents kept).</summary>
@@ -721,7 +731,7 @@ public static class ExtSpriteSlots
             return false;
         }
         Ensure(count);
-        Clear();
+        Empty();
         foreach (var a in s_bytes) r.Read(a.Ext, 0, count);
         foreach (var a in s_words) for (int i = 0; i < count; i++) a.Ext[i] = r.ReadUInt16();
         return true;
@@ -729,6 +739,12 @@ public static class ExtSpriteSlots
 
     /// <summary>Empties every extra slot (new game, game loaded, reset).</summary>
     public static void Clear()
+    {
+        SpriteTrails.Clear();
+        Empty();
+    }
+
+    private static void Empty()
     {
         foreach (var a in s_bytes) System.Array.Clear(a.Ext);
         foreach (var a in s_words) System.Array.Clear(a.Ext);

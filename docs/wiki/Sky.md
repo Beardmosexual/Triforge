@@ -16,7 +16,7 @@ The sky over the game ([GraphicsRegistry.Sky](GraphicsRegistry)), set by a mod (
 | Member | What it does |
 |---|---|
 | `float Amount { get; }` | How much falls, 0 .. 1: a few drops .. a downpour ([Sky.SetFall](Sky)). |
-| `float? CloudCover { get; set; }` | How much of the sky the clouds cover, 0 clear (no cloud at all) .. 1 overcast (no gap left: no sun anywhere); null: the engine's own (a few clouds). |
+| `float? CloudCover { get; set; }` | How much of the sky the clouds cover, 0 clear (no cloud at all) .. 1 overcast (no gap left: no sun anywhere); null: the engine's own (a few clouds). Under the trees of the Lost Woods no cloud's shadow is seen: the light only goes down as the sky gets covered. |
 | `Precipitation Fall { get; }` | What falls ([Sky.SetFall](Sky)). |
 | `bool HideGameRain { get; set; }` | The game's own rain on the story's rainy night (its overlay added over the picture: the drops, the dark of the night and the flashes of lightning) not drawn, a mod drawing its own instead ([Sky.SetFall](Sky), [ScreenGrade.Darkness](ScreenGrade), [Sky.Flash](Sky)). Drawing only: the game runs as it does (its thunder heard, Misery Mire's rain kept). |
 | `float Rainbow { get; }` | The rainbow's strength now, 0: none ([Sky.SetRainbow](Sky)). |

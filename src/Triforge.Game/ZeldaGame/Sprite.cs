@@ -725,13 +725,14 @@ public static partial class Sprite
 
     // --- State Check Functions ---
 
+    // (port, both: a boss that waits for Link in another part of a mod's big room)
     public static bool Sprite_ReturnIfInactive(int k) =>
         sprite_state[k] != 9 || flag_unk1 != 0 || submodule_index != 0 ||
-        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0);
+        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0) || DungBigRoom.Asleep(k);
 
     public static bool Sprite_ReturnIfPaused(int k) =>
         flag_unk1 != 0 || submodule_index != 0 ||
-        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0);
+        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0) || DungBigRoom.Asleep(k);
 
     // C: sprite_main.c:7904 Sprite_ReturnIfBossFinished
     public static bool Sprite_ReturnIfBossFinished(int k)
@@ -740,8 +741,9 @@ public static partial class Sprite
             sprite_state[k] = 0;
             return true;
         }
-        for (int j = 15; j >= 0; j--) {
-            if (((GameHost.Enemies.SpriteBumpDamage ?? kSpriteInit_BumpDamage)[sprite_type[j]] & 0x10) == 0)
+        for (int j = DungBigRoom.Active ? ExtSpriteSlots.Last : 15; j >= 0; j--) {   // port: a mod's big room: the boss's part, whose
+            if (((GameHost.Enemies.SpriteBumpDamage ?? kSpriteInit_BumpDamage)[sprite_type[j]] & 0x10) == 0
+                && DungBigRoom.OfBossRoom(k, j))                                     // sprites may be in the extra slots
                 sprite_state[j] = 0;
         }
         return false;
@@ -828,9 +830,10 @@ public static partial class Sprite
     private static readonly byte[] s_oamBeforeBank = new byte[0x200];
     private static void ExecuteWithBank(int k)
     {
+        bool part = DungBigRoom.BeginSprite(k);   // port: a mod's big room: a sprite of one of its parts, with its part's flags
         if (OpenWorld.HeldForeign(k))
         {
-            // port: the open world: another area's villager or game logic, drawn but held (as during the game's transitions)
+            // port: the open world: another area's own thing (to take, to pull), drawn but held (as during the game's transitions)
             byte held = flag_unk1;
             flag_unk1 = 1;
             ExecuteWithBankInner(k);
@@ -838,12 +841,16 @@ public static partial class Sprite
         }
         else
             ExecuteWithBankInner(k);
+        if (part) DungBigRoom.EndRun();
         OpenWorld.ForgetIfGone(k);   // port: what takes the slot next is of Link's area
     }
 
+    /// <summary>Port: the graphics a sprite draws with: its own, else its area's (null: the video memory's).</summary>
+    internal static Triforge.Snes.Ppu.AreaBank BankOf(int k) => GameHost.Enemies.OwnBank(k) ?? OpenWorld.SpriteBank(k);
+
     private static void ExecuteWithBankInner(int k)
     {
-        var bank = GameHost.Enemies.OwnBank(k) ?? OpenWorld.SpriteBank(k);   // port: its own graphics, else its area's
+        var bank = BankOf(k);
         var ppu = ZeldaRtl.Env.ppu;
         ExtSpriteSlots.CurrentBank = bank;   // its entries go to the extended OAM with it (a game slot's: OamOverflow)
         if (k >= 16 || bank == null || ppu == null)
@@ -897,7 +904,14 @@ public static partial class Sprite
             Sprite_ExecuteSingle(k);
             return;
         }
-        ushort[][] own = k < 16 ? GameHost.Enemies.ColorsOf(k) : null;
+        ushort[][] own = GameHost.Enemies.ColorsOf(k);
+        if (k >= ExtSpriteSlots.First)
+        {
+            ExtSpriteSlots.CurrentColors = own;   // (its entries go to the extended OAM with them)
+            Sprite_ExecuteSingle(k);
+            ExtSpriteSlots.CurrentColors = null;
+            return;
+        }
         System.Array.Copy(Ram.g_ram, 0x800, s_oamBefore, 0, 0x200);
         Sprite_ExecuteSingle(k);
         var ppu = ZeldaRtl.Env.ppu;
@@ -989,7 +1003,7 @@ public static partial class Sprite
     {
         if (ExtSpriteSlots.OamScratch)
         {
-            // port: an extra ancilla / garnish slot draws into the extended OAM (see ExtSpriteSlots.ScratchBegin)
+            // port: an extra slot's object draws into the extended OAM (see ExtSpriteSlots.ExtOamBegin)
             int ps = ExtSpriteSlots.ScratchTake(num, OamRegionEnd(y >> 1));
             oam_ext_cur_ptr = (ushort)(0xa20 + (ps >> 2));
             oam_cur_ptr = (ushort)(0x800 + ps);
@@ -1016,6 +1030,7 @@ public static partial class Sprite
     // --- Sprite Execution ---
 
     private static readonly System.Collections.Generic.HashSet<byte> s_failedTypes = new();
+    private static readonly byte[] s_oamBeforeDraw = new byte[0x200];
 
     public static void Sprite_ExecuteSingle(int k)
     {
@@ -1023,6 +1038,8 @@ public static partial class Sprite
         if (k >= ExtSpriteSlots.First)
         {
             // Port: an extra slot's sprite draws into the extended OAM (see ExtSpriteSlots).
+            if (sprite_state[k] != 0)
+                ExtSpriteSlots.ExtOamBegin();
             Sprite_ExecuteSingleBody(k);
             ExtSpriteSlots.ExtOamEnd(k);
         }
@@ -1041,6 +1058,15 @@ public static partial class Sprite
         if (st != 0)
             Sprite_TimersAndOam(k);
         int oamStart = Oam.GetOamCurPtr(), oamBytes = ((sprite_flags2[k] & 0x1f) + 1) * 4;
+        // Port customisation (wide view): a sprite far outside the visible picture would wrap around the 9-bit
+        // OAM x and show up on the opposite side; its OAM entries are hidden (the C range never gets that far). Where it is as
+        // it begins: most are drawn, then moved. Not a Swamola: its head is sent far away as it dives, its body, each piece tested
+        // where it is, still has to follow it.
+        bool far = st != 0 && k < ExtSpriteSlots.First && sprite_type[k] != 0xcf && (Oam.SpriteOffView((ushort)(Sprite_GetX(k) - BG2HOFS_copy2))
+                || ViewReach.WholeScreen && ViewReach.PastCRange((short)(Sprite_GetX(k) - BG2HOFS_copy2), (short)(Sprite_GetY(k) - BG2VOFS_copy2)));
+        bool watched = st != 0 && GameHost.Enemies.WatchesDrawing(k);   // port: a mod's look for this sprite
+        if (watched)
+            Array.Copy(Ram.g_ram, Oam.oam_buf, s_oamBeforeDraw, 0, s_oamBeforeDraw.Length);
         // Dispatch based on state
         // port: a sprite whose code reads past its tables where the original game never puts it (a game data's or a
         // mod's: a room's people outside their rooms) goes, instead of stopping the whole frame - and with it the
@@ -1070,14 +1096,11 @@ public static partial class Sprite
                 Triforge.Diagnostics.GameLog.LogError($"sprite {type:X2} (slot {k}) taken away: its code fails here ({e.Message}) | room {dungeon_room_index:X}, area {overworld_screen_index:X}");
             return;
         }
-        // Port customisation (wide view): a sprite far outside the visible picture would wrap around the 9-bit
-        // OAM x and show up on the opposite side; hide its OAM entries (the C range never gets that far).
-        if (st != 0 && k < ExtSpriteSlots.First && (Oam.SpriteOffView((ushort)(Sprite_GetX(k) - BG2HOFS_copy2))
-                || ViewReach.WholeScreen && ViewReach.PastCRange((short)(Sprite_GetX(k) - BG2HOFS_copy2), (short)(Sprite_GetY(k) - BG2VOFS_copy2))))
+        if (far)
             for (int a = oamStart; a < oamStart + oamBytes && a < Oam.oam_buf + 0x200; a += 4)
                 Ram.g_ram[a + 1] = 0xf0;
-        if (st != 0)
-            GameHost.Enemies.SpriteDrawn(k, oamStart, oamBytes);   // port: a mod's look for this sprite
+        if (watched)
+            GameHost.Enemies.SpriteDrawn(k, s_oamBeforeDraw);
     }
 
     public static void Sprite_inactiveSprite(int k)
@@ -1092,12 +1115,7 @@ public static partial class Sprite
     {
         Sprite_Get16BitCoords(k);
         byte num = (byte)(((sprite_flags2[k] & 0x1f) + 1) * 4);
-        if (k >= ExtSpriteSlots.First)
-        {
-            // Port: an extra slot's sprite takes no entry of the game's 128: its entries go to the extended OAM.
-            ExtSpriteSlots.ExtOamBegin(num, OamRegionEnd(sort_sprites_setting == 0 ? 0 : sprite_floor[k] != 0 ? 5 : 3));
-        }
-        else if (sort_sprites_setting != 0)
+        if (sort_sprites_setting != 0)
         {
             if (sprite_floor[k] != 0) Oam_AllocateFromRegionF(num);
             else Oam_AllocateFromRegionD(num);
@@ -1106,7 +1124,7 @@ public static partial class Sprite
         {
             Oam_AllocateFromRegionA(num);
         }
-        if ((submodule_index | flag_unk1) == 0)
+        if ((submodule_index | flag_unk1) == 0 && !DungBigRoom.Asleep(k))   // port: a boss that waits for Link (a mod's big room)
         {
             if (sprite_delay_main[k] != 0) sprite_delay_main[k]--;
             if (sprite_delay_aux1[k] != 0) sprite_delay_aux1[k]--;
@@ -1428,10 +1446,10 @@ public static partial class Sprite
             if (sprite_delay_main[k] == 0)
             {
                 sprite_state[k] = 0;
-                for (int j = 15; j >= 0; j--)
+                for (int j = ExtSpriteSlots.Last; j >= 0; j--)   // port: the sprites of the extra slots too (15 with none)
                     if (sprite_state[j] == 4) return;
                 load_chr_halfslot_even_odd = 1;
-                if (!Sprite_CheckIfScreenIsClear()) flag_block_link_menu = 0;
+                if (!Sprite_CheckIfBossScreenIsClear(k)) flag_block_link_menu = 0;
             }
             else
             {
@@ -1445,7 +1463,7 @@ public static partial class Sprite
         {
             sprite_state[k] = 0;
             flag_is_link_immobilized = 0;
-            if (player_near_pit_state != 2 && Sprite_CheckIfScreenIsClear())
+            if (player_near_pit_state != 2 && Sprite_CheckIfBossScreenIsClear(k))
             {
                 if (sprite_type[k] >= 0xd6) music_control = 0x13;
                 else if (sprite_type[k] == 0x7a) PrepareDungeonExitFromBossFight();
@@ -1658,7 +1676,12 @@ public static partial class Sprite
         sprite_health[k] = (byte)tt;
         sprite_give_damage[k] = 0;
         if (tt > 0) return;
+        Sprite_OutOfHealth(k);
+    }
 
+    // C: the rest of Sprite_MiniMoldorm_Recoil (apart for Sprite_EndBoss)
+    private static void Sprite_OutOfHealth(int k)
+    {
         if (sprite_die_action[k] == 0)
         {
             if (sprite_state[k] == 11) sprite_die_action[k] = 3;
@@ -1719,6 +1742,7 @@ public static partial class Sprite
         {
             if (sprite_state[j] == 0)
             {
+                DungBigRoom.Spawned(j);   // port: a mod's big room: of the part of the sprite that makes it
                 sprite_type[j] = what;
                 sprite_state[j] = 9;
                 info.r0_x = Sprite_GetX(k);
@@ -1920,9 +1944,9 @@ public static partial class Sprite
             {
                 if (garnish_type[i] == 0)
                     continue;
-                ExtSpriteSlots.ScratchBegin();
+                ExtSpriteSlots.ExtOamBegin();
                 Garnish_ExecuteSingle(i);
-                ExtSpriteSlots.ScratchEnd();
+                ExtSpriteSlots.ExtOamEnd();
             }
         }
     }
@@ -2183,7 +2207,7 @@ public static partial class Sprite
         if (dung_hdr_collision == 4) { sprite_floor[k] = byte_7E0FB6; return; }
         sprite_floor[k] = 0;
         Sprite_CheckTileCollisionSingleLayer(k);
-        Set_byte_7FFABC(k, sprite_tiletype);
+        SpriteTrails.SetFloor(k, sprite_tiletype);
     }
 
     private static void Sprite_CheckTileCollisionSingleLayer(int k)
@@ -2223,7 +2247,7 @@ public static partial class Sprite
         }
         else if (sprite_tiletype == 0xc)
         {
-            if (Get_byte_7FFABC(k) == 0x1c) { SpriteFall_AdjustPosition(k); sprite_wallcoll[k] |= 0x20; }
+            if (SpriteTrails.GetFloor(k) == 0x1c) { SpriteFall_AdjustPosition(k); sprite_wallcoll[k] |= 0x20; }
         }
         else if (sprite_tiletype >= 0x68 && sprite_tiletype < 0x6c) Sprite_ApplyConveyor(k, sprite_tiletype);
         else if (sprite_tiletype == 8) { if (dung_hdr_collision == 4) Sprite_ApplyConveyor(k, 0x6a); }
@@ -2388,9 +2412,10 @@ public static partial class Sprite
 
     public static void Sprite_KillFriends()
     {
-        for (int j = 15; j >= 0; j--)
+        for (int j = ExtSpriteSlots.Last; j >= 0; j--)   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
         {
-            if (j != cur_object_index && sprite_state[j] != 0 && (sprite_defl_bits[j] & 2) == 0 && sprite_type[j] != 0x7a)
+            if (j != cur_object_index && sprite_state[j] != 0 && (sprite_defl_bits[j] & 2) == 0 && sprite_type[j] != 0x7a && !ExtSpriteSlots.IsMods(j)
+                && DungBigRoom.SamePart(cur_object_index, j))   // port: a mod's big room: those of the boss's part
             {
                 sprite_state[j] = 6;
                 sprite_delay_main[j] = 15;
@@ -3100,7 +3125,7 @@ public static partial class Sprite
     public static bool Sprite_ReturnIfLifted(int k)
     {
         if ((submodule_index | button_b_frames | flag_unk1) != 0 || sprite_floor[k] != link_is_on_lower_level) return false;
-        for (int j = 15; j >= 0; j--) if (sprite_state[j] == 10) return false;
+        for (int j = ExtSpriteSlots.Last; j >= 0; j--) if (sprite_state[j] == 10) return false;   // port: the sprites of the extra slots too (15 with none)
         if (sprite_type[k] != 0xb && sprite_type[k] != 0x4a && (sprite_x_vel[k] | sprite_y_vel[k]) != 0) return false;
         if (link_is_running != 0) return false;
         return Sprite_ReturnIfLiftedPermissive(k);
@@ -3258,11 +3283,35 @@ public static partial class Sprite
         Sprite_ApplyRecoilToLink(k, (byte)(Sign8((byte)(button_b_frames - 9)) ? 8 : 16));
         Link_PlaceWeaponTink(); set_when_damaging_enemies = 0x90;
     }
+    // port: the sprite A was asked for in the last frame, close enough to Link to do something with it (-1: none). Only for what
+    // shows it (Game.Link.ActionOfA): the game never reads it.
+    public static int AskedForA = -1;
+
+    // port: the ware of a shop Link touches (-1: none), bought with A too; the C looks at A first, then asks if he touches it.
+    public static int WareTouched = -1;
+
+    /// <summary>A was just pressed, for a sprite close enough to Link to do something with it (the C's filtered_joypad_L &amp; 0x80).</summary>
+    public static bool Sprite_PressedA(int k)
+    {
+        AskedForA = k;
+        return (filtered_joypad_L & 0x80) != 0;
+    }
+
+    // The same for who answers only the Link that faces him (told as Sprite_DirectionToFaceLink tells it, that writes tmp_counter).
+    private static bool Sprite_PressedAFacing(int k)
+    {
+        PairU8 below = Sprite_IsBelowLink(k), right = Sprite_IsRightOfLink(k);
+        byte ym = Sign8(below.b) ? (byte)(-(sbyte)below.b) : below.b, xm = Sign8(right.b) ? (byte)(-(sbyte)right.b) : right.b;
+        if (link_direction_facing == (xm >= ym ? right.a == 0 ? 4 : 6 : below.a == 0 ? 0 : 2))
+            AskedForA = k;
+        return (filtered_joypad_L & 0x80) != 0;
+    }
+
     public static int Sprite_ShowSolicitedMessage(int k, ushort msg)
     {
         byte[] kShowMessageFacing_Tab0 = { 4, 6, 0, 2 };
         dialogue_message_index = msg;
-        if (!Sprite_CheckDamageToLink_same_layer(k) || Sprite_CheckIfLinkIsBusy() || (filtered_joypad_L & 0x80) == 0 || sprite_delay_aux4[k] != 0 || link_auxiliary_state == 2) return sprite_D[k];
+        if (!Sprite_CheckDamageToLink_same_layer(k) || Sprite_CheckIfLinkIsBusy() || !Sprite_PressedAFacing(k) || sprite_delay_aux4[k] != 0 || link_auxiliary_state == 2) return sprite_D[k];
         byte dir = Sprite_DirectionToFaceLink(k);
         if (link_direction_facing != kShowMessageFacing_Tab0[dir]) return sprite_D[k];
         Sprite_ShowMessageUnconditional(dialogue_message_index);
@@ -3449,9 +3498,9 @@ public static partial class Sprite
     }
     public static void Entity_ApplyRumbleToSprites(ref SpriteHitBox hb)
     {
-        for (int j = 15; j >= 0; j--)
+        for (int j = ExtSpriteSlots.Last; j >= 0; j--)   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
         {
-            if ((sprite_defl_bits[j] & 2) == 0 || sprite_E[j] == 0) continue;
+            if ((sprite_defl_bits[j] & 2) == 0 || sprite_E[j] == 0 || ExtSpriteSlots.IsMods(j)) continue;
             if (byte_7E0FC6 != 0xe) { Sprite_SetupHitBox(j, ref hb); if (!CheckIfHitBoxesOverlap(ref hb)) continue; }
             sprite_E[j] = 0; sound_effect_2 = 0x30; sprite_z_vel[j] = 0x30; sprite_x_vel[j] = 0x10;
             sprite_delay_aux3[j] = 0x30; sprite_stunned[j] = 255;
@@ -3569,7 +3618,7 @@ public static partial class Sprite
     }
     private static void SpriteDeath_Func4(int k)
     {
-        if (sprite_type[k] == 0xa2 && Sprite_CheckIfScreenIsClear()) Ancilla_SpawnFallingPrize(4);
+        if (sprite_type[k] == 0xa2 && Sprite_CheckIfBossScreenIsClear(k)) Ancilla_SpawnFallingPrize(4);
         Sprite_ManuallySetDeathFlagUW(k); num_sprites_killed++;
         if (sprite_type[k] == 0x40) { sprite_state[k] = 9; sprite_graphics[k] = 4; SpriteDeath_MainEx(k, true); }
     }
@@ -3714,7 +3763,7 @@ public static partial class Sprite
         Sprite_SetSpawnedCoordinates(j, ref info); sprite_z_vel[j] = 32; sprite_floor[j] = link_is_on_lower_level;
         sprite_A[j] = (byte)((j == 9) ? 2 : 6); Sprite_SetY(j, info.r2_y + 3);
         if (tmp_counter == 0xce) { Sprite_SetY(j, info.r2_y + 16); return; }
-        if (tmp_counter == 0xcb) { sprite_y_lo[j] = sprite_x_lo[j] = 0x78; sprite_x_hi[j] = (byte)(link_x_coord >> 8); sprite_y_hi[j] = (byte)(link_y_coord >> 8); }
+        if (tmp_counter == 0xcb) { sprite_y_lo[j] = sprite_x_lo[j] = 0x78; sprite_x_hi[j] = DungBigRoom.ScreenX(k); sprite_y_hi[j] = DungBigRoom.ScreenY(k); }   // (Link's screen; port: a mod's big room: in the boss's part)
     }
     public static void PrepareDungeonExitFromBossFight() { Dungeon.PrepareDungeonExitFromBossFight(); }
     public static void Sprite_ActivateAllProxima()

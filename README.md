@@ -193,10 +193,12 @@ launcher, place `zelda3_assets.dat` in `src/Triforge/Assets/`: it is copied to t
 ## Thanks
 
 - **[Crono (rages4calm)](https://github.com/rages4calm)**, who has sent corrections since the first day: nine in 1.0.1, four in 1.0.2,
-  seven in 1.0.3, three in 1.0.4. Among them, the enemies that no longer blink and the *Realistic* style of the HD water, waves
+  seven in 1.0.3, three in 1.0.4, five in 1.0.6. Among them, the enemies that no longer blink and the *Realistic* style of the HD water, waves
   simulated in Blender included. [All of them](https://github.com/Lejiww/Triforge/pulls?q=is%3Apr+author%3Arages4calm).
 - **[Beardmo](https://github.com/Beardmosexual)**, who made the bug log of 1.0.5: a bug marked while playing becomes a report with its
-  replay, so that it can be watched, corrected and played again.
+  replay, so that it can be watched, corrected and played again. The cause of several bugs corrected in 1.0.6 was found by Beardmo too.
+- **[Ficus117](https://github.com/Ficus117)**, who made the phone held upright and the second screen of 1.0.6 on Android, with the
+  menus of the mods kept beside the game.
 - Everyone who writes a report, here or on [Discord](https://discord.gg/kHYyqwqM4s): most of each update comes from them.
 
 ## Legal

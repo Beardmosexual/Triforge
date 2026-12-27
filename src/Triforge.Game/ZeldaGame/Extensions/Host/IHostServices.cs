@@ -35,14 +35,20 @@ public interface IHostServices
     /// a pixel; the parts of a pixel of its scroll become the picture's.</summary>
     (int X, int Y) Bg1ShiftOffset(int quarters, ref int partX, ref int partY);
 
-    /// <summary>A piece of the HUD may show elsewhere than the game puts it (<see cref="HudShift"/>); false: none does.</summary>
+    /// <summary>A piece of the HUD may show elsewhere than the game puts it, or at another size (<see cref="HudPlace"/>); false: none does.</summary>
     bool HudMoved { get; }
 
-    /// <summary>How far from where the game puts it a piece of the HUD shows, in the game's pixels ((0, 0): there).</summary>
-    (int X, int Y) HudShift(HudPiece piece);
+    /// <summary>How big the HUD shows, 1 as the game has it.</summary>
+    float HudSize { get; }
 
-    /// <summary>How far a mods' picture drawn on the HUD at that box shows from there: as the piece it is on, or as what it is a part of (<see cref="Snes.Ppu.ExtObj.Of"/>).</summary>
-    (int X, int Y) HudPictureShift(int x, int y, int width, int height, string of);
+    /// <summary>Where a piece of the HUD shows.</summary>
+    HudSpot HudPlace(HudPiece piece);
+
+    /// <summary>
+    /// Where a mods' picture drawn on the HUD at that box shows: as the piece it is on, or as what it is a part of
+    /// (<see cref="Snes.Ppu.ExtObj.Of"/>); <see cref="HudSpot.None"/>, nowhere: that piece is not in the picture.
+    /// </summary>
+    HudSpot HudPicturePlace(int x, int y, int width, int height, string of);
 
     /// <summary>The game's HUD is left out of the picture: it is shown beside it (the panel of a second screen, of a phone held upright).</summary>
     bool HudAway => false;
@@ -65,6 +71,7 @@ public sealed class HeadlessServices : IHostServices
     public (int X, int Y) ViewShiftOffset() => (0, 0);
     public (int X, int Y) Bg1ShiftOffset(int quarters, ref int partX, ref int partY) => (0, 0);
     public bool HudMoved => false;
-    public (int X, int Y) HudShift(HudPiece piece) => (0, 0);
-    public (int X, int Y) HudPictureShift(int x, int y, int width, int height, string of) => (0, 0);
+    public float HudSize => 1;
+    public HudSpot HudPlace(HudPiece piece) => HudSpot.Usual;
+    public HudSpot HudPicturePlace(int x, int y, int width, int height, string of) => HudSpot.Usual;
 }

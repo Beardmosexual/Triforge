@@ -17,7 +17,12 @@ public sealed class EngineServices : IHostServices
     }
 
     public bool PortAdditions => true;
-    public void OpenOptions() => Presentation.Ui.UiScreens.Open(new Presentation.Ui.OptionsScreen());
+    public void OpenOptions()
+    {
+        // a replay's Select button: nobody is there to close them, and what was chosen on them comes with the recording
+        if (!Engine.Play.Replay.Unattended)
+            Presentation.Ui.UiScreens.Open(new Presentation.Ui.OptionsScreen());
+    }
     public void ResetToTitle() => _runner.Reset();
     public void Quit() => _quit();
 
@@ -30,7 +35,8 @@ public sealed class EngineServices : IHostServices
     public (int X, int Y) ViewShiftOffset() => (MotionSmoothing.ShiftDX, MotionSmoothing.ShiftDY);
     public (int X, int Y) Bg1ShiftOffset(int quarters, ref int partX, ref int partY) => MotionSmoothing.Bg1Shift(quarters, ref partX, ref partY);
     public bool HudMoved => Presentation.Ui.HudPlaces.Any;
-    public (int X, int Y) HudShift(HudPiece piece) => Presentation.Ui.HudPlaces.Shift(piece);
-    public (int X, int Y) HudPictureShift(int x, int y, int width, int height, string of) => Presentation.Ui.HudPlaces.PictureShift(x, y, width, height, of);
+    public float HudSize => Presentation.Ui.HudPlaces.Size;
+    public HudSpot HudPlace(HudPiece piece) => Presentation.Ui.HudPlaces.SpotOf(piece);
+    public HudSpot HudPicturePlace(int x, int y, int width, int height, string of) => Presentation.Ui.HudPlaces.PictureSpot(x, y, width, height, of);
     public bool HudAway => SidePanel.HasHud;
 }

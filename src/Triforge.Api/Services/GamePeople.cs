@@ -276,6 +276,9 @@ internal sealed partial class GamePeople
 
     private readonly Dictionary<Mod, NpcType> s_types = new();
     private readonly Dictionary<int, GameEvent> s_talk = new();
+
+    /// <summary>The one who would answer A in the last frame: Link stands by him and faces him (null: none).</summary>
+    internal static Sprite Asked { get; set; }
     private int s_spawned;   // people put so far: each one's number
 
     /// <summary>
@@ -329,6 +332,7 @@ internal sealed partial class GamePeople
     public sealed class NpcType : ModSpriteType
     {
         public override string Id => "GameNpc";   // (kept: the name in the mods' saves)
+        public override ActorKind Kind => ActorKind.Npc;
         public override int Health => 255;
         public override int ContactDamage => 0;
         public override bool StaysOffScreen => true;
@@ -381,10 +385,14 @@ internal sealed partial class GamePeople
                 }
             }
             // A facing him: the mod's answer
-            if (Instance.s_talk.TryGetValue(s.Slot, out var talk) && talk.HasHandlers && (Ram.filtered_joypad_L & 0x80) != 0 && WorldRegistry.Instance.IsPlaying && !GameCutscenes.Instance.IsRunning
+            if (Instance.s_talk.TryGetValue(s.Slot, out var talk) && talk.HasHandlers && WorldRegistry.Instance.IsPlaying && !GameCutscenes.Instance.IsRunning
                 && Instance.Toward(PlayerCharacter.Instance.X + 8, PlayerCharacter.Instance.Y + 12, s.X + 8, s.Y + 8) == PlayerCharacter.Instance.Facing
                 && Math.Abs(PlayerCharacter.Instance.X - s.X) < 20 && Math.Abs(PlayerCharacter.Instance.Y + 8 - (s.Y + 8)) < 22)
-                talk.Raise();
+            {
+                Asked = s;
+                if ((Ram.filtered_joypad_L & 0x80) != 0)
+                    talk.Raise();
+            }
         }
 
         public override void Draw(Sprite s)

@@ -5,7 +5,8 @@ namespace Triforge.Presentation.Ui;
 
 /// <summary>
 /// An HD drawing over the game's picture (<see cref="UiScreens.AddHud"/>). A mod's is a piece of the HUD by itself: the player
-/// moves it, all it draws then shows there, without the mod knowing. The engine's own and those said fixed are not.
+/// moves it, all it draws then shows there, and at the HUD's size (the options), without the mod knowing. The engine's own and
+/// those said fixed are not.
 /// </summary>
 internal sealed class HudDrawing
 {
@@ -39,33 +40,42 @@ internal sealed class HudDrawing
             return;
         }
         bool movable = Piece != null && HudPlaces.InPlay;
+        if (movable)
+        {
+            Piece.AsItIs |= Piece.Covers;
+            Piece.At = Piece.AsItIs ? 1 : HudPlaces.Size;
+        }
+        float size = movable ? Piece.At : 1;
         p.Moved = movable && HudPlaces.IsMoved(Piece) && !Piece.Covers;
-        float foot = p.Foot;
+        var by = Point.Zero;
         if (p.Moved)
         {
-            var (dx, dy) = HudPlaces.Shift(Piece);
-            p.Foot = p.Height;
-            p.MoveBy(new Point((int)MathF.Round(dx * p.GameView.Width / (float)p.GameWidth), (int)MathF.Round(dy * p.GameView.Height / (float)p.GameHeight)));
+            var spot = HudPlaces.SpotOf(Piece);
+            by = new Point((int)MathF.Round(spot.X * p.GameView.Width / p.GameWidth), (int)MathF.Round(spot.Y * p.GameView.Height / p.GameHeight));
         }
+        p.DrawAt(size, by);
+        float foot = p.Foot;
+        if (p.Moved)
+            p.Foot = p.Height;
         p.Seen = Rectangle.Empty;
         try
         {
             Draw(p);
             if (movable)
             {
-                Piece.See(HudPlaces.InGame(p.Seen));
-                if (p.Moved && Piece.JustMoved && Piece.Now)
-                    HudPlaces.TakenFrom(Piece);   // (it makes way for nothing any more: its usual place may be another)
+                var seen = p.WhereShown(p.Seen);
+                seen.Offset(-by.X, -by.Y);
+                Piece.See(p.Seen.IsEmpty ? Rectangle.Empty : HudPlaces.InGame(seen));
+                if (p.Moved && Piece.Now)
+                    HudPlaces.TakenFrom(Piece);   // (it makes way for nothing any more, or is of another size: its usual place may be another)
             }
         }
         finally
         {
             if (p.Moved)
-            {
-                p.MoveBy(Point.Zero);
                 p.Foot = foot;   // (it is not in that corner)
-                p.Moved = false;
-            }
+            p.Moved = false;
+            p.DrawAt(1, Point.Zero);
         }
     }
 

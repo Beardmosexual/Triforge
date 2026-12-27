@@ -36,7 +36,7 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | Member | What it does |
 |---|---|
 | `void Change(Action<RoomDefinition> change)` | Changes it: its definition given to `change`, then the game loads that. |
-| `void ForgetState()` | Forgets what the game file keeps of this new room (doors and chests opened, keys taken, pots lifted, visited for the map): for rooms a mod builds again (a floor made anew each visit). |
+| `void ForgetState()` | Forgets what the game keeps of this new room (doors and chests opened, keys taken, pots lifted, enemies beaten, blocks pushed, torches lit, visited for the map): for rooms a mod builds again (a floor made anew each visit). |
 | `bool IsChestOpened(int chest)` | A chest of the room (0-5, in the room's order) was opened (the game file played). |
 | `void Reset()` | The game's own room back (a mod's new room: forgotten). |
 | `void Set(RoomDefinition definition)` | The game loads this for it from now on. |

@@ -139,6 +139,12 @@ public sealed class GameActivity : AndroidGameActivity
         // ... and what the game gives to paste there
         if (GetSystemService(ClipboardService) is ClipboardManager copied)
             Presentation.Input.Clipboard.PhoneSet = text => RunOnUiThread(() => copied.PrimaryClip = ClipData.NewPlainText("Triforge", text));
+        // a web page (the bug report's invite), in the phone's browser or the app that takes it
+        Presentation.Input.WebPages.Phone = address => RunOnUiThread(() =>
+        {
+            try { StartActivity(new Intent(Intent.ActionView, Android.Net.Uri.Parse(address))); }
+            catch (ActivityNotFoundException ex) { Diagnostics.GameLog.Log($"[WEB] {address} was not opened: {ex.Message}"); }
+        });
         if (OperatingSystem.IsAndroidVersionAtLeast(29))
             Presentation.Input.TouchPad.Placed += () =>
             {

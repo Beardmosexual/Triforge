@@ -292,6 +292,13 @@ internal static partial class UiScreens
                 Pop(s_stack[i]);
     }
 
+    /// <summary>Closes a screen that was not shown: who opened it is told, as of one that was.</summary>
+    internal static void Dismiss(UiScreen s)
+    {
+        s.Close();
+        Pop(s);
+    }
+
     private static void Pop(UiScreen s)
     {
         s_stack.Remove(s);
@@ -419,6 +426,46 @@ internal static partial class UiScreens
         p.End();
     }
 
+    // ---- drawings that are part of the game's picture, under its HUD (Game.Ui.Hud.AddUnder) ----
+
+    private static readonly List<Action<UiPainter>> s_under = new();
+    private static readonly List<Texture2D> s_underPool = new();   // (its own: the screens' textures are not thrown away for it)
+
+    public static void AddUnder(Action<UiPainter> draw)
+    {
+        lock (s_under) s_under.Add(draw);
+    }
+
+    /// <summary>There are such drawings, whether they draw something now or not.</summary>
+    public static bool HasUnder => s_under.Count != 0;
+
+    /// <summary>
+    /// Draws them into the picture set as the target, as large as the game's on the screen; false: none drew anything. A screen open
+    /// over the game changes nothing: they are the game's picture.
+    /// </summary>
+    public static bool DrawUnder(SpriteBatch sb, GraphicsDevice gd, int gameWidth, int gameHeight)
+    {
+        Action<UiPainter>[] draws;
+        lock (s_under) draws = s_under.ToArray();
+        if (draws.Length == 0 || !UiTheme.Ready)
+            return false;
+        long before = gd.Metrics.DrawCount;
+        var p = new UiPainter(sb, gd, s_underPool, s_time) { GameView = gd.Viewport.Bounds, GameWidth = gameWidth, GameHeight = gameHeight };
+        p.Begin();
+        foreach (var draw in draws)
+        {
+            p.Alpha = 1f;
+            try { draw(p); }
+            catch (Exception ex)
+            {
+                Host.HudFailed(draw, ex);
+                lock (s_under) s_under.Remove(draw);
+            }
+        }
+        p.End();
+        return gd.Metrics.DrawCount != before;
+    }
+
     /// <summary>Something drawn in the HD look over the game's picture by the engine itself (the HD map's control hints).</summary>
     internal static void Paint(SpriteBatch sb, GraphicsDevice gd, Rectangle gameView, int gameWidth, int gameHeight, Action<UiPainter> draw)
     {
@@ -478,12 +525,13 @@ internal static partial class UiScreens
 
     private static UiInput Read(bool active, int scripted, double seconds)
     {
+        bool pads = active || Input.InputBindings.ControllersActive;   // (behind another window too, where the player wants it)
         var kb = active ? Input.PlayerKeys.State : default;
-        var pad = active ? GamePad.GetState(PlayerIndex.One) : default;
+        var pad = pads ? GamePad.GetState(PlayerIndex.One) : default;
         // The SNES buttons as the player bound them (keyboard and every controller), plus a test script's (same bits).
-        int bits = (active ? Input.InputBindings.KeyboardBits(kb, menus: true) | Input.InputBindings.ControllerBits(menus: true) : 0)
+        int bits = (pads ? Input.InputBindings.KeyboardBits(kb, menus: true) | Input.InputBindings.ControllerBits(menus: true) : 0)
             | Input.InputBindings.ScriptedInMenus(scripted);
-        bool menu = (active || scripted != 0) && Input.InputBindings.MenuHeld(kb);   // the pause menu's own inputs go back too
+        bool menu = (pads || scripted != 0) && Input.InputBindings.MenuHeld(kb);   // the pause menu's own inputs go back too
         if (s_justOpened)
         {
             // A screen just opened: what is held now is what opened it, not a press for the new screen.

@@ -689,6 +689,7 @@ public static partial class Dungeon
 
     public static void Dung_SaveDataForCurrentRoom()
     {
+        DungBigRoom.EndRun();   // port: a mod's big room: a sprite of another part saves the room Link is in
         if (RoomStore.AllDoors(dungeon_room_index))   // port: a mod's room's doors, all its slots
             RoomStore.SetExtDoors(dungeon_room_index, dung_door_opened | DoorSlots.HiOpened);
         Set_save_dung_info(dungeon_room_index, (ushort)(

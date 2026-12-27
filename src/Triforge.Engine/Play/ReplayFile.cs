@@ -26,6 +26,7 @@ public sealed record ReplayAbout(string Triforge = null, string Started = null, 
 /// <item>'W': <see cref="ReplaySetup"/>, for the states after it (packed JSON);</item>
 /// <item>'S': the whole game at one moment, encrypted;</item>
 /// <item>'I': the frames played from it, and a hash of the game after every <see cref="HashEvery"/> of them;</item>
+/// <item>'C': the mods' own controls held at the frames of the 'I' before it (only when one was);</item>
 /// <item>'L': lines of the bug log told meanwhile (packed text).</item>
 /// </list>
 /// A state holds the console's whole memory, so graphics and sounds of the original game: it is encrypted (AES-GCM) with
@@ -113,7 +114,22 @@ public static class ReplayFile
         w.Write7BitEncodedInt(hashes.Count);
         foreach (ulong h in hashes)
             w.Write(h);
-        return Piece('I', o.ToArray());
+        byte[] piece = Piece('I', o.ToArray());
+        return frames.Any(f => f.Controls != 0) ? piece.Concat(Controls(frames)).ToArray() : piece;
+    }
+
+    private static byte[] Controls(IReadOnlyList<FrameInput> frames)
+    {
+        var o = new MemoryStream();
+        var w = new BinaryWriter(o);
+        w.Write7BitEncodedInt(frames.Count);
+        for (int i = 0, run; i < frames.Count; i += run)
+        {
+            for (run = 1; i + run < frames.Count && frames[i + run].Controls == frames[i].Controls; run++) { }
+            w.Write7BitEncodedInt64((long)frames[i].Controls);
+            w.Write7BitEncodedInt(run);
+        }
+        return Piece('C', o.ToArray());
     }
 
     private static byte[] Piece(char kind, byte[] bytes)
@@ -218,6 +234,9 @@ public static class ReplayFile
                     case 'I':
                         ReadInputs(part ?? throw Damaged(), bytes);
                         break;
+                    case 'C':
+                        ReadControls(part ?? throw Damaged(), bytes);
+                        break;
                     case 'L':
                         r.Lines.AddRange(Encoding.UTF8.GetString(Unpacked(bytes)).Split('\n', StringSplitOptions.RemoveEmptyEntries));
                         break;
@@ -245,6 +264,23 @@ public static class ReplayFile
         }
         for (int n = Count(1 << 20); n > 0; n--)
             part.Hashes.Add(r.ReadUInt64());
+    }
+
+    private static void ReadControls(ReplayPart part, byte[] bytes)
+    {
+        var r = new BinaryReader(new MemoryStream(bytes));
+        int count = r.Read7BitEncodedInt(), at = part.Frames.Count - count;
+        if (count < 0 || at < 0)
+            throw Damaged();
+        while (at < part.Frames.Count)
+        {
+            ulong held = (ulong)r.Read7BitEncodedInt64();
+            int run = r.Read7BitEncodedInt();
+            if (run <= 0 || run > part.Frames.Count - at)
+                throw Damaged();
+            for (; run > 0; run--, at++)
+                part.Frames[at] = part.Frames[at] with { Controls = held };
+        }
     }
 
     private static ReplayRecording ReadFirst(byte[] file)

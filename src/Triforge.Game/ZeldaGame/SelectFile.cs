@@ -333,7 +333,7 @@ public static partial class SelectFile
         Do3To4High_AtOffset(0x5400, Ram.g_ram, 0x14000);
         if (JapaneseText.On) { JapaneseText.LoadFileSelectGraphics_Font(); return; }   // Japan 1.0: 00:E557
 
-        TransferFontToVRAM();
+        TransferFontToVRAM(secondHalf: false);
 
         Decomp_spr(Ram.g_ram, 0x14000, 0x6b);
         // memcpy(&g_zenv.vram[0x7800], &g_ram[0x14000], 0x300 * sizeof(uint16))

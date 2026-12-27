@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using Triforge.Api;
 using INetTransport = Triforge.Api.INetTransport;
@@ -25,7 +26,13 @@ public static class DedicatedServer
     private static volatile bool s_stop;
     private static ServerConfig s_config;
 
-    /// <summary>Runs the server in <paramref name="folder"/> until "stop" (or the console closes). The exit code.</summary>
+    // the server has left its players and written its rules (the system ends the program right after its signal)
+    private static readonly ManualResetEventSlim s_ended = new(false);
+
+    /// <summary>
+    /// Runs the server in <paramref name="folder"/> until "stop", its console closed or the system's word to end (Ctrl+C, a
+    /// service stopped). The exit code.
+    /// </summary>
     public static int Run(string folder)
     {
         folder = Path.GetFullPath(folder);
@@ -81,6 +88,9 @@ public static class DedicatedServer
         Say($"Listening on port {s_config.Port} (the router must let it in from the Internet). Type help for the commands.");
 
         new Thread(ReadConsole) { IsBackground = true, Name = "Triforge server console" }.Start();
+        using var interrupted = PosixSignalRegistration.Create(PosixSignal.SIGINT, Ending);
+        using var terminated = PosixSignalRegistration.Create(PosixSignal.SIGTERM, Ending);
+        using var closed = PosixSignalRegistration.Create(PosixSignal.SIGHUP, Ending);
         var clock = Stopwatch.StartNew();
         long frames = 0;
         while (!s_stop)
@@ -101,7 +111,16 @@ public static class DedicatedServer
         session.Leave("the server stopped");
         s_config.Save();
         Modding.ModLoader.UnloadAll();
+        s_ended.Set();
         return 0;
+    }
+
+    // the system ends the program: the players told and the rules written first
+    private static void Ending(PosixSignalContext signal)
+    {
+        signal.Cancel = true;
+        s_stop = true;
+        s_ended.Wait(4000);
     }
 
     private static void Say(string line)
@@ -111,14 +130,17 @@ public static class DedicatedServer
 
     private static void ReadConsole()
     {
+        bool spoken = false;
         while (!s_stop)
         {
             string line = Console.ReadLine();
             if (line == null)
             {
-                s_commands.Enqueue("stop");   // the console closed
-                return;
+                if (spoken || !Console.IsInputRedirected)
+                    s_commands.Enqueue("stop");   // the console closed
+                return;                           // (never one, a service of the system: until the system ends it)
             }
+            spoken = true;
             if (line.Trim().Length != 0)
                 s_commands.Enqueue(line.Trim());
         }
@@ -272,7 +294,8 @@ public static class DedicatedServer
         public (int X, int Y) ViewShiftOffset() => (0, 0);
         public (int X, int Y) Bg1ShiftOffset(int quarters, ref int partX, ref int partY) => (0, 0);
         public bool HudMoved => false;
-        public (int X, int Y) HudShift(HudPiece piece) => (0, 0);
-        public (int X, int Y) HudPictureShift(int x, int y, int width, int height, string of) => (0, 0);
+        public float HudSize => 1;
+        public HudSpot HudPlace(HudPiece piece) => HudSpot.Usual;
+        public HudSpot HudPicturePlace(int x, int y, int width, int height, string of) => HudSpot.Usual;
     }
 }

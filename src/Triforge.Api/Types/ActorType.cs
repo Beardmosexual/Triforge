@@ -294,8 +294,8 @@ public sealed class ProjectileType : SpriteType { internal ProjectileType(Sprite
 public sealed class EffectType : SpriteType { internal EffectType(SpriteId id) : base(id) { } }
 
 /// <summary>
-/// A mod's sprite type (<see cref="ModSpriteType"/>) as an actor type: its sprites are enemies, or people for the
-/// game's people put by a mod (<see cref="ActorQuery.Spawn(PersonId, int, int, Facing)"/>).
+/// A mod's sprite type (<see cref="ModSpriteType"/>) as an actor type: its sprites are of the kind it says, enemies when it
+/// says nothing (<see cref="ModSpriteType.Kind"/>).
 /// </summary>
 public sealed class ModActorType : CreatureType
 {
@@ -306,8 +306,8 @@ public sealed class ModActorType : CreatureType
 
     /// <summary>The type's full id: the mod's id, a dot, the type's ("MyMod.Slime").</summary>
     public override string Name => ModType.FullId;
-    /// <summary><see cref="ActorKind.Npc"/> for the game's people put by a mod, <see cref="ActorKind.Enemy"/> for every other mod's sprite.</summary>
-    public override ActorKind Kind => ModType is GamePeople.NpcType ? ActorKind.Npc : ActorKind.Enemy;
+    /// <summary>What the mod says its sprites are: enemies unless it says otherwise, people for the game's people put by a mod.</summary>
+    public override ActorKind Kind => ModType.Kind;
 
     /// <summary>Puts one in the world at a place (world pixels); null when it could not be put. A mod's sprite is set up at once: <paramref name="onReady"/> has run when Spawn returns.</summary>
     public override Sprite Spawn(int x, int y, Action<Sprite> onReady = null)

@@ -58,7 +58,8 @@ internal static class OwnGraphics
             s_on = true;
             ModHost.Enemies.SpriteOwnBank = k =>
             {
-                if (sprite_state[k] == 0) return null;
+                // (a boss's explosions are sprites of type 0, a raven, that blow up: the graphics that are always loaded)
+                if (sprite_state[k] == 0 || sprite_state[k] == 4 && sprite_A[k] != 0) return null;
                 var t = (SpriteId)sprite_type[k];
                 if (Inherited(k) is { } kin && kin.Type == t) return ActorTable.At(k)?.ActiveLook != null ? null : kin.Bank;
                 if (!s_banks.TryGetValue(t, out var bank) || bank == null || SpriteFit.OriginalHere((int)t)) return null;
@@ -103,6 +104,13 @@ internal static class OwnGraphics
         s_inherited[k] = (type, best);
         HookOn();
         return true;
+    }
+
+    /// <summary>Two slots' sprites exchanged: the graphics their makers gave them too.</summary>
+    public static void SlotsSwapped(int a, int b)
+    {
+        if (s_inherited.Length < ActorTable.SlotCount) Array.Resize(ref s_inherited, ActorTable.SlotCount);
+        (s_inherited[a], s_inherited[b]) = (s_inherited[b], s_inherited[a]);
     }
 
     /// <summary>A sprite's own bank in words (tests): its tiles' nonzero words at the low sheets and the sprite set, its nonzero colours.</summary>
@@ -158,7 +166,7 @@ internal static class SpriteFit
         s_original = OriginalPlacements(originalData, loadedIsOriginal);
         if (s_original != null) SpritePictures.UseOriginal(originalData);   // (its pictures taken where the original game puts it)
         Game.Events.Sprites.Spawned.Subscribe(e => Check(e.Sprite));
-        BossesAway.Start();   // (a boss put away from its room: its room's slots and state)
+        BossesAway.Start(anywhere: true);   // (a boss put away from its room: its room's slots and state)
     }
 
     public static void Check(Sprite s)
@@ -182,6 +190,7 @@ internal static class SpriteFit
     /// <summary>The original game places this sprite type where Link is (or in a neighbouring area outdoors).</summary>
     public static bool OriginalHere(int type)
     {
+        if (!s_on) s_original ??= OriginalPlacements(null, loaded: true);
         if (s_original == null) return false;
         bool room = player_is_indoors != 0;
         return Original(room, room ? dungeon_room_index : overworld_area_index, type);

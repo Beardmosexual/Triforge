@@ -26,7 +26,11 @@ public sealed class FrameRenderer
     {
         _gd = gd;
         _hd = hd;
+        Hud = new HudLayer(gd);
     }
+
+    /// <summary>The picture's HUD, when it is at another size than the game's: not in <see cref="Picture"/>, to be drawn over it.</summary>
+    public HudLayer Hud { get; }
 
     /// <summary>The game's picture, at the PPU's scale (4 with the HD mode 7).</summary>
     public Texture2D Picture => _pictures.Now;
@@ -55,7 +59,7 @@ public sealed class FrameRenderer
         int w = snesWidth * renderScale;
         int h = snesHeight * renderScale;
 
-        if (Picture.Width != w || Picture.Height != h)
+        if (Picture.Width != w || Picture.Height != h || _hd.Incomplete)
             _needRender = true;
 
         if (!_needRender)
@@ -66,16 +70,17 @@ public sealed class FrameRenderer
             _pixelBuffer = new byte[w * h * 4];   // kept from frame to frame (no 1 MB to collect each frame)
         byte[] pixelBuffer = _pixelBuffer;
         Array.Clear(pixelBuffer);   // as a new one: what the PPU leaves undrawn stays black
-        _hd.Choose();
         long pt = Profiler.Begin();
         WorldMapArt.Warm(_gd);   // the HD world map made ahead, a little each picture
         WorldMapArt.Prepare(_gd, frame + Math.Clamp(gameFrames, 0, 1));   // the real world on the HD world map
+        _hd.Choose();   // (once it is known whether this picture is the map or the world)
         // motion smoothing: the picture part of the way from the last frame to this one, the frame's side space not
         // advanced again for its later pictures
         bool smooth = MotionSmoothing.Apply(MotionSmoothing.Enabled ? Math.Clamp(gameFrames, 0, 1) : 1);
         ZeldaRtl.RepeatPicture = _picturesThisFrame++ > 0;
         try { ZeldaRtl.DrawPpuFrame(pixelBuffer, w * 4, renderFlags); }
         finally { if (smooth) MotionSmoothing.Restore(); ZeldaRtl.RepeatPicture = false; }
+        Hud.Take(ZeldaRtl.Env.ppu);
         if (ZeldaRtl.Env.ppu.m7Overlay)
             WorldMapArt.FindMarks(pixelBuffer, w * 4, w, h);   // the game's marks on the HD map, each kept its own size
         Screenshots.SmoothDump(frame, _picturesThisFrame, w, h, (buf, part) =>
@@ -108,6 +113,7 @@ public sealed class FrameRenderer
         long ps = Profiler.Begin();
         _pictures.Next(_gd, w, h).SetData(pixelBuffer);
         Profiler.End("picture upload", ps);
+        GpuTimes.Mark("picture upload");
         _hd.Prepare(Picture, renderScale);
     }
 }

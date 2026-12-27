@@ -197,6 +197,13 @@ internal static partial class BugLog
         catch (Exception ex) { Stop(ex); }
     }
 
+    /// <summary>The player changed the game by no button (an item touched on the panel): a replay has to know it at once.</summary>
+    public static void Touched()
+    {
+        if (!Waits)
+            s_game.Changed();
+    }
+
     // Its own error is never the game's: it is logged, and the log stops there.
     private static void Stop(Exception ex)
     {
@@ -265,6 +272,7 @@ internal static partial class BugLog
         if (Waits || s_frame == 0)
             return;
         s_asked = true;
+        s_game.Paused();
         Now("paused", null);
     }
 
@@ -340,6 +348,7 @@ internal static partial class BugLog
         {
             o["why"] = why;
             o["frame"] = s_frame;
+            o["sound"] = AudioOutput.Told;
             if (crash != null)
                 o["crash"] = crash.ToString();
             Put(o, "game", Now);

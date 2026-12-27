@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using Triforge.Api;
+using Triforge.ZeldaGame;
 using static Triforge.ZeldaGame.Ram;
 
 namespace Triforge.Modding;
@@ -12,7 +13,7 @@ namespace Triforge.Modding;
 internal static class SpriteVariants
 {
     private static readonly Dictionary<string, SpriteVariant> s_placed = new();
-    private static readonly SpriteVariant[] s_slot = new SpriteVariant[16];
+    private static readonly SpriteVariant[] s_slot = new SpriteVariant[ExtSpriteSlots.Most];
 
     /// <summary>The key of a place: "r:C8:12:7" (a room, its tile), "a:18:10:20" (an area, its tile).</summary>
     public static string RoomKey(int room, int x, int y) => $"r:{room:X}:{x}:{y}";
@@ -35,27 +36,29 @@ internal static class SpriteVariants
     {
         bool any = s_placed.Count > 0;
         ModHost.Enemies.Starts = any ? Starts : null;
-        ModHost.Enemies.SpriteSlotSpeeds = any ? ModHost.Enemies.SpriteSlotSpeeds ?? new byte[16] : null;
+        ModHost.Enemies.SpriteSlotSpeeds = any ? ModHost.Enemies.SpriteSlotSpeeds ?? new byte[ExtSpriteSlots.Most] : null;
     }
 
     /// <summary>Slot k changed: when it holds no variant's sprite any more, what the variant gave it taken back.</summary>
     public static void Check(int k)
     {
-        if (k >= 0 && k < 16 && s_slot[k] is { } v && (sprite_state[k] == 0 || sprite_type[k] != (int)v.Base)) Gone(k);
+        if (s_slot[k] is { } v && (sprite_state[k] == 0 || sprite_type[k] != (int)v.Base)) Gone(k);
     }
 
     /// <summary>Slot k holds another sprite now (or none): what a variant gave it taken back.</summary>
     public static void Gone(int k)
     {
-        if (k < 0 || k >= 16 || s_slot[k] == null) return;
+        if (s_slot[k] == null) return;
         s_slot[k] = null;
         if (ModHost.Enemies.SpriteSlotSpeeds is { } sp) sp[k] = 0;
         SpritePalettes.Instance.ClearSlot(k);
     }
 
+    /// <summary>Two slots' sprites exchanged: their variants too.</summary>
+    public static void SlotsSwapped(int a, int b) => (s_slot[a], s_slot[b]) = (s_slot[b], s_slot[a]);
+
     private static void Starts(int k, bool prepared)
     {
-        if (k < 0 || k >= 16) return;
         if (!prepared)
         {
             Gone(k);

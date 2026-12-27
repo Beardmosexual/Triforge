@@ -42,7 +42,8 @@ The release's apk is made by `tools/package-release.sh` (`<version> android` for
   code run into the game's buffer, which is put back (`Hud.MenuTiles`); the Real world map and the Parchment are the game's map
   shader with a view of its own (`ShaderPipeline.PanelMap`), the other two the game's flat picture. A dungeon's
   floors are drawn from the tiles of the game's own dungeon map (`Messaging.DungeonFloorTiles`). While it shows, the game's HUD is
-  left out of the picture (`IHostServices.HudAway`), its tilemap put back after each frame.
+  left out of the picture (`IHostServices.HudAway`), its tilemap put back after each frame, and with it what is drawn on its
+  pieces (a mod's item on Y, the hearts past twenty); what a mod draws elsewhere on the HUD stays in the picture.
 - **The panel's map** has three buttons at its right (`PanelPainter.Zooms`): nearer, further, the whole world. The step is kept
   in `Display.PanelMapZoom`. A dungeon's page has none.
 - **A menu on the panel** (`Host/Panel/PanelMenus`, `UiScreens.Beside`): its third page is a mod's screen from `ModContext.AddMenu`, HD or
@@ -97,4 +98,6 @@ With the published app already there, build another beside it: `-p:ApplicationId
 `FilesProvider.Authority` for that build); `-read-only` on the emulator's command line leaves it as it was.
 
 A debug build may be looked into: `adb shell run-as io.github.lejiww.triforge ls files`, and its launcher takes the
-launch arguments of the tests from its intent (`args`).
+launch arguments of the tests from its intent (`args`), and those of a game to start at once (`game`): a profile put in
+`files/Profiles` with the Probe mod plays as `play.sh` does here, `am start -S -n .../...LauncherActivity --esa game
+"--profile,<folder>,--assets,<data>,--TF_NOAUDIO=1,--PROBE=..."` (a comma inside a value: `\,`; the whole quoted for the phone's shell).

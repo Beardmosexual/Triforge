@@ -663,6 +663,12 @@ h3.sec > :last-child:not(:first-child) { order: 2; }
 .seg2 button:not(.on):hover { color: #fff; }
 .orow.sel > .seg2, .lrow > .seg2 { padding: 3px; }
 .orow.sel > .seg2 { background: var(--val); outline: none; box-shadow: none !important; }
+/* choices all shown, a name and a few words each (the picture's presets), the one in use gold */
+.ocards { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 2px 0 10px; }
+.ocards button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 74px; padding: 10px 8px; background: var(--row); color: var(--txt); text-align: center; }
+.ocards button:hover { background: var(--rowsel); }
+.ocards b { font-size: 16.5px; } .ocards small { font-size: 13px; line-height: 1.3; color: var(--mut); }
+.ocards button.on { background: var(--gold); color: var(--goldtxt); } .ocards button.on small { color: var(--goldtxt); }
 .orow.sel > .seg2 button.on { background: var(--gold); color: var(--goldtxt); outline: 3px solid var(--ring); outline-offset: -1px; box-shadow: inset 0 0 0 3px var(--gap) !important; }
 .lrow { grid-template-columns: 1fr 40%; }
 .pf-bar { background: var(--panel) !important; border: 2px solid var(--frame); }

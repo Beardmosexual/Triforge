@@ -25,8 +25,8 @@ public sealed partial class SpritePalettes
     // the colors, by sprite palette: a type's everywhere, by place (a room; outdoors 0x10000 + the area), one sprite's
     private readonly Dictionary<int, ushort[][]> s_types = new();
     private readonly Dictionary<int, Dictionary<int, ushort[][]>> s_places = new();
-    private readonly ushort[][][] s_slots = new ushort[16][][];
-    private readonly int[] s_slotTypes = new int[16];
+    private readonly ushort[][][] s_slots = new ushort[ExtSpriteSlots.Most][][];
+    private readonly int[] s_slotTypes = new int[ExtSpriteSlots.Most];
 
     /// <summary>BGR555 (the Super Nintendo's colors) of an RGB color (0-255 each).</summary>
     public int Bgr555(int r, int g, int b) => (r >> 3 & 31) | (g >> 3 & 31) << 5 | (b >> 3 & 31) << 10;
@@ -46,15 +46,20 @@ public sealed partial class SpritePalettes
 
     internal void ClearSlot(int k)
     {
-        if (k < 0 || k >= 16 || s_slots[k] == null) return;
+        if (s_slots[k] == null) return;
         s_slots[k] = null;
         Hook();
     }
 
+    /// <summary>Two slots' sprites exchanged: their colors too.</summary>
+    internal void SlotsSwapped(int a, int b)
+    {
+        (s_slots[a], s_slots[b]) = (s_slots[b], s_slots[a]);
+        (s_slotTypes[a], s_slotTypes[b]) = (s_slotTypes[b], s_slotTypes[a]);
+    }
+
     internal void SetSlotColors(int k, int palette, IReadOnlyList<int> colors)
     {
-        if (k < 0 || k >= 16)
-            return;
         if (s_slots[k] == null || s_slotTypes[k] != Ram.sprite_type[k])
             s_slots[k] = new ushort[8][];
         s_slotTypes[k] = Ram.sprite_type[k];
@@ -121,6 +126,8 @@ public sealed partial class SpritePalettes
             if (Ram.sprite_state[k] != 0 && s_slotTypes[k] == type) slot = s_slots[k];
             else s_slots[k] = null;   // (gone: the slot taken by another sprite)
         }
+        if (ExtSpriteSlots.IsMods(k))
+            return slot;   // (a mod's own sprite: its type is only the one it borrows its rules from)
         int at = Ram.player_is_indoors != 0 ? Ram.dungeon_room_index : 0x10000 + Ram.overworld_screen_index;
         if (s_places.TryGetValue(at, out var types)) types.TryGetValue(type, out place);
         s_types.TryGetValue(type, out all);

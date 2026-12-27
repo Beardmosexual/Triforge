@@ -120,6 +120,103 @@ public sealed class ModContext
         Menus.Add(new ModMenuEntry(Mod, label, null, null, build));
     }
 
+    /// <summary>
+    /// A control of the mod's own: a key and a controller input (null: none) that do something of the mod's. The options' Change
+    /// buttons shows it under the mod's name, <paramref name="help"/> telling what it does, and the player changes it there; what
+    /// they chose is kept with the mod's settings. A key the game or another mod already has is left to it
+    /// (<see cref="ModControl.Keyboard"/> is empty then), until the player gives one.
+    /// </summary>
+    /// <param name="id">Its name in the settings: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">What the player reads ("Open the journal").</param>
+    public ModControl AddControl(string id, string name, string help, ControlInput key, ControlInput controller) =>
+        AddControl(id, name, help, key == null ? null : new[] { key }, controller == null ? null : new[] { controller });
+
+    /// <summary>The same with several inputs held together on a side (up to four; null or empty: none).</summary>
+    public ModControl AddControl(string id, string name, string help, ControlInput[] keyboard, ControlInput[] controller)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        if (System.Linq.Enumerable.Any(ModControls.All, c => c.Mod == Mod && c.Id == id))
+            throw new ArgumentException($"the control '{id}' is there already", nameof(id));
+        if (Array.Exists(keyboard ?? Array.Empty<ControlInput>(), i => i is { IsKeyboard: false }) || Array.Exists(controller ?? Array.Empty<ControlInput>(), i => i is { IsKeyboard: true }))
+            throw new ArgumentException("the keyboard's inputs first, then the controller's");
+        var control = new ModControl(Mod, Settings, id, name, help, keyboard, controller);
+        ModControls.Add(control);
+        return control;
+    }
+
+    /// <summary>
+    /// A line of the mod's in one of the options' pages, under the mod's name, that opens its screen: for what the player looks for
+    /// there (its keys in Controls, its picture in Video). The mod's other settings are on its own page (<see cref="AddMenu(string, Func{ModMenu})"/>).
+    /// </summary>
+    /// <param name="help">What it is for, shown beside the list when the line is chosen.</param>
+    public void AddOption(OptionsPage page, string label, string help, Func<ModHdScreen> open)
+    {
+        ArgumentNullException.ThrowIfNull(open);
+        AddOption(page, label, help, new ModMenuEntry(Mod, label, null, open, null));
+    }
+
+    /// <summary>The same, opening a menu the mod describes.</summary>
+    public void AddOption(OptionsPage page, string label, string help, Func<ModMenu> build)
+    {
+        ArgumentNullException.ThrowIfNull(build);
+        AddOption(page, label, help, new ModMenuEntry(Mod, label, null, null, build));
+    }
+
+    private void AddOption(OptionsPage page, string label, string help, ModMenuEntry entry) => AddOption(new Presentation.Settings.Setting
+    {
+        Choices = new[] { "Open" }, Get = () => 0, Set = _ => { }, Run = () => ModScreens.Instance.Open(entry),
+    }, page, label, help);
+
+    /// <summary>A line of the mod's in one of the options' pages, changed there: one of several choices.</summary>
+    /// <param name="get">The choice now, its number in <paramref name="choices"/>.</param>
+    /// <param name="set">Keeps the choice (in the mod's settings).</param>
+    public void AddOption(OptionsPage page, string label, string help, string[] choices, Func<int> get, Action<int> set)
+    {
+        ArgumentNullException.ThrowIfNull(get);
+        ArgumentNullException.ThrowIfNull(set);
+        if (choices == null || choices.Length == 0)
+            throw new ArgumentException("A choice needs at least one value", nameof(choices));
+        AddOption(new Presentation.Settings.Setting
+        {
+            Choices = choices,
+            Get = () => Math.Clamp(Safe(get, 0), 0, choices.Length - 1),
+            Set = v => Safe(() => { set(v); return 0; }, 0),
+        }, page, label, help);
+
+        T Safe<T>(Func<T> f, T otherwise)
+        {
+            try { return f(); }
+            catch (Exception ex)
+            {
+                ModLog.Error(Mod, $"option '{label}'", ex);
+                return otherwise;
+            }
+        }
+    }
+
+    /// <summary>A line of the mod's in one of the options' pages, changed there: off or on.</summary>
+    public void AddOption(OptionsPage page, string label, string help, Func<bool> get, Action<bool> set)
+    {
+        ArgumentNullException.ThrowIfNull(get);
+        ArgumentNullException.ThrowIfNull(set);
+        AddOption(page, label, help, new[] { "Off", "On" }, () => get() ? 1 : 0, v => set(v != 0));
+    }
+
+    private void AddOption(Presentation.Settings.Setting line, OptionsPage page, string label, string help)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(label);
+        line.Tab = page switch
+        {
+            OptionsPage.GameFile => Presentation.Settings.GameSettings.GameFileTab, OptionsPage.Touch => "TOUCH", OptionsPage.Video => "VIDEO",
+            OptionsPage.HdEffects => "HD EFFECTS", OptionsPage.Audio => "AUDIO", OptionsPage.Controls => "CONTROLS", OptionsPage.System => "SYSTEM",
+            _ => throw new ArgumentOutOfRangeException(nameof(page)),
+        };
+        (line.Label, line.Help, line.Group, line.Key) = (label, help ?? "", Mod.Name, $"{Mod.Id}.{label}");
+        Presentation.Settings.GameSettings.AddModOption(line);
+    }
+
     internal readonly List<ModMenuEntry> StartupScreens = new();
 
     /// <summary>
@@ -139,6 +236,25 @@ public sealed class ModContext
         ArgumentNullException.ThrowIfNull(build);
         StartupScreens.Add(new ModMenuEntry(Mod, "startup", null, null, build));
     }
+}
+
+/// <summary>The options' pages (<see cref="ModContext.AddOption(OptionsPage, string, string, Func{ModMenu})"/>).</summary>
+public enum OptionsPage
+{
+    /// <summary>What belongs to the game file played.</summary>
+    GameFile,
+    /// <summary>The buttons on the screen of a phone or a tablet: the page is not there on a computer.</summary>
+    Touch,
+    /// <summary>The window, the picture, what is shown on it.</summary>
+    Video,
+    /// <summary>The HD effects.</summary>
+    HdEffects,
+    /// <summary>The sound.</summary>
+    Audio,
+    /// <summary>The keys, the controllers, the game's speed.</summary>
+    Controls,
+    /// <summary>The rest.</summary>
+    System,
 }
 
 /// <summary>An entry of a mod's page: a retro screen (Open), an HD one the mod draws (OpenHd), or a described menu (Build).</summary>

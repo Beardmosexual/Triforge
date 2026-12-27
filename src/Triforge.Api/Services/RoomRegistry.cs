@@ -145,6 +145,20 @@ public sealed partial class RoomRegistry
         RoomStore.ExtDoors.Remove(room);
         if (RoomStore.ExtPots != null) RoomStore.SetExt(RoomStore.ExtPots, room, 0);
         RoomStore.ExtChestsOpen.Remove(room);
+        Ram.sprite_where_in_room[room] = 0;
+        RoomStore.ForgetObjects(room);
+        if (Ram.player_is_indoors != 0 && room == Ram.dungeon_room_index)
+            _forgottenHere = true;
+    }
+
+    // the room Link is in was forgotten since he came: a mod that sends him out of it keeps nothing of it
+    private bool _forgottenHere;
+
+    internal bool TakeForgotten()
+    {
+        bool forgotten = _forgottenHere;
+        _forgottenHere = false;
+        return forgotten;
     }
 
     /// <summary>Puts back the game's own room (or no room) for that id.</summary>
@@ -359,6 +373,7 @@ public sealed partial class RoomRegistry
             foreach (var (from, tile, to) in tileCopies)
                 Array.Copy(GraphicsRegistry.Instance.BackgroundVram(from), 0x2000 + tile * 16, ZeldaRtl.Env.ppu.vram, 0x2000 + to * 16, 16);
         _spritesPending = room;   // (put once the room is ready: AfterFrame)
+        _forgottenHere = false;
     }
 
     // The room whose mods' sprites wait for the room to be ready: a door's way between two rooms changes the room
@@ -419,6 +434,7 @@ public sealed partial class RoomRegistry
                 if (!IsNewRoomId(topLeftRoom + dx + dy * 16))
                     throw new ArgumentOutOfRangeException(nameof(topLeftRoom), $"Room {topLeftRoom + dx + dy * 16:x} is not a new room id");
         DungBigRoom.Define(topLeftRoom, widthRooms, heightRooms, openSeams);
+        BossesAway.Start(anywhere: false);   // (the boss of a part Link did not come in by)
         for (int dy = 0; dy < heightRooms; dy++)
             for (int dx = 0; dx < widthRooms; dx++)
             {
@@ -479,21 +495,31 @@ public sealed partial class RoomRegistry
             if (BitConverter.ToUInt16(g.pits, i) == room)
                 d.PitsHurt = true;
         d.Telepathy = U16(A.kDungeonRoomTeleMsg_idx, room);
-        var blocks = GameData.Instance.Assets.Get("kMovableBlockDataInit");
-        for (int i = 0; i + 3 < blocks.Length; i += 4)
-            if (BitConverter.ToUInt16(blocks, i) == room)
-                d.Blocks.Add(RoomBlock.FromStored(BitConverter.ToUInt16(blocks, i + 2)));
-        var torches = GameData.Instance.Assets.Get("kTorchDataInit");
-        for (int i = 0; i + 1 < torches.Length;)
-        {
-            ushort r = BitConverter.ToUInt16(torches, i);
-            i += 2;
-            for (; i + 1 < torches.Length && BitConverter.ToUInt16(torches, i) != 0xffff; i += 2)
-                if (r == room)
-                    d.Torches.Add(RoomTorch.FromStored(BitConverter.ToUInt16(torches, i)));
-            i += 2;
-        }
+        d.Blocks.AddRange(GameBlocks(room));
+        d.Torches.AddRange(GameTorches(room));
         return d;
+    }
+
+    // a room's blocks and torches in the game's own lists
+    private static IEnumerable<RoomBlock> GameBlocks(int room)
+    {
+        int asset = A.kMovableBlockDataInit_idx, words = (int)A.g_asset_sizes[asset] / 2;
+        for (int i = 0; i + 1 < words; i += 2)
+            if (A.GetAssetU16(asset, i) == room)
+                yield return RoomBlock.FromStored(A.GetAssetU16(asset, i + 1));
+    }
+
+    private static IEnumerable<RoomTorch> GameTorches(int room)
+    {
+        int asset = A.kTorchDataInit_idx, words = (int)A.g_asset_sizes[asset] / 2;
+        for (int i = 0; i < words;)
+        {
+            int r = A.GetAssetU16(asset, i++);
+            for (; i < words && A.GetAssetU16(asset, i) != 0xffff; i++)
+                if (r == room)
+                    yield return RoomTorch.FromStored(A.GetAssetU16(asset, i));
+            i++;
+        }
     }
 
     // The game's assets followed by the mods' rooms; RoomStore says where each changed room is.
@@ -523,10 +549,14 @@ public sealed partial class RoomRegistry
             RoomStore.TeleMsg[room] = d.Telepathy;
             if (d.TravelHigh.Any(h => h >= 0))
                 RoomStore.TravelHi[room] = d.TravelHigh.Select(h => (byte)(h >= 0 ? h : room >> 8)).ToArray();
-            if (room >= 0 && !RoomStore.IsGameRoom(room))   // a game room's blocks and torches stay in the game's tables
+            if (room >= 0)
             {
-                if (d.Blocks.Count != 0) RoomStore.ModBlocks[room] = d.Blocks.Select(b => b.Tile).ToArray();
-                if (d.Torches.Count != 0) RoomStore.ModTorches[room] = d.Torches.Select(t => t.Tile).ToArray();
+                // (a game room's stay in the game's tables, unless its mod gave it others)
+                bool ofGame = RoomStore.IsGameRoom(room);
+                var blocks = d.Blocks.Select(b => b.Tile).ToArray();
+                var torches = d.Torches.Select(t => t.Tile).ToArray();
+                if (ofGame ? !blocks.SequenceEqual(GameBlocks(room).Select(b => b.Tile)) : blocks.Length != 0) RoomStore.ModBlocks[room] = blocks;
+                if (ofGame ? !torches.SequenceEqual(GameTorches(room).Select(t => t.Tile)) : torches.Length != 0) RoomStore.ModTorches[room] = torches;
             }
         }
 
@@ -581,6 +611,7 @@ public sealed partial class RoomRegistry
             RoomStore.ExtFlags = new Dictionary<int, ushort>();
             RoomStore.ExtPots = new Dictionary<int, ushort>();
         }
+        RoomStore.UpdateObjects();   // a room defined while Link is in a dungeon has its blocks and torches at once
     }
 
     // ---- Save flags of rooms 0x140+ (opened doors, chests, keys...), kept with the game file ----

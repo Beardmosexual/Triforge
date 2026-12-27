@@ -22,6 +22,7 @@ public sealed partial class PlayerCharacter : Creature
     public override bool Exists => true;
     /// <summary>Always <see cref="ActorKind.Player"/>.</summary>
     public override ActorKind Kind => ActorKind.Player;
+    internal override int PictureObject => 0;
     /// <summary>Always null: Link has no type.</summary>
     public override ActorType Type => null;
 

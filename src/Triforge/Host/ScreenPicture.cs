@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Triforge.Diagnostics;
 using Triforge.Presentation.Ui;
+using Triforge.Presentation;
 
 namespace Triforge.Host;
 
@@ -28,7 +29,7 @@ internal static class ScreenPicture
         {
             int w = gd.PresentationParameters.BackBufferWidth, h = gd.PresentationParameters.BackBufferHeight;
             var pixels = new Color[w * h];
-            gd.GetBackBufferData(pixels);
+            WindowPicture.Read(gd, pixels);
             string path = Path.Combine(Folder, $"screenshot_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png");
             Task.Run(() =>
             {

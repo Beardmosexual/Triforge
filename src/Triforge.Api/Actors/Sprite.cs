@@ -13,7 +13,7 @@ namespace Triforge.Api;
 /// </summary>
 public abstract partial class Sprite : Creature
 {
-    private readonly int _life;
+    private int _life;
     private readonly ActorType _type;
     private readonly SpriteId _gameType;
 
@@ -29,7 +29,11 @@ public abstract partial class Sprite : Creature
     internal bool HasDied;
 
     /// <summary>The sprite slot (0-15 the game's, 16 and up the mods').</summary>
-    public int Slot { get; }
+    public int Slot { get; private set; }
+    internal override int PictureObject => Presentation.Hd.MotionSmoothing.SpriteObject(Slot);
+
+    // The game's slot it is in is another one from now on (ActorTable.Swap): the same sprite.
+    internal void MovedTo(int slot, int life) => (Slot, _life) = (slot, life);
 
     /// <summary>What it is: a game sprite type (<see cref="Api.SpriteType"/>) or a mod's (<see cref="ModActorType"/>).</summary>
     public override ActorType Type => _type;
@@ -226,10 +230,11 @@ public abstract partial class Sprite : Creature
             Kill();
     }
 
-    /// <summary>Defeated: death animation, sound and maybe a drop, like the game's enemies.</summary>
+    /// <summary>Defeated: death animation, sound and maybe a drop, like the game's enemies. A boss of the game ends as by Link's last
+    /// blow: its explosions, its heart container once its other parts are beaten too, its room marked.</summary>
     public override void Kill()
     {
-        if (!Exists)
+        if (!Exists || ModType == null && G.Sprite_EndBoss(Slot))
             return;
         Misc.SpriteSfx_QueueSfx3WithPan(Slot, 9);
         G.Sprite_Func3(Slot);

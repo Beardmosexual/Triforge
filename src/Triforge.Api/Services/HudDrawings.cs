@@ -51,6 +51,34 @@ public sealed partial class HudDrawings
     public void AddFixed(Action<UiPainter> draw) => UiScreens.AddHud(draw ?? throw new ArgumentNullException(nameof(draw)), isFixed: true);
 
     /// <summary>
+    /// Draws in HD into the game's picture itself: over the world and all its HD effects, under the game's HUD, its texts, its
+    /// menus and what the mods draw with <see cref="GraphicsRegistry.DrawHud"/>, which stay as they are. For what belongs to the
+    /// place Link is in: a darkness with lights in it, a fog, a mark on the ground. It fades out and in with the game's picture,
+    /// stays under the black round Link as a door closes on him, and shows while a screen is open. Not called over the maps
+    /// (a dungeon's, or the world's, which it leaves softly as that map opens), and never moved by the player. Many colors at
+    /// once: <see cref="UiPainter.Veil"/>. Where things are: <see cref="WorldRegistry.PointOn"/>.
+    /// <code>
+    /// using Microsoft.Xna.Framework;
+    ///
+    /// Game.Ui.Hud.AddUnder(p =&gt;   // indoors, dark but around Link
+    /// {
+    ///     if (!Game.World.IsIndoors) return;
+    ///     int w = p.GameView.Width / 16, h = p.GameView.Height / 16;
+    ///     var dark = new Color[w * h];
+    ///     var (x, y) = Game.Link.ShownAt;
+    ///     var light = Game.World.PointOn(p, x + 8, y + 12);
+    ///     for (int i = 0; i &lt; dark.Length; i++)
+    ///     {
+    ///         var at = new Vector2(i % w + 0.5f, i / w + 0.5f) * 16;
+    ///         dark[i] = Color.Black * Math.Clamp(Vector2.Distance(at, light) / (60 * p.GameScale) - 0.3f, 0, 0.8f);
+    ///     }
+    ///     p.Veil(w, h, dark, p.GameView);
+    /// });
+    /// </code>
+    /// </summary>
+    public void AddUnder(Action<UiPainter> draw) => UiScreens.AddUnder(draw ?? throw new ArgumentNullException(nameof(draw)));
+
+    /// <summary>
     /// Where the game has a part of its HUD, in its 8-pixel tiles (32 a row, 5 rows; the magic meter a sixth). Where it shows
     /// now, moved by the player or not: <see cref="PlaceOf"/>.
     /// </summary>

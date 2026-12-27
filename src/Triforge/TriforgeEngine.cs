@@ -70,6 +70,7 @@ public sealed class TriforgeEngine : Game
     public TriforgeEngine()
     {
         _graphics = new GraphicsDeviceManager(this);
+        WindowPicture.Prepare(_graphics);
 #if ANDROID
         Content.RootDirectory = "Content";   // (in the apk)
 #else
@@ -305,7 +306,7 @@ public sealed class TriforgeEngine : Game
             UpdateHdScreens(gameTime);
         else
             UpdateGame();
-        Presentation.Input.Rumble.Update(IsActive && !paused);
+        Presentation.Input.Rumble.Update(Presentation.Input.InputBindings.ControllersActive && !paused);
         base.Update(gameTime);
     }
 
@@ -401,6 +402,7 @@ public sealed class TriforgeEngine : Game
         if (_mapShown && !WorldMapArt.Drawn)
             _clock.TryAgain();   // (the map is the heaviest picture: a card too slow for it is not for the game)
         _mapShown = WorldMapArt.Drawn;
+        _clock.Behind(!IsActive);
         _display.FollowScreen(GraphicsDevice, byClock: _testRun.Active || _clock.GaveUp);
         _clock.FollowScreen(_display.FollowedRate, now);
         MotionSmoothing.FrameByFrame = _clock.FrameByFrame;
@@ -469,6 +471,7 @@ public sealed class TriforgeEngine : Game
     {
         if (_over)
             return;
+        WindowPicture.Begin(GraphicsDevice);
         if (_mods.Loading)
         {
             _mods.Draw(_spriteBatch);
@@ -476,6 +479,7 @@ public sealed class TriforgeEngine : Game
             base.Draw(gameTime);
             return;
         }
+        MotionSmoothing.Drawing = true;
         try
         {
             int w = _display.SnesWidth, h = _display.SnesHeight;
@@ -485,6 +489,7 @@ public sealed class TriforgeEngine : Game
             if (Presentation.Ui.HudPlaces.TakeRedraw())
                 _renderer.Invalidate();   // (the player moves the HUD's pieces, the game waiting)
             _sidePanel.Prepare(GraphicsDevice, _spriteBatch, _shaders);
+            GpuTimes.Mark(null);
             _renderer.Render(w, h, WorldMapArt.RenderFlags(_runner.RenderFlags), _runner.FrameCount, _clock.GameFrames);
 
             // a side panel (the inspector) keeps the window's right: the picture fits in the rest
@@ -492,6 +497,9 @@ public sealed class TriforgeEngine : Game
             int reserved = Presentation.Ui.UiScreens.ReservedRight(view.Width, view.Height);
             var picture = _display.PictureRect(reserved > 0 ? new Viewport(0, 0, view.Width - reserved, view.Height) : view, out int scale);
             Presentation.Ui.HudPlaces.Shown(picture, w, h);
+            _shaders.PaintUnder(picture.Size, w, h);
+            // (the mods begin to draw under the HUD: the picture made again, with where its HUD is)
+            _renderer.Render(w, h, WorldMapArt.RenderFlags(_runner.RenderFlags), _runner.FrameCount, _clock.GameFrames);
             // (the game's picture alone, before anything over it; none in the tests, the rushes, a menu or turbo)
             bool noPicture = _testRun.Active && !LaunchArgs.Has("TF_PREVIEWS") || Presentation.Ui.UiScreens.IsOpen || Api.ModScreens.Instance.IsOpen || _input.Paused || _clock.Speed != 1 || reserved > 0
                              || _titleClip != null;
@@ -499,7 +507,7 @@ public sealed class TriforgeEngine : Game
             _moments.Look(_grab, _runner.FrameCount, noPicture);
             long pg = Profiler.Begin();
             var kept = _shaders.Output = _grab.Target(GraphicsDevice);
-            try { _shaders.Draw(_renderer.Picture, picture, _runner.FrameCount, w, h); }
+            try { _shaders.Draw(_renderer.Picture, picture, _runner.FrameCount, w, h, _renderer.Hud); }
             finally { _shaders.Output = null; }
             if (kept != null)
                 _grab.Shown(GraphicsDevice, _spriteBatch, picture);
@@ -507,7 +515,7 @@ public sealed class TriforgeEngine : Game
             Profiler.End("HD passes (GPU calls)", pg);
             if (_titleClip != null)
             {
-                _titleClip.AfterGamePicture(GraphicsDevice, _shaders, _renderer.Picture, _display, _runner.FrameCount, w, h);
+                _titleClip.AfterGamePicture(GraphicsDevice, _shaders, _renderer, _display, _runner.FrameCount, w, h);
                 if (_titleClip.Done)
                 {
                     _exitConfirmed = true;
@@ -522,6 +530,7 @@ public sealed class TriforgeEngine : Game
             _autoTest.DrawIndicator(_spriteBatch, _pixel, picture, scale);
             if (_testCover.Shown) _testCover.Draw(_spriteBatch, view);
             _overlays.DrawTouchPad();
+            GpuTimes.Mark("over the picture");
         }
         catch (Exception ex)
         {
@@ -529,8 +538,9 @@ public sealed class TriforgeEngine : Game
             // the next pictures start clean: a batch left open would refuse them all, the screen black from then on
             try { _spriteBatch.End(); }
             catch (Exception) { }
-            GraphicsDevice.SetRenderTarget(null);
+            WindowPicture.Set(GraphicsDevice);
         }
+        finally { MotionSmoothing.Drawing = false; }
 
         if (_input.PictureWanted)
         {
@@ -562,9 +572,12 @@ public sealed class TriforgeEngine : Game
 
     protected override void EndDraw()
     {
+        WindowPicture.End(GraphicsDevice, _spriteBatch);
+        GpuTimes.Mark("to the window");
         long p = Profiler.Begin();
         base.EndDraw();   // the picture shown (waits for the screen with VSync)
         Profiler.End("present (GPU + VSync wait)", p);
+        GpuTimes.Shown();
         Profiler.FrameShown();
     }
 

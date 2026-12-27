@@ -1218,6 +1218,10 @@ function choose(tab, key, choice) {
   optTimer = setTimeout(writeOptions, 150);
 }
 
+// a setting whose choices are all shown, side by side: a name and a few words each (the picture's presets)
+const optCards = s => `<div class="ocards" role="group" aria-label="${esc(s.label)}">${s.choices.map((c, i) => (s.missing || []).includes(i) ? '' :
+  `<button class="${s.current === i ? 'on' : ''}" aria-pressed="${s.current === i}" data-act="optCard" data-k="${esc(s.key)}" data-v="${i}"><b>${esc(c)}</b><small>${esc(s.cards[i] || '')}</small></button>`).join('')}</div>`;
+
 function optionsOf(p) {
   const id = p.id;
   if (S.optFor !== id && !S.optBusy) setTimeout(() => loadOptions(id));
@@ -1231,6 +1235,7 @@ function optionsOf(p) {
   let rows = '', group = null;
   for (const s of tab.settings) {
     if (s.group !== group) { group = s.group; if (group) rows += `<div class="ogroup">${esc(group)}</div>`; }
+    if (s.cards) { rows += optCards(s); continue; }
     const changed = s.original >= 0 && s.current !== s.original;
     const ctl = isToggle(s)
       ? `<div class="seg2" role="group" aria-label="${esc(s.label)}">${[0, 1].map(v => `<button class="${s.current === v ? 'on' : ''}" aria-pressed="${s.current === v}" data-sv="${v}" data-k="${esc(s.key)}" ${s.current !== v ? 'data-act="optToggle"' : ''}>${esc(s.choices[v] || (v ? 'On' : 'Off'))}</button>`).join('')}</div>`
@@ -1433,6 +1438,7 @@ const ACTS = {
   optTab(el) { S.optTab = el.dataset.t; S.optSel = null; render(); },
   optSel(el) { if (S.optSel !== el.dataset.k) { S.optSel = el.dataset.k; S.keepScroll = true; render(); } },
   optToggle(el) { const s = S.opt.tabs.find(t => t.tab === S.optTab).settings.find(x => x.key === el.dataset.k); choose(S.optTab, s.key, s.current ? 0 : 1); },
+  optCard(el) { S.optSel = el.dataset.k; choose(S.optTab, el.dataset.k, +el.dataset.v); },
   optStep(el) { const s = S.opt.tabs.find(t => t.tab === S.optTab).settings.find(x => x.key === el.dataset.k); choose(S.optTab, s.key, Math.max(0, Math.min(s.choices.length - 1, s.current + +el.dataset.d))); },
   async optReset() {
     const tab = S.opt.tabs.find(t => t.tab === S.optTab);

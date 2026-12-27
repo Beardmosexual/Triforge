@@ -24,9 +24,10 @@ internal sealed class OptionsScreen : UiScreen
     private bool _showRow = true;                   // the chosen row is brought into view at the next drawing
 
     // A change of the window or the screen: what it was before (asked to keep a little after the last change).
-    private (string Resolution, int Scale, bool Fullscreen)? _displayBefore;
+    private (string Resolution, bool Fullscreen)? _displayBefore;
     private double _displayChangedAt, _changedAt;
-    private static readonly HashSet<string> kDisplayKeys = new() { "WindowSize", "WindowScale", "Fullscreen" };
+    private static readonly HashSet<string> kDisplayKeys = new() { "WindowSize", "Fullscreen" };
+    private readonly List<(Rectangle Box, int Choice)> _cards = new();   // the cards drawn, each with its choice
 
     public OptionsScreen(int tab = 0) => _tab = Math.Clamp(tab, 0, GameSettings.Tabs.Length - 1);
 
@@ -90,7 +91,14 @@ internal sealed class OptionsScreen : UiScreen
                     break;
                 if (input.MouseMoved)
                     _row = k;
-                if (input.Click && input.Touch)
+                if (input.Click && items[k].Cards)
+                {
+                    _row = k;
+                    foreach (var (box, choice) in _cards)
+                        if (box.Contains(input.Mouse) && choice != items[k].Current)
+                            Choose(items[k], choice);
+                }
+                else if (input.Click && input.Touch)
                 {
                     _row = k;
                     Tap(items[k], _rowRects[i], input.Mouse.X);
@@ -141,7 +149,7 @@ internal sealed class OptionsScreen : UiScreen
             s.Run();
             return;
         }
-        int n = s.Choices.Length, v = ((s.Current + dir) % n + n) % n;
+        int v = s.Next(dir);
         if (s.AskBefore?.Invoke(v) is { } q)
             UiScreens.Open(new ConfirmScreen(q, () =>
             {
@@ -157,21 +165,21 @@ internal sealed class OptionsScreen : UiScreen
         if (kDisplayKeys.Contains(s.Key))
         {
             var d = SettingsStore.General.Display;
-            _displayBefore ??= (d.Resolution, d.WindowScale, d.Fullscreen);
+            _displayBefore ??= (d.Resolution, d.Fullscreen);
             _displayChangedAt = Age;
         }
         GameSettings.DisplayBefore = _displayBefore;
         _changedAt = Age;
         GameSettings.Choose(s, v);
         var now = SettingsStore.General.Display;
-        if (_displayBefore is { } was && now.Resolution == was.Resolution && now.WindowScale == was.Scale && now.Fullscreen == was.Fullscreen)
+        if (_displayBefore is { } was && now.Resolution == was.Resolution && now.Fullscreen == was.Fullscreen)
             GameSettings.DisplayBefore = _displayBefore = null;   // back as it was: nothing to keep
     }
 
     // The window or the screen changed: kept only when the player says so, else it comes back by itself.
     private void AskKeepDisplay()
     {
-        var (res, scale, full) = _displayBefore.Value;
+        var (res, full) = _displayBefore.Value;
         _displayBefore = null;
         var q = new Question(EngineTexts.DisplayKeepTitle, EngineTexts.DisplayKeepText, Array.Empty<(string, string)>(),
             EngineTexts.DisplayKeepYes, EngineTexts.DisplayKeepNo)
@@ -181,7 +189,7 @@ internal sealed class OptionsScreen : UiScreen
             {
                 GameSettings.DisplayBefore = null;
                 var d = SettingsStore.General.Display;
-                (d.Resolution, d.WindowScale, d.Fullscreen) = (res, scale, full);
+                (d.Resolution, d.Fullscreen) = (res, full);
                 GameSettings.ApplyChanged();
             },
         };
@@ -275,7 +283,9 @@ internal sealed class OptionsScreen : UiScreen
             lines.Add((null, k));
         }
         _rowStep = rowH + gapH;
-        float LineH(int l) => lines[l].Item < 0 ? (lines[l].Head.Length == 0 ? 12 * S : headH) : rowH + gapH;
+        // (the cards: twice a line, and the room of the list's first header under them)
+        float cardsH = Math.Max(92 * S, p.LineHeight(UiTextSize.Large) + p.LineHeight(UiTextSize.Small) + 34 * S);
+        float LineH(int l) => lines[l].Item < 0 ? (lines[l].Head.Length == 0 ? 12 * S : headH) : items[lines[l].Item].Cards ? cardsH + gapH : rowH + gapH;
         int Fits(int from)
         {
             float h = 0; int n = 0;
@@ -315,10 +325,14 @@ internal sealed class OptionsScreen : UiScreen
                 continue;
             }
             int k = line.Item;
-            DrawRow(p, items[k], k == _row, new Rectangle(list.X, (int)ly, list.Width, (int)rowH), inset);
-            _rowRects.Add(new Rectangle(list.X, (int)ly, list.Width, (int)rowH));
+            var row = new Rectangle(list.X, (int)ly, list.Width, (int)(LineH(l) - gapH));
+            if (items[k].Cards)
+                DrawCards(p, items[k], k == _row, row);
+            else
+                DrawRow(p, items[k], k == _row, row, inset);
+            _rowRects.Add(row);
             _rowItems.Add(k);
-            ly += rowH + gapH;
+            ly += LineH(l);
         }
         // the scroll bar, at the list's right, when the tab does not fit
         if (lines.Count > shown)
@@ -340,6 +354,36 @@ internal sealed class OptionsScreen : UiScreen
         if (pending > 0)
             p.TextRight("◆  " + (pending == 1 ? EngineTexts.OptionsPendingOne.Text : EngineTexts.OptionsPendingMany.Format(pending)),
                 W - M, H - 42 * S, UiTheme.Warn, UiTextSize.Small);
+    }
+
+    // A setting whose choices are all shown, side by side: each a card with its name and a few words, the one in use gold.
+    private void DrawCards(UiPainter p, Setting s, bool sel, Rectangle r)
+    {
+        float S = p.S;
+        _cards.Clear();
+        var shown = Enumerable.Range(0, s.Choices.Length).Where(c => s.Has?.Invoke(c) != false).ToList();
+        int gap = (int)(10 * S), w = (r.Width - gap * (shown.Count - 1)) / shown.Count;
+        for (int i = 0; i < shown.Count; i++)
+        {
+            int c = shown[i];
+            var card = new Rectangle(r.X + i * (w + gap), r.Y, i == shown.Count - 1 ? r.Right - r.X - i * (w + gap) : w, r.Height);
+            _cards.Add((card, c));
+            bool on = c == s.Current;
+            p.Fill(card, on ? UiTheme.Gold : sel ? UiTheme.RowSel : UiTheme.Row);
+            if (on && sel) p.Ringed(card);
+            string name = EngineTexts.Choice(s, c), word = EngineTexts.PresetWords[c];
+            var size = p.Measure(name, UiTextSize.Large).X <= card.Width - 16 * S ? UiTextSize.Large : UiTextSize.Normal;
+            var small = p.Wrap(word, card.Width - 16 * S, UiTextSize.Small, 2);
+            float h = p.LineHeight(size) + small.Count * p.LineHeight(UiTextSize.Small) + 2 * S;
+            float y = card.Y + (card.Height - h) / 2;
+            p.TextCentered(p.Ellipsis(name, card.Width - 12 * S, size), card.Center.X, y, on ? UiTheme.ChosenText : UiTheme.Text, size);
+            y += p.LineHeight(size) + 2 * S;
+            foreach (var line in small)
+            {
+                p.TextCentered(line, card.Center.X, y, on ? UiTheme.ChosenText : UiTheme.Dim, UiTextSize.Small);
+                y += p.LineHeight(UiTextSize.Small);
+            }
+        }
     }
 
     // One setting's row: its label part, its value part (the right part, darker, inside the row).
@@ -493,6 +537,9 @@ internal sealed class OptionsScreen : UiScreen
         // the text whole: the picture smaller (down to about a quarter), then the text smaller, then no picture
         string text = EngineTexts.Help(s);
         var kind = Hd.EffectPreviews.Of(s.Key);
+        bool ofHud = Hd.EffectPreviews.OfHud(s.Key);
+        if (ofHud && Hd.EffectPreviews.StateOf(kind) == Hd.EffectPreviews.SceneState.None)
+            kind = null;
         float room = bottom - hy - notesH - 12 * S;
         float ph = 0;
         var size = UiTextSize.Normal;
@@ -523,10 +570,12 @@ internal sealed class OptionsScreen : UiScreen
             var live = state == Hd.EffectPreviews.SceneState.Ready ? Hd.EffectPreviews.PictureOf(kind) : null;
             if (live != null)
             {
-                p.Picture(live, pr, kind == Hd.EffectPreviews.Map ? 0f : 0.15f);   // (the hearts and items left out above)
+                p.Picture(live, pr, ofHud || kind == Hd.EffectPreviews.Map ? 0f : 0.15f, keepTop: ofHud);   // (the hearts and items left out above)
                 string badge = EngineTexts.OptionsPreviewLive;
                 var bm = p.Measure(badge, UiTextSize.Small);
                 var br = new Rectangle(pr.X + (int)(10 * S), pr.Y + (int)(10 * S), (int)(bm.X + 16 * S), (int)(bm.Y + 6 * S));
+                if (ofHud)
+                    br.Y = pr.Bottom - br.Height - (int)(10 * S);   // (not over what it shows)
                 p.Fill(br, UiTheme.Panel);
                 p.Text(badge, br.X + 8 * S, br.Y + 3 * S, UiTheme.Section, UiTextSize.Small);
             }

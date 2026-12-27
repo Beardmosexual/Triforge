@@ -114,8 +114,8 @@ Game.Events.Frame.Ended.Subscribe(e =>
 
 ## Content with no code
 
-`Data/example.json` in the template changes the game with no C# at all, and is read again while the game runs
-each time the file is saved:
+A `.json` file in `Data` changes the game with no C# at all, and is read again while the game runs each time it is
+saved. The template has one, `Data/example.json.off`, that does nothing until you take `.off` off its name:
 
 ```json
 {

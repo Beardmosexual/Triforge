@@ -74,7 +74,7 @@ public sealed partial class WorldRegistry
 
     /// <summary>The place Link is in now, in a game file (null on the title, the file select, the story's demo, the credits).</summary>
     public IPlace Here => main_module_index is <= 0x05 or 0x14 or 0x1A ? null
-        : IsIndoors ? Rooms[dungeon_room_index] : Areas[(AreaId)overworld_area_index];
+        : IsIndoors ? Rooms[RoomNumber] : Areas[(AreaId)overworld_area_index];
 
 
     /// <summary>The rooms, by number (the game's 0x000-0x127 and the mods' new ones): read, change and add them.</summary>
@@ -118,7 +118,7 @@ public sealed class Room : IPlace
     /// <inheritdoc/>
     public PropertyBag Properties { get; } = new();
     /// <summary>Link is in this room now.</summary>
-    public bool IsHere => WorldRegistry.Instance.IsIndoors && dungeon_room_index == Number;
+    public bool IsHere => WorldRegistry.Instance.RoomNumber == Number;
 
     /// <summary>One of the game's rooms (else a mod's new id).</summary>
     public bool IsGame => !RoomRegistry.Instance.IsNewRoomId(Number);
@@ -206,8 +206,8 @@ public sealed class Room : IPlace
     }
 
     /// <summary>
-    /// Forgets what the game file keeps of this new room (doors and chests opened, keys taken, pots lifted, visited
-    /// for the map): for rooms a mod builds again (a floor made anew each visit).
+    /// Forgets what the game keeps of this new room (doors and chests opened, keys taken, pots lifted, enemies beaten,
+    /// blocks pushed, torches lit, visited for the map): for rooms a mod builds again (a floor made anew each visit).
     /// </summary>
     public void ForgetState() => RoomRegistry.Instance.ForgetState(Number);
 
@@ -555,6 +555,43 @@ public sealed class Dungeon
 
     /// <summary>The game's own prize of it (null for a dungeon with none).</summary>
     public DungeonPrize? OriginalPrize => _id is 2 or 3 or (>= 5 and <= 12) ? DungeonRegistry.Instance.OriginalPrize(_id) : null;
+
+    private DungeonMap _map;
+    private object _mapOf;
+
+    /// <summary>
+    /// Its map: its floors, their rooms where the game's map has them, what Link has seen of them, and its boss's place. The same one
+    /// each time; what it tells of the game file is read as it is asked.
+    /// </summary>
+    public DungeonMap Map
+    {
+        get
+        {
+            object layout = ZeldaGame.Assets.kDungMap_FloorLayout(_id).ptr;   // (another one once a mod replaced it: GameData.Assets)
+            if (_map == null || _mapOf != layout)
+                (_map, _mapOf) = (ReadMap(), layout);
+            return _map;
+        }
+    }
+
+    private DungeonMap ReadMap()
+    {
+        var rooms = new List<(int, int, int, int, RoomQuarters)>();
+        var (low, high) = ZeldaGame.Messaging.DungeonFloors(_id);
+        for (int floor = low; floor <= high; floor++)
+        {
+            var on = ZeldaGame.Messaging.DungeonFloorRooms(_id, floor);
+            for (int i = 0; i < on.Length; i++)
+                if (on[i] != ZeldaGame.Messaging.NoRoom)
+                    rooms.Add((floor, on[i], i % 5, i / 5, (RoomQuarters)ZeldaGame.Messaging.DungeonRoomQuarters(_id, on[i])));
+        }
+        var boss = ZeldaGame.Messaging.BossOfDungeon(_id);
+        // (on the map a room is 16 pixels for its 512, the skull's picture 8)
+        return new DungeonMap(new DungeonMap.Source(() => IsHere, () => HasMap, ZeldaGame.Messaging.DungeonMapRoom,
+                room => (RoomQuarters)ZeldaGame.Messaging.DungeonRoomSeen(_id, room),
+                floor => new ModImage(ZeldaGame.Messaging.DungeonFloorPicture(_id, ZeldaGame.Messaging.DungeonFloorTiles(_id, floor)))),
+            5, 5, rooms, boss?.Room ?? -1, boss is var (_, _, x, y) ? (x * 32 + 128, y * 32 + 128) : (0, 0));
+    }
 
     /// <summary>Small keys of it in the game file (the HUD's count while inside).</summary>
     public int Keys

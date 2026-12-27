@@ -313,6 +313,7 @@ internal sealed class PanelPainter
             return;
         equip();
         Ram.sound_effect_2 = 32;
+        BugLog.Touched();
     }));
 
     // ---------------------------------------------------------------- the map

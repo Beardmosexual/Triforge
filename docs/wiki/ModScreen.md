@@ -17,6 +17,7 @@ A mod's own screen (settings, a choice, a shop...), opened from the MODS tab of 
 |---|---|
 | `virtual bool DimsGame { get; }` | The game's picture is dimmed under the screen (by default when the game is paused under it). |
 | `bool IsClosed { get; }` | The screen asked to close ([ModScreen.Close](ModScreen)). |
+| `virtual bool OpensInReplays { get; }` | It opens during a replay too: a screen for the one who watches it. False (by default): what opened it while the game was recorded opens it again as the replay plays, but it is not shown and closes at once ([ModScreen.OnClose](ModScreen)), nobody being there to answer; what was chosen on it comes with the recording. |
 | `virtual bool RunsGame { get; }` | The game goes on under the screen (its frames run, its music plays) instead of pausing; the player's buttons reach only the screen, the game reads none. For a screen over a running scene (a title, a lobby). |
 
 **Methods**

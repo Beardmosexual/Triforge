@@ -22,4 +22,7 @@ One kind of event. Mods subscribe with [GameEvent.Subscribe](GameEvent-T); the g
 | Member | What it does |
 |---|---|
 | `IDisposable Subscribe(Action<T> handler)` | Calls `handler` each time the event happens. Returns a token that unsubscribes. |
+| `IDisposable Subscribe(Action<T> handler, HandlerOrder order)` | The same, before or after the other mods' handlers. |
 | `void Unsubscribe(Action<T> handler)` | Stops calling `handler` (as disposing its token does). |
+
+**Types used here:** [HandlerOrder](HandlerOrder)

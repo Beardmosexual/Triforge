@@ -146,7 +146,7 @@ internal sealed class HudLayoutScreen : UiScreen
             return to;
         HudPlaces.Put(piece.Piece, to.X, to.Y);
         HudPlaces.Redraw();
-        return HudPlaces.PlaceOf(piece.Piece);
+        return HudPlaces.PlaceOf(piece.Piece).Location;
     }
 
     private static void PutBack(HudPlaces.Piece piece)

@@ -155,7 +155,7 @@ public static partial class Dungeon
         {
             ushort mRoom = BitConverter.ToUInt16(g_ram, 0xF940 + dung_load_ptr_offs);
             ushort mTilemap = BitConverter.ToUInt16(g_ram, 0xF940 + dung_load_ptr_offs + 2);
-            if (mRoom == dungeon_room_index)
+            if (mRoom == dungeon_room_index && !RoomStore.GameBlockLeftOut(dung_load_ptr_offs, mRoom))   // port: a mod gave the room others
                 DrawObjects_PushableBlock(mTilemap, dung_load_ptr_offs);
         }
         for (int e = 0; e < RoomStore.Blocks.Count; e++)   // port: the mods' rooms' blocks
@@ -167,7 +167,7 @@ public static partial class Dungeon
         int ti = 0;
         do
         {
-            if (Get_dung_torch_data(ti >> 1) == dungeon_room_index)
+            if (Get_dung_torch_data(ti >> 1) == dungeon_room_index && !RoomStore.GameTorchesLeftOut(dungeon_room_index))   // port: a mod gave the room others
             {
                 ti += 2;
                 do
