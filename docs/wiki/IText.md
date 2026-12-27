@@ -7,19 +7,17 @@
 public interface IText
 ```
 
-Any text there is, the game's or the engine's: its name, the text it was made with, the text shown now (set: another, everywhere it shows).
-
 **Properties**
 
 | Member | What it does |
 |---|---|
-| `bool IsChanged { get; }` | A mod changed it. |
-| `string Name { get; }` | Its name: a message's number, an engine text's key. |
-| `string Original { get; }` | The text it was made with. |
-| `string Text { get; set; }` | The text shown now; set it to show another (null: the original back). |
+| `bool IsChanged { get; }` |  |
+| `string Name { get; }` |  |
+| `string Original { get; }` |  |
+| `string Text { get; set; }` |  |
 
 **Methods**
 
 | Member | What it does |
 |---|---|
-| `void Reset()` | The original back. |
+| `void Reset()` |  |

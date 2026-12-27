@@ -384,6 +384,7 @@ Everything a mod uses, as objects under Game: actors, types, behaviors, texts, g
 | [ShopSlot](Triforge.Api.md#shopslot) | struct | One of the three places of a shop ([GameShops.SetStock](#gameshops)): the game's ware put out there (null: the one the game puts), its price (0: the ware's usual price, -1: free) or the place left empty. |
 | [ShopWare](Triforge.Api.md#shopware) | class | A mod's ware in a shop: its picture (16 x 16 at most, as the game's), its price, when it may be bought, and what buying it does (the mod gives the item: [PlayerCharacter.Receive](#playercharacter)...). |
 | [ShopWareKind](Triforge.Api.md#shopwarekind) | enum | A ware of the game's shops (the shopkeeper's subtype, [ShopPlace.Ware](#shopplace)). |
+| [ShownTile](Triforge.Api.md#showntile) | class | An 8 x 8 tile of the scenery as it is on the screen now: where it is, which of the game's graphics it shows, and the color of each of its pixels ([TileRegistry.ShownAt](#tileregistry), [TileRegistry.Recolor](#tileregistry)). Its colors are those before the fades the game plays (a door, a hole), so that what is decided by them holds through a fade. |
 | [SideQuests](Triforge.Api.md#sidequests) | enum | The side quests done in the game file ([GameStory.SideQuests](#gamestory)). |
 | [SignArgs](Triforge.Api.md#signargs) | class | A sign read ([WorldEvents.SignReading](#eventhub-worldevents)). |
 | [Sky](Triforge.Api.md#sky) | class | The sky over the game ([GraphicsRegistry.Sky](#graphicsregistry)), set by a mod (a weather, a time of day): the clouds' cover and their wind, rain or snow falling over the picture, lightning. Drawn by the engine in HD over the game's picture (never over the HUD), whatever the game's own rain does; the cloud cover drives the HD cloud shadows and the clouds mirrored in the HD water (when the player has them on). Nothing here changes the game itself. |
@@ -425,6 +426,7 @@ Everything a mod uses, as objects under Game: actors, types, behaviors, texts, g
 | [TextRegistry](Triforge.Api.md#textregistry) | class | Every text of the text box ([Game.Texts](#game)): the game's own messages by number, the mods' added ones, a one-off text, the events of all of them. `Game.Texts[MessageId.GotMushroom].Text = "A mushroom!"; var hello = Game.Texts.Add("Hello [Name]!"); // a mod's own hello.Show(); Game.Texts.Show("A one-off line."); Game.Events.Text.Showing.Subscribe(e => { if (e.Message.Id == MessageId.GotMushroom) e.Text += " [2]Today only."; });` |
 | [TileBehavior](Triforge.Api.md#tilebehavior) | enum | How the game treats a tile (its tile attribute): Link, enemies and shots all follow it. |
 | [TileLayer](Triforge.Api.md#tilelayer) | enum | The game's layer a mod's tile picture goes on (see [TileRegistry.SetPicture](#tileregistry)). |
+| [TileRecolor](Triforge.Api.md#tilerecolor) | class | Other colors for tiles of the scenery ([TileRegistry.Recolor](#tileregistry) and the methods beside it): the game's own graphics are drawn, with the colors a mod gives them, any of the 32768 the console knows, whatever their palette has. It lasts until it is off ([TileRecolor.On](#tilerecolor)) or taken away ([TileRecolor.Remove](#tilerecolor)); the game's data never changes. |
 | [TileRegistry](Triforge.Api.md#tileregistry) | class | Tiles of the mods: behaviors and pictures, per 8-pixel tile, beyond the game's graphics and tile set. - Behaviors, whatever the tile looks like: give tiles the behavior that matches a picture (a wall, water, a pit, ice...). Outdoors they hold in the game's overworld or in a mod's world; in a room they are written into the room's behavior table each time Link comes in. Any of the game's attribute values may be given. - Pictures ([TileRegistry.SetPicture](#tileregistry), [TileRegistry.SetPictureInRoom](#tileregistry)): any picture in true colors (no palette, no video memory: any number of new tiles) made part of the game's background or foreground layer at a world place, replacing the game's tile there: it scrolls, hides behind or over Link as the layer does. |
 | [TimeChangedArgs](Triforge.Api.md#timechangedargs) | struct | The world's time before and now ([TimeEvents](#eventhub-timeevents)), in minutes since the game file's first day. |
 | [TitleScreen](Triforge.Api.md#titlescreen) | class | The game's title screen (`Game.Ui.Title`): the triforce, the logo and the sword (module 0, the intro). Once it waits for the player it turns into the attract mode (the story told) after a while, and Start leaves it for the file select. A mod's menu over it (a [ModScreen](#modscreen) with [ModScreen.RunsGame](#modscreen)) keeps it up with [TitleScreen.Stays](#titlescreen) and leaves it with [TitleScreen.ToFileSelect](#titlescreen). |
@@ -454,19 +456,19 @@ The HD screens (UiScreen, UiPainter...) and the picture's sky and lights.
 
 | Type | Kind | What it is |
 |---|---|---|
-| [EffectPreviews](Triforge.Presentation.Hd.md#effectpreviews) | class | The previews of the HD effects shown in the options' help. Each kind has a scene of the game (water, a room lit by torches, the world outdoors, the Dark World, the world map), made once from the player's own game data by a run of the game of its own, hidden and silent (the program's Host/PreviewScenes), and kept in the player's saves folder (saves/previews): never made with the game, never shared. The options draw it live, with the settings as they are now: a setting changed shows at once. Without one (being made, or it could not be) the picture the player's game took while playing (Host/PreviewShots) is shown, else where to play for it. |
-| [EffectPreviews.Kind](Triforge.Presentation.Hd.md#effectpreviews-kind) | record | What a picture shows, and where to play for it. |
-| [MapPlaceNames](Triforge.Presentation.Hd.md#mapplacenames) | class | The places' names on the world map (Effects: Place names): where each name is (world pixels, the middle of the name), the Light World's then the Dark World's. The game data may have its own (the GD Editor's, from its database: [MapPlaceNames.Own](#mapplacenames)); else Triforge's. |
+| [EffectPreviews](Triforge.Presentation.Hd.md#effectpreviews) | class |  |
+| [EffectPreviews.Kind](Triforge.Presentation.Hd.md#effectpreviews-kind) | record |  |
+| [MapPlaceNames](Triforge.Presentation.Hd.md#mapplacenames) | class |  |
 
 ### [Triforge.Presentation.Ui](Triforge.Presentation.Ui.md)
 
 | Type | Kind | What it is |
 |---|---|---|
-| [EngineText](Triforge.Presentation.Ui.md#enginetext) | class | One text of the engine's own screens (the options, the pause menu, the mods' pages, the loading screen...): its key, the text it was made with, the text shown now (a mod may change it). A text with {0}, {1}... has parts filled in when shown ([EngineText.Format](#enginetext)). |
-| [IText](Triforge.Presentation.Ui.md#itext) | interface | Any text there is, the game's or the engine's: its name, the text it was made with, the text shown now (set: another, everywhere it shows). |
-| [UiInput](Triforge.Presentation.Ui.md#uiinput) | class | What the player did this frame, from the keyboard, the controllers and the mouse: directions (repeating while held), confirm / back, the previous / next tab, a page up / down, and the mouse (position, a click, the wheel). Through the player's bindings (Input.InputBindings): the SNES directions, A (confirm), B (back) or the two buttons chosen for the menus, L / R (tabs), Y / X (page up / down); and always the arrows, Enter / Space, Escape / Backspace, Q / E and Page up / down. |
-| [UiPainter](Triforge.Presentation.Ui.md#uipainter) | class | Drawing of the HD screens at the window's size: the theme's background, panels, text (any letter the font has, '?' for the others), wrapping, icons, toggles, arrows, pictures. Positions are window pixels; [UiPainter.S](#uipainter) is the scale of the design (1 at a 720-pixel high window) to size things with. Used between Begin and End. |
-| [UiScreen](Triforge.Presentation.Ui.md#uiscreen) | class | An HD screen of the engine: drawn at the window's size over the paused game. |
-| [UiTextSize](Triforge.Presentation.Ui.md#uitextsize) | enum | Size of text: the help and details, the lists, the titles. |
-| [UiTheme](Triforge.Presentation.Ui.md#uitheme) | class | The engine's HD look, the Triforge look (docs/dev/ui-style.md): flat warm browns, a gold tab bar, orange accents, Segoe UI (Content/Fonts) and the Triforge logo (Branding). Loaded once the graphics device exists; every HD screen (the mods' loading, the options, the pause menu, the mods' pages and HD screens) draws with it. |
+| [EngineText](Triforge.Presentation.Ui.md#enginetext) | class |  |
+| [IText](Triforge.Presentation.Ui.md#itext) | interface |  |
+| [UiInput](Triforge.Presentation.Ui.md#uiinput) | class |  |
+| [UiPainter](Triforge.Presentation.Ui.md#uipainter) | class |  |
+| [UiScreen](Triforge.Presentation.Ui.md#uiscreen) | class |  |
+| [UiTextSize](Triforge.Presentation.Ui.md#uitextsize) | enum |  |
+| [UiTheme](Triforge.Presentation.Ui.md#uitheme) | class |  |
 

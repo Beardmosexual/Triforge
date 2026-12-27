@@ -2,6 +2,14 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.7
+
+- **The scenery in other colors.** `Game.World.Tiles.Recolor(color, where)`, `RecolorOutdoors`, `RecolorInRoom`, `RecolorTiles` (`TileRecolor`: `On`,
+  `Overlays`, `Refresh`, `Remove`): the game's own tiles drawn in colors their palettes do not have, those chosen and no others, through its
+  animations and fades. See [Graphics](wiki/Graphics.md#the-scenery-in-other-colors).
+- **The scenery read as it is shown.** `Game.World.Tiles.ShownAt(x, y, layer)`, `ReadShown` (`ShownTile`): a tile's colors now, the ground's
+  behind it, its graphics, palette and flips, its area, room and map tile, whether a mod or the open world put it there.
+
 ## 14.6
 
 - **Shaders.** `ModContext.AddShader(file, step, place)` (`ModShader`): a mod's shader before a step of the picture, after it or in its place

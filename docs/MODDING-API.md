@@ -1784,6 +1784,18 @@ pixels show what is behind that layer); it scrolls and sits under or over Link a
 foreground ones show even where the game has no BG1 (they follow the ground's scroll). Engine: `Ppu.extBgTiles`
 (both renderers, main and sub screens: where the game puts that layer on the sub screen for its color math, the blend mixes the mod's tile).
 
+```csharp
+TileRecolor Game.World.Tiles.Recolor(Func<uint, uint> color, Func<ShownTile, bool> where = null);
+TileRecolor RecolorOutdoors(ModWorld world, int x, int y, int width, int height /*world px*/, Func<uint, uint> color, bool darkWorld = false);
+TileRecolor RecolorInRoom(RoomId room, int x, int y, int width, int height /*room px*/, Func<uint, uint> color);
+TileRecolor RecolorTiles(Action<ShownTile> paint, Func<ShownTile, bool> where = null);      // pixel by pixel
+ShownTile ShownAt(int x, int y, TileLayer layer = Ground);  bool ReadShown(int x, int y, ShownTile into, TileLayer layer = Ground);
+```
+ModApi 14.7: the game's own tiles in other colors than their palettes hold (`TileRecolor`: `On`, `Overlays`, `Refresh()`, `Remove()`), and read as they
+are shown (`ShownTile`). Engine: `Ppu.ReadTile`, `Ppu.extRecolored`, made again just before each picture's lines (`TileRegistry.BeforeLines`) from what
+is shown at that moment, so that animations and palettes changed by the game follow; the colors given to a mod are those
+before `PaletteFade`'s fade, played on its answers. Nothing is done without a `TileRecolor` that is on. The Super Nintendo's mosaic shows them too.
+
 Any picture with any behavior: draw it with Game.Graphics.DrawWorld and give its tiles the matching behavior (null
 puts the game's back). Outdoors through GameHost.World.TileAttrAt (Link, enemies, shots); in a room written into
 its behavior table once Link is in (after the game built it). Any game attribute value can be cast to TileBehavior.
