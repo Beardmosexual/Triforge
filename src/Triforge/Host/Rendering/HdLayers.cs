@@ -208,7 +208,14 @@ public sealed class HdLayers
                 fx.Parameters["EnhTexture"].SetValue(_prep.LightMap);
                 SetSkyParameters(fx, frame);
                 fx.Parameters["WorldOrigin"].SetValue(new Vector2(HdScene.WorldLeft % 4096, HdScene.WorldTop % 4096));
-                fx.Parameters["LostWoods"].SetValue(_woods);
+                // (beside the woods and the swamp in the open world: their mist and rain end softly, as the overlay does)
+                int shown = ZeldaGame.OwOverlay.Shown;
+                bool isSwampNear = shown == ZeldaGame.OwOverlay.kRain;
+                fx.Parameters["LostWoods"].SetValue(shown != 0 && !isSwampNear ? 1f : _woods);
+                fx.Parameters["Raining"]?.SetValue(HdScene.Raining || isSwampNear ? 1f : 0f);
+                fx.Parameters["RainFalls"]?.SetValue((HdScene.Raining || isSwampNear) && !HdScene.Sheltered ? 1f : 0f);
+                var (edge, start) = ZeldaGame.OwOverlay.Edge;
+                fx.Parameters["WeatherEdge"]?.SetValue(new Vector4(edge.X, edge.Y, start.X, start.Y));
                 fx.Parameters["CloudStrength"].SetValue(cfg.EnhAtmosphere ? 1f : 0f);
                 fx.Parameters["CloudShadowStrength"].SetValue(cfg.EnhCloudShadows ? 1f : 0f);
                 fx.Parameters["MiasmaStrength"].SetValue(cfg.EnhDarkMiasma ? 1f : 0f);

@@ -4723,7 +4723,7 @@ public static partial class Player
         link_x_coord = link_x_coord_prev; link_y_coord = link_y_coord_prev; return true;
     }
 
-    public static void CacheCameraPropertiesIfOutdoors() { if (player_is_indoors == 0) CacheCameraProperties(); }
+    public static void CacheCameraPropertiesIfOutdoors() { if (player_is_indoors == 0) OwWalls.Without(CacheCameraProperties); }   // port: OwWalls: the game's own camera
     public static void HandleFollowersAfterMirroring()
     {
         TileDetect.TileDetect_MainHandler(0);

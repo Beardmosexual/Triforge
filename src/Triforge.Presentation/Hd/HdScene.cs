@@ -191,7 +191,8 @@ internal static class HdScene
     public static bool SunHidden()
     {
         if (SkyFx.CloudCover is not float cc || cc < 0.95f) return false;
-        return OwExtTilemap.IsOverworld(ShownModule()) && !OnMapScreen && (byte)overlay_index == 0x9e;
+        return OwExtTilemap.IsOverworld(ShownModule()) && !OnMapScreen
+            && ((byte)overlay_index == 0x9e || OwOverlay.Shown == 0x9e);   // (seen from beside the woods too, in the open world)
     }
 
     // ---- the world around the picture

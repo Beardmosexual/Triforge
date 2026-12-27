@@ -737,6 +737,7 @@ public static partial class TileDetect
         t = (ushort)(((y - Ram.overworld_offset_base_y) & Ram.overworld_offset_mask_y) * 8);
         t |= (ushort)((x - Ram.overworld_offset_base_x) & Ram.overworld_offset_mask_x);
         t = (ushort)((OwBigArea.TryReadOutside(x, y, out ushort far) || OpenWorld.TryReadOutside(x, y, out far) ? far : Ram.Get_overworld_tileattr(t >> 1)) * 4);   // port: past the window of an area of any size
+        int m16 = t >> 2;
         t |= (ushort)((y & 8) >> 2);
         t |= (ushort)(x & 1);
         t = Assets.GetAssetU16(Assets.kMap16ToMap8_idx, t);
@@ -745,6 +746,7 @@ public static partial class TileDetect
             : Assets.GetAssetU8(Assets.kMap8DataToTileAttr_idx, t & 0x1ff);
         if (rv >= 0x10 && rv < 0x1C)
             rv |= (byte)((t >> 14) & 1);
+        rv = OpenWorld.TunnelAttr(m16, y, rv);   // port: the open world: the woods' tunnels are walked through
         rv = GameHost.World.TileAttrAt(x << 3, y, rv);   // port: a mod's tile behavior
         return rv;
     }
