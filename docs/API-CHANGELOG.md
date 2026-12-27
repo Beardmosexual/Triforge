@@ -2,6 +2,17 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.6
+
+- **Shaders.** `ModContext.AddShader(file, step, place)` (`ModShader`): a mod's shader before a step of the picture, after it or in its place
+  (`ShaderStep`: the filter, the HD water, the lights, the atmosphere, the grade, the HUD, the screen effect; `ShaderPlace`). `Set` gives it
+  values and pictures, `Drawing` is called before each picture, `On`, `Technique`, `Reload`, `Failed`. One that fails is left out, and the
+  engine's own step comes back.
+- **Pictures for shaders.** `ModContext.LoadShaderTexture` and `ShaderTexture` (the mod's pixels or numbers, with mipmaps if asked); `ModContext.AddShaderMap`
+  (`ShaderMap`): a picture drawn by a shader first, which may carry on from what it drew before.
+- **The mod template** compiles the `.fx` files of the `Shaders` folder; `Shaders/Triforge.fxh` holds what a shader may read. See the
+  [Shaders](wiki/Shaders.md) guide.
+
 ## 14.5
 
 - **A mod's own keys and buttons.** `ModContext.AddControl` (`ModControl`): a key and a controller's input with a name, which the player

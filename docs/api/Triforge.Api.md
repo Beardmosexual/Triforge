@@ -9322,11 +9322,15 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void AddOption(OptionsPage page, string label, string help, Func<ModHdScreen> open)` | A line of the mod's in one of the options' pages, under the mod's name, that opens its screen: for what the player looks for there (its keys in Controls, its picture in Video). The mod's other settings are on its own page ([ModContext.AddMenu](#modcontext)). `help`: What it is for, shown beside the list when the line is chosen. |
 | `void AddOption(OptionsPage page, string label, string help, Func<bool> get, Action<bool> set)` | A line of the mod's in one of the options' pages, changed there: off or on. |
 | `void AddOption(OptionsPage page, string label, string help, string[] choices, Func<int> get, Action<int> set)` | A line of the mod's in one of the options' pages, changed there: one of several choices. `get`: The choice now, its number in `choices`. `set`: Keeps the choice (in the mod's settings). |
+| `ModShader AddShader(string relativePath, ShaderStep step, ShaderPlace place = ShaderPlace.Instead)` | Adds a shader of the mod to the game's picture, in place of one of its steps, before it or after it. When several mods take the same step's place, the last one added that is on is drawn. See [ModShader](#modshader). `relativePath`: The compiled shader in the mod's folder ("Shaders/Water.mgfx"). |
+| `ShaderMap AddShaderMap(string relativePath, float scale = 1f, bool precise = false)` | Adds a picture that a shader of the mod draws before the game's picture goes through its steps, for its other shaders to read ([ShaderMap](#shadermap)), drawn in the order they are added. `scale`: Its size: 1 as many pixels as the game's picture, 0.5 half as many each way... `precise`: 16-bit numbers, below 0 and above 1 too, rather than 8 bits from 0 to 1. |
+| `ShaderMap AddShaderMap(string relativePath, int width, int height, bool precise = false)` | The same with a size of its own, in pixels, whatever the game's picture is. |
 | `void AddStartupScreen(Func<ModMenu> build)` | Same as [ModContext.AddStartupScreen](#modcontext) with a menu the mod describes (Back closes it). |
 | `void AddStartupScreen(Func<ModHdScreen> open)` | A screen in the game's startup: once every mod is loaded, before the title screen, the game waits until it closes (the mods' startup screens come one after the other, in load order). For what must be chosen before playing (a mode, a seed, a difficulty) and then holds for the whole run. |
 | `ModDungeon CreateDungeon(string id)` | Creates a dungeon of the mod with its own keys, big key, map and compass (see [ModDungeon](#moddungeon)). |
 | `ModWorld CreateWorld(string id)` | Creates a new overworld of the mod (see [ModWorld](#modworld)). |
 | `ModImage LoadImage(string relativePath, int frameWidth = 0, int frameHeight = 0)` | Loads a PNG of the mod's folder, cut in frames of frameWidth x frameHeight (0 = whole picture). |
+| `ShaderTexture LoadShaderTexture(string relativePath, bool mipmaps = false)` | Loads a PNG of the mod's folder for its shaders, its four channels as they are. `mipmaps`: Smaller copies are made too, for a picture drawn smaller than it is. |
 | `void Log(string message)` | Writes a line to Mods/mods.log under the mod's id. |
 | `void LogError(string message, Exception exception = null)` | An error in the mods' log, with the exception's stack if given (shown on the loading screen while the mods load). |
 | `void LogWarning(string message)` | A warning in the mods' log (shown on the loading screen while the mods load). |
@@ -9758,6 +9762,49 @@ public sealed class ModSettings : ModValues
 ```
 
 A mod's settings, in its folder (settings.json); written at once when changed.
+
+<a id="modshader"></a>
+## ModShader
+
+```csharp
+public sealed class ModShader
+```
+
+A shader of a mod, compiled with MonoGame's effect compiler (a .mgfx file for OpenGL; the mod template compiles the .fx files of the mod's Shaders folder). The engine draws it over the whole picture at its step and gives it what it asks for: any of the values and pictures of Shaders/Triforge.fxh it uses (the picture so far, the water's mask, the light, the time, where the view is in the world...). The mod gives it its own with `Set`. It changes the picture only, never the game.
+
+```csharp
+ModShader water = ctx.AddShader("Shaders/Water.mgfx", ShaderStep.Water);   // in place of the HD water
+water.Set("Depth", 0.8f).Set("WavesTexture", ctx.LoadShaderTexture("Content/waves.png"));
+water.Drawing = s => s.Set("Dark", (float)Game.Time.SunDarkness);                             // just before each picture
+water.On = ctx.Settings.Get("Water", true);
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `Action<ModShader> Drawing { get; set; }` | Called just before the shader is drawn, at every picture, for the values that follow it. A picture may show more or fewer times than the game runs: keep the state in the mod's frame updates. One that throws is logged, and the shader left out. |
+| `bool Failed { get; }` | It could not be read or drawn (the mods' log says why) and is left out, until [ModShader.Reload](#modshader). |
+| `string File { get; }` | Its file, in the mod's folder. |
+| `Mod Mod { get; }` | The mod it is of. |
+| `bool On { get; set; }` | It is drawn (true at first). Off, it costs nothing, and the step it takes the place of is the engine's again. |
+| `ShaderPlace Place { get; }` | Before the step, after it or in its place. |
+| `ShaderStep Step { get; }` | The step of the picture it goes by. |
+| `string Technique { get; set; }` | The technique drawn, by its name in the file (null: the first one). All its passes are drawn, one over the other. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Reload()` | Reads the file again (after compiling it anew while the game runs). |
+| `ModShader Set(string name, float value)` | Gives a value of the shader, by its name there; kept until changed. |
+| `ModShader Set(string name, Matrix value)` | Gives a float4x4. |
+| `ModShader Set(string name, Vector2 value)` | Gives a float2. |
+| `ModShader Set(string name, Vector3 value)` | Gives a float3 (a color: `color.ToVector3()`). |
+| `ModShader Set(string name, Vector4 value)` | Gives a float4. |
+| `ModShader Set(string name, float[] values)` | Gives an array of floats, as long as the shader's or shorter. |
+| `ModShader Set(string name, Vector4[] values)` | Gives an array of float4, as long as the shader's or shorter. |
+| `ModShader Set(string name, ShaderPicture picture)` | Gives a picture to read: the mod's own ([ShaderTexture](#shadertexture)) or one another shader draws ([ShaderMap](#shadermap)). |
 
 <a id="modslog"></a>
 ## ModsLog
@@ -13484,6 +13531,94 @@ How a server is, as a server list shows it (Minecraft's: its message, its player
 | `bool Password { get; set; }` | It asks a password. |
 | `int Ping { get; set; }` | The round trip measured, milliseconds. |
 | `int Players { get; set; }` | How many players are on it now (a dedicated server itself is not counted). |
+
+<a id="shadermap"></a>
+## ShaderMap
+
+```csharp
+public sealed class ShaderMap : ShaderPicture
+```
+
+A picture drawn by a shader of its own, before the game's picture goes through its steps, for the other shaders to read ([ModContext.AddShaderMap](#modcontext)): a light worked out once, a blur, waves that spread. Its shader may read what it drew the time before (PreviousTexture), and so carry on from it.
+
+**Properties**
+
+| | |
+|---|---|
+| `ModShader Shader { get; }` | The shader that draws it: its values, whether it is on. |
+
+<a id="shaderpicture"></a>
+## ShaderPicture
+
+```csharp
+public abstract class ShaderPicture
+```
+
+A picture a mod's shader reads ([ModShader.Set](#modshader)).
+
+<a id="shaderplace"></a>
+## ShaderPlace
+
+```csharp
+public enum ShaderPlace
+```
+
+Where a mod's shader goes by its [ShaderStep](#shaderstep).
+
+| Value | | |
+|---|---|---|
+| `Before` | 0 | Just before the step. |
+| `Instead` | 1 | In its place: the engine's own is not drawn while the shader is on, and comes back when it is off or fails. It is drawn whether or not the player has the engine's effect on. |
+| `After` | 2 | Just after the step. |
+
+<a id="shaderstep"></a>
+## ShaderStep
+
+```csharp
+public enum ShaderStep
+```
+
+The steps the game's picture goes through on its way to the screen, in their order. A mod's shader goes before one, after one or in its place ([ModContext.AddShader](#modcontext)). Those up to [ShaderStep.Hud](#shaderstep) work on the world: they are drawn where Link is, never over the maps, the title screen or the file select.
+
+| Value | | |
+|---|---|---|
+| `Filter` | 0 | The player's filter (Sharp, xBRZ...), which takes the game's pixels to the screen's size. Before it, a shader works on the game's own pixels, one by one. |
+| `Water` | 1 | The HD water. The shaders of this step are drawn only when there is water in the picture. |
+| `Lights` | 2 | The light of the flames and the lamp, the dark rooms. |
+| `Atmosphere` | 3 | The clouds' shadows, the mist, the rain, the shadows under the characters. |
+| `Grade` | 4 | The mods' colors, night, weather and fog ([GraphicsRegistry.Grade](#graphicsregistry), [GraphicsRegistry.Sky](#graphicsregistry)). |
+| `Hud` | 5 | The HUD laid over the finished world: before it, the whole world with what mods draw in it ([HudDrawings.AddUnder](#huddrawings)); after it, the whole picture. Nothing goes in its place. |
+| `Screen` | 6 | The player's screen effect (CRT, Scanlines...), over everything, the maps and the title screen too. |
+
+<a id="shadertexture"></a>
+## ShaderTexture
+
+```csharp
+public sealed class ShaderTexture : ShaderPicture
+```
+
+A picture for shaders made of the mod's own pixels: every color and the four channels whole, unlike [ModImage](#modimage)'s, so that it may hold anything (waves, a table, a noise). Its pixels may change while the game runs.
+
+**Constructors**
+
+| | |
+|---|---|
+| `ShaderTexture(int width, int height, uint[] rgba, bool mipmaps = false)` | A picture of that size, from its pixels (0xAABBGGRR, row by row). `mipmaps`: Smaller copies are made too, so that it stays clean where it is drawn smaller than it is (read it with tex2D). For a picture that seldom changes: they are made again each time. |
+| `ShaderTexture(int width, int height, Vector4[] numbers, bool mipmaps = false)` | A picture of that size made of numbers, any four for each pixel. `mipmaps`: Smaller copies are made too. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Height { get; }` | Its height, pixels. |
+| `int Width { get; }` | Its width, pixels. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void SetPixels(uint[] rgba)` | Changes all its pixels (0xAABBGGRR, row by row). |
+| `void SetPixels(Vector4[] numbers)` | Changes all its numbers. |
 
 <a id="sheetkind"></a>
 ## SheetKind
