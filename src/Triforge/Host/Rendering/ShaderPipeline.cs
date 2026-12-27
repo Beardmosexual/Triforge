@@ -447,6 +447,7 @@ public sealed partial class ShaderPipeline
         fx.Parameters["NoiseTexture"]?.SetValue(_hd.NoiseTexture());
         fx.Parameters["CloudTime"]?.SetValue(_hd.CloudTime);
         fx.Parameters["DarkWorld"]?.SetValue(dark ? 1f : 0f);
+        fx.Parameters["AreaWeather"]?.SetValue(new Vector2(WorldMapArt.HasWoodsFog ? 1f : 0f, WorldMapArt.HasSwampRain ? 1f : 0f));
         fx.Parameters["WorldMargin"]?.SetValue((float)WorldMapArt.Margin / WorldMapArt.TextureSize);
         fx.Parameters["Units"]?.SetValue(new Vector2(1f / WorldMapArt.TextureSize, 1f / 256));
         var names = Engine.Settings.SettingsStore.General.Effects.MapNames;
