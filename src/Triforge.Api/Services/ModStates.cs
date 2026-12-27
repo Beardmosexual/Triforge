@@ -61,8 +61,9 @@ internal static class ModStates
 
     private static State Build()
     {
-        // every mod's latest state of the game file into its data first, as when the game saves it (Mod.OnSaving)
-        foreach (var c in ModLoader.Contexts)
+        // every mod's latest state of the game file into its data first, as when the game saves it (Mod.OnSaving); not between a
+        // state loaded and Game.Events.Game.StateLoaded: the data is the state's, and the mods still hold what they had before it
+        foreach (var c in ModHooks.StateLoadedWaits ? Array.Empty<ModContext>() : ModLoader.Contexts)
         {
             try { c.Mod.OnSaving(c.FileData); }
             catch (Exception ex) { ModLog.Error(c.Mod, "OnSaving", ex); }
