@@ -47,6 +47,7 @@ public sealed partial class MainWindow
     private async Task LoadRoomObjects(MapNode n)
     {
         if (n.Kind != MapKind.Room || _ro == null || !_ro.Has(n.Id)) return;
+        ActiveGroup = null;
         _brushPiece = null;
         _chosenItem = null;
         _pieces = new();
@@ -133,7 +134,7 @@ public sealed partial class MainWindow
         _map.CellSize = objects ? 8 : 16;
         if (objects && _tool == PaintTool.Pencil && _placing != null) { _map.HoverSize = new PixelSize(2, 2); _map.HoverOffset = default; ShowRoomBoxes(); return; }
         if (!objects) { _map.Boxes = AreaBoxes; _map.HoverOffset = default; return; }
-        if (_tool is PaintTool.Rectangle or PaintTool.Ellipse or PaintTool.Fill or PaintTool.Terrain or PaintTool.Surface || _tool == PaintTool.Pencil && _brushPiece == null && _placing == null && !_doorBrush && _templateBrush == null) { _tool = PaintTool.Select; foreach (var (k, b) in _toolButtons) b.IsChecked = k == _tool; }
+        if (_tool is PaintTool.Rectangle or PaintTool.Ellipse or PaintTool.Fill or PaintTool.Terrain or PaintTool.Surface || _tool == PaintTool.Pencil && _brushPiece == null && _placing == null && !_doorBrush && _templateBrush == null && ActiveGroup == null) { _tool = PaintTool.Select; foreach (var (k, b) in _toolButtons) b.IsChecked = k == _tool; }
         SetRoomHover();
         ShowRoomBoxes();
     }
@@ -351,7 +352,7 @@ public sealed partial class MainWindow
     /// The room's objects with what each chest holds and each pot hides, so a change keeps them with their object
     /// (the game gives the n-th chest object the room's n-th content, and a pot what is listed at its place).
     /// </summary>
-    private sealed class Ent
+    internal sealed class Ent
     {
         public RoomObject O;
         public RmChest Chest;
@@ -409,12 +410,13 @@ public sealed partial class MainWindow
     }
 
     // (alsoRoom, alsoDo: another room changed in the same step - a door's other face)
-    private async Task RoomChangeNow(Func<Work, bool> change, string what = null, int alsoRoom = -1, Action alsoDo = null)
+    private async Task RoomChangeNow(Func<Work, bool> change, string what = null, int alsoRoom = -1, Action alsoDo = null, bool includeBrushes = false)
     {
         if (!InRoomObjects) return;
         int room = _open.Id;
         var w = ReadWork(room);
         var before = Begin(what ?? "Change " + _open.Name, alsoRoom >= 0 && alsoRoom != room ? new[] { $"ro:{room}", $"rm:{room}", $"ro:{alsoRoom}" } : new[] { $"ro:{room}", $"rm:{room}" }, session: false);
+        if (includeBrushes) before.Before["decor"] = _decor.ToJson();
         if (!change(w)) return;
         // the work into the shape, the chests' contents and the pots' secrets
         var chests = new List<RmChest>();
