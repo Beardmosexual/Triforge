@@ -474,6 +474,12 @@ only), then their steering, `Step()`, `FaceMovement()`; write one with `Steer(ac
   at a wall), `Patrol(speed, loop, params (int X, int Y)[] points)` (back to the first, or back and forth).
 - `Shoot(projectileType, every, speed, range = 0, target)`: one of the type (e.g. `Game.Projectiles[ProjectileId.OctorokRock]`)
   from its place every N frames, aimed once set up; it does not move: put it with a moving one.
+- 14.16: `Hunt(speed, target, reach = 512)`: a chase by a way around walls, pits and water (`Sprite.WalkTo`, `FindWay`, `WayAhead`);
+  `ShootAhead(projectileType, every, speed, range, target, skill = 1)`: aimed where the target will be; `Watch(turnEvery)`: looks around.
+- 14.16: `Squad(params Tactic[])`: one behavior for many that think together, each taking the first strategy that suits it (`When`, `Most`, `For`,
+  `Rest`; or `Choose`): `Tactics.Rush/Flank/Surround/KeepBack/Retreat/Hide/Guard/March`, `Tactic.From(behavior | function)` or a class.
+  `Sight`, `CallRange`, `Callers`, `Alert`: lookouts. `Game.Feuds`: creatures that hate each other. `Sprite.Body`: a body of any size.
+  The guide: docs/wiki/Enemies-That-Think.md.
 - `All(params parts)` (each frame in order, the game's look once), `When(test, then, otherwise = Original)`,
   `Near(range, near, far = Original, target)`.
 ```csharp

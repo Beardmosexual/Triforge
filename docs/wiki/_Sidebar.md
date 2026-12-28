@@ -37,6 +37,7 @@
 - [Actors](Actors)
 - [Behaviors](Writing-Behaviors)
 - [New enemies and bosses](New-Enemies-and-Bosses)
+- [Enemies that think](Enemies-That-Think)
 - [New moves for Link](Moves-for-Link)
 - [Texts](Texts)
 - [Graphics](Graphics)

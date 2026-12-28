@@ -13,7 +13,7 @@ A sprite type of the game (0x00-0xF2): its numbers are the game's, changed here 
 Game.Sprites[SpriteId.Octorok].Health = 8;
 ```
 
-**Reached with** `Game.Sprites[...]`, `Game.Actors.Bosses[...].SpriteType`, `Game.Actors.Enemies[...].SpriteType`
+**Reached with** `Game.Sprites[...]`, `Game.Actors.Bosses[...].MakerType`, `Game.Actors.Bosses[...].SpriteType`
 
 **Is a** [CreatureType](CreatureType) › [ActorType](ActorType)
 
@@ -46,7 +46,7 @@ Game.Sprites[SpriteId.Octorok].Health = 8;
 | `override Sprite Spawn(int x, int y, Action<Sprite> onReady = null)` | Puts one in the world at a place (world pixels), set up as the game sets up its own; null when every sprite slot is taken. `onReady` runs once the game has set it up (its own set-up would undo what is changed before: its speed, its facing...), before its type's Spawned. |
 | `Sprite SpawnAnyway(int x, int y, Action<Sprite> onReady = null)` | [SpriteType.Spawn](SpriteType), even when the game's own set-up would take it away at once: King Zora when Link has his flippers already, a person whose part of the story is over... |
 
-**From [CreatureType](CreatureType):** `Damaged`, `Died`, `Spawn()`
+**From [CreatureType](CreatureType):** `Abilities`, `Body`, `Damaged`, `Died`, `SetAbilities()`, `Spawn()`
 
 **From [ActorType](ActorType):** `Behavior`, `Instances`, `Kind`, `Look`, `Name`, `Properties`, `Removed`, `Scale`, `Spawned`, `ToString()`
 

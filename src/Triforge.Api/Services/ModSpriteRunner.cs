@@ -59,6 +59,8 @@ internal sealed partial class ModSpriteRunner
             return null;
         int i = k - ExtSpriteSlots.First;
         ExtSpriteSlots.IsGame[k] = 0;
+        ExtWalk.Forget(k);
+        if (type.Body != null) Sprite.InstallBodies();
         s_slotType[i] = type;
         s_slotData[i] = null;
         s_slotAge[i] = 0;
@@ -99,6 +101,7 @@ internal sealed partial class ModSpriteRunner
         s_slotData[i] = null;
         s_slotAge[i] = 0;
         ExtSpriteSlots.IsGame[k] = 1;
+        ExtWalk.Forget(k);
         if (BossesAway.IsBoss(type)) BossesAway.Start(anywhere: false);
         sprite_type[k] = (byte)type;
         G.SpritePrep_LoadProperties(k);

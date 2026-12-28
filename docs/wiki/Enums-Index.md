@@ -5,6 +5,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 
 | Enum | Values | What it names |
 |---|---|---|
+| [Abilities](Abilities) | 6 | What a kind of creature can do besides walking and touching: what a strategy may go by ([Fighter.Can](Fighter)). |
 | [ActorKind](ActorKind) | 11 | What kind of thing an actor is. |
 | [AmbientSound](AmbientSound) | 13 | The game's ambient sound loops and commands (sound_effect_ambient): [GameSound.PlayAmbient](GameSound), [SoundBus.SetAmbient](SoundBus). |
 | [AncillaId](AncillaId) | 67 | Every ancilla type of the game (0x01-0x43: what Link's items and the scenes put in the world) by name. |
@@ -111,6 +112,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [TileLayer](TileLayer) | 4 | The game's layer a mod's tile picture goes on (see [TileRegistry.SetPicture](TileRegistry)). |
 | [TransportEventKind](TransportEventKind) | 3 | What happened on a transport: a connection opened or closed, a frame of bytes arrived. |
 | [UiTextSize](UiTextSize) | 4 | Size of text: the help and details, the lists, the titles. |
+| [WalkState](WalkState) | 3 | How a sprite that finds its way gets on ([Sprite.WalkTo](Sprite)). |
 | [WallSides](WallSides) | 6 | The sides where a sprite ran into a wall this frame (the game's sprite_wallcoll). |
 | [Weapon](Weapon) | 12 | The game's weapons, as their damage classes: what each does to an enemy depends on the enemy (the game's table), e.g. a boomerang stuns most enemies, fire burns some, an arrow kills others at once. |
 | [WeatherKind](WeatherKind) | 7 | The weathers: what the sky does where it is. |
