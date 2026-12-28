@@ -50,6 +50,31 @@ public sealed class Profile
         Save();
     }
 
+    /// <summary>The updates the player does not want to be asked about before playing (mod id, the version skipped): a newer one is asked about again.</summary>
+    public Dictionary<string, string> Skipped { get; set; }
+
+    /// <summary>The version of a mod the player skipped in this profile, or null.</summary>
+    public string SkippedAt(string modId) =>
+        Skipped?.FirstOrDefault(k => string.Equals(k.Key, modId, StringComparison.OrdinalIgnoreCase)).Value;
+
+    /// <summary>Skips a mod's version: nothing is asked about it before playing (its Update button stays).</summary>
+    public void Skip(string modId, string version)
+    {
+        Skipped = new Dictionary<string, string>(Skipped ?? new(), StringComparer.OrdinalIgnoreCase) { [modId] = version };
+        Save();
+    }
+
+    /// <summary>The mods that do not load the player chose to play without (mod id, version): a shortcut (DirectStart) then starts the game as before.</summary>
+    public Dictionary<string, string> Without { get; set; }
+
+    /// <summary>The mods turned on that the game will not load.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<InstalledMod> NotLoading => Mods.Where(m => !m.Off && GameApi.Loads(m.Api) == false).ToList();
+
+    /// <summary>Whether the player already chose to play without that mod, at that version.</summary>
+    public bool PlaysWithout(InstalledMod m) =>
+        Without != null && Without.Any(k => string.Equals(k.Key, m.Id, StringComparison.OrdinalIgnoreCase) && Versions.Same(k.Value, m.Version));
+
     /// <summary>
     /// The controller's button that confirms in its game's menus, by its name ("A", "B"...), where the player chose another than
     /// the game's or swaps A with B; null: the game's. The launcher's pages follow it.

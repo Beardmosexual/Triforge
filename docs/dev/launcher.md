@@ -229,7 +229,14 @@ name, author, owner, description, license, website, tags and picture addresses f
 - **Compatibility** (`GameApi`): the game's modding API is the version of `Triforge.Api.dll` beside it (its assembly
   version; 1.x means "not said": no warning). A mod loads when its `api` has the same major number and a minor not
   above the game's. Shown wherever a mod is: Browse, My mods, a mod's page and each of its versions, a profile's
-  Mods tab ("X was made for another version of Triforge and will not load"), and asked about at Play.
+  Mods tab ("X was made for another version of Triforge and will not load"). `GameApi.Wants` says what one that does not load
+  waits for: `triforge` (a newer one) or `author`. Such a version is never downloaded nor installed (`ModsBridge.Refuse`), and a
+  .tfmod given by hand is not added: the page offers Triforge's update (`askTriforge`), or says that the author's is needed.
+- **Going on after Triforge's update**: what was being installed is kept in `settings.json` (`next`; a .tfmod given by hand in
+  `LauncherData\waiting`) and taken up once by a newer launcher (`ModsBridge.KeepForNewer`, `Next`), within a day.
+- **Before Play** (`ModsBridge.BeforePlay`, `beforePlay` in the page): the catalogue read again if it was not lately (2.5 s at
+  most), then the mods that will not load and those with an update. In `profile.json`, `skipped`: the versions not to ask about;
+  `without`: the mods that do not load the player plays without, at which `--play` (`DirectStart`) no longer stops.
 
 ## What protects the player
 - **Where a mod comes from** is always said, never more: "From the catalogue" (its file is, byte for byte, one the

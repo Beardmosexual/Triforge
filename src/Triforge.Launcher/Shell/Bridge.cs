@@ -1,5 +1,6 @@
 using Triforge.RomData;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -276,15 +277,28 @@ internal sealed class Bridge
                 NotWhilePlaying();
                 var u = _update ?? throw new InvalidOperationException("Triforge is up to date.");
                 int told = -1;
-                bool closes = ProgramUpdate.Run(u.Version, f =>
+                // the mod that needs it, gone on with by the new version
+                ModsBridge.KeepForNewer(Str(a, "id"), Str(a, "version"), Str(a, "token"));
+                bool closes;
+                try
                 {
-                    if ((int)(f * 100) is var pc && pc != told)
-                        Tell("update.progress", new { f, done = (told = pc) >= 90 });
-                });
+                    closes = ProgramUpdate.Run(u.Version, f =>
+                    {
+                        if ((int)(f * 100) is var pc && pc != told)
+                            Tell("update.progress", new { f, done = (told = pc) >= 90 });
+                    });
+                }
+                catch
+                {
+                    ModsBridge.ForgetNext();
+                    throw;
+                }
                 if (closes)
                     _window.Close();
                 return closes;
             }
+            case "update.next":
+                return ModsBridge.Next();
             case "asset":
                 return Assets.Read(Str(a, "name")) ?? throw new InvalidOperationException("No such picture.");
             case "ready":
@@ -365,8 +379,21 @@ internal sealed class Bridge
             case "select":
                 ProfileStore.Select(ProfileOf(a));
                 return State.Of(_playing, true);
+            case "play.before":
+                return ModsBridge.BeforePlay(ProfileOf(a));
             case "play":
-                return Play(ProfileOf(a));
+            {
+                var p = ProfileOf(a);
+                // (the player chose to play without the mods that do not load: a shortcut no longer stops at them)
+                if (a["without"]?.GetValue<bool>() == true)
+                {
+                    p.Without = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var m in p.NotLoading)
+                        p.Without[m.Id] = m.Version;
+                    p.Save();
+                }
+                return Play(p);
+            }
             case "create":
             {
                 var p = ProfileStore.Create(ProfileStore.FreeName(Str(a, "name") ?? "New profile"));
@@ -664,9 +691,16 @@ internal sealed class Bridge
             case "mod.updateAll":
             {
                 NotWhilePlaying();
-                var done = ModsBridge.UpdateAll(ProfileOf(a), Tell);
+                var done = ModsBridge.UpdateAll(ProfileOf(a), Tell, (a["mods"] as JsonArray)?.Select(m => m!.GetValue<string>()).ToArray());
                 ProfileStore.Reload();
                 return new { result = done, state = State.Of(_playing, true) };
+            }
+            case "mod.skip":
+            {
+                var p = ProfileOf(a);
+                foreach (var m in a["mods"] as JsonArray ?? new())
+                    p.Skip(m!["id"]!.GetValue<string>(), m["version"]!.GetValue<string>());
+                return null;
             }
             case "open.url":
                 ModsBridge.OpenUrl(Str(a, "url"));

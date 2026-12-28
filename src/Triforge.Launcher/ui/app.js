@@ -197,9 +197,14 @@ function cmpVersion(a, b) {
   for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
   return 0;
 }
-// a mod made for another version of Triforge: the game will not load it
-const NOT_FOR = 'Not for this version of Triforge';
-const notFor = (cls = '') => `<span class="chip warn ${cls}">${NOT_FOR}</span>`;
+// a mod this Triforge does not load, and what it takes (`wants`: a newer Triforge, or its author's update)
+const wantsText = m => m.wants === 'author' ? 'Needs an update from its author' : 'Needs a newer Triforge';
+const notFor = m => `<span class="chip warn">${wantsText(m)}</span>`;
+const willNotLoad = (m, name) => m.wants === 'author' ? T(`${name} will not load: it needs an update from its author.`) : T(`${name} will not load: it needs a newer Triforge.`);
+// (a profile's: Play says what can be done)
+const badMods = bad => !bad.length ? '' : `<div class="notice warn" role="status">${esc(bad.length === 1 ? willNotLoad(bad[0], bad[0].name) : T(`${bad.length} mods will not load with this version of Triforge.`))} ${bad.length === 1 ? 'Press Play to choose what to do, or turn it off.' : 'Press Play to choose what to do, or turn them off.'}</div>`;
+// (a mod's own page; `newer`: a version of it that loads is offered there)
+const badMod = (m, newer) => m.loads !== false ? '' : `<div class="notice warn" role="status">${esc(newer ? T(`${m.name} ${m.version || ''} will not load with this version of Triforge.`) : willNotLoad(m, `${m.name} ${m.version || ''}`.trim()))}</div>`;
 const ORIGINS = { catalogue: 'From the catalogue', included: 'Comes with Triforge', hand: 'Added by you' };
 
 // ------------------------------------------------------------------ the profiles' clips (the player's own game)
@@ -289,7 +294,8 @@ function refocus(key) {
   try { el = document.querySelector(key); } catch (e) { }
   if (el && typeof el.focus === 'function') el.focus({ preventScroll: true });
 }
-function ask({ title, text = '', html = '', buttons = ['OK'], main = -1, danger = false, wide = false }) {
+// (`away`: the answer when it is closed without a button; the first button's unless told)
+function ask({ title, text = '', html = '', buttons = ['OK'], main = -1, danger = false, wide = false, away = 0 }) {
   return new Promise(resolve => {
     const bg = document.createElement('div');
     bg.className = 'dlg-bg';
@@ -298,11 +304,11 @@ function ask({ title, text = '', html = '', buttons = ['OK'], main = -1, danger 
     let release = () => {};
     const done = n => { bg.remove(); document.removeEventListener('keydown', key, true); release(); resolve(n); };
     const key = e => {
-      if (e.key === 'Escape') { e.stopPropagation(); done(0); }
+      if (e.key === 'Escape') { e.stopPropagation(); done(away); }
       // Enter on a button presses that button; elsewhere it is the main answer
       if (e.key === 'Enter' && main >= 0 && !['TEXTAREA', 'BUTTON', 'SELECT'].includes(e.target.tagName)) { e.preventDefault(); const b = bg.querySelector(`[data-b="${main}"]`); if (!b || !b.disabled) done(main); }
     };
-    bg.addEventListener('mousedown', e => { if (e.target === bg) done(0); });
+    bg.addEventListener('mousedown', e => { if (e.target === bg) done(away); });
     bg.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) done(+b.dataset.b); });
     document.addEventListener('keydown', key, true);
     document.body.appendChild(bg);
@@ -801,19 +807,95 @@ function continueLine(p, withGame = true) {
 const updateLine = (notes = false) => S.update ? `<div class="upd" role="status"><span>${S.update.better ? 'A Triforge made for this computer is available.' : `Triforge ${esc(S.update.version)} is available.`}${S.data.launcher.system === 'flatpak' ? '<small>Your software center (Discover, GNOME Software…) installs it: look for updates there.</small>' : ''}${notes && S.update.notes ? `<small>${esc(S.update.notes)}</small>` : ''}</span><button class="btn sm" data-act="url" data-u="${esc(S.update.url)}">See what is new</button>${S.canUpdate ? '<button class="btn sm gold" data-act="updateNow">Update</button>' : ''}</div>` : '';
 
 // Triforge updated from here: downloaded, put in place, then the launcher starts again by itself (a phone asks first)
-async function updateNow() {
+// (`next`: what needed it - a mod of the catalogue, {id, version}, or a file given, {token} - which the new version goes on with)
+let nextName = '';
+const updating = () => nextName ? T('Downloading…') + ' ' + T(`${nextName} is installed next.`) : 'Downloading…';
+async function updateNow(next = {}) {
   const v = S.update.version;
   if (S.data.playing) return ask({ title: 'Close the game first', text: 'Triforge cannot be updated while a game runs.' });
   progressDlg = progressDialog(`Updating to Triforge ${v}`);
-  progressDlg.set(0, 'Downloading…');
+  nextName = next.name || '';
+  progressDlg.set(0, updating());
   let problem = null, closes = false;
-  try { closes = await Bridge.call('update.install'); }
+  try { closes = await Bridge.call('update.install', next); }
   catch (e) { problem = e.message; }
   if (closes) return;   // (the window is closing: what it says stays)
   progressDlg.close(); progressDlg = null;
   if (problem && await ask({ title: 'Triforge was not updated', text: problem, buttons: ['Close', 'Open the download page'], main: 1 }) === 1)
     run('open.url', { url: S.update.url });
 }
+// Something needs a newer Triforge than this one: it is offered with the way this copy gets it, never gone past. `other`: one more
+// button, true when it is the one pressed.
+async function askTriforge({ title, text, next, other }) {
+  if (!S.update || S.update.better) {   // (the news read at the start may be old, or never came)
+    try { const n = await Bridge.call('news', {}); S.update = (n && n.update) || null; S.canUpdate = !!(n && n.canUpdate); } catch (e) { /* said below */ }
+  }
+  const u = S.update && !S.update.better ? S.update : null, flatpak = S.data.launcher.system === 'flatpak';
+  const how = !u ? 'No newer Triforge was found. Check your internet connection, or try again later.'
+    : T(`Triforge ${u.version} is available.`) + ' ' + T(S.canUpdate ? 'Your profiles, game files and mods stay as they are.'
+      : flatpak ? 'Your software center (Discover, GNOME Software…) installs it: look for updates there.' : 'Get it from its download page.');
+  const go = !u || flatpak ? null : S.canUpdate ? 'Update Triforge' : 'Open the download page';
+  const buttons = other || go ? ['Cancel', other, go].filter(Boolean) : ['OK'];
+  const n = buttons[await ask({ title, text: `${T(text)}\n\n${T(how)}`, buttons, main: buttons.length - 1, wide: buttons.length > 2 })];
+  if (n === go && go) { if (S.canUpdate) await updateNow(next); else run('open.url', { url: u.url }); }
+  return !!other && n === other;
+}
+// A mod this Triforge does not load is not installed: why, and what to do about it (`wants`: a newer Triforge, or its author's update).
+const cannotInstall = (name, v, next) => v.wants === 'author'
+  ? ask({ title: 'This mod cannot be installed', main: 0, text: `${T(`${name} ${v.version} uses modding API ${String(v.api).split('.')[0]}, which this Triforge no longer supports.`)}\n\n${T('It needs an update from its author.')}` })
+  : askTriforge({ title: 'Update Triforge to install this mod', text: `${name} ${v.version} was made for a newer Triforge than yours (${S.data.launcher.version}).`, next });
+// Triforge was updated for a mod: its installation goes on, once
+async function goOn() {
+  let n = null;
+  try { n = await Bridge.call('update.next'); } catch (e) { return; }
+  if (!n) return;
+  if (n.offer) return afterAdd(n.offer);
+  await ACTS.install({ dataset: { id: n.id, v: n.version } });
+}
+
+// What is asked before a profile is played: the mods the game will not load, then those with an update. False: not played; else what "play" is told.
+const modCard = (m, note) => `<div class="umod">${m.icon ? `<img class="px" src="${esc(m.icon)}" alt="">` : '<div class="noic"></div>'}<div class="tx"><div class="hd"><b>${esc(m.name)}</b><span class="num">${esc(m.version || '')}${m.to ? ` → <em>${esc(m.to)}</em>` : ''}${m.size ? ' · ' + size(m.size) : ''}</span></div>${note}</div></div>`;
+async function beforePlay(p) {
+  let b;
+  try { b = await Bridge.call('play.before', { profile: p.id }); } catch (e) { return {}; }   // (never what stops a game)
+  if (!b) return {};
+  let without = false;
+  if (b.stuck.length) {
+    const one = b.stuck.length === 1, newer = b.stuck.some(m => m.wants === 'triforge');
+    const cards = b.stuck.map(m => modCard(m, `<p>${m.wants === 'triforge' ? 'Made for a newer Triforge than yours.' : 'It needs an update from its author.'}</p>`)).join('');
+    const title = one ? `${b.stuck[0].name} will not load` : 'Some mods will not load', off = one ? 'Play with it off' : 'Play with them off';
+    if (newer && !S.update) { try { const n = await Bridge.call('news', {}); S.update = (n && n.update) || null; S.canUpdate = !!(n && n.canUpdate); } catch (e) { /* offline */ } }
+    const update = newer && S.update && !S.update.better && S.canUpdate;
+    const n = await ask({ title, wide: true, buttons: ['Cancel', off, update && 'Update Triforge'].filter(Boolean), main: update ? 2 : 1, html: `<div class="umods">${cards}</div>` });
+    if (n === 2) { await updateNow(); return false; }
+    if (n !== 1) return false;
+    without = true;
+  }
+  const list = b.updates;
+  if (list.length) {
+    const n = await ask({ title: list.length === 1 ? 'One of your mods has an update' : T(`${list.length} of your mods have updates`), wide: true, main: 2, away: null, buttons: ['Skip these versions', 'Play without updating', 'Update and play'],
+      html: `<div class="umods" tabindex="0" role="group" aria-label="What is new">${list.map(m => modCard(m, `${m.wants ? '<p class="warn">Will not load until it is updated.</p>' : ''}${m.versions.length === 1 ? `<p>${notesText(newOnly(m.versions[0]))}</p>` : m.versions.map(v => `<p><b>${esc(v.version)}</b> ${notesText(newOnly(v))}</p>`).join('')}`)).join('')}</div>
+        <p class="after">Playing online? Everyone needs the same versions of each mod.</p>` });
+    if (n === null) return false;
+    if (n === 0) await Bridge.call('mod.skip', { profile: p.id, mods: list.map(m => ({ id: m.id, version: m.to })) });
+    if (n === 2) {
+      progressDlg = progressDialog('Updating the mods');
+      const r = await run('mod.updateAll', { profile: p.id, mods: list.map(m => m.folder) });
+      progressDlg.close(); progressDlg = null;
+      if (!r) return false;
+      setState(r.state);
+      if (r.result.problems.length && await ask({ title: r.result.done.length ? 'Updated, with problems' : 'The mods could not be updated', text: r.result.problems.join('\n'), buttons: ['Cancel', 'Play anyway'], main: 1 }) !== 1) return false;
+    }
+  }
+  return without ? { without } : {};
+}
+// (many authors tell their older versions again after the new one, "1.2: … 1.1: …" or "New in 1.1: …": only what is said of that one)
+function newOnly(v) {
+  const t = v.changes.trim().replace(/^v?\d+\.\d+(\.\d+)?( \([^)]*\))?: +/, ''), older = t.search(/\s(New in )?\d+\.\d+(\.\d+)?( \([^)]*\))?: /);
+  const said = (older > 0 ? t.slice(0, older) : t).trim();
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
+
 // at the start: a version just installed is said; a new one is offered, once
 async function tellUpdate() {
   const L = S.data && S.data.launcher;
@@ -965,7 +1047,7 @@ function modsTab(p) {
   const bad = p.mods.filter(m => !m.off && m.loads === false);
   const rows = list.map(m => `<div class="pf-mrow ${m.off ? 'off' : ''}">${m.icon ? `<img class="ic px" src="${esc(m.icon)}" alt="">` : '<div class="ic noic"></div>'}
       <div style="min-width:0"><div class="nm">${esc(m.name)}${m.author ? ` <span class="au">by ${esc(m.author)}</span>` : ''}</div>${m.description ? `<div class="ds">${esc(m.description)}</div>` : ''}
-        ${m.loads === false || m.kept ? `<div class="fl">${m.loads === false ? notFor() : ''}${m.kept ? `<span class="chip" title="No update is offered for it. Install its last version from its page to follow updates again.">Kept at ${esc(m.version || '')}</span>` : ''}</div>` : ''}</div>
+        ${m.loads === false || m.kept ? `<div class="fl">${m.loads === false ? notFor(m) : ''}${m.kept ? `<span class="chip" title="No update is offered for it. Install its last version from its page to follow updates again.">Kept at ${esc(m.version || '')}</span>` : ''}</div>` : ''}</div>
       <div class="ver num">${esc(m.version || '—')}${m.update ? `<span class="up">Update available: ${esc(m.update)}</span><button class="link under" data-act="modNews" data-m="${esc(m.folder)}">What is new</button>` : ''}</div>
       <button class="tgl ${m.off ? '' : 'on'}" role="switch" aria-checked="${!m.off}" aria-label="${esc(m.name)}" data-act="mod.toggle" data-m="${esc(m.folder)}" data-tip="${m.off ? 'Turn on' : 'Turn off (it stays in the profile)'}"></button>
       <div class="acts2">${m.update ? `<button class="btn sm gold" data-act="mod.update" data-m="${esc(m.folder)}">Update</button>` : ''}
@@ -974,7 +1056,7 @@ function modsTab(p) {
   const empty = p.mods.length ? '<p class="muted" style="padding:10px 4px">None by that name.</p>'
     : `<div class="panel estate"><b>No mod in this profile.</b><p class="muted">It plays the original game, as it was. Find mods in Browse, or install one you already have from My mods.</p>
         <div class="es-b"><button class="btn gold" data-go="browse">Browse mods</button><button class="btn" data-go="mods">My mods</button></div></div>`;
-  const warn = bad.length ? `<div class="notice warn" role="status">${bad.length === 1 ? `${esc(bad[0].name)} was made for another version of Triforge and will not load.` : `${bad.length} mods were made for another version of Triforge and will not load.`} Look for an update, or turn ${bad.length === 1 ? 'it' : 'them'} off.</div>` : '';
+  const warn = badMods(bad);
   return `<div class="pf-mtools"><input type="text" id="pmodsearch" aria-label="Search this profile's mods" placeholder="Search this profile's mods…" value="${esc(S.pmodSearch || '')}"><span style="flex:1"></span>
       ${updates ? `<button class="btn" data-act="modsUpdateAll">Update all (${updates})</button>` : ''}<button class="btn" data-go="browse">Browse</button><button class="btn gold" data-go="mods">+ Add mods</button></div>
     ${warn}<div class="pf-mlist">${rows || empty}</div>`;
@@ -1078,7 +1160,7 @@ function myMods() {
     const prof = m.profiles.length
       ? m.profiles.map(p => `<span class="chip ${p.update ? 'gold' : p.off ? '' : 'teal'}" title="${esc(p.name)}: ${esc(p.version || '')}${p.off ? ' (off)' : ''}${p.update ? `, update available: ${esc(p.update)}` : ''}${p.kept ? ', kept at this version' : ''}">${esc(p.name)}${p.update ? ' · update' : p.off ? ' · off' : ''}</span>`).join('')
       : '<span class="muted" style="font-size:12px">In no profile</span>';
-    const marks = [m.loads === false ? notFor() : '', m.newer ? `<span class="chip gold">Update available: ${esc(m.newer)}</span>` : '',
+    const marks = [m.loads === false ? notFor(m) : '', m.newer ? `<span class="chip gold">Update available: ${esc(m.newer)}</span>` : '',
       m.origin ? `<span class="chip">${ORIGINS[m.origin] || ''}</span>` : !m.inLibrary ? '<span class="chip">Built here</span>' : ''].join('');
     return `<div class="mrow2 panel" data-act="openMod" data-id="${esc(m.id)}">${m.icon ? `<img class="px" src="${esc(m.icon)}" alt="">` : '<div class="noic"></div>'}
       <div class="mi"><div class="nm"><button class="nmb" data-act="openMod" data-id="${esc(m.id)}">${esc(m.name)}</button> <span class="muted ver">${esc(m.version || '')}</span></div><div class="au">${m.author ? 'by ' + esc(m.author) : ''}</div>
@@ -1127,13 +1209,13 @@ function modPage() {
   const tab = m.builtHere ? 'overview' : ['versions'].includes(S.modTab) ? S.modTab : 'overview';
   const news = tab === 'overview' ? modNews(m, newer) : '';
   const vrows = (m.versions || []).map(v => `<div class="vrow"><div class="vh"><b>${esc(v.version)}</b>${v.date ? `<span class="muted">${esc(newsDate(v.date))}</span>` : ''}${v.size ? `<span class="muted">${size(v.size)}</span>` : ''}
-        ${v.loads === false ? notFor() : ''}${v.inLibrary ? '<span class="chip teal">In your library</span>' : ''}${!v.inCatalogue ? '<span class="chip">Not in the catalogue</span>' : ''}
+        ${v.loads === false ? notFor(v) : ''}${v.inLibrary ? '<span class="chip teal">In your library</span>' : ''}${!v.inCatalogue ? '<span class="chip">Not in the catalogue</span>' : ''}
         <span style="flex:1"></span>${v.inLibrary || v.inCatalogue ? `<button class="btn sm" data-act="install" data-id="${esc(m.id)}" data-v="${esc(v.version)}">Install ${esc(v.version)}…</button>` : ''}</div>
       ${v.changes ? `<div class="changes selectable" tabindex="0" role="group" aria-label="What is new in ${esc(v.version)}">${notesText(v.changes)}</div>` : ''}</div>`).join('');
   let body;
   if (m.builtHere) body = `<p class="muted">This mod was built on this computer: it has no package, so there is nothing more to show.</p>`;
   else if (tab === 'versions') body = vrows ? `<p class="muted" style="font-size:13px;margin-bottom:12px">Installing an older version keeps a profile at that version: useful to join a multiplayer game that plays it.</p><div class="vlist">${vrows}</div>` : '<p class="muted">No notes about its versions.</p>';
-  else body = `${m.loads === false ? `<div class="notice warn" role="status">${esc(m.name)} ${esc(m.version || '')} was made for another version of Triforge and will not load.${newer ? '' : ' Look for another version in the Versions tab.'}</div>` : ''}
+  else body = `${badMod(m, newer)}
       ${news ? `<div class="panel mnews" tabindex="0" role="group" aria-label="What is new"><h4 aria-level="2">What is new</h4>${news}</div>` : ''}
       ${m.description ? `<p class="desc selectable">${esc(m.description)}</p>` : ''}
       ${m.screenshots.length ? `<div class="gal">${m.screenshots.map((s, i) => `<button class="shot" data-act="zoom" data-i="${i}" aria-label="Picture ${i + 1}, bigger"><img src="${s}" alt=""></button>`).join('')}</div>` : m.remote && m.remote.screenshots ? '<div class="gal" id="rgal"></div>' : '<p class="muted" style="font-size:13px">No pictures.</p>'}`;
@@ -1216,7 +1298,8 @@ const catSorted = (C, list) => {
   const by = catOrder(C);
   return [...list].sort((a, b) => (by === 'down' ? (b.downloads || 0) - (a.downloads || 0) : by === 'new' ? (b.date || '').localeCompare(a.date || '') : 0) || a.name.localeCompare(b.name));
 };
-const CAT_STATES = { installed: ['teal', 'Installed'], update: ['gold', 'Update available'], incompatible: ['warn', NOT_FOR] };
+const CAT_STATES = { installed: ['teal', 'Installed'], update: ['gold', 'Update available'] };
+const catState = m => m.state === 'incompatible' ? ['warn', wantsText(m)] : CAT_STATES[m.state];
 function browsePage() {
   const C = S.catalog;
   const head = (tools = '') => `<div class="head"><div><h1>Browse</h1><p class="muted" style="font-size:13.5px;margin-top:4px">Mods published by their authors. A mod is a program: install mods from people you trust.</p></div>
@@ -1242,7 +1325,7 @@ function browsePage() {
   const q = S.catSearch.trim().toLowerCase();
   const list = C.mods.filter(m => (!tag || kindsOf(m).includes(tag)) && (!q || (m.name + ' ' + (m.author || '') + ' ' + (m.tags || []).join(' ') + ' ' + (m.description || '')).toLowerCase().includes(q)));
   const cards = catSorted(C, list).map(m => {
-    const st = CAT_STATES[m.state];
+    const st = catState(m);
     return `<div class="bcard panel" role="button" tabindex="0" data-act="openCat" data-id="${esc(m.id)}">${m.icon ? `<img class="bic px" src="${esc(m.icon)}" alt="">` : '<div class="bic noic"></div>'}
       <div class="bt"><div class="nm">${esc(m.name)}</div><div class="au">${m.author ? 'by ' + esc(m.author) : ''}</div></div>
       <div class="ds">${esc(m.description || '')}</div>
@@ -1556,15 +1639,18 @@ const ACTS = {
     const version = asked || (d.latest && (!d.inLibrary || cmpVersion(d.latest, d.version) > 0) ? d.latest : d.version) || '';
     const row = (d.versions || []).find(v => cmpVersion(v.version, version) === 0);
     const newest = (d.versions || [])[0];
+    if (row && row.wants) return cannotInstall(name, row, { id, version: asked, name });
+    // its newest version needs a newer Triforge, an older one does not: the player chooses
+    if (!asked && row && !row.inLibrary && newest.wants === 'triforge' && await askTriforge({ title: T(`${name} ${newest.version} needs a newer Triforge`), other: `Install ${version} instead`, next: { id, name },
+      text: `You have Triforge ${S.data.launcher.version}. ${name} ${version} is the last one made for it.` }) !== true) return;
     // an older version asked by its number: the profiles keep it (no update offered)
     const keep = !!asked && !!newest && cmpVersion(asked, newest.version) < 0;
-    if (row && row.loads === false && await ask({ title: `${name} ${version} will not load`, buttons: ['Cancel', 'Install anyway'],
-      text: `${name} ${version} was made for another version of Triforge and will not load.` }) !== 1) return;
     if (d.inCatalogue && row && row.inCatalogue) {
       let plan;
       try { plan = await Bridge.call('catalog.plan', { id, version }); } catch (e) { return ask({ title: 'That did not work', text: e.message }); }
       if (plan) {
         const others = plan.downloads.filter(x => !x.self);
+        if (plan.newer.length) return askTriforge({ title: 'Update Triforge to install this mod', text: `${name} needs ${plan.newer.join(', ')}, made for a newer Triforge than yours (${S.data.launcher.version}).`, next: { id, version: asked, name } });
         if (plan.missing.length && await ask({ title: `${name} needs mods the catalogue does not have`, buttons: ['Cancel', 'Continue'], main: 1,
           text: `${plan.missing.join(', ')}\nWithout them ${name} may not work. If you have their .tfmod files, add them from My mods.` }) !== 1) return;
         if (others.length && await ask({ title: `${name} needs ${others.length === 1 ? 'another mod' : `${others.length} other mods`}`, buttons: ['Cancel', 'Install all'], main: 1,
@@ -1651,13 +1737,12 @@ const ACTS = {
         setState(st);
       }
     }
-    // the mods the game will not load: said before it starts, the player decides
     p = profileById(el.dataset.p) || p;
-    const bad = onMods(p).filter(m => m.loads === false);
-    if (bad.length && await ask({ title: bad.length === 1 ? 'A mod will not load' : 'Some mods will not load', buttons: ['Cancel', 'Play anyway'], main: 1,
-      text: bad.map(m => `${m.name} was made for another version of Triforge and will not load.`).join('\n') + '\n\nLook for an update among the profile\'s mods.' }) !== 1) return;
     if (S.data.launcher.profilesShared && !(await freeToPlay(p))) return;
-    setState(await run('play', { profile: el.dataset.p }));
+    // its mods the game will not load, and those with an update: the player decides
+    const how = await beforePlay(p);
+    if (!how) return;
+    setState(await run('play', { profile: el.dataset.p, ...how }));
   },
   pick() { S.menuOpen = !S.menuOpen; render(); },
   async choose(el) { S.menuOpen = false; setState(await run('select', { profile: el.dataset.p })); },
@@ -1869,6 +1954,11 @@ document.addEventListener('input', e => {
 async function afterAdd(r) {
   const all = { added: [...(r.added || [])], problems: [...(r.problems || [])] };
   for (const a of r.asked || []) {
+    if (a.wants) {   // (this game does not load it: never added; kept for the newer Triforge when the player gets it)
+      await cannotInstall(a.name, a, { token: a.token, name: a.name });
+      Bridge.call('library.confirm', { token: a.token, yes: false }).catch(() => { });
+      continue;
+    }
     const n = await ask({ title: `Add ${a.name} ${a.version}?`, buttons: ['Cancel', 'Add it'],
       text: 'This mod does not come from the catalogue. A mod is a program: only add mods from people you trust.' });
     try {
@@ -2058,7 +2148,7 @@ function copyText(text) {
   return done;
 }
 Bridge.on((evt, data) => { if (evt === 'profiles.progress' && progressDlg) progressDlg.set(data.f, ''); });
-Bridge.on((evt, data) => { if (evt === 'update.progress' && progressDlg) progressDlg.set(data.f, data.done ? 'Putting it in place… Triforge opens again by itself.' : 'Downloading…'); });
+Bridge.on((evt, data) => { if (evt === 'update.progress' && progressDlg) progressDlg.set(data.f, data.done ? 'Putting it in place… Triforge opens again by itself.' : updating()); });
 // a download going on: its dialog told how far it is; the catalogue read behind the page: the lists that show it again
 Bridge.on((evt, data) => {
   if (evt === 'download' && progressDlg) progressDlg.set(data.f, `${data.name} ${data.version}` + (data.count > 1 ? ` · ${data.index} of ${data.count}` : ''));
@@ -2158,7 +2248,7 @@ function ready(root) {
   if (rest > 0) await new Promise(r => setTimeout(r, rest));
   const sp = document.getElementById('splash');
   sp.classList.add('gone');
-  setTimeout(async () => { sp.remove(); await tellCrash(); await tellUpdate(); takeFiles(); }, 700);
+  setTimeout(async () => { sp.remove(); await tellCrash(); await tellUpdate(); await goOn(); takeFiles(); }, 700);
   setTimeout(() => Bridge.call('rendered', { page: S.page, profiles: data ? data.profiles.length : -1, cards: document.querySelectorAll('.pcard').length,
     font: document.fonts.check('14px Nunito') && document.fonts.check('20px Fraunces'), logo: !!document.querySelector('.nlogo')?.naturalWidth,
     icons: [...document.querySelectorAll('.row-ic img')].filter(i => i.naturalWidth > 0).length }), 1500);

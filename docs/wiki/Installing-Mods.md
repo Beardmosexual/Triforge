@@ -65,6 +65,17 @@ the package against the SHA-256 the package lists for it, and refuses a package 
 launcher then says "installed in" with the profiles' names, or lists the problems, profile by profile. The answers
 to a refused mod are in [Troubleshooting](Troubleshooting#a-mod-does-not-install).
 
+## A mod that needs a newer Triforge
+
+A mod is not installed when your Triforge cannot run it. The launcher says why, and what to do:
+
+- **Made for a newer Triforge than yours.** Press **Update Triforge**: Triforge is updated, opens again, and goes on with that
+  mod. When an older version of the mod runs on the Triforge you have, that one can be installed instead. Where the launcher
+  cannot update Triforge itself, it says how to get the new version ([Updating Triforge](Installing#updating-to-another-version)).
+- **It uses a modding API this Triforge no longer supports.** A newer Triforge changes nothing: the mod needs an update from
+  its author. This is rare: a mod keeps running on every later Triforge until the API's first number changes
+  ([Compatibility and versioning](Compatibility-and-Versioning)).
+
 ## Mods that need other mods
 
 A mod may need other mods, each from a least version. The mod's page lists them under **Needs**, marked "(missing)"
@@ -117,6 +128,19 @@ A mod is updated from a newer `.tfmod`:
    - press **Install…** and tick the profiles marked "Update".
 
 The mod's settings in that profile are kept.
+
+**Before you play**, the launcher tells you when mods of the profile have an update, and what each brings:
+
+| Button | What it does |
+|---|---|
+| **Update and play** | Updates those mods, then starts the game. |
+| **Play without updating** | Starts the game as it is. You are asked again next time. |
+| **Skip these versions** | Starts the game as it is, and no longer asks about these versions, only about newer ones. |
+
+A mod turned off, or kept at a version, is not in that list. With no internet connection, the game starts with what is already
+known. If a mod will not load at all, the launcher says so first: you can play with it off, or update Triforge when that is what
+it needs. A profile started from Steam or a shortcut does not ask about updates; the launcher opens only for a mod that will not
+load, until you choose to play with it off.
 
 A profile is never updated by itself: adding a newer version to the library changes no profile until you update it
 there.
