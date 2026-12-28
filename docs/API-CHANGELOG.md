@@ -2,7 +2,7 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
-## 14.26
+## 14.27
 
 - **A mod for the original game only.** `Mod.OriginalGameOnly` (`originalGameOnly` in mod.json): with `true` the mod stays off when a hack
   (Parallel Worlds) is played; the launcher and the log say so. See [How a mod works](wiki/How-a-Mod-Works.md).

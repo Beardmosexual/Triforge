@@ -201,7 +201,7 @@ public abstract class Mod
     public virtual string Website => "";
     public Version ApiVersion { get; }   // read from the mod's library (the API it was built with): refused if major differs or minor is newer
     public virtual string[] Dependencies => [];   // "Id" or "Id>=1.2", loaded first; missing, older, broken or circular stops this mod
-    public virtual bool? OriginalGameOnly => null;   // 14.26: true: off with a hack (Parallel Worlds), launcher and log say so; false or null: runs
+    public virtual bool? OriginalGameOnly => null;   // 14.27: true: off with a hack (Parallel Worlds), launcher and log say so; false or null: runs
     public ModContext Context { get; }            // set before Load
     public abstract void Load(ModContext context);          // initialization: events, sprites, items, rooms, worlds...
     public virtual void LoadContent(ModContext context) { } // content: pictures, sounds, data files
