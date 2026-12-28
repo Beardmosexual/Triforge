@@ -834,14 +834,15 @@ Reset): a scene's fade over whatever grade the hour gives.
   why), the network, then the mods' lines: `Game.Ui.Debug.Add("MyMod", () => $"wave {wave}")`
   (several lines with \n; `Remove("MyMod")`). `IsOn`, `Hitboxes` (only in the debug mode).
 - **The mod template** (`tools/ModTemplate`): `bash tools/install-template.sh` (the NuGet package Triforge.Templates, tools/TemplatePack; Triforge's icon in Visual Studio;
-  a release has it too: `ModKit\Triforge.Templates.nupkg` in Windows' package, `dotnet new install` it), then
+  a release has it too: `ModKit\Triforge.Templates.nupkg` in Windows', Linux' and macOS' packages, `dotnet new install` it), then
   `dotnet new triforge-mod -n MyMod [--modAuthor Name]` (or Visual Studio's New project, "Triforge mod"). Opened the
   first time (Visual Studio's design-time build, or a build), it asks in a window where Triforge is installed and
   copies the strict minimum to run it into the project's `.triforge\Game` (`Triforge.Setup.ps1`: the program, its
   libraries, Branding, Content, DevPanel, Windows' runtimes; no save, settings or mod; the game's data into its
   `Assets`: the installed game's own, else what its launcher made from the player's ROM, `LauncherData\roms` - the
   chosen profile's, else the last original game added; with none the build warns and Play says what is missing;
-  the folder kept in `.triforge\engine.txt`, copied again when the installed game is newer,
+  the folder kept in `.triforge\engine.txt`, copied again when the installed game is newer; on Linux and macOS
+  `Triforge.Setup.sh` does the same, asking in the terminal: a folder, `Triforge.app`, a Flatpak's or an `.AppImage`,
   `dotnet build -t:TriforgeUpdateGame` asks again; `-p:TriforgeGame=FOLDER` answers without asking). A class
   library against that copy's libraries (not copied: the game has them), built into `.triforge\Mods\<project>\` beside the solution
   (beside the project with none) with its `Data` and `Content`. Each build writes `Properties\launchSettings.json`:
@@ -850,7 +851,7 @@ Reset): a scene's fade over whatever grade the hour gives.
   project of the solution first, then loads only those mods - one mod alone, or every mod of the solution.
   `dotnet run` does the same. The game's own arguments: `--mods FOLDER` (the mods from there only), `--build PATH`
   (a solution or a project built before the mods load, its output on the loading screen and in the log; the game
-  passes its own folder as `-p:TriforgeGame=`), `--build-config NAME`, `--debug`, `--panel`.
+  passes its own folder as `-p:TriforgeGame=`), `--build-config NAME`, `--debug`, `--panel` (Windows).
 - **The dev panel** (`--panel`; src/Triforge.DevPanel, `DevPanel\` beside the game): a window in Triforge's colors
   beside the game. While the game starts: its steps (game started, mods built, copied, loaded, running) with the
   build's lines live; a mod failing stops the game on its loading screen - the panel says so, with Continue anyway,

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- The mod template as a NuGet package (Triforge.Templates): tools/install-template.sh packs and installs it here;
-       tools/package-release.sh packs it at the release's version (Windows' package has it in ModKit\). -->
+       tools/package-release.sh packs it at the release's version (each computer's package has it in ModKit/). -->
   <PropertyGroup>
     <PackageType>Template</PackageType>
     <PackageId>Triforge.Templates</PackageId>
