@@ -116,6 +116,8 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     // IPlayerHost
     public bool LinkHidden => false;
     public int LinkPose => -1;
+    public bool RunMove() => false;
+    public bool LinkInAir => false;
     public byte? DamageToLink(byte damage) => null;
     public void OnLinkRecoil(int k) { }
     public byte DamageFromFall(byte game) => game;

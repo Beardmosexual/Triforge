@@ -1805,6 +1805,14 @@ ModApi 14.9: pictures see-through, as light, turned, resized, tinted (`PictureSt
 opaque goes among the line's sprites as any mod's picture; the rest is kept in `Ppu.extMix`, a pixel of the console's each, and laid over the
 finished picture (`Ppu.EndDrawing`), or after the HD water where some is in view (`HdLayers.HasOver`, `ShaderPipeline.DrawOver`).
 
+```csharp
+LinkMove ctx.AddMove(string id);                  // Control, CanStart, WhileDashing, Started, Moving, Ended, Start(), End(), IsRunning
+bool Game.Link.CanStandAt(int x, int y);          // Game.Link.CurrentMove: the move that has him
+```
+ModApi 14.11: moves of a mod's own for Link (`LinkMove`, `LinkMoves`). Engine: `Player.Link_ControlHandler` asks `GameHost.Player.RunMove` after the
+damage and before its own handlers; `LinkMoving.Step` moves him through the game's collisions. The game's memory stays that of a Link on the
+ground, so a state saved in a move is good without the mod. What he goes over is hidden from him in `TileDetect.TileDetection_Execute` alone.
+
 Any picture with any behavior: draw it with Game.Graphics.DrawWorld and give its tiles the matching behavior (null
 puts the game's back). Outdoors through GameHost.World.TileAttrAt (Link, enemies, shots); in a room written into
 its behavior table once Link is in (after the game built it). Any game attribute value can be cast to TileBehavior.

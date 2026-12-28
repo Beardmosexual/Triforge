@@ -174,6 +174,26 @@ public sealed class ModContext
     }
 
     /// <summary>
+    /// A move of the mod's own for Link: a jump, a roll, a climb (<see cref="LinkMove"/>). The mod says when it starts, how he moves
+    /// and in which pose; the game keeps him out of walls, and pits, water and enemies take him as ever.
+    /// <code>
+    /// using Microsoft.Xna.Framework.Input;
+    ///
+    /// var jump = ctx.AddMove("jump");
+    /// jump.Control = ctx.AddControl("jump", "Jump", "Link jumps.", ControlInput.OfKey(Keys.Space), ControlInput.OfController("R3"));
+    /// jump.Started = m => m.Rise = 2.5;
+    /// jump.Moving = m => m.Steer(1.5);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states: letters, digits and '_', never changed once the mod is out.</param>
+    public LinkMove AddMove(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return LinkMoves.Add(new LinkMove(Mod, id));
+    }
+
+    /// <summary>
     /// A line of the mod's in one of the options' pages, under the mod's name, that opens its screen: for what the player looks for
     /// there (its keys in Controls, its picture in Video). The mod's other settings are on its own page (<see cref="AddMenu(string, Func{ModMenu})"/>).
     /// </summary>

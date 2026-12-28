@@ -2,6 +2,14 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.11
+
+- **Moves of a mod's own for Link.** `ModContext.AddMove(id)` (`LinkMove`): a jump, a roll, a climb, a glide. `Control`, `CanStart`, `WhileDashing`,
+  `Start`, `End`; `Started`, `Moving`, `Ended` (`LinkMoveEnd`); `SpeedX`, `SpeedY`, `Steer`, `Height`, `Rise`, `Gravity`, `Over` (`LinkOver`), `Hovers`,
+  `Pose`, `PoseStep`, `Untouchable`. The game keeps him out of walls, and pits, water and enemies take him as always.
+  See [New moves for Link](wiki/Moves-for-Link.md).
+- `Game.Link.CurrentMove`, `Game.Link.CanStandAt(x, y)`.
+
 ## 14.9
 
 - **Pictures see-through, turned, resized.** `Game.Graphics.DrawWorld` and `DrawScreen` with a `PictureStyle`: `Opacity`, `Adds` (as light),
