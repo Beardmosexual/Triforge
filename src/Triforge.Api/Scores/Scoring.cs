@@ -51,6 +51,11 @@ public sealed class Scoring
     /// <summary>A fight scored with it is over: its results.</summary>
     public Action<ScoreCard> Finished { get; set; }
 
+    /// <summary>Its results show by themselves (<see cref="ResultsScreen"/>), this many frames after the fight; null: they do not.</summary>
+    public int? ResultsAfter { get; set; }
+    /// <summary>Changes the results page before it shows (<see cref="ResultsAfter"/>): its title, more lines, other buttons.</summary>
+    public Action<ResultsScreen> Results { get; set; }
+
     /// <summary>
     /// Starts counting, from nothing. It goes on until <see cref="ScoreRun.Finish"/> or <see cref="ScoreRun.Stop"/>, from room to room too, and stops when Link dies.
     /// </summary>
@@ -156,6 +161,8 @@ public sealed class ScoreCard
     public string Grade { get; }
     /// <summary>It is finished and better than any before in this game file.</summary>
     public bool IsBest { get; internal set; }
+    /// <summary>It is finished: the best there was before it; null: it was the first, or is not finished.</summary>
+    public BestScore? BestBefore { get; internal set; }
 
     /// <summary>"A, 6540 of 8000".</summary>
     public override string ToString() => $"{Grade}, {Points} of {Most}";

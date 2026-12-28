@@ -1021,6 +1021,154 @@ The game's scenery sheets (`Game.Graphics.BackgroundSheets[BackgroundSheetId.Kak
 | `HudAndMenu1` | 113 | A copy of the menus' words and item pictures (4 colors). |
 | `HudAndMenu2` | 114 | A copy of the HUD's digits, hearts and items (4 colors). |
 
+<a id="barmark"></a>
+## BarMark
+
+```csharp
+public struct BarMark : IEquatable<BarMark>
+```
+
+One thing a part shows: a picture, a text, or both.
+
+**Constructors**
+
+| | |
+|---|---|
+| `BarMark(ModImage image, int frame = 0)` | A picture. `image`: The picture, of any size: it is drawn as high as the others ([FightIcons](#fighticons) has some). `frame`: Which of its frames. |
+| `BarMark(string text, Color? color = null)` | A text. `text`: What it says. `color`: Its color; null: white. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Color? Color { get; init; }` | The text's color; null: white. |
+| `int Count { get; init; }` | A number at the picture's corner, from 2 up: how many times over. |
+| `int Frame { get; init; }` | The picture's frame. |
+| `ModImage Image { get; init; }` | The picture; null: none. |
+| `bool IsGood { get; init; }` | The line is green for something good, red for something bad. |
+| `double? Left { get; init; }` | How much of its time is left, 1 to 0: a line under the picture that gets shorter; null: none. |
+| `string Text { get; init; }` | The text; null: none. |
+
+<a id="barpart"></a>
+## BarPart
+
+```csharp
+public sealed class BarPart
+```
+
+Something shown beside the health in [HealthBars](#healthbars): the ready ones are made by the methods here, a mod's own by the constructor. A bar shows none until they are added to [HealthBars.Parts](#healthbars).
+
+```csharp
+var bars = ctx.AddHealthBars("bars");
+bars.Show = BarsFor.All;
+bars.Parts.Add(BarPart.Name());
+bars.Parts.Add(BarPart.Effects());
+bars.Parts.Add(new BarPart("prize", BarSide.After, s => s.Kind == ActorKind.Boss ? new BarMark(FightIcons.Skull) : null));
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `BarPart(string id, BarSide side, Func<Sprite, BarMark?> mark)` | A part of a mod's own that shows one thing, or nothing (null). |
+| `BarPart(string id, BarSide side, Func<Sprite, IEnumerable<BarMark>> marks)` | A part of a mod's own that shows any number of things. `id`: A name for it, to find it again ([HealthBars.Part](#healthbars)). `side`: Where it stands. `marks`: What it shows for a sprite, asked at every picture drawn: it only reads. |
+
+**Properties**
+
+| | |
+|---|---|
+| `string Id { get; }` | Its name. |
+| `BarSide Side { get; set; }` | Where it stands. |
+| `Func<Sprite, bool> Which { get; set; }` | For which sprites it shows; null: all that have a bar. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | Its name. |
+| `static BarPart Banner(Func<Sprite, uint?> team)` | A banner in the color of its team. `team`: The color of a sprite's team (0xAABBGGRR); null: it has none. |
+| `static BarPart Crown(Func<Sprite, bool> who = null)` | A crown on the elite. `who`: Who gets it; null: those with the trait [TraitRegistry.Elite](#traitregistry). |
+| `static BarPart Effects(bool good = true, bool bad = true)` | The effects on it ([Creature.Statuses](#creature)), each with the time it has left: its [StatusEffect.Icon](#statuseffect). `good`: Those that help it ([StatusEffect.IsGood](#statuseffect)). `bad`: Those that don't. |
+| `static BarPart Elements()` | The symbols of its elements: of its traits' [Trait.Element](#trait), each shown as its [Element.Icon](#element). |
+| `static BarPart Health(bool most = false)` | Its health in numbers: "6", or "6/12" with `most`. |
+| `static BarPart Name(Color? color = null, Func<Sprite, string> name = null)` | Its name ([Sprite.Title](#sprite): with its traits). `color`: The text's color; null: white. `name`: Another name for it; null: its title. |
+| `static BarPart TraitIcons()` | The pictures of its traits that have one ([Trait.Icon](#trait)), as the crown of the elite; not those shown by their element. |
+
+<a id="barsfor"></a>
+## BarsFor
+
+```csharp
+public enum BarsFor
+```
+
+Which sprites are shown ([HealthBars.Show](#healthbars), [DamageNumbers.Show](#damagenumbers)).
+
+| Value | | |
+|---|---|---|
+| `None` | 0 | None: nothing is shown. |
+| `All` | 1 | Every enemy and boss. |
+| `Bosses` | 2 | Only the bosses. |
+| `Attacked` | 3 | Only the enemy or boss Link attacked last, for a while. |
+| `Custom` | 4 | Any sprite the mod's own rule says ([HealthBars.Which](#healthbars)), friends too. |
+
+<a id="barside"></a>
+## BarSide
+
+```csharp
+public enum BarSide
+```
+
+Where a part of a health bar stands ([BarPart.Side](#barpart)).
+
+| Value | | |
+|---|---|---|
+| `Above` | 0 | Over the bar. |
+| `Before` | 1 | At its left. |
+| `After` | 2 | At its right. |
+| `Below` | 3 | Under the bar. |
+
+<a id="barsplace"></a>
+## BarsPlace
+
+```csharp
+public enum BarsPlace
+```
+
+Where health bars are ([HealthBars.Place](#healthbars)).
+
+| Value | | |
+|---|---|---|
+| `OverEnemy` | 0 | Over each enemy, going with it. |
+| `Left` | 1 | In a list at the left of the screen; as at the other sides, the player can move it (the options' Move the HUD). |
+| `Right` | 2 | In a list at the right. |
+| `Top` | 3 | At the top, in the middle. |
+| `Bottom` | 4 | At the bottom, in the middle. |
+
+<a id="barview"></a>
+## BarView
+
+```csharp
+public struct BarView : IEquatable<BarView>
+```
+
+What a bar shows, for a mod that draws it itself ([HealthBars.Draw](#healthbars)). `Sprite`: Whose it is; with [HealthBars.Together](#healthbars), the first of them. `Box`: Where the bar goes, window pixels. `Share`: The health left, 0 to 1. `Before`: The same a moment ago: more than `Share` while what was just lost still shows. `Unit`: A game pixel in window pixels, at the bars' size.
+
+**Constructors**
+
+| | |
+|---|---|
+| `BarView(Sprite Sprite, Rectangle Box, double Share, double Before, float Unit)` | What a bar shows, for a mod that draws it itself ([HealthBars.Draw](#healthbars)). `Sprite`: Whose it is; with [HealthBars.Together](#healthbars), the first of them. `Box`: Where the bar goes, window pixels. `Share`: The health left, 0 to 1. `Before`: The same a moment ago: more than `Share` while what was just lost still shows. `Unit`: A game pixel in window pixels, at the bars' size. |
+
+**Properties**
+
+| | |
+|---|---|
+| `double Before { get; init; }` | The same a moment ago: more than `Share` while what was just lost still shows. |
+| `Rectangle Box { get; init; }` | Where the bar goes, window pixels. |
+| `double Share { get; init; }` | The health left, 0 to 1. |
+| `Sprite Sprite { get; init; }` | Whose it is; with [HealthBars.Together](#healthbars), the first of them. |
+| `float Unit { get; init; }` | A game pixel in window pixels, at the bars' size. |
+
 <a id="behavior"></a>
 ## Behavior
 
@@ -2404,6 +2552,43 @@ Damage about to be dealt (health units: eighths of a heart for Link); handlers m
 | `StatusEffect Status { get; }` | The effect whose own hurt this is ([StatusEffect.Every](#statuseffect): burning, poisoned...); null: none. |
 | `Weapon? Weapon { get; }` | The weapon that hit it (not the sword, the hammer nor a thrown thing: [DamageArgs.BySword](#damageargs), [DamageArgs.ByHammer](#damageargs), [DamageArgs.ByThrown](#damageargs)), or null. |
 
+<a id="damagenumbers"></a>
+## DamageNumbers
+
+```csharp
+public sealed class DamageNumbers
+```
+
+Numbers that jump up where someone is hurt, made with [ModContext.AddDamageNumbers](#modcontext). Nothing shows until [DamageNumbers.Show](#damagenumbers), [DamageNumbers.OnLink](#damagenumbers) or [DamageNumbers.Healing](#damagenumbers) says so. They only draw.
+
+```csharp
+var numbers = ctx.AddDamageNumbers();
+numbers.Show = BarsFor.All;
+numbers.Color = (s, amount) => amount >= 8 ? Microsoft.Xna.Framework.Color.Orange : Microsoft.Xna.Framework.Color.White;
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<Sprite, int, Color> Color { get; set; }` | The color for a sprite and what it lost; null: white. |
+| `bool Healing { get; set; }` | What Link gets back too, in hearts. |
+| `Color HealingColor { get; set; }` | The color of what Link gets back. |
+| `Color LinkColor { get; set; }` | The color of what Link loses. |
+| `Mod Mod { get; }` | The mod they are of. |
+| `bool OnLink { get; set; }` | What Link loses too, in hearts. |
+| `BarsFor Show { get; set; }` | On whom; [BarsFor.Attacked](#barsfor): only for Link's own blows. |
+| `double Size { get; set; }` | How big: 1 as made. |
+| `Func<Sprite, int, string> Text { get; set; }` | What is written for a sprite and what it lost; null: the number. An empty text: nothing. |
+| `int Time { get; set; }` | How long one is seen, frames. |
+| `Func<Sprite, bool> Which { get; set; }` | The mod's own rule, for [BarsFor.Custom](#barsfor); with the others it leaves out those it says no to. It only reads. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Remove()` | Takes them away for good. |
+
 <a id="debugoverlay"></a>
 ## DebugOverlay
 
@@ -2790,6 +2975,7 @@ What a weapon or an effect is made of: fire, ice... so that a trait can be stron
 | | |
 |---|---|
 | `string FullId { get; }` | Its name among all: "MyMod.wind"; a ready one's is its [Element.Id](#element). |
+| `ModImage Icon { get; set; }` | Its symbol, for what shows it ([BarPart.Elements](#barpart)); null: its name's first letter. The ready ones have theirs from [FightIcons](#fighticons). |
 | `string Id { get; }` | Its name among the mod's. |
 | `Mod Mod { get; }` | The mod that added it; null for a ready one. |
 | `string Name { get; set; }` | A word to show for it. Its id until one is given. |
@@ -4028,6 +4214,40 @@ A member of a [Fighter.Squad](#fighter): what a strategy knows of it, and how it
 | `Sprite Shoot(Shot projectile, int speed, double skill = 1, Action<Sprite> onReady = null)` | Shoots something at its target, ahead of it as well as it judges ([Fighter.Ahead](#fighter)). Null when there is no room for one more sprite. |
 | `void Stand()` | Stays where it is, facing its target. |
 
+<a id="fighticons"></a>
+## FightIcons
+
+```csharp
+public static class FightIcons
+```
+
+Small ready-made pictures for what is shown of a fight ([HealthBars](#healthbars)), 9 x 9 pixels. None of them is the game's. A mod's own can be of any size.
+
+**Properties**
+
+| | |
+|---|---|
+| `static ModImage Bolt { get; }` | A bolt: lightning, shocked. |
+| `static ModImage Crown { get; }` | A crown: the elite. |
+| `static ModImage Down { get; }` | An arrow down: something bad. |
+| `static ModImage Drop { get; }` | A drop: poison. |
+| `static ModImage Flame { get; }` | A flame: fire, burning. |
+| `static ModImage Gem { get; }` | A gem: money, a price. |
+| `static ModImage Heart { get; }` | A heart: health. |
+| `static ModImage Hourglass { get; }` | An hourglass: slowed, a time. |
+| `static ModImage Shield { get; }` | A shield: hurt less. |
+| `static ModImage Skull { get; }` | A skull: a boss, a danger. |
+| `static ModImage Snowflake { get; }` | A snowflake: ice, frozen. |
+| `static ModImage Star { get; }` | A star: magic. |
+| `static ModImage Sword { get; }` | A sword: harder blows. |
+| `static ModImage Up { get; }` | An arrow up: something good. |
+
+**Methods**
+
+| | |
+|---|---|
+| `static ModImage Banner(uint color)` | A team's banner in its color (0xAABBGGRR). |
+
 <a id="fighttally"></a>
 ## FightTally
 
@@ -4769,6 +4989,12 @@ public sealed class GameEvent
 
 One kind of event that tells only that it happened (a person talked to, the controls changed). Mods subscribe with [GameEvent.Subscribe](#gameevent); a handler that throws is logged and skipped, as for [GameEvent](#gameevent-t).
 
+**Constructors**
+
+| | |
+|---|---|
+| `GameEvent(string name)` | An event of a mod's own, for other mods to subscribe to (the game's are in `Game.Events`): the mod keeps it where they reach it and raises it. `name`: Shown in the log when a handler fails: "MyMod.FloorCleared". |
+
 **Properties**
 
 | | |
@@ -4779,6 +5005,7 @@ One kind of event that tells only that it happened (a person talked to, the cont
 
 | | |
 |---|---|
+| `void Raise()` | Tells every handler, now (as [GameEvent.Raise](#gameevent-t)). |
 | `IDisposable Subscribe(Action handler)` | Calls `handler` each time the event happens. Returns a token that unsubscribes. |
 | `IDisposable Subscribe(Action handler, HandlerOrder order)` | The same, before or after the other mods' handlers. |
 | `void Unsubscribe(Action handler)` | Stops calling `handler` (as disposing its token does). |
@@ -4792,6 +5019,12 @@ public sealed class GameEvent<T>
 
 One kind of event. Mods subscribe with [GameEvent.Subscribe](#gameevent-t); the game raises it. A handler that throws is logged and skipped: one broken mod never stops the game or the other mods' handlers.
 
+**Constructors**
+
+| | |
+|---|---|
+| `GameEvent(string name)` | An event of a mod's own, for other mods to subscribe to (the game's are in `Game.Events`): the mod keeps it where they reach it and raises it. `name`: Shown in the log when a handler fails: "MyMod.FloorCleared". |
+
 **Properties**
 
 | | |
@@ -4802,6 +5035,7 @@ One kind of event. Mods subscribe with [GameEvent.Subscribe](#gameevent-t); the 
 
 | | |
 |---|---|
+| `void Raise(T args)` | Tells every handler, now. For an event of the mod's own, or one of the game's when the mod does itself what the event tells of (it moved Link to a room in a way the game does not know). It only tells: the game does nothing by it. |
 | `IDisposable Subscribe(Action<T> handler)` | Calls `handler` each time the event happens. Returns a token that unsubscribes. |
 | `IDisposable Subscribe(Action<T> handler, HandlerOrder order)` | The same, before or after the other mods' handlers. |
 | `void Unsubscribe(Action<T> handler)` | Stops calling `handler` (as disposing its token does). |
@@ -7763,6 +7997,7 @@ A mod's wares in the game's shops. [GameShops.Wares](#gameshops) is asked as a s
 |---|---|
 | `bool Open(string question, IReadOnlyList<ShopOffer> offers, Action<ShopOffer> done = null)` | Opens a shop anywhere: the question, then one or two offers and "Nothing"; Link pays and gets what he buys (not enough rupees: the shopkeeper says so). `done` gets the offer bought, or null. Only while Link walks around: false otherwise. |
 | `bool OpenInn(int price, Action<bool> done = null, string question = null)` | Opens an inn anywhere: asked, then the screen goes dark, Link's hearts and magic come back. `done` gets whether he rested. Only while Link walks around: false otherwise. |
+| `bool OpenPage(ShopPage page)` | Opens a page of goods ([ShopPage](#shoppage)), the game paused behind it. What is bought is paid at once: a game's item or a mod's is held up once the page is closed, anything else is done right away ([ShopOffer.Bought](#shopoffer)). Only while Link walks around: false otherwise. |
 | `void ResetAllStock()` | Every shop back to what the game puts out. |
 | `void ResetStock(RoomId room, AreaId area)` | The shop of that room and area back to what the game puts out. |
 | `void SetStock(RoomId room, AreaId area, ShopSlot left, ShopSlot middle, ShopSlot right)` | What a game shop puts out, by its room and the overworld area Link came in from: its three places, left to right ([ShopSlot](#shopslot)). A mod's own wares ([GameShops.Wares](#gameshops)) still come first. |
@@ -8324,6 +8559,62 @@ Health in eighths of a heart (8 = one heart). Amount is how much was lost or gai
 | `int Amount { get; init; }` | How much was lost or gained. |
 | `int Health { get; init; }` | Link's health now. |
 | `int MaxHealth { get; init; }` | His health capacity. |
+
+<a id="healthbars"></a>
+## HealthBars
+
+```csharp
+public sealed class HealthBars
+```
+
+Health bars, made with [ModContext.AddHealthBars](#modcontext): for which enemies, where, and what is shown with them. Nothing shows until [HealthBars.Show](#healthbars) says so. A mod can have several, such as small ones over the enemies and a big one for bosses. They only draw: the game goes on the same with them or without.
+
+```csharp
+var small = ctx.AddHealthBars("enemies");
+small.Show = BarsFor.Attacked;
+small.Parts.Add(BarPart.Elements());
+
+var boss = ctx.AddHealthBars("boss");
+boss.Show = BarsFor.Bosses;
+boss.Place = BarsPlace.Bottom;
+boss.Together = true;
+boss.Parts.Add(BarPart.Name());
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `int AttackedFor { get; set; }` | With [BarsFor.Attacked](#barsfor): how long after the last blow, frames. |
+| `Func<Sprite, double, Color> Color { get; set; }` | The color of the health left, by whose it is and how much (0 to 1); null: green, then yellow, then red. |
+| `Action<UiPainter, BarView> Draw { get; set; }` | Draws the bar itself the mod's way; its parts are still drawn round it. Null: the ready one. |
+| `Color Edge { get; set; }` | The color of the edge. |
+| `Color Empty { get; set; }` | The color of what is gone. |
+| `string FullId { get; }` | Their name among all: "MyMod.enemies". |
+| `int? Height { get; set; }` | How high, in the game's pixels, its edge apart; null: 2 over an enemy, 4 elsewhere. |
+| `string Id { get; }` | Their name among the mod's. |
+| `int Lift { get; set; }` | Over an enemy: how much higher than right over it, the game's pixels. |
+| `Color Lost { get; set; }` | The color of what was just lost, before it goes. |
+| `Mod Mod { get; }` | The mod they are of. |
+| `int Most { get; set; }` | In a list: the most at once. |
+| `string Name { get; }` | Their name as the player reads it where the HUD is moved. |
+| `bool OnlyHurt { get; set; }` | None for those who have not lost anything yet. |
+| `IList<BarPart> Parts { get; }` | What is shown with the health, in this order; empty: only the bar. |
+| `BarsPlace Place { get; set; }` | Where they are. All places but over the enemy are a part of the HUD that the player can move. |
+| `BarsFor Show { get; set; }` | For whom: nobody until it is set. The player's own choice where there is one ([HealthBars.AddOptions](#healthbars)). |
+| `double Size { get; set; }` | How big all of it is, the pictures and the texts too: 1 as made. |
+| `bool Together { get; set; }` | In a list: one bar for all sprites of a kind, with their health together (a boss of several bodies). |
+| `Func<Sprite, bool> Which { get; set; }` | The mod's own rule, for [BarsFor.Custom](#barsfor). With the others it leaves out those it says no to. Null: none. It only reads. |
+| `int? Width { get; set; }` | How long a bar is, in the game's pixels; null: 24 over an enemy, 64 at the sides, 128 at the top and the bottom. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void AddOptions(string label = "Health bars", string rule = null)` | Gives the choice to the player: two lines in the options' Video page, under the mod's name, for whom the bars show and where they are. What the mod set by then is what they start with; the player's choice is kept in the mod's settings. `label`: What the bars are called there. `rule`: The name of the mod's own rule ([HealthBars.Which](#healthbars)) as a choice; null: it is not one. |
+| `BarPart Part(string id)` | The part of that name ([BarPart.Id](#barpart)); null: there is none. |
+| `void Remove()` | Takes them away for good. |
+| `override string ToString()` | Their full id. |
 
 <a id="heartcolor"></a>
 ## HeartColor
@@ -8951,7 +9242,7 @@ An item about to be given to Link: [PlayerEvents.ItemGiving](#eventhub-playereve
 | `int PictureFrame { get; set; }` | The frame of [ItemGivingArgs.Picture](#itemgivingargs) held up. |
 | `bool PictureHd { get; set; }` | The picture drawn in HD at the game item's size (16 game pixels high, its width in proportion, on the item's middle and bottom), a finer drawing (32 x 32...) staying sharp. |
 | `string PicturePhoto { get; set; }` | Or a picture file (PNG) held up instead of the item's look, in its true colors and smoothed (UiPainter.Photo), 16 game pixels high, its width in proportion, on the item's middle and bottom. |
-| `ItemSource Source { get; }` | Where it comes from. |
+| `ItemSource Source { get; set; }` | Where it comes from. A mod whose room or chest stands for another one may set it (`e.Source = e.Source with { Room = ... }`): the handlers after its own are told that, and [PlayerEvents.ItemReceived](#eventhub-playerevents) and the open chests' events too. |
 
 <a id="itemid"></a>
 ## ItemId
@@ -10631,7 +10922,9 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `Breed AddBreed(string id, CreatureType type, params Trait[] traits)` | A kind of creature of the mod's own, made of another and of traits ([Breed](#breed)). `var terror = ctx.AddBreed("terror", Game.Enemies[EnemyId.Octorok], Game.Traits.Huge, Game.Traits.Fire);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `ModControl AddControl(string id, string name, string help, ControlInput key, ControlInput controller)` | A control of the mod's own: a key and a controller input (null: none) that do something of the mod's. The options' Change buttons shows it under the mod's name, `help` telling what it does, and the player changes it there; what they chose is kept with the mod's settings. A key the game or another mod already has is left to it ([ModControl.Keyboard](#modcontrol) is empty then), until the player gives one. `id`: Its name in the settings: letters, digits and '_', never changed once the mod is out. `name`: What the player reads ("Open the journal"). |
 | `ModControl AddControl(string id, string name, string help, ControlInput[] keyboard, ControlInput[] controller)` | The same with several inputs held together on a side (up to four; null or empty: none). |
+| `DamageNumbers AddDamageNumbers()` | Numbers that jump up where someone is hurt ([DamageNumbers](#damagenumbers)): say for whom. |
 | `Element AddElement(string id)` | An element of the mod's own ([Element](#element)): say which weapons are of it, and give it to effects. `var wind = ctx.AddElement("wind"); wind.Weapons.Add(Weapon.Boomerang); Game.Traits.Flying.Against(wind, 2);` `id`: Its name in data files: letters, digits and '_', never changed once the mod is out. |
+| `HealthBars AddHealthBars(string id, string name = null)` | Health bars for enemies, over them or in a list on the HUD ([HealthBars](#healthbars)): say for whom, where, and what is shown with the health. `var bars = ctx.AddHealthBars("enemies"); bars.Show = BarsFor.All; bars.Parts.Add(BarPart.Elements());` `id`: Its name in the player's settings: letters, digits and '_', never changed once the mod is out. `name`: Its name as the player reads it where the HUD is moved; null: the mod's. |
 | `void AddMenu(string label, Func<ModMenu> build)` | A line on the mod's page (Options > Mods > the mod) opening a menu the mod describes (switches, choices, sliders, buttons, submenus...) and the engine draws and runs (see [ModMenu](#modmenu)). Built each time it opens. |
 | `void AddMenu(string label, Func<ModScreen> open)` | Adds an entry to the mod's page (the options' MODS tab, title screen and in game). Choosing it pauses the game and shows the screen `open` returns, until that screen closes itself. |
 | `void AddMenu(string label, Func<ModHdScreen> open)` | A line on the mod's page (Options > Mods > the mod) opening an HD screen the mod draws itself. |
@@ -10650,6 +10943,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void AddStartupScreen(Func<ModHdScreen> open)` | A screen in the game's startup: once every mod is loaded, before the title screen, the game waits until it closes (the mods' startup screens come one after the other, in load order). For what must be chosen before playing (a mode, a seed, a difficulty) and then holds for the whole run. |
 | `StatusEffect AddStatus(string id)` | An effect of the mod's own, to put on creatures and on Link ([StatusEffect](#statuseffect)): say how long it lasts and what it does. `var rooted = ctx.AddStatus("rooted"); (rooted.Name, rooted.Duration, rooted.Holds) = ("Rooted", 90, true);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `Trait AddTrait(string id)` | A trait of the mod's own, to put on any creature ([Trait](#trait)): give it its numbers, its colors and what it does. `var ghostly = ctx.AddTrait("ghostly"); (ghostly.Name, ghostly.Speed, ghostly.Hover) = ("Ghostly", 1.3, 6);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
+| `WaveCounter AddWaveCounter(string id = "waves", string name = null)` | The wave and who is left, on the HUD while waves run ([WaveCounter](#wavecounter)). `id`: Its name in the player's settings: letters, digits and '_', never changed once the mod is out. `name`: Its name as the player reads it where the HUD is moved; null: the mod's. |
 | `WaveSet AddWaves(string id)` | A fight in waves ([WaveSet](#waveset)): add its waves, then start it, or give it to a room ([RoomTypeRegistry.Waves](#roomtyperegistry)). `var pit = ctx.AddWaves("pit"); pit.Add().With(Game.Enemies[EnemyId.Octorok], 4); pit.Add().With(Game.Enemies[EnemyId.Octorok], 2, Game.Traits.Elite);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `ModDungeon CreateDungeon(string id)` | Creates a dungeon of the mod with its own keys, big key, map and compass (see [ModDungeon](#moddungeon)). |
 | `ModWorld CreateWorld(string id)` | Creates a new overworld of the mod (see [ModWorld](#modworld)). |
@@ -12456,9 +12750,9 @@ Link picking up a sprite: [SpriteEvents.PickingUp](#eventhub-spriteevents).
 
 | | |
 |---|---|
-| `Area Area { get; }` | The overworld area Link is in (outdoors), else null. |
+| `Area Area { get; set; }` | The overworld area Link is in (outdoors), else null. It can be set as the room can. |
 | `ReceiptId? GiveItem { get; set; }` | An item to give over Link's head instead of the pick-up's effect; null (default): none. |
-| `Room Room { get; }` | The room Link is in (indoors), else null. |
+| `Room Room { get; set; }` | The room Link is in (indoors), else null. A mod whose room stands for another one may say so here, for the handlers after its own ([HandlerOrder.First](#handlerorder) puts it before the others). |
 | `Sprite Sprite { get; }` | The sprite picked up. |
 | `SpriteId Type { get; }` | Its type: a heart, rupees, bombs, magic, arrows, a fairy, a small key, a big key, a shield, or the key Link dashed out of a torch. |
 
@@ -12536,6 +12830,7 @@ How [GraphicsRegistry.DrawWorld](#graphicsregistry) draws a picture: see-through
 | `bool Flash { get; set; }` | Drawn lighter, as a sprite that is hit. |
 | `bool FlipX { get; set; }` | Mirrored from left to right, before it is turned. |
 | `bool FlipY { get; set; }` | Mirrored from top to bottom, before it is turned. |
+| `double? FootY { get; set; }` | Where it stands, in pixels of the screen under the place it is drawn at: what stands lower on the screen is in front of it, what stands higher is behind. A thing in the air stands on the ground under it (a leap, a bird: its height and the picture's), the parts of one body can stand one before the other. Its size and turn do not change it. Null: at the picture's bottom, resized with it. |
 | `bool InFront { get; set; }` | In front of the game's own sprites, Link included, where both are. |
 | `double Opacity { get; set; }` | How much of it is seen: 0 (nothing) to 1 (all, the default). |
 | `double? PivotX { get; set; }` | The point it is turned and resized around, which stays where it is: pixels from its left. Null: its middle. |
@@ -12544,6 +12839,7 @@ How [GraphicsRegistry.DrawWorld](#graphicsregistry) draws a picture: see-through
 | `double Scale { get; set; }` | Its size: 1 as it is, 2 twice as wide and as high, 0.5 half. The game's pixels stay whole. |
 | `double ScaleX { get; set; }` | Its width alone, multiplied by [PictureStyle.Scale](#picturestyle) (a picture stretched, a coin that spins). |
 | `double ScaleY { get; set; }` | Its height alone, multiplied by [PictureStyle.Scale](#picturestyle). |
+| `bool Stands { get; set; }` | It stands among the game's sprites too (Link, people, enemies): in front of those whose feet are above its foot, behind those below, as [GraphicsRegistry.DrawWorldStanding](#graphicsregistry). False: the foot counts among the mods' pictures only. |
 | `uint Tint { get; set; }` | Its colors multiplied by this one (0xAABBGGRR, alpha left out): white, the default, leaves them as they are. |
 
 <a id="placekind"></a>
@@ -13261,6 +13557,78 @@ A replay recorded ([GameReplay.StopRecording](#gamereplay)): the game at its sta
 | `byte[] ToBytes()` | The replay as bytes (compressed), to send to another player ([ReplayRecord.FromBytes](#replayrecord)). |
 | `static ReplayRecord FromBytes(byte[] bytes)` | A replay from [ReplayRecord.ToBytes](#replayrecord)'s bytes; null when they are not one. |
 | `static ReplayRecord Load(string path)` | Reads a replay file (a relative path: in the profile's replays folder); null when it is not one. |
+
+<a id="resultsbutton"></a>
+## ResultsButton
+
+```csharp
+public sealed record ResultsButton : IEquatable<ResultsButton>
+```
+
+A button of the results page ([ResultsScreen.Buttons](#resultsscreen)). `Text`: What it says. `Pressed`: What it does, once the page is closed; null: it only closes it.
+
+**Constructors**
+
+| | |
+|---|---|
+| `ResultsButton(string Text, Action Pressed = null)` | A button of the results page ([ResultsScreen.Buttons](#resultsscreen)). `Text`: What it says. `Pressed`: What it does, once the page is closed; null: it only closes it. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Action Pressed { get; init; }` | What it does, once the page is closed; null: it only closes it. |
+| `string Text { get; init; }` | What it says. |
+
+<a id="resultsscreen"></a>
+## ResultsScreen
+
+```csharp
+public sealed class ResultsScreen : ModHdScreen
+```
+
+The results of a fight on a page over the game: line by line, then the points and the grade. It shows by itself with [Scoring.ResultsAfter](#scoring), or open it for any [ScoreCard](#scorecard):
+
+```csharp
+var arena = ctx.AddScoring("arena");
+arena.Finished = card =>
+{
+    var page = new ResultsScreen(card) { Title = "Floor 3 cleared" };
+    page.More.Add(("Rupees won", "120"));
+    page.Buttons.Add(new ResultsButton("Next floor", () => ctx.Log("on we go")));
+    Game.Ui.Screens.Open(page);
+};
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `ResultsScreen(ScoreCard card)` | A page for these results. |
+
+**Properties**
+
+| | |
+|---|---|
+| `string BestLabel { get; set; }` | What stands before the best there was; empty: it is not shown. |
+| `IList<ResultsButton> Buttons { get; }` | The buttons, from the left; empty: "Continue". The Back key presses the last one. |
+| `ScoreCard Card { get; }` | What it shows. |
+| `Color Color { get; set; }` | The color of the title and the points. |
+| `Func<string, Color> GradeColor { get; set; }` | The color of the grade, by its name; null: gold for the best, then green, and red for the last. |
+| `override bool KeepsSound { get; }` | The music goes on. |
+| `IList<(string, string)> More { get; }` | More lines under the points, with nothing to win: a name and what stands at its right. |
+| `string NewBest { get; set; }` | What a new best is called. |
+| `override bool ShowsGame { get; }` | The game shows behind it, darker. |
+| `string Title { get; set; }` | The title; null: the fight's name, or the scoring's. |
+| `string TotalLabel { get; set; }` | What the points together are called. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override void Draw(UiPainter p)` | The page. |
+| `override void OnClose()` | What was pressed is done. |
+| `override void Update(UiInput input)` | Its keys. |
 
 <a id="revivingargs"></a>
 ## RevivingArgs
@@ -15078,6 +15446,7 @@ What a fight is worth.
 
 | | |
 |---|---|
+| `BestScore? BestBefore { get; }` | It is finished: the best there was before it; null: it was the first, or is not finished. |
 | `string Fight { get; }` | Which fight; null: none was named. |
 | `string Grade { get; }` | The grade. |
 | `bool IsBest { get; }` | It is finished and better than any before in this game file. |
@@ -15240,6 +15609,8 @@ arena.Finished = card => Game.Link.Rupees += card.Points / 100;
 | `string Id { get; }` | Its name among the mod's. |
 | `Mod Mod { get; }` | The mod that added it. |
 | `string Name { get; set; }` | A name to show; its id until one is given. |
+| `Action<ResultsScreen> Results { get; set; }` | Changes the results page before it shows ([Scoring.ResultsAfter](#scoring)): its title, more lines, other buttons. |
+| `int? ResultsAfter { get; set; }` | Its results show by themselves ([ResultsScreen](#resultsscreen)), this many frames after the fight; null: they do not. |
 | `IList<ScoreRule> Rules { get; }` | What gives points, in the order the results show it. Empty: the usual ones ([Scoring.Usual](#scoring)). |
 | `ScoreRun Running { get; }` | The one going on; null: none. |
 | `static IReadOnlyList<ScoreRule> Usual { get; }` | Time (a par of a minute), hits taken, accuracy, combo, weapons used. |
@@ -15804,10 +16175,52 @@ One thing sold by a shop opened anywhere ([GameShops.Open](#gameshops)): one of 
 |---|---|
 | `Action Bought { get; init; }` | What is done once it is paid (with neither item: what is sold). |
 | `Func<bool> CanBuy { get; init; }` | It can be bought now (null: always); false: the shopkeeper says so ([GameShops.SoldOutText](#gameshops)). |
+| `string Description { get; init; }` | On a shop's page: what it is, beside its picture. |
 | `ReceiptId? Item { get; }` | The game's item sold, or null. |
 | `ModItemType ModItem { get; }` | The mod's item sold, or null. |
 | `string Name { get; }` | Its name in the shop's question. |
+| `ModImage Picture { get; init; }` | On a shop's page ([GameShops.OpenPage](#gameshops)): its picture, any size; null: the item's own, where there is one. |
 | `int Price { get; }` | Its price, rupees. |
+| `int? Stock { get; init; }` | On a shop's page: how many there are, each time the page opens; null: no end of them. |
+
+<a id="shoppage"></a>
+## ShopPage
+
+```csharp
+public sealed class ShopPage
+```
+
+A shop's page: as many goods as wanted, with their pictures, prices and what they are ([GameShops.OpenPage](#gameshops)). Link buys as much as he can pay; when it closes he holds up what he bought, one after the other.
+
+```csharp
+var page = new ShopPage("Between the floors", new ShopOffer[]
+{
+    new(ReceiptId.TenBombs, 30, "Ten bombs") { Description = "Ten bombs." },
+    new("Full hearts", 50, () => Game.Link.Heal(160)) { Picture = FightIcons.Up, Stock = 1 },
+});
+page.Greeting = "Rest while you can.";
+Game.Shops.OpenPage(page);
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `ShopPage(string title, IEnumerable<ShopOffer> offers)` | A page with that title and those goods. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Action<ShopOffer> Bought { get; set; }` | Something was bought and paid. |
+| `Action<IReadOnlyList<ShopOffer>> Closed { get; set; }` | The page is closed: what was bought, in that order. |
+| `Color Color { get; set; }` | The color of the title and of what is chosen. |
+| `string Greeting { get; set; }` | What the shopkeeper says, under the title; null: nothing. |
+| `ModImage Money { get; set; }` | What the money is drawn as; null: a green gem. |
+| `IList<ShopOffer> Offers { get; }` | The goods, from the top. |
+| `string SoldOut { get; set; }` | Written at goods that are sold out, or that he has. |
+| `Func<ShopOffer, string> Thanks { get; set; }` | What is said once something is bought; null: "Thank you!". |
+| `string Title { get; set; }` | The title at the top. |
 
 <a id="shopplace"></a>
 ## ShopPlace
@@ -16347,6 +16760,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `int ListPlace { get; }` | Its place in its room's list ([RoomDefinition.Sprites](#roomdefinition)), -1 for one that was not in it. Indoors. |
 | `Sprite Maker { get; }` | The sprite that shot, threw or made this one (an Octorok's rock, a soldier's arrow), while it is still there; null: none did, or it is gone. |
 | `SpriteType MakerType { get; }` | The game's type of the one that made it, even when that one is gone since; null: none did. |
+| `int MaxHealth { get; }` | The most health it has had since it came: what its [Sprite.Health](#sprite) is a part of. 255 at most, as its health. |
 | `ModSpriteType ModType { get; }` | A mod's sprite type, null for the game's own. |
 | `override string Name { get; }` | A name to show or to log ("Octorok", "Link", "Kakariko Village"). |
 | `bool NeverStaysDead { get; set; }` | It comes back every time (its death is never kept in the room). |
@@ -16828,6 +17242,10 @@ The sprites' colors. A game sprite draws in the 8 sprite palettes (its type's, [
 | `int Bgr555(int r, int g, int b)` | BGR555 (the Super Nintendo's colors) of an RGB color (0-255 each). |
 | `void Clear()` | Every sprite's own colors taken away. |
 | `int[] Colors(int row, int set)` | The 7 colors (1-7) of changing sprite palette `row` (0, 5 or 6) number `set` (as [SpritePalettes.OfRoomPalette](#spritepalettes) gives them), read as the game reads them (past its table, on into the next ones of the ROM); null past those. |
+| `int[] ColorsSet(SpriteId type, int palette = -1)` | The colors set for sprites of a type everywhere ([SpritePalettes.SetColors](#spritepalettes)): 1-15, BGR555, -1 where the palette's are kept. Null: none are set. |
+| `int[] ColorsSet(Sprite sprite, int palette = -1)` | The same of one sprite's own ([SpritePalettes.SetColors](#spritepalettes)); null: it has none. |
+| `int[] ColorsSet(Room room, SpriteId type, int palette = -1)` | The same set in a room ([SpritePalettes.SetRoomColors](#spritepalettes)); null: none are. |
+| `int[] ColorsSet(Area area, SpriteId type, int palette = -1)` | The same set in an overworld area ([SpritePalettes.SetAreaColors](#spritepalettes)); null: none are. |
 | `int Of(SpriteId type)` | The sprite palette (0-7) a game sprite type takes. |
 | `(int, int, int) OfAreaPalette(int palette, bool darkWorld)` | The three changing sprite palettes of an overworld area's sprite palette number (its byte of kOverworldSpritePalettes; -1: the area keeps the one shown before) in a world. |
 | `(int, int, int) OfRoomPalette(int palette)` | The three changing sprite palettes (palette 0's, 5's, 6's left half) of a room palette (header byte 1). |
@@ -17387,7 +17805,9 @@ What is changed on it holds at once for those that have it.
 | `int HoldFrames { get; set; }` | See [StatusEffect.HoldEvery](#statuseffect). |
 | `bool Holds { get; set; }` | One can do nothing: a creature stands where it is and hurts nobody, but is hurt as ever; Link neither walks nor uses anything, once he stands on the ground. |
 | `bool HoldsBosses { get; set; }` | Bosses are held too. Not by default: many of their fights count on them moving. |
+| `ModImage Icon { get; set; }` | A picture for it, for what shows it; null: its element's ([Element.Icon](#element)), or its name's first letter. |
 | `string Id { get; }` | Its name among the mod's. |
+| `bool IsGood { get; set; }` | It helps who has it: a buff. Only for what shows it ([BarPart.Effects](#barpart)). |
 | `bool Kills { get; set; }` | It can kill; false: it leaves the last bit of health. |
 | `int MaxStacks { get; set; }` | How many times over it can be had: each time it is given again it counts one more, and hurts that many times as much. 1: given again, only its time starts anew. |
 | `Mod Mod { get; }` | The mod that added it; null for a ready one. |
@@ -18323,12 +18743,14 @@ What is changed on a trait holds at once for the sprites that have it, but for t
 | `Action<Sprite, int> Damaged { get; set; }` | Its creature lost health. |
 | `Action<Sprite, DamageArgs> Damaging { get; set; }` | Its creature is about to lose health by Link's weapons: change how much, or cancel it. |
 | `Action<Sprite> Died { get; set; }` | Its creature begins to die. |
+| `Element Element { get; set; }` | What it is made of, only to show it ([BarPart.Elements](#barpart)): what hurts it is [Trait.Against](#trait)'s. Null: nothing in particular. |
 | `Action<Sprite> Ended { get; set; }` | It is taken from its creature, or the creature is gone. |
 | `string FullId { get; }` | Its name among all: "MyMod.ghostly"; a ready one's is its [Trait.Id](#trait). |
 | `Abilities Gives { get; set; }` | What it lets its creature do, for the strategies that go by it ([Fighter.Can](#fighter)). Flying and shooting are told by [Trait.Hover](#trait) and [Trait.Shoots](#trait). |
 | `double Health { get; set; }` | Hit points: 2 for twice as many. A creature holds 255 at the most. |
 | `int Hover { get; set; }` | It flies this many pixels above the ground, over pits and water; walls still stop it. 0: it does not fly. The highest of its traits' counts. |
 | `Action<Sprite, DamageArgs> HurtingLink { get; set; }` | Its creature, or what it shot, is about to hurt Link: change how much, or cancel it. |
+| `ModImage Icon { get; set; }` | A picture for it, for what shows it ([BarPart.TraitIcons](#barpart)); null: none. |
 | `string Id { get; }` | Its name among the mod's traits. |
 | `IList<Trait> Includes { get; }` | Other traits that come with it: a creature that has this one has them too. |
 | `Mod Mod { get; }` | The mod that added it; null for a ready one. |
@@ -18824,6 +19246,42 @@ What a [WaveBudget](#wavebudget) may buy. `Kind`: Which: a type or a [Breed](#br
 | `ICreatureKind Kind { get; init; }` | Which: a type or a [Breed](#breed). |
 | `IReadOnlyList<Trait> Traits { get; init; }` | What each is given besides its own. |
 | `int Weight { get; init; }` | How often it is picked beside the others. |
+
+<a id="wavecounter"></a>
+## WaveCounter
+
+```csharp
+public sealed class WaveCounter
+```
+
+The wave of a fight and who is left, at the top of the screen while waves run ([WaveSet](#waveset)); made with [ModContext.AddWaveCounter](#modcontext). The player can move it (the options' Move the HUD).
+
+```csharp
+var counter = ctx.AddWaveCounter();
+counter.Title = run => $"Floor {run.Number}";
+counter.Announces = true;
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<WaveRun, string> Announcement { get; set; }` | What is announced; null: the wave's name, or its number. |
+| `bool Announces { get; set; }` | A new wave is also announced in big letters over the game. |
+| `Color Color { get; set; }` | The color of the first line and of what is announced. |
+| `string Id { get; }` | Its name among the mod's. |
+| `Func<WaveRun, string> Line { get; set; }` | The line under it; null: how many are left, or how long until the next wave. An empty text: no line. |
+| `Mod Mod { get; }` | The mod it is of. |
+| `bool Shown { get; set; }` | It shows, while waves run. |
+| `double Size { get; set; }` | How big: 1 as made. |
+| `Func<WaveRun, string> Title { get; set; }` | The first line; null: "Wave 2 of 5". |
+| `WaveSet Waves { get; set; }` | Only for these waves; null: for any that run. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Remove()` | Takes it away for good. |
 
 <a id="wavegroup"></a>
 ## WaveGroup

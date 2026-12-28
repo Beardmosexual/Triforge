@@ -76,6 +76,39 @@ public sealed partial class SpritePalettes
     public void SetAreaColors(Area area, SpriteId type, int palette, IReadOnlyList<int> colors) =>
         SetPlace(0x10000 + (int)area.Id, (int)type, palette, colors);
 
+    /// <summary>
+    /// The colors set for sprites of a type everywhere (<see cref="SetColors(SpriteId, int, IReadOnlyList{int})"/>): 1-15, BGR555, -1 where the
+    /// palette's are kept. Null: none are set.
+    /// </summary>
+    public int[] ColorsSet(SpriteId type, int palette = -1) => Set(s_types, (int)type, palette);
+
+    /// <summary>The same set in a room (<see cref="SetRoomColors"/>); null: none are.</summary>
+    public int[] ColorsSet(Room room, SpriteId type, int palette = -1) =>
+        s_places.TryGetValue(room.Number, out var types) ? Set(types, (int)type, palette) : null;
+
+    /// <summary>The same set in an overworld area (<see cref="SetAreaColors"/>); null: none are.</summary>
+    public int[] ColorsSet(Area area, SpriteId type, int palette = -1) =>
+        s_places.TryGetValue(0x10000 + (int)area.Id, out var types) ? Set(types, (int)type, palette) : null;
+
+    /// <summary>The same of one sprite's own (<see cref="SetColors(Sprite, int, IReadOnlyList{int})"/>); null: it has none.</summary>
+    public int[] ColorsSet(Sprite sprite, int palette = -1) =>
+        s_slots[sprite.Slot] is { } own && sprite.Exists && s_slotTypes[sprite.Slot] == Ram.sprite_type[sprite.Slot]
+            ? Given(own[(palette < 0 ? Of((SpriteId)Ram.sprite_type[sprite.Slot]) : palette) & 7]) : null;
+
+    private int[] Set(Dictionary<int, ushort[][]> types, int type, int palette) =>
+        types.TryGetValue(type, out var own) ? Given(own[(palette < 0 ? Of((SpriteId)type) : palette) & 7]) : null;
+
+    // (as they are set: Make the other way round)
+    private static int[] Given(ushort[] colors)
+    {
+        if (colors == null)
+            return null;
+        var c = new int[15];
+        for (int i = 0; i < 15; i++)
+            c[i] = colors[i + 1] == 0 ? -1 : colors[i + 1] & 0x7fff;
+        return c;
+    }
+
     /// <summary>Every sprite's own colors taken away.</summary>
     public void Clear()
     {

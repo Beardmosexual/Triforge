@@ -24,6 +24,7 @@ How [GraphicsRegistry.DrawWorld](GraphicsRegistry) draws a picture: see-through,
 | `bool Flash { get; set; }` | Drawn lighter, as a sprite that is hit. |
 | `bool FlipX { get; set; }` | Mirrored from left to right, before it is turned. |
 | `bool FlipY { get; set; }` | Mirrored from top to bottom, before it is turned. |
+| `double? FootY { get; set; }` | Where it stands, in pixels of the screen under the place it is drawn at: what stands lower on the screen is in front of it, what stands higher is behind. A thing in the air stands on the ground under it (a leap, a bird: its height and the picture's), the parts of one body can stand one before the other. Its size and turn do not change it. Null: at the picture's bottom, resized with it. |
 | `bool InFront { get; set; }` | In front of the game's own sprites, Link included, where both are. |
 | `double Opacity { get; set; }` | How much of it is seen: 0 (nothing) to 1 (all, the default). |
 | `double? PivotX { get; set; }` | The point it is turned and resized around, which stays where it is: pixels from its left. Null: its middle. |
@@ -32,4 +33,5 @@ How [GraphicsRegistry.DrawWorld](GraphicsRegistry) draws a picture: see-through,
 | `double Scale { get; set; }` | Its size: 1 as it is, 2 twice as wide and as high, 0.5 half. The game's pixels stay whole. |
 | `double ScaleX { get; set; }` | Its width alone, multiplied by [PictureStyle.Scale](PictureStyle) (a picture stretched, a coin that spins). |
 | `double ScaleY { get; set; }` | Its height alone, multiplied by [PictureStyle.Scale](PictureStyle). |
+| `bool Stands { get; set; }` | It stands among the game's sprites too (Link, people, enemies): in front of those whose feet are above its foot, behind those below, as [GraphicsRegistry.DrawWorldStanding](GraphicsRegistry). False: the foot counts among the mods' pictures only. |
 | `uint Tint { get; set; }` | Its colors multiplied by this one (0xAABBGGRR, alpha left out): white, the default, leaves them as they are. |

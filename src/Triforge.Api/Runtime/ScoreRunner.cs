@@ -87,6 +87,7 @@ internal static class ScoreRunner
         Stop(run);
         var card = run.Card;
         var had = Best(run.Scoring, run.Fight);
+        card.BestBefore = had;
         if (had == null || card.Share > (had.Value.Most == 0 ? 0 : (double)had.Value.Points / had.Value.Most))
         {
             card.IsBest = true;
@@ -100,6 +101,8 @@ internal static class ScoreRunner
             catch (Exception ex) { ModLog.Error(run.Scoring.Mod, $"api: scoring {run.Scoring} Finished", ex); }
         }
         EventHub.Instance.World.FightScored.Raise(new ScoreArgs(card));
+        if (run.Scoring.ResultsAfter is { } wait)
+            s_results = (card, Math.Max(0, wait));
         return card;
     }
 
@@ -190,8 +193,34 @@ internal static class ScoreRunner
         (s_swing, s_hammer, s_state) = (SwingNow, HammerNow, link_player_handler_state);
     }
 
+    // The results that show soon, and in how many frames.
+    private static (ScoreCard Card, int Wait)? s_results;
+
+    // Only while Link can walk about: not over a text or on the way to another room.
+    private static void ShowResults()
+    {
+        if (s_results is not { } r)
+            return;
+        if (main_module_index is 0 or 1 or 0x12)
+            s_results = null;
+        else if (r.Wait > 0)
+            s_results = (r.Card, r.Wait - 1);
+        else if (WorldRegistry.Instance.IsPlaying)
+        {
+            s_results = null;
+            try
+            {
+                var screen = new ResultsScreen(r.Card);
+                r.Card.Scoring.Results?.Invoke(screen);
+                ModScreens.Instance.Open(screen);
+            }
+            catch (Exception ex) { ModLog.Error(r.Card.Scoring.Mod, $"api: scoring {r.Card.Scoring} Results", ex); }
+        }
+    }
+
     public static void AfterFrame()
     {
+        ShowResults();
         if (s_runs.Count == 0)
             return;
         if (main_module_index is 0 or 1)
@@ -252,6 +281,7 @@ internal static class ScoreRunner
     /// <summary>The sprites and the waves of a saved moment are back: what was being scored with them (null: nothing).</summary>
     public static void PutBack(List<Kept> kept)
     {
+        s_results = null;
         foreach (var r in s_runs)
             r.IsRunning = false;
         s_runs.Clear();

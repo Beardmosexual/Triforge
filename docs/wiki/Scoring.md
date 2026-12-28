@@ -31,6 +31,8 @@ arena.Finished = card => Game.Link.Rupees += card.Points / 100;
 | `string Id { get; }` | Its name among the mod's. |
 | `Mod Mod { get; }` | The mod that added it. |
 | `string Name { get; set; }` | A name to show; its id until one is given. |
+| `Action<ResultsScreen> Results { get; set; }` | Changes the results page before it shows ([Scoring.ResultsAfter](Scoring)): its title, more lines, other buttons. |
+| `int? ResultsAfter { get; set; }` | Its results show by themselves ([ResultsScreen](ResultsScreen)), this many frames after the fight; null: they do not. |
 | `IList<ScoreRule> Rules { get; }` | What gives points, in the order the results show it. Empty: the usual ones ([Scoring.Usual](Scoring)). |
 | `ScoreRun Running { get; }` | The one going on; null: none. |
 | `static IReadOnlyList<ScoreRule> Usual { get; }` | Time (a par of a minute), hits taken, accuracy, combo, weapons used. |
@@ -44,4 +46,4 @@ arena.Finished = card => Game.Link.Rupees += card.Points / 100;
 | `ScoreRun Start(string fight = null)` | Starts counting, from nothing. It goes on until [ScoreRun.Finish](ScoreRun) or [ScoreRun.Stop](ScoreRun), from room to room too, and stops when Link dies. `fight`: Which fight, for the best score of each: "floor 3"; null: they share one. |
 | `override string ToString()` | Its full id. |
 
-**Types used here:** [BestScore](BestScore), [FightTally](FightTally), [Mod](Mod), [ScoreCard](ScoreCard), [ScoreGrade](ScoreGrade), [ScoreRule](ScoreRule), [ScoreRun](ScoreRun)
+**Types used here:** [BestScore](BestScore), [FightTally](FightTally), [Mod](Mod), [ResultsScreen](ResultsScreen), [ScoreCard](ScoreCard), [ScoreGrade](ScoreGrade), [ScoreRule](ScoreRule), [ScoreRun](ScoreRun)

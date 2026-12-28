@@ -211,6 +211,11 @@ public sealed class Trait
             t?.Collect(into);
     }
 
+    /// <summary>What it is made of, only to show it (<see cref="BarPart.Elements"/>): what hurts it is <see cref="Against(Element, double)"/>'s. Null: nothing in particular.</summary>
+    public Element Element { get; set; }
+    /// <summary>A picture for it, for what shows it (<see cref="BarPart.TraitIcons"/>); null: none.</summary>
+    public ModImage Icon { get; set; }
+
     /// <summary>Its full id.</summary>
     public override string ToString() => FullId;
 }

@@ -361,6 +361,28 @@ public sealed class ModContext
     }
 
     /// <summary>
+    /// Health bars for enemies, over them or in a list on the HUD (<see cref="HealthBars"/>): say for whom, where, and what is shown with the health.
+    /// <code>
+    /// var bars = ctx.AddHealthBars("enemies");
+    /// bars.Show = BarsFor.All;
+    /// bars.Parts.Add(BarPart.Elements());
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in the player's settings: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name as the player reads it where the HUD is moved; null: the mod's.</param>
+    public HealthBars AddHealthBars(string id, string name = null) => new(this, Checked(id), name);
+
+    /// <summary>Numbers that jump up where someone is hurt (<see cref="DamageNumbers"/>): say for whom.</summary>
+    public DamageNumbers AddDamageNumbers() => new(Mod);
+
+    /// <summary>The wave and who is left, on the HUD while waves run (<see cref="WaveCounter"/>).</summary>
+    /// <param name="id">Its name in the player's settings: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name as the player reads it where the HUD is moved; null: the mod's.</param>
+    public WaveCounter AddWaveCounter(string id = "waves", string name = null) => new(Mod, Checked(id), name);
+
+    private static string Checked(string id) => Mod.IsValidId(id) ? id : throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+
+    /// <summary>
     /// A way to score fights (<see cref="Scoring"/>): give it its rules, then give it to waves (<see cref="WaveSet.Scoring"/>) or a room (<see cref="Room.Scoring"/>), or
     /// start it by hand. With no rule, the usual ones count: time, hits taken, accuracy, combo, weapons used.
     /// <code>

@@ -2,6 +2,20 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.29
+
+- **Health bars.** `ModContext.AddHealthBars` (`HealthBars`): for all enemies, only bosses, the one attacked, or a rule of the mod's own (`BarsFor`); over the enemy or in a list at
+  a side of the screen, which Move the HUD moves (`BarsPlace`); with the parts the mod picks (`BarPart`: name, health, elements, effects, crown, banner, or its own). `AddOptions`
+  gives the choice to the player, `Draw` draws them another way. See [Fight screens](wiki/Fight-Screens.md).
+- `ModContext.AddDamageNumbers` (`DamageNumbers`) and `AddWaveCounter` (`WaveCounter`). `FightIcons`: small pictures. `Sprite.MaxHealth`, `Trait.Element`, `Trait.Icon`,
+  `Element.Icon`, `StatusEffect.Icon`, `StatusEffect.IsGood`.
+- **Results.** `ResultsScreen`: a `ScoreCard` on a page, with more lines and buttons. `Scoring.ResultsAfter` and `Scoring.Results`: it opens by itself. `ScoreCard.BestBefore`.
+- **A page for a shop.** `ShopPage`, `Game.Shops.OpenPage`; `ShopOffer.Picture`, `Description`, `Stock`.
+- **Depth.** `PictureStyle.FootY`: where a picture stands, whatever its height and size; `PictureStyle.Stands`: among the game's sprites too.
+- **Events of a mod's own.** `new GameEvent<T>("MyMod.Something")`, `Raise`, which also raises the game's events.
+- `ItemGivingArgs.Source`, `PickingUpArgs.Room` and `Area` can be set. `Game.Graphics.SpritePalettes.ColorsSet`: the colors a mod has set, read back.
+- `Sprite.Maker` and `IsShot` are right for shots put there with `SpriteType.Spawn` or by a trait.
+
 ## 14.28
 
 - **Fight scores.** `ModContext.AddScoring` (`Scoring`, `Game.Scorings`): what Link does in a fight is counted (`FightTally`: time, hits taken, hearts lost, attacks and how many landed,

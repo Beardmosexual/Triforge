@@ -16,6 +16,7 @@ What a weapon or an effect is made of: fire, ice... so that a trait can be stron
 | Member | What it does |
 |---|---|
 | `string FullId { get; }` | Its name among all: "MyMod.wind"; a ready one's is its [Element.Id](Element). |
+| `ModImage Icon { get; set; }` | Its symbol, for what shows it ([BarPart.Elements](BarPart)); null: its name's first letter. The ready ones have theirs from [FightIcons](FightIcons). |
 | `string Id { get; }` | Its name among the mod's. |
 | `Mod Mod { get; }` | The mod that added it; null for a ready one. |
 | `string Name { get; set; }` | A word to show for it. Its id until one is given. |
@@ -27,4 +28,4 @@ What a weapon or an effect is made of: fire, ice... so that a trait can be stron
 |---|---|
 | `override string ToString()` | Its full id. |
 
-**Types used here:** [Mod](Mod), [Weapon](Weapon)
+**Types used here:** [Mod](Mod), [ModImage](ModImage), [Weapon](Weapon)

@@ -48,6 +48,7 @@ public sealed class TraitRegistry : IEnumerable<Trait>
             t.HurtingLink = (_, e) => Game.Link.Magic = Math.Max(0, Game.Link.Magic - 16);
             t.Damaged = (s, _) => TraitRunner.Blink(s);
         });
+        (Fire.Element, Ice.Element, Magic.Element, Elite.Icon) = (ElementRegistry.Instance.Fire, ElementRegistry.Instance.Ice, ElementRegistry.Instance.Magic, FightIcons.Crown);
     }
 
     private Trait Ready(string id, string name, Action<Trait> with)

@@ -77,6 +77,11 @@ public sealed class StatusEffect
     /// <summary>Others it puts an end to when it comes: fire thaws what is frozen.</summary>
     public IList<StatusEffect> PutsOut => _puts;
 
+    /// <summary>It helps who has it: a buff. Only for what shows it (<see cref="BarPart.Effects"/>).</summary>
+    public bool IsGood { get; set; }
+    /// <summary>A picture for it, for what shows it; null: its element's (<see cref="Element.Icon"/>), or its name's first letter.</summary>
+    public ModImage Icon { get; set; }
+
     /// <summary>Changes each color of who has it (0xAABBGGRR in and out), after its traits' (<see cref="Trait.Color"/>, <see cref="Trait.Tint"/>); null: none. The same answer each time.</summary>
     public Func<uint, uint> Color { get; set; }
 

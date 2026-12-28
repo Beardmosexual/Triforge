@@ -75,8 +75,10 @@ arena.Grades.Add(new("Silver", 0));
 
 ## The results
 
+For a ready page that shows them, set `ResultsAfter`: see [Fight screens](Fight-Screens).
+
 `Finished` is called with a `ScoreCard`, and `Game.Events.World.FightScored` tells every mod. The card has a line for each rule (`Name`, `Shows`, `Points`, `Most`), the
-total, the `Grade`, the whole `Tally`, and `IsBest`. How to show it is up to your mod.
+total, the `Grade`, the whole `Tally`, and `IsBest`. Your mod can also show it its own way.
 
 While a fight goes on, `arena.Running.Tally` has the counts so far, such as `Combo`, `HitsTaken` and `TimeText`. `arena.Running.Card` is what it would be worth now.
 `arena.Best("boss 3")` is the best score in the game file played, or null.

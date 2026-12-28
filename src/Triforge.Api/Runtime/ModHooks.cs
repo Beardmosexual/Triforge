@@ -88,6 +88,8 @@ internal static partial class ModHooks
             WaveRunner.PutBack(null);
             RoomPlayRunner.PutBack(null);
             ScoreRunner.PutBack(null);
+            HealthRunner.PutBack(null);
+            ShopRunner.PutBack(null);
             LinkMoves.PutBack(null);
             int file = srm_var1 >> 1;   // the state's game file: its data as last saved
             if (file >= 1 && file <= 3)
@@ -191,6 +193,7 @@ internal static partial class ModHooks
         {
             s_hitClass[k] = (cls, hammer, thrown);
             ScoreRunner.Hit(k, cls, hammer, thrown);
+            FightDrawing.Attacked(k);
         };
         ModHost.Events.StateSaved = ModStates.Save;
         ModHost.Story.StoryEvent = GameStory.Instance.OnEvent;   // story events reach Game.Events.Story; the game writes unless taken over
@@ -392,7 +395,8 @@ internal static partial class ModHooks
             }
             var a = new ItemGivingArgs { Item = (ReceiptId)item, Original = (ReceiptId)item, Source = source, ModItem = ModItemRegistry.RewardFor(source, item) };
             EventHub.Instance.Player.ItemGiving.Raise(a);
-            ChestGiven(source, (byte)System.Math.Clamp((int)a.Item, 0, 0x4b));
+            s_givingSource = a.Source;
+            ChestGiven(a.Source, (byte)System.Math.Clamp((int)a.Item, 0, 0x4b));
             if (a.ModItem != null) return ModItemRegistry.HoldUp(a.ModItem);
             if (a.GivesNothing && a.Picture != null) return ModItemRegistry.HoldUp(a.Picture, a.PictureFrame);
             if (a.PicturePhoto != null) PlayerCharacter.Instance.HoldPhoto(a.PicturePhoto);                         // 3.7: held up in the item's place
@@ -613,6 +617,7 @@ internal static partial class ModHooks
                 if (st == 6 && prev != 6 || KilledThisFrame(k))
                     EventHub.Instance.Sprites.Died.Raise(new SpriteArgs(was));
             }
+            HealthRunner.See(k, prev == 0 || replaced);
             s_spriteState[k] = sprite_state[k];
             s_spriteType[k] = sprite_type[k];
             s_spriteHealth[k] = sprite_health[k];
@@ -648,6 +653,7 @@ internal static partial class ModHooks
         GameCutscenes.Instance.AfterFrame();
         ExtZoom.Advance();
         TraitRunner.AfterFrame();
+        ShopRunner.AfterFrame();
         ScoreRunner.AfterFrame();   // (before the waves: the blow that ends a fight counts)
         WaveRunner.AfterFrame();
         RoomPlayRunner.AfterFrame();
@@ -666,6 +672,7 @@ internal static partial class ModHooks
     internal static void SlotsSwapped(int a, int b)
     {
         FitSlots();
+        HealthRunner.Swap(a, b);
         (s_spriteState[a], s_spriteState[b]) = (s_spriteState[b], s_spriteState[a]);
         (s_spriteHealth[a], s_spriteHealth[b]) = (s_spriteHealth[b], s_spriteHealth[a]);
         (s_spriteType[a], s_spriteType[b]) = (s_spriteType[b], s_spriteType[a]);

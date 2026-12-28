@@ -635,10 +635,13 @@ public sealed class PickingUpArgs
     /// dashed out of a torch.
     /// </summary>
     public SpriteId Type { get; internal set; }
-    /// <summary>The room Link is in (indoors), else null.</summary>
-    public Room Room { get; internal set; }
-    /// <summary>The overworld area Link is in (outdoors), else null.</summary>
-    public Area Area { get; internal set; }
+    /// <summary>
+    /// The room Link is in (indoors), else null. A mod whose room stands for another one may say so here, for the handlers after its own
+    /// (<see cref="HandlerOrder.First"/> puts it before the others).
+    /// </summary>
+    public Room Room { get; set; }
+    /// <summary>The overworld area Link is in (outdoors), else null. It can be set as the room can.</summary>
+    public Area Area { get; set; }
     /// <summary>An item to give over Link's head instead of the pick-up's effect; null (default): none.</summary>
     public ReceiptId? GiveItem { get; set; }
 }
@@ -652,8 +655,11 @@ public sealed class ItemGivingArgs
     public ReceiptId Item { get; set; }
     /// <summary>The item the game was giving.</summary>
     public ReceiptId Original { get; internal set; }
-    /// <summary>Where it comes from.</summary>
-    public ItemSource Source { get; internal set; }
+    /// <summary>
+    /// Where it comes from. A mod whose room or chest stands for another one may set it (<c>e.Source = e.Source with { Room = ... }</c>): the
+    /// handlers after its own are told that, and <see cref="EventHub.PlayerEvents.ItemReceived"/> and the open chests' events too.
+    /// </summary>
+    public ItemSource Source { get; set; }
     /// <summary>
     /// A mod's picture (16 x 16 frames) held up instead of the item's own look; the item is given as the game
     /// gives it (its effect, its text). Null: the game's look.

@@ -41,7 +41,9 @@ What is changed on it holds at once for those that have it.
 | `int HoldFrames { get; set; }` | See [StatusEffect.HoldEvery](StatusEffect). |
 | `bool Holds { get; set; }` | One can do nothing: a creature stands where it is and hurts nobody, but is hurt as ever; Link neither walks nor uses anything, once he stands on the ground. |
 | `bool HoldsBosses { get; set; }` | Bosses are held too. Not by default: many of their fights count on them moving. |
+| `ModImage Icon { get; set; }` | A picture for it, for what shows it; null: its element's ([Element.Icon](Element)), or its name's first letter. |
 | `string Id { get; }` | Its name among the mod's. |
+| `bool IsGood { get; set; }` | It helps who has it: a buff. Only for what shows it ([BarPart.Effects](BarPart)). |
 | `bool Kills { get; set; }` | It can kill; false: it leaves the last bit of health. |
 | `int MaxStacks { get; set; }` | How many times over it can be had: each time it is given again it counts one more, and hurts that many times as much. 1: given again, only its time starts anew. |
 | `Mod Mod { get; }` | The mod that added it; null for a ready one. |
@@ -58,4 +60,4 @@ What is changed on it holds at once for those that have it.
 |---|---|
 | `override string ToString()` | Its full id. |
 
-**Types used here:** [Creature](Creature), [DamageArgs](DamageArgs), [Element](Element), [Mod](Mod), [Status](Status)
+**Types used here:** [Creature](Creature), [DamageArgs](DamageArgs), [Element](Element), [Mod](Mod), [ModImage](ModImage), [Status](Status)

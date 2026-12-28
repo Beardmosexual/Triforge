@@ -144,6 +144,8 @@ Game.Shops.Open("What would you like?", new[]
 });
 ```
 
+For more goods, with pictures and descriptions, open a whole page: [Fight screens](Fight-Screens).
+
 The game's own shops are stocked with `Game.Shops.SetStock`.
 
 ## The game file

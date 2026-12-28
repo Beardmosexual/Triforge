@@ -74,13 +74,15 @@ public sealed partial class GraphicsRegistry
             || top + how.Bottom < -ppu.moreRows - kPast - 16 || top + how.Top > ppu.roomLines + kPast + 16)
             return;
         image.FrameOrigin(frame, out int sx, out int sy);
-        // its foot among the others': where the picture's bottom is once resized
-        int foot = top + (int)Math.Round(how.PivotY + (h - how.PivotY) * how.ScaleY);
+        // its foot among the others': where the style says, or the picture's bottom once resized
+        int foot = style.FootY is { } own ? (int)Math.Round(Math.Clamp(y + own, -0x10000, 0x10000)) : top + (int)Math.Round(how.PivotY + (h - how.PivotY) * how.ScaleY);
         s_queue.Add((foot, s_queue.Count, new Ppu.ExtObj
         {
             Image = image.Pixels, SrcX = sx, SrcY = sy, Width = w, Height = h, X = left, Y = top,
             Priority = (byte)Math.Clamp(style.Priority, 0, 3), HFlip = style.FlipX, VFlip = style.FlipY, Flash = style.Flash,
             Front = style.InFront, Style = how, Id = id,
+            FrontRects = style.Stands && !style.InFront
+                ? SpritesBehind(left + how.Left, top + how.Top, how.Right - how.Left, how.Bottom - how.Top, foot + Triforge.ZeldaGame.FarObjects.ViewY) : null,
         }));
     }
 }

@@ -43,6 +43,7 @@
 - [Elements and effects](Elements-and-Effects)
 - [Waves and room types](Waves-and-Room-Types)
 - [Fight scores](Fight-Scores)
+- [Fight screens](Fight-Screens)
 - [New moves for Link](Moves-for-Link)
 - [Texts](Texts)
 - [Graphics](Graphics)

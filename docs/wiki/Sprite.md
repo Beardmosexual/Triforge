@@ -73,6 +73,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `int ListPlace { get; }` | Its place in its room's list ([RoomDefinition.Sprites](RoomDefinition)), -1 for one that was not in it. Indoors. |
 | `Sprite Maker { get; }` | The sprite that shot, threw or made this one (an Octorok's rock, a soldier's arrow), while it is still there; null: none did, or it is gone. |
 | `SpriteType MakerType { get; }` | The game's type of the one that made it, even when that one is gone since; null: none did. |
+| `int MaxHealth { get; }` | The most health it has had since it came: what its [Sprite.Health](Sprite) is a part of. 255 at most, as its health. |
 | `ModSpriteType ModType { get; }` | A mod's sprite type, null for the game's own. |
 | `override string Name { get; }` | A name to show or to log ("Octorok", "Link", "Kakariko Village"). |
 | `bool NeverStaysDead { get; set; }` | It comes back every time (its death is never kept in the room). |

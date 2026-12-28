@@ -119,7 +119,14 @@ public sealed partial class GraphicsRegistry
             return;
         if (footY == int.MinValue)
             footY = y + image.FrameHeight;
-        int sx = x - Triforge.ZeldaGame.FarObjects.ViewX, sy = y - Triforge.ZeldaGame.FarObjects.ViewY, w = image.FrameWidth, h = image.FrameHeight;
+        int sx = x - Triforge.ZeldaGame.FarObjects.ViewX, sy = y - Triforge.ZeldaGame.FarObjects.ViewY;
+        Queue(image, frame, sx, sy, priority, flipX, false, false, footY - Triforge.ZeldaGame.FarObjects.ViewY,
+            rects: SpritesBehind(sx, sy, image.FrameWidth, image.FrameHeight, footY));
+    }
+
+    // Where a picture at that place of the screen, standing at world `footY`, is in front of the game's sprites: those whose feet are above it. Null: none.
+    private static int[] SpritesBehind(int sx, int sy, int w, int h, int footY)
+    {
         var rects = new System.Collections.Generic.List<int>();
         // what of a game sprite at (wx, wy) (its 16 x 16 body's top left, z up) may be drawn: a generous box (its
         // head, shield, sword and feet go past its body)
@@ -134,7 +141,7 @@ public sealed partial class GraphicsRegistry
         for (int k = 0; k < 16; k++)
             if (sprite_state[k] != 0 && Triforge.ZeldaGame.Sprite.Sprite_GetY(k) + 16 < footY)
                 Behind(Triforge.ZeldaGame.Sprite.Sprite_GetX(k), Triforge.ZeldaGame.Sprite.Sprite_GetY(k), sprite_z[k]);
-        Queue(image, frame, sx, sy, priority, flipX, false, false, footY - Triforge.ZeldaGame.FarObjects.ViewY, rects: rects.Count != 0 ? rects.ToArray() : null);
+        return rects.Count != 0 ? rects.ToArray() : null;
     }
 
     private void Queue(ModImage image, int frame, int x, int y, int priority, bool flipX, bool flipY, bool flash,

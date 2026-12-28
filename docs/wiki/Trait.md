@@ -33,12 +33,14 @@ What is changed on a trait holds at once for the sprites that have it, but for t
 | `Action<Sprite, int> Damaged { get; set; }` | Its creature lost health. |
 | `Action<Sprite, DamageArgs> Damaging { get; set; }` | Its creature is about to lose health by Link's weapons: change how much, or cancel it. |
 | `Action<Sprite> Died { get; set; }` | Its creature begins to die. |
+| `Element Element { get; set; }` | What it is made of, only to show it ([BarPart.Elements](BarPart)): what hurts it is [Trait.Against](Trait)'s. Null: nothing in particular. |
 | `Action<Sprite> Ended { get; set; }` | It is taken from its creature, or the creature is gone. |
 | `string FullId { get; }` | Its name among all: "MyMod.ghostly"; a ready one's is its [Trait.Id](Trait). |
 | `Abilities Gives { get; set; }` | What it lets its creature do, for the strategies that go by it ([Fighter.Can](Fighter)). Flying and shooting are told by [Trait.Hover](Trait) and [Trait.Shoots](Trait). |
 | `double Health { get; set; }` | Hit points: 2 for twice as many. A creature holds 255 at the most. |
 | `int Hover { get; set; }` | It flies this many pixels above the ground, over pits and water; walls still stop it. 0: it does not fly. The highest of its traits' counts. |
 | `Action<Sprite, DamageArgs> HurtingLink { get; set; }` | Its creature, or what it shot, is about to hurt Link: change how much, or cancel it. |
+| `ModImage Icon { get; set; }` | A picture for it, for what shows it ([BarPart.TraitIcons](BarPart)); null: none. |
 | `string Id { get; }` | Its name among the mod's traits. |
 | `IList<Trait> Includes { get; }` | Other traits that come with it: a creature that has this one has them too. |
 | `Mod Mod { get; }` | The mod that added it; null for a ready one. |
@@ -68,4 +70,4 @@ What is changed on a trait holds at once for the sprites that have it, but for t
 | `override string ToString()` | Its full id. |
 | `static Func<uint, uint> Tint(uint color, double strength = 1)` | For [Trait.Color](Trait): every color turned toward `color` (0xAABBGGRR), dark ones staying dark and light ones light, so that its lines and its shadow still read. `strength`: 0 not at all, 1 altogether. |
 
-**Types used here:** [Abilities](Abilities), [DamageArgs](DamageArgs), [Element](Element), [Mod](Mod), [Shot](Shot), [Sprite](Sprite), [StatusEffect](StatusEffect), [Weapon](Weapon)
+**Types used here:** [Abilities](Abilities), [DamageArgs](DamageArgs), [Element](Element), [Mod](Mod), [ModImage](ModImage), [Shot](Shot), [Sprite](Sprite), [StatusEffect](StatusEffect), [Weapon](Weapon)

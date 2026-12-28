@@ -1581,7 +1581,7 @@ public static partial class Sprite
         //   SpritePrep_LoadProperties(k);
         //   sprite_state[k]++;            // 8 -> 9 (active)
         //   kSpritePrep_Main[sprite_type[k]](k);
-        SpriteMakers.Forget(k);   // port: put there by the game or a mod
+        SpriteMakers.Starts(k);   // port: put there by the game or a mod
         GameHost.Enemies.SpriteStarts(k, false);   // port: a game data's variant, by where it was put
         if (GameHost.Enemies.IsRemoved(k)) { if (sprite_state[k] == 8) sprite_state[k] = 0; return; }   // port: mods take a game sprite away (Game.Story.RemoveNpc); one already started in another slot (a boss moved) kept
         SpritePrep_LoadProperties(k);

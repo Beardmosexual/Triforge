@@ -22,6 +22,8 @@ public sealed class Element
     public string FullId => Mod == null ? Id : $"{Mod.Id}.{Id}";
     /// <summary>A word to show for it. Its id until one is given.</summary>
     public string Name { get; set; }
+    /// <summary>Its symbol, for what shows it (<see cref="BarPart.Elements"/>); null: its name's first letter. The ready ones have theirs from <see cref="FightIcons"/>.</summary>
+    public ModImage Icon { get; set; }
     /// <summary>The weapons that are of it; add and take away as you like.</summary>
     public IList<Weapon> Weapons { get; } = new List<Weapon>();
 
@@ -43,6 +45,7 @@ public sealed class ElementRegistry : IEnumerable<Element>
         Lightning = Ready("lightning", "Lightning");
         Poison = Ready("poison", "Poison");
         Magic = Ready("magic", "Magic", Weapon.Powder);
+        (Fire.Icon, Ice.Icon, Lightning.Icon, Poison.Icon, Magic.Icon) = (FightIcons.Flame, FightIcons.Snowflake, FightIcons.Bolt, FightIcons.Drop, FightIcons.Star);
     }
 
     private Element Ready(string id, string name, params Weapon[] weapons)

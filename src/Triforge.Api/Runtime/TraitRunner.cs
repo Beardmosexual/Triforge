@@ -116,6 +116,8 @@ internal static class TraitRunner
         Sum(h);
         if (h.Health != health && sprite_health[k] != 0)
             sprite_health[k] = (byte)Math.Clamp((int)Math.Round(sprite_health[k] * (h.Health / Math.Max(health, 1 / 255.0))), 1, 255);
+        if (h.Health != health)
+            HealthRunner.Times(k, h.Health / Math.Max(health, 1 / 255.0));
         Numbers(k, h);
         foreach (var t in before)
             if (Array.IndexOf(h.All, t) < 0)

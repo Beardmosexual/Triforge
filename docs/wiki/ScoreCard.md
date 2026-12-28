@@ -15,6 +15,7 @@ What a fight is worth.
 
 | Member | What it does |
 |---|---|
+| `BestScore? BestBefore { get; }` | It is finished: the best there was before it; null: it was the first, or is not finished. |
 | `string Fight { get; }` | Which fight; null: none was named. |
 | `string Grade { get; }` | The grade. |
 | `bool IsBest { get; }` | It is finished and better than any before in this game file. |
@@ -31,4 +32,4 @@ What a fight is worth.
 |---|---|
 | `override string ToString()` | "A, 6540 of 8000". |
 
-**Types used here:** [FightTally](FightTally), [ScoreLine](ScoreLine), [Scoring](Scoring)
+**Types used here:** [BestScore](BestScore), [FightTally](FightTally), [ScoreLine](ScoreLine), [Scoring](Scoring)

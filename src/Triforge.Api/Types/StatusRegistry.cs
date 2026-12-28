@@ -57,6 +57,7 @@ public sealed class StatusRegistry : IEnumerable<StatusEffect>
             e.Color = Trait.Tint(0xff40d850, 0.75);
             e.Updated = (who, _) => Glitter.Around(who, Glitter.Bubbles, 8);
         });
+        Slowed.Icon = FightIcons.Hourglass;
         Burning.PutsOut.Add(Frozen);
         Burning.PutsOut.Add(Slowed);
         Frozen.PutsOut.Add(Burning);
