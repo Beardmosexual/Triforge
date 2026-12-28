@@ -45,13 +45,16 @@ internal sealed class BenchmarkRun
     private readonly object _sound;
     private readonly Action _apply;
     private readonly Func<bool> _alone;   // nothing else of the program's takes the processor
-    private readonly BenchmarkRecording _what;
+    private BenchmarkRecording _what;       // (one that can be given: with the states made here, once they are)
     private readonly BenchmarkTarget _tried;
     private readonly BenchmarkMeter[] _meters;
     private readonly List<double> _passes = new();
     private readonly List<(int Pictures, double Ms)> _before = new();
 
     private Task _reading;
+    private IEnumerator<float> _playing;   // its stretches are played through first
+    private BenchmarkSection[] _made;
+    private bool _given;
     private ReplayPlayer.Aside _aside;
     private ZeldaRtl.GameSnapshot _own;
     private ulong _ownHash;
@@ -101,7 +104,7 @@ internal sealed class BenchmarkRun
     public bool Weighing => _stage == Stage.Weighing;
 
     /// <summary>How far it is, 0 to 1.</summary>
-    public float Progress => _stage == Stage.Weighing ? _weigher.Progress : _warming ? 0 : (float)((double)_pass * _what.Measured + _what.Sections.Take(_section).Sum(s => s.Measured) + Math.Max(0, _frames - _what.Sections[_section].Lead)) / (_what.Measured * Options.Passes);
+    public float Progress => _playing != null ? _playing.Current : _stage == Stage.Weighing ? _weigher.Progress : _warming ? 0 : (float)((double)_pass * _what.Measured + _what.Sections.Take(_section).Sum(s => s.Measured) + Math.Max(0, _frames - _what.Sections[_section].Lead)) / (_what.Measured * Options.Passes);
 
     /// <summary>The game waits: the next section's start is made ready, or its first picture stays.</summary>
     public bool Waits => _stage switch
@@ -143,7 +146,9 @@ internal sealed class BenchmarkRun
         for (int i = 0; i < _meters.Length; i++)
             _meters[i] = new BenchmarkMeter { Name = _what.Sections[i].Name, Limit = Limit };
         // (opening the states takes the processor a while: before anything is measured)
-        _reading = Task.Run(() =>
+        if (_given = _what.CanBeGiven)
+            _playing = BenchmarkStretches.Play(_what, _made = new BenchmarkSection[_what.Sections.Count], takeWay: false).GetEnumerator();
+        _reading = _playing != null ? Task.CompletedTask : Task.Run(() =>
         {
             foreach (var p in _what.Sections.SelectMany(s => s.Parts))
                 p.State();
@@ -265,13 +270,8 @@ internal sealed class BenchmarkRun
         {
             ZeldaRtl.BeginForeignGame();
             // (how much of the game is seen changes which enemies are awake; the game file's options, how it plays)
-            if (p.Setup.Options != null && !ReferenceEquals(SettingsStore.Imposed, p.Setup.Options))
-                SettingsStore.Impose(p.Setup.Options);
-            var same = p.Setup.Same;
-            var shape = (same.ViewSides, same.ViewBottom != 0, same.WideCamera);
-            if (GameStartup.ImposedShape != shape)
-                GameHost.Services.ImposeViewShape(shape);
-            var replay = new ReplayData { Fingerprint = same, Start = p.Start() };
+            BenchmarkStretches.Impose(p.Setup);
+            var replay = new ReplayData { Fingerprint = p.Setup.Same, Start = p.Start() };
             foreach (var on in parts.Skip(part))
                 replay.Frames.AddRange(on.Frames);
             Replay.MoreAfter = true;   // (nobody answers a screen that opens)
@@ -316,6 +316,10 @@ internal sealed class BenchmarkRun
     {
         switch (_stage)
         {
+            case Stage.Readying when _playing != null:
+                if (!BenchmarkStretches.Some(_playing))
+                    (_playing, _what) = (null, _what.With(_made));
+                break;
             case Stage.Readying when _reading.IsCompleted && _alone():
                 _reading.GetAwaiter().GetResult();   // (its failure is told here)
                 Go(0);
@@ -451,7 +455,7 @@ internal sealed class BenchmarkRun
         // (not the very last one: the music it is told of is the sound's own again)
         if (_measuring && Replay.Playing && frame % ReplayFile.HashEvery == 0 && frame / ReplayFile.HashEvery - 1 is var i && i < s.Parts[part].Hashes.Count)
         {
-            bool same = !_astray && SessionReplay.Hash() == s.Parts[part].Hashes[i];
+            bool same = !_astray && (_given ? SessionReplay.HashOfPlay() : SessionReplay.Hash()) == s.Parts[part].Hashes[i];
             if (!same)
                 GameLog.LogOnce($"bench {s.Name}", $"[BENCH] {s.Name}: not the recorded game to the last detail from {ReplayPlayer.Clock(_frames)} (frame {_frames})");
             _meters[_section].Check(same);

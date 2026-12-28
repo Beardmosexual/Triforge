@@ -329,8 +329,10 @@ internal static class EngineTexts
     public static readonly EngineText BenchMine = Add("bench.mine", "Your own", "the benchmarks: those the player made or was given");
     public static readonly EngineText BenchNone = Add("bench.none", "There is no benchmark yet. Mods can bring their own, and you can make one from what you just played.", "the benchmarks, when there are none");
     public static readonly EngineText BenchNew = Add("bench.new", "Make one", "the benchmarks: the title over what makes one");
+    public static readonly EngineText BenchMakeHere = Add("bench.make.here", "Record one from here", "the benchmarks: a button");
+    public static readonly EngineText BenchMakeHereHelp = Add("bench.make.here.help", "Go where a section should begin, then come here: the game makes a new game with your items in that place, and you play it. The file holds only the place, the items and the buttons, so this is the kind a mod can bring.", "the benchmarks: a button's help");
     public static readonly EngineText BenchMakeNow = Add("bench.make.now", "From what you just played", "the benchmarks: a button");
-    public static readonly EngineText BenchMakeNowHelp = Add("bench.make.now.help", "All that you played since you opened the game is there: play the places to measure, then come here. The benchmark editor opens: mark the sections to play, cut out what is not needed, save.", "the benchmarks: a button's help");
+    public static readonly EngineText BenchMakeNowHelp = Add("bench.make.now.help", "All that you played since you opened the game is there: play the places to measure, then come here. The benchmark editor opens: mark the sections to play, cut out what is not needed, save. It is for yourself: moments of the game are in the file.", "the benchmarks: a button's help");
     public static readonly EngineText BenchMake = Add("bench.make", "From a replay file…", "the benchmarks: a button");
     public static readonly EngineText BenchMakeHelp = Add("bench.make.help", "Opens a replay (.tfreplay) in the benchmark editor, one sent with a bug report for example.", "the benchmarks: a button's help");
     public static readonly EngineText BenchForMods = Add("bench.formods", "For mod makers", "the benchmarks: a button");

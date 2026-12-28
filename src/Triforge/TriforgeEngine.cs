@@ -183,6 +183,8 @@ public sealed class TriforgeEngine : Game
         TrialStamp.Begin();
         Presentation.Ui.PauseScreen.MarkBug = ReportBug.MarkFromMenu;
         Presentation.Settings.GameSettings.OpenSpeedTest = () => SpeedTestScreen.Ask(NewSpeedTest());
+        Modding.GameStarts.Remember();
+        (BenchmarkStretches.Frame, BenchmarkStretches.Sound) = (_runner.RunAside, _audio.Lock);
         BenchmarkMenu.Start(NewBenchmark, Leave);
         BenchmarkMaker.FromCommandLine(Leave);
         BugReport.FromCommandLine();

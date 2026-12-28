@@ -5,6 +5,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Triforge.Api;
 using Triforge.Diagnostics;
+using Triforge.Modding;
 using Triforge.Engine.Play;
 using Triforge.Engine.Settings;
 using Triforge.Presentation.Ui;
@@ -17,6 +18,10 @@ namespace Triforge.Host;
 /// its bar (<see cref="ReplayControls"/> shows them and gives the player's presses). Making it plays every frame of the sections here,
 /// in this version of the game, and keeps the states, the buttons and Link's way: a benchmark opened and saved again follows
 /// this version from then on.
+/// <para>
+/// A benchmark for others (a mod's, Triforge's) may hold nothing of the original game: its sections are in stretches that begin with a
+/// new game made by the game itself (<see cref="PlayNew"/>), and only their buttons are kept (<see cref="BenchmarkRecording.CanBeGiven"/>).
+/// </para>
 /// </summary>
 internal static class BenchmarkMaker
 {
@@ -46,11 +51,14 @@ internal static class BenchmarkMaker
     private static BenchmarkSection s_section;
     private static ReplayPart s_part;
     private static bool s_jumped;
+    private static IEnumerator<float> s_giving;    // one that can be given: its stretches played through
+    private static BenchmarkSection[] s_given;
+    private static bool s_differs;                 // they did not play as they were seen
     private static readonly Dictionary<ReplaySetup, ReplaySetup> s_setups = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The replay played is being made a benchmark.</summary>
     public static bool On => s_on && ReplayPlayer.Active;
-    public static bool Making => On && s_making >= 0;
+    public static bool Making => On && (s_making >= 0 || s_next != null);
     public static List<Mark> Sections { get; } = new();
     public static int Chosen { get; private set; }
 
@@ -77,6 +85,11 @@ internal static class BenchmarkMaker
             BugReport.Refuse(ex.Message);
             return;
         }
+        if (LaunchArgs.Get("TF_BENCHNEW") is { Length: > 0 } starts && On)
+        {
+            FromStarts(starts, quit);
+            return;
+        }
         if (LaunchArgs.Get("TF_BENCHMAKE") is not { } what || !On)
             return;
         if (what.Contains('='))
@@ -101,7 +114,152 @@ internal static class BenchmarkMaker
         }
     }
 
+    // --TF_BENCHNEW=NAME=FROM-TO;... (seconds): each section begins with a new game made like that moment, and is given the replay's buttons
+    // from there. Link may go another way than in the replay (its enemies are not where they were).
+    private static void FromStarts(string sections, Action quit)
+    {
+        var todo = new Queue<(string Name, int From, int To)>(sections.Split(';').Select(s => s.Split('=', '-')).Select(s => (s[0], Frames(s[1]), Frames(s[2]))));
+        var buttons = ReplayPlayer.Stretches().SelectMany(s => s.Parts).SelectMany(p => p.Frames).ToList();
+        if (s_about[0] == "")
+            s_about[0] = "Made from starts";
+        Sections.Clear();
+        ReplayPlayer.Seek(todo.Peek().From);
+        s_next = () =>
+        {
+            var (name, from, to) = todo.Dequeue();
+            if (GameStarts.Here(out string why) is not { } start)
+                GameLog.Log($"[BENCH] {name} cannot start there: {why}");
+            else if (PlayNew(start, buttons.Skip(from).Take(to - from)))
+            {
+                ReplayPlayer.Hold();
+                var s = ReplayPlayer.Stretches()[^1];
+                Sections.Add(new() { Name = name, From = s.From, To = s.To });
+            }
+            if (todo.Count != 0)
+            {
+                ReplayPlayer.Seek(todo.Peek().From);
+                return false;
+            }
+            Make(made =>
+            {
+                Keep(made);
+                quit();
+            });
+            return true;
+        };
+    }
+
+    private static Func<bool> s_next;   // once the moment asked is there; true: it was the last
+
     private static int Frames(string seconds) => (int)(double.Parse(seconds, System.Globalization.CultureInfo.InvariantCulture) * 60);
+
+    // ---------------------------------------------------------------- a new game, for a benchmark that can be given
+
+    /// <summary>
+    /// A new game made like the one now - this place, these items - for the player to play: what is recorded from it holds nothing of the
+    /// original game. After what the editor has, or in an editor opened for it.
+    /// </summary>
+    public static void PlayNew()
+    {
+        if (GameStarts.Here(out string why) is not { } start)
+        {
+            BenchmarkMenu.Tell(Language.Say("A section cannot start here"), why);
+            return;
+        }
+        if (On)
+        {
+            PlayNew(start);
+            return;
+        }
+        string about = Language.Say("The game makes a new game file with the items you have now and puts Link where he stands. Play the section, then press L3 or Tab: you can cut it and save it. The file holds the place, the items and the buttons you press, nothing of the game itself, so it can be part of a mod.");
+        if (!ZeldaRtl.ForeignGame)
+            about += "\n" + Language.Say("Your own game ends here: go back and save it first if you want to keep it.");
+        UiScreens.Open(new ConfirmScreen(new Question(Language.Say("Record a benchmark from here"), about, Array.Empty<(string, string)>(), Language.Say("Begin"), EngineTexts.PauseBack) { YesFirst = true }, () => PlayNew(start)));
+    }
+
+    private static bool PlayNew(GameStart start, IEnumerable<FrameInput> buttons = null)
+    {
+        var part = new ReplayPart(start) { Setup = BenchmarkStretches.Now };
+        part.Frames.AddRange(buttons ?? new[] { new FrameInput(0, true) });
+        bool on = On;
+        try { Prepare(part); }
+        catch (InvalidDataException ex)
+        {
+            if (on)
+                ReplayPlayer.Again();
+            GameLog.Log($"[BENCH] no new game there: {ex.Message}");
+            if (buttons != null)
+                return false;
+            BenchmarkMenu.Tell(Language.Say("A section cannot start here"), ex.Message);
+            return false;
+        }
+        if (!on)
+        {
+            var replay = new ReplayRecording { About = new(CrashReport.Version) };
+            replay.Parts.Add(part);
+            Begin(Language.Say("A new benchmark"), replay, null, null);
+            if (!On)
+                return false;
+            Sections.Clear();
+            ReplayPlayer.PlayFromHere();
+        }
+        else
+            ReplayPlayer.PlayNew(part);
+        s_saved = false;
+        ReplayPlayer.Paused = buttons != null;
+        GameLog.Log($"[BENCH] a new game in {(start.Indoors ? "room" : "area")} {start.Place:X}, tile {start.X},{start.Y}");
+        if (buttons == null)
+            UiScreens.CloseAll();
+        return true;
+    }
+
+    // The new games its parts begin with. The game played now is put back when one cannot be made.
+    private static void Prepare(params ReplayPart[] parts)
+    {
+        var todo = parts.Where(p => p.Begins != null).ToList();
+        if (todo.Count == 0)
+            return;
+        var (own, foreign, imposed, shape) = (ZeldaRtl.CaptureState(), ZeldaRtl.ForeignGame, SettingsStore.Imposed, GameStartup.ImposedShape);
+        try
+        {
+            foreach (var p in todo)
+            {
+                BenchmarkStretches.Impose(p.Setup);
+                p.Made(BenchmarkStretches.Make(p.Begins).ToBytes());
+            }
+        }
+        finally
+        {
+            SettingsStore.Impose(imposed);
+            GameHost.Services.ImposeViewShape(shape);
+            lock (BenchmarkStretches.Sound)
+            {
+                if (!foreign)
+                    ZeldaRtl.EndForeignGame();
+                ZeldaRtl.RestoreState(own);
+            }
+        }
+    }
+
+    /// <summary>The player stopped playing, to look at it: a new game that has no section yet is one.</summary>
+    public static void Held()
+    {
+        if (!On || Making)
+            return;
+        foreach (var s in ReplayPlayer.Stretches())
+            if (s.Begins != null && s.To - s.From >= kShortest && !Sections.Exists(x => x.From < s.To && x.To > s.From))
+            {
+                int at = Sections.FindIndex(x => x.From >= s.To);
+                Chosen = at < 0 ? Sections.Count : at;
+                Sections.Insert(Chosen, new() { Name = Free(), From = s.From, To = s.To });
+                s_saved = false;
+            }
+    }
+
+    private static ReplayPlayer.Stretch StretchOf(Mark s, List<ReplayPlayer.Stretch> all) => all.Find(x => Math.Max(1, s.From) < x.To && s.From >= x.From) ?? all[^1];
+
+    /// <summary>Every section is in a game that began as a new one: it can be given with a mod.</summary>
+    public static bool CanBeGiven => ReplayPlayer.Stretches() is var all && Sections.Count != 0 && Sections.TrueForAll(s => StretchOf(s, all).Begins != null);
 
     // ---------------------------------------------------------------- opened
 
@@ -146,7 +304,8 @@ internal static class BenchmarkMaker
             replay = read();
             if (replay.Benchmark != null && bytes != null)
                 made = BenchmarkRecording.Read(bytes);
-            replay.Parts.RemoveAll(p => p.Frames.Count == 0);
+            if (made is not { CanBeGiven: true })
+                replay.Parts.RemoveAll(p => p.Frames.Count == 0);
             if (replay.Parts.Count == 0)
                 throw new InvalidDataException("it holds no game to play");
         }
@@ -170,6 +329,12 @@ internal static class BenchmarkMaker
 
     internal static void Begin(string name, ReplayRecording replay, BenchmarkRecording made, string file)
     {
+        try { Prepare(replay.Parts.ToArray()); }
+        catch (InvalidDataException ex)
+        {
+            BugReport.Refuse($"{name}: {ex.Message}.");
+            return;
+        }
         var story = made == null ? BugReport.Told(replay.Lines) : BugReport.NoStory;
         int total = replay.Parts.Sum(p => p.Frames.Count), at = made != null || total <= kWhole ? 1 : story.Marks.Count != 0 ? replay.IndexOf(story.Marks[^1]) : total - 2 * kNew;
         ReplayPlayer.Open(name, replay, story, at, paused: true);   // (forgets the one made before)
@@ -179,6 +344,12 @@ internal static class BenchmarkMaker
         (s_about[0], s_about[1]) = (made?.Name ?? "", made?.Text ?? "");
         if (made != null)
         {
+            if (made.CanBeGiven)
+            {
+                var stretches = ReplayPlayer.Stretches();
+                Sections.AddRange(made.Sections.Select(s => new Mark { Name = s.Name, From = stretches[s.Stretch].From + s.From, To = stretches[s.Stretch].From + s.From + s.Length }).OrderBy(s => s.From));
+                return;
+            }
             int first = 0;
             foreach (var s in made.Sections)
             {
@@ -194,7 +365,7 @@ internal static class BenchmarkMaker
     /// <summary>Another replay is opened, or none is.</summary>
     public static void Forget()
     {
-        (s_on, s_making) = (false, -1);
+        (s_on, s_making, s_giving) = (false, -1, null);
         Sections.Clear();
         s_setups.Clear();
     }
@@ -390,6 +561,13 @@ internal static class BenchmarkMaker
 
     public static void DrawMaking(UiPainter p)
     {
+        if (s_making < 0)
+            return;
+        if (s_giving != null)
+        {
+            ReplayPlayer.Say(p, $"{Language.Say("Making the benchmark:")} {(int)(100 * s_giving.Current)}%");
+            return;
+        }
         int all = Sections.Sum(s => s.To - s.From), done = Sections.Take(s_making).Sum(s => s.To - s.From) + (s_through ? Math.Max(0, ReplayPlayer.Done - Sections[s_making].From) : 0);
         ReplayPlayer.Say(p, $"{Language.Say("Making the benchmark:")} {Sections[s_making].Name}, {100L * done / Math.Max(1, all)}%");
     }
@@ -405,11 +583,19 @@ internal static class BenchmarkMaker
 
     public static void Save()
     {
+        if ((s_mod != null || s_file != null && BenchmarkForMods.IsTriforges(s_file)) && !CanBeGiven)
+        {
+            BenchmarkMenu.Tell(Language.Say("These sections cannot be given to others"), Why);
+            return;
+        }
         if (s_about[0] == "")
             s_about[0] = BenchmarkForMods.NameFor(s_mod) ?? "";
         UiScreens.Open(new DescribeScreen(
             new(Language.Say("Save the benchmark"), Language.Say("Its name"), Language.Say("What it is for, if you want to say it"), (0, Language.Say("It needs a name")), Language.Say("Save"), s_about), (_, _) => Make(Keep)));
     }
+
+    /// <summary>What a section needs to be part of a mod or of Triforge.</summary>
+    public static string Why => Language.Say("A section of a mod's benchmark has to begin with a new game, so that the file holds nothing of the original one. In the benchmark editor, go to the place, press New game here, and play the section from there.");
 
     private static void Keep(BenchmarkRecording made)
     {
@@ -430,8 +616,8 @@ internal static class BenchmarkMaker
             else
                 File.WriteAllBytes(file, bytes);
             (s_file, s_saved) = (file, true);
-            GameLog.Log($"[BENCH] made: {Path.GetFileName(file)}, {made.Sections.Count} sections, {bytes.Length / 1024} KB");
-            ReplayControls.Say(s_mod != null || BenchmarkForMods.IsTriforges(file) ? $"{string.Format(Language.Say("Saved in {0}:"), s_mod?.Mod.Name ?? "Triforge")} {Path.GetFileName(file)}" : $"{Language.Say("Saved in this profile's benchmarks folder:")} {Path.GetFileName(file)}", 12);
+            GameLog.Log($"[BENCH] made: {Path.GetFileName(file)}, {made.Sections.Count} sections, {(made.CanBeGiven ? "can be given" : "with states of the game")}, {bytes.Length / 1024} KB");
+            ReplayControls.Say(s_mod != null || BenchmarkForMods.IsTriforges(file) ? $"{string.Format(Language.Say("Saved in {0}:"), s_mod?.Mod.Name ?? "Triforge")} {Path.GetFileName(file)}" : $"{Language.Say(made.CanBeGiven ? "Saved, it can be part of a mod:" : "Saved, for yourself only:")} {Path.GetFileName(file)}", 12);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { BenchmarkMenu.Tell(Language.Say("The benchmark was not saved"), ex.Message); }
     }
@@ -449,10 +635,75 @@ internal static class BenchmarkMaker
             return;
         }
         s_made = made;
+        if (CanBeGiven)
+        {
+            MakeGiven();
+            return;
+        }
         s_recording = new() { Name = s_about[0].Trim(), Text = s_about[1].Trim(), Nameless = true, Made = new(CrashReport.Version) };
         (s_making, s_through) = (0, false);
         ReplayPlayer.Paused = true;
         ReplayPlayer.Seek(Start(0));
+    }
+
+    // Its stretches are told by the buttons alone, then played through from new games: Link's way is taken from that.
+    private static void MakeGiven()
+    {
+        s_recording = new() { Name = s_about[0].Trim(), Text = s_about[1].Trim(), Nameless = true, Made = new(CrashReport.Version) };
+        var all = ReplayPlayer.Stretches();
+        var seen = new List<Dictionary<int, ulong>>();
+        foreach (var of in Sections.GroupBy(s => StretchOf(s, all)))
+        {
+            BenchmarkStretches.Impose(of.Key.Parts[0].Setup);
+            var part = new ReplayPart(of.Key.Begins) { Setup = BenchmarkStretches.Now };
+            var hashes = new Dictionary<int, ulong>();
+            foreach (var p in of.Key.Parts)
+            {
+                for (int i = 0; i < p.Hashes.Count; i++)
+                    hashes[part.Frames.Count + (i + 1) * ReplayFile.HashEvery] = p.Hashes[i];
+                part.Frames.AddRange(p.Frames);
+            }
+            foreach (var s in of)
+            {
+                int from = s.From - of.Key.From;
+                s.To = Math.Min(s.To, of.Key.To);
+                s_recording.Sections.Add(new() { Name = s.Name, Stretch = s_recording.Stretches.Count, From = from, Length = s.To - s.From, Lead = Math.Min(from, BenchmarkRecording.MostLead) });
+            }
+            int last = of.Max(s => s.To) - of.Key.From;
+            s_recording.Stretches.Add(part.Frames.Count == last ? part : part.UpTo(last));
+            seen.Add(hashes);
+        }
+        (s_making, s_through, s_differs, ReplayPlayer.Paused) = (0, false, false, true);
+        s_given = new BenchmarkSection[s_recording.Sections.Count];
+        s_giving = BenchmarkStretches.Play(s_recording, s_given, takeWay: true, (stretch, frame) =>
+        {
+            if (s_differs || !seen[stretch].TryGetValue(frame, out ulong h) || h == SessionReplay.HashOfPlay())
+                return;
+            s_differs = true;
+            GameLog.Log($"[BENCH] the new game does not play as it was seen from {ReplayPlayer.Clock(frame)} on");
+        }).GetEnumerator();
+    }
+
+    private static void Given()
+    {
+        try
+        {
+            if (BenchmarkStretches.Some(s_giving))
+                return;
+        }
+        catch (InvalidDataException ex)
+        {
+            StopMaking();
+            BenchmarkMenu.Tell(Language.Say("The benchmark was not made"), ex.Message);
+            return;
+        }
+        (s_giving, s_making) = (null, -1);
+        for (int i = 0; i < s_given.Length; i++)
+            s_recording.Sections[i].Track.AddRange(s_given[i].Track);
+        ReplayPlayer.Again();
+        s_made(s_recording);
+        if (s_differs)
+            BenchmarkMenu.Tell(Language.Say("Look at it before you give it"), Language.Say("The game did not play these sections as you did: a mod may use chances of its own. Try it, and see whether Link goes the way you want."));
     }
 
     private static int Start(int section) => Math.Max(1, Sections[section].From - BenchmarkRecording.MostLead);
@@ -460,12 +711,28 @@ internal static class BenchmarkMaker
     public static void StopMaking()
     {
         (s_making, s_through) = (-1, false);
+        if (s_giving != null)
+        {
+            s_giving = null;
+            ReplayPlayer.Again();
+        }
         Say(Language.Say("Not made."));
     }
 
     /// <summary>Once a picture, while it is made: on to what comes next once the frames asked are played.</summary>
     public static void Step()
     {
+        if (On && s_next != null && !ReplayPlayer.Skipping(out _) && ReplayPlayer.Target == ReplayPlayer.Done)
+        {
+            if (s_next())
+                s_next = null;
+            return;
+        }
+        if (On && s_giving != null)
+        {
+            Given();
+            return;
+        }
         if (!Making || ReplayPlayer.Skipping(out _) || ReplayPlayer.Target != ReplayPlayer.Done)
             return;
         var mark = Sections[s_making];
@@ -504,7 +771,7 @@ internal static class BenchmarkMaker
         {
             var theirs = ReplayPlayer.Setup;
             if (!s_setups.TryGetValue(theirs, out var setup))
-                s_setups[theirs] = setup = new(SessionFingerprint.Current(), SettingsStore.Current, Modding.ModLoader.Loaded.Select(m => $"{m.Name} {m.Version}").ToArray(), GameCode.Revision.Label);
+                s_setups[theirs] = setup = BenchmarkStretches.Now;
             s_section.Parts.Add(s_part = new ReplayPart(NameLanguages.WithoutNames(ZeldaRtl.CaptureState).ToBytes()) { From = s_section.Frames, GoesOn = s_part != null && !s_jumped, Setup = setup });
             s_jumped = false;
         }

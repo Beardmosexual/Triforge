@@ -47,6 +47,7 @@ internal sealed class ReplayControls : UiScreen
     public ReplayControls()
     {
         ReplayPlayer.Hold();
+        BenchmarkMaker.Held();
         if (ReportBug.Closing)
             (_action, s_choosing) = (6, false);   // (report this moment)
         if (BenchmarkMaker.On)
@@ -65,6 +66,7 @@ internal sealed class ReplayControls : UiScreen
             new(() => Language.Say("End here"), BenchmarkMaker.EndHere, () => BenchmarkMaker.On),
             new(() => Language.Say("Split here"), BenchmarkMaker.Split, () => BenchmarkMaker.On),
             new(() => Language.Say("New section"), BenchmarkMaker.Add, () => BenchmarkMaker.On),
+            new(() => Language.Say("New game here"), BenchmarkMaker.PlayNew, () => BenchmarkMaker.On),
             new(() => Language.Say("Remove"), BenchmarkMaker.Remove, () => BenchmarkMaker.On && BenchmarkMaker.Sections.Count > 0),
             new(() => Language.Say("Name"), BenchmarkMaker.Rename, () => BenchmarkMaker.On && BenchmarkMaker.Sections.Count > 0),
             new(() => Language.Say("Try it"), BenchmarkMaker.TryIt, () => BenchmarkMaker.On && BenchmarkMaker.Sections.Count > 0),

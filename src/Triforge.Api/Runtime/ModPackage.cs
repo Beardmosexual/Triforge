@@ -488,6 +488,9 @@ internal static class ModPackages
             CheckPicture(r, assetsDir, "icon.png", square: true);
             CheckPicture(r, assetsDir, "banner.png", square: false);
         }
+        // (one with states of the game: graphics and sounds of the original, wherever the mod keeps it)
+        foreach (string rel in files.Where(f => f.Key.EndsWith(Engine.Play.BenchmarkRecording.Extension, StringComparison.OrdinalIgnoreCase) && Engine.Play.ReplayFile.HasStates(File.ReadAllBytes(f.Value))).Select(f => f.Key).ToList())
+            r.Errors.Add($"{rel} holds moments of the original game, encrypted but there: it cannot be given. Take it out, and record it from a new game (Options, System, Benchmark, Record one from here)");
         foreach (var bad in files.Keys.Where(k => !SafePath(k)))
             r.Errors.Add($"a file name the package cannot hold: {bad}");
 

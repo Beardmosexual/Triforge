@@ -108,6 +108,23 @@ internal static partial class ModHooks
         s_stateLoaded = true;
     }
 
+    /// <summary>The mods as in a new game file, whatever was played: nothing kept, the same chances every time (<see cref="GameStarts"/>). They are told at the next frame (Game.Events.Game.StateLoaded).</summary>
+    internal static void StartAfresh()
+    {
+        foreach (var d in ModLoader.FileStores)
+            d.Import(0, new());
+        Engine.Play.ExploredPlaces.All = null;
+        RoomRegistry.Instance.FlagsFromFileData();
+        GameMap.Instance.FromState();
+        ModWorldRegistry.Instance.NewFile();
+        LinkLimits.Instance.FileStarted();
+        LinkBonusHealth.Instance.FileStarted();
+        LinkWornGear.Instance.FileStarted();
+        BottleHolds.Instance.FromFileData();
+        GameRandom.Instance.Seed = 1;
+        SetFrame(0, 0);
+    }
+
     // what a mod holds of the game for a moment (the sprites waiting, Link's pose): never into another game file or state
     private static void LetGo()
     {
