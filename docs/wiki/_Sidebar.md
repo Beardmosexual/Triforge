@@ -41,6 +41,7 @@
 - [Enemies that think](Enemies-That-Think)
 - [Enemy traits](Enemy-Traits)
 - [Elements and effects](Elements-and-Effects)
+- [Waves and room types](Waves-and-Room-Types)
 - [New moves for Link](Moves-for-Link)
 - [Texts](Texts)
 - [Graphics](Graphics)

@@ -52,6 +52,12 @@ public static partial class Game
     /// <summary>The creatures the mods made of a type and traits.</summary>
     public static BreedRegistry Breeds => BreedRegistry.Instance;
 
+    /// <summary>The fights in waves the mods made, and those going on.</summary>
+    public static WaveRegistry Waves => WaveRegistry.Instance;
+
+    /// <summary>The kinds of rooms there are: survive, waves, a floor that falls away... and the mods' own.</summary>
+    public static RoomTypeRegistry RoomTypes => RoomTypeRegistry.Instance;
+
     /// <summary>The game's rules a mod may turn around: the worlds', without a sword, the bosses', the enemies' numbers.</summary>
     public static GameRules Rules => GameRules.Instance;
 

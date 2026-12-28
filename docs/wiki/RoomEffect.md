@@ -9,6 +9,8 @@ public enum RoomEffect
 
 A room's effect: its header's ([RoomDefinition.Effect](RoomDefinition)).
 
+**Reached with** `Game.RoomTypes.Playing.Room.Definition.Effect`
+
 | Value | Number | What it is |
 |---|---|---|
 | `None` | 0 | No effect. |

@@ -445,6 +445,8 @@ public static partial class Dungeon
         dung_hdr_collision_2 = h4;
         Set_dung_hdr_tag(0, h5);
         Set_dung_hdr_tag(1, h6);
+        if ((h5 == 0 || h6 == 0) && GameHost.World.HidesChests(hdrIdx))   // port: until a mod shows them
+            Set_dung_hdr_tag(h6 == 0 ? 1 : 0, kTagHidesChests);
         dung_hdr_hole_teleporter_plane = (byte)(h7 & 3);
         Set_dung_hdr_staircase_plane(0, (byte)((h7 >> 2) & 3));
         Set_dung_hdr_staircase_plane(1, (byte)((h7 >> 4) & 3));
@@ -2244,9 +2246,9 @@ public static partial class Dungeon
 
                 int h = -1;
                 byte ht0 = Get_dung_hdr_tag(0), ht1 = Get_dung_hdr_tag(1);
-                if (ht0 == 0x27 || ht0 == 0x3c || ht0 == 0x3e || (ht0 >= 0x29 && ht0 < 0x33))
+                if (ht0 == 0x27 || ht0 == 0x3c || ht0 == 0x3e || ht0 == kTagHidesChests || (ht0 >= 0x29 && ht0 < 0x33))
                     h = 0;
-                else if (ht1 == 0x27 || ht1 == 0x3c || ht1 == 0x3e || (ht1 >= 0x29 && ht1 < 0x33))
+                else if (ht1 == 0x27 || ht1 == 0x3c || ht1 == 0x3e || ht1 == kTagHidesChests || (ht1 >= 0x29 && ht1 < 0x33))
                     h = 1;
 
                 Set_dung_chest_locations(i, (ushort)(2 * (dsto | (dung_line_ptrs_row0 != 0x4000 ? 0 : 0x1000))));

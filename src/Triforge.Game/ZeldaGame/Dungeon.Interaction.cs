@@ -1033,9 +1033,9 @@ public static partial class Dungeon
         if (dung_num_chests_x2 != 0)
         {
             byte tag0 = Get_dung_hdr_tag(0), tag1 = Get_dung_hdr_tag(1);
-            if (tag0 == 0x27 || tag0 == 0x3c || tag0 == 0x3e || tag0 >= 0x29 && tag0 < 0x33)
+            if (tag0 == 0x27 || tag0 == 0x3c || tag0 == 0x3e || tag0 == kTagHidesChests || tag0 >= 0x29 && tag0 < 0x33)
                 goto no_big_key_locks;
-            if (tag1 == 0x27 || tag1 == 0x3c || tag1 == 0x3e || tag1 >= 0x29 && tag1 < 0x33)
+            if (tag1 == 0x27 || tag1 == 0x3c || tag1 == 0x3e || tag1 == kTagHidesChests || tag1 >= 0x29 && tag1 < 0x33)
                 goto no_big_key_locks;
 
             for (; i != dung_num_chests_x2; i += 2, t += 0x101)

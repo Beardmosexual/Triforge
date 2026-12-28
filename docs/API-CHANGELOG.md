@@ -2,6 +2,17 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.25
+
+- **Fights in waves.** `ModContext.AddWaves` (`WaveSet`, `Game.Waves`): waves listed (`Wave.With(kind, count, traits)`), or picked by a `WaveBudget` that grows; where they appear
+  (`WavePlaces.Anywhere`, `Around`, `At`, `By`), rest, most at once, time limit, a behavior for all. `WaveRun`: the fight going on. In any room or area. See
+  [Waves and room types](wiki/Waves-and-Room-Types.md).
+- **Types of rooms.** `RoomType`, given to rooms with `Room.Types`, as many as wanted, each with settings there. Ready ones in `Game.RoomTypes`: `Clear`, `Waves`, `Survive`, `TimeLimit`,
+  `NoHits`, `TorchesInOrder`, `FallingFloor`; a mod's own by `ModContext.AddRoomType`. `Once`, `WhenLost`. `RoomPlay`: the room as it is played (`Win`, `Lose`, `ShutDoors`,
+  `ShowChests`, `DropFloor`, `MendFloor`...). Kept in save states, as the waves are.
+- `Game.Events.World`: `WaveStarted`, `WaveCleared`, `WavesCleared`, `RoomStarted`, `RoomWon`, `RoomLost`.
+- `"waves"`, `"roomTypes"` and `"rooms"` in the data files.
+
 ## 14.24
 
 - **Effects.** `StatusEffect`: something on a creature or on Link for a while, which hurts (`Every`, `Damage`), slows (`Speed`), holds (`Holds`), makes one easier to hurt (`Harm`),

@@ -9,7 +9,7 @@ public sealed class RoomDefinition
 
 Everything a dungeon room is made of, as the game stores it (zelda3 assets: kDungeonRoomHeaders, kDungeonRoom, kDungeonSprites, kDungeonSecrets, kDungeonRoomChests). Read one of the game's with [RoomRegistry.Get](RoomRegistry), change it or build one, and give it to [RoomRegistry.Set](RoomRegistry).
 
-**Reached with** `Game.Actors.Bosses[...].HomePart.Room.Definition`, `Game.Actors.Bosses[...].HomePart.Room.Original`
+**Reached with** `Game.RoomTypes.Playing.Room.Definition`, `Game.RoomTypes.Playing.Room.Original`
 
 **Constructors**
 

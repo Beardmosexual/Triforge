@@ -240,10 +240,16 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `RoomChanged` | [RoomArgs](RoomArgs) | The room Link is in is another one: raised with [WorldEvents.RoomEntered](EventHub.WorldEvents), and when he walks from a part to another of rooms joined into one ([RoomRegistry.SetBigRoom](RoomRegistry)), which are one room to enter. |
 | `RoomDrawn` | [RoomArgs](RoomArgs) | A room has just been drawn, before the game works out where Link can walk from its tiles ([Room.SetDrawnTile](Room)). |
 | `RoomEntered` | [RoomArgs](RoomArgs) | Link entered a room of a building or dungeon. |
+| `RoomLost` | [RoomPlayArgs](RoomPlayArgs) | A room with room types is lost. |
 | `RoomReady` | [RoomArgs](RoomArgs) | The room Link entered is ready to play (the way through a door or an entrance over): the time to put sprites in it (one put during RoomEntered on a door's way is cleared with the old room's). |
+| `RoomStarted` | [RoomPlayArgs](RoomPlayArgs) | A room with room types starts ([RoomPlay](RoomPlay)), any mod's. |
+| `RoomWon` | [RoomPlayArgs](RoomPlayArgs) | A room with room types is won. |
 | `SignReading` | [SignArgs](SignArgs) | Raised at once when Link reads a sign outdoors, before its text shows: set [SignArgs.Message](SignArgs) to have another read (an area has one message for all its signs; a large one tells which quarter Link is in). |
 | `StartingPointLoading` | [StartingPointArgs](StartingPointArgs) | A starting point is loaded (a death, a save and quit, the spawn menu): which one. |
 | `TerrainBroken` | [TerrainArgs](TerrainArgs) | Raised at once when something of the ground is broken: Link cuts grass or a bush, lifts a bush or a rock, breaks or lifts a pot, or a mod's attack breaks them ([WorldRegistry.Break](WorldRegistry)). To gather something there, for instance. |
+| `WaveCleared` | [WaveArgs](WaveArgs) | A wave of a fight is beaten. |
+| `WaveStarted` | [WaveArgs](WaveArgs) | A wave of a fight starts ([WaveSet](WaveSet)), any mod's. |
+| `WavesCleared` | [WaveArgs](WaveArgs) | The last wave of a fight is beaten. |
 | `WhirlpoolEntering` | [WhirlpoolArgs](WhirlpoolArgs) | Raised at once when a whirlpool is about to swallow Link: set [WhirlpoolArgs.Cancel](WhirlpoolArgs) to keep it from taking him (it asks again once he has left it and come back); [GameMap.TakeWhirlpool](GameMap) then takes him where the mod wants. |
 
 ## `Game.Link.CurrentMove.Control`

@@ -84,8 +84,10 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [RoomEffect](RoomEffect) | 8 | A room's effect: its header's ([RoomDefinition.Effect](RoomDefinition)). |
 | [RoomId](RoomId) | 296 | The game's rooms (0x000-0x127): the rooms of its dungeons, houses and caves. [RoomRegistry](RoomRegistry) holds them (`Game.World.Rooms[RoomId.LinksHouse]`). A dungeon's rooms are named by their dungeon, their floor on the game's dungeon map and what they hold (its boss, its big chest, a chest's content), else their place on the floor's map; a house's or a cave's room has the name of the entrance that leads to it ([EntranceId](EntranceId); several places can share one room). A mod's own rooms come after the game's ([RoomRegistry.NewId](RoomRegistry) gives their ids). |
 | [RoomLayout](RoomLayout) | 8 | How a room's 512 x 512 pixels are cut into parts, each seen alone with walls around it ([RoomDefinition.Layout](RoomDefinition)). |
+| [RoomLoss](RoomLoss) | 2 | What a room does once it is lost ([RoomTypeList.WhenLost](RoomTypeList)). |
 | [RoomObjectFamily](RoomObjectFamily) | 3 | The three families of a room's objects, each with its own ids. |
 | [RoomObjectId](RoomObjectId) | 145 | The game's room objects by name: stretchable objects (walls, floors, rails...). Made with `new RoomObject(id, x, y)`. Names that occur more than once are numbered in the order of their ids. |
+| [RoomPlayState](RoomPlayState) | 4 | Where a room with room types is. |
 | [RoomQuarters](RoomQuarters) | 6 | Quarters of a room: a room is two by two, each about a screen large. |
 | [RoomSecretKind](RoomSecretKind) | 27 | What hides under a pot (or a bush-like object) of a room. The items are the game's for each code: a game data or a mod may change what a code gives ([ItemFunctions](ItemFunctions)). |
 | [RoomSingleObject](RoomSingleObject) | 48 | The game's room objects by name: single pieces. Made with `new RoomObject(id, x, y)`. Names that occur more than once are numbered in the order of their ids. |
@@ -118,6 +120,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [UiTextSize](UiTextSize) | 4 | Size of text: the help and details, the lists, the titles. |
 | [WalkState](WalkState) | 3 | How a sprite that finds its way gets on ([Sprite.WalkTo](Sprite)). |
 | [WallSides](WallSides) | 6 | The sides where a sprite ran into a wall this frame (the game's sprite_wallcoll). |
+| [WaveState](WaveState) | 4 | Where a fight in waves is. |
 | [Weapon](Weapon) | 12 | The game's weapons, as their damage classes: what each does to an enemy depends on the enemy (the game's table), e.g. a boomerang stuns most enemies, fire burns some, an arrow kills others at once. |
 | [WeatherKind](WeatherKind) | 7 | The weathers: what the sky does where it is. |
 | [WorldKind](WorldKind) | 3 | Which world the player is in. |

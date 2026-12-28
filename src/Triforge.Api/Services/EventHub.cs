@@ -90,6 +90,18 @@ public sealed partial class EventHub
         /// in it (one put during RoomEntered on a door's way is cleared with the old room's).
         /// </summary>
         public GameEvent<RoomArgs> RoomReady { get; } = new("World.RoomReady");
+        /// <summary>A wave of a fight starts (<see cref="WaveSet"/>), any mod's.</summary>
+        public GameEvent<WaveArgs> WaveStarted { get; } = new("World.WaveStarted");
+        /// <summary>A wave of a fight is beaten.</summary>
+        public GameEvent<WaveArgs> WaveCleared { get; } = new("World.WaveCleared");
+        /// <summary>The last wave of a fight is beaten.</summary>
+        public GameEvent<WaveArgs> WavesCleared { get; } = new("World.WavesCleared");
+        /// <summary>A room with room types starts (<see cref="RoomPlay"/>), any mod's.</summary>
+        public GameEvent<RoomPlayArgs> RoomStarted { get; } = new("World.RoomStarted");
+        /// <summary>A room with room types is won.</summary>
+        public GameEvent<RoomPlayArgs> RoomWon { get; } = new("World.RoomWon");
+        /// <summary>A room with room types is lost.</summary>
+        public GameEvent<RoomPlayArgs> RoomLost { get; } = new("World.RoomLost");
         /// <summary>
         /// Raised at once when Link is about to go in through an overworld door: set
         /// <see cref="EntranceArgs.Message"/> (a game or mod text) to keep the door shut and show that text, once,

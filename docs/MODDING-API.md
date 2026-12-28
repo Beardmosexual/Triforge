@@ -484,6 +484,8 @@ only), then their steering, `Step()`, `FaceMovement()`; write one with `Steer(ac
   `ModContext.AddTrait`; `ModContext.AddBreed`: a kind made of a type and traits. The guide: docs/wiki/Enemy-Traits.md.
 - 14.24: effects on creatures and Link (`Creature.Statuses`): `Game.Statuses.Burning/Frozen/Slowed/Shocked/Poisoned`, a mod's own by `ModContext.AddStatus`; given by
   code, weapons (`Game.Statuses.OnWeapon`) or traits (`Trait.Inflict`). `Game.Elements` for strengths and weaknesses. The guide: docs/wiki/Elements-and-Effects.md.
+- 14.25: fights in waves (`ModContext.AddWaves`, `WaveSet`, `WaveBudget`, `WavePlaces`) and types of rooms (`Room.Types`): `Game.RoomTypes.Clear/Waves/Survive/
+  TimeLimit/NoHits/TorchesInOrder/FallingFloor`, a mod's own by `ModContext.AddRoomType`. The guide: docs/wiki/Waves-and-Room-Types.md.
 - `All(params parts)` (each frame in order, the game's look once), `When(test, then, otherwise = Original)`,
   `Near(range, near, far = Original, target)`.
 ```csharp

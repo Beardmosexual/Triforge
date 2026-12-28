@@ -85,6 +85,8 @@ internal static partial class ModHooks
             ModSpriteRunner.Instance.Clear();
             TraitRunner.PutBack(null);
             StatusRunner.PutBackLink(null);
+            WaveRunner.PutBack(null);
+            RoomPlayRunner.PutBack(null);
             LinkMoves.PutBack(null);
             int file = srm_var1 >> 1;   // the state's game file: its data as last saved
             if (file >= 1 && file <= 3)
@@ -641,6 +643,8 @@ internal static partial class ModHooks
         GameCutscenes.Instance.AfterFrame();
         ExtZoom.Advance();
         TraitRunner.AfterFrame();
+        WaveRunner.AfterFrame();
+        RoomPlayRunner.AfterFrame();
         EventHub.Instance.Frame.Ended.Raise(f);
         SaveMods.DrawSigns();   // the file select: a warning sign before files saved with other mods
         MapEventRunner.Instance.AfterFrame();   // the game data's events with commands

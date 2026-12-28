@@ -275,6 +275,8 @@ internal sealed class ModWorldRules : IWorldRules
 {
     public bool DarkRoomsLit { get; set; }
     public bool InvisibleFloorsShown { get; set; }
+    public Func<int, bool> ChestsHidden;
+    public bool HidesChests(int room) => ChestsHidden?.Invoke(room) == true;
     public Func<int, int, int, bool> GameSpriteHidden;
     public bool HidesGameSprite(int area, int x, int y) => GameSpriteHidden?.Invoke(area, x, y) == true;
     public Func<int, IReadOnlyList<(int X, int Y, byte Type)>> ExtraAreaSprites;

@@ -132,6 +132,7 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public void OnShieldStopped(int k) { }
 
     // IWorldRules
+    public bool HidesChests(int room) => false;
     public bool DarkRoomsLit => false;
     public bool InvisibleFloorsShown => false;
     public bool HidesGameSprite(int area, int x, int y) => false;

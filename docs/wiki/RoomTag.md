@@ -9,6 +9,8 @@ public enum RoomTag
 
 A room's tag (its header's two routines, [RoomDefinition.Tag1](RoomDefinition) and [RoomDefinition.Tag2](RoomDefinition)): what opens its shutters, gives its chest, moves its water... NW, NE, SW, SE, W, E, N, S: the room's quarter or half the condition watches. Holes0 to Holes8: a floor switch pressed swaps the room's floor for another of its overlays (holes open or close).
 
+**Reached with** `Game.RoomTypes.Playing.Room.Definition.Tag1`, `Game.RoomTypes.Playing.Room.Definition.Tag2`
+
 | Value | Number | What it is |
 |---|---|---|
 | `None` | 0 | No tag. |

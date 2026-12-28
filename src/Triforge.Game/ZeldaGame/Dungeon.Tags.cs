@@ -75,6 +75,7 @@ public static partial class Dungeon
         RoomTag_GanonDoor,
         RoomTag_TorchPuzzleChest,
         RoomTag_RekillableBoss,
+        RoomTag_HiddenByMod,   // port: 0x40 (kTagHidesChests)
     };
 
     // WORD(dung_bg2_attr_table[p])

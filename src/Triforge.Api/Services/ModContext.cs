@@ -345,6 +345,38 @@ public sealed class ModContext
     }
 
     /// <summary>
+    /// A fight in waves (<see cref="WaveSet"/>): add its waves, then start it, or give it to a room (<see cref="RoomTypeRegistry.Waves"/>).
+    /// <code>
+    /// var pit = ctx.AddWaves("pit");
+    /// pit.Add().With(Game.Enemies[EnemyId.Octorok], 4);
+    /// pit.Add().With(Game.Enemies[EnemyId.Octorok], 2, Game.Traits.Elite);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public WaveSet AddWaves(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return WaveRegistry.Instance.Add(Mod, id);
+    }
+
+    /// <summary>
+    /// A kind of room of the mod's own (<see cref="RoomType"/>): when it is won or lost, and what happens in it. Any room may have it, with settings of its own.
+    /// <code>
+    /// var untouched = ctx.AddRoomType("untouched");
+    /// untouched.Name = "Not a scratch";
+    /// untouched.LostWhen = part => part.Hits > part.Get("hits", 0);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public RoomType AddRoomType(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return RoomTypeRegistry.Instance.Add(Mod, id);
+    }
+
+    /// <summary>
     /// A line of the mod's in one of the options' pages, under the mod's name, that opens its screen: for what the player looks for
     /// there (its keys in Controls, its picture in Video). The mod's other settings are on its own page (<see cref="AddMenu(string, Func{ModMenu})"/>).
     /// </summary>

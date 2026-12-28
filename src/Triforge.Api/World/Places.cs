@@ -190,6 +190,10 @@ public sealed class Room : IPlace
         IsChanged = false;
     }
 
+    /// <summary>What kind of room it is, one type or several mixed (<c>Game.RoomTypes</c>, <see cref="ModContext.AddRoomType"/>); of rooms joined into one, the top left one's.</summary>
+    public RoomTypeList Types => _types ??= new();
+    private RoomTypeList _types;
+
     /// <summary>The sprites the room starts with (a copy).</summary>
     public IReadOnlyList<RoomSprite> Sprites => Definition.Sprites;
 

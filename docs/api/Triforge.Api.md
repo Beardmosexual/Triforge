@@ -3675,10 +3675,16 @@ Where Link is.
 | `GameEvent<RoomArgs> RoomChanged { get; }` | The room Link is in is another one: raised with [WorldEvents.RoomEntered](#eventhub-worldevents), and when he walks from a part to another of rooms joined into one ([RoomRegistry.SetBigRoom](#roomregistry)), which are one room to enter. |
 | `GameEvent<RoomArgs> RoomDrawn { get; }` | A room has just been drawn, before the game works out where Link can walk from its tiles ([Room.SetDrawnTile](#room)). |
 | `GameEvent<RoomArgs> RoomEntered { get; }` | Link entered a room of a building or dungeon. |
+| `GameEvent<RoomPlayArgs> RoomLost { get; }` | A room with room types is lost. |
 | `GameEvent<RoomArgs> RoomReady { get; }` | The room Link entered is ready to play (the way through a door or an entrance over): the time to put sprites in it (one put during RoomEntered on a door's way is cleared with the old room's). |
+| `GameEvent<RoomPlayArgs> RoomStarted { get; }` | A room with room types starts ([RoomPlay](#roomplay)), any mod's. |
+| `GameEvent<RoomPlayArgs> RoomWon { get; }` | A room with room types is won. |
 | `GameEvent<SignArgs> SignReading { get; }` | Raised at once when Link reads a sign outdoors, before its text shows: set [SignArgs.Message](#signargs) to have another read (an area has one message for all its signs; a large one tells which quarter Link is in). |
 | `GameEvent<StartingPointArgs> StartingPointLoading { get; }` | A starting point is loaded (a death, a save and quit, the spawn menu): which one. |
 | `GameEvent<TerrainArgs> TerrainBroken { get; }` | Raised at once when something of the ground is broken: Link cuts grass or a bush, lifts a bush or a rock, breaks or lifts a pot, or a mod's attack breaks them ([WorldRegistry.Break](#worldregistry)). To gather something there, for instance. |
+| `GameEvent<WaveArgs> WaveCleared { get; }` | A wave of a fight is beaten. |
+| `GameEvent<WaveArgs> WavesCleared { get; }` | The last wave of a fight is beaten. |
+| `GameEvent<WaveArgs> WaveStarted { get; }` | A wave of a fight starts ([WaveSet](#waveset)), any mod's. |
 | `GameEvent<WhirlpoolArgs> WhirlpoolEntering { get; }` | Raised at once when a whirlpool is about to swallow Link: set [WhirlpoolArgs.Cancel](#whirlpoolargs) to keep it from taking him (it asks again once he has left it and come back); [GameMap.TakeWhirlpool](#gamemap) then takes him where the mod wants. |
 
 <a id="eventmove"></a>
@@ -4280,6 +4286,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static Registry<PropId, PropType> Props { get; }` | The game's objects' types (pots, signs, switches...). |
 | `static GameRandom Random { get; }` | The mods' chance: seeded, apart from the game's, kept with the game file and save states (deterministic). |
 | `static GameReplay Replay { get; }` | Replays: the game recorded from now, played back frame for frame. |
+| `static RoomTypeRegistry RoomTypes { get; }` | The kinds of rooms there are: survive, waves, a floor that falls away... and the mods' own. |
 | `static GameRules Rules { get; }` | The game's rules a mod may turn around: the worlds', without a sword, the bosses', the enemies' numbers. |
 | `static GameScripts Scripts { get; }` | The events with commands (RPG Maker's events): a book of one's own, switches, variables, commands run. |
 | `static GameShops Shops { get; }` | The mods' wares in the game's shops. |
@@ -4292,6 +4299,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static TraitRegistry Traits { get; }` | The traits a creature may have: flying, huge, of fire... and the mods' own. |
 | `static UiLayer Ui { get; }` | What a mod shows over the game: its screens, HD drawings, notification cards, the debug overlay. |
 | `static Version Version { get; }` | The game's version (Triforge's own, major.minor.patch), as the launcher shows it. |
+| `static WaveRegistry Waves { get; }` | The fights in waves the mods made, and those going on. |
 | `static GameWeather Weather { get; }` | The world's weather and the snow on the ground (driven by the mod that makes the weather). |
 | `static WorldRegistry World { get; }` | The world: the place Link is in, the rooms, the areas, the entrances, the dungeons. |
 
@@ -10532,6 +10540,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void AddOption(OptionsPage page, string label, string help, Func<bool> get, Action<bool> set)` | A line of the mod's in one of the options' pages, changed there: off or on. |
 | `void AddOption(OptionsPage page, string label, string help, string[] choices, Func<int> get, Action<int> set)` | A line of the mod's in one of the options' pages, changed there: one of several choices. `get`: The choice now, its number in `choices`. `set`: Keeps the choice (in the mod's settings). |
 | `PlayerController AddPlayer(int player = 2)` | The controller of a second player (or a third, or a fourth), read by itself: a companion, a rival, a helper's cursor ([PlayerController](#playercontroller)). While the mod has it, it no longer moves Link. Nobody asks: every controller is Link's, as ever. `var second = ctx.AddPlayer(); Game.Events.Frame.Starting.Subscribe(_ => { if (second.IsPressed(Buttons.A)) Game.Sound.PlayEffect(SoundEffect.Chime); });` `player`: 2, 3 or 4 (Link is the first player). |
+| `RoomType AddRoomType(string id)` | A kind of room of the mod's own ([RoomType](#roomtype)): when it is won or lost, and what happens in it. Any room may have it, with settings of its own. `var untouched = ctx.AddRoomType("untouched"); untouched.Name = "Not a scratch"; untouched.LostWhen = part => part.Hits > part.Get("hits", 0);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `ModShader AddShader(string relativePath, ShaderStep step, ShaderPlace place = ShaderPlace.Instead)` | Adds a shader of the mod to the game's picture, in place of one of its steps, before it or after it. When several mods take the same step's place, the last one added that is on is drawn. See [ModShader](#modshader). `relativePath`: The compiled shader in the mod's folder ("Shaders/Water.mgfx"). |
 | `ShaderMap AddShaderMap(string relativePath, float scale = 1f, bool precise = false)` | Adds a picture that a shader of the mod draws before the game's picture goes through its steps, for its other shaders to read ([ShaderMap](#shadermap)), drawn in the order they are added. `scale`: Its size: 1 as many pixels as the game's picture, 0.5 half as many each way... `precise`: 16-bit numbers, below 0 and above 1 too, rather than 8 bits from 0 to 1. |
 | `ShaderMap AddShaderMap(string relativePath, int width, int height, bool precise = false)` | The same with a size of its own, in pixels, whatever the game's picture is. |
@@ -10539,6 +10548,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void AddStartupScreen(Func<ModHdScreen> open)` | A screen in the game's startup: once every mod is loaded, before the title screen, the game waits until it closes (the mods' startup screens come one after the other, in load order). For what must be chosen before playing (a mode, a seed, a difficulty) and then holds for the whole run. |
 | `StatusEffect AddStatus(string id)` | An effect of the mod's own, to put on creatures and on Link ([StatusEffect](#statuseffect)): say how long it lasts and what it does. `var rooted = ctx.AddStatus("rooted"); (rooted.Name, rooted.Duration, rooted.Holds) = ("Rooted", 90, true);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `Trait AddTrait(string id)` | A trait of the mod's own, to put on any creature ([Trait](#trait)): give it its numbers, its colors and what it does. `var ghostly = ctx.AddTrait("ghostly"); (ghostly.Name, ghostly.Speed, ghostly.Hover) = ("Ghostly", 1.3, 6);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
+| `WaveSet AddWaves(string id)` | A fight in waves ([WaveSet](#waveset)): add its waves, then start it, or give it to a room ([RoomTypeRegistry.Waves](#roomtyperegistry)). `var pit = ctx.AddWaves("pit"); pit.Add().With(Game.Enemies[EnemyId.Octorok], 4); pit.Add().With(Game.Enemies[EnemyId.Octorok], 2, Game.Traits.Elite);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `ModDungeon CreateDungeon(string id)` | Creates a dungeon of the mod with its own keys, big key, map and compass (see [ModDungeon](#moddungeon)). |
 | `ModWorld CreateWorld(string id)` | Creates a new overworld of the mod (see [ModWorld](#modworld)). |
 | `AsepriteFile LoadAseprite(string relativePath)` | Reads a drawing of Aseprite in the mod's folder: its layers, its frames with their times, its tags as animations ([AsepriteFile](#asepritefile)). |
@@ -13195,6 +13205,7 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | `PropertyBag Properties { get; }` | The mods' own data on this object, by key (see [PropertyKey](#propertykey-t)). |
 | `IReadOnlyList<RoomSprite> Sprites { get; }` | The sprites the room starts with (a copy). |
 | `RoomId? StandsFor { get; set; }` | The game's room this mod's room is: the same one drawn another way, put elsewhere or joined with others. Null: a room of its own. Everything takes it for that one. What is done in it is done in that room, both ways: chests, keys, doors, pots, enemies beaten, the boss, what the map shows. What the game does by a room's number happens in it too: its people, its way out, its special places. And [WorldRegistry.Room](#worldregistry), the events, the items' sources, the shops and the sprites' colors name that room: a randomizer or a tracker works in it with nothing to change. The room itself is [WorldRegistry.LoadedRoom](#worldregistry). Its chests, its sprites and its first four doors go in the order the game's room has them. `// Kakariko's tavern a second time, its walls and floor to change as one likes: its chest is the same one var game = Game.World.Rooms[RoomId.KakarikoTavernAndInn]; var mine = Game.World.Rooms[(RoomId)0x240]; mine.Set(game.Original); mine.StandsFor = game.Id;` |
+| `RoomTypeList Types { get; }` | What kind of room it is, one type or several mixed (`Game.RoomTypes`, [ModContext.AddRoomType](#modcontext)); of rooms joined into one, the top left one's. |
 
 **Methods**
 
@@ -13911,6 +13922,20 @@ How a room's 512 x 512 pixels are cut into parts, each seen alone with walls aro
 | `TopRowBottomQuarters` | 6 | A row at the top, two quarters at the bottom. |
 | `OneRoom` | 7 | One room of the whole. |
 
+<a id="roomloss"></a>
+## RoomLoss
+
+```csharp
+public enum RoomLoss
+```
+
+What a room does once it is lost ([RoomTypeList.WhenLost](#roomtypelist)).
+
+| Value | | |
+|---|---|---|
+| `StartOver` | 0 | It starts over after two seconds, its floor whole again. |
+| `StayLost` | 1 | It stays lost until Link comes in again. |
+
 <a id="roommodsprite"></a>
 ## RoomModSprite
 
@@ -14175,6 +14200,109 @@ An object as its room's look draws it: its 8-px tiles relative to the object's o
 | `public int W` | Its width, in 8 x 8 tiles. |
 | `public int X0` | Its top left tile from the object's place, x. |
 | `public int Y0` | Its top left tile from the object's place, y. |
+
+<a id="roompart"></a>
+## RoomPart
+
+```csharp
+public sealed class RoomPart
+```
+
+One type at work in the room Link is in: its settings there and what it keeps. Saved states keep it.
+
+**Properties**
+
+| | |
+|---|---|
+| `RoomValues Data { get; }` | What it keeps while it plays, in saved states too; emptied when it starts. |
+| `bool Done { get; }` | Its goal is reached. |
+| `int Hits { get; }` | How many times Link was hurt since it started. |
+| `RoomPlay Play { get; }` | The room it is in. |
+| `RoomValues Settings { get; }` | Its settings in this room, the type's own where the room does not say. |
+| `int Time { get; }` | Frames since it started. |
+| `int? TimeLeft { get; }` | The frames left on its clock; null: it has none. |
+| `RoomType Type { get; }` | Which type. |
+
+**Methods**
+
+| | |
+|---|---|
+| `T Get<T>(string setting, T otherwise = null)` | A setting, or `otherwise` when neither the room nor the type has it. |
+| `override string ToString()` | Its type's full id. |
+
+<a id="roomplay"></a>
+## RoomPlay
+
+```csharp
+public sealed class RoomPlay
+```
+
+The room Link is in, played by its types ([RoomTypeRegistry.Playing](#roomtyperegistry)).
+
+**Properties**
+
+| | |
+|---|---|
+| `int FloorGone { get; }` | How many pieces of the floor are gone. |
+| `int Hits { get; }` | How many times Link was hurt since it started. |
+| `IReadOnlyList<RoomPart> Parts { get; }` | Its types at work, those that come with others too. |
+| `Room Room { get; }` | Which room. |
+| `RoomPlayState State { get; }` | Not started, going on, won or lost. |
+| `int Time { get; }` | Frames since it started, or since it was won or lost. |
+| `int? TimeLeft { get; }` | The least time left on its types' clocks; null: none has one. |
+| `int Tries { get; }` | How many times it was started since Link came in. |
+
+**Methods**
+
+| | |
+|---|---|
+| `bool DropFloor(int x, int y)` | The floor falls away at a world pixel, 16 x 16 of it: what stands there falls. False: there is no whole floor, or it cannot be now. It is there again when the room starts over, or by [RoomPlay.MendFloor](#roomplay); and as always when Link comes back. |
+| `void Lose()` | It is lost now. |
+| `void MendFloor()` | The floor that fell away by [RoomPlay.DropFloor](#roomplay) is put back, a piece each frame. |
+| `void OpenDoors()` | Its shutter doors open, as soon as the game can (nothing in a room without any). |
+| `RoomPart Part(RoomType type)` | The part of a type; null: the room has it not. |
+| `void ShowChests()` | The chests a type kept hidden appear ([RoomType.HidesChests](#roomtype)). |
+| `void ShutDoors()` | Its shutter doors shut. |
+| `void Start()` | Starts it now, not waiting for Link to walk in. |
+| `override string ToString()` | The room and its state. |
+| `void Win()` | It is won now, whatever its goals. |
+
+<a id="roomplayargs"></a>
+## RoomPlayArgs
+
+```csharp
+public struct RoomPlayArgs : IEquatable<RoomPlayArgs>
+```
+
+A room with room types started, was won or was lost ([WorldEvents.RoomStarted](#eventhub-worldevents)). `Play`: The room as it is played.
+
+**Constructors**
+
+| | |
+|---|---|
+| `RoomPlayArgs(RoomPlay Play)` | A room with room types started, was won or was lost ([WorldEvents.RoomStarted](#eventhub-worldevents)). `Play`: The room as it is played. |
+
+**Properties**
+
+| | |
+|---|---|
+| `RoomPlay Play { get; init; }` | The room as it is played. |
+
+<a id="roomplaystate"></a>
+## RoomPlayState
+
+```csharp
+public enum RoomPlayState
+```
+
+Where a room with room types is.
+
+| Value | | |
+|---|---|---|
+| `Waiting` | 0 | Link is in it, it has not started. |
+| `Running` | 1 | It goes on. |
+| `Won` | 2 | All its goals are reached. |
+| `Lost` | 3 | It is lost. |
 
 <a id="roomportal"></a>
 ## RoomPortal
@@ -14631,6 +14759,127 @@ A torch of a room Link can light (lamp, fire rod), at tile (x, y) (8-pixel tiles
 | | |
 |---|---|
 | `static RoomTorch FromStored(ushort t)` | A torch from the game's word for it (its tile, bit 14 the upper layer, bit 15 lit). |
+
+<a id="roomtype"></a>
+## RoomType
+
+```csharp
+public sealed class RoomType
+```
+
+A kind of room ([ModContext.AddRoomType](#modcontext)): when it starts, when it is won or lost, and what happens in it. Any room may have one or several ([Room.Types](#room)), each with settings of its own; the ready ones are in `Game.RoomTypes`.
+
+```csharp
+var collect = ctx.AddRoomType("collect");
+collect.Name = "Get rich";
+collect.Settings.Set("rupees", 50);
+collect.Started = part => part.Data.Set("before", Game.Link.Rupees);
+collect.ReachedWhen = part => Game.Link.Rupees >= part.Data.Get("before", 0) + part.Get("rupees", 50);
+Game.World.Rooms[RoomId.LinksHouse].Types.Add(collect, ("rupees", 20));
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `Action<RoomPart> Ended { get; set; }` | It is over, won or lost, or Link leaves in the middle: what it put there is taken away. |
+| `Action<RoomPart> Entered { get; set; }` | Link came into the room, it has not started yet. |
+| `string FullId { get; }` | Its name among all: "MyMod.collect"; a ready one's id alone. |
+| `bool HidesChests { get; set; }` | The room's chests stay hidden until it is won (not in rooms joined into one, nor where the room has two tags of its own). |
+| `string Id { get; }` | Its name among the mod's. |
+| `Action<RoomPart> Lost { get; set; }` | The room is lost. |
+| `Func<RoomPart, bool> LostWhen { get; set; }` | True: the room is lost, asked each frame before the goals. Null: it cannot be lost by this. |
+| `Mod Mod { get; }` | The mod that added it; null for the ready ones. |
+| `string Name { get; set; }` | A name to show; its id until one is given. |
+| `Func<RoomPart, bool> ReachedWhen { get; set; }` | Its goal: true once it is reached, asked each frame. The room is won when the goals of all its types are. Null: it has none, it only goes on while the others do. |
+| `RoomValues Settings { get; }` | Its settings and what they are in a room that does not say. |
+| `bool ShutsDoors { get; set; }` | The room's shutter doors shut as it starts, and shut again when it starts over. They open once the room is won in any case. |
+| `Action<RoomPart> Started { get; set; }` | It starts, or starts over. |
+| `Func<RoomPart, bool> StartsWhen { get; set; }` | When the room may start; null: once Link has taken a step or two in it. |
+| `Func<RoomPart, int?> TimeLeft { get; set; }` | The frames left on its clock, for a picture to show; null, or gives null: it has none. |
+| `Action<RoomPart> Updated { get; set; }` | Each frame it goes on (not during texts, menus or doors). |
+| `Action<RoomPart> Won { get; set; }` | The room is won. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | Its full id. |
+| `RoomType With(RoomType other, params (string, object)[] settings)` | Other types that come with it, with these settings; a room's own settings for this one go to them too. A type may be nothing but others put together: `siege.With(Game.RoomTypes.Survive, ("seconds", 90)).With(Game.RoomTypes.FallingFloor)`. |
+
+<a id="roomtypelist"></a>
+## RoomTypeList
+
+```csharp
+public sealed class RoomTypeList : IEnumerable<RoomType>, IEnumerable
+```
+
+The types of a room ([Room.Types](#room)), each with its settings there.
+
+**Properties**
+
+| | |
+|---|---|
+| `int Count { get; }` | How many it has. |
+| `bool Once { get; set; }` | Once won it stays won, in the game file played: its doors are open and its chests there when Link comes back. False: it is played each time. |
+| `RoomLoss WhenLost { get; set; }` | What happens when it is lost. |
+
+**Methods**
+
+| | |
+|---|---|
+| `RoomTypeList Add(RoomType type, params (string, object)[] settings)` | Gives the room a type, with settings different from the type's own. Gives the list back, for the next. |
+| `void Clear()` | Takes them all away. A room being played goes on until Link leaves. |
+| `IEnumerator<RoomType> GetEnumerator()` | The types. |
+| `bool Remove(RoomType type)` | Takes a type away; true: the room had it. |
+
+<a id="roomtyperegistry"></a>
+## RoomTypeRegistry
+
+```csharp
+public sealed class RoomTypeRegistry : IEnumerable<RoomType>, IEnumerable
+```
+
+Every kind of room there is (`Game.RoomTypes`): the ready ones, which are like any mod's and may be changed, and the mods' ([ModContext.AddRoomType](#modcontext)). Give them to rooms with [Room.Types](#room).
+
+```csharp
+Game.World.Rooms[RoomId.LinksHouse].Types.Add(Game.RoomTypes.Survive, ("seconds", 30)).Add(Game.RoomTypes.FallingFloor);
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `RoomType Clear { get; }` | Won when every enemy of the room is beaten. Its doors shut. |
+| `RoomType FallingFloor { get; }` | The floor falls away piece by piece, never right under Link: the first after "after" seconds (3), one "every" so many frames (40), "most" pieces (60), dust over each for "warning" frames (40). It has no goal of its own. Say in the room what its pits do ([RoomDefinition.PitsHurt](#roomdefinition)). |
+| `RoomType NoHits { get; }` | Lost when Link is hurt more often than "hits" (0). |
+| `RoomPlay Playing { get; }` | The room Link is in, when it has types; null: it has none. |
+| `RoomType Survive { get; }` | Won when Link has held out for "seconds" (60). Its doors shut. |
+| `RoomType TimeLimit { get; }` | Lost when "seconds" (60) are over before the other goals are reached. |
+| `RoomType TorchesInOrder { get; }` | Won when the room's torches are lit one after the other in the right order: a wrong one, and they all go out. Setting "order", their numbers in the room, 0 the first (as they are listed when left out). Those lit rightly burn on. |
+| `RoomType Waves { get; }` | Won when all the waves are beaten: setting "waves", a [WaveSet](#waveset) or its id, and "from", the wave it starts with. Its doors shut. |
+
+**Methods**
+
+| | |
+|---|---|
+| `RoomType Find(string fullId)` | One by its full id ("MyMod.collect", "survive"), capitals or not; null: there is none. |
+| `IEnumerator<RoomType> GetEnumerator()` | All of them. |
+
+<a id="roomvalues"></a>
+## RoomValues
+
+```csharp
+public sealed class RoomValues : ModValues
+```
+
+Named values: a room type's settings, or what one keeps while it plays. Numbers, texts, lists... anything that can be written as JSON.
+
+**Constructors**
+
+| | |
+|---|---|
+| `RoomValues()` |  |
 
 <a id="safezoneregistry"></a>
 ## SafeZoneRegistry
@@ -18115,6 +18364,297 @@ The sides where a sprite ran into a wall this frame (the game's sprite_wallcoll)
 | `Down` | 4 |  |
 | `Up` | 8 |  |
 | `Pushed` | 32 | Pushed by a conveyor or at a falling edge. |
+
+<a id="wave"></a>
+## Wave
+
+```csharp
+public sealed class Wave
+```
+
+One wave of a [WaveSet](#waveset): who comes, and what is different from the set's other waves (what is null is as the set has it).
+
+```csharp
+ctx.AddWaves("pit").Add().With(Game.Enemies[EnemyId.Octorok], 4).With(Game.Enemies[EnemyId.Octorok], 1, Game.Traits.Huge);
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `Wave()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `IBehavior Behavior { get; set; }` | What they do, instead of [WaveSet.Behavior](#waveset). |
+| `Action<WaveRun> Cleared { get; set; }` | All of it is beaten: a prize. |
+| `int Count { get; }` | How many come in all. |
+| `int? Every { get; set; }` | Frames between two that come, instead of [WaveSet.Every](#waveset). |
+| `IList<WaveGroup> Groups { get; }` | Who comes. |
+| `int? MaxAtOnce { get; set; }` | Most of them there at once, instead of [WaveSet.MaxAtOnce](#waveset). |
+| `string Name { get; set; }` | A name to show ("The Pig Lord"); null: none. |
+| `int? Rest { get; set; }` | Frames of rest before it, instead of [WaveSet.Rest](#waveset). |
+| `Action<WaveRun> Started { get; set; }` | It starts: a text, a song, the floor shaking. |
+| `int? TimeLimit { get; set; }` | Frames after which the next wave starts though some are left, instead of [WaveSet.TimeLimit](#waveset). |
+| `WavePlaces Where { get; set; }` | Where they appear, instead of [WaveSet.Where](#waveset). |
+
+**Methods**
+
+| | |
+|---|---|
+| `Wave With(ICreatureKind kind, int count = 1, params Trait[] traits)` | Adds so many of a kind, each with these traits. Gives the wave back, for the next. |
+
+<a id="waveargs"></a>
+## WaveArgs
+
+```csharp
+public struct WaveArgs : IEquatable<WaveArgs>
+```
+
+A wave started or was beaten ([WorldEvents.WaveStarted](#eventhub-worldevents)). `Run`: The fight.
+
+**Constructors**
+
+| | |
+|---|---|
+| `WaveArgs(WaveRun Run)` | A wave started or was beaten ([WorldEvents.WaveStarted](#eventhub-worldevents)). `Run`: The fight. |
+
+**Properties**
+
+| | |
+|---|---|
+| `WaveRun Run { get; init; }` | The fight. |
+
+<a id="wavebudget"></a>
+## WaveBudget
+
+```csharp
+public sealed class WaveBudget
+```
+
+The waves after those a mod listed, picked by the game: each has so many points to spend on the choices, more with every wave.
+
+```csharp
+var budget = new WaveBudget(points: 6, grow: 3)
+    .Choice(Game.Enemies[EnemyId.Octorok], 1)
+    .Choice(Game.Enemies[EnemyId.Octorok], 4, 3, 1, Game.Traits.Elite);
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `WaveBudget(int points = 6, int grow = 3)` | A budget of so many points for the first wave it picks, and so many more for each after it. |
+
+**Properties**
+
+| | |
+|---|---|
+| `IList<WaveChoice> Choices { get; }` | What may be picked. |
+| `int Grow { get; set; }` | What each wave has more than the one before it. |
+| `int MaxCount { get; set; }` | Most in one wave, however many points there are. |
+| `int Points { get; set; }` | The first wave's points. |
+| `Func<int, int> PointsOf { get; set; }` | A rule of one's own for the points: told which wave the budget picks (1 the first of them), gives its points. Null: [WaveBudget.Points](#wavebudget) and [WaveBudget.Grow](#wavebudget). |
+
+**Methods**
+
+| | |
+|---|---|
+| `WaveBudget Choice(ICreatureKind kind, int cost, int fromWave = 1, int weight = 1, params Trait[] traits)` | Adds a choice. Gives the budget back, for the next. `kind`: Which: a type or a [Breed](#breed). `cost`: What one costs, 1 or more. `fromWave`: The first wave of the set it may be in. `weight`: How often it is picked beside the others. `traits`: What each is given besides its own. |
+
+<a id="wavechoice"></a>
+## WaveChoice
+
+```csharp
+public sealed record WaveChoice : IEquatable<WaveChoice>
+```
+
+What a [WaveBudget](#wavebudget) may buy. `Kind`: Which: a type or a [Breed](#breed). `Cost`: What one costs. `FromWave`: The first wave it may be in. `Weight`: How often it is picked beside the others. `Traits`: What each is given besides its own.
+
+**Constructors**
+
+| | |
+|---|---|
+| `WaveChoice(ICreatureKind Kind, int Cost, int FromWave, int Weight, IReadOnlyList<Trait> Traits)` | What a [WaveBudget](#wavebudget) may buy. `Kind`: Which: a type or a [Breed](#breed). `Cost`: What one costs. `FromWave`: The first wave it may be in. `Weight`: How often it is picked beside the others. `Traits`: What each is given besides its own. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Cost { get; init; }` | What one costs. |
+| `int FromWave { get; init; }` | The first wave it may be in. |
+| `ICreatureKind Kind { get; init; }` | Which: a type or a [Breed](#breed). |
+| `IReadOnlyList<Trait> Traits { get; init; }` | What each is given besides its own. |
+| `int Weight { get; init; }` | How often it is picked beside the others. |
+
+<a id="wavegroup"></a>
+## WaveGroup
+
+```csharp
+public sealed record WaveGroup : IEquatable<WaveGroup>
+```
+
+So many of one kind of a [Wave](#wave). `Kind`: Which: a type (`Game.Enemies[EnemyId.Octorok]`, a mod's) or a [Breed](#breed). `Count`: How many. `Traits`: What each is given besides its own.
+
+**Constructors**
+
+| | |
+|---|---|
+| `WaveGroup(ICreatureKind Kind, int Count, IReadOnlyList<Trait> Traits)` | So many of one kind of a [Wave](#wave). `Kind`: Which: a type (`Game.Enemies[EnemyId.Octorok]`, a mod's) or a [Breed](#breed). `Count`: How many. `Traits`: What each is given besides its own. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Count { get; init; }` | How many. |
+| `ICreatureKind Kind { get; init; }` | Which: a type (`Game.Enemies[EnemyId.Octorok]`, a mod's) or a [Breed](#breed). |
+| `IReadOnlyList<Trait> Traits { get; init; }` | What each is given besides its own. |
+
+<a id="waveplaces"></a>
+## WavePlaces
+
+```csharp
+public sealed class WavePlaces
+```
+
+Where the creatures of a wave appear. All but [WavePlaces.At](#waveplaces) and [WavePlaces.By](#waveplaces) only pick places a walker can stand on and get to Link from.
+
+```csharp
+ctx.AddWaves("pit").Where = WavePlaces.Around(96);
+```
+
+**Methods**
+
+| | |
+|---|---|
+| `static WavePlaces Anywhere(int fromLink = 64)` | Anywhere in sight, at least so many pixels from Link. |
+| `static WavePlaces Around(int radius = 88)` | On a ring around Link, so many pixels from him. |
+| `static WavePlaces At(params (int, int)[] points)` | At these places, one after the other: pixels from the top left of the room (or of the area, outdoors), as in the data files' spawns. They are taken as they are, a wall or not. |
+| `static WavePlaces By(Func<WaveRun, (int, int)?> pick)` | By a rule of one's own: it gives a world pixel (the top left of the creature's 16 x 16), or null: not now, it is asked again a little later. |
+
+<a id="waveregistry"></a>
+## WaveRegistry
+
+```csharp
+public sealed class WaveRegistry : IEnumerable<WaveSet>, IEnumerable
+```
+
+Every fight in waves the mods made (`Game.Waves`).
+
+**Properties**
+
+| | |
+|---|---|
+| `IReadOnlyList<WaveRun> Running { get; }` | The fights going on now. |
+
+**Methods**
+
+| | |
+|---|---|
+| `WaveSet Find(string fullId)` | One by its full id ("MyMod.pit"), capitals or not; null: there is none. |
+| `IEnumerator<WaveSet> GetEnumerator()` | All of them. |
+
+<a id="waverun"></a>
+## WaveRun
+
+```csharp
+public sealed class WaveRun
+```
+
+A fight in waves going on ([WaveSet.Start](#waveset)). Saved states keep it.
+
+**Properties**
+
+| | |
+|---|---|
+| `IEnumerable<Sprite> Alive { get; }` | Those there now. |
+| `int Beaten { get; }` | How many were beaten, in all the waves. |
+| `bool IsRunning { get; }` | It goes on: neither cleared nor stopped. |
+| `int Left { get; }` | How many of the wave are still to be beaten, those that have not come yet too. |
+| `int Number { get; }` | Which wave: 1 the first (the one to come, in the rest before it). |
+| `PropertyBag Properties { get; }` | Data of a mod's own for this fight. Saved states do not keep it. |
+| `WaveState State { get; }` | Its rest, the fight, or over. |
+| `int Time { get; }` | Frames since the rest began, or the wave. |
+| `int? Total { get; }` | How many there are in all; null: they never end. |
+| `Wave Wave { get; }` | The wave listed; null: one the budget picked. |
+| `WaveSet Waves { get; }` | What is fought. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void EndRest()` | Ends the rest: the wave starts at once. |
+| `void Stop(bool takeAway = true)` | Ends it, those there taken away or left. [WaveSet.Cleared](#waveset) is not called. |
+| `override string ToString()` | "MyMod.pit wave 2 of 5". |
+
+<a id="waveset"></a>
+## WaveSet
+
+```csharp
+public sealed class WaveSet : IEnumerable<Wave>, IEnumerable
+```
+
+A fight in waves ([ModContext.AddWaves](#modcontext)): those a mod listed one after the other, then those a [WaveSet.Budget](#waveset) picks, in any room or area. Start it, and it goes on by itself until the last is beaten or Link leaves.
+
+```csharp
+var pit = ctx.AddWaves("pit");
+pit.Add().With(Game.Enemies[EnemyId.Octorok], 4);
+pit.Add().With(Game.Enemies[EnemyId.Octorok], 3).With(Game.Enemies[EnemyId.Octorok], 1, Game.Traits.Huge);
+pit.Cleared = run => Game.Link.Rupees += 50;
+Game.Events.World.RoomReady.Subscribe(e => { if (e.Room.Id == RoomId.LinksHouse) pit.Start(); });
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `IBehavior Behavior { get; set; }` | What they do instead of their kind's behavior, a [Squad](#squad) for one, so a wave fights as one; null: as their kind. |
+| `WaveBudget Budget { get; set; }` | What picks the waves after those listed; null: there are none after them. |
+| `Action<WaveRun> Cleared { get; set; }` | The last wave is beaten. |
+| `int Every { get; set; }` | Frames between two that come. |
+| `string FullId { get; }` | Its name among all: "MyMod.pit". |
+| `string Id { get; }` | Its name among the mod's. |
+| `bool InOrder { get; set; }` | They come in the order they are listed in their wave, instead of mixed. |
+| `IList<Wave> List { get; }` | The waves listed, in their order. |
+| `int MaxAtOnce { get; set; }` | Most of a wave there at once: the others come as those are beaten. |
+| `Mod Mod { get; }` | The mod that added it. |
+| `string Name { get; set; }` | A name to show; its id until one is given. |
+| `int Rest { get; set; }` | Frames of rest before each wave, the first too. |
+| `WaveRun Running { get; }` | The fight going on with these waves; null: none. |
+| `Action<WaveRun, Sprite> Spawned { get; set; }` | One came, set up and with its traits. |
+| `int? TimeLimit { get; set; }` | Frames after which the next wave starts though some are left (those there stay, and count for it; those not there yet don't come); null: only when all are beaten. The last wave has none. |
+| `int? Total { get; set; }` | How many waves in all, those of the [WaveSet.Budget](#waveset) included; null: those listed, and with a budget they never end. |
+| `int Warning { get; set; }` | Frames a glitter shows where one is about to appear; 0: none. |
+| `Action<WaveRun> WaveCleared { get; set; }` | A wave is beaten. |
+| `Action<WaveRun> WaveStarted { get; set; }` | A wave starts. |
+| `WavePlaces Where { get; set; }` | Where they appear: anywhere in sight, away from Link, unless changed. |
+
+**Methods**
+
+| | |
+|---|---|
+| `Wave Add(string name = null)` | A new wave after those listed, to fill. |
+| `IEnumerator<Wave> GetEnumerator()` | The waves listed. |
+| `WaveRun Start(int fromWave = 1)` | Starts them where Link is, from the first or another (one of these already going on is stopped). |
+| `override string ToString()` | Its full id. |
+
+<a id="wavestate"></a>
+## WaveState
+
+```csharp
+public enum WaveState
+```
+
+Where a fight in waves is.
+
+| Value | | |
+|---|---|---|
+| `Resting` | 0 | The rest before a wave. |
+| `Fighting` | 1 | A wave is there, or still coming. |
+| `Cleared` | 2 | The last wave was beaten. |
+| `Stopped` | 3 | It was stopped: by a mod, or Link left. |
 
 <a id="way"></a>
 ## Way

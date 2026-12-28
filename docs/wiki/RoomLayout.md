@@ -9,6 +9,8 @@ public enum RoomLayout
 
 How a room's 512 x 512 pixels are cut into parts, each seen alone with walls around it ([RoomDefinition.Layout](RoomDefinition)).
 
+**Reached with** `Game.RoomTypes.Playing.Room.Definition.Layout`
+
 | Value | Number | What it is |
 |---|---|---|
 | `FourQuarters` | 0 | Four quarters. |

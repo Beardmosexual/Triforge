@@ -16,6 +16,9 @@ internal static class Glitter
     public static ParticleSystem Sparks => s_sparks ??= Make(0xffc0ffff, 0xff20d8ff, 0, 0.3);
     public static ParticleSystem Bubbles => s_bubbles ??= Make(0xff80f0a0, 0xff30a040, -24, 0.9);
 
+    public static ParticleSystem Dust => s_dust ??= Make(0xffa0b0c0, 0xff607080, 30, 0.5);
+    private static ParticleSystem s_dust;
+
     private static ParticleSystem Make(uint from, uint to, double pull, double life)
     {
         const uint w = 0xffffffff;
@@ -23,6 +26,13 @@ internal static class Glitter
         (p.StartTint, p.EndTint, p.PullY, p.Life) = (from, to, pull, life);
         (p.Speed, p.EndScale, p.EndOpacity, p.Adds) = (8, 0.3, 0.2, true);
         return p;
+    }
+
+    /// <summary>A few on the 16 x 16 pixels at a place of the world.</summary>
+    public static void At(ParticleSystem p, int x, int y, int count)
+    {
+        (p.Width, p.Height) = (16, 16);
+        p.Emit(count, x + 8, y + 8);
     }
 
     /// <summary>One now and then, somewhere on it.</summary>
