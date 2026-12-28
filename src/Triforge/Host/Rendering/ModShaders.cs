@@ -85,6 +85,9 @@ public sealed class ModShaders
         }
     }
 
+    /// <summary>One of them is drawn at the HD water's step.</summary>
+    internal bool AtWater => _passes.Exists(s => !s.Fx.Failed && s.Fx.Step == FxStep.Water);
+
     /// <summary>One of them is drawn in this step's place.</summary>
     internal bool Takes(FxStep step) => _passes.Exists(s => !s.Fx.Failed && s.Fx.Step == step && s.Fx.Place == FxPlace.Instead);
 

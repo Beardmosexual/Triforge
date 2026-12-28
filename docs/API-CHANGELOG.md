@@ -2,6 +2,15 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.9
+
+- **Pictures see-through, turned, resized.** `Game.Graphics.DrawWorld` and `DrawScreen` with a `PictureStyle`: `Opacity`, `Adds` (as light),
+  `Angle`, `Scale`, `ScaleX`, `ScaleY`, `PivotX`, `PivotY`, `Tint`, `Priority`, `InFront`, `FlipX`, `FlipY`, `Flash`. A picture's
+  half-transparent pixels show as they are when it is drawn with one; `ModImage.Crop`, `Strip` and `Recolor` keep them.
+  See [Graphics](wiki/Graphics.md#see-through-turned-resized).
+- **Particles.** `Game.Graphics.AddParticles(image)` (`ParticleSystem`, `Particle`): smoke, sparks, leaves, magic, a number each second or in
+  bursts (`Emit`), with `Appearing` and `Moving` for a mod's own way of moving them.
+
 ## 14.7
 
 - **The scenery in other colors.** `Game.World.Tiles.Recolor(color, where)`, `RecolorOutdoors`, `RecolorInRoom`, `RecolorTiles` (`TileRecolor`: `On`,

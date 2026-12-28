@@ -197,6 +197,7 @@ public static partial class ZeldaRtl
             WindowLine(hdmaChans[1], i);
         }
         HudView.EndDrawing(Env.ppu);
+        Env.ppu.EndDrawing();   // port: the mods' see-through pictures
         if (fog)
         {
             Env.ppu.bgLayer[0].hScroll = fogH;

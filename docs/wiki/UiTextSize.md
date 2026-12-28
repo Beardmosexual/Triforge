@@ -7,6 +7,8 @@
 public enum UiTextSize
 ```
 
+Size of text: the help and details, the lists, the titles.
+
 | Value | Number | What it is |
 |---|---|---|
 | `Small` | 0 |  |

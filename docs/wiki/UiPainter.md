@@ -7,69 +7,71 @@
 public sealed class UiPainter
 ```
 
+Drawing of the HD screens at the window's size: the theme's background, panels, text (any letter the font has, '?' for the others), wrapping, icons, toggles, arrows, pictures. Positions are window pixels; [UiPainter.S](UiPainter) is the scale of the design (1 at a 720-pixel high window) to size things with. Used between Begin and End.
+
 **Properties**
 
 | Member | What it does |
 |---|---|
-| `float Alpha { get; set; }` |  |
-| `Vector2 Corner { get; }` |  |
-| `float FingerHeight { get; }` |  |
-| `float Foot { get; set; }` |  |
-| `float GameScale { get; }` |  |
-| `Rectangle GameView { get; }` |  |
-| `int Height { get; }` |  |
-| `bool Moved { get; }` |  |
-| `float S { get; }` |  |
-| `float TextZoom { get; }` |  |
-| `double Time { get; }` |  |
-| `bool Touching { get; }` |  |
-| `int Width { get; }` |  |
+| `float Alpha { get; set; }` | The opacity everything is drawn with, 0 to 1 (1: opaque); the screens' fades set it. |
+| `Vector2 Corner { get; }` | The top right corner left free over the game (window pixels): under the signs the game shows there itself (the time played, the frames per second, the sound off, the game sped up) and beside the touch screen's buttons. What a mod keeps in that corner is drawn left of this point and down from it. |
+| `float FingerHeight { get; }` | How high what is drawn over the game must be to be tapped with a finger (window pixels), about the height of the buttons drawn on the touch screen; 0 when the game is not played by touch. |
+| `float Foot { get; set; }` | The bottom left corner over the game, where what is said is written: the height its lines start from, going up (window pixels: the window's foot until something is written there). A mod that writes there does it above this height, then puts it at the top of its own lines: those of the next mod stand over them. |
+| `float GameScale { get; }` | Window pixels per game pixel. A drawing of the HUD that is to be as big as the game's own there multiplies it by the HUD's size (Game.Ui.Hud.Size). |
+| `Rectangle GameView { get; }` | Where the game's picture is in the window (window pixels). |
+| `int Height { get; }` | The window's height, pixels. |
+| `bool Moved { get; }` | The player put this drawing at a place of their own (the options' Move the HUD): it shows there by itself. What it makes way for at its usual place is not in its way there. |
+| `float S { get; }` | The scale of the design: 1 when the design's 1280 x 720 just fits the window, more in a bigger window. Multiply sizes by it. |
+| `float TextZoom { get; }` | How much bigger the text is drawn than the design's (the options' Menu text size: 1, 1.15 or 1.3 on the screens, 1 over the playing game). Lines and boxes sized from [UiPainter.LineHeight](UiPainter) grow with it. |
+| `double Time { get; }` | The screens' clock in seconds, to animate with. |
+| `bool Touching { get; }` | The screen is used with the fingers (a phone, no controller connected), and it is one made for them: it has no key to explain (`Hints` draws nothing), and what is tapped is big enough for a finger, 44 * [UiPainter.S](UiPainter) high or more. |
+| `int Width { get; }` | The window's width, pixels (for a drawing of the HUD at another size, [UiPainter.DrawAt](UiPainter): as many of those it draws with). |
 
 **Methods**
 
 | Member | What it does |
 |---|---|
-| `void Arrow(Vector2 c, int dir, float size, Color color)` |  |
-| `void Background(float opacity = 1f)` |  |
-| `void Check(Vector2 c, float r, Color disc, bool cross = false)` |  |
-| `void Circle(Vector2 c, float r, Color color)` |  |
-| `void Clip(Rectangle? r)` |  |
-| `void Disc(Vector2 c, float r, Color color)` |  |
-| `string Ellipsis(string text, float width, UiTextSize size)` |  |
-| `void Fill(Rectangle r, Color c)` |  |
-| `SpriteFont Font(UiTextSize size)` |  |
-| `void Frame(Rectangle r, Color c, int thickness)` |  |
-| `bool FreshPhoto(string path, Rectangle dest)` |  |
-| `Vector2 GamePoint(float x, float y)` |  |
-| `void Glow(Vector2 c, float rx, float ry, Color color)` |  |
-| `float Glyph(string action, float x, float y, bool draw = true)` |  |
-| `bool HintArea(string action, float x, float y, float width)` |  |
-| `float Hints(float x, float y, params (string, string)[] hints)` |  |
-| `float HintsWidth(params (string, string)[] hints)` |  |
-| `float Key(string key, float x, float y)` |  |
-| `void Line(Vector2 a, Vector2 b, float width, Color c)` |  |
-| `float LineHeight(UiTextSize size)` |  |
-| `float Logo(float x, float y, float height)` |  |
-| `Vector2 Measure(string text, UiTextSize size)` |  |
-| `float PadButton(string b, float x, float cy, bool draw = true)` |  |
-| `void Panel(Rectangle r, Color? accent = null)` |  |
-| `float Paragraph(string text, float x, float y, float width, Color color, UiTextSize size = UiTextSize.Normal, int maxLines = 2147483647)` |  |
-| `Point Photo(string path, Rectangle dest, Rectangle? source = null, float alpha = 1f)` |  |
-| `void Pixels(int w, int h, uint[] rgba, Rectangle dest)` |  |
-| `void Ringed(Rectangle r)` |  |
-| `void Round(Rectangle r, Color c, float radius)` |  |
-| `void RoundFrame(Rectangle r, Color c, float radius)` |  |
-| `float Scale(UiTextSize size)` |  |
-| `float Text(string text, float x, float y, Color color, UiTextSize size, float zoom)` |  |
-| `float Text(string text, float x, float y, Color color, UiTextSize size = UiTextSize.Normal)` |  |
-| `float TextCentered(string text, float cx, float y, Color color, UiTextSize size, float zoom)` |  |
-| `void TextCentered(string text, float cx, float y, Color color, UiTextSize size = UiTextSize.Normal)` |  |
-| `void TextRight(string text, float right, float y, Color color, UiTextSize size = UiTextSize.Normal)` |  |
-| `Rectangle Toggle(float right, float y, bool on, bool focused)` |  |
-| `void Triangle(Vector2 c, int dir, float size, Color color)` |  |
-| `float UnderAchievement(float y)` |  |
-| `void Veil(int w, int h, Color[] colors, Rectangle dest)` |  |
-| `Rectangle WhereShown(Rectangle drawn)` |  |
-| `List<string> Wrap(string text, float width, UiTextSize size, int maxLines = 2147483647)` |  |
+| `void Arrow(Vector2 c, int dir, float size, Color color)` | A small arrow head pointing left (-1) or right (+1), centerd at c. |
+| `void Background(float opacity = 1f)` | The theme's background over the whole window: gradient, sparkles drifting up (opacity: over the game). |
+| `void Check(Vector2 c, float r, Color disc, bool cross = false)` | A check mark in a disc (done), or a cross (failed). |
+| `void Circle(Vector2 c, float r, Color color)` | A crisp disc. |
+| `void Clip(Rectangle? r)` | From now on only what falls inside `r` is drawn (a scrolled panel); null: everywhere again. |
+| `void Disc(Vector2 c, float r, Color color)` | A filled disc. `c`: Its center, window pixels. `r`: Its radius, pixels. `color`: Its color. |
+| `string Ellipsis(string text, float width, UiTextSize size)` | The text cut with "…" to fit a width. |
+| `void Fill(Rectangle r, Color c)` | A rectangle filled with a color. |
+| `SpriteFont Font(UiTextSize size)` | The font a size of text is drawn with: the title font for Large and Title, the text font for Small and Normal. |
+| `void Frame(Rectangle r, Color c, int thickness)` | A rectangle's outline, drawn inside it. `r`: The rectangle, window pixels. `c`: Its color. `thickness`: The outline's width, pixels. |
+| `bool FreshPhoto(string path, Rectangle dest)` | A picture file that may change while the game runs (a preview taken during play): loaded again when its file is newer, smoothed, cut to fill `dest` (its middle kept). False: no file there. |
+| `Vector2 GamePoint(float x, float y)` | A point of the game's 256-wide view (game pixels: the wide sides are negative / past 256, as Game.Link.ScreenX) in window pixels, e.g. to draw around Link. |
+| `void Glow(Vector2 c, float rx, float ry, Color color)` | A soft glow (an ellipse fading out) centerd at c. |
+| `float Glyph(string action, float x, float y, bool draw = true)` | One menu action's key or button as the player's device shows it ("Confirm", "Back", "PrevTab", "NextTab", "PageUp", "PageDown", "Clear", "UpDown", "LeftRight", "Cross"), its left at x and its text's top at y; returns its width (`draw` false: only the width). 0 on a screen used with the fingers. For one button where the eye looks for it (L and R on each side of a title); a line of help is `Hints`. The mouse presses it as the key itself. |
+| `bool HintArea(string action, float x, float y, float width)` | A line of help of the screen's own ([UiPainter.Glyph](UiPainter), then its words) that the mouse presses as the key itself, the screen seeing that key and no click: "Confirm", "Back", "PrevTab", "NextTab", "PageUp", "PageDown" or "Clear" (another is left alone). `Hints` does it for its own. Its left at x, its text's top at y. Returns The mouse is on it: its words are drawn brighter. |
+| `float Hints(float x, float y, params (string, string)[] hints)` | Control hints along a line: pairs of a key and what it does. The engine's keys (`EngineTexts.Keys...`: confirm, back, the directions, the tabs, the pages) are drawn as the device the player used last presses them: the keyboard's keys, or the controller's own buttons (Xbox, PlayStation or Nintendo, through the player's bindings); any other key as a key cap. Returns the width used. |
+| `float HintsWidth(params (string, string)[] hints)` | The width `Hints` takes. |
+| `float Key(string key, float x, float y)` | A key or button name in a little box (control hints); returns its width. |
+| `void Line(Vector2 a, Vector2 b, float width, Color c)` | A straight line from `a` to `b`, `width` pixels wide. |
+| `float LineHeight(UiTextSize size)` | The height of a line of text of that size, window pixels. |
+| `float Logo(float x, float y, float height)` | The logo with its height `height`, its top left at (x, y); returns its width. |
+| `Vector2 Measure(string text, UiTextSize size)` | The width and height of a text of that size as drawn, window pixels (null: an empty text). |
+| `float PadButton(string b, float x, float cy, bool draw = true)` | One of the Super Nintendo pad's buttons, its left at x, centred on cy: A (red), B (yellow), X (blue), Y (green) as round buttons with their letter, L and R as grey shoulder buttons, the cross (Cross, UpDown, LeftRight: the ways lit in gold), Start and Select. Returns its width. |
+| `void Panel(Rectangle r, Color? accent = null)` | A panel: dark rounded inside, a thin golden frame (brighter with an accent). |
+| `float Paragraph(string text, float x, float y, float width, Color color, UiTextSize size = UiTextSize.Normal, int maxLines = 2147483647)` | Wrapped text in a column of the given width, at most maxLines lines; returns the height used. |
+| `Point Photo(string path, Rectangle dest, Rectangle? source = null, float alpha = 1f)` | A picture file (PNG / JPG) drawn in its true colors and smoothed (an illustration, a photo), not as pixel art: `source` is the part of the picture to show (null: all of it), stretched into `dest`. Loaded once per path. Returns the picture's size (0 x 0: none at that path). |
+| `void Pixels(int w, int h, uint[] rgba, Rectangle dest)` | Pixels (RGBA 0xAABBGGRR, alpha under 128 not drawn) of w x h, drawn enlarged into a rectangle (sharp pixels: as big as fits by a whole number, centered; the whole rectangle when it is smaller than the picture). The textures are reused from frame to frame. For soft colors: [UiPainter.Veil](UiPainter). |
+| `void Ringed(Rectangle r)` | The chosen thing's ring: white outside, dark inside (the Triforge look). |
+| `void Round(Rectangle r, Color c, float radius)` | A rounded rectangle filled with `c` (corners of radius `radius`). |
+| `void RoundFrame(Rectangle r, Color c, float radius)` | A rounded rectangle's frame (about 1.5 pixels at the UI's scale). |
+| `float Scale(UiTextSize size)` | How much a size's font is scaled when drawn (the design's scale times the size's own factor). |
+| `float Text(string text, float x, float y, Color color, UiTextSize size, float zoom)` | Text with its top left at (x, y), `zoom` times its size's letters (a line that must fit); returns its width. |
+| `float Text(string text, float x, float y, Color color, UiTextSize size = UiTextSize.Normal)` | Text with its top left at (x, y); returns its width. |
+| `float TextCentered(string text, float cx, float y, Color color, UiTextSize size, float zoom)` | Text centerd on x, `zoom` times its size's letters (a big title); returns its height. |
+| `void TextCentered(string text, float cx, float y, Color color, UiTextSize size = UiTextSize.Normal)` | Text centerd on x. |
+| `void TextRight(string text, float right, float y, Color color, UiTextSize size = UiTextSize.Normal)` | Text with its top right at (right, y). |
+| `Rectangle Toggle(float right, float y, bool on, bool focused)` | An on / off switch with its knob, its right edge at x, centerd on y. |
+| `void Triangle(Vector2 c, int dir, float size, Color color)` | A small solid triangle pointing left (-1) or right (+1), centred at c (the values' arrows). |
+| `float UnderAchievement(float y)` | The height `y`, or lower while the card of an achievement shows at the top of the picture: what a mod draws there over the game goes down under that card as it comes, and back. |
+| `void Veil(int w, int h, Color[] colors, Rectangle dest)` | A veil over a rectangle: `w` x `h` colors spread evenly over it, row after row, each going softly into the next: a darkness with holes of light, a fog, the light of a whole room, drawn at once whatever their number. The colors are those of every drawing here: `Color.Black * 0.6f` darkens what is under it, and one without opacity (`new Color(40, 25, 5, 0)`) adds its light to it. |
+| `Rectangle WhereShown(Rectangle drawn)` | Where a box of this drawing shows in the window, moved by the player or not, at any size: for what is clicked or tapped on it. `drawn`: The box as the mod draws it, window pixels. |
+| `List<string> Wrap(string text, float width, UiTextSize size, int maxLines = 2147483647)` | The text cut into lines no wider than `width`, at spaces (a word wider than that, a folder's path, goes on over the next lines); a line break in the text starts a new line. Past `maxLines` the rest is dropped and the last line kept ends with "…". |
 
 **Types used here:** [UiTextSize](UiTextSize)

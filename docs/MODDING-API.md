@@ -1796,6 +1796,15 @@ are shown (`ShownTile`). Engine: `Ppu.ReadTile`, `Ppu.extRecolored`, made again 
 is shown at that moment, so that animations and palettes changed by the game follow; the colors given to a mod are those
 before `PaletteFade`'s fade, played on its answers. Nothing is done without a `TileRecolor` that is on. The Super Nintendo's mosaic shows them too.
 
+```csharp
+void Game.Graphics.DrawWorld(ModImage, int frame, double x, double y, PictureStyle style);    // DrawScreen: the same on the screen
+ParticleSystem Game.Graphics.AddParticles(ModImage image);                                    // Rate, Emit(count[, x, y]), Clear(), Remove()
+```
+ModApi 14.9: pictures see-through, as light, turned, resized, tinted (`PictureStyle`) and particles (`ParticleSystem`, moved once a game frame in
+`GraphicsRegistry.RunParticles`, with their own random numbers so that replays hold). Engine: `Ppu.ExtObj.Style`, `Ppu.Mix.cs`: what is
+opaque goes among the line's sprites as any mod's picture; the rest is kept in `Ppu.extMix`, a pixel of the console's each, and laid over the
+finished picture (`Ppu.EndDrawing`), or after the HD water where some is in view (`HdLayers.HasOver`, `ShaderPipeline.DrawOver`).
+
 Any picture with any behavior: draw it with Game.Graphics.DrawWorld and give its tiles the matching behavior (null
 puts the game's back). Outdoors through GameHost.World.TileAttrAt (Link, enemies, shots); in a room written into
 its behavior table once Link is in (after the game built it). Any game attribute value can be cast to TileBehavior.

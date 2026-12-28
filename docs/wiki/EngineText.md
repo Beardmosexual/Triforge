@@ -7,21 +7,23 @@
 public sealed class EngineText : IText
 ```
 
+One text of the engine's own screens (the options, the pause menu, the mods' pages, the loading screen...): its key, the text it was made with, the text shown now (a mod may change it). A text with {0}, {1}... has parts filled in when shown ([EngineText.Format](EngineText)).
+
 **Properties**
 
 | Member | What it does |
 |---|---|
-| `bool IsChanged { get; }` |  |
-| `string Key { get; }` |  |
-| `string Name { get; }` |  |
-| `string Original { get; }` |  |
-| `string Text { get; set; }` |  |
-| `string Where { get; }` |  |
+| `bool IsChanged { get; }` | A mod changed it. |
+| `string Key { get; }` | Its name, by screen and use ("pause.continue", "options.VIDEO.Filter.label", "hints.back"). |
+| `string Name { get; }` | Its [EngineText.Key](EngineText). |
+| `string Original { get; }` | The text it was made with. |
+| `string Text { get; set; }` | The text shown now; set it to show another (null: the original back). |
+| `string Where { get; }` | Where it shows, in words. |
 
 **Methods**
 
 | Member | What it does |
 |---|---|
-| `string Format(params object[] parts)` |  |
-| `void Reset()` |  |
-| `override string ToString()` |  |
+| `string Format(params object[] parts)` | The text with its {0}, {1}... filled in (a changed text that does not fit them: the original's). |
+| `void Reset()` | The original back. |
+| `override string ToString()` | The text shown now ([EngineText.Text](EngineText)). |

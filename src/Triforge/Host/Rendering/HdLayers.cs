@@ -72,6 +72,12 @@ public sealed class HdLayers
     public bool HasLightMap => _prep.HasLightMap;
     public bool HasWater => _prep.HasWater;
 
+    /// <summary>The mods' see-through pictures of this picture, to be laid once its water is drawn (Ppu.extMix): without water in view
+    /// they are in the picture already.</summary>
+    public bool HasOver { get; private set; }
+    private readonly TextureRing _over = new();
+    public Texture2D Over => _over.Now;
+
     /// <summary>Before the PPU draws: which passes this picture has, and what the PPU must capture for them.</summary>
     public void Choose()
     {
@@ -90,6 +96,7 @@ public sealed class HdLayers
         Mods.Choose(GameHost.PortAdditions && !IsPreview, !WorldMapArt.Drawn && !ZeldaRtl.DungeonMapShown);
         var ppu = ZeldaRtl.Env.ppu;
         ppu.enhCapture = NeedWater || NeedLightMap || Mods.NeedScene;
+        ppu.extMixKept = WaterOn || Mods.AtWater;   // (the water is drawn over the picture: what is see-through goes over it)
         ppu.enhNoMath = (LightsOn || Mods.Takes(FxStep.Lights)) && HdScene.InDarkRoom() || HdScene.GameRainHidden()
             || HdScene.SunHidden();   // (the rain overlay and the woods' sunlit canopy are the color math)
     }
@@ -105,6 +112,10 @@ public sealed class HdLayers
                 cfg.EnhShadows, cfg.EnhReflections || Mods.NeedWater);
         }
         Profiler.End("HD scene (CPU)", pt);
+        var ppu = ZeldaRtl.Env.ppu;
+        HasOver = ppu.extMixed && ppu.extMixKept && ppu.enhCapture && HdScene.HasWater;
+        if (ppu.extMixed && ppu.extMixKept && !HasOver)
+            ppu.LayMix(pixels, pitch, scale);
         _frame = frame;
         if (firstPicture)
         {
@@ -130,6 +141,8 @@ public sealed class HdLayers
         {
             _prep.Run(picture, scale, NeedLightMap, NeedWater, Mods.NeedDepths);
         }
+        if (HasOver)
+            _over.Next(_gd, Snes.Ppu.kPpuXPixels, 240).SetData(ZeldaRtl.Env.ppu.extMix);
         Mods.DrawMaps(picture, _frame, picture.Width / scale, picture.Height / scale);
         Profiler.End("HD maps (GPU calls)", pt);
     }

@@ -7,34 +7,36 @@
 public abstract class UiScreen
 ```
 
+An HD screen of the engine: drawn at the window's size over the paused game.
+
 **Its kinds** [ModHdScreen](ModHdScreen)
 
 **Properties**
 
 | Member | What it does |
 |---|---|
-| `double Age { get; }` |  |
-| `virtual bool DimsGame { get; }` |  |
-| `bool IsClosed { get; }` |  |
-| `virtual bool KeepsSound { get; }` |  |
-| `virtual bool RunsGame { get; }` |  |
-| `virtual bool ShowsGame { get; }` |  |
-| `virtual bool TakesKeyboard { get; }` |  |
+| `double Age { get; }` | Seconds since the screen opened. |
+| `virtual bool DimsGame { get; }` | The game showing through is dimmed (pause menus); a screen over the playing game (a chat line) keeps it bright. |
+| `bool IsClosed { get; }` | The screen asked to close ([UiScreen.Close](UiScreen)); the engine takes it away. |
+| `virtual bool KeepsSound { get; }` | The sound goes on while this screen is open (the game's music, a preview), as under the game's own item menu; else the game is silent with its frames paused. |
+| `virtual bool RunsGame { get; }` | The game runs under it (the inspector's Run), its buttons still the screen's; else it is paused. |
+| `virtual bool ShowsGame { get; }` | The game shows through, dimmed (pause menus), or the theme's background covers it. |
+| `virtual bool TakesKeyboard { get; }` | It takes the whole keyboard (typed text, every key): the host's own keys (P, F1-F10, F12...) wait while it is on top. Ctrl+I still toggles the inspector. |
 
 **Events**
 
 | Member | What it does |
 |---|---|
-| `event Action Closed` |  |
+| `event Action Closed` | Called once after the screen closed (after OnClose), by whoever opened it. |
 
 **Methods**
 
 | Member | What it does |
 |---|---|
-| `void Close()` |  |
-| `abstract void Draw(UiPainter p)` |  |
-| `virtual void OnClose()` |  |
-| `virtual int ReserveRight(int windowWidth, int windowHeight)` |  |
-| `abstract void Update(UiInput input)` |  |
+| `void Close()` | Closes the screen (at the end of this frame). |
+| `abstract void Draw(UiPainter p)` | Draws the screen, at the window's size. |
+| `virtual void OnClose()` | Called once when the screen closes. |
+| `virtual int ReserveRight(int windowWidth, int windowHeight)` | Window pixels it keeps on the right (a side panel): the game's picture fits in the rest. |
+| `abstract void Update(UiInput input)` | One frame of the screen: what the player did. |
 
 **Types used here:** [UiInput](UiInput), [UiPainter](UiPainter)
