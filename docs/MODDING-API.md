@@ -492,6 +492,8 @@ only), then their steering, `Step()`, `FaceMovement()`; write one with `Steer(ac
   `World.FightScored`), types of rooms in every room of a big room. The guide: docs/wiki/Fight-Scores.md.
 - 14.29: `ModContext.AddHealthBars` (`BarsFor`, `BarsPlace`, `BarPart`), `AddDamageNumbers`, `AddWaveCounter`; `ResultsScreen`, `Scoring.ResultsAfter`; `ShopPage`,
   `Game.Shops.OpenPage`. `PictureStyle.FootY/Stands`, a mod's own `GameEvent<T>`, `Raise`. The guide: docs/wiki/Fight-Screens.md.
+- 14.30: perks (`ModContext.AddPerk`, `Perk`, `PerkPart`), their sets and the choice of cards (`ModContext.AddPerkSet`, `PerkSet`), the numbers they change (`Game.Perks`,
+  `ModContext.AddPerkNumber`), `DamageArgs.Sword` (`SwordBlow`). The guide: docs/wiki/Perks.md.
 - `All(params parts)` (each frame in order, the game's look once), `When(test, then, otherwise = Original)`,
   `Near(range, near, far = Original, target)`.
 ```csharp

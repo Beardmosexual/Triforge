@@ -20,7 +20,7 @@ internal static partial class ModHooks
     private static readonly InputArgs s_input = new();
     private static readonly List<(int Item, ItemSource Source)> s_items = new();
     private static ItemSource? s_givingSource;   // where the item the game is giving comes from (ItemGiving, then ItemReceived)
-    private static readonly Dictionary<int, (int cls, bool hammer, bool thrown)> s_hitClass = new();   // the last hit of each sprite slot (ModHost.Enemies.SpriteHit)
+    private static readonly Dictionary<int, (int cls, bool hammer, bool thrown, SwordBlow? sword)> s_hitClass = new();   // the last hit of each sprite slot (ModHost.Enemies.SpriteHit)
 
     // State seen at the end of the previous frame.
     private static bool s_started;
@@ -90,6 +90,7 @@ internal static partial class ModHooks
             ScoreRunner.PutBack(null);
             HealthRunner.PutBack(null);
             ShopRunner.PutBack(null);
+            PerkRunner.PutBack(null);
             LinkMoves.PutBack(null);
             int file = srm_var1 >> 1;   // the state's game file: its data as last saved
             if (file >= 1 && file <= 3)
@@ -102,6 +103,7 @@ internal static partial class ModHooks
             LinkWornGear.Instance.FileStarted();
             GameRandom.Instance.FileStarted();
             BottleHolds.Instance.FromFileData();
+            PerkRunner.FromFileData();
             RoomStore.EntranceHi = 0;
         }
         TextRegistry.Instance.Clear();
@@ -166,32 +168,37 @@ internal static partial class ModHooks
         ModHost.Events.Bonk = () => EventHub.Instance.Player.Bonked.Raise(new FrameArgs(s_frame));
         ModHost.Player.LinkDamage = dmg =>
         {
-            if (!EventHub.Instance.Player.Damaging.HasHandlers && !TraitRunner.Any)
+            if (!EventHub.Instance.Player.Damaging.HasHandlers && !TraitRunner.Any && !PerkRunner.Any)
                 return dmg;
             var a = new DamageArgs { Amount = dmg, Attacker = s_linkHitBy.frame >= s_frame - 1 ? ActorTable.At(s_linkHitBy.slot) : null };
             s_linkHitBy = (-1, -10);
             TraitRunner.HurtingLink(a);
             StatusRunner.Damaging(Game.Link, a);
+            PerkRunner.Hurting(a);
             EventHub.Instance.Player.Damaging.Raise(a);
+            PerkRunner.Hurt(a);
             if (!a.Cancel)
                 TraitRunner.Inflict(a.Attacker, Game.Link);
             return a.Cancel ? (byte)0 : (byte)System.Math.Clamp(a.Amount, 0, 0xa0);
         };
         ModHost.Enemies.SpriteDamage = (k, dmg) =>
         {
-            if (!EventHub.Instance.Sprites.Damaging.HasHandlers && TraitRunner.At(k) == null || dmg == 0)
+            if (!EventHub.Instance.Sprites.Damaging.HasHandlers && TraitRunner.At(k) == null && !PerkRunner.Any || dmg == 0)
                 return dmg;
-            var hit = s_hitClass.Remove(k, out var h) ? h : (cls: -1, hammer: false, thrown: false);
-            var a = new DamageArgs { Sprite = ActorTable.At(k), Amount = dmg, DamageClass = hit.cls, ByHammer = hit.hammer && !hit.thrown, ByThrown = hit.thrown };
+            var hit = s_hitClass.Remove(k, out var h) ? h : (cls: -1, hammer: false, thrown: false, sword: null);
+            var a = new DamageArgs { Sprite = ActorTable.At(k), Amount = dmg, DamageClass = hit.cls, ByHammer = hit.hammer && !hit.thrown, ByThrown = hit.thrown, Sword = hit.sword };
             a.Status = hit.cls < 0 ? StatusRunner.HurtingNow(k) : null;
             TraitRunner.Damaging(a.Sprite, a);
             StatusRunner.Damaging(a.Sprite, a);
+            PerkRunner.Striking(a);
             EventHub.Instance.Sprites.Damaging.Raise(a);
+            PerkRunner.Struck(a);
             return a.Cancel ? (byte)0 : (byte)System.Math.Clamp(a.Amount, 0, 250);
         };
         ModHost.Enemies.SpriteHit = (k, cls, hammer, thrown) =>
         {
-            s_hitClass[k] = (cls, hammer, thrown);
+            s_hitClass[k] = (cls, hammer, thrown, cls is < 1 or > 5 || hammer || thrown ? null : !ZeldaGame.Sprite.ByHand ? SwordBlow.Beam :
+                link_is_running != 0 ? SwordBlow.Dash : button_b_frames >= 0x80 ? SwordBlow.Spin : button_b_frames >= 9 ? SwordBlow.Held : SwordBlow.Cut);
             ScoreRunner.Hit(k, cls, hammer, thrown);
             FightDrawing.Attacked(k);
         };
@@ -229,6 +236,7 @@ internal static partial class ModHooks
             GameMap.Instance.ToFileData();
             GameRandom.Instance.ToFileData();
             BottleHolds.Instance.ToFileData();
+            PerkRunner.ToFileData();
             SaveMods.Record();   // which mods (and versions) this file was saved with
             foreach (var d in ModLoader.FileStores)
                 d.Save(file);
@@ -429,6 +437,7 @@ internal static partial class ModHooks
         }
         inputs = ItemUsing(inputs);
         inputs = GameCutscenes.Instance.Inputs(inputs);
+        inputs = PerkRunner.Inputs(inputs);
         s_prevButtons = (Buttons)(inputs & 0xfff);
         LightRegistry.Instance.NewFrame();
         EventHub.Instance.Frame.Starting.Raise(new FrameArgs(s_frame));
@@ -491,6 +500,7 @@ internal static partial class ModHooks
                 LinkWornGear.Instance.FileStarted();
                 GameRandom.Instance.FileStarted();
                 BottleHolds.Instance.FromFileData();
+                PerkRunner.FromFileData();
                 SpritesAreBack = false;
                 EventHub.Instance.Game.FileStarted.Raise(f);
             }
@@ -654,6 +664,7 @@ internal static partial class ModHooks
         ExtZoom.Advance();
         TraitRunner.AfterFrame();
         ShopRunner.AfterFrame();
+        PerkRunner.AfterFrame();
         ScoreRunner.AfterFrame();   // (before the waves: the blow that ends a fight counts)
         WaveRunner.AfterFrame();
         RoomPlayRunner.AfterFrame();

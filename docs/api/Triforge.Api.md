@@ -1169,6 +1169,34 @@ What a bar shows, for a mod that draws it itself ([HealthBars.Draw](#healthbars)
 | `Sprite Sprite { get; init; }` | Whose it is; with [HealthBars.Together](#healthbars), the first of them. |
 | `float Unit { get; init; }` | A game pixel in window pixels, at the bars' size. |
 
+<a id="beampart"></a>
+## BeamPart
+
+```csharp
+public class BeamPart : PerkPart
+```
+
+His sword throws its beam at any health.
+
+**Constructors**
+
+| | |
+|---|---|
+| `BeamPart(string id = "beam")` | One that is there from the first sword on. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<int, double> Damage { get; set; }` | What the beam takes, by what it would. |
+| `int FromSword { get; set; }` | The weakest sword that throws it: 1 the Fighter's Sword. |
+
+**Methods**
+
+| | |
+|---|---|
+| `protected override void OnStriking(HeldPerk held, DamageArgs blow)` | The same for a class made from this one. |
+
 <a id="behavior"></a>
 ## Behavior
 
@@ -1753,6 +1781,50 @@ What kind of land an overworld area is ([Area.Biome](#area)): what lives there, 
 | `Graveyard` | 8 | A graveyard (the sanctuary's graves, the Dark World's). |
 | `Castle` | 9 | Around Hyrule Castle (the Pyramid in the Dark World). |
 
+<a id="blastpart"></a>
+## BlastPart
+
+```csharp
+public class BlastPart : PerkPart
+```
+
+A ring of light that runs outward and hurts whom it reaches: round Link with every third swing, or from each enemy he beats.
+
+```csharp
+var perk = ctx.AddPerk("wide", "Wide cut");
+perk.Parts.Add(new BlastPart { At = PerkMoment.Swing, Every = _ => 3, Within = 42, Radius = n => 32 + 12 * n });
+perk.Parts.Add(new BlastPart { At = PerkMoment.Beaten, Delay = 7, Radius = n => 18 + 9 * n, Damage = Perk.Steps(1, 1.3, 1.6) });
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `BlastPart(string id = "blast")` | One that comes from each enemy beaten, until changed. |
+
+**Properties**
+
+| | |
+|---|---|
+| `PerkMoment At { get; set; }` | When it comes. |
+| `bool Chains { get; set; }` | One comes from somebody beaten by another: true lets them set each other off. |
+| `uint Color { get; set; }` | Its color, 0xAABBGGRR. |
+| `Func<int, double> Damage { get; set; }` | How much it hurts, in cuts of his sword. |
+| `int Delay { get; set; }` | Frames before it starts. |
+| `Func<int, double> Every { get; set; }` | Only every so-manieth time; null: each time. |
+| `int Frames { get; set; }` | How many frames it runs. |
+| `StatusEffect Gives { get; set; }` | What it gives those it hurts; null: nothing. |
+| `Func<int, double> Radius { get; set; }` | How far it reaches, pixels. |
+| `SoundEffect? Sound { get; set; }` | Its sound; null: none. |
+| `Func<Sprite, bool> Which { get; set; }` | Whom it hurts; null: every enemy. |
+| `int Within { get; set; }` | With [BlastPart.Every](#blastpart): only those count that come within so many frames of the one before; 0: all. |
+
+**Methods**
+
+| | |
+|---|---|
+| `protected override void OnHappened(HeldPerk held, PerkEvent what)` | The same for a class made from this one. |
+
 <a id="bodypose"></a>
 ## BodyPose
 
@@ -2225,6 +2297,35 @@ What a mod screen draws on: the size of the game picture in game pixels (256 or 
 | `void FillRect(int x, int y, int w, int h, Color c)` | Fills a rectangle with a color. |
 | `void SetPixel(int x, int y, Color c)` | Sets one pixel. |
 
+<a id="catchpart"></a>
+## CatchPart
+
+```csharp
+public class CatchPart : PerkPart
+```
+
+A fall into a pit that does not count: he flies back to where he last stood.
+
+**Constructors**
+
+| | |
+|---|---|
+| `CatchPart(string id = "catch")` | One fall in each room for each time he has the perk, until changed. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Action<HeldPerk> Caught { get; set; }` | He was caught. |
+| `Func<int, double> Falls { get; set; }` | How many falls until he comes into another room. |
+
+**Methods**
+
+| | |
+|---|---|
+| `protected override void OnHappened(HeldPerk held, PerkEvent what)` | The same for a class made from this one. |
+| `protected override void OnUpdated(HeldPerk held)` | The same for a class made from this one. |
+
 <a id="chestargs"></a>
 ## ChestArgs
 
@@ -2547,9 +2648,14 @@ Damage about to be dealt (health units: eighths of a heart for Link); handlers m
 | `bool BySword { get; }` | The sword hit it (a slash, a beam, a spin). |
 | `bool ByThrown { get; }` | Something thrown hit it: a pot, a bush, a stone, a stunned enemy. |
 | `bool Cancel { get; set; }` | True: no damage at all. |
+| `double Cuts { get; }` | What a perk's blow is worth in cuts of Link's sword, before his perks' numbers: for a mod that counts health its own way. 0: no perk's. |
+| `bool IsLucky { get; }` | A lucky blow ([PerkRegistry.Luck](#perkregistry)). |
 | `bool IsUnknownSource { get; }` | What hit is not known: the sprite's touch on Link, a mod's Hurt. Else [DamageArgs.BySword](#damageargs), [DamageArgs.ByHammer](#damageargs), [DamageArgs.ByThrown](#damageargs) or [DamageArgs.Weapon](#damageargs) says what. |
+| `HeldPerk Perk { get; }` | The perk of Link's whose own blow this is ([BlastPart](#blastpart), [OrbitPart](#orbitpart)...); null: none. |
+| `PerkPart PerkPart { get; }` | The part of [DamageArgs.Perk](#damageargs) that struck. |
 | `Sprite Sprite { get; }` | The sprite being hurt (Game.Events.Sprites.Damaging), null for Link. |
 | `StatusEffect Status { get; }` | The effect whose own hurt this is ([StatusEffect.Every](#statuseffect): burning, poisoned...); null: none. |
+| `SwordBlow? Sword { get; }` | How the sword hit it: a cut, a spin, its beam...; null: something else did. |
 | `Weapon? Weapon { get; }` | The weapon that hit it (not the sword, the hammer nor a thrown thing: [DamageArgs.BySword](#damageargs), [DamageArgs.ByHammer](#damageargs), [DamageArgs.ByThrown](#damageargs)), or null. |
 
 <a id="damagenumbers"></a>
@@ -2589,6 +2695,37 @@ numbers.Color = (s, amount) => amount >= 8 ? Microsoft.Xna.Framework.Color.Orang
 |---|---|
 | `void Remove()` | Takes them away for good. |
 
+<a id="dashpart"></a>
+## DashPart
+
+```csharp
+public class DashPart : PerkPart
+```
+
+Link's dash goes through enemies: it hurts those in his way, and none of them touches him.
+
+**Constructors**
+
+| | |
+|---|---|
+| `DashPart(string id = "dash")` | One that also lets him dash without the boots, until changed. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<int, double> Damage { get; set; }` | How much it hurts, in cuts of his sword. |
+| `bool NoBoots { get; set; }` | He can dash without the Pegasus Boots. |
+| `Func<int, double> Reach { get; set; }` | How far to his sides it reaches, pixels. |
+| `uint Trail { get; set; }` | The color of the pictures he leaves behind him, 0xAABBGGRR; 0: none. |
+
+**Methods**
+
+| | |
+|---|---|
+| `protected override void OnHurting(HeldPerk held, DamageArgs blow)` | The same for a class made from this one. |
+| `protected override void OnUpdated(HeldPerk held)` | The same for a class made from this one. |
+
 <a id="debugoverlay"></a>
 ## DebugOverlay
 
@@ -2614,6 +2751,38 @@ Game.Ui.Debug.Add("MyMod", () => $"rupees {Game.Link.Rupees}  hearts {Game.Link.
 | | |
 |---|---|
 | `IDisposable Add(string source, Func<string> text)` | A mod's line on the overlay (on the right, under its name), made each time it is drawn; several lines with '\n'. One that throws shows its error instead. Returns a token that takes it away. |
+
+<a id="decoypart"></a>
+## DecoyPart
+
+```csharp
+public class DecoyPart : PerkPart
+```
+
+A copy of Link stays where he was hurt, and the enemies go for that one.
+
+**Constructors**
+
+| | |
+|---|---|
+| `DecoyPart(string id = "decoy")` | One where he is hurt, until changed. |
+
+**Properties**
+
+| | |
+|---|---|
+| `PerkMoment At { get; set; }` | When. |
+| `uint Color { get; set; }` | The color a copy of Link is tinted in, 0xAABBGGRR. |
+| `Func<int, double> Every { get; set; }` | Only every so-manieth time; null: each time. |
+| `Func<int, double> Frames { get; set; }` | How long it stays, frames. |
+| `ModImage Image { get; set; }` | What it looks like, its foot in the middle below; null: Link. |
+| `int Lures { get; set; }` | From how far off they come for it, pixels. |
+
+**Methods**
+
+| | |
+|---|---|
+| `protected override void OnHappened(HeldPerk held, PerkEvent what)` | The same for a class made from this one. |
 
 <a id="definitionsargs"></a>
 ## DefinitionsArgs
@@ -4599,6 +4768,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static GameMouse Mouse { get; }` | The mouse over the game: where it points in the world, its buttons, its wheel. |
 | `static GameNet Net { get; }` | The network: the session most mods use, a mod's own sessions, the remote actors' looks, the local network's games. |
 | `static Registry<NpcId, NpcType> Npcs { get; }` | The game's people's and animals' types. |
+| `static PerkRegistry Perks { get; }` | What Link may take on his way that makes him better: the mods' perks, their sets, and the numbers they change. |
 | `static Registry<PickupId, PickupType> Pickups { get; }` | The types of the things to pick up (hearts, rupees, keys...). |
 | `static GamePlayers Players { get; }` | The players of the game played together: who, their colors, their Links on each other's screens. |
 | `static Registry<ProjectileId, ProjectileType> Projectiles { get; }` | The game's shots' types. |
@@ -8537,6 +8707,37 @@ public sealed class HazardType : SpriteType
 
 A sprite type of the game whose sprites are traps ([ActorKind.Hazard](#actorkind)).
 
+<a id="healpart"></a>
+## HealPart
+
+```csharp
+public class HealPart : PerkPart
+```
+
+Gives health back: a heart for every tenth enemy.
+
+**Constructors**
+
+| | |
+|---|---|
+| `HealPart(string id = "heal")` | One heart for each enemy beaten, until changed. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<int, double> Amount { get; set; }` | How much, eighths of a heart. |
+| `PerkMoment At { get; set; }` | When. |
+| `Func<int, double> Every { get; set; }` | Only every so-manieth time; null: each time. |
+| `bool Waits { get; set; }` | Full of health, it waits until he needs it. |
+
+**Methods**
+
+| | |
+|---|---|
+| `protected override void OnHappened(HeldPerk held, PerkEvent what)` | The same for a class made from this one. |
+| `protected override void OnUpdated(HeldPerk held)` | The same for a class made from this one. |
+
 <a id="healthargs"></a>
 ## HealthArgs
 
@@ -8631,6 +8832,30 @@ The color of Link's hearts ([HudDrawings.HeartColor](#huddrawings)): the game's 
 | `Blue` | 1 |  |
 | `Green` | 2 |  |
 | `Yellow` | 3 |  |
+
+<a id="heldperk"></a>
+## HeldPerk
+
+```csharp
+public sealed class HeldPerk
+```
+
+A perk Link has, in one set ([PerkSet.Owned](#perkset)).
+
+**Properties**
+
+| | |
+|---|---|
+| `int Count { get; }` | How often he took it. |
+| `double this[string name] { get; set; }` | A number a part or a mod keeps for it under a name of its own (0 until it is set). It goes into saved states and with the set into the game file, so a count to every tenth enemy goes on where it was: `held["beaten"]++`. |
+| `Perk Perk { get; }` | The perk. |
+| `PerkSet Set { get; }` | The set he has it in. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | The perk's full id and how often. |
 
 <a id="hitboxshape"></a>
 ## HitBoxShape
@@ -10933,6 +11158,9 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void AddOption(OptionsPage page, string label, string help, Func<ModHdScreen> open)` | A line of the mod's in one of the options' pages, under the mod's name, that opens its screen: for what the player looks for there (its keys in Controls, its picture in Video). The mod's other settings are on its own page ([ModContext.AddMenu](#modcontext)). `help`: What it is for, shown beside the list when the line is chosen. |
 | `void AddOption(OptionsPage page, string label, string help, Func<bool> get, Action<bool> set)` | A line of the mod's in one of the options' pages, changed there: off or on. |
 | `void AddOption(OptionsPage page, string label, string help, string[] choices, Func<int> get, Action<int> set)` | A line of the mod's in one of the options' pages, changed there: one of several choices. `get`: The choice now, its number in `choices`. `set`: Keeps the choice (in the mod's settings). |
+| `Perk AddPerk(string id, string name = null)` | A perk of the mod's own ([Perk](#perk)): give it the parts that do something, then put it in a set ([ModContext.AddPerkSet](#modcontext)). `var sharp = ctx.AddPerk("sharp", "Sharper sword"); sharp.Texts.Add("Your blows take a tenth more."); sharp.Parts.Add(PerkPart.Times(Game.Perks.Damage, n => 1 + 0.1 * n));` `id`: Its name in save states and game files: letters, digits and '_', never changed once the mod is out. `name`: Its name to show; null: its id. |
+| `PerkNumber AddPerkNumber(string id, double start = 1, string name = null)` | A number of the mod's that perks may change ([PerkNumber](#perknumber)): prices, the size of its bombs... `id`: Its name: letters, digits and '_'. `start`: What it is without perks. `name`: Its name to show; null: its id. |
+| `PerkSet AddPerkSet(string id, string name = null)` | The perks of a run ([PerkSet](#perkset)): which there are, which Link has, and the choice of cards. `var gifts = ctx.AddPerkSet("gifts", "Gifts"); gifts.Perks.Add(ctx.AddPerk("sharp", "Sharper sword")); gifts.Start(); gifts.Offer();` `id`: Its name in save states and game files: letters, digits and '_', never changed once the mod is out. `name`: Its name to show; null: its id. |
 | `PlayerController AddPlayer(int player = 2)` | The controller of a second player (or a third, or a fourth), read by itself: a companion, a rival, a helper's cursor ([PlayerController](#playercontroller)). While the mod has it, it no longer moves Link. Nobody asks: every controller is Link's, as ever. `var second = ctx.AddPlayer(); Game.Events.Frame.Starting.Subscribe(_ => { if (second.IsPressed(Buttons.A)) Game.Sound.PlayEffect(SoundEffect.Chime); });` `player`: 2, 3 or 4 (Link is the first player). |
 | `RoomType AddRoomType(string id)` | A kind of room of the mod's own ([RoomType](#roomtype)): when it is won or lost, and what happens in it. Any room may have it, with settings of its own. `var untouched = ctx.AddRoomType("untouched"); untouched.Name = "Not a scratch"; untouched.LostWhen = part => part.Hits > part.Get("hits", 0);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `Scoring AddScoring(string id)` | A way to score fights ([Scoring](#scoring)): give it its rules, then give it to waves ([WaveSet.Scoring](#waveset)) or a room ([Room.Scoring](#room)), or start it by hand. With no rule, the usual ones count: time, hits taken, accuracy, combo, weapons used. `var arena = ctx.AddScoring("arena"); arena.Rules.Add(ScoreRule.Time(par: 45)); arena.Rules.Add(ScoreRule.Hits(points: 3000));` `id`: Its name in save states, game files and data files: letters, digits and '_', never changed once the mod is out. |
@@ -12105,6 +12333,30 @@ public sealed class NpcType : SpriteType
 
 A sprite type of the game whose sprites are people or animals ([ActorKind.Npc](#actorkind)).
 
+<a id="numberpart"></a>
+## NumberPart
+
+```csharp
+public sealed class NumberPart : PerkPart
+```
+
+Changes a number ([PerkPart.Times](#perkpart), [PerkPart.Plus](#perkpart)).
+
+**Constructors**
+
+| | |
+|---|---|
+| `NumberPart(PerkNumber number)` | One for that number; its name is the number's. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<int, double> Adds { get; set; }` | Added to it, by how often he has the perk; null: nothing. |
+| `Func<int, double> Multiplies { get; set; }` | It is multiplied by this; null: it is not. |
+| `PerkNumber Number { get; set; }` | Which number. |
+| `Func<DamageArgs, bool> Which { get; set; }` | Only for these blows ([PerkRegistry.Damage](#perkregistry), [PerkRegistry.Luck](#perkregistry) and the others about blows); null: always. |
+
 <a id="optionspage"></a>
 ## OptionsPage
 
@@ -12123,6 +12375,42 @@ The options' pages ([ModContext.AddOption](#modcontext)).
 | `Audio` | 4 | The sound. |
 | `Controls` | 5 | The keys, the controllers, the game's speed. |
 | `System` | 6 | The rest. |
+
+<a id="orbitpart"></a>
+## OrbitPart
+
+```csharp
+public class OrbitPart : PerkPart
+```
+
+Lights that go round Link and hurt whom they touch.
+
+**Constructors**
+
+| | |
+|---|---|
+| `OrbitPart(string id = "orbit")` | One light for each time he has the perk, until changed. |
+
+**Properties**
+
+| | |
+|---|---|
+| `uint Color { get; set; }` | The ball's color, 0xAABBGGRR. |
+| `Func<int, double> Damage { get; set; }` | How much one hurts, in cuts of his sword. |
+| `int Frames { get; set; }` | Frames once round. |
+| `StatusEffect Gives { get; set; }` | What it gives those it touches; null: nothing. |
+| `LightColor? Glow { get; set; }` | It lights the ground around; null: it does not. |
+| `ModImage Image { get; set; }` | What it looks like; null: a small ball of light. |
+| `Func<int, double> Lights { get; set; }` | How many. |
+| `Func<int, double> Radius { get; set; }` | How far from him, pixels. |
+| `Func<Sprite, bool> Which { get; set; }` | Whom it hurts; null: every enemy. |
+
+**Methods**
+
+| | |
+|---|---|
+| `protected override void OnUpdated(HeldPerk held)` | The same for a class made from this one. |
+| `(int, int) PlaceOf(HeldPerk held, int light)` | Where a light is now, world pixels, its middle. `held`: The perk Link has. `light`: Which light, 0 the first. |
 
 <a id="overworlddoor"></a>
 ## OverworldDoor
@@ -12610,6 +12898,402 @@ A player who left a session, and why. `Peer`: The player. `Reason`: Why.
 |---|---|
 | `Peer Peer { get; init; }` | The player. |
 | `string Reason { get; init; }` | Why. |
+
+<a id="perk"></a>
+## Perk
+
+```csharp
+public sealed class Perk
+```
+
+Something Link takes on his way that makes him better, or just different: a name, a picture, and the [Perk.Parts](#perk) that do it. A mod adds its own ([ModContext.AddPerk](#modcontext)) and puts it in a set ([PerkSet](#perkset)), where he gets it by a choice of cards or as a gift.
+
+```csharp
+var mood = ctx.AddPerk("mood", "Bad mood");
+mood.Texts.Add("Few hearts? You hit much harder.");
+mood.Texts.Add("An even worse mood.");
+mood.Most = 2;
+var harder = PerkPart.Times(Game.Perks.Damage, n => 1 + 0.35 * n);
+harder.When = _ => Game.Link.Health <= Game.Link.MaxHealth / 3;
+mood.Parts.Add(harder);
+```
+
+All of it may be changed at any time, by any mod and also while Link has it: his perks do at once what they are now.
+
+```csharp
+if (Game.Perks.Find("OtherMod.mood") is { } theirs)
+{
+    theirs.Most = 5;
+    theirs.Parts.Clear();
+    theirs.Parts.Add(new BlastPart { Radius = n => 20 + 10 * n });
+}
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<PerkSet, bool> CanCome { get; set; }` | The mod's own rule for when it may come; null: always. |
+| `Action<UiPainter, PerkCard> DrawStage { get; set; }` | Draws its moving picture on the card, in place of the big icon: on the area it is given ([PerkCard.Stage](#perkcard)). Null: the icon. |
+| `IList<Perk> Excludes { get; }` | He does not get it with one of these (and they not with it). |
+| `string FullId { get; }` | Its name among all: "MyMod.mood". |
+| `ModImage Icon { get; set; }` | Its picture on the card, on the HUD and in the item menu; null: a star. |
+| `string Id { get; }` | Its name among the mod's. |
+| `Mod Mod { get; }` | The mod that added it. |
+| `int Most { get; set; }` | How often he can take it: its parts get stronger with each. |
+| `string Name { get; set; }` | Its name to show. |
+| `IList<Perk> Needs { get; }` | He must have one of each of these first. |
+| `IList<PerkPart> Parts { get; }` | What it does, each part by itself. Add, take out and change them as wanted. |
+| `ISet<string> Tags { get; }` | What the mod likes to say about it, to sort and find perks by: "rare", "fire"... |
+| `Func<int, string> Text { get; set; }` | The same made up as it is asked for, by the how-manieth time it would be; it goes before [Perk.Texts](#perk). Null: those. |
+| `IList<string> Texts { get; }` | What its card says: the first for the first time he takes it, the second for the second... After the last, the last again. |
+| `double Weight { get; set; }` | How likely it comes among the cards beside the others: 2 is twice as likely as 1; 0: never by chance. |
+
+**Methods**
+
+| | |
+|---|---|
+| `T Part<T>()` | Its first part of a kind: `perk.Part<BlastPart>()`; null: there is none. |
+| `PerkPart Part(string id)` | The part of that name ([PerkPart.Id](#perkpart)); null: there is none. |
+| `string TextFor(int count)` | What is written on the card for the how-manieth time. |
+| `override string ToString()` | Its full id. |
+| `static Func<int, double> Steps(params double[] amounts)` | Amounts for the first time, the second, the third... for the parts' numbers; after the last, the last again. `var blast = new BlastPart { Radius = Perk.Steps(24, 32, 48) };` |
+
+<a id="perkargs"></a>
+## PerkArgs
+
+```csharp
+public struct PerkArgs : IEquatable<PerkArgs>
+```
+
+Link got a perk ([PerkRegistry.Taken](#perkregistry)). `Held`: The perk, with how often he has it now. `Tag`: What the choice was for ([PerkSet.Offer](#perkset)); null: it was given.
+
+**Constructors**
+
+| | |
+|---|---|
+| `PerkArgs(HeldPerk Held, string Tag)` | Link got a perk ([PerkRegistry.Taken](#perkregistry)). `Held`: The perk, with how often he has it now. `Tag`: What the choice was for ([PerkSet.Offer](#perkset)); null: it was given. |
+
+**Properties**
+
+| | |
+|---|---|
+| `HeldPerk Held { get; init; }` | The perk, with how often he has it now. |
+| `string Tag { get; init; }` | What the choice was for ([PerkSet.Offer](#perkset)); null: it was given. |
+
+<a id="perkcard"></a>
+## PerkCard
+
+```csharp
+public struct PerkCard : IEquatable<PerkCard>
+```
+
+A card of a choice, to draw it ([PerkLook.DrawCard](#perklook), [Perk.DrawStage](#perk)). `Perk`: The perk on it. `Count`: The how-manieth it would be: 1 a new one. `Area`: Where the card is, window pixels. `Stage`: Where its picture goes. `Unit`: Window pixels to one of the game's. `IsAt`: The one he would take now. `Age`: Frames since the cards came up. `Taken`: Frames since it was taken; -1: not yet.
+
+**Constructors**
+
+| | |
+|---|---|
+| `PerkCard(Perk Perk, int Count, Rectangle Area, Rectangle Stage, float Unit, bool IsAt, int Age, int Taken)` | A card of a choice, to draw it ([PerkLook.DrawCard](#perklook), [Perk.DrawStage](#perk)). `Perk`: The perk on it. `Count`: The how-manieth it would be: 1 a new one. `Area`: Where the card is, window pixels. `Stage`: Where its picture goes. `Unit`: Window pixels to one of the game's. `IsAt`: The one he would take now. `Age`: Frames since the cards came up. `Taken`: Frames since it was taken; -1: not yet. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Age { get; init; }` | Frames since the cards came up. |
+| `Rectangle Area { get; init; }` | Where the card is, window pixels. |
+| `int Count { get; init; }` | The how-manieth it would be: 1 a new one. |
+| `bool IsAt { get; init; }` | The one he would take now. |
+| `Perk Perk { get; init; }` | The perk on it. |
+| `Rectangle Stage { get; init; }` | Where its picture goes. |
+| `int Taken { get; init; }` | Frames since it was taken; -1: not yet. |
+| `float Unit { get; init; }` | Window pixels to one of the game's. |
+
+<a id="perkevent"></a>
+## PerkEvent
+
+```csharp
+public struct PerkEvent : IEquatable<PerkEvent>
+```
+
+What just happened, for a part of a perk. `Moment`: What. `Who`: The enemy it is about; null: none. `X`: Where, world pixels: the middle of the enemy, or of Link. `Y`: Where. `Blow`: The blow, with [PerkMoment.Strike](#perkmoment) and [PerkMoment.Hurt](#perkmoment); else null.
+
+**Constructors**
+
+| | |
+|---|---|
+| `PerkEvent(PerkMoment Moment, Sprite Who, int X, int Y, DamageArgs Blow)` | What just happened, for a part of a perk. `Moment`: What. `Who`: The enemy it is about; null: none. `X`: Where, world pixels: the middle of the enemy, or of Link. `Y`: Where. `Blow`: The blow, with [PerkMoment.Strike](#perkmoment) and [PerkMoment.Hurt](#perkmoment); else null. |
+
+**Properties**
+
+| | |
+|---|---|
+| `DamageArgs Blow { get; init; }` | The blow, with [PerkMoment.Strike](#perkmoment) and [PerkMoment.Hurt](#perkmoment); else null. |
+| `PerkMoment Moment { get; init; }` | What. |
+| `Sprite Who { get; init; }` | The enemy it is about; null: none. |
+| `int X { get; init; }` | Where, world pixels: the middle of the enemy, or of Link. |
+| `int Y { get; init; }` | Where. |
+
+<a id="perklook"></a>
+## PerkLook
+
+```csharp
+public sealed class PerkLook
+```
+
+What a choice of cards looks like ([PerkSet.Look](#perkset)). Sizes are the game's pixels.
+
+**Constructors**
+
+| | |
+|---|---|
+| `PerkLook()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `Color Behind { get; set; }` | What lies over the game meanwhile. |
+| `Color Card { get; set; }` | The cards' own color. |
+| `Color Color { get; set; }` | The color of the chosen one's edge and of the names. |
+| `Action<UiPainter, int> DrawBehind { get; set; }` | Draws what is behind the cards, in place of [PerkLook.Behind](#perklook) and [PerkLook.Title](#perklook); given how many frames they are up. |
+| `Action<UiPainter, PerkCard> DrawCard { get; set; }` | Draws a whole card the mod's way; null: the ready one (its picture alone: [Perk.DrawStage](#perk)). |
+| `int Gap { get; set; }` | How far apart they are. |
+| `int Height { get; set; }` | How high. |
+| `SoundEffect? StepSound { get; set; }` | The sound of a step to another card; null: none. |
+| `SoundEffect? TakeSound { get; set; }` | The sound as he takes one; null: none. |
+| `string Title { get; set; }` | The words under the cards; null: none. |
+| `int Width { get; set; }` | How wide a card is. |
+
+<a id="perkmoment"></a>
+## PerkMoment
+
+```csharp
+public enum PerkMoment
+```
+
+When a part of a perk does its thing ([BlastPart.At](#blastpart) and the others).
+
+| Value | | |
+|---|---|---|
+| `Swing` | 0 | Link swings his sword, whether he strikes something or not. |
+| `Strike` | 1 | A blow of his hurts an enemy (not one of a perk's own). |
+| `Beaten` | 2 | An enemy is beaten. |
+| `Hurt` | 3 | Link loses health to a blow. |
+| `Entered` | 4 | He comes into another room or area. |
+
+<a id="perknumber"></a>
+## PerkNumber
+
+```csharp
+public sealed class PerkNumber
+```
+
+A number perks can change ([PerkPart.Times](#perkpart), [PerkPart.Plus](#perkpart)): the harm of Link's blows, his speed, his luck... A mod may add one of its own ([ModContext.AddPerkNumber](#modcontext)), so perks, those of others too, can change something of that mod's.
+
+```csharp
+var prices = ctx.AddPerkNumber("prices", 1);
+int price = (int)(80 * prices.Now);          // a perk may have made it cheaper
+```
+
+First all that is added is added to the [PerkNumber.Base](#perknumber), then all that multiplies does, in whatever order the perks came.
+
+**Properties**
+
+| | |
+|---|---|
+| `double Base { get; set; }` | What it is without any perk. |
+| `string FullId { get; }` | Its name among all. |
+| `string Id { get; }` | Its name among the mod's. |
+| `Mod Mod { get; }` | The mod that added it; null: a ready one. |
+| `string Name { get; set; }` | Its name to show. |
+| `double Now { get; }` | What it is now, with all he has. |
+
+**Methods**
+
+| | |
+|---|---|
+| `double For(DamageArgs blow)` | What it is for one blow: also what only counts for that kind of blow ([NumberPart.Which](#numberpart)). |
+| `override string ToString()` | Its full id. |
+
+<a id="perkofferargs"></a>
+## PerkOfferArgs
+
+```csharp
+public sealed class PerkOfferArgs
+```
+
+Cards about to be offered ([PerkRegistry.Offering](#perkregistry)).
+
+**Properties**
+
+| | |
+|---|---|
+| `bool Cancel { get; set; }` | True: no choice comes. |
+| `IList<Perk> Cards { get; }` | The cards from the left: add, take out, put others. |
+| `PerkSet Set { get; }` | The set that offers. |
+| `string Tag { get; }` | What the choice is for, as the mod called it; null: nothing said. |
+
+<a id="perkpart"></a>
+## PerkPart
+
+```csharp
+public class PerkPart
+```
+
+One thing a perk does ([Perk.Parts](#perk)). There are ready ones, whose numbers can be set and changed: [NumberPart](#numberpart), [BlastPart](#blastpart), [OrbitPart](#orbitpart), [StatusPart](#statuspart), [HealPart](#healpart), [DecoyPart](#decoypart), [DashPart](#dashpart), [BeamPart](#beampart), [CatchPart](#catchpart). For all else a mod gives a plain one its code, or makes a class of its own from it.
+
+```csharp
+var perk = ctx.AddPerk("gold", "Gold");
+var gold = new PerkPart("gold");
+gold.Beaten = (held, foe) => Game.Link.Rupees += 5 * held.Count;
+perk.Parts.Add(gold);
+```
+
+A part may be in several perks. What it has to remember belongs in the perk Link has ([HeldPerk](#heldperk)), which saved states keep.
+
+**Constructors**
+
+| | |
+|---|---|
+| `PerkPart(string id)` | One with that name, to find it by ([Perk.Part](#perk)). |
+
+**Properties**
+
+| | |
+|---|---|
+| `Action<HeldPerk, Sprite> Beaten { get; set; }` | An enemy is beaten. |
+| `Action<HeldPerk> Ended { get; set; }` | It no longer counts: turn back what [PerkPart.Started](#perkpart) turned. |
+| `Action<HeldPerk, PerkEvent> Happened { get; set; }` | One of the [PerkMoment](#perkmoment)s came. |
+| `Action<HeldPerk, DamageArgs> Hurting { get; set; }` | Link is about to be hurt: change or cancel it. |
+| `string Id { get; set; }` | Its name within the perk. |
+| `bool On { get; set; }` | False: it does nothing, as if it were not there. |
+| `Action<HeldPerk> Started { get; set; }` | It begins to count: the perk was taken, a state with it was loaded, [PerkPart.When](#perkpart) came true. For a rule of the game it turns. |
+| `Action<HeldPerk, DamageArgs> Striking { get; set; }` | A blow of Link's is about to hurt an enemy: change or cancel it. |
+| `Action<HeldPerk> Taken { get; set; }` | He took the perk, the first time or once more. |
+| `Action<HeldPerk> Updated { get; set; }` | Each frame of the game Link plays, also to draw. |
+| `Func<HeldPerk, bool> When { get; set; }` | It only counts while this says so (few hearts, at night, in one dungeon...); null: always. Asked often: it only looks. |
+
+**Methods**
+
+| | |
+|---|---|
+| `protected virtual void OnEnded(HeldPerk held)` | The same for a class made from this one. |
+| `protected virtual void OnHappened(HeldPerk held, PerkEvent what)` | The same for a class made from this one. |
+| `protected virtual void OnHurting(HeldPerk held, DamageArgs blow)` | The same for a class made from this one. |
+| `protected virtual void OnStarted(HeldPerk held)` | The same for a class made from this one. |
+| `protected virtual void OnStriking(HeldPerk held, DamageArgs blow)` | The same for a class made from this one. |
+| `protected virtual void OnTaken(HeldPerk held)` | The same for a class made from this one. |
+| `protected virtual void OnUpdated(HeldPerk held)` | The same for a class made from this one. |
+| `protected bool Strike(HeldPerk held, Sprite foe, double cuts, IPlaced from = null)` | Hurts an enemy for a perk: so many times what a cut of Link's sword takes, with all that his perks add to his blows. False: it could not be hurt just now. `held`: The perk it is of. `foe`: Whom. `cuts`: How much, in cuts of his sword. `from`: It is pushed away from there; null: not pushed. |
+| `override string ToString()` | Its name. |
+| `protected static bool CountsTo(HeldPerk held, string name, double to)` | Counts up to a number under a name of its own in `held`: true once it is full, and it starts again. |
+| `static NumberPart Plus(PerkNumber number, Func<int, double> much, Func<DamageArgs, bool> which = null)` | Adds to a number: `PerkPart.Plus(Game.Perks.Luck, n => 0.05 * n)`. `number`: Which. `much`: How much. `which`: Only for these blows; null: all. |
+| `static NumberPart Times(PerkNumber number, Func<int, double> by, Func<DamageArgs, bool> which = null)` | Multiplies a number, by how often he has the perk: `PerkPart.Times(Game.Perks.Damage, n => 1 + 0.1 * n)`. `number`: Which. `by`: By how much. `which`: Only for these blows; null: all. |
+
+<a id="perkregistry"></a>
+## PerkRegistry
+
+```csharp
+public sealed class PerkRegistry : IEnumerable<Perk>, IEnumerable
+```
+
+The perks of all mods, their sets, and the numbers they change (`Game.Perks`).
+
+**Properties**
+
+| | |
+|---|---|
+| `PerkSet Choosing { get; }` | The set whose cards are up now; null: none. |
+| `PerkNumber Damage { get; }` | What Link's blows take, 1 as without perks. What is too little for a whole point is kept for his next blow. |
+| `PerkNumber DamageTaken { get; }` | What blows against him take, 1 as without perks. Smaller parts than the smallest piece of a heart are kept for the next. |
+| `PerkNumber Healing { get; }` | Health that comes back each second, eighths of a heart. |
+| `PerkNumber Luck { get; }` | How likely a blow of his is a lucky one: 0 never, 0.1 one in ten. |
+| `PerkNumber LuckyDamage { get; }` | What a lucky blow takes, by a normal one: 2. |
+| `PerkNumber Magic { get; }` | Magic that comes back each second (128 fills the meter). |
+| `IReadOnlyList<PerkNumber> Numbers { get; }` | All the numbers, the ready ones first. |
+| `GameEvent<PerkOfferArgs> Offering { get; }` | Cards are about to be offered, of any set: they may be changed, or the whole choice called off. |
+| `IEnumerable<HeldPerk> Owned { get; }` | All he has now, of every set. |
+| `PerkNumber Push { get; }` | How long what he strikes flies back, 1 as without perks. |
+| `PerkNumber Reach { get; }` | From how far off pickups come to him, pixels; 0: they lie where they are. |
+| `PerkNumber ReachSpeed { get; }` | How fast they come, pixels a frame. |
+| `IReadOnlyList<PerkSet> Sets { get; }` | All the sets. |
+| `PerkNumber Speed { get; }` | How fast he walks, runs and swims, 1 as without perks. |
+| `PerkNumber SpinCharge { get; }` | How fast his spin is ready, 1 as without perks. |
+| `PerkNumber SpinSpeed { get; }` | How fast he can walk while he spins: 0 not at all, 1 as he walks. |
+| `GameEvent<PerkArgs> Taken { get; }` | Link got a perk, chosen or given. |
+
+**Methods**
+
+| | |
+|---|---|
+| `Perk Find(string fullId)` | A perk by its full id ("MyMod.mood"), capitals or not; null: there is none. |
+| `PerkNumber FindNumber(string fullId)` | A number by its full id ("damage", "MyMod.prices"); null: there is none. |
+| `PerkSet FindSet(string fullId)` | A set by its full id; null: there is none. |
+| `IEnumerator<Perk> GetEnumerator()` | Every perk. |
+
+<a id="perkset"></a>
+## PerkSet
+
+```csharp
+public sealed class PerkSet
+```
+
+The perks of one run ([ModContext.AddPerkSet](#modcontext)): which there are, which Link has, and how he comes by them. A climb, an arena, a whole adventure: [PerkSet.Start](#perkset) begins it, [PerkSet.End](#perkset) takes all of them away. While it does not run, nothing of it touches the game.
+
+```csharp
+var gifts = ctx.AddPerkSet("gifts");
+gifts.Perks.Add(ctx.AddPerk("mood", "Bad mood"));
+gifts.Perks.Add(ctx.AddPerk("bang", "Loud exit"));
+gifts.Start();
+gifts.Offer();                               // three cards, everything stands still until he takes one
+```
+
+What he has goes into saved states, recordings of bug reports, and the game file ([PerkSet.KeepInFile](#perkset)).
+
+**Properties**
+
+| | |
+|---|---|
+| `IReadOnlyList<Perk> Available { get; }` | Those of its perks that may come now, the new ones and those that would get stronger. |
+| `bool CanSkip { get; set; }` | B takes none of them. |
+| `int Cards { get; set; }` | How many cards come. |
+| `Action<HeldPerk, string> Chosen { get; set; }` | He took a card: the perk he has now, and what the choice was for. |
+| `string FullId { get; }` | Its name among all: "MyMod.gifts". |
+| `string Id { get; }` | Its name among the mod's. |
+| `bool IsChoosing { get; }` | The cards are up now. |
+| `bool IsRunning { get; }` | It runs: what he has counts. |
+| `bool KeepInFile { get; set; }` | It goes into the game file, and is there again when it is played on; false: only into saved states and recordings, for a mod that saves its runs itself. |
+| `PerkLook Look { get; }` | What the cards look like. |
+| `Mod Mod { get; }` | The mod that added it. |
+| `string Name { get; set; }` | Its name to show: the item menu's page. |
+| `Action<string> NothingLeft { get; set; }` | A choice was to come, but there is no card left for it: give him something else. |
+| `int Offers { get; }` | How many choices still wait for their turn. |
+| `Func<HeldPerk, bool> OnHud { get; set; }` | Which of his perks stand on the HUD; null: all. |
+| `IReadOnlyList<HeldPerk> Owned { get; }` | What he has, in the order he got it. |
+| `IList<Perk> Perks { get; }` | The perks that may come. Any mod may add its own, or take some out: those he has stay his. |
+| `Func<PerkSet, int, GameRandom, IEnumerable<Perk>> Pick { get; set; }` | The mod's own way to pick the cards: how many, and the dice to use. Null: by chance and [Perk.Weight](#perk), never two the same. |
+| `bool ShowsInMenu { get; set; }` | A page of the item menu lists what he has, while it runs and he has something; false until set. |
+| `bool ShowsOnHud { get; set; }` | His perks' pictures stand on the HUD, where the player can move them; false until set. |
+| `Action<string> Skipped { get; set; }` | He took none ([PerkSet.CanSkip](#perkset)). |
+| `int? Stronger { get; set; }` | So many of the cards, the last ones, make something he has stronger, as long as there is such; null: as chance has it. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void CallOff()` | Calls off the choice that is up and those that wait. |
+| `bool CanCome(Perk perk)` | It may come now: he can take it once more, has what it needs and nothing it excludes, and its own rule agrees. |
+| `int Count(Perk perk)` | How often he has it; 0: he has not. |
+| `void End()` | Ends the run: he has none of them any more, and nothing is offered. |
+| `HeldPerk Give(Perk perk, int times = 1)` | Gives it to him, once or more often, past its [Perk.Most](#perk) too. It starts the run if none is on. Returns The perk he has now. |
+| `bool Has(Perk perk)` | He has it. |
+| `HeldPerk Held(Perk perk)` | He has it, as the set knows it; null: he has not. |
+| `void Offer(string tag = null, int? seed = null)` | Offers cards picked by chance. They come as soon as Link stands quietly; then everything stands still until he takes one (left, right, A). Called again before that, the choices come one after the other. `tag`: What it is for, told again as he chooses ([PerkSet.Chosen](#perkset)): "boss", "shop"... `seed`: The same number brings the same cards, if he has the same perks; null: the game's own chance ([Game.Random](#game)). |
+| `void Offer(IEnumerable<Perk> cards, string tag = null)` | Offers just these cards. `cards`: The cards from the left. `tag`: What it is for, told again as he chooses. |
+| `void Start()` | Begins a run with none of them. One going on ends first. |
+| `bool Take(Perk perk, int? times = null)` | Takes it from him, once or more often; null: all of it. Returns False: he had none. |
+| `override string ToString()` | Its full id. |
 
 <a id="person"></a>
 ## Person
@@ -17824,6 +18508,43 @@ What is changed on it holds at once for those that have it.
 |---|---|
 | `override string ToString()` | Its full id. |
 
+<a id="statuspart"></a>
+## StatusPart
+
+```csharp
+public class StatusPart : PerkPart
+```
+
+Puts an effect on whom Link strikes, or on himself: every fifth cut freezes.
+
+```csharp
+var cold = ctx.AddPerk("cold", "Cold steel");
+cold.Parts.Add(new StatusPart(Game.Statuses.Frozen) { Every = n => 6 - n, Frames = n => 70 + 40 * n });
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `StatusPart(StatusEffect effect, string id = null)` | One that gives this effect with each blow, until changed. |
+
+**Properties**
+
+| | |
+|---|---|
+| `PerkMoment At { get; set; }` | When. |
+| `StatusEffect Effect { get; set; }` | What it gives. |
+| `Func<int, double> Every { get; set; }` | Only every so-manieth time; null: each time. |
+| `Func<int, double> Frames { get; set; }` | How long, frames; null: as long as the effect lasts by itself. |
+| `bool OnLink { get; set; }` | Link gets it, not the enemy. |
+| `Func<DamageArgs, bool> Which { get; set; }` | Only with these blows; null: all. |
+
+**Methods**
+
+| | |
+|---|---|
+| `protected override void OnHappened(HeldPerk held, PerkEvent what)` | The same for a class made from this one. |
+
 <a id="statusregistry"></a>
 ## StatusRegistry
 
@@ -18106,6 +18827,23 @@ What the game's overworld holds at each step of the story ([GameStory.WorldStep]
 | `void SetSprites(int set, AreaId area, IEnumerable<AreaSprite> sprites)` | Replaces the sprites the game places in an area at a set (none: an empty area). |
 | `(int, int) SpriteGraphics(int set, AreaId area)` | The sprite graphics set and sprite palette of an area at a sprite set. |
 | `IReadOnlyList<AreaSprite> Sprites(int set, AreaId area)` | The sprites the game places in an area at a set. |
+
+<a id="swordblow"></a>
+## SwordBlow
+
+```csharp
+public enum SwordBlow
+```
+
+How Link's sword struck ([DamageArgs.Sword](#damageargs)).
+
+| Value | | |
+|---|---|---|
+| `Cut` | 0 | A cut. |
+| `Held` | 1 | The sword held out before him. |
+| `Spin` | 2 | The spin. |
+| `Dash` | 3 | A dash with the sword. |
+| `Beam` | 4 | Its beam, or the light of a cane. |
 
 <a id="tablefullexception"></a>
 ## TableFullException

@@ -2,6 +2,14 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.30
+
+- **Perks.** `ModContext.AddPerk` (`Perk`): something that makes Link better, made of parts (`PerkPart`) any mod can change, add or remove, also while he has it. Ready parts:
+  `NumberPart`, `BlastPart`, `OrbitPart`, `StatusPart`, `HealPart`, `DecoyPart`, `DashPart`, `BeamPart`, `CatchPart`; others are a mod's own code. `ModContext.AddPerkSet` (`PerkSet`): the
+  perks of a run and the choice of cards, with a look and rules of the mod's own. Kept in save states, and in the game file if wanted. See [Perks](wiki/Perks.md).
+- **Numbers perks change** (`PerkNumber`, `Game.Perks`): damage, luck, push, speed, magic, reach... `ModContext.AddPerkNumber`: a mod's own.
+- `DamageArgs.Sword`: which kind of sword blow it is (`SwordBlow`). `DamageArgs.Perk`, `PerkPart`, `Cuts` and `IsLucky`.
+
 ## 14.29
 
 - **Health bars.** `ModContext.AddHealthBars` (`HealthBars`): for all enemies, only bosses, the one attacked, or a rule of the mod's own (`BarsFor`); over the enemy or in a list at

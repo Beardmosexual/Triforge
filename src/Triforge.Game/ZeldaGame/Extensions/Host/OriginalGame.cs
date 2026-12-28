@@ -123,6 +123,7 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public int LinkPose => -1;
     public bool RunMove() => false;
     public int LinkPace => 100;
+    public int SpinPace => 0;
     public System.Func<ushort, ushort> LinkTint => null;
     public bool LinkInAir => false;
     public byte? DamageToLink(byte damage) => null;

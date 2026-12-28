@@ -27,7 +27,7 @@ internal static class ModStates
                                 List<TraitRunner.Kept> Traits = null, StatusRunner.KeptAll OnLink = null,
                                 List<WaveRunner.Kept> Waves = null, RoomPlayRunner.Kept RoomPlay = null,
                                 int[] PicturesFrom = null, List<ScoreRunner.Kept> Scores = null,
-                                int[] MostHealth = null, List<ShopRunner.Kept> Bought = null);
+                                int[] MostHealth = null, List<ShopRunner.Kept> Bought = null, PerkRunner.KeptAll Perks = null);
 
     private static string PathOf(string statePath) => statePath + ".mods";
 
@@ -79,6 +79,7 @@ internal static class ModStates
         LinkWornGear.Instance.ToFileData();
         GameRandom.Instance.ToFileData();
         BottleHolds.Instance.ToFileData();
+        PerkRunner.ToFileData();
         var state = new State(ExtSpriteSlots.Snapshot(), ModSpriteRunner.Instance.SaveSlots(), ModLoader.CoreFileData.File,
                               ModLoader.FileStores.ToDictionary(d => d.Id, d => d.Export()),
                               RoomStore.SaveBlocks(), Hex(RoomStore.Torches),
@@ -90,7 +91,7 @@ internal static class ModStates
                               ChestPlaces: RoomStore.ExtChestLocations.ToArray(), Travel: (int[])RoomStore.CurTravelHi.Clone(), Move: LinkMoves.Keep(), Traits: TraitRunner.Keep(),
                               OnLink: StatusRunner.KeepLink(), Waves: WaveRunner.Keep(), RoomPlay: RoomPlayRunner.Keep(),
                               PicturesFrom: ZeldaGame.RoomPictures.Save(), Scores: ScoreRunner.Keep(),
-                              MostHealth: HealthRunner.Keep(), Bought: ShopRunner.Keep());
+                              MostHealth: HealthRunner.Keep(), Bought: ShopRunner.Keep(), Perks: PerkRunner.Keep());
         return state;
     }
 
@@ -175,6 +176,7 @@ internal static class ModStates
         ScoreRunner.PutBack(state.Scores);
         HealthRunner.PutBack(state.MostHealth);
         ShopRunner.PutBack(state.Bought);
+        PerkRunner.PutBack(state.Perks);
         ZeldaGame.RoomPictures.Restore(state.PicturesFrom);
         if (!exact)
             ZeldaGame.OpenWorld.AfterStateLoad(state.OpenWorldSprites);   // the open world: the whole world's map built again for the place loaded

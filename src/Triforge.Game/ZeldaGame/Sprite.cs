@@ -3694,8 +3694,12 @@ public static partial class Sprite
         damage_type_determiner = a < kSprite_Func14_Damage.Length ? kSprite_Func14_Damage[a] : (byte)0;
         if ((link_item_in_hand & 10) != 0) damage_type_determiner = 3;
         link_sword_delay_timer = 4; set_when_damaging_enemies = 16;
+        ByHand = true;
         Sprite_ApplyCalculatedDamage(k, 0x9d);
+        ByHand = false;
     }
+    /// <summary>Port: the blow being dealt is of the sword (or the hammer) in his hand, not of a beam (told with it, OnSpriteHit).</summary>
+    public static bool ByHand { get; private set; }
     public static void Sprite_ApplyCalculatedDamage(int k, int a)
     {
         if ((sprite_flags3[k] & 0x40) != 0 || sprite_type[k] >= 0xD8) return;

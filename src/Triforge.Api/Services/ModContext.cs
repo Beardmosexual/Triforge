@@ -361,6 +361,37 @@ public sealed class ModContext
     }
 
     /// <summary>
+    /// A perk of the mod's own (<see cref="Perk"/>): give it the parts that do something, then put it in a set (<see cref="AddPerkSet"/>).
+    /// <code>
+    /// var sharp = ctx.AddPerk("sharp", "Sharper sword");
+    /// sharp.Texts.Add("Your blows take a tenth more.");
+    /// sharp.Parts.Add(PerkPart.Times(Game.Perks.Damage, n =&gt; 1 + 0.1 * n));
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public Perk AddPerk(string id, string name = null) => PerkRegistry.Instance.Add(Mod, Checked(id), name);
+
+    /// <summary>
+    /// The perks of a run (<see cref="PerkSet"/>): which there are, which Link has, and the choice of cards.
+    /// <code>
+    /// var gifts = ctx.AddPerkSet("gifts", "Gifts");
+    /// gifts.Perks.Add(ctx.AddPerk("sharp", "Sharper sword"));
+    /// gifts.Start();
+    /// gifts.Offer();
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public PerkSet AddPerkSet(string id, string name = null) => PerkRegistry.Instance.AddSet(this, Checked(id), name);
+
+    /// <summary>A number of the mod's that perks may change (<see cref="PerkNumber"/>): prices, the size of its bombs...</summary>
+    /// <param name="id">Its name: letters, digits and '_'.</param>
+    /// <param name="start">What it is without perks.</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public PerkNumber AddPerkNumber(string id, double start = 1, string name = null) => PerkRegistry.Instance.Add(Mod, Checked(id), name, start);
+
+    /// <summary>
     /// Health bars for enemies, over them or in a list on the HUD (<see cref="HealthBars"/>): say for whom, where, and what is shown with the health.
     /// <code>
     /// var bars = ctx.AddHealthBars("enemies");

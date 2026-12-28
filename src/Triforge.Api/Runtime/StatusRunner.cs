@@ -113,9 +113,10 @@ internal static class StatusRunner
             ShowLink();
     }
 
-    private static void ShowLink()
+    /// <summary>How fast Link is and his colors, by what is on him and his perks.</summary>
+    public static void ShowLink()
     {
-        double pace = s_link.Speed;
+        double pace = s_link.Speed * PerkRunner.Pace;
         ModHost.Player.LinkPace = pace == 1 ? 100 : (int)Math.Clamp(Math.Round(pace * 100), 1, 400);
         var colors = s_link.List.Where(s => s.Effect.Color != null).Select(s => s.Effect.Color).ToArray();
         if (colors.AsSpan().SequenceEqual(s_linkColors))
@@ -157,7 +158,7 @@ internal static class StatusRunner
     // Only on his feet: what carries him (a fall, a hop, water, a blow, a mod's move) ends first.
     private static bool HoldsLink()
     {
-        if (s_link.List.Count == 0 || !s_link.List.Exists(s => s.Holding) || LinkMoves.Running != null ||
+        if (!PerkRunner.IsHolding && !s_link.List.Exists(s => s.Holding) || LinkMoves.Running != null ||
             link_player_handler_state is not (ZeldaGame.Player.kPlayerState_Ground or ZeldaGame.Player.kPlayerState_StartDash) || LinkMoving.IsUp)
             return false;
         if (link_player_handler_state != ZeldaGame.Player.kPlayerState_Ground || button_b_frames != 0 || link_item_in_hand != 0 || link_is_running != 0)
@@ -177,6 +178,8 @@ internal static class StatusRunner
 
     public static void AfterFrame()
     {
+        if (PerkRunner.IsChoosing)
+            return;   // (everything stands still)
         // (the game may have put Link elsewhere, or he fell: what is on him goes with his last heart)
         if (s_link.List.Count > 0 && Game.Link.Health <= 0)
             ClearLink();

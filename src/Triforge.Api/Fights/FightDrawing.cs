@@ -291,10 +291,10 @@ internal static class FightDrawing
     }
 
     private static float Zoom(UiPainter p, float high) => high / p.LineHeight(UiTextSize.Normal) * 1.15f;
-    private static float TextWide(UiPainter p, string text, float high) => p.Measure(text, UiTextSize.Normal).X * Zoom(p, high);
+    internal static float TextWide(UiPainter p, string text, float high) => p.Measure(text, UiTextSize.Normal).X * Zoom(p, high);
 
     // A text that many pixels high with a dark edge, readable on anything; from: 0 its left at x, 0.5 its middle.
-    private static void Written(UiPainter p, string text, float x, float y, float high, Color color, float from)
+    internal static void Written(UiPainter p, string text, float x, float y, float high, Color color, float from)
     {
         float zoom = Zoom(p, high), d = Math.Max(1, high / 11);
         x -= TextWide(p, text, high) * from;
@@ -353,7 +353,7 @@ internal static class FightDrawing
     }
 
     // (not over the maps and the item menu, nor before the game has begun)
-    private static bool Hidden => !(Ram.main_module_index is 0x07 or 0x09 or 0x0b || Ram.main_module_index == 0x0e && Ram.submodule_index == 2);
+    internal static bool Hidden => !(Ram.main_module_index is 0x07 or 0x09 or 0x0b || Ram.main_module_index == 0x0e && Ram.submodule_index == 2);
 
     private static IEnumerable<Row> Rows(HealthBars b)
     {

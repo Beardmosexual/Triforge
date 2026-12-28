@@ -403,11 +403,42 @@ public sealed class DamageArgs
     /// <summary>The sword hit it (a slash, a beam, a spin).</summary>
     public bool BySword => DamageClass is >= 1 and <= 5 && !ByHammer && !ByThrown;
 
+    /// <summary>How the sword hit it: a cut, a spin, its beam...; null: something else did.</summary>
+    public SwordBlow? Sword { get; internal set; }
+
+    /// <summary>The perk of Link's whose own blow this is (<see cref="BlastPart"/>, <see cref="OrbitPart"/>...); null: none.</summary>
+    public HeldPerk Perk { get; internal set; }
+    /// <summary>The part of <see cref="Perk"/> that struck.</summary>
+    public PerkPart PerkPart { get; internal set; }
+    /// <summary>What a perk's blow is worth in cuts of Link's sword, before his perks' numbers: for a mod that counts health its own way. 0: no perk's.</summary>
+    public double Cuts { get; internal set; }
+    /// <summary>A lucky blow (<see cref="PerkRegistry.Luck"/>).</summary>
+    public bool IsLucky { get; internal set; }
+
+    // less than a point, from numbers that multiply (PerkRunner.Scale)
+    internal double Part;
+    internal bool Scaled;
+
     /// <summary>The hammer hit it.</summary>
     public bool ByHammer { get; internal set; }
 
     /// <summary>Something thrown hit it: a pot, a bush, a stone, a stunned enemy.</summary>
     public bool ByThrown { get; internal set; }
+}
+
+/// <summary>How Link's sword struck (<see cref="DamageArgs.Sword"/>).</summary>
+public enum SwordBlow
+{
+    /// <summary>A cut.</summary>
+    Cut,
+    /// <summary>The sword held out before him.</summary>
+    Held,
+    /// <summary>The spin.</summary>
+    Spin,
+    /// <summary>A dash with the sword.</summary>
+    Dash,
+    /// <summary>Its beam, or the light of a cane.</summary>
+    Beam,
 }
 
 /// <summary>An item Link received (<see cref="EventHub.PlayerEvents.ItemReceived"/>) and where it came from.</summary>

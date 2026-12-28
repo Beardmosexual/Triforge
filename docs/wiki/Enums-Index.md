@@ -70,6 +70,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [OverworldTile](OverworldTile) | 4 | A few of the game's overworld map16 tiles by name (the ones mods use most; the game has thousands with no names: give the number for the others). With [OverworldMap.SetTile](OverworldMap), or cast to int. |
 | [PaletteId](PaletteId) | 15 | The game's palettes ([PaletteRegistry](PaletteRegistry): `Game.Graphics.Palettes[PaletteId.MainSprites]`). |
 | [ParamKind](ParamKind) | 26 | What a command's number is: how the editor offers it, how a line shows it. Most name a thing of the game by its number (Item, Sprite, Sound, Area, Room, Message...). The others: Number, a plain number; SwitchValue, off, on or the other way (0-2); SelfSwitch, A to D (0-3); Receipt, an item as Link receives it; Common, a common event's id; Frames, a time in frames (60 a second); Target, whom it is about (below 0 this event, 0 Link, else an event's id); YesNo, 0 or 1; Event, an event's id; Field, a map of the game data's own; OwnItem, an item of the project's own. |
+| [PerkMoment](PerkMoment) | 5 | When a part of a perk does its thing ([BlastPart.At](BlastPart) and the others). |
 | [PersonId](PersonId) | 11 | The game's people a mod can put anywhere ([ActorQuery.Spawn](ActorQuery)), with their own looks and steps. |
 | [PersonMove](PersonMove) | 3 | What a person does by himself. |
 | [PickupId](PickupId) | 20 | The game's sprite types of kind Pickup (the same values as [SpriteId](SpriteId)). |
@@ -114,6 +115,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [StoryNpc](StoryNpc) | 5 | The game's characters of the main story a mod may take away (or give to its own sprite). |
 | [StoryProgress](StoryProgress) | 4 | The story's step in the game file ([GameStory.Progress](GameStory), [GameStory.WorldStep](GameStory)). |
 | [StoryRule](StoryRule) | 10 | A question the game asks of its main story. Each rule has the game's own answer (given with it); a mod may answer it otherwise with [GameStory.SetRule](GameStory). |
+| [SwordBlow](SwordBlow) | 5 | How Link's sword struck ([DamageArgs.Sword](DamageArgs)). |
 | [Terrain](Terrain) | 6 | What is broken (Game.Events.World.TerrainBroken, [WorldRegistry.Break](WorldRegistry)). |
 | [TileBehavior](TileBehavior) | 9 | How the game treats a tile (its tile attribute): Link, enemies and shots all follow it. |
 | [TiledLayerKind](TiledLayerKind) | 3 | What a layer of a Tiled map holds. |

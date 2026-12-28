@@ -55,6 +55,9 @@ public static partial class Game
     /// <summary>The fights in waves the mods made, and those going on.</summary>
     public static WaveRegistry Waves => WaveRegistry.Instance;
 
+    /// <summary>What Link may take on his way that makes him better: the mods' perks, their sets, and the numbers they change.</summary>
+    public static PerkRegistry Perks => PerkRegistry.Instance;
+
     /// <summary>The ways to score a fight the mods made, and the fights being scored.</summary>
     public static ScoringRegistry Scorings => ScoringRegistry.Instance;
 

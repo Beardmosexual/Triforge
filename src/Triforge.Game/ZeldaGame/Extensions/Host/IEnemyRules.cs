@@ -121,6 +121,8 @@ public interface IPlayerHost
     bool RunMove();
     /// <summary>How fast he walks, runs and swims, in hundredths of the game's (100: the game's).</summary>
     int LinkPace { get; }
+    /// <summary>How fast he can walk while he spins, in hundredths of his walk (0: not at all, the game's).</summary>
+    int SpinPace { get; }
     /// <summary>Changes his colors (a BGR555 color in and out) as he is drawn; null: none.</summary>
     System.Func<ushort, ushort> LinkTint { get; }
     /// <summary>A mod's move holds him above the ground (his shadow is the small one).</summary>

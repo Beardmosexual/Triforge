@@ -59,10 +59,11 @@ internal sealed class ModItemRules : IItemRules
     public int BeamFrom = -1;        // the first sword with a beam (1-4, 0 none), -1: the game's
     public bool BeamAnyHealth;       // the beam whatever Link's hearts
     public bool SwordBeam(int sword, bool healthy, bool game) =>
-        BeamFrom < 0 && !BeamAnyHealth ? game
-        : sword is >= 1 and <= 4 && (healthy || BeamAnyHealth) && (BeamFrom < 0 ? sword >= 2 : BeamFrom > 0 && sword >= BeamFrom);
+        Triforge.Api.PerkRunner.BeamFrom > 0 && sword is >= 1 and <= 4 && sword >= Triforge.Api.PerkRunner.BeamFrom || (BeamFrom < 0 && !BeamAnyHealth ? game
+        : sword is >= 1 and <= 4 && (healthy || BeamAnyHealth) && (BeamFrom < 0 ? sword >= 2 : BeamFrom > 0 && sword >= BeamFrom));
     public bool SwordWhileSwimming { get; set; }
     public bool DashWithoutBoots { get; set; }
+    bool IItemRules.DashWithoutBoots => DashWithoutBoots || Triforge.Api.PerkRunner.NoBoots;
     public bool BonksNeedBoots { get; set; }
     public bool MedallionsWithoutSword { get; set; }
     public bool TabletsWithHammer { get; set; }
@@ -228,7 +229,8 @@ internal sealed class ModEnemyRules : IEnemyRules
     public bool IsRemoved(int k) => BossMoved?.Invoke(k) == true || SpriteRemoved?.Invoke(k) == true;
     public Action<int, int, bool, bool> SpriteHit;
     public void OnSpriteHit(int k, int damageClass, bool hammer, bool thrown) => SpriteHit?.Invoke(k, damageClass, hammer, thrown);
-    public bool AllHeld { get; set; }
+    private bool _allHeld;
+    public bool AllHeld { get => _allHeld || Triforge.Api.PerkRunner.IsChoosing; set => _allHeld = value; }
     public readonly int[] LostFrames = new int[ExtSpriteSlots.Most];   // by slot: for how long the sprite has lost sight of Link
     public bool LosesLink(int k) => k < LostFrames.Length && LostFrames[k] > 0 && LostFrames[k]-- > 0;
     /// <summary>Two slots' sprites exchanged: what is kept here by slot too.</summary>
@@ -257,6 +259,7 @@ internal sealed class ModPlayerHost : IPlayerHost
     public Func<bool> LinkHeld;
     public bool RunMove() => LinkHeld?.Invoke() == true || LinkMoved?.Invoke() == true;
     public int LinkPace { get; set; } = 100;
+    public int SpinPace { get; set; }
     public Func<ushort, ushort> LinkTint { get; set; }
     public bool LinkInAir { get; set; }
     public Func<byte, byte> LinkDamage;

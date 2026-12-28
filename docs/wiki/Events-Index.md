@@ -293,6 +293,15 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `RemoteAdded` | [RemoteActor](RemoteActor) | A remote actor came (on its first state). |
 | `RemoteRemoved` | [RemoteActor](RemoteActor) | A remote actor went (its player left, it was unshared, or no state for 3 s). |
 
+## `Game.Perks`
+
+[PerkRegistry](PerkRegistry)
+
+| Event | It gives | When |
+|---|---|---|
+| `Offering` | [PerkOfferArgs](PerkOfferArgs) | Cards are about to be offered, of any set: they may be changed, or the whole choice called off. |
+| `Taken` | [PerkArgs](PerkArgs) | Link got a perk, chosen or given. |
+
 ## `Game.Players`
 
 [GamePlayers](GamePlayers)

@@ -44,6 +44,7 @@
 - [Waves and room types](Waves-and-Room-Types)
 - [Fight scores](Fight-Scores)
 - [Fight screens](Fight-Screens)
+- [Perks](Perks)
 - [New moves for Link](Moves-for-Link)
 - [Texts](Texts)
 - [Graphics](Graphics)
