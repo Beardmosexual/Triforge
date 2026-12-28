@@ -146,7 +146,9 @@ public sealed partial class ShaderPipeline
             Add(mods.At(FxStep.Filter, FxPlace.Instead));
         }
         Add(mods.At(FxStep.Filter, FxPlace.After));
+        int before = at;
         Step(FxStep.Water, "Water", _hd.WaterOn && _hd.HasWater);
+        string water = _hd.HasOver && at > before ? passes[at - 1] : null;   // (the mods' see-through pictures go over it)
         Step(FxStep.Lights, "Lights", _hd.LightsOn && _hd.HasLightMap);
         Step(FxStep.Atmosphere, "Atmosphere", _hd.AtmosphereOn && _hd.HasLightMap);
         Step(FxStep.Grade, "Grade", _hd.GradeOn && _hd.HasLightMap);
@@ -242,6 +244,8 @@ public sealed partial class ShaderPipeline
             src = rt;
             filtered = true;
             GpuTimes.Mark(mods.NameOf(passes[i]));
+            if (water != null && passes[i] == water)
+                DrawOver(rt.Bounds);
             if (hud != null && i == at - 1)
             {
                 DrawHud(hud.Value, rt.Bounds, rt.Width, rt.Height);
@@ -267,6 +271,8 @@ public sealed partial class ShaderPipeline
             _spriteBatch.End();
         }
         GpuTimes.Mark(passes.Count != 0 ? mods.NameOf(passes[^1]) : "the picture as it is");
+        if (water != null && passes.Count != 0 && passes[^1] == water)
+            DrawOver(into);
         if (hud != null && at == passes.Count)
         {
             DrawHud(hud.Value, into, keep ? dest.Width : _gd.Viewport.Width, keep ? dest.Height : _gd.Viewport.Height);
@@ -288,6 +294,15 @@ public sealed partial class ShaderPipeline
             _spriteBatch.Draw(_stillTarget, dest, new Color(1f, 1f, 1f, WorldMapZoom.StillAlpha));
             _spriteBatch.End();
         }
+    }
+
+    // The mods' see-through pictures over the water just drawn, each of the game's pixels as it is.
+    private void DrawOver(Rectangle at)
+    {
+        _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+        _spriteBatch.Draw(_hd.Over, at, new Rectangle((Snes.Ppu.kPpuXPixels - _snesWidth) / 2, 0, _snesWidth, _snesHeight), Color.White);
+        _spriteBatch.End();
+        GpuTimes.Mark("see-through pictures");
     }
 
     private readonly RenderTarget2D[] _beforeTargets = new RenderTarget2D[2];

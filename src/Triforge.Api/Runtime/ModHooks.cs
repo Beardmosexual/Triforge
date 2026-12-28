@@ -610,6 +610,7 @@ internal static partial class ModHooks
         WorldBook.AfterFrame();                 // the game data's own maps: their music and weather
         TextRegistry.Instance.AfterFrame();
         Snapshot();
+        GraphicsRegistry.Instance.RunParticles();
         GraphicsRegistry.Instance.SortForDrawing();
         s_frame++;
     }

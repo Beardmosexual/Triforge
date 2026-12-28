@@ -1163,7 +1163,12 @@ internal static class HdScene
     private static bool HasPicture(Ppu ppu, int relX, int relY)
     {
         foreach (var o in ppu.extObjs)
-            if (!o.Shadow && !o.Screen && o.X < relX + 16 && o.X + o.Width > relX && o.Y < relY + 16 && o.Y + o.Height > relY)
+            if (o.Style is { } s)   // (nothing of a see-through one stands there)
+            {
+                if (!s.IsMixed && o.X + s.Left < relX + 16 && o.X + s.Right > relX && o.Y + s.Top < relY + 16 && o.Y + s.Bottom > relY)
+                    return true;
+            }
+            else if (!o.Shadow && !o.Screen && o.X < relX + 16 && o.X + o.Width > relX && o.Y < relY + 16 && o.Y + o.Height > relY)
                 return true;
         return false;
     }

@@ -9,7 +9,7 @@ namespace Triforge.Api;
 /// <summary>
 /// The game's own map of the world (X outdoors), for a mod's marks on it: whether it is shown, and where
 /// a world point shows on it now (zoomed in or out, scrolled), as the game places its crystals' and pendants' marks.
-/// Marks in pixel art: <see cref="GraphicsRegistry.DrawScreen"/> at <see cref="ScreenPoint"/> while <see cref="IsOpen"/>; marks at
+/// Marks in pixel art: <see cref="GraphicsRegistry.DrawScreen(ModImage, int, int, int, int, bool, bool, bool)"/> at <see cref="ScreenPoint"/> while <see cref="IsOpen"/>; marks at
 /// the window's size: a drawing of the HUD, at <see cref="PointOn"/> with <see cref="Presence"/> as its opacity. Read only.
 /// </summary>
 public sealed partial class GameMap

@@ -17,7 +17,7 @@ namespace Triforge.Snes
         public ushort tileAdr;
     }
 
-    public class Ppu
+    public partial class Ppu
     {
         public const int kEnableLargeScreen = 1;
         // The C allows 96 extra columns per side (2:1). The port goes to 160 (576 wide, about 2.4:1 at 240 lines)
@@ -251,6 +251,7 @@ namespace Triforge.Snes
             renderFlags = (byte)render_flags;
             renderPitch = (uint)pitch;
             renderBuffer = pixels;
+            BeginMix();
             if (enhCapture)
                 Array.Fill(enhInfo, 0xfu);   // lines not drawn by the line renderer stay "nothing"
 
@@ -2944,7 +2945,12 @@ namespace Triforge.Snes
         {
             public readonly int Width, Height;
             public readonly ushort[] Pixels;
-            public ExtImage(int width, int height, ushort[] pixels) { Width = width; Height = height; Pixels = pixels; }
+            /// <summary>For an <see cref="ExtStyle"/>, when some pixels are only partly there (else null): every pixel's color, and how
+            /// much of it there is (0-255). Drawn without a style, <see cref="Pixels"/> says it all.</summary>
+            public readonly ushort[] Soft;
+            public readonly byte[] Alpha;
+            public ExtImage(int width, int height, ushort[] pixels, ushort[] soft = null, byte[] alpha = null)
+            { Width = width; Height = height; Pixels = pixels; Soft = soft; Alpha = alpha; }
         }
 
         /// <summary>One picture to draw: X, Y in OAM coordinates (screen pixels before the wide view shift).</summary>
@@ -2962,6 +2968,8 @@ namespace Triforge.Snes
             public int[] FrontRects;               // in front of them only in these rectangles (x0, y0, x1, y1 each, as X, Y)
             public string Of;                      // on the HUD: what it is a part of there (IHostServices.HudPicturePlace); null: nothing told
             public bool OnlyTold;                  // among hudPieces, not drawn: the program draws it (hudSheet)
+            public ExtStyle Style;                 // turned, resized, see-through (extObjs only); null: as it is
+            public int Id;                         // the same thing from frame to frame (a particle); 0: not told
         }
 
         /// <summary>Front to back. Filled by the mod layer during a game frame, emptied before the next one.</summary>
@@ -3044,6 +3052,8 @@ namespace Triforge.Snes
                         if ((px & 0x8000) == 0)
                             continue;
                         uint color = hudAlways ? Bright(px) : Rgb((ushort)(px & 0x7fff));
+                        if (extMixed && line <= 240)
+                            extMix[(line - 1) * kPpuXPixels + x + kPpuExtraLeftRight] = 0;
                         if (enhCapture && line <= 240)
                         {
                             ref uint info = ref enhInfo[(line - 1) * kPpuXPixels + x + kPpuExtraLeftRight];
@@ -3259,10 +3269,18 @@ namespace Triforge.Snes
         private bool EvaluateExtObjs(int line)
         {
             var span = CollectionsMarshal.AsSpan(extObjs);
+            var rows = _extRows.AsSpan(0, Math.Min(_extRowCount, span.Length));
             for (int n = 0; n < span.Length; n++)
             {
+                if (n < rows.Length && (uint)(line - rows[n].Top) >= rows[n].Height)
+                    continue;   // (hundreds of particles: most are on other lines)
                 ref var o = ref span[n];
                 int row = line - (o.Screen ? o.Y - viewShiftY : o.Y);   // the HUD: placed with this picture's view shift
+                if (o.Style != null && o.Image != null)
+                {
+                    EvaluateStyled(ref o, o.X - viewShiftX, row, line, (ushort)(0x80 + (SpritePrioToPrio(o.Priority & 3, true) << 8)));
+                    continue;
+                }
                 if ((uint)row >= (uint)o.Height || o.Image == null)
                     continue;
                 int x0 = o.Screen ? o.X : o.X - viewShiftX;
@@ -3299,7 +3317,7 @@ namespace Triforge.Snes
         // Port: what only the line renderer knows makes it draw whatever the option says: the open world (the world's map and
         // the neighbours' own graphics) and what the effects read of the picture (enhInfo: a mod's color grade leaves the HUD and
         // Link as they are). Not in mode 7, whose picture's size comes from the option (GetCurrentRenderScale).
-        private bool ByLines => (renderFlags & kPpuRenderFlags_NewRenderer) != 0 || mode != 7 && (extCoreToo || enhCapture);
+        private bool ByLines => (renderFlags & kPpuRenderFlags_NewRenderer) != 0 || mode != 7 && (extCoreToo || enhCapture || _mixUsed != 0);
 
         // ---- Public API ----
 
@@ -3333,6 +3351,8 @@ namespace Triforge.Snes
                     int clrLen = 4 * (256 + extraLeftRight * 2);
                     if (clrOfs >= 0 && clrOfs + clrLen <= renderBuffer.Length)
                         Array.Clear(renderBuffer, clrOfs, clrLen);
+                    if (_mixUsed != 0)
+                        EndMixLine(0);   // (nothing of the world is shown there)
                     if (hudPieces.Count != 0)
                         DrawHudPieces(line);   // (under a picture shorter than the screen: Link's death on a taller one)
                     return;
@@ -3360,6 +3380,8 @@ namespace Triforge.Snes
                             Array.Clear(renderBuffer, clr2Ofs, clr1Len);
                     }
                 }
+                if (_mixUsed != 0)
+                    EndMixLine(line);
                 if (hudPieces.Count != 0)
                     DrawHudPieces(line);
                 if (extTopLine)
@@ -3379,6 +3401,8 @@ namespace Triforge.Snes
                 if (c == 0)
                     continue;
                 extTopColor[i] = 0;
+                if (extMixed && line >= 1 && line <= 240)
+                    extMix[(line - 1) * kPpuXPixels + i] = 0;
                 if (enhCapture && line >= 1 && line <= 240)
                     enhInfo[(line - 1) * kPpuXPixels + i] = enhInfo[(line - 1) * kPpuXPixels + i] & ~0xfu | 2;   // like the HUD: the HD effects leave it as it is
                 int x = i - kPpuExtraLeftRight + extraLeftRight;
