@@ -101,6 +101,7 @@ Everything a mod uses, as objects under Game: actors, types, behaviors, texts, g
 | [DungeonPrize](Triforge.Api.md#dungeonprize) | struct | A dungeon's prize: a pendant (1 Courage, the green one; 2 Power, blue; 3 Wisdom, red) or a crystal (1-7, the game's numbering: Palace of Darkness 1, Swamp 2, Skull Woods 3, Thieves' Town 4, Ice 5, Misery Mire 6, Turtle Rock 7; Ganon's Tower needs them all, the pyramid's fairy 5 and 6). |
 | [DungeonRegistry](Triforge.Api.md#dungeonregistry) | class | The dungeons ([WorldRegistry.Dungeons](#worldregistry)): the game's 14 by the game's number (0 the sewers, 1 Hyrule Castle, 2 Eastern Palace, 3 Desert Palace, 4 Agahnim's Tower, 5 Swamp Palace, 6 Palace of Darkness, 7 Misery Mire, 8 Skull Woods, 9 Ice Palace, 10 Tower of Hera, 11 Thieves' Town, 12 Turtle Rock, 13 Ganon's Tower), with their prizes ([Dungeon.Prize](#dungeon): any dungeon may give any pendant or crystal; the boss drops it, the dungeon counts as done once Link has it, a crystal where no maiden waits takes Link out like a pendant) and small keys (one count for all with [DungeonRegistry.UseUniversalKeys](#dungeonregistry)), and the mods' dungeons ([DungeonRegistry.Mods](#dungeonregistry); one is made with ModContext.CreateDungeon). `Game.World.Dungeons[DungeonId.EasternPalace].Prize = DungeonPrize.Crystal(7);` |
 | [EffectActor](Triforge.Api.md#effectactor) | class | A scene's helper sprite. |
+| [EffectPlayingArgs](Triforge.Api.md#effectplayingargs) | class | A sound effect of the game about to be heard ([SoundEvents.EffectPlaying](#eventhub-soundevents)). |
 | [EffectType](Triforge.Api.md#effecttype) | class | A sprite type of the game whose sprites have no body of their own ([ActorKind.Effect](#actorkind)), and every sprite type of no other kind. |
 | [Element](Triforge.Api.md#element) | class | What a weapon or an effect is made of: fire, ice... so that a trait can be strong or weak against all of it at once ([Trait.Against](#trait)). The ready ones are in `Game.Elements`; a mod adds its own ([ModContext.AddElement](#modcontext)). |
 | [ElementRegistry](Triforge.Api.md#elementregistry) | class | Every element there is (`Game.Elements`). |
@@ -126,6 +127,7 @@ Everything a mod uses, as objects under Game: actors, types, behaviors, texts, g
 | [EventHub.MenuEvents](Triforge.Api.md#eventhub-menuevents) | class | The game's menus over the play: the item menu. |
 | [EventHub.PlayerEvents](Triforge.Api.md#eventhub-playerevents) | class | The hero. |
 | [EventHub.ProgramEvents](Triforge.Api.md#eventhub-programevents) | class | The program: started, closing. |
+| [EventHub.SoundEvents](Triforge.Api.md#eventhub-soundevents) | class | The game's sounds ([Game.Sound](#game)). |
 | [EventHub.SpriteEvents](Triforge.Api.md#eventhub-spriteevents) | class | Enemies, people and objects (the game's sprites and the mods' ones). |
 | [EventHub.StoryEvents](Triforge.Api.md#eventhub-storyevents) | class | The main story ([Game.Story](#game)): a game character or boss moved it on. |
 | [EventHub.TextEvents](Triforge.Api.md#eventhub-textevents) | class | Text boxes. |

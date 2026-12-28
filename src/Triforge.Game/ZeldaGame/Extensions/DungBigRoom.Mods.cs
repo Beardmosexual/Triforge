@@ -9,7 +9,7 @@ public static partial class DungBigRoom
 {
     /// <summary>The rules of a big room, by its first room: what the game does as it loads a room anew, done as Link goes to another part.</summary>
     [Flags]
-    public enum Rules { None = 0, BlocksReturn = 1, FloorsReturn = 2, EnemiesReturn = 4, EnemiesWait = 8, OwnEnemies = 16, LocksOpenBothSides = 32 }
+    public enum Rules { None = 0, BlocksReturn = 1, FloorsReturn = 2, EnemiesReturn = 4, EnemiesWait = 8, OwnEnemies = 16, LocksOpenBothSides = 32, OwnPictures = 64, OwnColors = 128 }
 
     // The rules given, by big room (not state: the mods' definitions).
     private static readonly Dictionary<int, Rules> s_rules = new();
@@ -252,6 +252,13 @@ public static partial class DungBigRoom
         s_born.Remove(k);
         if (room >= 0)
             s_born[k] = room;
+    }
+
+    /// <summary>The part whose pictures sprite <paramref name="k"/> draws with, by the rules, -1: what is loaded; <paramref name="colors"/>: its colors too.</summary>
+    internal static int LooksAsIn(int k, out bool colors)
+    {
+        colors = Has(Rules.OwnColors);
+        return colors || Has(Rules.OwnPictures) ? HomeOf(k) : -1;
     }
 
     public static bool IsSleeping(int room) => s_sleeping.Contains(room);

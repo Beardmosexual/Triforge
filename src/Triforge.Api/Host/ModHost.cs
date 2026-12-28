@@ -545,6 +545,7 @@ internal sealed class ModSoundHost : ISoundHost
     public bool MusicOff { get; set; }
     public bool FanfaresAreShort { get; set; }
     public EffectTables Effects { get; set; }
+    public byte EffectSent(int channel, byte value) => Triforge.Api.EventHub.Instance.Sound.Sent(channel, value);
     public Func<int, IEnumerable<int>> Recordings;
     public int RecordingFor(int track, Func<int, bool> isThere)
     {

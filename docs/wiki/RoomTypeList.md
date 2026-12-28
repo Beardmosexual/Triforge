@@ -9,7 +9,7 @@ public sealed class RoomTypeList : IEnumerable<RoomType>, IEnumerable
 
 The types of a room ([Room.Types](Room)), each with its settings there.
 
-**Reached with** `Game.RoomTypes.Playing.Room.Types`
+**Reached with** `Game.Actors.Bosses[...].PicturesFrom.Types`
 
 **Properties**
 

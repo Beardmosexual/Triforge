@@ -20,4 +20,6 @@ What each room of a big room does by itself as Link walks from one to another ([
 | `EnemiesWait` | 8 | Its sprites wait, drawn but still, while he is in another room. |
 | `OwnEnemies` | 16 | Its doors and chests that ask for every enemy beaten count its own only. |
 | `LocksOpenBothSides` | 32 | A lock opened between two of the rooms is open on both sides. |
-| `RoomByRoom` | 63 | All of them: each room as if it were loaded by itself. |
+| `OwnPictures` | 64 | Its sprites are drawn with the pictures of their own room ([RoomDefinition.SpriteGraphics](RoomDefinition)), not with those of the room Link came in by, so that rooms with other enemies can be joined. |
+| `OwnColors` | 128 | The same, and in the colors of their own room's [RoomDefinition.Palette](RoomDefinition) too. The game itself loads those with an entrance only. |
+| `RoomByRoom` | 127 | Each room as if it were loaded by itself: all of them but [BigRoomRules.OwnColors](BigRoomRules), which the game does not do. |

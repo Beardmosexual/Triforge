@@ -9,7 +9,7 @@ public sealed class Room : IPlace, IGameObject
 
 A room of a building, a cave or a dungeon: what the game loads for it (its [RoomDefinition](RoomDefinition): header, objects, doors, sprites, chests, secrets...), to read and change. A change shows the next time the room loads.
 
-**Reached with** `Game.RoomTypes.Playing.Room`, `Game.Actors.Bosses[...].HomePart.Room`, `Game.Events.Bosses.Defeated[...].Room`
+**Reached with** `Game.Actors.Bosses[...].PicturesFrom`, `Game.Actors.Enemies[...].PicturesFrom`, `Game.Actors.Hazards[...].PicturesFrom`
 
 **Properties**
 
@@ -40,6 +40,7 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | `void Change(Action<RoomDefinition> change)` | Changes it: its definition given to `change`, then the game loads that. |
 | `void ForgetState()` | Forgets what the game keeps of this new room (doors and chests opened, keys taken, pots lifted, enemies beaten, blocks pushed, torches lit, visited for the map): for rooms a mod builds again (a floor made anew each visit). |
 | `bool IsChestOpened(int chest)` | A chest of the room (0-5, in the room's order) was opened (the game file played). |
+| `void PutObjectsBack()` | The blocks to push and the torches that its [Room.Definition](Room) gives it are where it has them again, one that fell to another room too; the doors, chests and keys stay as they are. In a big room Link is in, the pushed blocks go back at once ([BigRoomPart.PutBlocksBack](BigRoomPart)); else he finds it so when he next comes in. For a room that a mod made or gave blocks or torches of its own. |
 | `void Reset()` | The game's own room back (a mod's new room: forgotten). |
 | `void Set(RoomDefinition definition)` | The game loads this for it from now on. |
 | `void SetChestOpened(int chest, bool opened)` | Marks a chest of the room (0-5) opened or closed in the game file played. While Link is in the room, its picture changes when he comes back. |

@@ -9,7 +9,7 @@ public sealed class Exit
 
 An exit ([WorldRegistry.Exits](WorldRegistry)): where it puts Link on the overworld, as the game stores it - 12 values (Archipelago's door_addresses order without the room): area, map16 load offset, scroll y, scroll x, Link's y, Link's x, camera y, camera x, the two map loading counters (unknown 1, 2), the doors drawn opened (door 1, 2).
 
-**Reached with** `Game.RoomTypes.Playing.Room.Exit`
+**Reached with** `Game.Actors.Bosses[...].PicturesFrom.Exit`
 
 **Properties**
 

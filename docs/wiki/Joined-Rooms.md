@@ -22,8 +22,10 @@ are already on their way as he opens the first door. The rules bring back what t
 | `EnemiesWait` | They stand still until he comes in. |
 | `OwnEnemies` | A door that asks for every enemy beaten counts its own room's only. |
 | `LocksOpenBothSides` | A lock between two of the rooms, opened from one, is open in the other. |
+| `OwnPictures` | Its enemies are drawn with the pictures of their own room. |
+| `OwnColors` | The same, and in the colors of their own room too. |
 
-`RoomByRoom` is all of them. Take the ones you want: `BigRoomRules.EnemiesWait | BigRoomRules.OwnEnemies`.
+`RoomByRoom` is all of them but `OwnColors`, which the game does not do from room to room. Take the ones you want: `BigRoomRules.EnemiesWait | BigRoomRules.OwnEnemies`.
 
 ## Reading and changing a room
 
@@ -76,6 +78,27 @@ A sprite of a room's list belongs to that room wherever it goes: its key, its do
 
 The game itself has places for 16 sprites. Triforge puts the others in extra ones, where nearly all of them work as well. For one that does not:
 `sprite.TakeGameSlot()`, if `Game.Actors.FreeGameSlots` is not 0. `LeaveGameSlot()` gives its place back.
+
+## Rooms with other enemies
+
+The game has the pictures of one room's enemies loaded at a time (`RoomDefinition.SpriteGraphics`): those of the room Link came in by. With `OwnPictures`, each of the
+rooms can have its own, so that Stalfos and Pengators can stand in two rooms side by side. A single sprite can be drawn as in any room, in a big room or not:
+
+```csharp
+if (Game.Enemies[EnemyId.Pengator].SpawnAnyway(Game.Link.X + 40, Game.Link.Y) is { } guest)
+    guest.PicturesFrom = Game.World.Rooms[RoomId.IcePalaceB1BigKey];   // null: as the others again
+```
+
+What it makes, such as its shots, is drawn the same way.
+
+## Putting a room's blocks and torches back
+
+`BigRoomPart.PutBlocksBack()` takes the blocks Link pushed back to where they stood. `Room.PutObjectsBack()` also does it for a room he is not in, with the
+blocks that fell to another room and the torches: the room has what its definition gives it.
+
+```csharp
+Game.World.Rooms[(RoomId)0x1261].PutObjectsBack();
+```
 
 ## A room that is a copy of the game's
 

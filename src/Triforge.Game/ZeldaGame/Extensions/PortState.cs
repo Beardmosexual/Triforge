@@ -23,7 +23,7 @@ public static class PortState
         typeof(OpenWorld), typeof(OwWalls), typeof(OwOverlay), typeof(OwExtTilemap), typeof(OwLayout), typeof(OwBigArea), typeof(ExtSpriteSlots),
         typeof(ExtAncillaSlots), typeof(DoorSlots), typeof(ObjectSlots), typeof(DungBigRoom), typeof(RoomStore), typeof(RoomFrame),
         typeof(PaletteFade), typeof(ViewReach), typeof(WideView), typeof(DungeonWideView), typeof(ExtCamera), typeof(ExtZoom), typeof(ExtStats),
-        typeof(HeldItem), typeof(ItemOrigin), typeof(OamOwners), typeof(Hud), typeof(Ending), typeof(Player), typeof(SpriteTrails), typeof(ExtWalk), typeof(SpriteMakers),
+        typeof(HeldItem), typeof(ItemOrigin), typeof(OamOwners), typeof(Hud), typeof(Ending), typeof(Player), typeof(SpriteTrails), typeof(ExtWalk), typeof(SpriteMakers), typeof(RoomPictures),
     };
 
     // Kept by the classes listed but not state: data loaded once (a mod's definitions are the same in every game
@@ -40,7 +40,7 @@ public static class PortState
         "ExtSpriteSlots.s_trueXSave", "ExtSpriteSlots.s_trueXStampSave", "ExtSpriteSlots.s_orders", "Player.s_ramBeforeA",
         "PaletteFade.s_wanted", "PaletteFade.s_background", "PaletteFade.s_sprites", "PaletteFade.s_link", "PaletteFade.s_seen",
         "OwWalls.s_ground", "OwWalls.s_isReached", "OwOverlay.s_overlay", "OwOverlay.s_ramCopy",
-        "OwOverlay.s_drawn", "OwOverlay.s_drawnBank", "OwOverlay.s_weighed", "ExtWalk.s_way",
+        "OwOverlay.s_drawn", "OwOverlay.s_drawnBank", "OwOverlay.s_weighed", "ExtWalk.s_way", "RoomPictures.s_banks", "RoomPictures.s_colors", "RoomPictures.s_ramCopy",
     };
 
     // The states of the versions before are read too (a player's report, replayed here): a static is found by its name, but

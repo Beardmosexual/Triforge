@@ -9,7 +9,7 @@ public enum RoomLoss
 
 What a room does once it is lost ([RoomTypeList.WhenLost](RoomTypeList)).
 
-**Reached with** `Game.RoomTypes.Playing.Room.Types.WhenLost`
+**Reached with** `Game.Actors.Bosses[...].PicturesFrom.Types.WhenLost`
 
 | Value | Number | What it is |
 |---|---|---|

@@ -151,6 +151,7 @@ internal sealed partial class ModSpriteRunner
             if (sprite_state[k] == 0)
             {
                 DungBigRoom.Spawned(k);
+                RoomPictures.Spawned(k, -1);
                 return k;
             }
         int n = ExtSpriteSlots.Count;
@@ -160,6 +161,7 @@ internal sealed partial class ModSpriteRunner
         ExtSpriteSlots.Ensure(grown);
         GrowArrays(grown);
         DungBigRoom.Spawned(ExtSpriteSlots.First + n);
+        RoomPictures.Spawned(ExtSpriteSlots.First + n, -1);
         return ExtSpriteSlots.First + n;
     }
 

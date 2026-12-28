@@ -47,6 +47,19 @@ string folder = context.PathOf("Content/pack");
 Game.Sound.UseMusicPack(track => Path.Combine(folder, $"track-{track}.ogg"));
 ```
 
+## Before a sound is heard
+
+`EffectPlaying` comes for each sound effect that is about to play, whoever asked for it: have another in its place, move it to a side, or keep it away. It changes what is heard only.
+
+```csharp
+Game.Events.Sound.EffectPlaying.Subscribe(e =>
+{
+    if (e.Effect == SoundEffect.LowHealthBeep) e.Cancel = true;
+});
+```
+
+`Game.Sound.CancelEffect(SoundEffect.Secret)` takes back one that was asked for in this frame.
+
 ## Loops
 
 A stream, crickets, the wind: `PlayLoop` plays without end, with a volume and a position that can change at any

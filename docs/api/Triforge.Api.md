@@ -1555,7 +1555,9 @@ What each room of a big room does by itself as Link walks from one to another ([
 | `EnemiesWait` | 8 | Its sprites wait, drawn but still, while he is in another room. |
 | `OwnEnemies` | 16 | Its doors and chests that ask for every enemy beaten count its own only. |
 | `LocksOpenBothSides` | 32 | A lock opened between two of the rooms is open on both sides. |
-| `RoomByRoom` | 63 | All of them: each room as if it were loaded by itself. |
+| `OwnPictures` | 64 | Its sprites are drawn with the pictures of their own room ([RoomDefinition.SpriteGraphics](#roomdefinition)), not with those of the room Link came in by, so that rooms with other enemies can be joined. |
+| `OwnColors` | 128 | The same, and in the colors of their own room's [RoomDefinition.Palette](#roomdefinition) too. The game itself loads those with an entrance only. |
+| `RoomByRoom` | 127 | Each room as if it were loaded by itself: all of them but [BigRoomRules.OwnColors](#bigroomrules), which the game does not do. |
 
 <a id="biome"></a>
 ## Biome
@@ -2724,6 +2726,23 @@ public sealed class EffectActor : Sprite
 
 A scene's helper sprite.
 
+<a id="effectplayingargs"></a>
+## EffectPlayingArgs
+
+```csharp
+public sealed class EffectPlayingArgs
+```
+
+A sound effect of the game about to be heard ([SoundEvents.EffectPlaying](#eventhub-soundevents)).
+
+**Properties**
+
+| | |
+|---|---|
+| `bool Cancel { get; set; }` | True: it is not heard. |
+| `SoundEffect Effect { get; set; }` | The effect. Another one may be set, of the same of the two channels: the game sends one to each in a frame. One of the other channel throws (cancel this one, and [GameSound.PlayEffect](#gamesound) it). |
+| `int Side { get; set; }` | Where it is heard: -1 on the left, 0 in the middle, 1 on the right. |
+
 <a id="effecttype"></a>
 ## EffectType
 
@@ -3386,6 +3405,7 @@ Except [InputEvents.Read](#eventhub-inputevents) (before the frame, so the butto
 | `EventHub.MenuEvents Menus { get; }` | The game's menus over the play: the item menu. |
 | `EventHub.PlayerEvents Player { get; }` | The hero. |
 | `EventHub.ProgramEvents Program { get; }` | The program: started, closing. |
+| `EventHub.SoundEvents Sound { get; }` | The game's sounds ([Game.Sound](#game)). |
 | `EventHub.SpriteEvents Sprites { get; }` | Enemies, people and objects (the game's sprites and the mods' ones). |
 | `EventHub.StoryEvents Story { get; }` | The main story ([Game.Story](#game)): a game character or boss moved it on. |
 | `EventHub.TextEvents Text { get; }` | Text boxes. |
@@ -3544,6 +3564,21 @@ The program: started, closing.
 | `GameEvent<FrameArgs> Quitting { get; }` | The game is closing (the player quit): the last moment to write what the mod keeps. The game file is not saved by this (the game's own save points do it). |
 | `GameEvent<FrameArgs> Resumed { get; }` | The game runs again after [ProgramEvents.Paused](#eventhub-programevents). |
 | `GameEvent<FrameArgs> WhilePaused { get; }` | While the game is paused ([ProgramEvents.Paused](#eventhub-programevents)), each time the program goes round: for what goes on all the same, as what comes by the network (the players' session is read then too). The game's own state must not be changed. |
+
+<a id="eventhub-soundevents"></a>
+## EventHub.SoundEvents
+
+```csharp
+public sealed class SoundEvents
+```
+
+The game's sounds ([Game.Sound](#game)).
+
+**Properties**
+
+| | |
+|---|---|
+| `GameEvent<EffectPlayingArgs> EffectPlaying { get; }` | A sound effect of the game is about to be heard, whoever asked for it: handlers may have another in its place, move it to a side, or keep it away ([EffectPlayingArgs.Cancel](#effectplayingargs)). What the game does stays the same. Not for the files mods play themselves. `Game.Events.Sound.EffectPlaying.Subscribe(e => { if (e.Effect == SoundEffect.LowHealthBeep) e.Cancel = true; });` |
 
 <a id="eventhub-spriteevents"></a>
 ## EventHub.SpriteEvents
@@ -7720,6 +7755,7 @@ The game's sound effects and music, and the mods' sounds.
 
 | | |
 |---|---|
+| `bool CancelEffect(SoundEffect effect)` | Takes back a sound effect that the game or a mod asked for in this frame: it is not heard. True when it was asked for. Also from Game.Events.Frame.Ended, for what the game asked as it ran. To keep one away whenever it comes, or to have another in its place: `Game.Events.Sound.EffectPlaying`. |
 | `SoundBus CreateBus(ModContext ctx, string name = null)` | A sound bus for the mod's own processing (reverb, echo...) of chosen game sounds: see [SoundBus](#soundbus). Up to 4 buses are open at once, among all the mods; null when none is left (logged). Its name is for the logs (null: the mod's id). |
 | `void FadeOutMusic()` | The music fades out, as the game's does. |
 | `bool HasRecording(int track)` | The player's music pack has a recording of this number (false without a pack). |
@@ -13214,6 +13250,7 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | `void Change(Action<RoomDefinition> change)` | Changes it: its definition given to `change`, then the game loads that. |
 | `void ForgetState()` | Forgets what the game keeps of this new room (doors and chests opened, keys taken, pots lifted, enemies beaten, blocks pushed, torches lit, visited for the map): for rooms a mod builds again (a floor made anew each visit). |
 | `bool IsChestOpened(int chest)` | A chest of the room (0-5, in the room's order) was opened (the game file played). |
+| `void PutObjectsBack()` | The blocks to push and the torches that its [Room.Definition](#room) gives it are where it has them again, one that fell to another room too; the doors, chests and keys stay as they are. In a big room Link is in, the pushed blocks go back at once ([BigRoomPart.PutBlocksBack](#bigroompart)); else he finds it so when he next comes in. For a room that a mod made or gave blocks or torches of its own. |
 | `void Reset()` | The game's own room back (a mod's new room: forgotten). |
 | `void Set(RoomDefinition definition)` | The game loads this for it from now on. |
 | `void SetChestOpened(int chest, bool opened)` | Marks a chest of the room (0-5) opened or closed in the game file played. While Link is in the room, its picture changes when he comes back. |
@@ -16021,6 +16058,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `bool OwnLayerWalls { get; set; }` | It finds walls on its own layer only, ahead of it only. |
 | `int Palette { get; set; }` | Its colors: one of the 8 sprite palettes (0-7). |
 | `int PendingDamage { get; set; }` | The damage it is about to take this frame (the strongest hit of the frame), before its health. |
+| `Room PicturesFrom { get; set; }` | The room it is drawn as in: with that room's sprite pictures and colors, wherever Link is indoors. Null (as it comes): with those that are loaded, or those [BigRoomRules.OwnPictures](#bigroomrules) gives it. What it makes (its shots, its parts) is drawn the same. Kept in save states. `var guest = Game.Enemies[EnemyId.Pengator].SpawnAnyway(Game.Link.X + 40, Game.Link.Y); if (guest != null) guest.PicturesFrom = Game.World.Rooms[RoomId.IcePalaceB1BigKey];` |
 | `int PieceCount { get; set; }` | How many of the game's sprite pieces (8 x 8 or 16 x 16) it draws with (1-32), its shadow after them. |
 | `int PlacementIndex { get; }` | Its place in its room's or area's list of sprites (the bit of it that stays dead), -1 for none. |
 | `int PrizePack { get; set; }` | Its prize pack (1-7, 0 none): the things it may leave (hearts, rupees, bombs, magic...). |

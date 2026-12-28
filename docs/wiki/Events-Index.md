@@ -159,6 +159,14 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `Resumed` | [FrameArgs](FrameArgs) | The game runs again after [ProgramEvents.Paused](EventHub.ProgramEvents). |
 | `WhilePaused` | [FrameArgs](FrameArgs) | While the game is paused ([ProgramEvents.Paused](EventHub.ProgramEvents)), each time the program goes round: for what goes on all the same, as what comes by the network (the players' session is read then too). The game's own state must not be changed. |
 
+## `Game.Events.Sound`
+
+[EventHub.SoundEvents](EventHub.SoundEvents)
+
+| Event | It gives | When |
+|---|---|---|
+| `EffectPlaying` | [EffectPlayingArgs](EffectPlayingArgs) | A sound effect of the game is about to be heard, whoever asked for it: handlers may have another in its place, move it to a side, or keep it away ([EffectPlayingArgs.Cancel](EffectPlayingArgs)). What the game does stays the same. Not for the files mods play themselves. `Game.Events.Sound.EffectPlaying.Subscribe(e => { if (e.Effect == SoundEffect.LowHealthBeep) e.Cancel = true; });` |
+
 ## `Game.Events.Sprites`
 
 [EventHub.SpriteEvents](EventHub.SpriteEvents)

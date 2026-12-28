@@ -486,6 +486,8 @@ only), then their steering, `Step()`, `FaceMovement()`; write one with `Steer(ac
   code, weapons (`Game.Statuses.OnWeapon`) or traits (`Trait.Inflict`). `Game.Elements` for strengths and weaknesses. The guide: docs/wiki/Elements-and-Effects.md.
 - 14.25: fights in waves (`ModContext.AddWaves`, `WaveSet`, `WaveBudget`, `WavePlaces`) and types of rooms (`Room.Types`): `Game.RoomTypes.Clear/Waves/Survive/
   TimeLimit/NoHits/TorchesInOrder/FallingFloor`, a mod's own by `ModContext.AddRoomType`. The guide: docs/wiki/Waves-and-Room-Types.md.
+- 14.26: `BigRoomRules.OwnPictures/OwnColors`, `Sprite.PicturesFrom` (sprites drawn as in another room), `Room.PutObjectsBack()`,
+  `Game.Events.Sound.EffectPlaying`, `Game.Sound.CancelEffect`. The guides: docs/wiki/Joined-Rooms.md, docs/wiki/Sound.md.
 - `All(params parts)` (each frame in order, the game's look once), `When(test, then, otherwise = Original)`,
   `Near(range, near, far = Original, target)`.
 ```csharp

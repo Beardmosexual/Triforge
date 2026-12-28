@@ -2,6 +2,13 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.26
+
+- **Joined rooms with other enemies.** `BigRoomRules.OwnPictures` (in `RoomByRoom` too) and `OwnColors`: the sprites of each room of a big room are drawn with their own room's pictures,
+  and in its colors. `Sprite.PicturesFrom`: one sprite drawn as in any room. Kept in save states. See [Joined rooms](wiki/Joined-Rooms.md).
+- `Room.PutObjectsBack()`: its pushed blocks and torches as its definition has them.
+- **Sounds before they are heard.** `Game.Events.Sound.EffectPlaying`: change or cancel each sound effect that is about to play. `Game.Sound.CancelEffect`: take back one asked for in this frame.
+
 ## 14.25
 
 - **Fights in waves.** `ModContext.AddWaves` (`WaveSet`, `Game.Waves`): waves listed (`Wave.With(kind, count, traits)`), or picked by a `WaveBudget` that grows; where they appear

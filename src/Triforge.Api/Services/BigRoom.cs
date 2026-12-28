@@ -27,8 +27,15 @@ public enum BigRoomRules
     OwnEnemies = 16,
     /// <summary>A lock opened between two of the rooms is open on both sides.</summary>
     LocksOpenBothSides = 32,
-    /// <summary>All of them: each room as if it were loaded by itself.</summary>
-    RoomByRoom = BlocksReturn | FloorsReturn | EnemiesReturn | EnemiesWait | OwnEnemies | LocksOpenBothSides,
+    /// <summary>
+    /// Its sprites are drawn with the pictures of their own room (<see cref="RoomDefinition.SpriteGraphics"/>), not with those of the room Link
+    /// came in by, so that rooms with other enemies can be joined.
+    /// </summary>
+    OwnPictures = 64,
+    /// <summary>The same, and in the colors of their own room's <see cref="RoomDefinition.Palette"/> too. The game itself loads those with an entrance only.</summary>
+    OwnColors = 128,
+    /// <summary>Each room as if it were loaded by itself: all of them but <see cref="OwnColors"/>, which the game does not do.</summary>
+    RoomByRoom = BlocksReturn | FloorsReturn | EnemiesReturn | EnemiesWait | OwnEnemies | LocksOpenBothSides | OwnPictures,
 }
 
 /// <summary>A tile of a room as it is now: its picture and what it does.</summary>
@@ -285,6 +292,20 @@ public abstract partial class Sprite
     {
         get => Exists && DungBigRoom.PartOfSprite(Slot) is >= 0 and int r ? BigRoom.Instance.Of(r) : null;
         set { if (Exists) DungBigRoom.SetPartOfSprite(Slot, value is { Exists: true } ? value.Room.Number : -1); }
+    }
+
+    /// <summary>
+    /// The room it is drawn as in: with that room's sprite pictures and colors, wherever Link is indoors. Null (as it comes): with those that are
+    /// loaded, or those <see cref="BigRoomRules.OwnPictures"/> gives it. What it makes (its shots, its parts) is drawn the same. Kept in save states.
+    /// <code>
+    /// var guest = Game.Enemies[EnemyId.Pengator].SpawnAnyway(Game.Link.X + 40, Game.Link.Y);
+    /// if (guest != null) guest.PicturesFrom = Game.World.Rooms[RoomId.IcePalaceB1BigKey];
+    /// </code>
+    /// </summary>
+    public Room PicturesFrom
+    {
+        get => Exists && RoomPictures.Of(Slot) is >= 0 and int r ? WorldRegistry.Instance.Rooms[r] : null;
+        set { if (Exists) RoomPictures.Set(Slot, value?.Number ?? -1); }
     }
 
     /// <summary>Its place in its room's list (<see cref="RoomDefinition.Sprites"/>), -1 for one that was not in it. Indoors.</summary>

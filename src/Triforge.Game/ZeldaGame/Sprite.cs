@@ -853,8 +853,8 @@ public static partial class Sprite
         OpenWorld.ForgetIfGone(k);   // port: what takes the slot next is of Link's area
     }
 
-    /// <summary>Port: the graphics a sprite draws with: its own, else its area's (null: the video memory's).</summary>
-    internal static Triforge.Snes.Ppu.AreaBank BankOf(int k) => GameHost.Enemies.OwnBank(k) ?? OpenWorld.SpriteBank(k);
+    /// <summary>Port: the graphics a sprite draws with: its own, else its room's or its area's (null: the video memory's).</summary>
+    internal static Triforge.Snes.Ppu.AreaBank BankOf(int k) => GameHost.Enemies.OwnBank(k) ?? RoomPictures.BankOf(k) ?? OpenWorld.SpriteBank(k);
 
     private static void ExecuteWithBankInner(int k)
     {
@@ -1763,6 +1763,7 @@ public static partial class Sprite
             if (sprite_state[j] == 0)
             {
                 DungBigRoom.Spawned(j);   // port: a mod's big room: of the part of the sprite that makes it
+                RoomPictures.Spawned(j, k);
                 SetUpSpawned(j, k, what, ref info);
                 break;
             }
@@ -1821,6 +1822,7 @@ public static partial class Sprite
             sprite_state[k] = 0;   // port: the mods' sprites go with the game's
         for (int k = 9; k >= 0; k--)
             ancilla_type[k] = 0;
+        RoomPictures.Clear();
         ExtAncillaSlots.Clear();   // port: the extra ancilla and garnish slots go with the game's
         flag_is_ancilla_to_pick_up = 0;
         sprite_limit_instance = 0;

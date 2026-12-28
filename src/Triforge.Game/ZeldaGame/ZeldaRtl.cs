@@ -153,6 +153,7 @@ public static partial class ZeldaRtl
         if (Env.ppu.extraLeftRight != 0 || (renderFlags & Ppu.kPpuRenderFlags_Height240) != 0 || Env.ppu.Grown)
             ConfigurePpuSideSpace();
         PaletteFade.BeforeDraw(Env.ppu);   // port: the colors the game does not hold faded as its own
+        RoomPictures.BeforeDraw();   // port: sprites drawn as in another room: its pictures' colors
         OwExtTilemap.BeginFrame(Env.ppu);
         DungBigRoom.BeginDrawing(Env.ppu);   // port: a mod's big room: its other parts from their copies
         DungeonWideView.BeginDrawing(Env.ppu);   // port: the wide camera's room transitions: the old and next rooms

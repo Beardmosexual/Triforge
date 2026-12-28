@@ -269,5 +269,6 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public bool MusicOff => false;
     public bool FanfaresAreShort => false;
     public EffectTables Effects => null;
+    public byte EffectSent(int channel, byte value) => value;
     public void ProcessBuses(int samples, int sampleRate) { }
 }

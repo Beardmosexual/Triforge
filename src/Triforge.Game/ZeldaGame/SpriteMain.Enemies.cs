@@ -7719,6 +7719,7 @@ public static partial class SpriteMain
         ReadOnlySpan<sbyte> kGfx = [1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         for (j = 13; j != 0; j--) {
             DungBigRoom.Spawned(j);   // port: a mod's big room
+            RoomPictures.Spawned(j, k);
             sprite_state[j] = 9;
             sprite_type[j] = 0xbe;
             SpritePrep_LoadProperties(j);
