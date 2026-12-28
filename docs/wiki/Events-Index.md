@@ -332,6 +332,15 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 |---|---|---|
 | `Talked` |  | A facing him (Link next to him, turned to him, walking around): the mod's answer (a text...). |
 
+## PlayerController
+
+[PlayerController](PlayerController): each one of them has these events.
+
+| Event | It gives | When |
+|---|---|---|
+| `Connected` |  | They have got a controller. |
+| `Disconnected` |  | Their controller is gone. |
+
 ## TiledMap
 
 [TiledMap](TiledMap): each one of them has these events.

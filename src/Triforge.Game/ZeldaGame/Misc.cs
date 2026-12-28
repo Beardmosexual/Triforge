@@ -616,12 +616,13 @@ public static partial class Misc
         byte b333 = g_ram[0x333];
         if ((b333 & 0xf0) != 0xc0) { g_ram[0x333] = 0; return; }
         byte r8val = (byte)(RoomStore.RoomByte(dungeon_room_index, 0) ? 0x80 : 0xc0);
-        int i = (b333 & 0xf) + (dung_index_of_torches_start >> 1);
-        ushort tilemapPos = BitConverter.ToUInt16(g_ram, dung_object_tilemap_pos_offset + i * 2);
+        int torch = ObjectSlots.Torch(b333);
+        int i = torch + (dung_index_of_torches_start >> 1);
+        ushort tilemapPos = Get_dung_object_tilemap_pos(i);
         if ((tilemapPos & 0x8000) != 0) return;
         tilemapPos |= 0x8000;
-        BitConverter.TryWriteBytes(g_ram.AsSpan(dung_object_tilemap_pos_offset + i * 2), tilemapPos);
-        ushort opos = BitConverter.ToUInt16(g_ram, dung_object_pos_in_objdata_offset + i * 2);
+        Set_dung_object_tilemap_pos(i, tilemapPos);
+        ushort opos = Get_dung_object_pos_in_objdata(i);
         if (r8val == 0)
             BitConverter.TryWriteBytes(g_ram.AsSpan(dung_torch_data_offset + opos * 2), tilemapPos);
         ushort x = (ushort)(tilemapPos & 0x3fff);
@@ -639,7 +640,7 @@ public static partial class Misc
                 submodule_index = 10; subsubmodule_index = 0;
             }
         }
-        g_ram[dung_torch_timers_offset + (b333 & 0xf)] = r8val;
+        Set_dung_torch_timers(torch, r8val);
         g_ram[0x333] = 0;
     }
 

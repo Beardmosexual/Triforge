@@ -100,8 +100,8 @@ public sealed partial class RoomRegistry
     {
         CheckId(room);
         ArgumentNullException.ThrowIfNull(definition);
-        if (definition.Blocks.Count + definition.Torches.Count > 16)
-            throw new ArgumentException("A room has room for 16 blocks and torches together (the game's per-room object slots)");
+        if (definition.Blocks.Count + definition.Torches.Count > ObjectSlots.Max)
+            throw new ArgumentException($"A room holds {ObjectSlots.Max} blocks, torches and pots together");
         GameTables();
         s_rooms[room] = definition.Clone();
         SetFrame(room, definition);
@@ -144,6 +144,7 @@ public sealed partial class RoomRegistry
         Ram.Set_save_dung_info(room, 0);
         RoomStore.ExtDoors.Remove(room);
         if (RoomStore.ExtPots != null) RoomStore.SetExt(RoomStore.ExtPots, room, 0);
+        RoomStore.MorePots.Remove(room);
         RoomStore.ExtChestsOpen.Remove(room);
         Ram.sprite_where_in_room[room] = 0;
         RoomStore.ForgetObjects(room);

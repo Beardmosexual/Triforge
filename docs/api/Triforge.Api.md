@@ -10394,6 +10394,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void AddOption(OptionsPage page, string label, string help, Func<ModHdScreen> open)` | A line of the mod's in one of the options' pages, under the mod's name, that opens its screen: for what the player looks for there (its keys in Controls, its picture in Video). The mod's other settings are on its own page ([ModContext.AddMenu](#modcontext)). `help`: What it is for, shown beside the list when the line is chosen. |
 | `void AddOption(OptionsPage page, string label, string help, Func<bool> get, Action<bool> set)` | A line of the mod's in one of the options' pages, changed there: off or on. |
 | `void AddOption(OptionsPage page, string label, string help, string[] choices, Func<int> get, Action<int> set)` | A line of the mod's in one of the options' pages, changed there: one of several choices. `get`: The choice now, its number in `choices`. `set`: Keeps the choice (in the mod's settings). |
+| `PlayerController AddPlayer(int player = 2)` | The controller of a second player (or a third, or a fourth), read by itself: a companion, a rival, a helper's cursor ([PlayerController](#playercontroller)). While the mod has it, it no longer moves Link. Nobody asks: every controller is Link's, as ever. `var second = ctx.AddPlayer(); Game.Events.Frame.Starting.Subscribe(_ => { if (second.IsPressed(Buttons.A)) Game.Sound.PlayEffect(SoundEffect.Chime); });` `player`: 2, 3 or 4 (Link is the first player). |
 | `ModShader AddShader(string relativePath, ShaderStep step, ShaderPlace place = ShaderPlace.Instead)` | Adds a shader of the mod to the game's picture, in place of one of its steps, before it or after it. When several mods take the same step's place, the last one added that is on is drawn. See [ModShader](#modshader). `relativePath`: The compiled shader in the mod's folder ("Shaders/Water.mgfx"). |
 | `ShaderMap AddShaderMap(string relativePath, float scale = 1f, bool precise = false)` | Adds a picture that a shader of the mod draws before the game's picture goes through its steps, for its other shaders to read ([ShaderMap](#shadermap)), drawn in the order they are added. `scale`: Its size: 1 as many pixels as the game's picture, 0.5 half as many each way... `precise`: 16-bit numbers, below 0 and above 1 too, rather than 8 bits from 0 to 1. |
 | `ShaderMap AddShaderMap(string relativePath, int width, int height, bool precise = false)` | The same with a size of its own, in pixels, whatever the game's picture is. |
@@ -12483,6 +12484,58 @@ A player's color in a game played together: their Link's tunic and name on the o
 | `Teal` | 6 |  |
 | `White` | 7 |  |
 
+<a id="playercontroller"></a>
+## PlayerController
+
+```csharp
+public sealed class PlayerController
+```
+
+Another player's controller ([ModContext.AddPlayer](#modcontext)): its buttons, sticks and triggers, apart from Link's. The controllers go to the players in the order they are plugged in, Link's first, and each keeps theirs until it is unplugged. Its buttons are the ones the player chose for the game's ([GameControls.Controller](#gamecontrols)).
+
+```csharp
+using Microsoft.Xna.Framework;
+
+var second = ctx.AddPlayer();
+var at = Vector2.Zero;
+second.Connected.Subscribe(() => at = new Vector2(Game.Link.X, Game.Link.Y));
+Game.Events.Frame.Starting.Subscribe(_ => at += second.LeftStick * 2);
+```
+
+Read by the game's frames, it is kept in the replays and the bug reports as Link's buttons are: what it changes in the game happens again the same. In the menus every controller still does everything.
+
+**Properties**
+
+| | |
+|---|---|
+| `GameEvent Connected { get; }` | They have got a controller. |
+| `Vector2 Direction { get; }` | Which way they push, as one direction with a length of 1 at most: the left stick, or the cross. |
+| `GameEvent Disconnected { get; }` | Their controller is gone. |
+| `Buttons Held { get; }` | The buttons they hold, for the coming frame of the game (the left stick counts as the cross where the player's options say so). |
+| `bool IsConnected { get; }` | They have a controller. |
+| `bool IsLeftStickHeld { get; }` | The left stick is pressed in. |
+| `bool IsRightStickHeld { get; }` | The right stick is pressed in. |
+| `bool IsUsed { get; set; }` | This player plays: their controller no longer moves Link (true from the start). False: it is Link's too, and is still read here, so that a mod can wait for them to press Start before they join (the button they join with does nothing to Link). |
+| `Vector2 LeftStick { get; }` | The left stick: X to the right, Y down as in the world, -1 to 1 each; with no push past the player's dead zone, zero. |
+| `float LeftTrigger { get; }` | The left trigger, 0 to 1. |
+| `int Player { get; }` | Which player: 2, 3 or 4. |
+| `Buttons Pressed { get; }` | The buttons held now that were not at the frame before. |
+| `Buttons Released { get; }` | The buttons held at the frame before that no longer are. |
+| `Vector2 RightStick { get; }` | The right stick, as [PlayerController.LeftStick](#playercontroller). |
+| `float RightTrigger { get; }` | The right trigger, 0 to 1. |
+| `bool TakesTheOnlyOne { get; set; }` | With no more controllers than other players, they are the others', and Link is played on the keyboard (false from the start: the first one is Link's, and with a single one this player has none). |
+
+**Methods**
+
+| | |
+|---|---|
+| `bool IsHeld(Buttons b)` | All of these buttons are held. |
+| `bool IsPressed(Buttons b)` | One of these buttons has just been pressed. |
+| `bool IsReleased(Buttons b)` | One of these buttons has just been let go. |
+| `void SwapWith(int player)` | Trades controllers with another player (1: Link's), as if each had been handed the other's. |
+| `override string ToString()` | "Player 2". |
+| `void Vibrate(float strong, float weak)` | Makes their controller vibrate at a strength from 0 to 1 for each of its motors, until it is set again (0, 0: still). It is left alone where the player turned the vibrations off. |
+
 <a id="playerfiles"></a>
 ## PlayerFiles
 
@@ -13199,7 +13252,7 @@ Everything a dungeon room is made of, as the game stores it (zelda3 assets: kDun
 |---|---|
 | `int? ArrivalQuadrant { get; set; }` | The quadrant (0 top left, 1 top right, 2 bottom left, 3 bottom right) Link comes into when he comes into this room by stairs from another one, at the same place within the quadrant as he left the stairs (the game keeps his place in the room: stairs and the way they lead to need not be in the same quadrant); null: the game's way. Set, the room's camera also follows its own layout's split (which quadrants are one view) whatever entrance led in (one copied from a room of another layout). |
 | `RoomBackground Background { get; set; }` | How the room's lower layer (BG2) is drawn. |
-| `List<RoomBlock> Blocks { get; }` | Pushable blocks (up to 16 blocks and torches together). A room of the game has its own here: change them as any other room's. |
+| `List<RoomBlock> Blocks { get; }` | Pushable blocks (up to 64 pots, blocks and torches together). A room of the game has its own here: change them as any other room's. |
 | `RoomArea? Bounds { get; set; }` | The room's own size: the part of its 512 x 512 that is the room (a small room, a long hall). The view stays in it (centerd on it where it is smaller than the view); null: the game's quadrants. Doors into it are [RoomDefinition.Portals](#roomdefinition) (the game's doors are on the 512 x 512's sides). |
 | `List<RoomChest> Chests { get; }` | Its chests' contents, in the order of its chest objects. |
 | `RoomCollision Collision { get; set; }` | Which layers Link walks on. |
@@ -13226,7 +13279,7 @@ Everything a dungeon room is made of, as the game stores it (zelda3 assets: kDun
 | `RoomTag Tag2 { get; set; }` | The room's second tag. |
 | `MessageId TelepathyMessage { get; set; }` | The message of the room's telepathic tile. |
 | `int TileSet { get; set; }` | The room's tile set (its walls' and floors' graphics). |
-| `List<RoomTorch> Torches { get; }` | Lightable torches (up to 16 per room). |
+| `List<RoomTorch> Torches { get; }` | Lightable torches (up to 64 pots, blocks and torches together). |
 
 **Methods**
 

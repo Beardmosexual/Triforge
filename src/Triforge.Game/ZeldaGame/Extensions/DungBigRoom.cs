@@ -383,13 +383,14 @@ public static partial class DungBigRoom
             byte packets = nmi_copy_packets_flag, nmi = nmi_subroutine_index, bgload = nmi_load_bg_from_vram;
             Swap(r, false);
             if ((frame_counter & 3) == 0 && flag_custom_spell_anim_active == 0)
-                for (int i = 0; i != 16; i++)
+                for (int i = 0; i != ObjectSlots.End; i++)
                     if (Get_dung_torch_timers(i) != 0)
                     {
                         Set_dung_torch_timers(i, (byte)(Get_dung_torch_timers(i) - 1));
                         if (Get_dung_torch_timers(i) == 0)
                         {
-                            byte_7E0333 = (byte)(0xc0 + i);
+                            byte_7E0333 = (byte)(0xc0 + (i & 15));
+                            ObjectSlots.AimAtTorch(i);
                             Dungeon.Dungeon_ExtinguishTorch();
                         }
                     }
@@ -855,10 +856,10 @@ public static partial class DungBigRoom
             ushort trap = (ushort)(BitConverter.ToUInt16(a, 0x468) ^ 1);
             a[0x466] = (byte)trap;
             a[0x467] = (byte)(trap >> 8);
-            Set_dung_replacement_tile_state(y, 4);
+            ObjectSlots.SetState(y, 4);
         }
         else
-            Set_dung_replacement_tile_state(y, 0xffff);
+            ObjectSlots.SetState(y, 0xffff);
         BlockRests(y, room, p);
         // Dungeon_Store2x2(p, 0x922, 0x932, 0x923, 0x933, 0x27) into that part's tables (its picture is drawn
         // from them).

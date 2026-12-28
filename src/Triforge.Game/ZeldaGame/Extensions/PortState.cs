@@ -21,7 +21,7 @@ public static class PortState
     private static readonly Type[] kTypes =
     {
         typeof(OpenWorld), typeof(OwWalls), typeof(OwOverlay), typeof(OwExtTilemap), typeof(OwLayout), typeof(OwBigArea), typeof(ExtSpriteSlots),
-        typeof(ExtAncillaSlots), typeof(DoorSlots), typeof(DungBigRoom), typeof(RoomStore), typeof(RoomFrame),
+        typeof(ExtAncillaSlots), typeof(DoorSlots), typeof(ObjectSlots), typeof(DungBigRoom), typeof(RoomStore), typeof(RoomFrame),
         typeof(PaletteFade), typeof(ViewReach), typeof(WideView), typeof(DungeonWideView), typeof(ExtCamera), typeof(ExtZoom), typeof(ExtStats),
         typeof(HeldItem), typeof(ItemOrigin), typeof(OamOwners), typeof(Hud), typeof(Ending), typeof(Player), typeof(SpriteTrails), typeof(ExtWalk), typeof(SpriteMakers),
     };

@@ -398,6 +398,7 @@ internal static partial class ModHooks
         HeldButtons = (Buttons)(inputs & 0xfff);
         ModControls.BeforeFrame();
         GameMouse.Instance.BeforeFrame();
+        PlayerControllers.BeforeFrame();
         if (EventHub.Instance.Input.Read.HasHandlers)
         {
             s_input.Frame = s_frame;
@@ -411,6 +412,8 @@ internal static partial class ModHooks
         s_prevButtons = (Buttons)(inputs & 0xfff);
         LightRegistry.Instance.NewFrame();
         EventHub.Instance.Frame.Starting.Raise(new FrameArgs(s_frame));
+        inputs = PlayerControllers.WithoutJoining(inputs);
+        s_prevButtons = (Buttons)(inputs & 0xfff);
         LinkBonusHealth.Instance.Apply();
         LinkWornGear.Instance.BeforeFrame();
         LinkLimits.Instance.BeforeFrame();

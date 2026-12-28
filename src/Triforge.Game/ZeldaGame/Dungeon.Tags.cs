@@ -233,7 +233,7 @@ public static partial class Dungeon
             i += 2;
             if (i == dung_index_of_torches_start)
                 break;
-            if (Get_dung_replacement_tile_state(i >> 1) == 5)
+            if (ObjectSlots.State(i >> 1) == 5)
             {
                 v = related_to_trapdoors_somehow;
                 if (v != 0xffff)
@@ -279,10 +279,7 @@ public static partial class Dungeon
 
     public static void RoomTag_TorchPuzzleDoor(int k)
     {
-        int j = 0;
-        for (int i = 0; i < 16; i++)
-            if ((Get_dung_object_tilemap_pos(i) & 0x8000) != 0)
-                j++;
+        int j = ObjectSlots.BurningTorches();
         int down = (j < 4) ? 1 : 0;
         if (down != dung_flag_trapdoors_down)
         {
@@ -484,10 +481,7 @@ public static partial class Dungeon
 
     public static void RoomTag_TorchPuzzleChest(int k)
     {
-        int j = 0;
-        for (int i = 0; i < 16; i++)
-            if ((Get_dung_object_tilemap_pos(i) & 0x8000) != 0)
-                j++;
+        int j = ObjectSlots.BurningTorches();
         if (j >= 4)
             RoomTag_OperateChestReveal(k);
     }
@@ -574,9 +568,7 @@ public static partial class Dungeon
     {
         if (dung_flag_statechange_waterpuzzle == 0)
         {
-            int count = 0;
-            for (int i = 0; i < 16; i++)
-                count += (Get_dung_object_tilemap_pos(i) & 0x8000) != 0 ? 1 : 0;
+            int count = ObjectSlots.BurningTorches();
             if (count < 4)
                 return;
         }
@@ -908,14 +900,15 @@ public static partial class Dungeon
     {
         if ((frame_counter & 3) == 0 && flag_custom_spell_anim_active == 0)
         {
-            for (int i = 0; i != 16; i++)
+            for (int i = 0; i != ObjectSlots.End; i++)
             {
                 if (Get_dung_torch_timers(i) != 0)
                 {
                     Set_dung_torch_timers(i, (byte)(Get_dung_torch_timers(i) - 1));
                     if (Get_dung_torch_timers(i) == 0)
                     {
-                        byte_7E0333 = (byte)(0xc0 + i);
+                        byte_7E0333 = (byte)(0xc0 + (i & 15));
+                        ObjectSlots.AimAtTorch(i);
                         Dungeon_ExtinguishTorch();
                     }
                 }

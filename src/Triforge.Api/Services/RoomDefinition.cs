@@ -382,9 +382,9 @@ public sealed class RoomDefinition
     public List<RoomSecret> Secrets { get; } = new();
     /// <summary>Its chests' contents, in the order of its chest objects.</summary>
     public List<RoomChest> Chests { get; } = new();
-    /// <summary>Pushable blocks (up to 16 blocks and torches together). A room of the game has its own here: change them as any other room's.</summary>
+    /// <summary>Pushable blocks (up to 64 pots, blocks and torches together). A room of the game has its own here: change them as any other room's.</summary>
     public List<RoomBlock> Blocks { get; } = new();
-    /// <summary>Lightable torches (up to 16 per room).</summary>
+    /// <summary>Lightable torches (up to 64 pots, blocks and torches together).</summary>
     public List<RoomTorch> Torches { get; } = new();
     /// <summary>The message of the room's telepathic tile.</summary>
     public MessageId TelepathyMessage { get => (MessageId)Telepathy; set => Telepathy = (ushort)value; }

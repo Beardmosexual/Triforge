@@ -1570,6 +1570,9 @@ asks to change a button (what is held then is ignored), then `Listen` every upda
 The pause menu's inputs are kept in settings.json as `keyboardMenu` / `gamepadMenu` = "A & B"; a single input already
 on a SNES button is refused (it can be part of a combination: Select + Start, the game also sees it).
 
+Another player's controller, read apart from Link's (ModApi 14.22): `ctx.AddPlayer(2..4)`, a `PlayerController`. See
+[Other players on this computer](wiki/Other-Players.md).
+
 ## Game data (Game.Data)
 
 ```csharp
@@ -1595,7 +1598,7 @@ sealed class RoomDefinition
     List<RoomObject>[] Objects;   // 3 layers          List<RoomDoor>[] Doors;   // after each layer
     bool SortsSpritesByFloor; List<RoomSprite> Sprites; List<RoomSecret> Secrets; List<RoomChest> Chests;
     List<RoomModSprite> ModSprites;   // mods' sprites spawned at each entry: (ModSpriteType, x, y room pixels)
-    List<RoomBlock> Blocks; List<RoomTorch> Torches;   // new rooms: up to 16 together (the room's object slots)
+    List<RoomBlock> Blocks; List<RoomTorch> Torches;   // up to 64 together, the pots with them (the room's object slots)
     ushort Telepathy; bool PitsHurt; RoomDefinition Clone();
 }
 new RoomObject(RoomObjectId, x, y, sizeX, sizeY) / new RoomObject(RoomSingleObject, x, y) / new RoomObject(RoomSpecialObject, x, y) / Chest / BigChest / Pot
@@ -1689,8 +1692,8 @@ Game.World.Entrances { int Count; EntranceId AddLike(EntranceId existing, room, 
     then); `Game.World.Room` is the current part (usually the one Link's center is in). Kill-all tags count the enemies of
     the whole big room. A room is part of one big room at a time (a new one over it replaces the old).
 - Object ids and names: `docs/MODDING-ROOM-OBJECTS.md`. Build from a game room: `Get` it, change, `Set` it.
-- Limits learned on the tower (mods/ExtendedPlus/Tower/Floors): at most 16 pots + blocks + torches together in a room
-  (dung_misc_objs: past that the game's tables overflow into other memory); a room tag needs its pieces (a "clear the
+- Limits learned on the tower (mods/ExtendedPlus/Tower/Floors): at most 64 pots + blocks + torches together in a room
+  (dung_misc_objs: 16 before 14.22; what is past the 64th is only a picture); a room tag needs its pieces (a "clear the
   room for a chest" tag 0x32 with no chest and no enemy corrupts memory as the room loads); the torch door (tag 0x33)
   opens with four torches lit; no new room id ending in 00 (low byte 0 is Ganon's room for some of the game's tests);
   a room's floor stairs (0x12D / 0x12E) follow its header's stair destinations (SetStairDestination); teleporting Link

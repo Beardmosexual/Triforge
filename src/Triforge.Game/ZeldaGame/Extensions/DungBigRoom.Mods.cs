@@ -33,7 +33,7 @@ public static partial class DungBigRoom
 
     private enum Order { OpenShutters, ShutShutters, OpenShuttersNow, ShutShuttersNow, OpenLock, OpenLockNow, ResetSprites, ReviveSprites }
 
-    private const int kTiles = 0x2000, kKinds = 0x12000, kObjStates = 0x500, kObjSources = 0x520, kObjPlaces = 0x540, kBlockPushed = 0x641;
+    private const int kTiles = 0x2000, kKinds = 0x12000, kObjects = 0x500, kBlockPushed = 0x641;
     private const int kTag1 = 0xAE, kTrapdoors = 0x468, kGameBlocks = 0xf940;
     private const byte kBlockKind = 0x70, kBlockAtRest = 0x27;
     private const ushort kUpperBlock = 0x4000, kPlace = 0x3fff;
@@ -78,6 +78,38 @@ public static partial class DungBigRoom
     {
         SetPartRam(room, adr, (byte)value);
         SetPartRam(room, adr + 1, (byte)(value >> 8));
+    }
+
+    // A word of one of a part's objects: the game's 16 in its WRAM, those past them in its ObjectSlots (kept with DoorSlots').
+    private static int ObjectWord(int part, int slot, ObjectSlots.Word word)
+    {
+        if (slot < 16)
+            return WordIn(part, kObjects + (int)word * 0x20 + slot * 2);
+        int value = 0;
+        WithSlots(part, () => value = ObjectSlots.Get(word, slot));
+        return value;
+    }
+
+    private static void SetObjectWord(int part, int slot, ObjectSlots.Word word, int value)
+    {
+        if (slot < 16)
+            SetWordIn(part, kObjects + (int)word * 0x20 + slot * 2, value);
+        else
+            WithSlots(part, () => ObjectSlots.Set(word, slot, (ushort)value));
+    }
+
+    private static void WithSlots(int part, Action what)
+    {
+        if (part == s_cur)
+        {
+            what();
+            return;
+        }
+        var here = DoorSlots.Snapshot();
+        DoorSlots.Restore(s_doorSlots[PartIndex(part)]);
+        what();
+        s_doorSlots[PartIndex(part)] = DoorSlots.Snapshot();
+        DoorSlots.Restore(here);
     }
 
     /// <summary>A tile of a part (0-0xFFF its lower tilemap, 0x1000-0x1FFF the other), and what it does.</summary>
@@ -148,7 +180,7 @@ public static partial class DungBigRoom
     // The place in its room a block had as the room was loaded, null when it is another room's by now (it fell).
     private static int? HomeOfBlock(int part, int slot)
     {
-        int source = WordIn(part, kObjSources + slot * 2), entry = (source & 0x7fff) >> 2;
+        int source = ObjectWord(part, slot, ObjectSlots.Word.Source), entry = (source & 0x7fff) >> 2;
         int room, at;
         if ((source & RoomStore.ExtSlot) != 0)
         {
@@ -187,9 +219,9 @@ public static partial class DungBigRoom
                     SetTile(b[2], at, (ushort)b[4 + n], (byte)b[8 + n]);
             }
             for (int n = 0; n < 4; n++)
-                SetTile(part, ((home & kPlace) >> 1) + kSquare[n] & 0x1fff, kBlockTiles[n], (byte)(kBlockKind + slot));
-            SetWordIn(part, kObjStates + slot * 2, 0);
-            SetWordIn(part, kObjPlaces + slot * 2, home);
+                SetTile(part, ((home & kPlace) >> 1) + kSquare[n] & 0x1fff, kBlockTiles[n], (byte)(kBlockKind + (slot & 15)));
+            SetObjectWord(part, slot, ObjectSlots.Word.State, 0);
+            SetObjectWord(part, slot, ObjectSlots.Word.Place, home);
             s_pushed.Remove(b);
             any = true;
         }

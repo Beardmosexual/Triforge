@@ -262,7 +262,7 @@ if (Game.World.Biome == Biome.Forest && Game.Weather.Here == WeatherKind.Rain)
 ## Good to know
 
 - Rooms and areas changed show the next time the place loads.
-- In a room: 16 pots, blocks and torches at most, together.
+- In a room: 64 pots, blocks and torches at most, together (the game's own rooms have up to 16).
 - A world bigger than 8 x 8 cells is several worlds joined by their edges.
 - Lights of the world are in [Graphics](Graphics); the story's starting points in
   [Story and cutscenes](Story-and-Cutscenes).

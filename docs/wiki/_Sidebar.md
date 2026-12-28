@@ -53,6 +53,7 @@
 - [Screens and menus](Screens-and-Menus)
 - [Data files](Data-Files)
 - [Multiplayer](Multiplayer)
+- [Other players on this computer](Other-Players)
 - [A complete game](A-Complete-Game)
 - [Debug tools](Debug-Tools)
 - [Bug reports and replays](Bug-Reports-and-Replays)

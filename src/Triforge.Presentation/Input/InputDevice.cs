@@ -131,8 +131,8 @@ internal static class InputDevice
             s_style = GlyphStyle.Keyboard;
         for (int p = 0; p < 4; p++)
         {
-            var gp = GamePad.GetState(p);
-            if (gp.IsConnected && Used(gp))
+            var gp = InputBindings.PadState(p);
+            if (gp.IsConnected && !OtherPads.Taken(p) && Used(gp))
             {
                 PadInUse = p;
                 s_style = StyleOf(GamePad.GetCapabilities(p).DisplayName);

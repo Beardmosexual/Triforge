@@ -22,7 +22,7 @@ internal static class ModStates
                                 byte[] BigRoom = null, byte[] Doors = null, long Frame = -1, int PrevButtons = 0,
                                 int[] Seen = null, string SeenWorld = null, Dictionary<string, byte[]> Entrance = null,
                                 byte[] OpenWorldSprites = null, Dictionary<string, ushort[]> TorchHomes = null,
-                                Dictionary<string, ushort> Pots = null, Dictionary<string, ushort> Beaten = null,
+                                Dictionary<string, ushort> Pots = null, Dictionary<string, ushort> Beaten = null, Dictionary<string, ulong> MorePots = null,
                                 ushort[] ChestPlaces = null, int[] Travel = null, LinkMoves.Kept Move = null);
 
     private static string PathOf(string statePath) => statePath + ".mods";
@@ -82,7 +82,7 @@ internal static class ModStates
                               OwBigArea.SaveState(), DungBigRoom.SaveState(), ZeldaGame.DoorSlots.Snapshot(),
                               Entrance: EntranceRegistry.Instance.Record(RoomStore.Entrance),
                               OpenWorldSprites: ZeldaGame.OpenWorld.SaveSprites(), TorchHomes: Hex(RoomStore.TorchHomes),
-                              Pots: Hex(RoomStore.ExtPots), Beaten: Hex(Ram.sprite_where_in_room.Ext),
+                              Pots: Hex(RoomStore.ExtPots), Beaten: Hex(Ram.sprite_where_in_room.Ext), MorePots: Hex(RoomStore.MorePots),
                               ChestPlaces: RoomStore.ExtChestLocations.ToArray(), Travel: (int[])RoomStore.CurTravelHi.Clone(), Move: LinkMoves.Keep());
         return state;
     }
@@ -136,6 +136,7 @@ internal static class ModStates
         RoomStore.RestoreObjects(state.Blocks, Rooms(state.Torches), Rooms(state.TorchHomes));
         // the mods' rooms since Link came into the dungeon: pots lifted, enemies beaten (none known in a state of before 1.0.6)
         Put(RoomStore.ExtPots, state.Pots);
+        Put(RoomStore.MorePots, state.MorePots);
         Put(Ram.sprite_where_in_room.Ext, state.Beaten);
         // the room he is in: its chests past the game's 6, where its stairs and holes lead
         if (state.ChestPlaces != null)

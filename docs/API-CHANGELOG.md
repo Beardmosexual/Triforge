@@ -2,6 +2,15 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.22
+
+- **64 pots, blocks and torches in a room**, instead of 16. No new call: `RoomDefinition.Objects`, `Blocks` and `Torches` take them, in a new room, a changed one or a part of a big room.
+  Before, the 17th wrote over other memory of the game. The game's own rooms (16 at most) are as they were. The GD Editor takes as many.
+- **Other players' controllers.** `ModContext.AddPlayer(2 to 4)` (`PlayerController`): a second controller read apart from Link's, with its buttons, sticks and triggers (`Held`, `Pressed`,
+  `Direction`, `LeftStick`...), `Connected` / `Disconnected`, `IsUsed` (they join when the mod says so), `TakesTheOnlyOne`, `SwapWith`, `Vibrate`. Kept in replays and bug reports.
+  See [Other players on this computer](wiki/Other-Players.md).
+- A benchmark made from a replay keeps the mouse too (`Game.Mouse`).
+
 ## 14.21
 
 - **Maps drawn in Tiled.** `ModContext.LoadTiledMap` (`TiledMap`): a map as it was saved (`.tmx`, `.tmj`), put in a room (`PutInRoom`), outdoors (`PutOutdoors`) or made a world of

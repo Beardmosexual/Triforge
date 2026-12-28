@@ -250,6 +250,21 @@ public sealed class ModContext
     }
 
     /// <summary>
+    /// The controller of a second player (or a third, or a fourth), read by itself: a companion, a rival, a helper's cursor
+    /// (<see cref="PlayerController"/>). While the mod has it, it no longer moves Link. Nobody asks: every controller is Link's, as
+    /// ever.
+    /// <code>
+    /// var second = ctx.AddPlayer();
+    /// Game.Events.Frame.Starting.Subscribe(_ =>
+    /// {
+    ///     if (second.IsPressed(Buttons.A)) Game.Sound.PlayEffect(SoundEffect.Chime);
+    /// });
+    /// </code>
+    /// </summary>
+    /// <param name="player">2, 3 or 4 (Link is the first player).</param>
+    public PlayerController AddPlayer(int player = 2) => PlayerControllers.Add(new PlayerController(player));
+
+    /// <summary>
     /// A move of the mod's own for Link: a jump, a roll, a climb (<see cref="LinkMove"/>). The mod says when it starts, how he moves
     /// and in which pose; the game keeps him out of walls, and pits, water and enemies take him as ever.
     /// <code>

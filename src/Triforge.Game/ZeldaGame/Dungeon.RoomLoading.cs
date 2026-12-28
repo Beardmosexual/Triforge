@@ -106,13 +106,14 @@ public static partial class Dungeon
         dung_unk5 = 0;
         dung_cur_door_idx = 0;
 
+        ObjectSlots.Clear();   // port: a mod's room's objects past the 16th
         for (int i = 0; i < 16; i++)
         {
             Set_dung_door_tilemap_address(i, 0);
             Set_door_type_and_slot(i, 0);
             Set_dung_door_direction(i, 0);
             Set_dung_torch_timers(i, 0);
-            Set_dung_replacement_tile_state(i, 0);
+            ObjectSlots.SetState(i, 0);
             Set_dung_object_pos_in_objdata(i, 0);
             Set_dung_object_tilemap_pos(i, 0);
         }
@@ -347,8 +348,9 @@ public static partial class Dungeon
     public static void DrawObjects_PushableBlock(ushort dsto_x2, ushort slot)
     {
         int x = dung_misc_objs_index >> 1;
+        if (!ObjectSlots.Take(x)) return;   // port
         dung_misc_objs_index += 2;
-        Set_dung_replacement_tile_state(x, 0);
+        ObjectSlots.SetState(x, 0);
         Set_dung_object_pos_in_objdata(x, slot);
         Set_dung_object_tilemap_pos(x, dsto_x2);
         int dstIdx = (dsto_x2 >> 1) & 0x1fff;
@@ -362,6 +364,7 @@ public static partial class Dungeon
     public static void DrawObjects_LightableTorch(ushort dsto_x2, int slot)
     {
         int x = dung_index_of_torches >> 1;
+        if (!ObjectSlots.Take(x)) return;   // port
         dung_index_of_torches += 2;
         Set_dung_object_tilemap_pos(x, dsto_x2);
         Set_dung_object_pos_in_objdata(x, (ushort)slot);

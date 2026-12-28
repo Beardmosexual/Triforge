@@ -689,12 +689,12 @@ public static partial class Player
         Set_pushedblocks_y_hi(r14, (byte)(y >> 8));
         Set_pushedblocks_target(r14, 0);
         Set_pushedblocks_subpixel(r14, 0);
-        if (Get_dung_hdr_tag(0) != 38 && Get_dung_replacement_tile_state(idx >> 1) == 0)
+        if (Get_dung_hdr_tag(0) != 38 && ObjectSlots.State(idx >> 1) == 0)
         {
             if (!PushBlock_AttemptToPushTheBlock(0, x, y))
             {
                 Misc.Ancilla_Sfx2_Near(0x22);
-                Set_dung_replacement_tile_state(idx >> 1, 1);
+                ObjectSlots.SetState(idx >> 1, 1);
                 return false;
             }
         }
@@ -2291,7 +2291,11 @@ public static partial class Player
             // port: a mod's big room: the torch's own part becomes the current room (the powder's place)
             if (DungBigRoom.FocusOnAttr(link_x_coord + kLampTorchX[link_direction_facing >> 1 & 3], link_y_coord + kLampTorchY[link_direction_facing >> 1 & 3],
                                         byte_7E0333, link_is_on_lower_level != 0 ? 0x1000 : 0))
+            {
+                ObjectSlots.AimAtTorch(link_x_coord + kLampTorchX[link_direction_facing >> 1 & 3], link_y_coord + kLampTorchY[link_direction_facing >> 1 & 3],
+                                       byte_7E0333, link_is_on_lower_level != 0 ? 0x1000 : 0);
                 Misc.Dungeon_LightTorch();
+            }
             else
                 byte_7E0333 = 0;
             Ancilla.AncillaAdd_LampFlame(0x2f, 2);
@@ -3261,14 +3265,14 @@ public static partial class Player
         }
         if (dung_hdr_collision == 0 || dung_hdr_collision == 4 || link_is_on_lower_level == 0)
         {
-            if (tiledetect_var2 != 0 && link_num_orthogonal_directions == 0)
+            if ((tiledetect_var2 != 0 || ObjectSlots.Pushed != 0) && link_num_orthogonal_directions == 0)
             {
                 byte_7E02C2 = (byte)tiledetect_var2;
                 if (!sign8(--gravestone_push_timeout)) goto endif_pushblock_y;
-                ushort bits = tiledetect_var2;
-                for (int i = 15; i >= 0; i--, bits <<= 1)
+                ulong bits = tiledetect_var2 | ObjectSlots.Pushed;
+                for (int i = ObjectSlots.End - 1; i >= 0; i--)
                 {
-                    if ((bits & 0x8000) == 0) continue;
+                    if ((bits >> i & 1) == 0) continue;
                     byte idx = FindFreeMovingBlockSlot(i);
                     if (idx == 0xff) continue;
                     R14 = idx;
@@ -3444,14 +3448,14 @@ public static partial class Player
         }
         if (dung_hdr_collision == 0 || dung_hdr_collision == 4 || link_is_on_lower_level == 0)
         {
-            if (tiledetect_var2 != 0 && link_num_orthogonal_directions == 0)
+            if ((tiledetect_var2 != 0 || ObjectSlots.Pushed != 0) && link_num_orthogonal_directions == 0)
             {
                 byte_7E02C2 = (byte)tiledetect_var2;
                 if (!sign8(--gravestone_push_timeout)) goto endif_pushblock_x;
-                ushort bits = tiledetect_var2;
-                for (int i = 15; i >= 0; i--, bits <<= 1)
+                ulong bits = tiledetect_var2 | ObjectSlots.Pushed;
+                for (int i = ObjectSlots.End - 1; i >= 0; i--)
                 {
-                    if ((bits & 0x8000) == 0) continue;
+                    if ((bits >> i & 1) == 0) continue;
                     byte idx = FindFreeMovingBlockSlot(i);
                     if (idx == 0xff) continue;
                     R14 = idx;
