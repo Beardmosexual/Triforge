@@ -1803,7 +1803,7 @@ msgstr ""
 msgid "Play it in this profile? (It can be chosen in any profile, as its game data.)"
 msgstr ""
 
-#. the launcher
+#. the launcher; the question where the controller's buttons are
 msgid "Not now"
 msgstr ""
 
@@ -4615,6 +4615,34 @@ msgstr ""
 msgid "{0}: {1}. {2} gets {3} instead."
 msgstr ""
 
+#. the question where the controller's buttons are
+msgid "Your controller's buttons"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "A, B, X and Y are not at the same places on every controller. Two presses, and the game knows where yours are."
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "Press the button on the right"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "Now the one at the bottom"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "That was another one. Press the button on the right"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "Done! This is where the game's buttons are"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "It can be done later in the options, Controls: Find the button layout."
+msgstr ""
+
 #. the buttons (options, Controls, Change buttons)
 msgid "Up"
 msgstr ""
@@ -6333,6 +6361,14 @@ msgstr ""
 
 #. the options, tab CONTROLS, "Turbo speed"
 msgid "How much faster the game runs while the turbo key is held. Two four or eight times the normal speed. The sound plays faster too like a fast forward."
+msgstr ""
+
+#. the options, tab CONTROLS, "Find the button layout"
+msgid "Find the button layout"
+msgstr ""
+
+#. the options, tab CONTROLS, "Find the button layout"
+msgid "Asks for two buttons of your controller, by their place, and sets Swap A/B and X/Y for it. For when A and B, or X and Y, are not where the game says, or after a change of controller."
 msgstr ""
 
 #. the options, tab CONTROLS, "Swap A/B and X/Y"

@@ -1807,7 +1807,7 @@ msgstr "“{0}”: добавлено"
 msgid "Play it in this profile? (It can be chosen in any profile, as its game data.)"
 msgstr "Играть в неё в этом профиле? (Её можно выбрать в любом профиле как данные игры.)"
 
-#. the launcher
+#. the launcher; the question where the controller's buttons are
 msgid "Not now"
 msgstr "Не сейчас"
 
@@ -4619,6 +4619,34 @@ msgstr "{0} занята: {1}. Выберите другую кнопку."
 msgid "{0}: {1}. {2} gets {3} instead."
 msgstr "{0}: {1}. {2} получает {3}."
 
+#. the question where the controller's buttons are
+msgid "Your controller's buttons"
+msgstr "Кнопки вашего геймпада"
+
+#. the question where the controller's buttons are
+msgid "A, B, X and Y are not at the same places on every controller. Two presses, and the game knows where yours are."
+msgstr "На разных геймпадах A, B, X и Y стоят по-разному. Нажмите две кнопки, и игра узнает, где они у вас."
+
+#. the question where the controller's buttons are
+msgid "Press the button on the right"
+msgstr "Нажмите правую кнопку"
+
+#. the question where the controller's buttons are
+msgid "Now the one at the bottom"
+msgstr "Теперь нижнюю"
+
+#. the question where the controller's buttons are
+msgid "That was another one. Press the button on the right"
+msgstr "Это была другая кнопка. Нажмите правую"
+
+#. the question where the controller's buttons are
+msgid "Done! This is where the game's buttons are"
+msgstr "Готово! Вот где теперь кнопки игры"
+
+#. the question where the controller's buttons are
+msgid "It can be done later in the options, Controls: Find the button layout."
+msgstr "Это можно сделать и позже: «Настройки», «Управление», «Раскладка кнопок»."
+
 #. the buttons (options, Controls, Change buttons)
 msgid "Up"
 msgstr "Вверх"
@@ -6338,6 +6366,14 @@ msgstr "Скорость турбо"
 #. the options, tab CONTROLS, "Turbo speed"
 msgid "How much faster the game runs while the turbo key is held. Two four or eight times the normal speed. The sound plays faster too like a fast forward."
 msgstr "Во сколько раз быстрее идёт игра, пока держите турбо: в два, четыре или восемь раз. Звук тоже ускоряется, как при перемотке."
+
+#. the options, tab CONTROLS, "Find the button layout"
+msgid "Find the button layout"
+msgstr "Раскладка кнопок"
+
+#. the options, tab CONTROLS, "Find the button layout"
+msgid "Asks for two buttons of your controller, by their place, and sets Swap A/B and X/Y for it. For when A and B, or X and Y, are not where the game says, or after a change of controller."
+msgstr "Просит нажать две кнопки геймпада по их месту и сама настраивает «Поменять A/B и X/Y». Пригодится, если A и B или X и Y стоят не там, где говорит игра, или если вы сменили геймпад."
 
 #. the options, tab CONTROLS, "Swap A/B and X/Y"
 msgid "Swap A/B and X/Y"

@@ -284,6 +284,7 @@ The keys and buttons themselves are described in [Controls](Controls).
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
+| Find the button layout | Open | - | Asks for two buttons of your controller, by their place, and sets **Swap A/B and X/Y** for it. The game asks it by itself at the first press of a controller it does not know: see [Controls](Controls#a-and-b-the-wrong-way-round). |
 | Swap A/B and X/Y | Off, On | Off | A and B change places on your controller, and so do X and Y. For a controller on which they are the wrong way round, as they can be on a Nintendo or a Super Nintendo style one: see [Controls](Controls#a-and-b-the-wrong-way-round). |
 | Stick moves Link | Off, On | On | A controller's left stick moves Link as the cross does. Off: only the cross moves him. |
 | Stick dead zone | 10%, 20%, 30%, 40%, 50% | 30% | How far a stick must be pushed before it counts. |
