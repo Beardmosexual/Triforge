@@ -120,16 +120,16 @@ public sealed class HdPrep
 
     /// <summary>What drew each pixel, as the PPU's lines have it, and the column of the picture's first one in it.</summary>
     public Texture2D Capture => _capture;
-    public static float CaptureColumn => Ppu.kPpuExtraLeftRight - ZeldaRtl.Env.ppu.extraLeftRight;
+    public static float CaptureColumn => ZeldaRtl.Env.ppu.roomSide - ZeldaRtl.Env.ppu.extraLeftRight;
 
     private void UploadInputs(int h)
     {
         var ppu = ZeldaRtl.Env.ppu;
-        _capture = _captures.Next(_gd, Ppu.kPpuXPixels, 240);
-        _obj = _objs.Next(_gd, Ppu.kPpuXPixels, 240);
-        var rows = new Rectangle(0, 0, Ppu.kPpuXPixels, h);
-        _capture.SetData(0, rows, ppu.enhInfo, 0, Ppu.kPpuXPixels * h);
-        _obj.SetData(0, rows, ppu.enhObj, 0, Ppu.kPpuXPixels * h);
+        _capture = _captures.Next(_gd, ppu.roomWidth, ppu.roomLines);
+        _obj = _objs.Next(_gd, ppu.roomWidth, ppu.roomLines);
+        var rows = new Rectangle(0, 0, ppu.roomWidth, h);
+        _capture.SetData(0, rows, ppu.enhInfo, 0, ppu.roomWidth * h);
+        _obj.SetData(0, rows, ppu.enhObj, 0, ppu.roomWidth * h);
         int tw = Math.Max(HdScene.TileColumns, 1), th = Math.Max(HdScene.TileRows, 1);
         _tiles = _tileMaps.Next(_gd, tw, th);
         if (HdScene.TileColumns > 0)

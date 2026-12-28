@@ -2,6 +2,16 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.14
+
+- **The camera nearer and farther away.** `Game.Camera.ZoomTo(zoom, frames)` (0.5 to 8), `FarthestZoom`, `ZoomOn(x, y)`,
+  `ZoomOnFollowed()`, `Zoom`, `ShownZoom`, `IsZooming`; in a cutscene `Zoom(zoom, frames)`. The HUD, the texts and the item menu keep their
+  size. Farther away, the enemies of all that shows are awake. `Game.World.PointOn` counts it. In `Triforge.fxh`: `ZoomView`,
+  `BeforeZoom(uv)`. See [Story and cutscenes](wiki/Story-and-Cutscenes.md#nearer-and-farther-away).
+- **Camera shots.** `Game.Camera.Play(shots)`, in a cutscene `Camera(shots)`: a smooth way through places, each `CameraShot` with its own
+  time and zoom; `CameraShot.OnLink`. See [Shots](wiki/Story-and-Cutscenes.md#shots).
+- **A mod's own way of following Link.** `Game.Camera.FollowWith(point, speed)`: ahead of him, between him and an enemy... `HasOwnFollow`.
+
 ## 14.13
 
 - **The player's own game goes back.** `Game.Replay.KeptForRewind` (how many of the last frames to keep; none until a mod asks),

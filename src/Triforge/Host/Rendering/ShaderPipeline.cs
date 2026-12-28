@@ -50,6 +50,22 @@ public sealed partial class ShaderPipeline
     // The picture being drawn: its frame and the game's picture size.
     private uint _frame;
     private int _snesWidth, _snesHeight;
+    private int _ownWidth, _ownHeight;   // the player's own (the game's is larger while a mod has the camera farther away)
+    private RenderTarget2D _farTarget0, _farTarget1;   // the passes' then, before what shows of it is taken
+
+    // The game's picture's size, for the player's own.
+    private static (int, int) Drawn(int width, int height) => ZeldaRtl.Env.ppu is { Grown: true } ppu && !WorldMapArt.Drawn
+        ? (256 + 2 * ppu.extraLeftRight, 224 + ppu.extraBottomMax) : (width, height);
+
+    // The size the whole of it is drawn at for a part of it to show at that one, no less sharp than usual (no more than most cards take).
+    private Point WholeSize(Point shown, int width, int height)
+    {
+        var (w, h) = Drawn(width, height);
+        if (w == width && h == height)
+            return shown;
+        double most = Math.Max(1, 4096.0 / shown.X), much = Math.Min(Math.Max(w / (double)width, h / (double)height), most);
+        return new Point((int)Math.Round(shown.X * much), (int)Math.Round(shown.Y * much));
+    }
 
     public ShaderPipeline(GraphicsDevice gd, ContentManager content, SpriteBatch spriteBatch, HdLayers hd)
     {
@@ -132,7 +148,9 @@ public sealed partial class ShaderPipeline
     // (enlarged: shown larger once drawn; its HUD is left for then where nothing goes over it)
     private void DrawAt(Texture2D picture, Rectangle dest, uint frame, int snesWidth, int snesHeight, HudLayer layer, bool enlarged)
     {
-        (_frame, _snesWidth, _snesHeight) = (frame, snesWidth, snesHeight);
+        (_frame, _ownWidth, _ownHeight) = (frame, snesWidth, snesHeight);
+        (_snesWidth, _snesHeight) = Drawn(snesWidth, snesHeight);
+        var whole = _hd.IsPreview ? dest.Size : WholeSize(dest.Size, snesWidth, snesHeight);
         var cfg = Config.Instance;
         var passes = Shaders.Passes(cfg.Filter, cfg.ScreenEffect);
         int at = Shaders.FilterIndex(cfg.Filter) > 0 ? 1 : 0;   // enhancements go after the filter
@@ -158,6 +176,10 @@ public sealed partial class ShaderPipeline
         if (_underAmount > 0f)
             passes.Insert(at++, "Under");
         Add(mods.At(FxStep.Hud, FxPlace.Before));
+        bool apart = ZeldaRtl.Env.ppu.hudApart && !WorldMapArt.Drawn && !_hd.IsPreview;
+        bool raw = apart && at == 0;
+        if (apart)
+            passes.Insert(at++, kZoom);   // (the world only: the HUD and the texts go over it)
         var over = new List<string>(mods.At(FxStep.Hud, FxPlace.After));   // (over the HUD: from `at` on)
         over.AddRange(mods.At(FxStep.Screen, FxPlace.Before));
         if (mods.At(FxStep.Screen, FxPlace.Instead) is { Count: > 0 } screen)
@@ -173,6 +195,9 @@ public sealed partial class ShaderPipeline
         {
             passes.Clear();
             at = 0;
+            if (apart)
+                passes.Insert(at++, kZoom);
+            raw = apart;
         }
 
         void Add(IReadOnlyList<string> some)
@@ -221,6 +246,12 @@ public sealed partial class ShaderPipeline
             (_hudAfter, layer) = (layer, null);
         var hud = MakeHud(layer, dest.Width, dest.Height, passes.GetRange(at, passes.Count - at));   // (over the first `at` passes)
         int drawn = 0;
+        if (raw)
+        {
+            src = AsShown(src, null, whole == dest.Size ? PassTarget(ref _passTarget0, dest.Width, dest.Height) : PassTarget(ref _farTarget0, whole.X, whole.Y));
+            filtered = true;
+            drawn++;
+        }
         if (hud != null && at == 0 && passes.Count != 0)
         {
             var rt = PassTarget(ref _passTarget0, dest.Width, dest.Height);
@@ -229,19 +260,28 @@ public sealed partial class ShaderPipeline
             DrawHud(hud.Value, rt.Bounds, rt.Width, rt.Height);
             drawn++;
         }
+        int zoomed = apart ? passes.IndexOf(kZoom) : -1;   // (before it: the whole picture)
         for (int i = 0; i < passes.Count - 1; i++)
         {
-            var rt = PassTarget(ref (drawn++ % 2 == 0 ? ref _passTarget0 : ref _passTarget1), dest.Width, dest.Height);
+            bool isWhole = i < zoomed && whole != dest.Size;
+            var size = isWhole ? whole : dest.Size;
+            var rt = isWhole ? PassTarget(ref (drawn++ % 2 == 0 ? ref _farTarget0 : ref _farTarget1), size.X, size.Y)
+                : PassTarget(ref (drawn++ % 2 == 0 ? ref _passTarget0 : ref _passTarget1), size.X, size.Y);
             _gd.SetRenderTarget(rt);
-            var fx = Pass(passes[i], src, dest.Width, dest.Height, filtered);
-            if (ModShaders.IsMods(passes[i]) && fx != null)
-                mods.DrawPass(passes[i], fx, new Rectangle(0, 0, dest.Width, dest.Height), dest.Width, dest.Height);
+            var fx = passes[i] == kZoom ? null : Pass(passes[i], src, size.X, size.Y, filtered);
+            if (passes[i] == kZoom)
+            {
+                DrawZoomed(src, rt.Bounds);
+                (_snesWidth, _snesHeight) = (_ownWidth, _ownHeight);   // (what comes after sees the player's picture)
+            }
+            else if (ModShaders.IsMods(passes[i]) && fx != null)
+                mods.DrawPass(passes[i], fx, rt.Bounds, size.X, size.Y);
             else if (IsHdPass(passes[i]))
-                DrawQuad(fx, new Rectangle(0, 0, dest.Width, dest.Height), dest.Width, dest.Height);
+                DrawQuad(fx, rt.Bounds, size.X, size.Y);
             else
             {
                 _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.LinearClamp, null, null, fx, null);
-                _spriteBatch.Draw(src, new Rectangle(0, 0, dest.Width, dest.Height), Color.White);
+                _spriteBatch.Draw(src, rt.Bounds, Color.White);
                 _spriteBatch.End();
             }
             src = rt;
@@ -261,8 +301,10 @@ public sealed partial class ShaderPipeline
         var into = keep ? new Rectangle(0, 0, dest.Width, dest.Height) : dest;
         WindowPicture.Set(_gd, target);
         _gd.Clear(Color.Black);
-        Effect last = passes.Count != 0 ? Pass(passes[^1], src, dest.Width, dest.Height, filtered) : null;
-        if (last != null && ModShaders.IsMods(passes[^1]))
+        Effect last = passes.Count != 0 && passes[^1] != kZoom ? Pass(passes[^1], src, dest.Width, dest.Height, filtered) : null;
+        if (passes.Count != 0 && passes[^1] == kZoom)
+            DrawZoomed(src, into);
+        else if (last != null && ModShaders.IsMods(passes[^1]))
             mods.DrawPass(passes[^1], last, into, keep ? dest.Width : _gd.Viewport.Width, keep ? dest.Height : _gd.Viewport.Height);
         else if (passes.Count != 0 && IsHdPass(passes[^1]))
             DrawQuad(last, into, keep ? dest.Width : _gd.Viewport.Width, keep ? dest.Height : _gd.Viewport.Height);
@@ -288,7 +330,8 @@ public sealed partial class ShaderPipeline
             _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.PointClamp);
             _spriteBatch.Draw(_stillTarget, dest, Color.White);
             _spriteBatch.End();
-            WorldMapZoom.StillKept(_snesWidth, _snesHeight);
+            var (width, height) = Drawn(_ownWidth, _ownHeight);
+            WorldMapZoom.StillKept(width, height);
         }
         else if (WorldMapZoom.StillAlpha > 0f && _stillTarget != null)
         {
@@ -299,11 +342,30 @@ public sealed partial class ShaderPipeline
         }
     }
 
+    private const string kZoom = "Zoom";
+    private static readonly RasterizerState kInside = new() { CullMode = CullMode.None, ScissorTestEnable = true };
+
+    // What shows of the world's picture with the camera nearer or farther away (Hd.Lens), then the HUD's layer and the texts at their own size.
+    private void DrawZoomed(Texture2D picture, Rectangle at)
+    {
+        var v = Lens.View ?? new Vector4(0, 0, 1, 1);
+        var scissor = _gd.ScissorRectangle;
+        _gd.ScissorRectangle = at;
+        _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, Lens.View == null ? SamplerState.PointClamp : SamplerState.LinearClamp, null, kInside);
+        _spriteBatch.Draw(picture, new Vector2(at.X - v.X / v.Z * at.Width, at.Y - v.Y / v.W * at.Height), null, Color.White, 0f, Vector2.Zero,
+            new Vector2(at.Width / (picture.Width * v.Z), at.Height / (picture.Height * v.W)), SpriteEffects.None, 0f);
+        _spriteBatch.End();
+        _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+        _spriteBatch.Draw(_hd.Apart, at, new Rectangle((_hd.Apart.Width - _ownWidth) / 2, 0, _ownWidth, _ownHeight), Color.White);
+        _spriteBatch.End();
+        _gd.ScissorRectangle = scissor;
+    }
+
     // The mods' see-through pictures over the water just drawn, each of the game's pixels as it is.
     private void DrawOver(Rectangle at)
     {
         _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-        _spriteBatch.Draw(_hd.Over, at, new Rectangle((Snes.Ppu.kPpuXPixels - _snesWidth) / 2, 0, _snesWidth, _snesHeight), Color.White);
+        _spriteBatch.Draw(_hd.Over, at, new Rectangle((_hd.Over.Width - _snesWidth) / 2, 0, _snesWidth, _snesHeight), Color.White);
         _spriteBatch.End();
         GpuTimes.Mark("see-through pictures");
     }
@@ -342,6 +404,8 @@ public sealed partial class ShaderPipeline
     {
         size = DrawnSize(size, snesWidth, snesHeight);
         _underPainted = size;
+        size = WholeSize(size, snesWidth, snesHeight);
+        (snesWidth, snesHeight) = Drawn(snesWidth, snesHeight);
         _underAmount = 0f;
         if (WorldMapArt.Drawn)
         {

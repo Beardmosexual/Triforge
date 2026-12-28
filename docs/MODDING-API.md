@@ -1731,15 +1731,27 @@ sealed class Cutscene   // steps one after the other, a game frame at a time; th
     Cutscene Face(Facing f);      Cutscene Wait(int frames);   Cutscene Press(Buttons b, int frames = 1);
     Cutscene Say(int message);    Cutscene Say(string text);   // waits until the player closed it
     Cutscene CameraTo(int x, int y, int speed = 2);   Cutscene CameraBack(int speed = 2);
+    Cutscene Zoom(double zoom, int frames = 30);   // 14.14
+    Cutscene Camera(params CameraShot[] shots);    // 14.14: a smooth way through places, waits until the last one
     Cutscene Do(Action a);        Cutscene WaitUntil(Func<bool> c);   void Start();
 }
 enum Facing { Up, Down, Left, Right }
 Game.Cutscenes { Cutscene Current; bool IsRunning; void StopAll(); }
-Game.Camera { void PanTo(int x, int y, int speed = 2); void Follow(int speed = 2); bool IsLed; bool Arrived; }
+Game.Camera {
+    void PanTo(int x, int y, int speed = 2); void Follow(int speed = 2); bool IsLed; bool Arrived;
+    // 14.14: one smooth curve through the shots; stays at the last one until Follow, or follows Link when it is OnLink
+    void Play(params CameraShot[] shots);
+    // 14.14: nearer or farther away (0.5 .. 8; the HUD, texts and menus keep their size); below 1 no farther than FarthestZoom
+    void ZoomTo(double zoom, int frames = 30); void ZoomOn(int x, int y, int frames = 30); void ZoomOnFollowed(int frames = 30);
+    double Zoom; double FarthestZoom; float ShownZoom; bool IsZooming;
+    // 14.14: the point to look at, asked each frame (null: Link); FollowWith(null): the game's own way
+    void FollowWith(Func<(int X, int Y)?> point, int speed = 4); bool HasOwnFollow;
+}
+record struct CameraShot(int X, int Y, int Frames, double? Zoom = null) { static CameraShot OnLink(int frames, double? zoom = null); }
 ```
 Walk steps wait until Link can walk (coming in through a door...) and end if he cannot go on (30 frames without
 moving). The camera travels with the game's own scrolling (engine: `ZeldaGame/Extensions/ExtCamera.cs`: the game's camera
-functions run on a point of the mod's instead of Link), so it stays inside the area, or the room (all its parts
+functions run on a point of the mod's instead of Link), so it stays inside the area (with Open world, the land around it), or the room (all its parts
 in a room of several), and the overworld's tiles stream in as usual; Link is not drawn while the view is away from
 him. Cutscenes pause during menus and transitions; a reset or a loaded state stops them.
 

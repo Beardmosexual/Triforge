@@ -23,7 +23,7 @@ public static class PortState
         typeof(OpenWorld), typeof(OwWalls), typeof(OwOverlay), typeof(OwExtTilemap), typeof(OwLayout), typeof(OwBigArea), typeof(ExtSpriteSlots),
         typeof(ExtAncillaSlots), typeof(DoorSlots), typeof(DungBigRoom), typeof(RoomStore), typeof(RoomFrame),
         typeof(PaletteFade), typeof(ViewReach), typeof(DungeonWideView), typeof(ExtCamera), typeof(ExtStats),
-        typeof(HeldItem), typeof(ItemOrigin), typeof(OamOwners), typeof(Hud), typeof(Ending), typeof(Player), typeof(SpriteTrails),
+        typeof(HeldItem), typeof(ItemOrigin), typeof(OamOwners), typeof(Hud), typeof(Ending), typeof(Player), typeof(SpriteTrails), typeof(ExtZoom),
     };
 
     // Kept by the classes listed but not state: data loaded once (a mod's definitions are the same in every game
@@ -124,6 +124,7 @@ public static class PortState
             }
         }
         OpenWorld.AfterRestore();
+        ExtZoom.SetPicture();
     }
 
     private static void Restore(byte[] data, int pointer)

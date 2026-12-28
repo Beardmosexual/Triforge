@@ -78,6 +78,10 @@ public sealed class HdLayers
     private readonly TextureRing _over = new();
     public Texture2D Over => _over.Now;
 
+    /// <summary>The HUD's layer and the texts, apart from the picture while a mod zooms (Ppu.hudApart).</summary>
+    public Texture2D Apart => _apart.Now;
+    private readonly TextureRing _apart = new();
+
     /// <summary>Before the PPU draws: which passes this picture has, and what the PPU must capture for them.</summary>
     public void Choose()
     {
@@ -95,6 +99,7 @@ public sealed class HdLayers
             _underLeft--;
         Mods.Choose(GameHost.PortAdditions && !IsPreview, !WorldMapArt.Drawn && !ZeldaRtl.DungeonMapShown, WorldMapArt.Drawn);
         var ppu = ZeldaRtl.Env.ppu;
+        ppu.hudApart = !IsPreview && !WorldMapArt.Drawn && Presentation.Hd.Lens.Wanted;
         ppu.enhCapture = NeedWater || NeedLightMap || Mods.NeedScene;
         ppu.extMixKept = WaterOn || Mods.AtWater;   // (the water is drawn over the picture: what is see-through goes over it)
         ppu.enhNoMath = (LightsOn || Mods.Takes(FxStep.Lights)) && HdScene.InDarkRoom() || HdScene.GameRainHidden()
@@ -137,12 +142,15 @@ public sealed class HdLayers
     public void Prepare(Texture2D picture, int scale)
     {
         long pt = Profiler.Begin();
-        if (ZeldaRtl.Env.ppu.enhCapture)
+        var ppu = ZeldaRtl.Env.ppu;
+        if (ppu.enhCapture)
         {
             _prep.Run(picture, scale, NeedLightMap, NeedWater, Mods.NeedDepths);
         }
         if (HasOver)
-            _over.Next(_gd, Snes.Ppu.kPpuXPixels, 240).SetData(ZeldaRtl.Env.ppu.extMix);
+            _over.Next(_gd, ppu.roomWidth, ppu.roomLines).SetData(ppu.extMix);
+        if (ppu.hudApart)
+            _apart.Next(_gd, ppu.roomWidth, 240).SetData(ppu.hudApartPixels);
         Mods.DrawMaps(picture, _frame, picture.Width / scale, picture.Height / scale);
         Profiler.End("HD maps (GPU calls)", pt);
     }

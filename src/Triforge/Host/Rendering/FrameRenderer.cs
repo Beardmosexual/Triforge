@@ -56,6 +56,13 @@ public sealed class FrameRenderer
     public void Render(int snesWidth, int snesHeight, int renderFlags, uint frame, double gameFrames)
     {
         int renderScale = ZeldaRtl.GetCurrentRenderScale(renderFlags);
+        var ppu = ZeldaRtl.Env.ppu;
+        if (ppu.Grown && !Lens.Wanted)
+            ppu.Shrink();   // (a map, another screen: at the player's own size)
+        // a mod's camera farther away: more of the world than the player's picture has, shown smaller (Lens)
+        int ownWidth = snesWidth, ownHeight = snesHeight;
+        if (ppu.Grown)
+            (snesWidth, snesHeight) = (256 + 2 * ppu.extraLeftRight, 224 + ppu.extraBottomMax);
         int w = snesWidth * renderScale;
         int h = snesHeight * renderScale;
 
@@ -77,10 +84,13 @@ public sealed class FrameRenderer
         // motion smoothing: the picture part of the way from the last frame to this one, the frame's side space not
         // advanced again for its later pictures
         bool smooth = MotionSmoothing.Apply(MotionSmoothing.Enabled ? Math.Clamp(gameFrames, 0, 1) : 1);
+        double part = smooth ? Math.Clamp(gameFrames, 0, 1) : 1;
         ZeldaRtl.RepeatPicture = _picturesThisFrame++ > 0;
         try { ZeldaRtl.DrawPpuFrame(pixelBuffer, w * 4, renderFlags); }
         finally { if (smooth) MotionSmoothing.Restore(); ZeldaRtl.RepeatPicture = false; }
         Hud.Take(ZeldaRtl.Env.ppu);
+        if (!_hd.IsPreview)
+            Lens.Take(ppu.hudApart, ownWidth, ownHeight, part);
         if (ZeldaRtl.Env.ppu.m7Overlay)
             WorldMapArt.FindMarks(pixelBuffer, w * 4, w, h);   // the game's marks on the HD map, each kept its own size
         Screenshots.SmoothDump(frame, _picturesThisFrame, w, h, (buf, part) =>

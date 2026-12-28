@@ -42,6 +42,8 @@ public sealed class UiPainter
     /// <summary>Where the game's picture is in the window (window pixels).</summary>
     public Rectangle GameView { get; internal set; }
     internal int GameWidth = 256, GameHeight = 224;
+    // Drawn under the HUD, into the world's picture: before a mod's own zoom (Hd.Lens).
+    internal bool Under;
 
     /// <summary>
     /// A point of the game's 256-wide view (game pixels: the wide sides are negative / past 256, as Game.Link.ScreenX)

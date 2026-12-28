@@ -66,6 +66,7 @@ public static class GameStartup
             cfg.WideCamera = own;   // the settings' own again
             s_ownWideCamera = null;
         }
+        ZeldaRtl.Env.ppu.Shrink();
         ZeldaRtl.Env.ppu.extraLeftRight = (byte)Math.Min((int)cfg.ExtendedAspectRatio, (int)Ppu.kPpuExtraLeftRight);
         // the last frame's sides are not this picture's: the fast renderer would draw them outside it (a black picture)
         ZeldaRtl.Env.ppu.SetExtraSideSpace(0, 0, 0);
@@ -100,6 +101,7 @@ public static class GameStartup
     /// <summary>The settings the engine takes once: the PPU's side space, the language (over ZeldaRtl.Initialize's), MSU.</summary>
     public static void ConfigureGame(Config cfg)
     {
+        ZeldaRtl.Env.ppu.Shrink();
         ZeldaRtl.Env.ppu.extraLeftRight = (byte)Math.Min((int)cfg.ExtendedAspectRatio, (int)Ppu.kPpuExtraLeftRight);
         // the language asked when the game's data has it; else the data's own first language (its ROM's: the USA one's
         // is what ZeldaRtl.Initialize set, the same); the data made from another version holds its own language only

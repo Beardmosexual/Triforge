@@ -213,9 +213,10 @@ public sealed partial class GraphicsRegistry
         if (image == null)
             return;
         int w = image.FrameWidth, h = image.FrameHeight;
-        int left = -Ppu.kPpuExtraLeftRight, right = 256 + Ppu.kPpuExtraLeftRight;
-        int x0 = left + (((offsetX - left) % w) + w) % w - w, y0 = ((offsetY % h) + h) % h - h;
-        for (int y = y0; y < 240; y += h)
+        var ppu = ZeldaRtl.Env.ppu;
+        int left = -ppu.roomSide, right = 256 + ppu.roomSide, bottom = ppu.roomLines, top = -ppu.moreRows;
+        int x0 = left + (((offsetX - left) % w) + w) % w - w, y0 = top + (((offsetY - top) % h) + h) % h - h;
+        for (int y = y0; y < bottom; y += h)
             for (int x = x0; x < right; x += w)
                 DrawBackdrop(image, frame, x, y);
     }

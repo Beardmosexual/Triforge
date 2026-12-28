@@ -21,7 +21,7 @@ public sealed class GameView
     private GameView() { }
 
     /// <summary>The shape the game plays with now.</summary>
-    public ViewShape Current => new(ZeldaRtl.Env.ppu?.extraLeftRight ?? 0, (ZeldaRtl.Env.ppu?.extraBottomMax ?? 0) != 0,
+    public ViewShape Current => new(ZeldaRtl.Env.ppu?.ownLeftRight ?? 0, (ZeldaRtl.Env.ppu?.ownBottomMax ?? 0) != 0,
                                     Config.Instance.WideCamera);
 
     /// <summary>A shape is imposed (<see cref="Impose"/>).</summary>

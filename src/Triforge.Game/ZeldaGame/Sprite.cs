@@ -1035,6 +1035,14 @@ public static partial class Sprite
     public static void Sprite_ExecuteSingle(int k)
     {
         ItemOrigin.RunningSprite = k;   // port: where mods' items come from
+        FarObjects.Begin(Sprite_GetX(k), Sprite_GetY(k));   // port: far from the console's screen, in a picture a mod's camera made larger
+        try { RunSingle(k); }
+        finally { FarObjects.End(); }
+        ItemOrigin.RunningSprite = -1;
+    }
+
+    private static void RunSingle(int k)
+    {
         if (k >= ExtSpriteSlots.First)
         {
             // Port: an extra slot's sprite draws into the extended OAM (see ExtSpriteSlots).
@@ -1049,7 +1057,6 @@ public static partial class Sprite
             Sprite_ExecuteSingleBody(k);
             OamOverflow.End();   // port
         }
-        ItemOrigin.RunningSprite = -1;
     }
 
     private static void Sprite_ExecuteSingleBody(int k)

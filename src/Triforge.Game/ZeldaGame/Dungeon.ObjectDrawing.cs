@@ -749,7 +749,7 @@ public static partial class Dungeon
 
     public static void Dungeon_HandleCamera()
     {
-        if (ExtCamera.Active && ExtCamera.Run(Dungeon_HandleCamera, room: true))   // port: a mod leads the camera (cutscene)
+        if (ExtCamera.Leads && ExtCamera.Run(Dungeon_HandleCamera, room: true))   // port: a mod leads the camera (cutscene)
             return;
         if (RoomFrame.Camera())   // port: a mod's room with bounds: the view kept in them
             return;
