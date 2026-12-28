@@ -440,7 +440,8 @@ public sealed class Fighter
             p.Floor = floor;
             SpriteMakers.Set(p.Slot, Sprite.Slot);
             projectile.MakeReady(p);
-            p.SetVelocityToward(x, y, speed);
+            var (ox, oy) = Behaviors.BodyFrom(p, Target);
+            p.SetVelocityToward(x + ox, y + oy, speed);
             p.FaceMovement();
             onReady?.Invoke(p);
         });

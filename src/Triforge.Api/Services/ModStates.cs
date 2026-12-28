@@ -26,7 +26,7 @@ internal static class ModStates
                                 ushort[] ChestPlaces = null, int[] Travel = null, LinkMoves.Kept Move = null,
                                 List<TraitRunner.Kept> Traits = null, StatusRunner.KeptAll OnLink = null,
                                 List<WaveRunner.Kept> Waves = null, RoomPlayRunner.Kept RoomPlay = null,
-                                int[] PicturesFrom = null);
+                                int[] PicturesFrom = null, List<ScoreRunner.Kept> Scores = null);
 
     private static string PathOf(string statePath) => statePath + ".mods";
 
@@ -88,7 +88,7 @@ internal static class ModStates
                               Pots: Hex(RoomStore.ExtPots), Beaten: Hex(Ram.sprite_where_in_room.Ext), MorePots: Hex(RoomStore.MorePots),
                               ChestPlaces: RoomStore.ExtChestLocations.ToArray(), Travel: (int[])RoomStore.CurTravelHi.Clone(), Move: LinkMoves.Keep(), Traits: TraitRunner.Keep(),
                               OnLink: StatusRunner.KeepLink(), Waves: WaveRunner.Keep(), RoomPlay: RoomPlayRunner.Keep(),
-                              PicturesFrom: ZeldaGame.RoomPictures.Save());
+                              PicturesFrom: ZeldaGame.RoomPictures.Save(), Scores: ScoreRunner.Keep());
         return state;
     }
 
@@ -170,6 +170,7 @@ internal static class ModStates
         StatusRunner.PutBackLink(state.OnLink);
         WaveRunner.PutBack(state.Waves);
         RoomPlayRunner.PutBack(state.RoomPlay);
+        ScoreRunner.PutBack(state.Scores);
         ZeldaGame.RoomPictures.Restore(state.PicturesFrom);
         if (!exact)
             ZeldaGame.OpenWorld.AfterStateLoad(state.OpenWorldSprites);   // the open world: the whole world's map built again for the place loaded

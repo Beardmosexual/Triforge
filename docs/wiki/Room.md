@@ -29,6 +29,7 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | `string Name { get; }` | Its [RoomId](RoomId)'s name for a room that has one; else "room" and its number. |
 | `RoomDefinition Original { get; }` | The game's own room (a copy). |
 | `PropertyBag Properties { get; }` | The mods' own data on this object, by key (see [PropertyKey](PropertyKey-T)). |
+| `Scoring Scoring { get; set; }` | How the room is scored, one with [Room.Types](Room): counted from its start until it is won; null: it is not. |
 | `IReadOnlyList<RoomSprite> Sprites { get; }` | The sprites the room starts with (a copy). |
 | `RoomId? StandsFor { get; set; }` | The game's room this mod's room is: the same one drawn another way, put elsewhere or joined with others. Null: a room of its own. Everything takes it for that one. What is done in it is done in that room, both ways: chests, keys, doors, pots, enemies beaten, the boss, what the map shows. What the game does by a room's number happens in it too: its people, its way out, its special places. And [WorldRegistry.Room](WorldRegistry), the events, the items' sources, the shops and the sprites' colors name that room: a randomizer or a tracker works in it with nothing to change. The room itself is [WorldRegistry.LoadedRoom](WorldRegistry). Its chests, its sprites and its first four doors go in the order the game's room has them. `// Kakariko's tavern a second time, its walls and floor to change as one likes: its chest is the same one var game = Game.World.Rooms[RoomId.KakarikoTavernAndInn]; var mine = Game.World.Rooms[(RoomId)0x240]; mine.Set(game.Original); mine.StandsFor = game.Id;` |
 | `RoomTypeList Types { get; }` | What kind of room it is, one type or several mixed (`Game.RoomTypes`, [ModContext.AddRoomType](ModContext)); of rooms joined into one, the top left one's. |
@@ -49,4 +50,4 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | `int WorldX(int x)` | The world x of the room's pixel column `x` (what actors' X are indoors); while Link is in a mod's room that is this one ([Room.StandsFor](Room)), there. |
 | `int WorldY(int y)` | The world y of the room's pixel row `y` (what actors' Y are indoors), as [Room.WorldX](Room). |
 
-**Types used here:** [Exit](Exit), [PlaceKind](PlaceKind), [PropertyBag](PropertyBag), [RoomChest](RoomChest), [RoomDefinition](RoomDefinition), [RoomId](RoomId), [RoomSprite](RoomSprite), [RoomTypeList](RoomTypeList)
+**Types used here:** [Exit](Exit), [PlaceKind](PlaceKind), [PropertyBag](PropertyBag), [RoomChest](RoomChest), [RoomDefinition](RoomDefinition), [RoomId](RoomId), [RoomSprite](RoomSprite), [RoomTypeList](RoomTypeList), [Scoring](Scoring)

@@ -96,6 +96,8 @@ public sealed partial class EventHub
         public GameEvent<WaveArgs> WaveCleared { get; } = new("World.WaveCleared");
         /// <summary>The last wave of a fight is beaten.</summary>
         public GameEvent<WaveArgs> WavesCleared { get; } = new("World.WavesCleared");
+        /// <summary>A fight that was scored is over (<see cref="Scoring"/>), any mod's: its results.</summary>
+        public GameEvent<ScoreArgs> FightScored { get; } = new("World.FightScored");
         /// <summary>A room with room types starts (<see cref="RoomPlay"/>), any mod's.</summary>
         public GameEvent<RoomPlayArgs> RoomStarted { get; } = new("World.RoomStarted");
         /// <summary>A room with room types is won.</summary>

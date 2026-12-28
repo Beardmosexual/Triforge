@@ -145,6 +145,8 @@ internal static class StatusRunner
 
     private static bool Holding(int k, Had h)
     {
+        if (sprite_state[k] < 9 || sprite_health[k] == 0 && sprite_state[k] == 9 && sprite_hit_timer[k] != 0)
+            return false;   // (beaten: it falls)
         bool holds = false, boss = false;
         foreach (var s in h.List)
             if (s.Holding)

@@ -269,7 +269,7 @@ internal static class LookRunner
 
     // What was drawn of an actor since mark, at its size around its feet (the bottom middle of its 16 x 16 body).
     private static void ScaleDrawn(Actor a, int mark) =>
-        GraphicsRegistry.Instance.ScaleSince(mark, a.ActiveScale, a.X + 8 - BG2HOFS_copy2, a.Y + 16 - BG2VOFS_copy2);
+        GraphicsRegistry.Instance.ScaleSince(mark, a.ActiveScale, a.X + 8 - Triforge.ZeldaGame.FarObjects.ViewX, a.Y + 16 - Triforge.ZeldaGame.FarObjects.ViewY);
 
     private static void AncillaDrawing(int k)
     {
@@ -326,7 +326,7 @@ internal static class LookRunner
                 priority = g_ram[at + 3] >> 4 & 3;
             int ext = g_ram[0xa20 + (i >> 2)];
             int x = g_ram[at] | (ext & 1) << 8, y = g_ram[at + 1];
-            Pieces.Add(new Piece(Triforge.ZeldaGame.Oam.ShownX(i >> 2, x), y >= 0xe0 ? y - 256 : y, g_ram[at + 2] | (g_ram[at + 3] & 1) << 8, g_ram[at + 3], (ext & 2) != 0 ? 16 : 8));
+            Pieces.Add(new Piece(Triforge.ZeldaGame.Oam.ShownX(i >> 2, x) + Triforge.ZeldaGame.FarObjects.Off.X, (y >= 0xe0 ? y - 256 : y) + Triforge.ZeldaGame.FarObjects.Off.Y, g_ram[at + 2] | (g_ram[at + 3] & 1) << 8, g_ram[at + 3], (ext & 2) != 0 ? 16 : 8));
             g_ram[at + 1] = 0xf0;
         }
         return priority < 0 ? 2 : priority;

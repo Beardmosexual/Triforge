@@ -56,6 +56,9 @@ public sealed class WaveSet : IEnumerable<Wave>
     /// <summary>They come in the order they are listed in their wave, instead of mixed.</summary>
     public bool InOrder { get; set; }
 
+    /// <summary>How the fight is scored: counted from its start to the last wave beaten; null: it is not.</summary>
+    public Scoring Scoring { get; set; }
+
     /// <summary>A wave starts.</summary>
     public Action<WaveRun> WaveStarted { get; set; }
     /// <summary>A wave is beaten.</summary>

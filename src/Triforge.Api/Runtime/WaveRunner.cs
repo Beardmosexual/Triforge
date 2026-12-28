@@ -31,6 +31,7 @@ internal static class WaveRunner
             Stop(before, true);
         var run = new WaveRun(waves, number) { Room = RoomHere, AreaNumber = AreaHere };
         s_runs.Add(run);
+        ScoreRunner.With(waves.Scoring, waves, waves.Id);
         return run;
     }
 
@@ -46,6 +47,7 @@ internal static class WaveRunner
                 if (s.Exists)
                     s.Remove();
         run.There.Clear();
+        ScoreRunner.Over(run.Waves, false);
     }
 
     public static void AfterFrame()
@@ -124,6 +126,7 @@ internal static class WaveRunner
         s_runs.Remove(run);
         run.Waves.EndedAs = run.State = WaveState.Cleared;
         Call(run, "Cleared", run.Waves.Cleared);
+        ScoreRunner.Over(run.Waves, true);
         EventHub.Instance.World.WavesCleared.Raise(new WaveArgs(run));
     }
 

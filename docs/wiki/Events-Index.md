@@ -243,6 +243,7 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `DungeonEntered` | [DungeonArgs](DungeonArgs) | Link came into a dungeon (its first room shown). |
 | `DungeonLeft` | [DungeonArgs](DungeonArgs) | Link left a dungeon (out of its door, warped, a game over, Save and Quit). |
 | `EntranceEntering` | [EntranceArgs](EntranceArgs) | Raised at once when Link is about to go in through an overworld door: set [EntranceArgs.Message](EntranceArgs) (a game or mod text) to keep the door shut and show that text, once, as the game does when Link may not take someone in; or [EntranceArgs.WarpTo](EntranceArgs) elsewhere. |
+| `FightScored` | [ScoreArgs](ScoreArgs) | A fight that was scored is over ([Scoring](Scoring)), any mod's: its results. |
 | `GroundDug` | [DigArgs](DigArgs) | Raised at once when Link's shovel turns the earth over (a stone or a floor: nothing): where. |
 | `MapOpening` | [MapOpeningArgs](MapOpeningArgs) | Raised at once when the player presses X for the map outdoors, before the game's map (or a mod world's own map screen) opens: set [MapOpeningArgs.Cancel](MapOpeningArgs) to keep it from opening and show something else instead (a mod's screen, another map...). |
 | `RoomChanged` | [RoomArgs](RoomArgs) | The room Link is in is another one: raised with [WorldEvents.RoomEntered](EventHub.WorldEvents), and when he walks from a part to another of rooms joined into one ([RoomRegistry.SetBigRoom](RoomRegistry)), which are one room to enter. |

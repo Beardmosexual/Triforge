@@ -24,7 +24,7 @@ public sealed partial class GraphicsRegistry
     public void DrawWorld(ModImage image, int frame, int x, int y, int priority = 2, bool flipX = false,
                                  bool flipY = false, bool flash = false)
     {
-        DrawScreen(image, frame, x - BG2HOFS_copy2, y - BG2VOFS_copy2, priority, flipX, flipY, flash);
+        DrawScreen(image, frame, x - Triforge.ZeldaGame.FarObjects.ViewX, y - Triforge.ZeldaGame.FarObjects.ViewY, priority, flipX, flipY, flash);
     }
 
     /// <summary>
@@ -102,8 +102,8 @@ public sealed partial class GraphicsRegistry
     {
         if (image == null)
             return;
-        int sy = y - BG2VOFS_copy2;
-        Queue(image, frame, x - BG2HOFS_copy2, sy, priority, flipX, flipY, flash, sy + image.FrameHeight, front: true);
+        int sy = y - Triforge.ZeldaGame.FarObjects.ViewY;
+        Queue(image, frame, x - Triforge.ZeldaGame.FarObjects.ViewX, sy, priority, flipX, flipY, flash, sy + image.FrameHeight, front: true);
     }
 
     /// <summary>
@@ -119,13 +119,13 @@ public sealed partial class GraphicsRegistry
             return;
         if (footY == int.MinValue)
             footY = y + image.FrameHeight;
-        int sx = x - BG2HOFS_copy2, sy = y - BG2VOFS_copy2, w = image.FrameWidth, h = image.FrameHeight;
+        int sx = x - Triforge.ZeldaGame.FarObjects.ViewX, sy = y - Triforge.ZeldaGame.FarObjects.ViewY, w = image.FrameWidth, h = image.FrameHeight;
         var rects = new System.Collections.Generic.List<int>();
         // what of a game sprite at (wx, wy) (its 16 x 16 body's top left, z up) may be drawn: a generous box (its
         // head, shield, sword and feet go past its body)
         void Behind(int wx, int wy, int z)
         {
-            int bx = wx - BG2HOFS_copy2 - 14, by = wy - z - BG2VOFS_copy2 - 30;
+            int bx = wx - Triforge.ZeldaGame.FarObjects.ViewX - 14, by = wy - z - Triforge.ZeldaGame.FarObjects.ViewY - 30;
             if (bx + 44 > sx && bx < sx + w && by + 60 > sy && by < sy + h)
                 rects.AddRange(new[] { bx, by, bx + 44, by + 60 });
         }
@@ -134,7 +134,7 @@ public sealed partial class GraphicsRegistry
         for (int k = 0; k < 16; k++)
             if (sprite_state[k] != 0 && Triforge.ZeldaGame.Sprite.Sprite_GetY(k) + 16 < footY)
                 Behind(Triforge.ZeldaGame.Sprite.Sprite_GetX(k), Triforge.ZeldaGame.Sprite.Sprite_GetY(k), sprite_z[k]);
-        Queue(image, frame, sx, sy, priority, flipX, false, false, footY - BG2VOFS_copy2, rects: rects.Count != 0 ? rects.ToArray() : null);
+        Queue(image, frame, sx, sy, priority, flipX, false, false, footY - Triforge.ZeldaGame.FarObjects.ViewY, rects: rects.Count != 0 ? rects.ToArray() : null);
     }
 
     private void Queue(ModImage image, int frame, int x, int y, int priority, bool flipX, bool flipY, bool flash,
@@ -219,7 +219,7 @@ public sealed partial class GraphicsRegistry
     /// adds between two frames too (a floor, a pit's bottom, the sea under a bridge).
     /// </summary>
     public void DrawBackdropWorld(ModImage image, int frame, int x, int y, bool flipX = false, bool flipY = false) =>
-        Behind(image, frame, x - BG2HOFS_copy2, y - BG2VOFS_copy2, flipX, flipY, world: true);
+        Behind(image, frame, x - Triforge.ZeldaGame.FarObjects.ViewX, y - Triforge.ZeldaGame.FarObjects.ViewY, flipX, flipY, world: true);
 
     /// <summary>
     /// Fills the whole view's backdrop with a frame of a picture repeated, shifted by (offsetX, offsetY): e.g. a
@@ -242,12 +242,12 @@ public sealed partial class GraphicsRegistry
     public void DrawShadow(int x, int y)
     {
         s_shadow ??= MakeShadow();
-        Queue(s_shadow, 0, x - 6 - BG2HOFS_copy2, y - 2 - BG2VOFS_copy2, 2, false, false, false, int.MinValue);   // behind all
+        Queue(s_shadow, 0, x - 6 - Triforge.ZeldaGame.FarObjects.ViewX, y - 2 - Triforge.ZeldaGame.FarObjects.ViewY, 2, false, false, false, int.MinValue);   // behind all
     }
 
     // A sprite's shadow, the game's own, at a world position: behind every picture.
     internal void DrawGameShadow(ModImage image, int x, int y, int priority) =>
-        Queue(image, 0, x - BG2HOFS_copy2, y - BG2VOFS_copy2, priority, false, false, false, int.MinValue, shadow: true);
+        Queue(image, 0, x - Triforge.ZeldaGame.FarObjects.ViewX, y - Triforge.ZeldaGame.FarObjects.ViewY, priority, false, false, false, int.MinValue, shadow: true);
 
     private ModImage MakeShadow()
     {

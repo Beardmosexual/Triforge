@@ -39,6 +39,7 @@ look at the game.
 | `types` | Changes a type that exists: a sprite of the game (by its name), an ancilla, or a mod's own. `health`, `contactDamage`, `body` (`[x, y, width, height]`), `look`, `behavior`, and `traits` for every one of it. |
 | `traits` | Traits of this mod, to put on creatures: numbers, a tint, what hurts them. See [Enemy traits](Enemy-Traits). |
 | `statuses` | Effects of this mod, such as burning or frozen: how long, how much, a tint. See [Elements and effects](Elements-and-Effects). |
+| `scorings` | How fights are scored: rules and grades. See [Fight scores](Fight-Scores). |
 | `waves` | Fights in waves: enemies listed wave by wave, a budget, where they appear. See [Waves and room types](Waves-and-Room-Types). |
 | `roomTypes` | Kinds of rooms made of others, with settings. See [Waves and room types](Waves-and-Room-Types). |
 | `rooms` | Which types a room has. See [Waves and room types](Waves-and-Room-Types). |

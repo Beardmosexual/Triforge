@@ -72,6 +72,10 @@ The room starts once Link is well inside. It is **won** when every goal is reach
 (`Clear`, `Waves`, `Survive`), its shutters shut until then: doors of the kind `RoomDoorType.Shutters`. Chests stay hidden until it is won when one of its types has
 `HidesChests`. Say what a hole in the floor does with [`RoomDefinition.PitsHurt`](RoomDefinition): hurt Link, or let him fall to the room below.
 
+In [joined rooms](Joined-Rooms), each room has its own types. They start when Link walks into that room, and move its doors only. While one is going on, the others wait.
+
+To grade the fight, see [Fight scores](Fight-Scores).
+
 ## A type of your own
 
 ```csharp

@@ -42,6 +42,7 @@
 - [Enemy traits](Enemy-Traits)
 - [Elements and effects](Elements-and-Effects)
 - [Waves and room types](Waves-and-Room-Types)
+- [Fight scores](Fight-Scores)
 - [New moves for Link](Moves-for-Link)
 - [Texts](Texts)
 - [Graphics](Graphics)

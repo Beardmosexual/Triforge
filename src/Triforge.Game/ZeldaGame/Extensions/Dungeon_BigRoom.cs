@@ -62,6 +62,7 @@ public static partial class Dungeon
             Dungeon_LoadToggleDoorAttr_OtherEntry(door);
             if ((byte)Get_door_type_and_slot(door) is >= kDoorType_StairMaskLocked0 and <= kDoorType_StairMaskLocked3)
                 DrawCompletelyOpenDoor();
+            DungBigRoom.LockOpened(door);   // its other face, past the seam
             Dung_SaveDataForCurrentRoom();
             return;
         }

@@ -170,7 +170,7 @@ internal static class Definitions
             return;
         }
         int entries = 0;
-        foreach (var (section, node) in root.OrderBy(s => s.Key switch { "statuses" => 0, "traits" => 1, "enemies" => 2, "breeds" => 3, "waves" => 4, "roomTypes" => 5, "rooms" => 6, _ => 7 }))   // (the others may name them)
+        foreach (var (section, node) in root.OrderBy(s => s.Key switch { "statuses" => 0, "traits" => 1, "enemies" => 2, "breeds" => 3, "scorings" => 4, "waves" => 5, "roomTypes" => 6, "rooms" => 7, _ => 8 }))   // (the others may name them)
         {
             try
             {
@@ -180,6 +180,7 @@ internal static class Definitions
                     "statuses" => Each(f, node, "statuses", (k, v) => StatusEntry(f, k, v)),
                     "traits" => Each(f, node, "traits", (k, v) => TraitEntry(f, k, v)),
                     "breeds" => Each(f, node, "breeds", (k, v) => BreedEntry(f, k, v)),
+                    "scorings" => Each(f, node, "scorings", (k, v) => ScoringEntry(f, k, v)),
                     "waves" => Each(f, node, "waves", (k, v) => WavesEntry(f, k, v)),
                     "roomTypes" => Each(f, node, "roomTypes", (k, v) => RoomTypeEntry(f, k, v)),
                     "rooms" => Each(f, node, "rooms", (k, v) => RoomEntry(f, k, v)),
@@ -190,7 +191,7 @@ internal static class Definitions
                     "engineTexts" => Each(f, node, "engineTexts", (k, v) => EngineTextEntry(f, k, v)),
                     "palettes" => Each(f, node, "palettes", (k, v) => PaletteEntry(f, k, v)),
                     "sheets" => Each(f, node, "sheets", (k, v) => SheetEntry(f, k, v)),
-                    _ => throw new FormatException($"unknown section \"{section}\" (statuses, traits, enemies, breeds, waves, roomTypes, rooms, types, spawns, maps, texts, engineTexts, palettes, sheets)"),
+                    _ => throw new FormatException($"unknown section \"{section}\" (statuses, traits, enemies, breeds, scorings, waves, roomTypes, rooms, types, spawns, maps, texts, engineTexts, palettes, sheets)"),
                 };
             }
             catch (Exception ex) { Problem(f, $"{section}: {ex.Message}"); }
@@ -438,9 +439,56 @@ internal static class Definitions
             s_waves[key] = set = f.Context.AddWaves(id);
         (set.Name, set.Rest, set.MaxAtOnce, set.Every, set.Warning) = ((string)o["name"] ?? id, Int(o["rest"], 120), Int(o["atOnce"], 8), Int(o["every"], 15), Int(o["warning"], 40));
         (set.TimeLimit, set.Total, set.InOrder, set.Where, set.Behavior, set.Budget) = (Maybe(o["timeLimit"]), Maybe(o["total"]), Bool(o["inOrder"], false), where, behavior, budget);
+        set.Scoring = ScoringOf(f, o["scoring"]);
         set.List.Clear();
         foreach (var w in list)
             set.List.Add(w);
+    }
+
+    private static readonly Dictionary<(string Mod, string Id), Scoring> s_scorings = new();
+
+    private static Scoring ScoringOf(FileState f, JsonNode v) => v == null ? null
+        : Game.Scorings.Find($"{f.Context.Mod.Id}.{(string)v}") ?? Game.Scorings.Find((string)v) ?? throw new FormatException($"no scoring \"{(string)v}\"");
+
+    // "rules": [ { "time": 60, "last": 180, "points": 2000 }, { "hits": 250 }, "accuracy", { "combo": 10 } ], "grades": { "S": 90, "A": 75 }
+    private static void ScoringEntry(FileState f, string id, JsonNode v)
+    {
+        var o = v.AsObject();
+        var rules = (o["rules"] as JsonArray ?? new JsonArray()).Select(RuleOf).ToList();
+        var grades = (o["grades"] as JsonObject)?.Select(g => new ScoreGrade(g.Key, (double)g.Value / 100)).ToList();
+        var key = (f.Context.Mod.Id, id);
+        if (!s_scorings.TryGetValue(key, out var scoring))
+            s_scorings[key] = scoring = f.Context.AddScoring(id);
+        var plain = new Scoring(f.Context.Mod, id);
+        (scoring.Name, scoring.ComboTime, scoring.HurtEndsCombo) = ((string)o["name"] ?? id, Int(o["comboTime"], plain.ComboTime), Bool(o["hurtEndsCombo"], true));
+        scoring.Rules.Clear();
+        foreach (var r in rules)
+            scoring.Rules.Add(r);
+        scoring.Grades.Clear();
+        foreach (var g in grades ?? plain.Grades)
+            scoring.Grades.Add(g);
+    }
+
+    private static ScoreRule RuleOf(JsonNode v)
+    {
+        var o = v as JsonObject ?? new JsonObject { [(string)v] = null };
+        var (kind, n) = o.First();
+        int? points = Maybe(o["points"]);
+        double? last = o["last"] is { } l ? (double)l : null;
+        var rule = kind switch
+        {
+            "time" => ScoreRule.Time(n == null ? 60 : (double)n, last, points ?? 2000),
+            "hits" => ScoreRule.Hits(points ?? 2000, Int(n, 250)),
+            "damage" => ScoreRule.Damage(points ?? 2000, Int(n, 200)),
+            "accuracy" => ScoreRule.Accuracy(points ?? 1500),
+            "combo" => ScoreRule.Combo(Int(n, 10), points ?? 1500),
+            "blocks" => ScoreRule.Blocks(Int(n, 5), points ?? 500),
+            "variety" => ScoreRule.Variety(Int(n, 4), points ?? 1000),
+            "beaten" => ScoreRule.Beaten(Int(n, 10), points ?? 1000),
+            _ => throw new FormatException($"no rule \"{kind}\" (time, hits, damage, accuracy, combo, blocks, variety, beaten)"),
+        };
+        rule.Name = (string)o["name"] ?? rule.Name;
+        return rule;
     }
 
     private static int? Maybe(JsonNode v) => v == null ? null : Int(v);
@@ -495,7 +543,10 @@ internal static class Definitions
         var o = v.AsObject();
         var list = Game.World.Rooms[Id<RoomId>(JsonValue.Create(room))].Types;
         var types = (o["types"] as JsonArray ?? throw new FormatException("a room needs \"types\": [ ... ]")).Select(x => RoomTypeOf(f, x)).ToList();
-        var before = (list.Entries.ToList(), list.Once, list.WhenLost);
+        var place = Game.World.Rooms[Id<RoomId>(JsonValue.Create(room))];
+        var scoring = ScoringOf(f, o["scoring"]);
+        var before = (list.Entries.ToList(), list.Once, list.WhenLost, place.Scoring);
+        place.Scoring = scoring;
         list.Clear();
         foreach (var (type, settings) in types)
             list.Add(type, settings);
@@ -505,7 +556,7 @@ internal static class Definitions
             list.Clear();
             foreach (var (type, settings) in before.Item1)
                 list.Add(type, settings);
-            (list.Once, list.WhenLost) = (before.Once, before.WhenLost);
+            (list.Once, list.WhenLost, place.Scoring) = (before.Once, before.WhenLost, before.Scoring);
         });
     }
 

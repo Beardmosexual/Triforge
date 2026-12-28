@@ -16,6 +16,9 @@ internal static class RoomPlayRunner
 
     private static bool s_installed;
     private static RoomPlay s_play;
+    private static bool s_partChanged;
+    private static bool s_openParts;   // a room is ready: the doors of a big room's other parts are to be opened (its parts are there a frame or two into play)
+    private static readonly HashSet<int> s_wonHere = new();   // the parts of the big room won since Link came in
 
     public static RoomPlay Current => s_play;
 
@@ -29,8 +32,14 @@ internal static class RoomPlayRunner
         {
             // (after a saved moment is loaded: the room is as it was played then)
             if (!ModHooks.SpritesAreBack || s_play == null || !WaveRunner.SameRoom(s_play.Room.Number, WorldRegistry.Instance.LoadedRoomNumber))
+            {
+                s_wonHere.Clear();
                 Enter();
+                s_openParts = true;
+            }
         }, HandlerOrder.Late);
+        // Another part of a big room, with types of its own: once the part played is not going on.
+        EventHub.Instance.World.RoomChanged.Subscribe(_ => s_partChanged = true);
         EventHub.Instance.Player.Damaged.Subscribe(_ => { if (s_play is { State: RoomPlayState.Running } p) p.Hits++; });
         ModHost.World.ChestsHidden = room => TypesOf(room) is { } t && !IsWon(room, t) && !DungBigRoom.Active && RoomRegistry.Instance.BigRoomOf(room) == null
                                              && t.Entries.Any(e => e.Type.All().Any(x => x.HidesChests));
@@ -49,7 +58,7 @@ internal static class RoomPlayRunner
         if (here < 0 || TypesOf(here) is not { } types)
             return;
         var play = s_play = new RoomPlay(WorldRegistry.Instance.Rooms[here], types.Parts()) { FromX = link_x_coord, FromY = link_y_coord };
-        if (IsWon(here, types))
+        if (IsWon(here, types) || s_wonHere.Contains(here))
         {
             play.State = RoomPlayState.Won;
             foreach (var p in play.Parts)
@@ -60,6 +69,20 @@ internal static class RoomPlayRunner
         foreach (var p in play.Parts)
             Call(p, "Entered", p.Type.Entered);
     }
+
+    private static void EnterPart()
+    {
+        if (!s_partChanged || s_play?.State == RoomPlayState.Running || !WaveRunner.Playing)
+            return;
+        s_partChanged = false;
+        int here = WorldRegistry.Instance.LoadedRoomNumber;
+        if (DungBigRoom.Active && s_play?.Room.Number != here && TypesOf(here) != null)
+            Enter();
+    }
+
+    /// <summary>Only the part of a big room it is in is played (others have types too, or it is not the first): its doors, its enemies.</summary>
+    private static bool IsOfPart(RoomPlay play) => DungBigRoom.Active &&
+        (play.Room.Number != DungBigRoom.Head || DungBigRoom.ActiveParts.Any(r => r != DungBigRoom.Head && WorldRegistry.Instance.Rooms[r].Types.Count > 0));
 
     private static void Leave()
     {
@@ -72,6 +95,7 @@ internal static class RoomPlayRunner
 
     private static void End(RoomPlay play)
     {
+        ScoreRunner.Over(play.Room, play.State == RoomPlayState.Won);
         foreach (var p in play.Parts)
             Call(p, "Ended", p.Type.Ended);
     }
@@ -92,6 +116,7 @@ internal static class RoomPlayRunner
             play.ShutDoors();
         foreach (var p in play.Parts)
             Call(p, "Started", p.Type.Started);
+        ScoreRunner.With(play.Room.Scoring, play.Room, play.Room.Id.ToString());
         EventHub.Instance.World.RoomStarted.Raise(new RoomPlayArgs(play));
     }
 
@@ -110,6 +135,8 @@ internal static class RoomPlayRunner
             if (!won.Contains(room))
                 ModLoader.CoreFileData.Set(kWon, won.Append(room).Order().ToArray());
         }
+        if (DungBigRoom.Active)
+            s_wonHere.Add(play.Room.Number);
         play.OpenDoors();
         play.ShowChests();
         foreach (var p in play.Parts)
@@ -130,8 +157,21 @@ internal static class RoomPlayRunner
         EventHub.Instance.World.RoomLost.Raise(new RoomPlayArgs(play));
     }
 
+    // The doors of a big room's parts whose types shut them let Link in: they shut when he starts there.
+    private static void OpenParts()
+    {
+        if (!s_openParts || !WaveRunner.Playing || !DungBigRoom.Active && RoomRegistry.Instance.BigRoomOf(WorldRegistry.Instance.LoadedRoomNumber) != null)
+            return;
+        s_openParts = false;
+        foreach (int part in DungBigRoom.ActiveParts)
+            if (part != s_play?.Room.Number && TypesOf(part) is { } types && types.Entries.Any(e => e.Type.All().Any(t => t.ShutsDoors)))
+                DungBigRoom.OrderShutters(part, false, true);
+    }
+
     public static void AfterFrame()
     {
+        OpenParts();
+        EnterPart();
         if (s_play is not { } play)
             return;
         if (main_module_index is 0 or 1 || main_module_index is 7 or 9 && !WaveRunner.SameRoom(play.Room.Number, WorldRegistry.Instance.LoadedRoomNumber))
@@ -195,7 +235,9 @@ internal static class RoomPlayRunner
         {
             bool open = play.Open;
             (play.Open, play.Shut) = (false, false);
-            if (DungBigRoom.Active)
+            if (IsOfPart(play))
+                DungBigRoom.OrderShutters(play.Room.Number, !open, false);
+            else if (DungBigRoom.Active)
             {
                 if (RoomRegistry.Instance.BigRoomOf(play.Room.Number) is { } big)
                     for (int n = 0; n < big.WidthRooms * big.HeightRooms; n++)
@@ -211,8 +253,9 @@ internal static class RoomPlayRunner
     /// <summary>No enemy of the room is left, nor a trap that brings some.</summary>
     public static bool IsClear()
     {
+        int part = s_play is { } play && IsOfPart(play) ? play.Room.Number : -1;
         for (int k = 0; k < ActorTable.SlotCount; k++)
-            if (sprite_state[k] != 0 && (sprite_flags4[k] & 0x40) == 0)
+            if (sprite_state[k] != 0 && (sprite_flags4[k] & 0x40) == 0 && (part < 0 || DungBigRoom.PartOfSprite(k) == part))
                 return false;
         return Triforge.ZeldaGame.Sprite.Sprite_CheckIfOverlordsClear();
     }
@@ -267,18 +310,22 @@ internal static class RoomPlayRunner
     // ---- saved states
 
     internal sealed record KeptPart(string Type, bool Done, Dictionary<string, System.Text.Json.JsonElement> Settings, Dictionary<string, System.Text.Json.JsonElement> Data);
-    internal sealed record Kept(int Room, int State, int Time, int Hits, int Tries, int FromX, int FromY, bool[] Asked, KeptPart[] Parts, int[][] Fallen, int[][] Mending);
+    internal sealed record Kept(int Room, int State, int Time, int Hits, int Tries, int FromX, int FromY, bool[] Asked, KeptPart[] Parts, int[][] Fallen, int[][] Mending, int[] WonHere = null);
 
     private static int[][] Pieces(List<(int X, int Y, ushort[] Was)> of) => of.Select(f => f.Was.Select(w => (int)w).Prepend(f.Y).Prepend(f.X).ToArray()).ToArray();
     private static IEnumerable<(int, int, ushort[])> Pieces(int[][] of) => of.Select(f => (f[0], f[1], f.Skip(2).Select(w => (ushort)w).ToArray()));
 
     public static Kept Keep() => s_play is not { } p ? null : new Kept(p.Room.Number, (int)p.State, p.Time, p.Hits, p.Tries, p.FromX, p.FromY, new[] { p.Open, p.Shut, p.Show, p.StartsNow },
-        p.Parts.Select(x => new KeptPart(x.Type.FullId, x.Done, x.Settings.Keep(), x.Data.Keep())).ToArray(), Pieces(p.Fallen), Pieces(p.Mending));
+        p.Parts.Select(x => new KeptPart(x.Type.FullId, x.Done, x.Settings.Keep(), x.Data.Keep())).ToArray(), Pieces(p.Fallen), Pieces(p.Mending),
+        s_wonHere.Count == 0 ? null : s_wonHere.Order().ToArray());
 
     /// <summary>The room of a saved moment as it was played (null: it has none; it is entered, if it has types now).</summary>
     public static void PutBack(Kept k)
     {
         s_play = null;
+        s_partChanged = s_openParts = false;
+        s_wonHere.Clear();
+        s_wonHere.UnionWith(k?.WonHere ?? Array.Empty<int>());
         if (k == null)
         {
             if (s_installed && main_module_index == 7)

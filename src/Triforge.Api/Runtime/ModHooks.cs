@@ -87,6 +87,7 @@ internal static partial class ModHooks
             StatusRunner.PutBackLink(null);
             WaveRunner.PutBack(null);
             RoomPlayRunner.PutBack(null);
+            ScoreRunner.PutBack(null);
             LinkMoves.PutBack(null);
             int file = srm_var1 >> 1;   // the state's game file: its data as last saved
             if (file >= 1 && file <= 3)
@@ -186,7 +187,11 @@ internal static partial class ModHooks
             EventHub.Instance.Sprites.Damaging.Raise(a);
             return a.Cancel ? (byte)0 : (byte)System.Math.Clamp(a.Amount, 0, 250);
         };
-        ModHost.Enemies.SpriteHit = (k, cls, hammer, thrown) => s_hitClass[k] = (cls, hammer, thrown);
+        ModHost.Enemies.SpriteHit = (k, cls, hammer, thrown) =>
+        {
+            s_hitClass[k] = (cls, hammer, thrown);
+            ScoreRunner.Hit(k, cls, hammer, thrown);
+        };
         ModHost.Events.StateSaved = ModStates.Save;
         ModHost.Story.StoryEvent = GameStory.Instance.OnEvent;   // story events reach Game.Events.Story; the game writes unless taken over
         ModHost.Enemies.RespawnModSprite = (id, x, y) =>
@@ -643,6 +648,7 @@ internal static partial class ModHooks
         GameCutscenes.Instance.AfterFrame();
         ExtZoom.Advance();
         TraitRunner.AfterFrame();
+        ScoreRunner.AfterFrame();   // (before the waves: the blow that ends a fight counts)
         WaveRunner.AfterFrame();
         RoomPlayRunner.AfterFrame();
         EventHub.Instance.Frame.Ended.Raise(f);

@@ -2,6 +2,19 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.28
+
+- **Fight scores.** `ModContext.AddScoring` (`Scoring`, `Game.Scorings`): what Link does in a fight is counted (`FightTally`: time, hits taken, hearts lost, attacks and how many landed,
+  combos, shots blocked, enemies beaten, weapons used, and a mod's own counts), rules (`ScoreRule`, ready ones or a mod's own) turn it into points, and the points into a grade.
+  For waves (`WaveSet.Scoring`), a room (`Room.Scoring`) or any other fight (`Scoring.Start`). `ScoreCard`: the results; `Scoring.Best`: the best in the game file.
+  Kept in save states. See [Fight scores](wiki/Fight-Scores.md).
+- `Game.Events.World.FightScored`. `"scorings"` in the data files, and `"scoring"` in `waves` and `rooms`.
+- Types of rooms work in every room of a big room, not only the first one: each room starts when Link walks into it, and moves its own doors only.
+- An enemy beaten while an effect holds it falls at once.
+- `Behaviors.Shoot`, `ShootAhead` and `Fighter.Shoot` aim at the middle of the target's body: arrows flew over Link.
+- `BigRoomRules.LocksOpenBothSides` also holds for a lock opened at once (`BigRoomDoor.Unlock`).
+- In a picture zoomed out, actors with a look, a trait or a size of their own that stand far from the view are drawn where they are.
+
 ## 14.26
 
 - **Joined rooms with other enemies.** `BigRoomRules.OwnPictures` (in `RoomByRoom` too) and `OwnColors`: the sprites of each room of a big room are drawn with their own room's pictures,

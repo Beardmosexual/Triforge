@@ -361,6 +361,23 @@ public sealed class ModContext
     }
 
     /// <summary>
+    /// A way to score fights (<see cref="Scoring"/>): give it its rules, then give it to waves (<see cref="WaveSet.Scoring"/>) or a room (<see cref="Room.Scoring"/>), or
+    /// start it by hand. With no rule, the usual ones count: time, hits taken, accuracy, combo, weapons used.
+    /// <code>
+    /// var arena = ctx.AddScoring("arena");
+    /// arena.Rules.Add(ScoreRule.Time(par: 45));
+    /// arena.Rules.Add(ScoreRule.Hits(points: 3000));
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states, game files and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public Scoring AddScoring(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return ScoringRegistry.Instance.Add(Mod, id);
+    }
+
+    /// <summary>
     /// A kind of room of the mod's own (<see cref="RoomType"/>): when it is won or lost, and what happens in it. Any room may have it, with settings of its own.
     /// <code>
     /// var untouched = ctx.AddRoomType("untouched");

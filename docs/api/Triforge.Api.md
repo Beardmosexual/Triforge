@@ -1425,6 +1425,30 @@ What was measured of something in one section or in all: its time each picture, 
 | `double Average { get; init; }` | For each picture. |
 | `double Worst { get; init; }` | The picture where it was the most. |
 
+<a id="bestscore"></a>
+## BestScore
+
+```csharp
+public struct BestScore : IEquatable<BestScore>
+```
+
+The best of a fight in a game file ([Scoring.Best](#scoring)). `Points`: Its points. `Most`: The most there were to get then. `Grade`: Its grade. `Time`: Frames it lasted.
+
+**Constructors**
+
+| | |
+|---|---|
+| `BestScore(int Points, int Most, string Grade, int Time)` | The best of a fight in a game file ([Scoring.Best](#scoring)). `Points`: Its points. `Most`: The most there were to get then. `Grade`: Its grade. `Time`: Frames it lasted. |
+
+**Properties**
+
+| | |
+|---|---|
+| `string Grade { get; init; }` | Its grade. |
+| `int Most { get; init; }` | The most there were to get then. |
+| `int Points { get; init; }` | Its points. |
+| `int Time { get; init; }` | Frames it lasted. |
+
 <a id="bigroom"></a>
 ## BigRoom
 
@@ -3705,6 +3729,7 @@ Where Link is.
 | `GameEvent<DungeonArgs> DungeonEntered { get; }` | Link came into a dungeon (its first room shown). |
 | `GameEvent<DungeonArgs> DungeonLeft { get; }` | Link left a dungeon (out of its door, warped, a game over, Save and Quit). |
 | `GameEvent<EntranceArgs> EntranceEntering { get; }` | Raised at once when Link is about to go in through an overworld door: set [EntranceArgs.Message](#entranceargs) (a game or mod text) to keep the door shut and show that text, once, as the game does when Link may not take someone in; or [EntranceArgs.WarpTo](#entranceargs) elsewhere. |
+| `GameEvent<ScoreArgs> FightScored { get; }` | A fight that was scored is over ([Scoring](#scoring)), any mod's: its results. |
 | `GameEvent<DigArgs> GroundDug { get; }` | Raised at once when Link's shovel turns the earth over (a stone or a floor: nothing): where. |
 | `GameEvent<MapOpeningArgs> MapOpening { get; }` | Raised at once when the player presses X for the map outdoors, before the game's map (or a mod world's own map screen) opens: set [MapOpeningArgs.Cancel](#mapopeningargs) to keep it from opening and show something else instead (a mod's screen, another map...). |
 | `GameEvent<RoomArgs> RoomChanged { get; }` | The room Link is in is another one: raised with [WorldEvents.RoomEntered](#eventhub-worldevents), and when he walks from a part to another of rooms joined into one ([RoomRegistry.SetBigRoom](#roomregistry)), which are one room to enter. |
@@ -4002,6 +4027,45 @@ A member of a [Fighter.Squad](#fighter): what a strategy knows of it, and how it
 | `bool Sees(IPlaced other)` | It sees something: within the squad's [Squad.Sight](#squad), no wall between, and before it (on the alert, or right beside it: any way). |
 | `Sprite Shoot(Shot projectile, int speed, double skill = 1, Action<Sprite> onReady = null)` | Shoots something at its target, ahead of it as well as it judges ([Fighter.Ahead](#fighter)). Null when there is no room for one more sprite. |
 | `void Stand()` | Stays where it is, facing its target. |
+
+<a id="fighttally"></a>
+## FightTally
+
+```csharp
+public sealed class FightTally
+```
+
+What is counted of a fight as it goes on ([ScoreRun.Tally](#scorerun)). Saved states keep it.
+
+**Properties**
+
+| | |
+|---|---|
+| `double Accuracy { get; }` | The share of his attacks that reached an enemy, 0 to 1; 1 before the first. |
+| `int Attacks { get; }` | His attacks: each swing of the sword or the hammer, each arrow, bomb, rod's shot, boomerang, hookshot, spell or pinch of powder. Not what he throws. |
+| `int AttacksLanded { get; }` | How many of them reached an enemy. |
+| `int Beaten { get; }` | Enemies beaten that Link had hit. |
+| `int BeatenByOthers { get; }` | Enemies beaten that he never hit: by one another, by a trap. |
+| `int BestCombo { get; }` | The longest combo. |
+| `int Blocked { get; }` | How many shots his shield stopped. |
+| `int Blows { get; }` | Blows that reached an enemy: a spin among three of them is three. |
+| `int Combo { get; }` | The blows of the combo going on: it ends when Link is hurt, or too long after the last ([Scoring.ComboTime](#scoring)). |
+| `int DamageDealt { get; }` | The health enemies lost, whoever hurt them. |
+| `int DamageTaken { get; }` | How much he lost, in eighths of a heart. |
+| `int Healed { get; }` | How much he got back, in eighths of a heart. |
+| `int HitsTaken { get; }` | How many times Link lost health. |
+| `IEnumerable<string> Names { get; }` | The names of the mods' own counts. |
+| `int Time { get; }` | Frames it lasted; menus, texts and the ways through doors don't count (60 are a second). |
+| `string TimeText { get; }` | The time as "1:05". |
+| `IReadOnlyDictionary<string, int> Weapons { get; }` | What he hit enemies with, and how many times: "Sword", "Hammer", "Thrown", or a [Weapon](#weapon)'s name. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Add(string name, int count = 1)` | Adds to a mod's own count: chests opened, secrets, style. |
+| `int Get(string name)` | A mod's own count, 0 until it adds to it. |
+| `override string ToString()` | The main numbers, for a log. |
 
 <a id="fileargs"></a>
 ## FileArgs
@@ -4323,6 +4387,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static GameReplay Replay { get; }` | Replays: the game recorded from now, played back frame for frame. |
 | `static RoomTypeRegistry RoomTypes { get; }` | The kinds of rooms there are: survive, waves, a floor that falls away... and the mods' own. |
 | `static GameRules Rules { get; }` | The game's rules a mod may turn around: the worlds', without a sword, the bosses', the enemies' numbers. |
+| `static ScoringRegistry Scorings { get; }` | The ways to score a fight the mods made, and the fights being scored. |
 | `static GameScripts Scripts { get; }` | The events with commands (RPG Maker's events): a book of one's own, switches, variables, commands run. |
 | `static GameShops Shops { get; }` | The mods' wares in the game's shops. |
 | `static GameSound Sound { get; }` | The game's sound effects and music, and the mods' sounds. |
@@ -10577,6 +10642,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void AddOption(OptionsPage page, string label, string help, string[] choices, Func<int> get, Action<int> set)` | A line of the mod's in one of the options' pages, changed there: one of several choices. `get`: The choice now, its number in `choices`. `set`: Keeps the choice (in the mod's settings). |
 | `PlayerController AddPlayer(int player = 2)` | The controller of a second player (or a third, or a fourth), read by itself: a companion, a rival, a helper's cursor ([PlayerController](#playercontroller)). While the mod has it, it no longer moves Link. Nobody asks: every controller is Link's, as ever. `var second = ctx.AddPlayer(); Game.Events.Frame.Starting.Subscribe(_ => { if (second.IsPressed(Buttons.A)) Game.Sound.PlayEffect(SoundEffect.Chime); });` `player`: 2, 3 or 4 (Link is the first player). |
 | `RoomType AddRoomType(string id)` | A kind of room of the mod's own ([RoomType](#roomtype)): when it is won or lost, and what happens in it. Any room may have it, with settings of its own. `var untouched = ctx.AddRoomType("untouched"); untouched.Name = "Not a scratch"; untouched.LostWhen = part => part.Hits > part.Get("hits", 0);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
+| `Scoring AddScoring(string id)` | A way to score fights ([Scoring](#scoring)): give it its rules, then give it to waves ([WaveSet.Scoring](#waveset)) or a room ([Room.Scoring](#room)), or start it by hand. With no rule, the usual ones count: time, hits taken, accuracy, combo, weapons used. `var arena = ctx.AddScoring("arena"); arena.Rules.Add(ScoreRule.Time(par: 45)); arena.Rules.Add(ScoreRule.Hits(points: 3000));` `id`: Its name in save states, game files and data files: letters, digits and '_', never changed once the mod is out. |
 | `ModShader AddShader(string relativePath, ShaderStep step, ShaderPlace place = ShaderPlace.Instead)` | Adds a shader of the mod to the game's picture, in place of one of its steps, before it or after it. When several mods take the same step's place, the last one added that is on is drawn. See [ModShader](#modshader). `relativePath`: The compiled shader in the mod's folder ("Shaders/Water.mgfx"). |
 | `ShaderMap AddShaderMap(string relativePath, float scale = 1f, bool precise = false)` | Adds a picture that a shader of the mod draws before the game's picture goes through its steps, for its other shaders to read ([ShaderMap](#shadermap)), drawn in the order they are added. `scale`: Its size: 1 as many pixels as the game's picture, 0.5 half as many each way... `precise`: 16-bit numbers, below 0 and above 1 too, rather than 8 bits from 0 to 1. |
 | `ShaderMap AddShaderMap(string relativePath, int width, int height, bool precise = false)` | The same with a size of its own, in pixels, whatever the game's picture is. |
@@ -13239,6 +13305,7 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | `string Name { get; }` | Its [RoomId](#roomid)'s name for a room that has one; else "room" and its number. |
 | `RoomDefinition Original { get; }` | The game's own room (a copy). |
 | `PropertyBag Properties { get; }` | The mods' own data on this object, by key (see [PropertyKey](#propertykey-t)). |
+| `Scoring Scoring { get; set; }` | How the room is scored, one with [Room.Types](#room): counted from its start until it is won; null: it is not. |
 | `IReadOnlyList<RoomSprite> Sprites { get; }` | The sprites the room starts with (a copy). |
 | `RoomId? StandsFor { get; set; }` | The game's room this mod's room is: the same one drawn another way, put elsewhere or joined with others. Null: a room of its own. Everything takes it for that one. What is done in it is done in that room, both ways: chests, keys, doors, pots, enemies beaten, the boss, what the map shows. What the game does by a room's number happens in it too: its people, its way out, its special places. And [WorldRegistry.Room](#worldregistry), the events, the items' sources, the shops and the sprites' colors name that room: a randomizer or a tracker works in it with nothing to change. The room itself is [WorldRegistry.LoadedRoom](#worldregistry). Its chests, its sprites and its first four doors go in the order the game's room has them. `// Kakariko's tavern a second time, its walls and floor to change as one likes: its chest is the same one var game = Game.World.Rooms[RoomId.KakarikoTavernAndInn]; var mine = Game.World.Rooms[(RoomId)0x240]; mine.Set(game.Original); mine.StandsFor = game.Id;` |
 | `RoomTypeList Types { get; }` | What kind of room it is, one type or several mixed (`Game.RoomTypes`, [ModContext.AddRoomType](#modcontext)); of rooms joined into one, the top left one's. |
@@ -14976,6 +15043,237 @@ The keys (all optional) are in the modding reference (docs/MODDING-API.md, "Scen
 | `void SetFlag(string name, bool on = true)` | Sets a flag of the scenario. |
 | `IReadOnlyDictionary<string, int> StateOf(int file)` | The flags and counters of game file 1-3 as last saved (for the file select). |
 | `static Scenario Load(ModContext ctx, string path = "Content/scenario.json")` | Reads a scenario file of the mod (a path in its folder, or a full path) and sets it up. |
+
+<a id="scoreargs"></a>
+## ScoreArgs
+
+```csharp
+public struct ScoreArgs : IEquatable<ScoreArgs>
+```
+
+A fight that was scored is over ([WorldEvents.FightScored](#eventhub-worldevents)). `Card`: Its results.
+
+**Constructors**
+
+| | |
+|---|---|
+| `ScoreArgs(ScoreCard Card)` | A fight that was scored is over ([WorldEvents.FightScored](#eventhub-worldevents)). `Card`: Its results. |
+
+**Properties**
+
+| | |
+|---|---|
+| `ScoreCard Card { get; init; }` | Its results. |
+
+<a id="scorecard"></a>
+## ScoreCard
+
+```csharp
+public sealed class ScoreCard
+```
+
+What a fight is worth.
+
+**Properties**
+
+| | |
+|---|---|
+| `string Fight { get; }` | Which fight; null: none was named. |
+| `string Grade { get; }` | The grade. |
+| `bool IsBest { get; }` | It is finished and better than any before in this game file. |
+| `IReadOnlyList<ScoreLine> Lines { get; }` | The points, rule by rule. |
+| `int Most { get; }` | The most there were to get. |
+| `int Points { get; }` | All the points. |
+| `Scoring Scoring { get; }` | How it was scored. |
+| `double Share { get; }` | The share of them reached, 0 to 1. |
+| `FightTally Tally { get; }` | What was counted. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | "A, 6540 of 8000". |
+
+<a id="scoregrade"></a>
+## ScoreGrade
+
+```csharp
+public struct ScoreGrade : IEquatable<ScoreGrade>
+```
+
+A grade of a [Scoring](#scoring). `Name`: What it is called: "S", "Gold", "Hero of Hyrule". `From`: The share of the most points it takes, 0 to 1.
+
+**Constructors**
+
+| | |
+|---|---|
+| `ScoreGrade(string Name, double From)` | A grade of a [Scoring](#scoring). `Name`: What it is called: "S", "Gold", "Hero of Hyrule". `From`: The share of the most points it takes, 0 to 1. |
+
+**Properties**
+
+| | |
+|---|---|
+| `double From { get; init; }` | The share of the most points it takes, 0 to 1. |
+| `string Name { get; init; }` | What it is called: "S", "Gold", "Hero of Hyrule". |
+
+<a id="scoreline"></a>
+## ScoreLine
+
+```csharp
+public struct ScoreLine : IEquatable<ScoreLine>
+```
+
+One line of the results. `Name`: The rule's name. `Shows`: What was reached ("1:05", "85%"); null: nothing to show. `Points`: Its points. `Most`: The most it gives.
+
+**Constructors**
+
+| | |
+|---|---|
+| `ScoreLine(string Name, string Shows, int Points, int Most)` | One line of the results. `Name`: The rule's name. `Shows`: What was reached ("1:05", "85%"); null: nothing to show. `Points`: Its points. `Most`: The most it gives. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Most { get; init; }` | The most it gives. |
+| `string Name { get; init; }` | The rule's name. |
+| `int Points { get; init; }` | Its points. |
+| `string Shows { get; init; }` | What was reached ("1:05", "85%"); null: nothing to show. |
+
+<a id="scorerule"></a>
+## ScoreRule
+
+```csharp
+public sealed class ScoreRule
+```
+
+One thing a [Scoring](#scoring) gives points for: a ready one ([ScoreRule.Time](#scorerule), [ScoreRule.Hits](#scorerule)...) or a mod's own:
+
+```csharp
+var brave = new ScoreRule("No potions", 500, tally => tally.Healed == 0 ? 500 : 0);
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `ScoreRule(string name, int most, Func<FightTally, double> points, Func<FightTally, string> shows = null)` | A rule of a mod's own. `name`: Its name on the results. `most`: The most points it gives. `points`: The points for a fight, kept between 0 and `most`. `shows`: What the results show beside its name ("1:05"); null: nothing. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Most { get; }` | The most points it gives. |
+| `string Name { get; set; }` | Its name on the results. |
+| `Func<FightTally, double> Points { get; }` | The points for a fight. |
+| `Func<FightTally, string> Shows { get; }` | What the results show beside its name; null: nothing. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | Its name and its most points. |
+| `static ScoreRule Accuracy(int points = 1500)` | The share of the attacks that reached an enemy; none without an attack. |
+| `static ScoreRule Beaten(int count, int points = 1000)` | All the points for beating `count` enemies, a share of them for fewer. |
+| `static ScoreRule Blocks(int count = 5, int points = 500)` | All the points for `count` shots stopped by the shield, a share of them for fewer. |
+| `static ScoreRule Combo(int blows = 10, int points = 1500)` | All the points for a combo of `blows`, a share of them for a shorter one. |
+| `static ScoreRule Count(string name, string counted, int count, int points = 500)` | All the points for `count` of a mod's own count ([FightTally.Add](#fighttally)), a share of them for fewer. |
+| `static ScoreRule Damage(int points = 2000, int eachHeart = 200)` | All the points for not losing any health; each heart lost takes `eachHeart` away. |
+| `static ScoreRule Hits(int points = 2000, int each = 250)` | All the points for not being hurt once; each time takes `each` away. |
+| `static ScoreRule Time(double par, double? last = null, int points = 2000)` | All the points up to `par` seconds, fewer and fewer after it, none from `last` on (three times the par unless given). |
+| `static ScoreRule Variety(int weapons = 4, int points = 1000)` | All the points for hitting with `weapons` different weapons, a share of them for fewer. |
+
+<a id="scorerun"></a>
+## ScoreRun
+
+```csharp
+public sealed class ScoreRun
+```
+
+A fight being scored ([Scoring.Start](#scoring)). Saved states keep it.
+
+**Properties**
+
+| | |
+|---|---|
+| `ScoreCard Card { get; }` | What it would be worth if it were over now. |
+| `string Fight { get; }` | Which fight it was started for; null: none was named. |
+| `bool IsRunning { get; }` | It goes on. |
+| `bool Paused { get; set; }` | Nothing is counted while it is true: a rest, a scene. |
+| `Scoring Scoring { get; }` | How it is scored. |
+| `FightTally Tally { get; }` | What was counted so far. |
+
+**Methods**
+
+| | |
+|---|---|
+| `ScoreCard Finish()` | It is over: its results, kept if they are the best of this fight. Null: it was over already. |
+| `void Stop()` | Gives it up, with no results. |
+| `override string ToString()` | Its scoring and what was counted. |
+
+<a id="scoring"></a>
+## Scoring
+
+```csharp
+public sealed class Scoring
+```
+
+How a fight is scored ([ModContext.AddScoring](#modcontext)): what gives points, and which share of them earns which grade. Give it to waves ([WaveSet.Scoring](#waveset)) or a room ([Room.Scoring](#room)), or start it by hand for any other fight.
+
+```csharp
+var arena = ctx.AddScoring("arena");
+arena.Rules.Add(ScoreRule.Time(par: 60));
+arena.Rules.Add(ScoreRule.Hits());
+arena.Rules.Add(new ScoreRule("No potions", 500, tally => tally.Healed == 0 ? 500 : 0));
+arena.Finished = card => Game.Link.Rupees += card.Points / 100;
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `int ComboTime { get; set; }` | Frames a combo waits for its next blow. |
+| `Action<ScoreCard> Finished { get; set; }` | A fight scored with it is over: its results. |
+| `string FullId { get; }` | Its name among all: "MyMod.arena". |
+| `IList<ScoreGrade> Grades { get; }` | The grades, in any order: S from 90%, A from 75%, B from 60%, C from 40%, D, unless changed. |
+| `bool HurtEndsCombo { get; set; }` | A combo ends when Link is hurt. |
+| `string Id { get; }` | Its name among the mod's. |
+| `Mod Mod { get; }` | The mod that added it. |
+| `string Name { get; set; }` | A name to show; its id until one is given. |
+| `IList<ScoreRule> Rules { get; }` | What gives points, in the order the results show it. Empty: the usual ones ([Scoring.Usual](#scoring)). |
+| `ScoreRun Running { get; }` | The one going on; null: none. |
+| `static IReadOnlyList<ScoreRule> Usual { get; }` | Time (a par of a minute), hits taken, accuracy, combo, weapons used. |
+
+**Methods**
+
+| | |
+|---|---|
+| `BestScore? Best(string fight = null)` | The best of a fight in the game file played; null: it was never finished. |
+| `ScoreCard Score(FightTally tally, string fight = null)` | What a tally is worth, with nothing kept. |
+| `ScoreRun Start(string fight = null)` | Starts counting, from nothing. It goes on until [ScoreRun.Finish](#scorerun) or [ScoreRun.Stop](#scorerun), from room to room too, and stops when Link dies. `fight`: Which fight, for the best score of each: "floor 3"; null: they share one. |
+| `override string ToString()` | Its full id. |
+
+<a id="scoringregistry"></a>
+## ScoringRegistry
+
+```csharp
+public sealed class ScoringRegistry : IEnumerable<Scoring>, IEnumerable
+```
+
+Every scoring the mods made (`Game.Scorings`).
+
+**Properties**
+
+| | |
+|---|---|
+| `IReadOnlyList<ScoreRun> Running { get; }` | The fights being scored now. |
+
+**Methods**
+
+| | |
+|---|---|
+| `Scoring Find(string fullId)` | One by its full id ("MyMod.arena"), capitals or not; null: there is none. |
+| `IEnumerator<Scoring> GetEnumerator()` | All of them. |
 
 <a id="screencolors"></a>
 ## ScreenColors
@@ -18661,6 +18959,7 @@ Game.Events.World.RoomReady.Subscribe(e => { if (e.Room.Id == RoomId.LinksHouse)
 | `string Name { get; set; }` | A name to show; its id until one is given. |
 | `int Rest { get; set; }` | Frames of rest before each wave, the first too. |
 | `WaveRun Running { get; }` | The fight going on with these waves; null: none. |
+| `Scoring Scoring { get; set; }` | How the fight is scored: counted from its start to the last wave beaten; null: it is not. |
 | `Action<WaveRun, Sprite> Spawned { get; set; }` | One came, set up and with its traits. |
 | `int? TimeLimit { get; set; }` | Frames after which the next wave starts though some are left (those there stay, and count for it; those not there yet don't come); null: only when all are beaten. The last wave has none. |
 | `int? Total { get; set; }` | How many waves in all, those of the [WaveSet.Budget](#waveset) included; null: those listed, and with a budget they never end. |

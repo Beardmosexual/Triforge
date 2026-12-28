@@ -36,6 +36,7 @@ Game.Events.World.RoomReady.Subscribe(e => { if (e.Room.Id == RoomId.LinksHouse)
 | `string Name { get; set; }` | A name to show; its id until one is given. |
 | `int Rest { get; set; }` | Frames of rest before each wave, the first too. |
 | `WaveRun Running { get; }` | The fight going on with these waves; null: none. |
+| `Scoring Scoring { get; set; }` | How the fight is scored: counted from its start to the last wave beaten; null: it is not. |
 | `Action<WaveRun, Sprite> Spawned { get; set; }` | One came, set up and with its traits. |
 | `int? TimeLimit { get; set; }` | Frames after which the next wave starts though some are left (those there stay, and count for it; those not there yet don't come); null: only when all are beaten. The last wave has none. |
 | `int? Total { get; set; }` | How many waves in all, those of the [WaveSet.Budget](WaveSet) included; null: those listed, and with a budget they never end. |
@@ -53,4 +54,4 @@ Game.Events.World.RoomReady.Subscribe(e => { if (e.Room.Id == RoomId.LinksHouse)
 | `WaveRun Start(int fromWave = 1)` | Starts them where Link is, from the first or another (one of these already going on is stopped). |
 | `override string ToString()` | Its full id. |
 
-**Types used here:** [IBehavior](IBehavior), [Mod](Mod), [Sprite](Sprite), [Wave](Wave), [WaveBudget](WaveBudget), [WavePlaces](WavePlaces), [WaveRun](WaveRun)
+**Types used here:** [IBehavior](IBehavior), [Mod](Mod), [Scoring](Scoring), [Sprite](Sprite), [Wave](Wave), [WaveBudget](WaveBudget), [WavePlaces](WavePlaces), [WaveRun](WaveRun)

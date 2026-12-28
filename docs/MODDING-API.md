@@ -488,6 +488,8 @@ only), then their steering, `Step()`, `FaceMovement()`; write one with `Steer(ac
   TimeLimit/NoHits/TorchesInOrder/FallingFloor`, a mod's own by `ModContext.AddRoomType`. The guide: docs/wiki/Waves-and-Room-Types.md.
 - 14.26: `BigRoomRules.OwnPictures/OwnColors`, `Sprite.PicturesFrom` (sprites drawn as in another room), `Room.PutObjectsBack()`,
   `Game.Events.Sound.EffectPlaying`, `Game.Sound.CancelEffect`. The guides: docs/wiki/Joined-Rooms.md, docs/wiki/Sound.md.
+- 14.28: fight scores (`ModContext.AddScoring`, `Scoring`, `ScoreRule`, `FightTally`, `ScoreCard`; `WaveSet.Scoring`, `Room.Scoring`, `Scoring.Start`,
+  `World.FightScored`), types of rooms in every room of a big room. The guide: docs/wiki/Fight-Scores.md.
 - `All(params parts)` (each frame in order, the game's look once), `When(test, then, otherwise = Original)`,
   `Near(range, near, far = Original, target)`.
 ```csharp

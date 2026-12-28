@@ -55,6 +55,9 @@ public static partial class Game
     /// <summary>The fights in waves the mods made, and those going on.</summary>
     public static WaveRegistry Waves => WaveRegistry.Instance;
 
+    /// <summary>The ways to score a fight the mods made, and the fights being scored.</summary>
+    public static ScoringRegistry Scorings => ScoringRegistry.Instance;
+
     /// <summary>The kinds of rooms there are: survive, waves, a floor that falls away... and the mods' own.</summary>
     public static RoomTypeRegistry RoomTypes => RoomTypeRegistry.Instance;
 

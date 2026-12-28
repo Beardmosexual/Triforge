@@ -22,7 +22,7 @@ public sealed partial class GraphicsRegistry
     /// </code>
     /// </summary>
     public void DrawWorld(ModImage image, int frame, double x, double y, PictureStyle style) =>
-        DrawStyled(image, frame, x - BG2HOFS_copy2, y - BG2VOFS_copy2, style);
+        DrawStyled(image, frame, x - Triforge.ZeldaGame.FarObjects.ViewX, y - Triforge.ZeldaGame.FarObjects.ViewY, style);
 
     /// <summary>The same at a position on the screen (0, 0 = top left of the game's view).</summary>
     public void DrawScreen(ModImage image, int frame, double x, double y, PictureStyle style) => DrawStyled(image, frame, x, y, style);

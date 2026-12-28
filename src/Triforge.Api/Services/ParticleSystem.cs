@@ -249,7 +249,7 @@ public sealed class ParticleSystem
             _style.Scale = (StartScale + (EndScale - StartScale) * part) * p.Scale;
             _style.Angle = p.Angle;
             _style.Tint = Times(Between(StartTint, EndTint, part), p.Tint);
-            GraphicsRegistry.Instance.DrawStyled(Image, p.Frame, p.X - halfW - (OnScreen ? 0 : BG2HOFS_copy2), p.Y - halfH - (OnScreen ? 0 : BG2VOFS_copy2), _style, p.Id);
+            GraphicsRegistry.Instance.DrawStyled(Image, p.Frame, p.X - halfW - (OnScreen ? 0 : Triforge.ZeldaGame.FarObjects.ViewX), p.Y - halfH - (OnScreen ? 0 : Triforge.ZeldaGame.FarObjects.ViewY), _style, p.Id);
         }
     }
 

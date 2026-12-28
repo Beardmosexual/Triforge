@@ -16,7 +16,7 @@ are already on their way as he opens the first door. The rules bring back what t
 
 | Rule | |
 | --- | --- |
-| `BlocksReturn` | Pushed blocks go back once Link is in another room. Where a block opened something, it stays. |
+| `BlocksReturn` | Pushed blocks go back once Link is in another room. Where a block opened something, it stays: the game tells by the room's tags, so a mod that takes them off gets its blocks back. |
 | `FloorsReturn` | The floor that fell away is whole again. |
 | `EnemiesReturn` | Enemies are put back at their places as he leaves. The beaten ones stay beaten. |
 | `EnemiesWait` | They stand still until he comes in. |

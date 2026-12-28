@@ -194,6 +194,9 @@ public sealed class Room : IPlace
     public RoomTypeList Types => _types ??= new();
     private RoomTypeList _types;
 
+    /// <summary>How the room is scored, one with <see cref="Types"/>: counted from its start until it is won; null: it is not.</summary>
+    public Scoring Scoring { get; set; }
+
     /// <summary>The sprites the room starts with (a copy).</summary>
     public IReadOnlyList<RoomSprite> Sprites => Definition.Sprites;
 
