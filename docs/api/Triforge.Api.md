@@ -6588,12 +6588,16 @@ var problems = Game.Replay.Play(ReplayRecord.Load("race.tfreplay"));
 
 | | |
 |---|---|
+| `int CanRewind { get; }` | The frames [GameReplay.Rewind](#gamereplay) can go back now (they start again on the title and when a state is loaded). |
 | `GameEvent Ended { get; }` | The replay played came to its end: the player has the game from there. |
 | `bool IsPlaying { get; }` | A replay is being played (the player's buttons are not read). |
 | `bool IsRecording { get; }` | A replay is being recorded. |
+| `bool IsRewinding { get; }` | The game is going back ([GameReplay.Rewind](#gamereplay)). |
 | `bool IsShowingGhost { get; }` | A track is shown ([GameReplay.ShowGhost](#gamereplay)), not at its end yet. |
+| `int KeptForRewind { get; set; }` | The last game frames kept for [GameReplay.Rewind](#gamereplay) (60 a second; 0, as at the start: none, and it costs nothing). One number for all the mods: raise it to what yours needs, never lower what another asked. |
 | `int Length { get; }` | The frames of the replay played (0 when none is). |
 | `int Position { get; }` | The frames recorded so far, or the frame of the replay played. |
+| `GameEvent Rewound { get; }` | The game is back where [GameReplay.Rewind](#gamereplay) was asked to go: the player has it from here. |
 | `static string Folder { get; }` | The profile's replays folder. |
 
 **Methods**
@@ -6604,6 +6608,7 @@ var problems = Game.Replay.Play(ReplayRecord.Load("race.tfreplay"));
 | `ReplayRecord Moment()` | The game as it is now, as a replay of no frame: played ([GameReplay.Play](#gamereplay)) on another PC with the same game, it puts that game at this very moment (a race's start). Records nothing; a recording going on goes on. |
 | `IReadOnlyList<string> Play(ReplayRecord replay)` | Plays a replay from its start: the game goes back to the replay's start at once. The reasons it cannot be played (another version of the game, other mods...), in words for the player; empty when it plays. |
 | `void Record()` | Records from now on (a replay played stops), Link's track with it ([ReplayRecord.Ghost](#replayrecord)). |
+| `int Rewind(int frames)` | The player's own game goes back that many frames, shown backwards three times as fast as it was played, the game's sound off (a mod's files are heard). It goes to a moment kept (ten a second), never further than asked. Everything goes back: Link, his hearts and items, the enemies, the mods' sprites and game file data (what the song or the item that asks for it costs is taken in [GameReplay.Rewound](#gamereplay)). Not what is written to the disk (the game file as last saved, the achievements earned). Each moment shown is a state loaded (`Game.Events.Game.StateLoaded`), so the achievements earned later are not clean. The frames it goes back; 0 when it cannot: nothing kept ([GameReplay.KeptForRewind](#gamereplay)), a replay played or recorded, a game played together. |
 | `void ShowGhost(GhostTrack track, PlayerColor color = PlayerColor.Blue)` | Shows Link's track of a replay over the game from now (its frame 0 now), in a player's color, where he was in the place Link is in: start the replay's start first ([ReplayRecord.StartOnly](#replayrecord)) to race it. |
 | `void StopPlaying()` | Stops the replay played: the player has the game from here. |
 | `ReplayRecord StopRecording()` | Stops recording: the replay, or null when none was recorded. |
@@ -9640,6 +9645,7 @@ sealed class MyScreen : ModHdScreen
 | | |
 |---|---|
 | `virtual bool HasTouchBack { get; }` | The Back button a screen made for touch gets at the bottom left (from 44 * S, 46 * S high, 9 * S above the edge): a tap on it is [UiInput.Back](Triforge.Presentation.Ui.md#uiinput). False when there is no way back, or when the screen has its own. |
+| `virtual bool KeepsGameButtons { get; }` | The buttons drawn on a touch screen stay as they are in the game, where the player put them and at the size they chose: for a small screen over the game played with those buttons (an instrument), which shows the game ([ModHdScreen.ShowsGame](#modhdscreen)) and draws beside them ([GameControls.ByTouch](#gamecontrols)). False (by default): two columns of buttons, the screen between them. A screen [ModHdScreen.MadeForTouch](#modhdscreen) has no buttons, whatever this says. |
 | `virtual bool MadeForTouch { get; }` | This screen is made for the fingers too (a phone). False: on a touch screen it is drawn between two columns of the controller's buttons, at its usual size, a tap being a click and a drag the wheel. True: it has the whole screen and no button beside it, everything a little bigger ([UiPainter.S](Triforge.Presentation.Ui.md#uipainter)), and a Back button at the bottom left. The screen then does its part: it fits 1080 x 500 times S (a wide phone; keep 64 * S free at the bottom), what is tapped is 44 * S high or more, and it scrolls by the pixel ([UiInput.Drag](Triforge.Presentation.Ui.md#uiinput)). [UiPainter.Touching](Triforge.Presentation.Ui.md#uipainter) tells it apart while drawing. On a computer nothing changes. |
 | `virtual bool OpensInReplays { get; }` | It opens during a replay too: a screen for the one who watches it. False (by default): what opened it while the game was recorded opens it again as the replay plays, but it is not shown and closes at once, nobody being there to answer; what was chosen on it comes with the recording. |
 | `override bool ShowsGame { get; }` | Always false: the theme's background covers the game (it does not show through as under a pause menu). |

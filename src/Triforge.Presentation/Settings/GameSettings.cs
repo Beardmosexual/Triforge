@@ -41,7 +41,8 @@ internal sealed class Setting
     public bool IsDependent;      // drawn under the line it works with
     public bool Cards;            // its choices all shown, side by side, across the list (the picture's presets)
     public Func<int, bool> Has;   // optional: a choice that is there now (null: all of them)
-    public bool Changed => Run == null && Value == null && Original >= 0 && Original < (Choices?.Length ?? 0) && Current != Original;
+    public Func<bool> Kept;       // optional: true while a reset leaves it as it is
+    public bool Changed => Run == null && Value == null && Kept?.Invoke() != true && Original >= 0 && Original < (Choices?.Length ?? 0) && Current != Original;
     public bool Available => Applies?.Invoke() != false;
 
     public int Current => Get();
@@ -232,7 +233,7 @@ internal static class GameSettings
     public static void ResetTab(int tab)
     {
         foreach (var s in InTab(tab))
-            if (s.Original >= 0 && s.Current != s.Original)
+            if (s.Original >= 0 && s.Current != s.Original && s.Kept?.Invoke() != true)
                 s.Set(s.Original);
         ApplyChanged();
     }
@@ -375,11 +376,12 @@ internal static class GameSettings
         Pick("VIDEO", "Orientation", "Screen orientation", new[] { "Landscape", "Auto", "Portrait" },
             new[] { ScreenTurn.Landscape, ScreenTurn.Auto, ScreenTurn.Portrait }, () => G.Display.Orientation, v => G.Display.Orientation = v,
             "Which way you hold the screen. Auto turns with it. Held upright, the game is at the top, the buttons at the bottom, and between them the hearts, the counters, the items (touch one to put it on Y) and the map."),
-        Pick("VIDEO", "SecondScreen", "Second screen", new[] { "Auto", "Always", "Never" },
+        Pick("VIDEO", "SecondScreen", "Lower screen", new[] { "Auto", "Always", "Never" },
             new[] { SecondScreenMode.Auto, SecondScreenMode.Always, SecondScreenMode.Never }, () => G.Display.SecondScreen, v => G.Display.SecondScreen = v,
-            "Shows the hearts, the counters, the items (touch one to put it on Y) and the map on the device's other screen. Auto does it on the consoles with two screens. Always does it on any screen connected, a television too: it then shows this instead of a copy of the game."),
-        Toggle("VIDEO", "HudOnPanel", "HUD beside the game", () => G.Display.HudOnPanel, v => G.Display.HudOnPanel = v,
-            "While the hearts and the counters show on the second screen, or under the game with the screen upright, they are not drawn over the game too.", original: -1),
+            "Shows the hearts, the counters, the items (touch one to put it on Y) and the map on the lower screen, while the game has the upper one. Auto does it on the consoles with two screens. Always does it on any screen connected, a television too: it then shows this instead of a copy of the game."),
+        Pick("VIDEO", "HudOnPanel", "Show the HUD on", new[] { "Upper screen", "Lower screen" }, new[] { false, true },
+            () => G.Display.HudOnPanel, v => G.Display.HudOnPanel = v,
+            "Where the hearts, the magic and the counters are: over the game on the upper screen, or on the lower screen. Never on both. With one screen held upright, the lower screen is the part under the game.", original: -1),
         Resolution(),
         Pick("VIDEO", "RenderLines", "Render resolution", new[] { "Full", "1440p", "1080p", "720p", "540p" }, new[] { 0, 1440, 1080, 720, 540 },
             () => G.Display.RenderLines, v => G.Display.RenderLines = v,
@@ -501,8 +503,7 @@ internal static class GameSettings
             "Enhancement. Mist floats in the Lost Woods. Fine rain falls during the storm and the Dark World looks colder."),
         Toggle("HD EFFECTS", "EnhShadows", "Soft shadows", () => G.Effects.SoftShadows, v => G.Effects.SoftShadows = v,
             "Enhancement. Enemies and people that have no shadow of their own get a soft shadow on the ground under their feet."),
-        Toggle("HD EFFECTS", "NoSpriteLimits", "No sprite limit", () => G.Effects.NoSpriteLimit, v => G.Effects.NoSpriteLimit = v,
-            "Removes the limit of sprites per line of the console. Objects no longer flicker or vanish when many are on screen at the same time."),
+        NoSpriteLimit(),
 
         // ---- AUDIO ----
         Toggle("AUDIO", "Music", "Music", () => G.Audio.Music, v => G.Audio.Music = v,
@@ -797,6 +798,17 @@ internal static class GameSettings
                     m |= s.FeatureBit;
             return m;
         }
+    }
+
+    // On by itself with a wide picture: the choice is only kept when it is not what the picture has by itself.
+    private static Setting NoSpriteLimit()
+    {
+        static bool Wide() => Config.Instance.ExtendedAspectRatio != 0;
+        var s = Toggle("HD EFFECTS", "NoSpriteLimits", "No sprite limit", () => G.Effects.UnlimitedSprites ?? Wide(),
+            v => G.Effects.UnlimitedSprites = v == Wide() ? null : v,
+            "Removes the console's limits of sprites. Objects no longer flicker or vanish when many are on screen at the same time. On by itself with a wide picture, which shows more enemies than the original.");
+        s.Kept = Wide;
+        return s;
     }
 
     private static Setting AspectRatio() => Pick("VIDEO", "ExtendedAspectRatio", "Aspect ratio",
