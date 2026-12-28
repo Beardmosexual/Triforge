@@ -1128,6 +1128,9 @@ public static class OpenWorld
         if (Overworld.MusicByRules)   // (a version with no song list, or a mod that chooses by the place)
         {
             Overworld.OverworldTransition_SongByRules(oldScreen, (byte)to);
+            // The woods' edge is a mosaic transition in the C, and these rules change the song only there.
+            if ((from & 0x3f) == 0 || (to & 0x3f) == 0)
+                Overworld.WoodsEdge_FadeSongByRules();
             s_musicIn = music_control == 0xf1 ? 48 : s_musicIn;
         }
         else if (!GameHost.IsBunnyWorld(savegame_is_darkworld != 0) || GameHost.StoryAnswer(GameHost.kStoryMoonPearl, link_item_moon_pearl != 0))
@@ -1208,7 +1211,7 @@ public static class OpenWorld
         if (Overworld.MusicByRules)   // (a version with no song list, or a mod that chooses by the place)
         {
             if (music_unk1 == 0xf1)
-                music_control = Overworld.OverworldSongByRules();
+                music_control = Overworld.WalkedInSongByRules();
             return;
         }
         byte m = Get_overworld_music((byte)overworld_screen_index);

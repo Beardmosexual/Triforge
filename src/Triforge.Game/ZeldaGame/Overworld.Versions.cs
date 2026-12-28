@@ -106,15 +106,32 @@ public static partial class Overworld
             return;
         if ((sc == 0x2a || sc == 0x0f) && GameCode.Has(CodeDifference.MosaicKeepsSongOnGroveAndFalls) && !GameHost.World.SongsByPlace)
             return;
-        music_control = (byte)(sc < 0x40 ? 2 : 9);
+        music_control = MosaicSongByRules(sc);
+    }
+
+    private static byte MosaicSongByRules(byte sc)
+    {
         if ((sc & 0x3f) != 0)
-            return;
+            return (byte)(sc < 0x40 ? 2 : 9);
         if (savegame_is_darkworld != 0)
-            music_control = 0x0d;
-        else if ((savegame_has_master_sword_flags & 0x40) != 0)
-            music_control = 0;
-        else
-            music_control = 5;
+            return 0x0d;
+        return (byte)((savegame_has_master_sword_flags & 0x40) != 0 ? 0 : 5);
+    }
+
+    /// <summary>port: the open world: Link walked over the woods' edge, where the C has a mosaic transition. The song
+    /// fades if the area he is in now has another one.</summary>
+    internal static void WoodsEdge_FadeSongByRules()
+    {
+        byte song = MosaicSongByRules((byte)overworld_screen_index);
+        if (song != 0 && !Audio.ZeldaIsPlayingMusicTrack(song) && GameHost.World.SongAt(SongMoment.AreaDissolving, 0xf1) is not 0 and var fade)
+            music_control = (byte)fade;
+    }
+
+    /// <summary>port: the open world: the song of the area Link walked into, once the last one has faded.</summary>
+    internal static byte WalkedInSongByRules()
+    {
+        byte sc = (byte)overworld_screen_index;
+        return sc < 0x40 && (sc != 0 || MosaicSongByRules(sc) == 0) ? OverworldSongByRules() : MosaicSongByRules(sc);
     }
 
     /// <summary>After the mirror: song 4 in the dark world without the moon pearl, 9 in the dark world, 7 in Kakariko
