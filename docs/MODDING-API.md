@@ -635,7 +635,7 @@ trailing commas are allowed; numbers may be written `"0x5C"`; colors `"#RRGGBB"`
 ```json
 {
   "types": {
-    "Octorok": { "health": 12, "touchDamage": 2,
+    "Octorok": { "health": 12, "contactDamage": 2,
                  "look": { "image": "Content/slime.png", "frameWidth": 16, "frameHeight": 16, "frameTime": 10,
                            "frames": [0, 1], "offsetX": 0, "offsetY": 0, "mirror": true, "shadow": false },
                  "behavior": { "chase": { "speed": 16 } } },
@@ -654,7 +654,7 @@ trailing commas are allowed; numbers may be written `"0x5C"`; colors `"#RRGGBB"`
 }
 ```
 - `types`: a game sprite type (its id name or its name in words), an ancilla type, or a mod's sprite type (full id,
-  or this mod's enemy's id): `health` and `touchDamage` (the game's sprite types), `look`, `behavior`.
+  or this mod's enemy's id): `health` and `contactDamage` (the game's sprite types), `look`, `behavior`.
 - `enemies`: this mod's new sprite types (`ModSpriteType`s made from the file: `health`, `contactDamage`, `rulesFrom`,
   `hitBoxShape`, `staysOffScreen`, `look` - give one: the type draws nothing itself -, `behavior`; with no behavior it
   stays in place, hurting and hurt as the game's). Their full id is `<ModId>.<id>`.
@@ -662,6 +662,8 @@ trailing commas are allowed; numbers may be written `"0x5C"`; colors `"#RRGGBB"`
   `chase {speed}`, `flee {speed}`, `keepDistance {min, max, speed}`, `wander {speed, radius, turnEvery}`,
   `patrol {speed, loop, points: [[x, y], ...]}`, `shoot {type, every, speed, range}`, `all {parts: [...]}`,
   `near {range, near, far}`; the moving ones take `gameLook` (true: the game's look and fight kept).
+- `look`: `image` may be a drawing of Aseprite, with `tag` and `layers` in place of the frames' numbers.
+- `maps`: maps of Tiled, `{ "file": "Maps/cellar.tmx", "room": "LinksHouse", "x": 0, "y": 0 }`, or `area` (`TiledMap`; see `wiki/Tiled-and-Aseprite.md`).
 - `spawns`: a sprite type put in a room (`x`, `y` in the room's pixels) or an area (in the area's pixels from its top
   left) each time Link comes in.
 - `texts` (the text box's messages by number), `engineTexts` (the engine's texts by key), `palettes` (by name: color

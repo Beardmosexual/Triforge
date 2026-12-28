@@ -22,6 +22,7 @@ namespace Triforge.Api;
 ///   "enemies": { "Slime": { "health": 5, "contactDamage": 1, "look": { "image": "Content/slime.png", "frameWidth": 16 },
 ///                           "behavior": { "wander": { "speed": 8, "radius": 48 } } } },
 ///   "spawns":  [ { "room": "LinksHouse", "type": "Slime", "x": 120, "y": 140 }, { "area": "LinksHouse", "type": "Octorok", "x": 300, "y": 200 } ],
+///   "maps":    [ { "file": "Maps/cellar.tmx", "room": "LinksHouse" } ],
 ///   "texts":   { "SignLostWoods": "Ah, [Name]!" },
 ///   "engineTexts": { "pause.continue": "Back to it" },
 ///   "palettes": { "MainSprites": { "3": "#FF0000" } },
@@ -169,7 +170,7 @@ internal static class Definitions
             return;
         }
         int entries = 0;
-        foreach (var (section, node) in root)
+        foreach (var (section, node) in root.OrderBy(s => s.Key == "enemies" ? 0 : 1))   // (the others may name them)
         {
             try
             {
@@ -178,11 +179,12 @@ internal static class Definitions
                     "enemies" => Each(f, node, "enemies", (k, v) => Enemy(f, k, v)),
                     "types" => Each(f, node, "types", (k, v) => TypeEntry(f, k, v)),
                     "spawns" => Spawns(f, node),
+                    "maps" => Maps(f, node),
                     "texts" => Each(f, node, "texts", (k, v) => TextEntry(f, k, v)),
                     "engineTexts" => Each(f, node, "engineTexts", (k, v) => EngineTextEntry(f, k, v)),
                     "palettes" => Each(f, node, "palettes", (k, v) => PaletteEntry(f, k, v)),
                     "sheets" => Each(f, node, "sheets", (k, v) => SheetEntry(f, k, v)),
-                    _ => throw new FormatException($"unknown section \"{section}\" (enemies, types, spawns, texts, engineTexts, palettes, sheets)"),
+                    _ => throw new FormatException($"unknown section \"{section}\" (enemies, types, spawns, maps, texts, engineTexts, palettes, sheets)"),
                 };
             }
             catch (Exception ex) { Problem(f, $"{section}: {ex.Message}"); }
@@ -333,6 +335,20 @@ internal static class Definitions
         string path = f.Context.PathOf(image);
         if (!File.Exists(path))
             throw new FormatException($"no picture {image}");
+        if (AsepriteFile.IsOne(path))
+        {
+            var file = AsepriteFile.Load(path);
+            string tag = (string)o["tag"];
+            if (tag != null && !file.Tags.Any(t => t.Name.StartsWith(tag, StringComparison.OrdinalIgnoreCase)))   // (or "walk" for "walk-down", "walk-up"...)
+                throw new FormatException($"{image} has no tag \"{tag}\" (it has: {string.Join(", ", file.Tags.Select(t => t.Name))})");
+            var its = file.Look(tag);
+            its.Layers = (o["layers"] as JsonArray)?.Select(l => (string)l).ToArray();
+            its.Shadow = Bool(o["shadow"], false);
+            its.MirrorWhenFacingLeft = Bool(o["mirror"], false);
+            its.OffsetX += Int(o["offsetX"], 0);
+            its.OffsetY += Int(o["offsetY"], 0);
+            return its;
+        }
         int fw = Int(o["frameWidth"], 0), fh = Int(o["frameHeight"], fw);
         return new Look(ModImage.Load(path, fw, fh))
         {
@@ -405,6 +421,8 @@ internal static class Definitions
         }
         void Enter(IPlace here)
         {
+            if (ModHooks.SpritesAreBack)
+                return;
             foreach (var (place, type, x, y) in list)
             {
                 if (place != here)
@@ -413,10 +431,45 @@ internal static class Definitions
                 ((CreatureType)type).Spawn(wx, wy);
             }
         }
-        var rooms = EventHub.Instance.World.RoomEntered.Subscribe(e => Enter(e.Room));
+        var rooms = EventHub.Instance.World.RoomReady.Subscribe(e => Enter(e.Room));
         var areas = EventHub.Instance.World.AreaEntered.Subscribe(e => Enter(e.Area));
         f.Undo.Add(() => { rooms.Dispose(); areas.Dispose(); });
         return list.Count;
+    }
+
+    // ---- maps: Tiled's, put in a room or an area ----
+
+    private static int Maps(FileState f, JsonNode node)
+    {
+        int n = 0, i = 0;
+        foreach (var v in node.AsArray())
+        {
+            try
+            {
+                var o = v.AsObject();
+                string file = (string)o["file"] ?? throw new FormatException("a map needs \"file\"");
+                if (!File.Exists(f.Context.PathOf(file)))
+                    throw new FormatException($"no map {file}");
+                var map = f.Context.LoadTiledMap(file);
+                int x = Int(o["x"], 0), y = Int(o["y"], 0);
+                TiledPlace place;
+                if (o["room"] is { } r)
+                    place = map.PutInRoom(Id<RoomId>(r), x, y);
+                else if (o["area"] is { } a)
+                {
+                    var area = Game.World.Areas[Id<AreaId>(a)];
+                    var (wx, wy) = AreaOrigin(area, x, y);
+                    place = map.PutOutdoors(null, wx, wy, area.IsDarkWorld);
+                }
+                else
+                    throw new FormatException("a map needs \"room\" or \"area\"");
+                f.Undo.Add(place.Remove);
+                n++;
+            }
+            catch (Exception ex) { Problem(f, $"maps[{i}]: {ex.Message}"); }
+            i++;
+        }
+        return n;
     }
 
     // an area's pixel (x, y) in world pixels: the areas sit on a grid of 512-pixel cells, 8 a row

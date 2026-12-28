@@ -305,6 +305,14 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `Showing` | [MessageShowingArgs](MessageShowingArgs) | It is about to show (in play): change [MessageShowingArgs.Text](MessageShowingArgs) for this showing only, or skip it. |
 | `Shown` | [MessageShowingArgs](MessageShowingArgs) | Its box opened. |
 
+## AsepriteFile
+
+[AsepriteFile](AsepriteFile): each one of them has these events.
+
+| Event | It gives | When |
+|---|---|---|
+| `Changed` | [AsepriteFile](AsepriteFile) | The file was saved again, and read. |
+
 ## ModServer
 
 [ModServer](ModServer): each one of them has these events.
@@ -323,3 +331,21 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | Event | It gives | When |
 |---|---|---|
 | `Talked` |  | A facing him (Link next to him, turned to him, walking around): the mod's answer (a text...). |
+
+## TiledMap
+
+[TiledMap](TiledMap): each one of them has these events.
+
+| Event | It gives | When |
+|---|---|---|
+| `Changed` | [TiledMap](TiledMap) | The map was saved again, and read; the places it is put in show it. |
+
+## TiledPlace
+
+[TiledPlace](TiledPlace): each one of them has these events.
+
+| Event | It gives | When |
+|---|---|---|
+| `LinkEntered` | [TiledObject](TiledObject) | Link came into the shape of one of its objects (his body's middle; a rectangle, an ellipse, a polygon or a tile, with a name or a class; not a creature's). |
+| `LinkLeft` | [TiledObject](TiledObject) | Link left the shape of one of its objects. |
+| `Spawned` | [TiledSpawnArgs](TiledSpawnArgs) | One of the map's creatures was put, as Link came in: change it, or take it away. |

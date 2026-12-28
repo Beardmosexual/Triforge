@@ -67,10 +67,14 @@ public class Look : ILook
             int n = count == 0 ? 0 : frame_counter / Math.Max(1, FrameTime) % count;
             frame = Frames != null ? Frames[n] : n;
         }
-        int x = actor.X + OffsetX, y = actor.Y + OffsetY;
+        DrawFrame(actor, priority, frame, OffsetX, OffsetY, MirrorWhenFacingLeft && actor.Facing == Facing.Left);
+    }
+
+    private protected void DrawFrame(Actor actor, int priority, int frame, int x, int y, bool mirrored)
+    {
         if (Shadow && actor.Z > 0)
             GraphicsRegistry.Instance.DrawWorld(Shadow_, 0, actor.X + 2, actor.Y + 10, priority);
-        GraphicsRegistry.Instance.DrawWorld(Image, frame, x, y - actor.Z, priority, MirrorWhenFacingLeft && actor.Facing == Facing.Left);
+        GraphicsRegistry.Instance.DrawWorld(Image, frame, actor.X + x, actor.Y + y - actor.Z, priority, mirrored);
     }
 
     // the game's small shadow, as the mods' sprites draw it

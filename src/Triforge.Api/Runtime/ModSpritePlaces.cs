@@ -35,7 +35,7 @@ internal static class ModSpritePlaces
             int cell = (int)e.Area.Id & 0x3f;
             int head = e.World != null ? e.World.Head[cell] : OverworldPlaces.AreaHead(GameData.Instance.Assets, cell);
             if (e.World == null) head |= (int)e.Area.Id & 0x40;
-            if (!s_places.TryGetValue((e.World, head), out var l)) return;
+            if (ModHooks.SpritesAreBack || !s_places.TryGetValue((e.World, head), out var l)) return;
             int ox = Triforge.ZeldaGame.Overworld.OffsetBaseX(head & 0xbf), oy = Triforge.ZeldaGame.Overworld.OffsetBaseY(head & 0xbf);
             foreach (var (x, y, type) in l)
                 type.Spawn(ox + x * 16, oy + y * 16);

@@ -73,6 +73,12 @@ public sealed class ModContext
     public ModImage LoadImage(string relativePath, int frameWidth = 0, int frameHeight = 0) =>
         ModImage.Load(PathOf(relativePath), frameWidth, frameHeight);
 
+    /// <summary>Reads a drawing of Aseprite in the mod's folder: its layers, its frames with their times, its tags as animations (<see cref="AsepriteFile"/>).</summary>
+    public AsepriteFile LoadAseprite(string relativePath) => AsepriteFile.Load(PathOf(relativePath));
+
+    /// <summary>Reads a map of Tiled in the mod's folder, to put into a room or an overworld or to make a world of (<see cref="TiledMap"/>).</summary>
+    public TiledMap LoadTiledMap(string relativePath) => TiledMap.Load(PathOf(relativePath), Mod.Id);
+
     /// <summary>
     /// Adds a shader of the mod to the game's picture, in place of one of its steps, before it or after it. When several mods take the
     /// same step's place, the last one added that is on is drawn. See <see cref="ModShader"/>.

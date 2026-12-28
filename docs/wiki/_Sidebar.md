@@ -43,6 +43,7 @@
 - [Texts](Texts)
 - [Graphics](Graphics)
 - [Shaders](Shaders)
+- [Tiled and Aseprite](Tiled-and-Aseprite)
 - [Sound](Sound)
 - [The world](The-World)
 - [Joined rooms](Joined-Rooms)

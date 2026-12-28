@@ -119,6 +119,12 @@ internal static partial class ModHooks
         System.Array.Clear(ModHost.Enemies.Untouchable);
     }
 
+    /// <summary>
+    /// A state was loaded and Link's place is entered again: its sprites came back with the state, the mods' too, so what puts some
+    /// as he comes in puts none. Until AreaEntered or RoomReady was told.
+    /// </summary>
+    internal static bool SpritesAreBack { get; set; }
+
     /// <summary>Called once the mods are loaded.</summary>
     public static void Start()
     {
@@ -434,6 +440,7 @@ internal static partial class ModHooks
             Snapshot();
             ResyncSprites();
             s_area = s_room = -1;
+            SpritesAreBack = true;
             EventHub.Instance.Game.StateLoaded.Raise(f);
         }
         TitleAfterFrame(module, f);
@@ -461,6 +468,7 @@ internal static partial class ModHooks
                 LinkWornGear.Instance.FileStarted();
                 GameRandom.Instance.FileStarted();
                 BottleHolds.Instance.FromFileData();
+                SpritesAreBack = false;
                 EventHub.Instance.Game.FileStarted.Raise(f);
             }
             else if (module == 0x00 && s_module != 0x00)
@@ -508,6 +516,7 @@ internal static partial class ModHooks
                 if (s_world == null)
                     GameMap.Instance.Explore((AreaId)s_area);   // (the engine counts it too, after this frame: AreaEntered's mods find it counted)
                 EventHub.Instance.World.AreaEntered.Raise(new AreaArgs(WorldRegistry.Instance.Areas[(AreaId)s_area], s_world) { WalkedOn = walked });
+                SpritesAreBack = false;
             }
             else if (indoors && module == 0x07 && s_indoors && dungeon_room_index != s_room && DungBigRoom.SameBigRoom(s_room, dungeon_room_index))
             {
@@ -612,6 +621,8 @@ internal static partial class ModHooks
         ButtonItems.Draw();
         ItemLine.Draw();
         GameEffects.Instance.AfterFrame();
+        LiveFiles.AfterFrame();
+        TiledPlace.AfterFrame();
         TileRegistry.Instance.AfterFrame();
         RoomRegistry.Instance.AfterFrame();   // a room's mods' sprites, once it is ready
         ModWorldRegistry.Instance.AfterFrame();

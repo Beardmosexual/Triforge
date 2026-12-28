@@ -422,11 +422,12 @@ public sealed partial class RoomRegistry
         else
             SpawnModSprites(room);
         EventHub.Instance.World.RoomReady.Raise(new RoomArgs(WorldRegistry.Instance.Rooms[RoomStore.PlayedAs(room)]));
+        ModHooks.SpritesAreBack = false;
     }
 
     private void SpawnModSprites(int room)
     {
-        if (!s_rooms.TryGetValue(room, out var d) || d.ModSprites.Count == 0)
+        if (ModHooks.SpritesAreBack || !s_rooms.TryGetValue(room, out var d) || d.ModSprites.Count == 0)
             return;
         foreach (var s in d.ModSprites)
             ModSpriteRunner.Instance.Spawn(s.Type, WorldX(room, s.X), WorldY(room, s.Y));

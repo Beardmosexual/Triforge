@@ -194,6 +194,17 @@ public sealed partial class TileRegistry
         return s_bigMaps = m;
     }
 
+    /// <summary>The tiles of BG1 and BG2 put in a room, to change (TiledPlace).</summary>
+    internal Dictionary<long, Ppu.ExtBgTile>[] RoomTiles(int room)
+    {
+        s_bigHead = -1;
+        return s_roomPictures.TryGetValue(room, out var maps) ? maps : s_roomPictures[room] = NewMaps();
+    }
+
+    /// <summary>The tiles of BG1 and BG2 put outdoors, to change (TiledPlace).</summary>
+    internal Dictionary<long, Ppu.ExtBgTile>[] OutdoorTiles(ModWorld world, bool darkWorld) =>
+        s_outPictures.TryGetValue((world, darkWorld), out var maps) ? maps : s_outPictures[(world, darkWorld)] = NewMaps();
+
     private Dictionary<long, Ppu.ExtBgTile>[] NewMaps() => [new(), new()];
 
     private void Place(Dictionary<long, Ppu.ExtBgTile>[] maps, int x, int y, ModImage image, int frame, TileLayer layer)

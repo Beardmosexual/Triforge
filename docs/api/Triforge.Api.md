@@ -740,6 +740,160 @@ A sprite the game places in an overworld area: its tile (16 pixels) from the are
 | `int X { get; init; }` | Its place, x (16-pixel tiles from the area's top left). |
 | `int Y { get; init; }` | Its place, y. |
 
+<a id="asepritefile"></a>
+## AsepriteFile
+
+```csharp
+public sealed class AsepriteFile
+```
+
+A drawing of Aseprite (.aseprite, .ase) as the artist saved it, with nothing to export: its layers put together as Aseprite shows them, its frames with their own times, its tags as animations, its slices. Saved again while the game runs, it is read again: what shows it shows the new drawing.
+
+```csharp
+var slime = context.LoadAseprite("Content/slime.aseprite");
+Game.Enemies[EnemyId.Octorok].Look = slime.Look("walk");
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `GameEvent<AsepriteFile> Changed { get; }` | The file was saved again, and read. |
+| `IReadOnlyList<int> Durations { get; }` | How long each frame is shown, in milliseconds. |
+| `int FrameCount { get; }` | How many frames it has. |
+| `int Height { get; }` | The drawing's height, pixels. |
+| `ModImage Image { get; }` | Its frames side by side, each the size of the drawing: the layers that are shown in Aseprite. |
+| `IReadOnlyList<AsepriteLayer> Layers { get; }` | Its layers, the one at the back first. |
+| `string Path { get; }` | The file. |
+| `IReadOnlyList<AsepriteSlice> Slices { get; }` | Its slices: the rectangles named in it. |
+| `IReadOnlyList<AsepriteTag> Tags { get; }` | Its tags: the animations named in it. |
+| `int Width { get; }` | The drawing's width, pixels. |
+
+**Methods**
+
+| | |
+|---|---|
+| `int FrameAt(string tag, double milliseconds)` | The frame of [AsepriteFile.Image](#asepritefile) to show after a time: of a tag (null: of the whole drawing, again and again). |
+| `ModImage ImageOf(params string[] layers)` | Its frames with these layers only, hidden in Aseprite or not (a group: all that is shown in it): one file for a character and the hats he may wear. |
+| `AsepriteLook Look(string tag = null)` | A look for an actor that plays this file. `tag`: the animation (null: the first of the file, or all of its frames when it has no tag). See [AsepriteLook](#asepritelook) for one drawn in four directions. |
+| `AsepriteSlice Slice(string name)` | The slice of a name (capitals or not); null: none. |
+| `AsepriteTag Tag(string name)` | The tag of a name (capitals or not); null: none. |
+| `override string ToString()` | The file's name. |
+| `static AsepriteFile Load(string path)` | Reads a file. In a mod: [ModContext.LoadAseprite](#modcontext), which takes a path in the mod's folder. |
+
+<a id="asepritelayer"></a>
+## AsepriteLayer
+
+```csharp
+public sealed record AsepriteLayer : IEquatable<AsepriteLayer>
+```
+
+A layer of an Aseprite drawing. `Name`: Its name. `IsVisible`: It is shown in Aseprite (it and the groups it is in). `IsGroup`: A group of layers. `Level`: How many groups it is in.
+
+**Constructors**
+
+| | |
+|---|---|
+| `AsepriteLayer(string Name, bool IsVisible, bool IsGroup, int Level)` | A layer of an Aseprite drawing. `Name`: Its name. `IsVisible`: It is shown in Aseprite (it and the groups it is in). `IsGroup`: A group of layers. `Level`: How many groups it is in. |
+
+**Properties**
+
+| | |
+|---|---|
+| `bool IsGroup { get; init; }` | A group of layers. |
+| `bool IsVisible { get; init; }` | It is shown in Aseprite (it and the groups it is in). |
+| `int Level { get; init; }` | How many groups it is in. |
+| `string Name { get; init; }` | Its name. |
+
+<a id="asepritelook"></a>
+## AsepriteLook
+
+```csharp
+public class AsepriteLook : Look
+```
+
+The look of an actor drawn in Aseprite ([AsepriteFile.Look](#asepritefile)): it plays a tag of the file with the frames' own times, from its beginning each time the tag changes. In four directions: with tags named `walk-down`, `walk-up`, `walk-left` and `walk-right` (or with a space, a dot or _ between), the tag `walk` is the one of where the actor faces. Left or right alone is enough: the other is its mirror. Its place: the middle of the drawing's bottom edge is where the actor stands. A slice named `body` says otherwise: that rectangle is put on the 16 x 16 pixels of the actor's place, by its top left.
+
+```csharp
+// an enemy that walks, and strikes when Link is near
+var guard = context.LoadAseprite("Content/guard.aseprite");
+Game.Sprites[SpriteId.GreenSwordSoldier].Look = new AsepriteLook(guard, "walk")
+{
+    TagOf = actor => actor.DistanceTo(Game.Link) < 32 ? "strike" : "walk",
+};
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `AsepriteLook(AsepriteFile file, string tag = null)` | A look that plays a tag of a file (null: its first tag, or all of its frames when it has none). |
+
+**Properties**
+
+| | |
+|---|---|
+| `AsepriteFile File { get; }` | The drawing. |
+| `string[] Layers { get; set; }` | The layers to show, by name ([AsepriteFile.ImageOf](#asepritefile)); null: those shown in Aseprite. |
+| `string Tag { get; set; }` | The tag played (null: the first one of the file). |
+| `Func<Actor, string> TagOf { get; set; }` | The tag to play for an actor, instead of [AsepriteLook.Tag](#asepritelook): by its state, its health, how far Link is... |
+
+**Methods**
+
+| | |
+|---|---|
+| `override void Draw(Actor actor, int priority)` | Draws the frame of the tag for the time the actor has played it. |
+
+<a id="asepriteslice"></a>
+## AsepriteSlice
+
+```csharp
+public sealed record AsepriteSlice : IEquatable<AsepriteSlice>
+```
+
+A slice of an Aseprite drawing: a rectangle with a name, in the drawing's pixels. `Name`: Its name. `Bounds`: The rectangle, as in the first frame that has it. `Pivot`: Its pivot, in the drawing's pixels; null: none.
+
+**Constructors**
+
+| | |
+|---|---|
+| `AsepriteSlice(string Name, Box Bounds, (int, int)? Pivot)` | A slice of an Aseprite drawing: a rectangle with a name, in the drawing's pixels. `Name`: Its name. `Bounds`: The rectangle, as in the first frame that has it. `Pivot`: Its pivot, in the drawing's pixels; null: none. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Box Bounds { get; init; }` | The rectangle, as in the first frame that has it. |
+| `string Name { get; init; }` | Its name. |
+| `(int, int)? Pivot { get; init; }` | Its pivot, in the drawing's pixels; null: none. |
+
+<a id="asepritetag"></a>
+## AsepriteTag
+
+```csharp
+public sealed class AsepriteTag
+```
+
+A tag of an Aseprite drawing: an animation.
+
+**Properties**
+
+| | |
+|---|---|
+| `IReadOnlyList<int> Frames { get; }` | The frames in the order they are shown (a reversed tag, a ping-pong: as Aseprite plays them). |
+| `int From { get; }` | Its first frame in the drawing, from 0. |
+| `int Length { get; }` | How long [AsepriteTag.Frames](#asepritetag) takes, in milliseconds. |
+| `string Name { get; }` | Its name. |
+| `int Repeat { get; }` | How many times [AsepriteTag.Frames](#asepritetag) is played before it stays on the last frame; 0: without end. |
+| `int To { get; }` | Its last frame in the drawing. |
+
+**Methods**
+
+| | |
+|---|---|
+| `int FrameAt(double milliseconds)` | The frame of the drawing to show after a time, in milliseconds. |
+| `bool IsOverAt(double milliseconds)` | The tag has an end ([AsepriteTag.Repeat](#asepritetag)) and is over after this time. |
+
 <a id="backgroundsheetid"></a>
 ## BackgroundSheetId
 
@@ -10247,8 +10401,10 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void AddStartupScreen(Func<ModHdScreen> open)` | A screen in the game's startup: once every mod is loaded, before the title screen, the game waits until it closes (the mods' startup screens come one after the other, in load order). For what must be chosen before playing (a mode, a seed, a difficulty) and then holds for the whole run. |
 | `ModDungeon CreateDungeon(string id)` | Creates a dungeon of the mod with its own keys, big key, map and compass (see [ModDungeon](#moddungeon)). |
 | `ModWorld CreateWorld(string id)` | Creates a new overworld of the mod (see [ModWorld](#modworld)). |
+| `AsepriteFile LoadAseprite(string relativePath)` | Reads a drawing of Aseprite in the mod's folder: its layers, its frames with their times, its tags as animations ([AsepriteFile](#asepritefile)). |
 | `ModImage LoadImage(string relativePath, int frameWidth = 0, int frameHeight = 0)` | Loads a PNG of the mod's folder, cut in frames of frameWidth x frameHeight (0 = whole picture). |
 | `ShaderTexture LoadShaderTexture(string relativePath, bool mipmaps = false)` | Loads a PNG of the mod's folder for its shaders, its four channels as they are. `mipmaps`: Smaller copies are made too, for a picture drawn smaller than it is. |
+| `TiledMap LoadTiledMap(string relativePath)` | Reads a map of Tiled in the mod's folder, to put into a room or an overworld or to make a world of ([TiledMap](#tiledmap)). |
 | `void Log(string message)` | Writes a line to Mods/mods.log under the mod's id. |
 | `void LogError(string message, Exception exception = null)` | An error in the mods' log, with the exception's stack if given (shown on the loading screen while the mods load). |
 | `void LogWarning(string message)` | A warning in the mods' log (shown on the loading screen while the mods load). |
@@ -10456,7 +10612,7 @@ A picture for mods' sprites, cut into frames of the same size laid out left to r
 | `ModImage Half()` | Half the size (a small version: a boss as big as the other enemies): each 2 x 2 block becomes the color most of it has (dark outline pixels win a tie, so the outline stays), transparent when most of it is. |
 | `ModImage Recolor(Func<uint, uint> color)` | Every drawn pixel's color changed (e.g. an ice version: `c => Tint(c, ...)`), transparent kept. |
 | `static ModImage Compose(int width, int height, params (ModImage, int, int, int, int, int, int, (bool, bool))[] pieces)` | A new picture of `width` x `height` with pieces of other pictures drawn into it in order (later over earlier): (picture, its x, y, w, h, where to put it, flipped or not). |
-| `static ModImage Load(string path, int frameWidth = 0, int frameHeight = 0)` | Loads a PNG file; frameWidth / frameHeight cut it into frames (0 = the whole picture). |
+| `static ModImage Load(string path, int frameWidth = 0, int frameHeight = 0)` | Loads a PNG file; frameWidth / frameHeight cut it into frames (0 = the whole picture). A drawing of Aseprite (.aseprite, .ase) too: the layers it shows, in its own frames (its animations: [AsepriteFile](#asepritefile)). |
 | `static ModImage Strip(params ModImage[] frames)` | Pictures of the same size side by side, as the frames of one picture (frame 0 first). |
 | `static ModImage Text(string text, uint rgba, bool box)` | The same letters without the black cell behind each one (`box` false): only a thin dark outline around them, the picture behind showing through. 10 pixels high (the outline around the 8). |
 | `static ModImage Text(string text, uint rgba = 0xFFF8F8F8)` | A line of text in the game's 8x8 letters (A-Z, 0-9 and a few signs), white on a black outline unless `rgba` says another color (0xAABBGGRR). Make it once and draw it each frame, e.g. with [GraphicsRegistry.DrawScreen](#graphicsregistry) for a counter on the screen. |
@@ -16837,6 +16993,233 @@ How the game treats a tile (its tile attribute): Link, enemies and shots all fol
 | `Spikes` | 13 | Spikes: they hurt Link. |
 | `Ice` | 14 | Ice: Link slides on it. |
 | `Pit` | 32 | A pit: Link falls into it. |
+
+<a id="tiledlayer"></a>
+## TiledLayer
+
+```csharp
+public sealed class TiledLayer
+```
+
+A layer of a Tiled map (a group's layers are in the map's list themselves, with what the group gives them).
+
+**Properties**
+
+| | |
+|---|---|
+| `TileBehavior? Behavior { get; }` | What it does where it has tiles that say nothing themselves; null: as [TiledLayer.GameLayer](#tiledlayer) has it (a floor on the ground, the game's own elsewhere). |
+| `string Class { get; }` | Its class ("": none). |
+| `TileLayer GameLayer { get; }` | The layer of the game it goes on. |
+| `bool IsVisible { get; }` | It is shown in Tiled (it and the groups it is in). One that is not is not put into the game: neither its tiles nor its creatures. |
+| `TiledLayerKind Kind { get; }` | What it holds. |
+| `string Name { get; }` | Its name. |
+| `IReadOnlyList<TiledObject> Objects { get; }` | Its objects. |
+| `TiledProperties Properties { get; }` | Its custom properties, and those of the groups it is in. |
+
+**Methods**
+
+| | |
+|---|---|
+| `(TiledTileset, int)? TileAt(int column, int row)` | The tile at a column and a row of Tiled: its tileset and its number there; null: none. |
+
+<a id="tiledlayerkind"></a>
+## TiledLayerKind
+
+```csharp
+public enum TiledLayerKind
+```
+
+What a layer of a Tiled map holds.
+
+| Value | | |
+|---|---|---|
+| `Tiles` | 0 | Tiles on the map's grid. |
+| `Objects` | 1 | Objects: points, shapes, pictures. |
+| `Image` | 2 | One picture. |
+
+<a id="tiledmap"></a>
+## TiledMap
+
+```csharp
+public sealed class TiledMap
+```
+
+A map made in Tiled (.tmx, .tmj or .json, with its tilesets, templates and pictures) as it was saved, with nothing to export. Put into a room ([TiledMap.PutInRoom](#tiledmap)), into an overworld ([TiledMap.PutOutdoors](#tiledmap)) or made a world of its own ([TiledMap.MakeWorld](#tiledmap)), it is part of the place: its layers are the game's ground and what is over Link, its tiles are walls or water, its creatures are there when he comes in. Saved again while the game runs, it is read again and what was put is put anew. What the game asks of a tile is said in Tiled, by the tile's class or its property `behavior`: a name of [TileBehavior](#tilebehavior) (`Solid`, `DeepWater`...). Shapes drawn in the tile collision editor are walls. Which of the game's layers a layer goes on: its class or its property `layer`, a name of [TileLayer](#tilelayer) (`Ground` when it says nothing; `Top` for what is over Link).
+
+```csharp
+var cellar = context.LoadTiledMap("Maps/cellar.tmx");
+cellar.PutInRoom(RoomId.LinksHouse);
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `GameEvent<TiledMap> Changed { get; }` | The map was saved again, and read; the places it is put in show it. |
+| `string Class { get; }` | Its class in Tiled ("": none). |
+| `IReadOnlyList<string> Files { get; }` | All the files it is made of: the map, its tilesets, their pictures, its templates. |
+| `int Height { get; }` | Its height in tiles. |
+| `IReadOnlyList<TiledLayer> Layers { get; }` | Its layers from the back to the front, those of the groups in their place. |
+| `int Left { get; }` | The column in Tiled of its first tile: 0, but for an infinite map. The objects' places count from there too. |
+| `IEnumerable<TiledObject> Objects { get; }` | The objects of all its layers. |
+| `string Path { get; }` | The file. |
+| `int PixelHeight { get; }` | Its height in pixels. |
+| `int PixelWidth { get; }` | Its width in pixels. |
+| `IReadOnlyList<string> Problems { get; }` | What of it is not shown as in Tiled, and why (in the mods' log too). Empty: nothing. |
+| `TiledProperties Properties { get; }` | Its custom properties. |
+| `int TileHeight { get; }` | A tile's height, pixels. |
+| `IReadOnlyList<TiledTileset> Tilesets { get; }` | Its tilesets. |
+| `int TileWidth { get; }` | A tile's width, pixels. |
+| `int Top { get; }` | The row in Tiled of its first tile: 0, but for an infinite map. |
+| `int Width { get; }` | Its width in tiles (an infinite map's: from its first tile to its last one). |
+
+**Methods**
+
+| | |
+|---|---|
+| `TiledLayer Layer(string name)` | The layer of a name (null: none). |
+| `ModWorld MakeWorld(ModContext context, string id, AreaId look = AreaId.LinksHouse)` | Makes a world of the map: one area of its size (up to 4096 x 4096 pixels), closed at its edges. Link gets there as into any other world of a mod ([ModWorld.AddWarp](#modworld)...). `context`: The mod's. `id`: The world's name inside the mod. `look`: The game's area it takes its sprites' graphics, its music and the ground where the map has no tile from. |
+| `TiledObject Object(string nameOrClass)` | The first object of a name, or of a class (null: none). |
+| `TiledPlace PutInRoom(RoomId room, int x = 0, int y = 0)` | Puts the map into a room, its top left at room pixel (x, y) (multiples of 8; a room is 512 x 512, what sticks out is left out). The room's own floor and walls are replaced where the map has tiles. Its walls hold from the next time Link comes in. |
+| `TiledPlace PutOutdoors(ModWorld world, int x, int y, bool darkWorld = false)` | Puts the map into an overworld, its top left at world pixel (x, y) (multiples of 8, as Game.Link.X / Y) of a world (null: the game's; `darkWorld`: its Dark World side). |
+| `override string ToString()` | The file's name. |
+| `static TiledMap Load(string path)` | Reads a map. In a mod: [ModContext.LoadTiledMap](#modcontext), which takes a path in the mod's folder. |
+
+<a id="tiledobject"></a>
+## TiledObject
+
+```csharp
+public sealed class TiledObject
+```
+
+An object of a Tiled map: a point, a rectangle, another shape, or a tile put anywhere.
+
+**Properties**
+
+| | |
+|---|---|
+| `string Class { get; }` | Its class ("": none). The name of a type of creature puts one there. |
+| `double Height { get; }` | Its height (a point's: 0). |
+| `int Id { get; }` | Its number in the map. |
+| `bool IsVisible { get; }` | It is shown in Tiled. |
+| `TiledLayer Layer { get; }` | The layer it is on. |
+| `string Name { get; }` | Its name. |
+| `IReadOnlyList<(double, double)> Points { get; }` | The corners of a polygon or the points of a line, pixels of the map; empty for the others. |
+| `TiledProperties Properties { get; }` | Its custom properties (its template's and its tile's too). |
+| `double Width { get; }` | Its width (a point's: 0). |
+| `double X { get; }` | Its left, pixels of the map. |
+| `double Y { get; }` | Its top, pixels of the map. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | Its name, class and place. |
+
+<a id="tiledplace"></a>
+## TiledPlace
+
+```csharp
+public sealed class TiledPlace
+```
+
+A Tiled map put somewhere in the game ([TiledMap.PutInRoom](#tiledmap), [TiledMap.PutOutdoors](#tiledmap)): its tiles are there, and each time Link comes in its creatures are (the objects whose class is a type's name: a game sprite's as `Octorok`, or a mod's). The other objects are the mod's to use: [TiledPlace.LinkEntered](#tiledplace), [TiledPlace.PlaceOf](#tiledplace).
+
+**Properties**
+
+| | |
+|---|---|
+| `IEnumerable<Sprite> Creatures { get; }` | Its creatures there now. |
+| `bool IsDarkWorld { get; }` | Outdoors: it is on the Dark World's side. |
+| `bool IsHere { get; }` | Link is where it is now: in its room, or in its world. |
+| `bool IsPut { get; }` | It is still there ([TiledPlace.Remove](#tiledplace) was not called). |
+| `GameEvent<TiledObject> LinkEntered { get; }` | Link came into the shape of one of its objects (his body's middle; a rectangle, an ellipse, a polygon or a tile, with a name or a class; not a creature's). |
+| `GameEvent<TiledObject> LinkLeft { get; }` | Link left the shape of one of its objects. |
+| `TiledMap Map { get; }` | The map. |
+| `RoomId? Room { get; }` | The room it is in; null: it is outdoors. |
+| `GameEvent<TiledSpawnArgs> Spawned { get; }` | One of the map's creatures was put, as Link came in: change it, or take it away. |
+| `ModWorld World { get; }` | Outdoors: the mod's world it is in; null: the game's. |
+| `int X { get; }` | Where its left is: a pixel of the room, or of the world. |
+| `int Y { get; }` | Where its top is. |
+
+**Methods**
+
+| | |
+|---|---|
+| `(int, int) PlaceOf(TiledObject o)` | Where the middle of an object of the map is, in world pixels as Game.Link.X / Y. |
+| `void Remove()` | Takes the map away: its tiles and its creatures. The game's own tiles show again (their behavior: the next time Link comes in). |
+
+<a id="tiledproperties"></a>
+## TiledProperties
+
+```csharp
+public sealed class TiledProperties
+```
+
+The custom properties of a thing in Tiled, by name (capitals or not). Those of a class are under both names: `door.room`. A color is written as Tiled does (#AARRGGBB), an object as its number.
+
+**Properties**
+
+| | |
+|---|---|
+| `IReadOnlyCollection<string> Names { get; }` | Their names. |
+
+**Methods**
+
+| | |
+|---|---|
+| `bool Flag(string name, bool otherwise = false)` | A property as yes or no; `otherwise` without it. |
+| `bool Has(string name)` | There is one of this name. |
+| `double Number(string name, double otherwise = 0)` | A property as a number; `otherwise` without it, or when it is not one. |
+| `string Text(string name, string otherwise = null)` | A property as text; `otherwise` without it. |
+
+<a id="tiledspawnargs"></a>
+## TiledSpawnArgs
+
+```csharp
+public struct TiledSpawnArgs : IEquatable<TiledSpawnArgs>
+```
+
+What [TiledPlace.Spawned](#tiledplace) tells. `Object`: The object of the map. `Sprite`: The creature put there.
+
+**Constructors**
+
+| | |
+|---|---|
+| `TiledSpawnArgs(TiledObject Object, Sprite Sprite)` | What [TiledPlace.Spawned](#tiledplace) tells. `Object`: The object of the map. `Sprite`: The creature put there. |
+
+**Properties**
+
+| | |
+|---|---|
+| `TiledObject Object { get; init; }` | The object of the map. |
+| `Sprite Sprite { get; init; }` | The creature put there. |
+
+<a id="tiledtileset"></a>
+## TiledTileset
+
+```csharp
+public sealed class TiledTileset
+```
+
+A tileset of a Tiled map.
+
+**Properties**
+
+| | |
+|---|---|
+| `string Class { get; }` | Its class ("": none). |
+| `string Name { get; }` | Its name. |
+| `TiledProperties Properties { get; }` | Its custom properties. |
+| `int TileHeight { get; }` | A tile's height, pixels. |
+| `int TileWidth { get; }` | A tile's width, pixels. |
+
+**Methods**
+
+| | |
+|---|---|
+| `string ClassOf(int tile)` | A tile's class ("": none). |
+| `TiledProperties PropertiesOf(int tile)` | A tile's custom properties. |
 
 <a id="tilelayer"></a>
 ## TileLayer

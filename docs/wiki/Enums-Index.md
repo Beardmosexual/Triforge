@@ -111,6 +111,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [StoryRule](StoryRule) | 10 | A question the game asks of its main story. Each rule has the game's own answer (given with it); a mod may answer it otherwise with [GameStory.SetRule](GameStory). |
 | [Terrain](Terrain) | 6 | What is broken (Game.Events.World.TerrainBroken, [WorldRegistry.Break](WorldRegistry)). |
 | [TileBehavior](TileBehavior) | 9 | How the game treats a tile (its tile attribute): Link, enemies and shots all follow it. |
+| [TiledLayerKind](TiledLayerKind) | 3 | What a layer of a Tiled map holds. |
 | [TileLayer](TileLayer) | 4 | The game's layer a mod's tile picture goes on (see [TileRegistry.SetPicture](TileRegistry)). |
 | [TransportEventKind](TransportEventKind) | 3 | What happened on a transport: a connection opened or closed, a frame of bytes arrived. |
 | [TrapKind](TrapKind) | 27 | What one of the game's traps does ([Trap](Trap)). Its enemies, balls and tiles are sprites like any other. |

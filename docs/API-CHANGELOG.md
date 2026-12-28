@@ -2,6 +2,17 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.21
+
+- **Maps drawn in Tiled.** `ModContext.LoadTiledMap` (`TiledMap`): a map as it was saved (`.tmx`, `.tmj`), put in a room (`PutInRoom`), outdoors (`PutOutdoors`) or made a world of
+  its own (`MakeWorld`): its layers, what its tiles do, its animated tiles, its creatures. `TiledPlace`: `Spawned`, `LinkEntered`, `LinkLeft`, `PlaceOf`, `Remove`. All that is in the
+  file can be read (`Layers`, `Objects`, `Tilesets`, `TiledProperties`). `"maps"` in the data files. See [Tiled and Aseprite](wiki/Tiled-and-Aseprite.md).
+- **Drawings of Aseprite.** `ModContext.LoadAseprite` (`AsepriteFile`): frames with their times, tags, layers, slices; `Look(tag)` (`AsepriteLook`) plays them on any creature, in four
+  directions if they are drawn. `LoadImage` takes them too, and `"look"` in the data files (`tag`, `layers`).
+- Both are read again when the file is saved while the game runs (`Changed`).
+- A saved state loaded in a place where the engine puts a mod's creatures (`AddSprite`, a data file's `spawns`) had them twice: those of the state, and new ones.
+- `spawns` in a room are put once the room is ready: on the way through a door they were cleared with the old room's. A file's `enemies` are read first, wherever they stand in it.
+
 ## 14.20
 
 - **The rooms of a big room, each by itself.** `Game.World.BigRoom` (`BigRoom`: `Parts`, `LinksPart`, `PartAt`, `this[RoomId]`): every room of the big room Link is in, wherever
