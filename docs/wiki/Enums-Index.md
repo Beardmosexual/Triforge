@@ -70,6 +70,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [PersonMove](PersonMove) | 3 | What a person does by himself. |
 | [PickupId](PickupId) | 20 | The game's sprite types of kind Pickup (the same values as [SpriteId](SpriteId)). |
 | [PlaceKind](PlaceKind) | 2 | What kind of place Link can be in. |
+| [PlaceReach](PlaceReach) | 4 | Whether Link can get to a place with what he has ([ItemPlace.Reach](ItemPlace)). |
 | [PlayerColor](PlayerColor) | 8 | A player's color in a game played together: their Link's tunic and name on the others' screens. |
 | [Precipitation](Precipitation) | 3 | What falls from the sky ([Sky.Fall](Sky)). |
 | [PrizeKind](PrizeKind) | 2 | What a dungeon gives once its boss is beaten. |
@@ -111,6 +112,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [TileBehavior](TileBehavior) | 9 | How the game treats a tile (its tile attribute): Link, enemies and shots all follow it. |
 | [TileLayer](TileLayer) | 4 | The game's layer a mod's tile picture goes on (see [TileRegistry.SetPicture](TileRegistry)). |
 | [TransportEventKind](TransportEventKind) | 3 | What happened on a transport: a connection opened or closed, a frame of bytes arrived. |
+| [TrapKind](TrapKind) | 27 | What one of the game's traps does ([Trap](Trap)). Its enemies, balls and tiles are sprites like any other. |
 | [UiTextSize](UiTextSize) | 4 | Size of text: the help and details, the lists, the titles. |
 | [WalkState](WalkState) | 3 | How a sprite that finds its way gets on ([Sprite.WalkTo](Sprite)). |
 | [WallSides](WallSides) | 6 | The sides where a sprite ran into a wall this frame (the game's sprite_wallcoll). |

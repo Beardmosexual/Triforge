@@ -179,7 +179,7 @@ public sealed class HdPrep
         p["Indoors"]?.SetValue(HdScene.Indoors ? 1f : 0f);
         p["WaterOnBg1"]?.SetValue(HdScene.WaterOnBg1 ? 1f : 0f);
         p["Chests"]?.SetValue(HdScene.Chests ? 1f : 0f);
-        p["InWorld"]?.SetValue(HdScene.Indoors || HdScene.Outdoors ? 1f : 0f);   // (the file select's Links are no flames)
+        p["InWorld"]?.SetValue(HdScene.Indoors ? 2f : HdScene.Outdoors && ZeldaRtl.Env.ppu.oamHasFire ? 1f : 0f);   // (the file select's Links are no flames)
         p["DrawnColumns"]?.SetValue(new Vector2(HdScene.DrawnFrom, HdScene.DrawnTo));
     }
 
@@ -291,7 +291,6 @@ public sealed class HdPrep
     {
         var a = Target(ref _maskA, w, h, SurfaceFormat.Color);
         var b = Target(ref _maskB, w, h, SurfaceFormat.Color);
-        Pass("WaterMask", a);
         var p = _fx.Parameters;
         p["ShoreTexture"]?.SetValue(_shores);
         p["ShorePlaces"]?.SetValue((float)_shores.Width);
@@ -302,7 +301,11 @@ public sealed class HdPrep
                 _waterColors[i] = new Vector4(HdScene.WaterColors[i].R, HdScene.WaterColors[i].G, HdScene.WaterColors[i].B, 1);
             p["WaterColors"]?.SetValue(_waterColors);
             p["WaterColorCount"]?.SetValue((float)HdScene.WaterColors.Count);
-            for (int step = 1; step <= HdScene.kShoreSteps; step++)
+        }
+        Pass("WaterMask", a);
+        if (HdScene.WaterColors.Count > 0)
+        {
+            for (int step = 1; step <= HdScene.kShoreSteps; step += 2)   // (two a pass)
             {
                 p["Step"]?.SetValue((float)step);
                 Pass("ShoreStep", b, a);

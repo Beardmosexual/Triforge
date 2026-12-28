@@ -81,8 +81,8 @@ public sealed class FrameRenderer
         WorldMapArt.Warm(_gd);   // the HD world map made ahead, a little each picture
         WorldMapArt.Prepare(_gd, frame + Math.Clamp(gameFrames, 0, 1));   // the real world on the HD world map
         _hd.Choose();   // (once it is known whether this picture is the map or the world)
-        // motion smoothing: the picture part of the way from the last frame to this one, the frame's side space not
-        // advanced again for its later pictures
+        ZeldaRtl.MoveView();   // (where the game is, not where a smoothed picture stands)
+        // motion smoothing: the picture part of the way from the last frame to this one
         bool smooth = MotionSmoothing.Apply(MotionSmoothing.Enabled ? Math.Clamp(gameFrames, 0, 1) : 1);
         double part = smooth ? Math.Clamp(gameFrames, 0, 1) : 1;
         ZeldaRtl.RepeatPicture = _picturesThisFrame++ > 0;

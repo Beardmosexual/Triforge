@@ -776,6 +776,7 @@ public static partial class Sprite
             ancilla_floor[3] = 0; ancilla_floor[4] = 0;
             Sprite_ProximityActivation();
         }
+        InTurn = false;   // port
         is_in_dark_world = (byte)(savegame_is_darkworld != 0 ? 1 : 0);
         if (submodule_index == 0)
             drag_player_x = drag_player_y = 0;
@@ -802,6 +803,7 @@ public static partial class Sprite
         if (allHeld) flag_unk1 = 1;
         Overlord_Main_stub();
         archery_game_out_of_arrows = 0;
+        InTurn = true;   // port
         for (int i = 15; i >= 0; i--)
         {
             cur_object_index = (byte)i;
@@ -815,6 +817,7 @@ public static partial class Sprite
             cur_object_index = (byte)i;
             ExecuteWithBank(i);
         }
+        InTurn = false;   // port
         if (allHeld) flag_unk1 = flagBefore;
         Garnish_ExecuteLowerSlots();
         byte_7E069E[0] = byte_7E069E[1] = 0;
@@ -822,6 +825,9 @@ public static partial class Sprite
         if (load_chr_halfslot_even_odd != 0)
             byte_7E0FC6 = load_chr_halfslot_even_odd;
     }
+
+    /// <summary>Port: the sprites are in their turn of the frame (a frame that failed there: until the next one's): none is moved to another slot.</summary>
+    internal static bool InTurn { get; private set; }
 
     // Port (modding, Game.SpritePalettes): a sprite with colors of its own: the OAM entries it writes in a palette it has
     // its own colors for carry them to the PPU (only while some sprite has any).
@@ -1159,7 +1165,7 @@ public static partial class Sprite
             }
             if (sprite_delay_aux4[k] != 0) sprite_delay_aux4[k]--;
         }
-        byte[] kSpritePrios = { 0x20, 0x10, 0x30, 0x30 };
+        ReadOnlySpan<byte> kSpritePrios = [0x20, 0x10, 0x30, 0x30];
         int floor = link_is_on_lower_level;
         if (floor != 3) floor = sprite_floor[k];
         sprite_obj_prio[k] = (byte)((sprite_obj_prio[k] & 0xcf) | kSpritePrios[floor]);
@@ -1394,8 +1400,8 @@ public static partial class Sprite
             new(-4, -4, 0x04ae, 0), new(12, -4, 0x44af, 0),
             new(0, 0, 0x04e7, 2), new(0, 0, 0x04e7, 2),
         };
-        byte[] kSpriteDrown_Oam_Flags = { 0, 0x40, 0xc0, 0x80 };
-        byte[] kSpriteDrown_Oam_Char = { 0xc0, 0xc0, 0xc0, 0xc0, 0xcd, 0xcd, 0xcd, 0xcb, 0xcb, 0xcb, 0xcb };
+        ReadOnlySpan<byte> kSpriteDrown_Oam_Flags = [0, 0x40, 0xc0, 0x80];
+        ReadOnlySpan<byte> kSpriteDrown_Oam_Char = [0xc0, 0xc0, 0xc0, 0xc0, 0xcd, 0xcd, 0xcd, 0xcb, 0xcb, 0xcb, 0xcb];
 
         if (sprite_ai_state[k] != 0)
         {
@@ -1485,7 +1491,7 @@ public static partial class Sprite
         if (sprite_delay_main[k] >= 0xc0) return;
         if ((sprite_delay_main[k] & 3) == 0) Misc.SpriteSfx_QueueSfx2WithPan(k, 0xc);
         if ((sprite_delay_main[k] & ((type == 0x92) ? 3 : 7)) != 0) return;
-        sbyte[] kSpriteExplode_RandomXY = { 0, 4, 8, 12, -4, -8, -12, 0, 0, 8, 16, 24, -24, -16, -8, 0 };
+        ReadOnlySpan<sbyte> kSpriteExplode_RandomXY = [0, 4, 8, 12, -4, -8, -12, 0, 0, 8, 16, 24, -24, -16, -8, 0];
         int jj = Sprite_SpawnDynamically(k, 0x1c, out SpriteSpawnInfo info);
         if (jj >= 0)
         {
@@ -1699,7 +1705,7 @@ public static partial class Sprite
         }
         byte type = sprite_type[k];
         if (type != 0x1b) Misc.SpriteSfx_QueueSfx3WithPan(k, 9);
-        if (type == 0x40) Set_save_ow_event_info((byte)overworld_screen_index, (byte)(Get_save_ow_event_info((byte)overworld_screen_index) | 0x40));
+        if (type == 0x40) Set_save_ow_event_info(OpenWorld.AreaOf(k), (byte)(Get_save_ow_event_info(OpenWorld.AreaOf(k)) | 0x40));
         else if (type == 0xec) { if (sprite_C[k] == 2) ThrowableScenery_TransmuteToDebris(k); return; }
         GameHost.Events.OnSpriteKilled(k);   // port: the layers above told
         if (sprite_state[k] == 10) { link_state_bits = 0; link_picking_throw_state = 0; }
@@ -1748,32 +1754,40 @@ public static partial class Sprite
     public static int Sprite_SpawnDynamicallyEx(int k, byte what, out SpriteSpawnInfo info, int j)
     {
         info = default;
+        int last = j;
         do
         {
             if (sprite_state[j] == 0)
             {
                 DungBigRoom.Spawned(j);   // port: a mod's big room: of the part of the sprite that makes it
-                sprite_type[j] = what;
-                sprite_state[j] = 9;
-                info.r0_x = Sprite_GetX(k);
-                info.r2_y = Sprite_GetY(k);
-                info.r4_z = sprite_z[k];
-                info.r5_overlord_x = (ushort)(overlord_x_lo[k] | (overlord_x_hi[k] << 8));
-                info.r7_overlord_y = (ushort)(overlord_y_lo[k] | (overlord_y_hi[k] << 8));
-                SpritePrep_LoadProperties(j);
-                if (player_is_indoors == 0)
-                    sprite_N_word[j] = 0xffff;
-                else
-                    sprite_N[j] = 0xff;
-                sprite_floor[j] = sprite_floor[k];
-                sprite_D[j] = sprite_D[k];
-                sprite_die_action[j] = 0;
-                sprite_subtype[j] = 0;
-                SpriteMakers.Set(j, k);   // port: who made it (mods)
+                SetUpSpawned(j, k, what, ref info);
                 break;
             }
         } while (--j >= 0);
+        if (j < 0 && last >= 10 && (j = DungBigRoom.AllocBeyond16()) >= 0)
+            SetUpSpawned(j, k, what, ref info);   // port: a big room's sixteen places taken (what asks for the first few, a boss, needs those)
         return j;
+    }
+
+    private static void SetUpSpawned(int j, int k, byte what, ref SpriteSpawnInfo info)
+    {
+        sprite_type[j] = what;
+        sprite_state[j] = 9;
+        info.r0_x = Sprite_GetX(k);
+        info.r2_y = Sprite_GetY(k);
+        info.r4_z = sprite_z[k];
+        info.r5_overlord_x = (ushort)(overlord_x_lo[k] | (overlord_x_hi[k] << 8));
+        info.r7_overlord_y = (ushort)(overlord_y_lo[k] | (overlord_y_hi[k] << 8));
+        SpritePrep_LoadProperties(j);
+        if (player_is_indoors == 0)
+            sprite_N_word[j] = 0xffff;
+        else
+            sprite_N[j] = 0xff;
+        sprite_floor[j] = sprite_floor[k];
+        sprite_D[j] = sprite_D[k];
+        sprite_die_action[j] = 0;
+        sprite_subtype[j] = 0;
+        SpriteMakers.Set(j, k);   // port: who made it (mods)
     }
 
     public static void Sprite_SetSpawnedCoordinates(int k, ref SpriteSpawnInfo info)
@@ -1883,7 +1897,7 @@ public static partial class Sprite
             if (overlord_type[i] == 0x14 || overlord_type[i] == 0x18)
                 return false;
         }
-        return true;
+        return !DungBigRoom.Active || DungBigRoom.WaitingClear();   // port: a big room's that wait for a place
     }
 
     // --- Hitbox Functions ---
@@ -2340,14 +2354,14 @@ public static partial class Sprite
 
     public static byte Sprite_ConvertVelocityToAngle(byte x, byte y)
     {
-        byte[] kTab0 = {
+        ReadOnlySpan<byte> kTab0 = [
             0, 0, 1, 1, 1, 2, 2, 2, 0, 0, 15, 15, 15, 14, 14, 14,
             8, 8, 7, 7, 7, 6, 6, 6, 8, 8, 9, 9, 9, 10, 10, 10,
-        };
-        byte[] kTab1 = {
+        ];
+        ReadOnlySpan<byte> kTab1 = [
             4, 4, 3, 3, 3, 2, 2, 2, 12, 12, 13, 13, 13, 14, 14, 14,
             4, 4, 5, 5, 5, 6, 6, 6, 12, 12, 11, 11, 11, 10, 10, 10,
-        };
+        ];
         int s = ((y >> 7) + (x >> 7) * 2) * 8;
         if (Sign8(x)) x = (byte)(-(sbyte)x);
         if (Sign8(y)) y = (byte)(-(sbyte)y);
@@ -3093,8 +3107,8 @@ public static partial class Sprite
     public static void Sprite_ApplyConveyor(int k, int j)
     {
         if ((frame_counter & 1) == 0) return;
-        sbyte[] kConveyorAdjustment_X = { 0, 0, -1, 1 };
-        sbyte[] kConveyorAdjustment_Y = { -1, 1, 0, 0 };
+        ReadOnlySpan<sbyte> kConveyorAdjustment_X = [0, 0, -1, 1];
+        ReadOnlySpan<sbyte> kConveyorAdjustment_Y = [-1, 1, 0, 0];
         Sprite_SetX(k, Sprite_GetX(k) + kConveyorAdjustment_X[j - 0x68]);
         Sprite_SetY(k, Sprite_GetY(k) + kConveyorAdjustment_Y[j - 0x68]);
     }
@@ -3124,9 +3138,9 @@ public static partial class Sprite
     }
     public static void Prepare_ApplyRumbleToSprites()
     {
-        sbyte[] kApplyRumble_X = { -32, -32, -32, 16 };
-        sbyte[] kApplyRumble_Y = { -32, 32, -24, -24 };
-        byte[] kApplyRumble_WH = { 0x50, 0x50, 0x20, 0x20, 0x50, 0x50 };
+        ReadOnlySpan<sbyte> kApplyRumble_X = [-32, -32, -32, 16];
+        ReadOnlySpan<sbyte> kApplyRumble_Y = [-32, 32, -24, -24];
+        ReadOnlySpan<byte> kApplyRumble_WH = [0x50, 0x50, 0x20, 0x20, 0x50, 0x50];
         int j = link_direction_facing >> 1;
         SpriteHitBox hb = default;
         ushort hx = (ushort)(link_x_coord + kApplyRumble_X[j]);
@@ -3324,7 +3338,7 @@ public static partial class Sprite
 
     public static int Sprite_ShowSolicitedMessage(int k, ushort msg)
     {
-        byte[] kShowMessageFacing_Tab0 = { 4, 6, 0, 2 };
+        ReadOnlySpan<byte> kShowMessageFacing_Tab0 = [4, 6, 0, 2];
         dialogue_message_index = msg;
         if (!Sprite_CheckDamageToLink_same_layer(k) || Sprite_CheckIfLinkIsBusy() || !Sprite_PressedAFacing(k) || sprite_delay_aux4[k] != 0 || link_auxiliary_state == 2) return sprite_D[k];
         byte dir = Sprite_DirectionToFaceLink(k);
@@ -3564,8 +3578,8 @@ public static partial class Sprite
     }
     public static void ThrowableScenery_ScatterIntoDebris(int k)
     {
-        sbyte[] kScatterDebris_X = { -8, 8, -8, 8 };
-        sbyte[] kScatterDebris_Y = { -8, -8, 8, 8 };
+        ReadOnlySpan<sbyte> kScatterDebris_X = [-8, 8, -8, 8];
+        ReadOnlySpan<sbyte> kScatterDebris_Y = [-8, -8, 8, 8];
         if (!Sign8(sprite_C[k]) && sprite_C[k] >= 6)
         {
             for (int i = 3; i >= 0; i--)
@@ -3677,8 +3691,9 @@ public static partial class Sprite
     public static void Sprite_ApplyCalculatedDamage(int k, int a)
     {
         if ((sprite_flags3[k] & 0x40) != 0 || sprite_type[k] >= 0xD8) return;
-        // port: a mod's sprite type may be hurt as another (Game.Sprites[..].HurtLike)
-        int di = damage_type_determiner * 8 | Get_enemy_damage_data(GameHost.Enemies.HurtLike(sprite_type[k]) * 16 | damage_type_determiner);
+        // port: a mod's sprite type may be hurt as another (Game.Sprites[..].HurtLike), or its own way (.WeaponRows)
+        int hurt = GameHost.Enemies.HurtLike(sprite_type[k]);
+        int di = damage_type_determiner * 8 | GameHost.Enemies.WeaponRow(hurt, damage_type_determiner, Get_enemy_damage_data(hurt * 16 | damage_type_determiner));
         byte dmg = GameHost.Items.WeaponDamage(di, kEnemyDamages[di]);   // port: the game data's own damages (the editor's database)
         // port: Game.ItemFunctions: a stun (251 and up) by the boomerang (class 0) or the hookshot (7) taken away does nothing
         if (dmg >= 251 && (damage_type_determiner == 0 && (GameHost.Items.Stuns & 1) == 0 || damage_type_determiner == 7 && (GameHost.Items.Stuns & 2) == 0))
@@ -3867,9 +3882,9 @@ public static partial class Sprite
     public static void Palette_Load_Shield() { LoadGfx.Palette_Load_Shield(); }
     public static void Overworld_SubstituteAlternateSecret()
     {
-        byte[] kSecretSubst_Tab0 = { 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 6, 4, 4, 6, 0, 0, 15, 15, 4, 5, 5, 4, 6, 6, 15, 15, 4, 5, 5, 7, 6, 6, 31, 31, 4, 7, 7, 4, 6, 6, 6, 7, 2, 0, 0, 0, 0, 0, 6, 6, 2, 0, 0, 0, 0, 0 };
-        byte[] kSecretSubst_Tab2 = { 1, 1, 1, 1, 15, 1, 1, 18, 16, 1, 1, 1, 17, 1, 1, 3 };
-        byte[] kSecretSubst_Tab1 = { 0, 0, 0, 0, 2, 0, 0, 8, 16, 0, 0, 0, 1, 0, 0, 0 };
+        ReadOnlySpan<byte> kSecretSubst_Tab0 = [0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 6, 4, 4, 6, 0, 0, 15, 15, 4, 5, 5, 4, 6, 6, 15, 15, 4, 5, 5, 7, 6, 6, 31, 31, 4, 7, 7, 4, 6, 6, 6, 7, 2, 0, 0, 0, 0, 0, 6, 6, 2, 0, 0, 0, 0, 0];
+        ReadOnlySpan<byte> kSecretSubst_Tab2 = [1, 1, 1, 1, 15, 1, 1, 18, 16, 1, 1, 1, 17, 1, 1, 3];
+        ReadOnlySpan<byte> kSecretSubst_Tab1 = [0, 0, 0, 0, 2, 0, 0, 8, 16, 0, 0, 0, 1, 0, 0, 0];
         if ((Misc.GetRandomNumber() & 1) != 0) return;
         int n = 0;
         for (int j = 15; j >= 0; j--) { if (sprite_state[j] != 0 && sprite_type[j] != 0x6c) n++; }
@@ -4069,10 +4084,10 @@ public static partial class Sprite
     }
     public static void Sprite_SpawnBigSplash(int k)
     {
-        sbyte[] kSpawnSplashRing_X = { -8, -5, 4, 13, 16, 13, 4, -5 };
-        sbyte[] kSpawnSplashRing_Y = { 4, -5, -8, -5, 4, 13, 16, 13 };
-        sbyte[] kSpawnSplashRing_Xvel = { -8, -6, 0, 6, 8, 6, 0, -6 };
-        sbyte[] kSpawnSplashRing_Yvel = { 0, -6, -8, -6, 0, 6, 8, 6 };
+        ReadOnlySpan<sbyte> kSpawnSplashRing_X = [-8, -5, 4, 13, 16, 13, 4, -5];
+        ReadOnlySpan<sbyte> kSpawnSplashRing_Y = [4, -5, -8, -5, 4, 13, 16, 13];
+        ReadOnlySpan<sbyte> kSpawnSplashRing_Xvel = [-8, -6, 0, 6, 8, 6, 0, -6];
+        ReadOnlySpan<sbyte> kSpawnSplashRing_Yvel = [0, -6, -8, -6, 0, 6, 8, 6];
         Misc.SpriteSfx_QueueSfx2WithPan(k, 0x24);
         for (int i = 7; i >= 0; i--)
         {
@@ -4126,7 +4141,7 @@ public static partial class Sprite
     public static int GarnishAlloc() { return GarnishAllocLimit(29) /* GarnishAlloc */; }
     public static void Sprite_SpawnSparkleGarnish(int k)
     {
-        sbyte[] kSparkleGarnish_Coord = { -4, 0, 4, 8 };
+        ReadOnlySpan<sbyte> kSparkleGarnish_Coord = [-4, 0, 4, 8];
         if ((frame_counter & 3) != 0)
             return;
         int j = GarnishAllocForce();

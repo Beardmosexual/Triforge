@@ -16,6 +16,7 @@
 - [Dedicated server](Dedicated-Server)
 - [Running a benchmark](Running-a-Benchmark)
 - [Troubleshooting](Troubleshooting)
+- [Translating Triforge](Translating)
 - [FAQ](FAQ)
 
 **Create**

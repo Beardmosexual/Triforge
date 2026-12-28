@@ -13,6 +13,10 @@ public abstract partial class Sprite
     /// <summary>The game's type of the one that made it, even when that one is gone since; null: none did.</summary>
     public SpriteType MakerType => Exists && SpriteMakers.TypeOf(Slot) is >= 0 and var type && type < Game.Sprites.Count ? Game.Sprites[(SpriteId)type] : null;
 
+    // What a guard sends ahead of him to look for Link (the game's Sprite_SpawnProbeAlways): invisible, and of the blue soldier's type. Not a creature: it
+    // keeps to the game's own code, and nobody fights it.
+    internal bool IsScout => ModType == null && Exists && sprite_type[Slot] == 0x41 && sprite_C[Slot] != 0;
+
     /// <summary>It was shot, thrown or dropped by another, whatever its type (a Stalfos's bone is of the Stalfos's own type).</summary>
     public bool IsShot => Exists && (Kind == ActorKind.Projectile || ModType == null && SpriteMakers.IsShot(Slot));
 

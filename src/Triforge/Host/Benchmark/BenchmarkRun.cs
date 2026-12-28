@@ -116,9 +116,9 @@ internal sealed class BenchmarkRun
 
     /// <summary>Why none can be played now, in words for the player; null: one can.</summary>
     public static string Refusal() =>
-        Running != null || SpeedTest.Running != null ? "A test is running already."
-        : GameNet.Instance.Sessions.Any(s => s.IsConnected) ? "Leave the game played together first."
-        : Replay.Recording || Replay.Playing && !ReplayPlayer.Active ? "A mod is recording or playing a replay: end it first." : null;
+        Running != null || SpeedTest.Running != null ? Language.Say("A test is running already.")
+        : GameNet.Instance.Sessions.Any(s => s.IsConnected) ? Language.Say("Leave the game played together first.")
+        : Replay.Recording || Replay.Playing && !ReplayPlayer.Active ? Language.Say("A mod is recording or playing a replay: end it first.") : null;
 
     /// <summary>The player's game is put aside, the benchmark's begins.</summary>
     public void Start()

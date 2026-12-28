@@ -232,7 +232,7 @@ internal static class ReplayPlayer
         }
         End();
         UiScreens.CloseAll();
-        UiScreens.Open(new ConfirmScreen(new Question("This replay cannot be played", string.Join(" ", problems), Array.Empty<(string, string)>(), null, "OK"), () => { }));
+        UiScreens.Open(new ConfirmScreen(new Question(Language.Say("This replay cannot be played"), string.Join(" ", problems), Array.Empty<(string, string)>(), null, "OK"), () => { }));
         return false;
     }
 
@@ -259,7 +259,7 @@ internal static class ReplayPlayer
             Add(goesOn: true, s_parts[s_part].Setup, s_parts[s_part].From + s_at);
         bool music = ZeldaRtl.MusicPlayingHeard;
         ZeldaRtl.MusicPlayingGiven = music ? 1 : 0;   // the frame takes what is kept
-        s_parts[s_part].Frames.Add(new FrameInput((ushort)buttons, music, Replay.Controls));
+        s_parts[s_part].Frames.Add(new FrameInput((ushort)buttons, music, Replay.Controls, Replay.Pointer));
         Total++;
         return buttons;
     }
@@ -482,7 +482,7 @@ internal static class ReplayPlayer
     {
         if (!Active || UiScreens.IsOpen || s_goal < 0 && Now > s_hintUntil)
             return;
-        string text = s_goal >= 0 ? "Going to that moment..." : s_live ? "The game is yours. L3 or Tab: back to the replay" : "L3 or Tab: controls";
+        string text = s_goal >= 0 ? Language.Say("Going to that moment...") : s_live ? Language.Say("The game is yours. L3 or Tab: back to the replay") : Language.Say("L3 or Tab: controls");
         Say(p, text);
     }
 

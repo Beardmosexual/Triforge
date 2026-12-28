@@ -86,6 +86,7 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public bool TrinexxNoIceFloor => false;
     public bool MothulaHasNoSpikes() => false;
     public int HurtLike(int type) => type;
+    public int WeaponRow(int type, int weapon, int game) => game;
     public bool CopyingEyegores => false;
     public bool TerrorpinsWander => false;
     public bool KodongosGiveUp => false;
@@ -140,6 +141,9 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public bool[] PrizeCrystal => null;
     public byte[] PrizeBit => null;
     public byte[] PrizeFalling => null;
+    public IDungeonPrize OwnPrize(int dungeon) => null;
+    public ushort[] TurtleRockPegs => null;
+    public bool StarsHoldDoors => true;
     public bool Inverted => false;
     public bool? AgahnimDoorLocks() => null;
     public bool MirrorBonksAt(int x, int y) => false;

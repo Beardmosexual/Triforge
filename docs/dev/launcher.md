@@ -27,6 +27,13 @@ never references the engine and talks to the game only through files and the gam
   through the launcher (`Host/LauncherGate`, SDL's message box, with "Open the launcher"). The **debug profile**
   (`Profiles\Debug`: `--debug-profile`, or `--mods`, a mod being made in Visual Studio) is automatic and never shown
   nor changed by the launcher; its mods are the game's own `Mods\` unless `--mods` names others.
+- **The profiles' folder may be another one** (Settings; `launcher.json`'s `folder`, `ProfileStore.Use`), so that a cloud drive carries
+  them from one computer to the other. They are copied under a name no launcher takes for a profile, then given their own, `profile.json`
+  last: one without it is still coming (`ProfileStore.Coming`), not shown and never written in. This computer's own go to the removed things
+  once copied. The folder not there: said on Home and Profiles, nothing made in its place. `playing.json` in the profile
+  (`src/Triforge.Game/SharedProfile.cs`, built into both programs; the game is given `--shared-profile <computer>`) says which computer plays
+  it - a number drawn at random, `LauncherSettings.Computer`, never its name - and, the game over, what each file of `saves\` holds: the page asks
+  before playing one that is open elsewhere or whose files are not all there (`play.elsewhere`).
 - The launcher's own files: the game's `LauncherData\` (`launcher.json`: the profile chosen; `deleted\`: what was
   removed or deleted, never lost by a click). At its very first start it makes "My game" from what the game's
   folder held before profiles (`saves\`, `Mods\`, `settings.json`, copied).
@@ -115,7 +122,8 @@ never references the engine and talks to the game only through files and the gam
    tab; the game got a Volume, a sound quality and the controller's stick (moves Link, dead zone) at the same time.
    **The launcher's Settings** (done; LauncherData\settings.json): while the game runs (step aside and come back, stay
    open, close; on a Steam Deck stepping aside is closing: with a window of the launcher's still there the controller can stay
-   the desktop's, typing Escape and Enter in the game, so the game opens the launcher again as it ends: `--launcher-after`), a copy
+   the desktop's, typing Escape and Enter in the game, so the game opens the launcher again as it ends: `--launcher-after`; none of this
+   for a profile started with `--play=<profile>`, from Steam or a shortcut: no window of the launcher at all, `Model/DirectStart.cs`), a copy
    before each game and how many kept, the page it opens on, reduce motion, its folders (the
    game, the profiles, the deleted things: open, empty), its version; its window's place and size kept.
 7. **The game's side** (done) — the MODS tab only shows the mods (each line's help: managing them is the launcher's).
@@ -269,9 +277,27 @@ A file given to the launcher ("Open with", its icon, a drop on its window; on An
 - **One launcher**: it holds `LauncherData\launcher.lock`; a second start with files leaves their names in `LauncherData\asked\`
   for the first one, brings it forward and ends. With no file, a second launcher opens as before.
 - **Said to the systems**: the Windows setup lists Triforge under "Open with" for these kinds, without taking them from another
-  program (only .tfmod opens with it); the Flatpak knows .tfmod and .aplttp; macOS: the drop on the window only (its "Open with"
+  program (only .tfmod opens with it); the Flatpak knows .tfmod, .aplttp and .aplttpbeta; macOS: the drop on the window only (its "Open with"
   goes through events the window library does not give).
 - Tests: `--TF_SELFTEST` (given, two launchers), and a file as the launcher's argument with `--DEVPORT` for the real page.
+
+## The languages
+The launcher and the texts Triforge adds to the game in the player's language: one file per language, `src/Triforge/Languages/<code>.po`
+(the translators' usual format: the English, then theirs; `X-Name`, the language's name as its speakers write it), delivered with the game
+in `Languages/`. The players make them (wiki, `Translating.md`); a text not translated shows in English. Not in it: the game's own dialogues,
+the mods' texts, the GD Editor, the news, the logs and what the team reads in a bug report.
+- **`python tools/texts.py`** (the game built before) gathers the texts and writes `Triforge.pot`, then brings each language's file up to
+  date: what is new is added empty, what is gone taken away. It says what each one misses and refuses a text whose `{0}` are not the
+  English one's. `--check` writes nothing and stops when `Triforge.pot` is not up to date: `release-push.sh` runs it.
+- **A new sentence**: in the page, `txt(...)` or `T(...)` around one that holds a name or a number (each `${...}` is a hole `{0}`),
+  `esc(...)` for what others wrote (a mod's name, a profile's: never translated); `plural(n, 'mod')` for a number of things. In C#,
+  `Language.Say("...")` where it is shown; in the game, an `EngineTexts` line. Then `tools/texts.py`.
+- The page is translated as it is drawn (`Lang` in `ui/app.js`: a watcher over the texts and names that appear), so its code stays in English.
+- The language: the player's choice (Settings, Language; `LauncherSettings.Language`), else the system's when there is a file for it
+  ("pt-BR", else "pt", else another "pt-..."). A `.po` dropped on the window is kept in `LauncherData/Languages` and chosen: it goes
+  before the delivered one of the same code. The game is given the file (`--language`); its font has Europe's Latin letters
+  (`Content/Fonts/*.spritefont`), no other alphabet.
+- Tests: `SelfTestLanguage`; `bash tools/launcher-shots.sh --language=FILE.po ...` for the pictures.
 
 ## Accessibility
 The page has its landmarks (the menu, the page), tabs with their roles and the arrow keys, every action a real

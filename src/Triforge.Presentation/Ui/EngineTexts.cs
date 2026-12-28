@@ -30,17 +30,19 @@ public interface IText
 
 /// <summary>
 /// One text of the engine's own screens (the options, the pause menu, the mods' pages, the loading screen...): its
-/// key, the text it was made with, the text shown now (a mod may change it). A text with {0}, {1}... has parts filled
+/// key, the text it was made with, the text shown now: in the player's language, or a mod's (which may change it). A text with {0}, {1}... has parts filled
 /// in when shown (<see cref="Format"/>).
 /// </summary>
 public sealed class EngineText : IText
 {
     private string _set;
+    private readonly string _spoken;   // in the player's language (Triforge.Language)
 
     internal EngineText(string key, string original, string where)
     {
         Key = key;
         Original = original ?? "";
+        _spoken = Language.Of(Original) ?? Original;
         Where = where;
     }
 
@@ -53,13 +55,13 @@ public sealed class EngineText : IText
     /// <summary>Where it shows, in words.</summary>
     public string Where { get; }
 
-    /// <summary>The text it was made with.</summary>
+    /// <summary>The text it was made with, in English.</summary>
     public string Original { get; }
 
-    /// <summary>The text shown now; set it to show another (null: the original back).</summary>
+    /// <summary>The text shown now, in the player's language when it is translated; set it to show another (null: that one back).</summary>
     public string Text
     {
-        get => _set ?? Original;
+        get => _set ?? _spoken;
         set => _set = value;
     }
 
@@ -92,6 +94,7 @@ internal static class EngineTexts
 {
     private static readonly Dictionary<string, EngineText> s_byKey = new(StringComparer.Ordinal);
     private static readonly List<EngineText> s_all = new();
+    private static readonly List<(string Text, string Where)> s_bySystem = new();
 
     static EngineTexts() { }   // every declared text made at the first use of the class
 
@@ -102,6 +105,16 @@ internal static class EngineTexts
         s_all.Add(t);
         return t;
     }
+
+    // a text that is not the same on a phone, on Linux and elsewhere
+    private static EngineText BySystem(string key, string phone, string linux, string elsewhere, string where)
+    {
+        s_bySystem.AddRange(new[] { (phone, where), (linux, where), (elsewhere, where) });
+        return Add(key, OperatingSystem.IsAndroid() ? phone : OperatingSystem.IsLinux() ? linux : elsewhere, where);
+    }
+
+    /// <summary>The texts that change with the system, as every system says them (for the translators' list, made on one of them).</summary>
+    internal static IReadOnlyList<(string Text, string Where)> OnOtherSystems => s_bySystem;
 
     /// <summary>A text by key, or null.</summary>
     public static EngineText Find(string key)
@@ -156,7 +169,7 @@ internal static class EngineTexts
 
     private static void MakeSettings()
     {
-        foreach (var tab in GameSettings.Tabs)
+        foreach (var tab in GameSettings.Tabs.Append("MODS"))
             Tab(tab);
         for (int i = 0; i < GameSettings.Tabs.Length; i++)
             foreach (var s in GameSettings.InTab(i, hidden: true))
@@ -230,7 +243,7 @@ internal static class EngineTexts
     public static readonly EngineText PauseOptions = Add("pause.options", "Options", "the pause menu");
     public static readonly EngineText PauseSave = Add("pause.save", "Save", "the pause menu");
     public static readonly EngineText PauseReset = Add("pause.reset", "Return to title screen", "the pause menu");
-    public static readonly EngineText PauseQuit = Add("pause.quit", OperatingSystem.IsAndroid() ? "Quit to the launcher" : OperatingSystem.IsLinux() ? "Quit the game" : "Quit to desktop", "the pause menu");
+    public static readonly EngineText PauseQuit = BySystem("pause.quit", "Quit to the launcher", "Quit the game", "Quit to desktop", "the pause menu");
     public static readonly EngineText PauseSaved = Add("pause.saved", "Saved", "the pause menu, once saved");
     public static readonly EngineText PauseSaveAndReset = Add("pause.saveandreset", "Save and return to title", "the pause menu's question");
     public static readonly EngineText PauseSaveAndQuit = Add("pause.saveandquit", "Save and quit", "the pause menu's question");
@@ -241,7 +254,7 @@ internal static class EngineTexts
     public static readonly EngineText PauseBack = Add("pause.back", "Back", "the pause menu's question");
     public static readonly EngineText PauseUnsaved = Add("pause.unsaved", "Your progress since the last save is not saved yet.", "the pause menu's question");
     public static readonly EngineText PauseAskReset = Add("pause.askreset", "Return to the title screen?", "the pause menu's question");
-    public static readonly EngineText PauseAskQuit = Add("pause.askquit", OperatingSystem.IsAndroid() ? "Quit to the launcher?" : OperatingSystem.IsLinux() ? "Quit the game?" : "Quit to desktop?", "the pause menu's question");
+    public static readonly EngineText PauseAskQuit = BySystem("pause.askquit", "Quit to the launcher?", "Quit the game?", "Quit to desktop?", "the pause menu's question");
     public static readonly EngineText PauseTitle = Add("pause.title", "Paused", "the pause menu: its title");
     public static readonly EngineText PauseFile = Add("pause.file", "Game file {0}", "the pause menu: the game file played ({0}: 1, 2 or 3)");
     public static readonly EngineText PauseNoFile = Add("pause.nofile", "No game file is played", "the pause menu: on the title and the file select");
@@ -434,7 +447,7 @@ internal static class EngineTexts
     public static readonly EngineText OptionsOff = Add("options.off", "Off", "the options' switches");
     public static readonly EngineText OptionsRestart = Add("options.restart", "restart", "the options: a setting waiting for the next start");
     public static readonly EngineText OptionsAtOnce = Add("options.atonce", "Applies at once.", "the options' help");
-    public static readonly EngineText OptionsNextStart = Add("options.nextstart", "Applies the next time the game starts.", "the options' help");
+    public static readonly EngineText OptionsNextStart = Add("options.nextstart", "Applies at the next start.", "the options' help");
     public static readonly EngineText OptionsOriginal = Add("options.original", "Original game: {0}", "the options' help ({0}: the choice)");
     public static readonly EngineText OptionsResetLine = Add("options.reset", "Original game settings", "the options: each tab's last line");
     public static readonly EngineText OptionsResetOk = Add("options.reset.ok", "Restore…", "the options: each tab's last line");
@@ -499,6 +512,7 @@ internal static class EngineTexts
     public static readonly EngineText HudLife = Add("hud.life", "Life", "a piece of the HUD, its name (options, Video, Move the HUD)");
     public static readonly EngineText HudFloor = Add("hud.floor", "Floor, big bomb", "a piece of the HUD, its name: a dungeon's floor, the big bomb's countdown (options, Video, Move the HUD)");
     public static readonly EngineText HudNotifications = Add("hud.notifications", "Messages of what is found", "a piece of the HUD, its name: the mods' cards at the right (options, Video, Move the HUD)");
+    public static readonly EngineText HudItemLine = Add("hud.itemline", "Line of items", "a piece of the HUD, its name: the items in a line while L or R is held");
     public static readonly EngineText HudButtonItems = Add("hud.buttonitems", "Items on L, R and X", "a piece of the HUD, its name (options, Video, Move the HUD)");
 
     public static readonly EngineText ButtonsTitle = Add("buttons.title", "Buttons", "the buttons (options, Controls, Change buttons)");
@@ -680,6 +694,7 @@ internal static class EngineTexts
     public static readonly EngineText FilesClosed = Add("files.closed", "This folder cannot be opened.", "the player's files");
     public static readonly EngineText FilesTooBig = Add("files.toobig", "This file is too big.", "the player's files");
     public static readonly EngineText FilesNotKept = Add("files.notkept", "The file could not be written here.", "the player's files");
+    public static readonly EngineText FilesReadOnly = Add("files.readonly", "Triforge can read this folder, not write in it.", "the player's files: a folder where no file can be kept");
     public static readonly EngineText FilesNoTaker = Add("files.notaker", "No mod opens this file", "a file given to the game that no mod takes: the card's title");
     public static readonly EngineText FilesUnread = Add("files.unread", "This file could not be read", "a file given to the game: the card's title");
     public static readonly EngineText HintAbove = Add("hints.above", "Folder above", "the keys' help");

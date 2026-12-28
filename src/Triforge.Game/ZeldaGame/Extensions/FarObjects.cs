@@ -7,7 +7,7 @@ namespace Triforge.ZeldaGame;
 /// Port (modding, Game.Camera.ZoomTo): what stands in a picture grown wider and taller than the player's own (<see cref="ExtZoom"/>),
 /// far from the console's screen. The game draws with 8 bits of height and 9 of width, and its code hides or drops what is past
 /// them: such an object runs as if the view stood by it, and each entry of the OAM it writes says how far that was
-/// (Ppu.oamOff). Its own place in the world is never touched. Nothing at all in a picture of the usual size.
+/// (Ppu.oamOff). Its own place in the world is never touched. The same in the picture of a 32:9 screen; nothing at all in one of the usual size.
 /// </summary>
 public static class FarObjects
 {
@@ -26,7 +26,7 @@ public static class FarObjects
     public static void Begin(int x, int y)
     {
         var ppu = ZeldaRtl.Env.ppu;
-        if (ppu is not { Grown: true } || s_depth++ != 0)
+        if (ppu is not { ReachesFar: true } || s_depth++ != 0)
             return;
         for (int e = 0; e < 128; e++)
             s_before[e] = At(e);

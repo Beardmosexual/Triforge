@@ -101,6 +101,7 @@ public sealed class HdLayers
         var ppu = ZeldaRtl.Env.ppu;
         ppu.hudApart = !IsPreview && !WorldMapArt.Drawn && Presentation.Hd.Lens.Wanted;
         ppu.enhCapture = NeedWater || NeedLightMap || Mods.NeedScene;
+        SpriteFires.Mark(ppu, NeedLightMap);
         ppu.extMixKept = WaterOn || Mods.AtWater;   // (the water is drawn over the picture: what is see-through goes over it)
         ppu.enhNoMath = (LightsOn || Mods.Takes(FxStep.Lights)) && HdScene.InDarkRoom() || HdScene.GameRainHidden()
             || HdScene.SunHidden();   // (the rain overlay and the woods' sunlit canopy are the color math)
@@ -353,6 +354,8 @@ public sealed class HdLayers
             Presentation.Hd.SkyFx.RainbowRadius, sky) : Vector4.Zero);
     }
 
+    private const int FewLights = 5;   // (Screen.fx, FEW_LIGHTS)
+    private readonly Vector4[] _fewLights = new Vector4[FewLights], _fewLightTints = new Vector4[FewLights];
     private float _nightTintMax = 1.1f;   // the strongest of the night's lights' colors (their picture holds 0 .. 1)
 
     // How far Link is out of the doorway he comes out of, down (1: out, or in none): his lamp's light comes out with him. Till then
@@ -395,8 +398,17 @@ public sealed class HdLayers
             if (l != null)
                 _nightTintMax = Math.Max(_nightTintMax, Math.Max(l.Color.Red, Math.Max(l.Color.Green, l.Color.Blue)));
         }
-        fx.Parameters["GradeLights"].SetValue(_gradeLights);
-        fx.Parameters["GradeLightTints"].SetValue(_gradeLightTints);
         fx.Parameters["NightTintMax"].SetValue(_nightTintMax);
+        if (lights.Count > FewLights)
+        {
+            fx.Parameters["GradeLights"].SetValue(_gradeLights);
+            fx.Parameters["GradeLightTints"].SetValue(_gradeLightTints);
+            return;
+        }
+        Array.Copy(_gradeLights, _fewLights, FewLights);
+        Array.Copy(_gradeLightTints, _fewLightTints, FewLights);
+        fx.Parameters["FewLights"].SetValue(_fewLights);
+        fx.Parameters["FewLightTints"].SetValue(_fewLightTints);
+        fx.CurrentTechnique = fx.Techniques["NightFewLights"];
     }
 }

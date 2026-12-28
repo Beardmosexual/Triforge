@@ -87,7 +87,7 @@ public sealed partial class ShaderPipeline
             _screenEffect ??= _content.Load<Effect>("Shaders/Screen");
             var cfg = Config.Instance;
             var used = Shaders.Passes(cfg.Filter, cfg.ScreenEffect);
-            used.AddRange(new[] { "Water", "Lights", "Atmosphere", "NightLights", "Grade", "Brightness" });
+            used.AddRange(new[] { "Water", "Lights", "Atmosphere", "NightLights", "NightFewLights", "Grade", "Brightness" });
             if (Presentation.Ui.UiScreens.HasUnder)
                 used.Add("Under");
             EffectWarmup.Draw(_gd, _screenEffect, used);

@@ -64,12 +64,18 @@ public static class ExtZoom
 
     public static void Reset()
     {
+        Forget();
+        ZeldaRtl.Env.ppu?.Shrink();
+    }
+
+    /// <summary>As without a zoom, the picture's size not yet (<see cref="SetPicture"/>): a saved state is about to say its own.</summary>
+    internal static void Forget()
+    {
         s_zoom = s_zoomFrom = s_zoomTo = s_least = Zoom = Before = 1;
         LooksAt = LookedAt = s_aimFrom = new(0, 0, 1);
         s_hasPlace = false;
         s_zoomStep = s_zoomSteps = s_aimStep = s_aimSteps = 0;
         s_size = 0;
-        ZeldaRtl.Env.ppu?.Shrink();
     }
 
     /// <summary>A game frame ran.</summary>
@@ -109,9 +115,10 @@ public static class ExtZoom
 
     private static double Ease(double t) => t * t * (3 - 2 * t);
 
-    /// <summary>The world is on the screen (in play, under a text or the item menu, while a door closes on it), not a map or another screen.</summary>
+    /// <summary>The world is on the screen (in play, under a text or the item menu, while a door closes on it), not a map or another
+    /// screen; nor Link's end (0x12), whose red screen, texts and hand belong together.</summary>
     public static bool ShowsWorld => GameHost.PortAdditions
-        && main_module_index is >= 0x07 and <= 0x0c or 0x0e or >= 0x0f and <= 0x13 or 0x15 or 0x16 or 0x18
+        && main_module_index is >= 0x07 and <= 0x0c or >= 0x0e and <= 0x11 or 0x13 or 0x15 or 0x16 or 0x18
         && !ZeldaRtl.DungeonMapShown && !ZeldaRtl.XMapShown && !ZeldaRtl.FluteMapShown;
 
     /// <summary>
@@ -170,9 +177,11 @@ public static class ExtZoom
     {
         if (ZeldaRtl.Env.ppu is not { } ppu)
             return;
-        ppu.Shrink();
         if (s_size == 0)
+        {
+            ppu.Shrink();
             return;
+        }
         double much = kSteps[s_size];
         int width = 256 + 2 * ppu.ownLeftRight, height = 224 + ppu.ownBottomMax;
         ppu.Grow((int)Math.Ceiling((width * much - 256) / 2), (int)Math.Ceiling(height * (much - 1)));

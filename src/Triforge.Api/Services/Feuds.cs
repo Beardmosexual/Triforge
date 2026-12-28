@@ -138,14 +138,14 @@ public sealed class Feuds
 
     /// <summary>Those there now that a sprite hates (not what they shoot).</summary>
     public IEnumerable<Sprite> FoesOf(Sprite sprite) =>
-        Any ? Game.Actors.Sprites.Where(s => s.Slot != sprite.Slot && s.IsAlive && AreFoes(sprite, s) && !s.IsShot) : Enumerable.Empty<Sprite>();
+        Any ? Game.Actors.Sprites.Where(s => s.Slot != sprite.Slot && s.IsAlive && AreFoes(sprite, s) && !s.IsShot && !s.IsScout) : Enumerable.Empty<Sprite>();
 
     // Each frame of play: those that touch, and the shots that hit.
     private void Fight()
     {
         if (!Any || !Game.World.IsPlaying || Game.Actors.AreHeld)
             return;
-        var there = Game.Actors.Sprites.Where(s => s.IsAlive).ToList();
+        var there = Game.Actors.Sprites.Where(s => s.IsAlive && !s.IsScout).ToList();
         foreach (var who in there)
         {
             bool shot = who.IsShot;

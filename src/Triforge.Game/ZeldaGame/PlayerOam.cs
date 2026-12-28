@@ -877,6 +877,7 @@ public static partial class PlayerOam
 
                         ushort td = (ushort)((kLinkShadows_Chardata[shadow_idx * 2] & ~0x3000) | oam_priority_value_2);
                         if (link_palette_bits_of_oam == 0) td = (ushort)((td & ~0xe00) | 0x600);
+                        OamOwners.ShadowAt(oam_pos);   // port
                         OamSetCharFlags(oam_pos, td);
                         OamSetCharFlags(oam_pos + 1, (ushort)((td & ~0xC000) | 0x4000));
                         OamSetXY(oam_pos, shadow_oam_x, (byte)shadow_oam_y);
@@ -1055,6 +1056,7 @@ public static partial class PlayerOam
         byte ycoord = (byte)(Get_tiledetect_which_y_pos(0) - 12 - BG2VOFS_copy2 + 29);
         int oam_pos = ((draw_water_ripples_or_grass != 0 ? kShadow_oam_indexes_1 : kShadow_oam_indexes_0)[r4loc] + sort_sprites_offset_into_oam_buffer) >> 2;
 
+        OamOwners.ShadowAt(oam_pos, below: true);   // port
         yv *= 2;
         for (int i = 0; i != 2; i++, oam_pos++, yv++)
         {
@@ -1084,6 +1086,7 @@ public static partial class PlayerOam
         oam_y = (byte)(oam_y + kOffsToShadowGivenDir_Y[i]);
 
         int oam_pos = (kShadow_oam_indexes_1[r4loc] + sort_sprites_offset_into_oam_buffer) >> 2;
+        OamOwners.ShadowAt(oam_pos);   // port
 
         byte yv;
         if (draw_water_ripples_or_grass == 2)

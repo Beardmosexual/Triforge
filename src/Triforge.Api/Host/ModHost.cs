@@ -158,6 +158,8 @@ internal sealed class ModEnemyRules : IEnemyRules
     public bool MothulaHasNoSpikes() => MothulaNoSpikes?.Invoke() == true;
     public byte[] HurtLikeTypes;   // by type, null: each as itself
     public int HurtLike(int type) => HurtLikeTypes?[type] ?? type;
+    public sbyte[] WeaponRows;   // type * 16 + class, null or -1: the game's
+    public int WeaponRow(int type, int weapon, int game) => WeaponRows is { } rows && rows[type * 16 + weapon] is >= 0 and var row ? row : game;
     public bool CopyingEyegores { get; set; }
     public bool TerrorpinsWander { get; set; }
     public bool KodongosGiveUp { get; set; }
@@ -282,6 +284,10 @@ internal sealed class ModWorldRules : IWorldRules
     public bool[] PrizeCrystal { get; set; }
     public byte[] PrizeBit { get; set; }
     public byte[] PrizeFalling { get; set; }
+    public Dictionary<int, IDungeonPrize> OwnPrizes;
+    public IDungeonPrize OwnPrize(int dungeon) => OwnPrizes?.GetValueOrDefault(dungeon);
+    public ushort[] TurtleRockPegs { get; set; }
+    public bool StarsHoldDoors { get; set; } = true;
 
     /// <summary>The inverted world; setting it moves the pyramid's portal to the other world.</summary>
     public bool Inverted
@@ -439,7 +445,7 @@ internal sealed class ModMenuHost : IMenuHost
     // 7-13) and price (0 the game's or WarePrices', -1 free)
     public Dictionary<(int Room, int Area), (int[] Wares, int[] Prices)> Shops;
     private (int[] Wares, int[] Prices)? ShopHere() =>
-        Shops != null && Shops.TryGetValue((Triforge.ZeldaGame.Ram.dungeon_room_index, Triforge.ZeldaGame.Ram.overworld_area_index), out var s) ? s : null;
+        Shops != null && Shops.TryGetValue((Triforge.ZeldaGame.RoomStore.Here, Triforge.ZeldaGame.Ram.overworld_area_index), out var s) ? s : null;
     public int WarePrice(int ware, int price)
     {
         if (ShopHere() is { } s)

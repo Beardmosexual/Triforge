@@ -30,6 +30,32 @@ public abstract partial class Sprite : Creature
 
     /// <summary>The sprite slot (0-15 the game's, 16 and up the mods').</summary>
     public int Slot { get; private set; }
+
+    /// <summary>
+    /// It is in one of the game's sixteen slots. What the game itself makes takes one: what an enemy drops or throws, a trap's enemies.
+    /// All taken, nothing more comes (but in rooms joined into one, <see cref="RoomRegistry.SetBigRoom"/>, where there is always room).
+    /// </summary>
+    public bool IsInGameSlot => Exists && Slot < ExtSpriteSlots.First;
+
+    /// <summary>
+    /// Leaves its slot among the game's sixteen to what the game makes: it goes on in one past them, the same sprite with all that it
+    /// has (this object too; its <see cref="Slot"/> is another). For a mod that puts many in one place. False, and nothing is changed: it is past them
+    /// already, it is a boss (its code counts on its slot), Link holds it or is in it (a pipe), or no slot is left. Not from what a
+    /// sprite does in its turn (its Update, its Behavior), where it is false too: from Game.Events.Frame.Ended, for one.
+    /// </summary>
+    public bool LeaveGameSlot()
+    {
+        bool held = sprite_state[Slot] == 10 || flag_is_sprite_to_pick_up_cached == Slot + 1
+            || sprite_type[Slot] is >= 0xae and <= 0xb1 && alt_sprite_spawned_flag[0] == Slot;
+        if (!IsInGameSlot || G.InTurn || held || DungBigRoom.IsBossPart(sprite_type[Slot]))
+            return false;
+        int to = ModSpriteRunner.Instance.AllocGameSlot();
+        if (to < 0)
+            return false;
+        ActorTable.Swap(Slot, to);
+        return true;
+    }
+
     internal override int PictureObject => Presentation.Hd.MotionSmoothing.SpriteObject(Slot);
 
     // The game's slot it is in is another one from now on (ActorTable.Swap): the same sprite.

@@ -91,7 +91,7 @@ public static partial class Tactics
         private sealed class Lead
         {
             public readonly List<(int X, int Y)> Steps = new();
-            public int Way = -1, Next;
+            public int Way = -1, Next, Stuck;
             public bool Halted;
         }
 
@@ -133,7 +133,11 @@ public static partial class Tactics
                 Turn(lead, WayOf(x - s.X, y - s.Y));
                 return;
             }
-            s.WalkTo(x, y, Math.Max(4, pace));
+            var state = s.WalkTo(x, y, Math.Max(4, pace));
+            // (a place of the patrol he cannot get to: after a second as near as he can, the next one)
+            lead.Stuck = state == WalkState.NoWay && s.VelocityX == 0 && s.VelocityY == 0 ? lead.Stuck + 1 : 0;
+            if (_places != null && lead.Stuck > 60)
+                (lead.Next, lead.Stuck) = ((lead.Next + 1) % _places.Length, 0);
             if (s.VelocityX != 0 || s.VelocityY != 0)
                 Turn(lead, WayOf(s.VelocityX, s.VelocityY));
         }

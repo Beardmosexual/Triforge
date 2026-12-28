@@ -57,13 +57,19 @@ public sealed partial class WorldRegistry
         && main_module_index is 0x08 or 0x09 or 0x0a or 0x0b or 0x0e or 0x0f or 0x10 or 0x11 or 0x15;
     /// <summary>Link is in a safe zone (<see cref="WorldRegistry.SafeZones"/>: a village, a mod's town...): no fight should start here.</summary>
     public bool IsSafe => SafeZoneRegistry.Instance.IsSafeAt(PlayerCharacter.Instance.X, PlayerCharacter.Instance.Y);
-    /// <summary>The room Link is in (a building's, a cave's, a dungeon's); null outdoors.</summary>
+    /// <summary>
+    /// The room Link is in (a building's, a cave's, a dungeon's); null outdoors. In a mod's room that is one of the game's
+    /// (<see cref="Api.Room.StandsFor"/>), that one: <see cref="LoadedRoom"/> tells the mod's.
+    /// </summary>
     public RoomId? Room => IsIndoors ? (RoomId)RoomNumber : null;
+    /// <summary>The room loaded where Link is: <see cref="Room"/>, or the mod's room that stands for it (<see cref="Api.Room.StandsFor"/>); null outdoors.</summary>
+    public RoomId? LoadedRoom => IsIndoors ? (RoomId)LoadedRoomNumber : null;
     /// <summary>The floor Link is on indoors: 0 the ground floor (1F), 1 the one above it, -1 the first under it (B1). 0 outdoors.</summary>
     public int Floor => IsIndoors ? (sbyte)dung_cur_floor : 0;
     /// <summary>The room's number, -1 outdoors (the engine's own use).</summary>
     // (in a big room, still Link's part while a sprite of another part runs)
-    internal int RoomNumber => !IsIndoors ? -1 : DungBigRoom.CurrentPart is >= 0 and int part ? part : dungeon_room_index;
+    internal int RoomNumber => RoomStore.PlayedAs(LoadedRoomNumber);
+    internal int LoadedRoomNumber => !IsIndoors ? -1 : DungBigRoom.CurrentPart is >= 0 and int part ? part : dungeon_room_index;
     /// <summary>
     /// The part of the world on the screen now (world pixels), the wide sides included. With a mod's own zoom (<see cref="GameCamera.ZoomTo"/>)
     /// the part the game draws: more than shows when the camera is nearer, a little more when it is farther away.

@@ -108,12 +108,12 @@ internal static class BenchmarkMaker
     /// <summary>Asks for a replay, or a benchmark to change.</summary>
     public static void Choose()
     {
-        string title = "Choose a replay or a benchmark";
+        string title = Language.Say("Choose a replay or a benchmark");
         var kinds = new[] { ".tfreplay", BenchmarkRecording.Extension };
         if (Presentation.Input.SystemFiles.Choose != null)   // (a phone: the system's own screen)
             PlayerFiles.Instance.Choose(title, kinds, (name, bytes) => Open(name, bytes, null));
         else
-            UiScreens.Open(new Modding.FilesScreen(title, kinds, (name, bytes) => Open(name, bytes, null), ("This profile", Path.GetFullPath(GameFolders.Profile))));
+            UiScreens.Open(new Modding.FilesScreen(title, kinds, (name, bytes) => Open(name, bytes, null), (Language.Say("This profile"), Path.GetFullPath(GameFolders.Profile))));
     }
 
     /// <summary>What was played since the game was opened, as the bug log has it: no file to look for (the next session is written over it).</summary>
@@ -121,10 +121,10 @@ internal static class BenchmarkMaker
     {
         var game = BugLog.Session().Game;
         if (game == null || game.Parts.All(p => p.Frames.Count == 0))
-            BenchmarkMenu.Tell("Nothing was played yet", Engine.Settings.SettingsStore.General.System.BugLog
-                ? "Open your game, play the places you want to measure, then come back here. All that you play is recorded." : "The game records what you play only while the option Bug log is on (SYSTEM). Turn it on, play the places you want to measure, then come back here.");
+            BenchmarkMenu.Tell(Language.Say("Nothing was played yet"), Engine.Settings.SettingsStore.General.System.BugLog
+                ? Language.Say("Open your game, play the places you want to measure, then come back here. All that you play is recorded.") : Language.Say("The game records what you play only while the option Bug log is on (SYSTEM). Turn it on, play the places you want to measure, then come back here."));
         else
-            Open("What you just played", () => game, null);
+            Open(Language.Say("What you just played"), () => game, null);
     }
 
     public static void Open(Benchmark b)
@@ -156,12 +156,12 @@ internal static class BenchmarkMaker
             return;
         }
         var differences = BugReport.Differences(replay.Parts[^1].Setup);
-        string about = "Mark the sections to play on the bar, cut out what is not needed, then save. Link's way is kept as this game plays it.";
+        string about = Language.Say("Mark the sections to play on the bar, cut out what is not needed, then save. Link's way is kept as this game plays it.");
         if (differences.Count != 0)
-            about += "\nNot the same here as when it was recorded, so Link may go another way; look at each section before you save: " + string.Join(" ", differences);
+            about += "\n" + Language.Say("Not the same here as when it was recorded, so Link may go another way; look at each section before you save:") + " " + string.Join(" ", differences);
         if (Ram.main_module_index is >= 5 and not 0x14 && !ZeldaRtl.ForeignGame)
-            about += "\nYour own game ends here: go back and save it first if you want to keep it.";
-        UiScreens.Open(new ConfirmScreen(new Question(name, about, Array.Empty<(string, string)>(), "Open", EngineTexts.PauseBack) { YesFirst = true }, () =>
+            about += "\n" + Language.Say("Your own game ends here: go back and save it first if you want to keep it.");
+        UiScreens.Open(new ConfirmScreen(new Question(name, about, Array.Empty<(string, string)>(), Language.Say("Open"), EngineTexts.PauseBack) { YesFirst = true }, () =>
         {
             Begin(name, replay, made, file);
             s_mod = mod?.Context;
@@ -212,7 +212,7 @@ internal static class BenchmarkMaker
         if (s_saved)
             Go();
         else
-            UiScreens.Open(new ConfirmScreen(new Question("Close the benchmark editor?", "What was changed is not saved.", Array.Empty<(string, string)>(), "Close", EngineTexts.PauseBack), Go));
+            UiScreens.Open(new ConfirmScreen(new Question(Language.Say("Close the benchmark editor?"), Language.Say("What was changed is not saved."), Array.Empty<(string, string)>(), Language.Say("Close"), EngineTexts.PauseBack), Go));
     }
 
     // ---------------------------------------------------------------- the sections
@@ -253,7 +253,7 @@ internal static class BenchmarkMaker
         int at = Here;
         if (at < from || at > to)
         {
-            Say("Another section is there: choose that one, or go nearer.");
+            Say(Language.Say("Another section is there: choose that one, or go nearer."));
             return;
         }
         if (first)
@@ -262,7 +262,7 @@ internal static class BenchmarkMaker
             (s.From, s.To) = at >= s.From + kShortest ? (s.From, at) : (Math.Max(from, at - kNew), at);
         s_saved = false;
         if (s.To - s.From < kShortest)
-            Say("This section is shorter than a second: move one of its ends.");
+            Say(Language.Say("This section is shorter than a second: move one of its ends."));
     }
 
     public static void Split()
@@ -270,7 +270,7 @@ internal static class BenchmarkMaker
         int at = Here, i = Sections.FindIndex(s => at >= s.From + kShortest && at <= s.To - kShortest);
         if (i < 0)
         {
-            Say("Go inside a section to split it, a second from its ends at least.");
+            Say(Language.Say("Go inside a section to split it, a second from its ends at least."));
             return;
         }
         Sections.Insert(i + 1, new() { Name = Free(), From = at, To = Sections[i].To });
@@ -286,7 +286,7 @@ internal static class BenchmarkMaker
         int to = Math.Min(at + kNew, i < Sections.Count ? Sections[i].From : ReplayPlayer.Total);
         if (to - at < kShortest)
         {
-            Say("There is no room for a section here: go to a part of the bar that has none.");
+            Say(Language.Say("There is no room for a section here: go to a part of the bar that has none."));
             return;
         }
         Sections.Insert(i, new() { Name = Free(), From = at, To = to });
@@ -308,7 +308,7 @@ internal static class BenchmarkMaker
     public static void Rename()
     {
         var s = Sections[Chosen];
-        UiScreens.Open(new DescribeScreen(new("Name this section", "What the results call it", null, (0, "It needs a name"), "OK", new[] { s.Name.StartsWith("Section ", StringComparison.Ordinal) ? "" : s.Name, "" }), (name, _) => (s.Name, s_saved) = (name, false)));
+        UiScreens.Open(new DescribeScreen(new(Language.Say("Name this section"), Language.Say("What the results call it"), null, (0, Language.Say("It needs a name")), "OK", new[] { s.Name.StartsWith("Section ", StringComparison.Ordinal) ? "" : s.Name, "" }), (name, _) => (s.Name, s_saved) = (name, false)));
     }
 
     /// <summary>The end of a section under the mouse, -1: none. Twice the section, one more for its last frame.</summary>
@@ -360,12 +360,12 @@ internal static class BenchmarkMaker
     public static void DrawSections(UiPainter p, Rectangle row, bool focused, List<(Rectangle, int)> hit)
     {
         float S = p.S, gap = 6 * S, small = p.LineHeight(UiTextSize.Small), y = row.Y + (row.Height - small) / 2;
-        string all = $"{Sections.Count} section{(Sections.Count == 1 ? "" : "s")}, {ReplayPlayer.Clock(Sections.Sum(s => s.To - s.From))}";
+        string time = ReplayPlayer.Clock(Sections.Sum(s => s.To - s.From)), all = Sections.Count == 1 ? EngineTexts.BenchAboutOne.Format(time) : EngineTexts.BenchAbout.Format(Sections.Count, time);
         float aw = p.Measure(all, UiTextSize.Small).X;
         p.TextRight(all, row.Right, y, UiTheme.Dim, UiTextSize.Small);
         if (Sections.Count == 0)
         {
-            p.Text("No section: go where one begins, then New section", row.X, y, UiTheme.Dim, UiTextSize.Small);
+            p.Text(Language.Say("No section: go where one begins, then New section"), row.X, y, UiTheme.Dim, UiTextSize.Small);
             return;
         }
         string Text(int i) => $"{Sections[i].Name}  {ReplayPlayer.Clock(Sections[i].To - Sections[i].From)}";
@@ -391,7 +391,7 @@ internal static class BenchmarkMaker
     public static void DrawMaking(UiPainter p)
     {
         int all = Sections.Sum(s => s.To - s.From), done = Sections.Take(s_making).Sum(s => s.To - s.From) + (s_through ? Math.Max(0, ReplayPlayer.Done - Sections[s_making].From) : 0);
-        ReplayPlayer.Say(p, $"Making the benchmark: {Sections[s_making].Name}, {100L * done / Math.Max(1, all)}%");
+        ReplayPlayer.Say(p, $"{Language.Say("Making the benchmark:")} {Sections[s_making].Name}, {100L * done / Math.Max(1, all)}%");
     }
 
     // ---------------------------------------------------------------- made
@@ -408,7 +408,7 @@ internal static class BenchmarkMaker
         if (s_about[0] == "")
             s_about[0] = BenchmarkForMods.NameFor(s_mod) ?? "";
         UiScreens.Open(new DescribeScreen(
-            new("Save the benchmark", "Its name", "What it is for, if you want to say it", (0, "It needs a name"), "Save", s_about), (_, _) => Make(Keep)));
+            new(Language.Say("Save the benchmark"), Language.Say("Its name"), Language.Say("What it is for, if you want to say it"), (0, Language.Say("It needs a name")), Language.Say("Save"), s_about), (_, _) => Make(Keep)));
     }
 
     private static void Keep(BenchmarkRecording made)
@@ -431,9 +431,9 @@ internal static class BenchmarkMaker
                 File.WriteAllBytes(file, bytes);
             (s_file, s_saved) = (file, true);
             GameLog.Log($"[BENCH] made: {Path.GetFileName(file)}, {made.Sections.Count} sections, {bytes.Length / 1024} KB");
-            ReplayControls.Say(s_mod != null || BenchmarkForMods.IsTriforges(file) ? $"Saved in {s_mod?.Mod.Name ?? "Triforge"}: {Path.GetFileName(file)}" : $"Saved in this profile's benchmarks folder: {Path.GetFileName(file)}", 12);
+            ReplayControls.Say(s_mod != null || BenchmarkForMods.IsTriforges(file) ? $"{string.Format(Language.Say("Saved in {0}:"), s_mod?.Mod.Name ?? "Triforge")} {Path.GetFileName(file)}" : $"{Language.Say("Saved in this profile's benchmarks folder:")} {Path.GetFileName(file)}", 12);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { BenchmarkMenu.Tell("The benchmark was not saved", ex.Message); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { BenchmarkMenu.Tell(Language.Say("The benchmark was not saved"), ex.Message); }
     }
 
     private static void Make(Action<BenchmarkRecording> made)
@@ -445,7 +445,7 @@ internal static class BenchmarkMaker
         Choose(Math.Min(Chosen, Sections.Count - 1));
         if (Sections.Count == 0)
         {
-            Say("No section is long enough: a second at least.");
+            Say(Language.Say("No section is long enough: a second at least."));
             return;
         }
         s_made = made;
@@ -460,7 +460,7 @@ internal static class BenchmarkMaker
     public static void StopMaking()
     {
         (s_making, s_through) = (-1, false);
-        Say("Not made.");
+        Say(Language.Say("Not made."));
     }
 
     /// <summary>Once a picture, while it is made: on to what comes next once the frames asked are played.</summary>

@@ -499,10 +499,7 @@ internal static class ModPackages
         if (m.Website == null) r.Warnings.Add("no website: where the players find the mod and report problems");
         if (m.License == null) r.Warnings.Add("no license: say how others may use the mod (MIT, CC BY 4.0...)");
         if (m.Tags.Length == 0) r.Warnings.Add("no tags: a few words for the list of mods (gameplay, graphics, quest...)");
-        var benchmarks = files.Where(f => f.Key.EndsWith(Engine.Play.BenchmarkRecording.Extension, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (benchmarks.Count == 0)
-            r.Warnings.Add("no benchmark: players cannot tell what the mod asks of their device (in the game: Options, System, Benchmark, For mod makers)");
-        foreach (var (rel, f) in benchmarks)
+        foreach (var (rel, f) in files.Where(f => f.Key.EndsWith(Engine.Play.BenchmarkRecording.Extension, StringComparison.OrdinalIgnoreCase)))
             if (WeighedSettings.MadeWith(f, m.Id) is { } made && !SameVersion(made, m.Version))
                 r.Warnings.Add($"{rel} was made {(made == "" ? "without the mod" : $"with version {made} of the mod")}: update its replay in the game (Options, System, Benchmark, For mod makers)");
         if (!m.Built.Optimized) r.Warnings.Add("the library is built in Debug: publish in Release for the players (the mod's Publish does)");

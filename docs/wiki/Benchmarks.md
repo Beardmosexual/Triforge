@@ -68,7 +68,7 @@ What you choose is kept in the project's `Package/Benchmarks` folder, beside the
 ## 4. Publish
 
 Nothing more to do: **Publish**, then **Compile**, puts the folder in the mod's `.tfmod`, and you send that file as always (see [Publishing a mod](Publishing-a-Mod)). The build reminds you
-when the mod has no benchmark, or one made with another version of the mod. Players find it in their Benchmark list, under the mod's name.
+when one was made with another version of the mod. Players find it in their Benchmark list, under the mod's name.
 A benchmark plays with the version of Triforge it was made with and the newer ones; an older one says to update Triforge first.
 
 ## 5. Update it with the mod

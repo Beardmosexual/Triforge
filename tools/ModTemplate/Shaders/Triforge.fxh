@@ -59,6 +59,7 @@ sampler2D LightMapSampler = sampler_state { Texture = <LightMapTexture>; };
 #define LAYER_SPRITE 4         // Link, the creatures, the things; 6 for those of the palettes 0 to 3
 #define LAYER_BACKDROP 5       // nothing: the color behind it all
 #define LAYER_MODS 7           // a mod's picture
+#define LAYER_FIRE 8           // a sprite that is one of the game's flames (a fire bar, an explosion, the lamp's flame...)
 Texture2D LayerTexture;
 sampler2D LayerSampler = sampler_state { Texture = <LayerTexture>; };
 float3 LayerPlace;

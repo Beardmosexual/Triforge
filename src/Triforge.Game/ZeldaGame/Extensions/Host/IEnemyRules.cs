@@ -25,6 +25,9 @@ public interface IEnemyRules
     /// <summary>The sprite type whose wounds the sprites of type <paramref name="type"/> take (what each blow does to
     /// them); the type itself: the game's.</summary>
     int HurtLike(int type);
+    /// <summary>The row of the weapons' damages (0 to 7) a weapon of class <paramref name="weapon"/> takes on a sprite of that
+    /// type; <paramref name="game"/>: the game's.</summary>
+    int WeaponRow(int type, int weapon, int game);
     /// <summary>The unused sprite 0xB8 is a green eyegore that copies Link's steps, wherever it is, and the eyegores never
     /// do (the game: every eyegore of four rooms does).</summary>
     bool CopyingEyegores { get; }

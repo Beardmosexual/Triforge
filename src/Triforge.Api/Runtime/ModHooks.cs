@@ -223,7 +223,7 @@ internal static partial class ModHooks
         ModHost.Doors.RoomDrawn = room =>
         {
             if (EventHub.Instance.World.RoomDrawn.HasHandlers)
-                EventHub.Instance.World.RoomDrawn.Raise(new RoomArgs(WorldRegistry.Instance.Rooms[room]));
+                EventHub.Instance.World.RoomDrawn.Raise(new RoomArgs(WorldRegistry.Instance.Rooms[RoomStore.PlayedAs(room)]));
         };
         ModHost.Doors.DoorTaken = door =>
         {
@@ -391,6 +391,7 @@ internal static partial class ModHooks
         RawPrevious = HeldButtons;
         HeldButtons = (Buttons)(inputs & 0xfff);
         ModControls.BeforeFrame();
+        GameMouse.Instance.BeforeFrame();
         if (EventHub.Instance.Input.Read.HasHandlers)
         {
             s_input.Frame = s_frame;
@@ -514,6 +515,7 @@ internal static partial class ModHooks
                 // map marks the part.
                 s_room = dungeon_room_index;
                 DungeonRegistry.Instance.RoomEntered(s_room);
+                EventHub.Instance.World.RoomChanged.Raise(new RoomArgs(WorldRegistry.Instance.Rooms[RoomStore.PlayedAs(s_room)]));
             }
             else if (indoors && module == 0x07 && (!s_indoors || dungeon_room_index != s_room))
             {
@@ -526,7 +528,9 @@ internal static partial class ModHooks
                 s_loaded = false;
                 DungeonRegistry.Instance.RoomEntered(s_room);
                 TileRegistry.Instance.RoomEntered(s_room);
-                EventHub.Instance.World.RoomEntered.Raise(new RoomArgs(WorldRegistry.Instance.Rooms[s_room]));
+                var entered = new RoomArgs(WorldRegistry.Instance.Rooms[RoomStore.PlayedAs(s_room)]);
+                EventHub.Instance.World.RoomEntered.Raise(entered);
+                EventHub.Instance.World.RoomChanged.Raise(entered);
             }
             s_indoors = indoors;
             if (indoors && module == 0x07)
@@ -606,6 +610,7 @@ internal static partial class ModHooks
         GameReplay.Instance.AfterFrame();   // Link's track recorded, a replay's track shown
         ModItemRegistry.Instance.AfterFrame();
         ButtonItems.Draw();
+        ItemLine.Draw();
         GameEffects.Instance.AfterFrame();
         TileRegistry.Instance.AfterFrame();
         RoomRegistry.Instance.AfterFrame();   // a room's mods' sprites, once it is ready

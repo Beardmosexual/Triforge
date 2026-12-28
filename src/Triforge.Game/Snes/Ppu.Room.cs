@@ -11,12 +11,21 @@ namespace Triforge.Snes;
 /// </summary>
 public partial class Ppu
 {
+    /// <summary>The columns there is always room for, whatever the player's own picture.</summary>
+    public const int kPpuXPixels = 256 + 2 * kPpuExtraLeftRight;
+
+    /// <summary>The most columns the player's own picture has on each side: a 32:9 screen's, with the taller picture.</summary>
+    public const int kPpuMostLeftRight = 299;
+
     /// <summary>The columns there is room for on each side of the console's 256, all of them, and the lines.</summary>
     public int roomSide, roomWidth, roomLines;
 
     /// <summary>The picture is larger than the player's own: how many lines more it has (<see cref="extraLeftRight"/> has its columns).</summary>
     public int moreRows;
     public bool Grown => _isGrown;
+
+    /// <summary>The picture shows more than the OAM can tell places apart in: a grown one, or a 32:9 screen's.</summary>
+    public bool ReachesFar => _isGrown || extraLeftRight > kPpuExtraLeftRight;
     private bool _isGrown;
     private int _ownLeftRight;
 
@@ -48,8 +57,20 @@ public partial class Ppu
         _isGrown = false;
         extraLeftRight = _ownLeftRight;
         moreRows = blankTop = 0;
-        MakeRoom(kPpuExtraLeftRight, 240);
+        MakeRoom(Math.Max(extraLeftRight, kPpuExtraLeftRight), 240);
     }
+
+    /// <summary>The columns the player's own picture has on each side of the console's 256.</summary>
+    public void SetOwnSides(int side)
+    {
+        Shrink();
+        extraLeftRight = Math.Clamp(side, 0, kPpuMostLeftRight);
+        MakeRoom(Math.Max(extraLeftRight, kPpuExtraLeftRight), 240);
+    }
+
+    /// <summary>The first window's edges on the line drawn where its registers cannot tell them (they have 8 bits: the
+    /// console's 256 columns), null: the registers' own (ZeldaGame.DoorCircle).</summary>
+    public (int Left, int Right)? wholeWindow;
 
     private void MakeRoom(int side, int lines)
     {
@@ -65,6 +86,7 @@ public partial class Ppu
             hudColor[i] = new ushort[roomWidth];
         }
         objBuffer = new ushort[roomWidth];
+        objFire = new bool[roomWidth];
         extObjColor = new ushort[roomWidth];
         extTopColor = new ushort[roomWidth];
         extBackColor = new ushort[roomWidth];

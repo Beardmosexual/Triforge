@@ -121,7 +121,7 @@ public static class NameLanguages
                 if (!SelectFile.Intro_CheckCksum(sram, copy))
                     continue;
                 for (int i = 0; i < tiles.Length; i++)
-                    BitConverter.GetBytes(tiles[i]).CopyTo(sram, copy + kNameOffs + i * 2);
+                    BitConverter.TryWriteBytes(sram.AsSpan(copy + kNameOffs + i * 2), tiles[i]);
                 SelectFile.Intro_FixCksum(sram, copy);
             }
             e[slot] = new Entry { Language = Current, Letters = letters };

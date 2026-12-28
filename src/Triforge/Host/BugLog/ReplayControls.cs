@@ -56,25 +56,25 @@ internal sealed class ReplayControls : UiScreen
             new(() => "-10 s", () => Move(-600)),
             new(() => "+10 s", () => Move(600)),
             new(() => "-1 frame", () => Step(-1)),
-            new(() => ReplayPlayer.Paused || ReplayPlayer.Target >= ReplayPlayer.Total ? "Play" : "Pause", PlayOrPause),
+            new(() => ReplayPlayer.Paused || ReplayPlayer.Target >= ReplayPlayer.Total ? Language.Say("Play") : Language.Say("Pause"), PlayOrPause),
             new(() => "+1 frame", () => Step(1)),
             new(() => $"Speed {ReplayPlayer.Speeds[ReplayPlayer.SpeedAt].ToString(System.Globalization.CultureInfo.InvariantCulture)}x", () => Speed((ReplayPlayer.SpeedAt + 1) % ReplayPlayer.Speeds.Length)),
-            new(() => "Buttons", Choose, () => !ReportBug.Closing && !BenchmarkMaker.On, () => s_choosing),
-            new(() => "Play from here", PlayFromHere, () => !ReportBug.Closing),
-            new(() => "Start here", BenchmarkMaker.StartHere, () => BenchmarkMaker.On),
-            new(() => "End here", BenchmarkMaker.EndHere, () => BenchmarkMaker.On),
-            new(() => "Split here", BenchmarkMaker.Split, () => BenchmarkMaker.On),
-            new(() => "New section", BenchmarkMaker.Add, () => BenchmarkMaker.On),
-            new(() => "Remove", BenchmarkMaker.Remove, () => BenchmarkMaker.On && BenchmarkMaker.Sections.Count > 0),
-            new(() => "Name", BenchmarkMaker.Rename, () => BenchmarkMaker.On && BenchmarkMaker.Sections.Count > 0),
-            new(() => "Try it", BenchmarkMaker.TryIt, () => BenchmarkMaker.On && BenchmarkMaker.Sections.Count > 0),
-            new(() => "Save benchmark", BenchmarkMaker.Save, () => BenchmarkMaker.On && BenchmarkMaker.Sections.Count > 0),
-            new(() => "Close", BenchmarkMaker.Leave, () => BenchmarkMaker.On),
+            new(() => Language.Say("Buttons"), Choose, () => !ReportBug.Closing && !BenchmarkMaker.On, () => s_choosing),
+            new(() => Language.Say("Play from here"), PlayFromHere, () => !ReportBug.Closing),
+            new(() => Language.Say("Start here"), BenchmarkMaker.StartHere, () => BenchmarkMaker.On),
+            new(() => Language.Say("End here"), BenchmarkMaker.EndHere, () => BenchmarkMaker.On),
+            new(() => Language.Say("Split here"), BenchmarkMaker.Split, () => BenchmarkMaker.On),
+            new(() => Language.Say("New section"), BenchmarkMaker.Add, () => BenchmarkMaker.On),
+            new(() => Language.Say("Remove"), BenchmarkMaker.Remove, () => BenchmarkMaker.On && BenchmarkMaker.Sections.Count > 0),
+            new(() => Language.Say("Name"), BenchmarkMaker.Rename, () => BenchmarkMaker.On && BenchmarkMaker.Sections.Count > 0),
+            new(() => Language.Say("Try it"), BenchmarkMaker.TryIt, () => BenchmarkMaker.On && BenchmarkMaker.Sections.Count > 0),
+            new(() => Language.Say("Save benchmark"), BenchmarkMaker.Save, () => BenchmarkMaker.On && BenchmarkMaker.Sections.Count > 0),
+            new(() => Language.Say("Close"), BenchmarkMaker.Leave, () => BenchmarkMaker.On),
             new(() => EngineTexts.ReportThis, ReportBug.SendThis, () => ReportBug.Closing),
             new(() => EngineTexts.ReportNext, ReportBug.Next, () => ReportBug.Closing && BugLog.Marks.Count > 1),
             new(() => EngineTexts.ReportQuit, ReportBug.Quit, () => ReportBug.Closing),
-            new(() => "Undo", () => { ReplayPlayer.AsRecorded(ReplayPlayer.Done); ReplayPlayer.Paused = true; _chosen = -1; }, () => ReplayPlayer.Edited),
-            new(() => "Save", Save, () => ReplayPlayer.Edited && !BenchmarkMaker.On),
+            new(() => Language.Say("Undo"), () => { ReplayPlayer.AsRecorded(ReplayPlayer.Done); ReplayPlayer.Paused = true; _chosen = -1; }, () => ReplayPlayer.Edited),
+            new(() => Language.Say("Save"), Save, () => ReplayPlayer.Edited && !BenchmarkMaker.On),
         };
     }
 
@@ -292,8 +292,8 @@ internal sealed class ReplayControls : UiScreen
     // ---------------------------------------------------------------- drawn
 
     private static (string, string)[] Hints => BenchmarkMaker.On
-        ? new[] { (EngineTexts.KeysTab.Text, "10 seconds"), ("Space", "Play"), (", .", "1 frame"), ("I O", "Start, end"), ("K", "Split"), ("L3 / Tab", "Hide") }
-        : new[] { (EngineTexts.KeysTab.Text, "10 seconds"), ("Page Up Down / Y X", "Speed"), ("Space", "Play"), (", .", "1 frame"), ("L3 / Tab", "Hide") };
+        ? new[] { (EngineTexts.KeysTab.Text, Language.Say("10 seconds")), ("Space", Language.Say("Play")), (", .", Language.Say("1 frame")), ("I O", Language.Say("Start, end")), ("K", Language.Say("Split")), ("L3 / Tab", Language.Say("Hide")) }
+        : new[] { (EngineTexts.KeysTab.Text, Language.Say("10 seconds")), ("Page Up Down / Y X", Language.Say("Speed")), ("Space", Language.Say("Play")), (", .", Language.Say("1 frame")), ("L3 / Tab", Language.Say("Hide")) };
 
     public override void Draw(UiPainter p)
     {
@@ -322,7 +322,7 @@ internal sealed class ReplayControls : UiScreen
         if (Environment.TickCount64 < s_saidUntil)
             text = s_said;
         float left = 0;
-        string right = ReplayPlayer.Parted ? "Differs from the recording" : ReplayPlayer.Skipping(out _) ? "Going there..." : JoypadButtons.Names(ReplayPlayer.Buttons);
+        string right = ReplayPlayer.Parted ? Language.Say("Differs from the recording") : ReplayPlayer.Skipping(out _) ? Language.Say("Going there...") : JoypadButtons.Names(ReplayPlayer.Buttons);
         if (ReportBug.Count is { Length: > 0 } count)
         {
             p.Text(count, x, y, UiTheme.Gold, UiTextSize.Small);
@@ -389,10 +389,11 @@ internal sealed class ReplayControls : UiScreen
     // in one row, or the report's own buttons in a second one when they are too wide for it
     private static Action[][] Rows(UiPainter p, Action[] shown, float inner, float gap)
     {
-        int report = ReportBug.Closing ? Array.FindIndex(shown, a => a.Label() == EngineTexts.ReportThis) : BenchmarkMaker.On ? Array.FindIndex(shown, a => a.Label() == "Start here") : -1;
-        return report <= 0 || Words(p, shown) + shown.Length * (16 * p.S + gap) <= inner
-            ? new[] { shown }
-            : new[] { shown[..report], shown[report..] };
+        int report = ReportBug.Closing ? Array.FindIndex(shown, a => a.Label() == EngineTexts.ReportThis) : BenchmarkMaker.On ? Array.FindIndex(shown, a => a.Label() == Language.Say("Start here")) : -1;
+        bool Fits(Action[] row) => Words(p, row) + row.Length * (16 * p.S + gap) <= inner;
+        IEnumerable<Action[]> Cut(Action[] row) => row.Length < 2 || Fits(row) ? new[] { row } : Cut(row[..((row.Length + 1) / 2)]).Concat(Cut(row[((row.Length + 1) / 2)..]));
+        // (a phone held upright: as many rows as it takes)
+        return (report <= 0 || Fits(shown) ? new[] { shown } : new[] { shown[..report], shown[report..] }).SelectMany(Cut).ToArray();
     }
 
     private static float Words(UiPainter p, Action[] row) => row.Sum(a => p.Measure(a.Label(), UiTextSize.Small).X);

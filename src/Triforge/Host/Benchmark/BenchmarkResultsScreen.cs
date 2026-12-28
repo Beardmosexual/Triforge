@@ -169,7 +169,12 @@ internal sealed class BenchmarkResultsScreen : UiScreen
             x = r.Right + 4 * S;
         }
         if (_page != Page.Advice)
-            Sections(p, M + w, y, th);
+        {
+            float wide = Math.Min(280 * S, p.Width * 0.24f);
+            if (x > M + w - wide)   // (a phone held upright: on a line of its own)
+                (wide, y) = (w, y + th + 8 * S);
+            Sections(p, M + w, y, wide, th);
+        }
         y += th + 12 * S;
 
         float bh = Math.Max(p.LineHeight(UiTextSize.Normal) + 14 * S, p.FingerHeight), foot = p.Height - (p.Touching ? 12 * S : small + 24 * S) - bh;
@@ -207,9 +212,9 @@ internal sealed class BenchmarkResultsScreen : UiScreen
     }
 
     // Which section the page tells of: < Kakariko >
-    private void Sections(UiPainter p, float right, float y, float h)
+    private void Sections(UiPainter p, float right, float y, float w, float h)
     {
-        float S = p.S, w = Math.Min(280 * S, p.Width * 0.24f), cy = y + h / 2;
+        float S = p.S, cy = y + h / 2;
         var r = new Rectangle((int)(right - w), (int)y, (int)w, (int)h);
         p.Fill(r, UiTheme.Value);
         p.Arrow(new Vector2(r.X + 14 * S, cy), -1, 12 * S, UiTheme.Gold);
@@ -333,8 +338,11 @@ internal sealed class BenchmarkResultsScreen : UiScreen
         float S = p.S, y = a.Y;
         float[] at = { 0.42f, 0.53f, 0.64f, 0.78f, 0.87f, 1f };
         string[] heads = { EngineTexts.BenchAverage, EngineTexts.BenchLow1, EngineTexts.BenchLow01, EngineTexts.BenchWorst, EngineTexts.BenchStutters, EngineTexts.BenchLimited };
+        int[] all = { 0, 1, 2, 3, 4, 5 };
+        if (heads.Sum(h => p.Measure(h, UiTextSize.Small).X + 14 * S) > a.Width * 0.72f)   // (a phone held upright: the columns that tell the most)
+            (all, at) = (new[] { 0, 1, 4, 5 }, new[] { 0.48f, 0.62f, 0, 0, 0.78f, 1f });
         p.Text(EngineTexts.BenchSection, a.X + 14 * S, y, UiTheme.Faint, UiTextSize.Small);
-        for (int c = 0; c < heads.Length; c++)
+        foreach (int c in all)
             p.TextRight(heads[c], a.X + a.Width * at[c] - 14 * S, y, UiTheme.Faint, UiTextSize.Small);
         y += row;
         // (the section chosen is always among those shown)
@@ -348,7 +356,7 @@ internal sealed class BenchmarkResultsScreen : UiScreen
             _hit.Add((r, () => _section = _section == to ? -1 : to));
             p.Text(p.Ellipsis(s.Name, a.Width * 0.3f, UiTextSize.Small), a.X + 14 * S, y, UiTheme.Text, UiTextSize.Small);
             string[] cells = { N(s.AverageFps), N(s.Low1Fps), N(s.Low01Fps), N(s.WorstMs) + " ms", s.Stutters.ToString(), Limiter(s.LimitedBy) };
-            for (int c = 0; c < cells.Length; c++)
+            foreach (int c in all)
                 p.TextRight(cells[c], a.X + a.Width * at[c] - 14 * S, y, UiTheme.Text, UiTextSize.Small);
         }
     }
@@ -551,25 +559,27 @@ internal sealed class BenchmarkResultsScreen : UiScreen
         var d = _r.Device;
         var left = new (string, string)[]
         {
-            ("Frames drawn", $"{f.Pictures} in {N(f.Seconds)} s"), ("Median", $"{N(f.MedianMs)} ms"), ("95th percentile", $"{N(f.P95Ms)} ms"), ("99th percentile", $"{N(f.P99Ms)} ms"), ("Longest", $"{N(f.WorstMs)} ms"),
-            ("Time under 60 FPS", $"{N(f.Under60Percent)}%"), ("Game logic", $"{N(f.GameFrameMs)} ms"), ("Drawing, processor", $"{N(f.DrawMs)} ms"),
-            ("Drawing, graphics card", f.GraphicsMs == 0 ? "not told" : $"{N(f.GraphicsMs)} ms, 99th {N(f.GraphicsP99Ms)}"), ("Draw calls a frame", N(f.DrawCalls)), ("FPS of each pass", string.Join("  ", _r.PassFps.Select(N))),
+            (Language.Say("Frames drawn"), $"{f.Pictures} in {N(f.Seconds)} s"), (Language.Say("Median"), $"{N(f.MedianMs)} ms"), (Language.Say("95th percentile"), $"{N(f.P95Ms)} ms"), (Language.Say("99th percentile"), $"{N(f.P99Ms)} ms"), (Language.Say("Longest"), $"{N(f.WorstMs)} ms"),
+            (Language.Say("Time under 60 FPS"), $"{N(f.Under60Percent)}%"), (Language.Say("Game logic"), $"{N(f.GameFrameMs)} ms"), (Language.Say("Drawing, processor"), $"{N(f.DrawMs)} ms"),
+            (Language.Say("Drawing, graphics card"), f.GraphicsMs == 0 ? Language.Say("not told") : $"{N(f.GraphicsMs)} ms, 99th {N(f.GraphicsP99Ms)}"), (Language.Say("Draw calls a frame"), N(f.DrawCalls)), (Language.Say("FPS of each pass"), string.Join("  ", _r.PassFps.Select(N))),
         };
         var right = new (string, string)[]
         {
-            ("Processor used", $"{N(f.ProcessorPercent)}%"), ("Memory", $"{N(f.MemoryMB)} MB"), ("Allocated", $"{N(f.AllocatedMBPerSecond)} MB a second"), ("Memory cleaned up", $"{f.Collections} times, {N(f.CollectionPausesMs)} ms in all"),
-            ("On the recorded path", $"{N(f.OnPathPercent)}%{(f.Exact ? ", exactly the same" : "")}"), ("Game resolution", _r.Picture), ("Triforge", _r.Triforge), ("Processor", d == null ? "" : $"{d.Processor}, {d.Cores} cores, {N(d.MemoryGB)} GB"),
-            ("Graphics card", d?.Graphics), ("System", d?.System), ("Mods", _r.Mods.Count == 0 ? "none" : string.Join(", ", _r.Mods)),
+            (Language.Say("Processor used"), $"{N(f.ProcessorPercent)}%"), (Language.Say("Memory"), $"{N(f.MemoryMB)} MB"), (Language.Say("Allocated"), $"{N(f.AllocatedMBPerSecond)} MB a second"), (Language.Say("Memory cleaned up"), $"{f.Collections} times, {N(f.CollectionPausesMs)} ms in all"),
+            (Language.Say("On the recorded path"), $"{N(f.OnPathPercent)}%{(f.Exact ? ", " + Language.Say("exactly the same") : "")}"), (Language.Say("Game resolution"), _r.Picture), ("Triforge", _r.Triforge), (Language.Say("Processor"), d == null ? "" : $"{d.Processor}, {d.Cores} cores, {N(d.MemoryGB)} GB"),
+            (Language.Say("Graphics card"), d?.Graphics), (Language.Say("System"), d?.System), (Language.Say("Mods"), _r.Mods.Count == 0 ? Language.Say("none") : string.Join(", ", _r.Mods)),
         };
-        float half = (a.Width - 16 * S) / 2;
-        foreach (var (lines, x) in new[] { (left, a.X), (right, a.X + half + 16 * S) })
+        bool one = a.Width < a.Height;   // (a phone held upright: one under the other)
+        float half = one ? a.Width : (a.Width - 16 * S) / 2;
+        float names = Math.Min(left.Concat(right).Max(l => p.Measure(l.Item1, UiTextSize.Small).X) + pad + 14 * S, half * 0.6f);
+        foreach (var (lines, x) in one ? new[] { (left.Concat(right).ToArray(), (float)a.X) } : new[] { (left, a.X), (right, a.X + half + 16 * S) })
         {
             p.Fill(new Rectangle((int)x, a.Y, (int)half, a.Height), UiTheme.Panel);
             float y = a.Y + 12 * S;
             foreach (var (name, value) in lines)
             {
-                p.Text(name, x + pad, y, UiTheme.Dim, UiTextSize.Small);
-                y += Math.Max(row, p.Paragraph(value ?? "", x + half * 0.42f, y, half * 0.58f - pad, UiTheme.Text, UiTextSize.Small, 3) + 9 * S);
+                p.Text(p.Ellipsis(name, names - pad - 6 * S, UiTextSize.Small), x + pad, y, UiTheme.Dim, UiTextSize.Small);
+                y += Math.Max(row, p.Paragraph(value ?? "", x + names, y, half - names - pad, UiTheme.Text, UiTextSize.Small, 3) + 9 * S);
             }
         }
     }

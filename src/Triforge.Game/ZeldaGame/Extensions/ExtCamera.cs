@@ -68,7 +68,7 @@ public static class ExtCamera
         get
         {
             int x = link_x_coord - BG2HOFS_copy2, y = link_y_coord - BG2VOFS_copy2;
-            if (ZeldaRtl.Env.ppu is { Grown: true })   // (drawn wherever a larger picture shows him: FarObjects)
+            if (ZeldaRtl.Env.ppu is { ReachesFar: true })   // (drawn wherever a larger picture shows him: FarObjects)
             {
                 ViewReach.Refresh();
                 return x < -32 - ViewReach.Left || x > 256 + ViewReach.Right || y < -40 - ViewReach.Top || y > 232 + ViewReach.Bottom;

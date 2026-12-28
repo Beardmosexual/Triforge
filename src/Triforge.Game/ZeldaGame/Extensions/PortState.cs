@@ -22,8 +22,8 @@ public static class PortState
     {
         typeof(OpenWorld), typeof(OwWalls), typeof(OwOverlay), typeof(OwExtTilemap), typeof(OwLayout), typeof(OwBigArea), typeof(ExtSpriteSlots),
         typeof(ExtAncillaSlots), typeof(DoorSlots), typeof(DungBigRoom), typeof(RoomStore), typeof(RoomFrame),
-        typeof(PaletteFade), typeof(ViewReach), typeof(DungeonWideView), typeof(ExtCamera), typeof(ExtStats),
-        typeof(HeldItem), typeof(ItemOrigin), typeof(OamOwners), typeof(Hud), typeof(Ending), typeof(Player), typeof(SpriteTrails), typeof(ExtZoom), typeof(ExtWalk), typeof(SpriteMakers),
+        typeof(PaletteFade), typeof(ViewReach), typeof(WideView), typeof(DungeonWideView), typeof(ExtCamera), typeof(ExtZoom), typeof(ExtStats),
+        typeof(HeldItem), typeof(ItemOrigin), typeof(OamOwners), typeof(Hud), typeof(Ending), typeof(Player), typeof(SpriteTrails), typeof(ExtWalk), typeof(SpriteMakers),
     };
 
     // Kept by the classes listed but not state: data loaded once (a mod's definitions are the same in every game
@@ -32,7 +32,7 @@ public static class PortState
     private static readonly HashSet<string> kSkip = new()
     {
         "RoomFrame.Rooms", "RoomStore.DataOffs", "RoomStore.DoorOffs", "RoomStore.HeaderOffs", "RoomStore.SpriteOffs",
-        "RoomStore.SecretOffs", "RoomStore.TeleMsg", "RoomStore.Empty", "RoomStore.TravelHi", "RoomStore.ModBlocks", "RoomStore.ModTorches",
+        "RoomStore.SecretOffs", "RoomStore.TeleMsg", "RoomStore.Empty", "RoomStore.TravelHi", "RoomStore.ModBlocks", "RoomStore.ModTorches", "RoomStore.StandFor",
         "RoomStore.DoorEntranceHi", "RoomStore.HoleEntranceHi", "RoomStore.StartingPointEntranceHi",
         "DungBigRoom.s_defs", "DungBigRoom.s_open", "OpenWorld.s_saveBg2",
         "OpenWorld.s_banks", "OpenWorld.s_bankCache", "OpenWorld.s_sharedWith", "OpenWorld.s_spriteColors", "OpenWorld.s_newBanks",
@@ -108,8 +108,14 @@ public static class PortState
 
     public static void Restore(byte[] data)
     {
+        WideView.Moved = false;   // (a state of a version that did not keep it: the view goes on to where the game is now)
+        HeldItem.DungeonPrize = false;
+        ExtZoom.Forget();
         if (data == null)
+        {
+            ExtZoom.SetPicture();
             return;
+        }
         if (BitConverter.ToInt32(data) < 0)
             Restore(data, 0);
         else

@@ -293,6 +293,7 @@ public static class OpenWorld
         // One way after the other: the columns the view may show depend on its rows, and the reverse.
         Follow(BG2HOFS_copy2 == left && x <= camera_x_coord_scroll_low ? -1 : BG2HOFS_copy2 == right && x >= camera_x_coord_scroll_hi ? 1 : 0, 0);
         Follow(0, BG2VOFS_copy2 == top && y <= camera_y_coord_scroll_low ? -1 : BG2VOFS_copy2 == bottom && y >= camera_y_coord_scroll_hi ? 1 : 0);
+        OwWalls.ApplyAtLoad();
     }
 
     // The game's own camera that way, until Link is in the middle or a bound stops it (never more than half a screen away).
@@ -450,6 +451,11 @@ public static class OpenWorld
         // The view: inside the area, where it starts to follow Link moved with it
         int size = AreaSize(area), x0 = AreaX(area), y0 = AreaY(area);
         Overworld.Overworld_SetCameraBoundaries(size > 512 ? 1 : 0, area & 0x3f);
+        // (those remembered as he jumped in the water too: drowning puts them back)
+        room_scroll_vars_y_vofs1_cached = BitConverter.ToUInt16(g_ram, 0x600);
+        room_scroll_vars_y_vofs2_cached = BitConverter.ToUInt16(g_ram, 0x604);
+        room_scroll_vars_x_vofs1_cached = BitConverter.ToUInt16(g_ram, 0x608);
+        room_scroll_vars_x_vofs2_cached = BitConverter.ToUInt16(g_ram, 0x60c);
         int dx = Math.Clamp((int)BG2HOFS_copy2, x0, x0 + size - 0x100) - BG2HOFS_copy2;
         int dy = Math.Clamp((int)BG2VOFS_copy2, y0, y0 + size - 0xe2) - BG2VOFS_copy2;
         MoveCamera(dx, dy);
@@ -511,6 +517,12 @@ public static class OpenWorld
         Array.Fill(a, -1);
         return a;
     }
+
+    /// <summary>
+    /// The area sprite <paramref name="k"/> belongs to, what it asks and keeps done being in that area's flags: Link's, but for one of a
+    /// neighbour in the picture. Its code is the C's, which takes Link's area as its own.
+    /// </summary>
+    internal static byte AreaOf(int k) => Active && (uint)k < kSlots && s_home[k] >= 0 ? (byte)s_home[k] : (byte)overworld_screen_index;
 
     private static void ForgetSprites()
     {
@@ -673,6 +685,13 @@ public static class OpenWorld
         if (!Active || (uint)k >= kSlots || s_home[k] < 0 || s_home[k] == s_liveArea || sprite_state[k] is 0 or 10)   // (10: carried)
             return false;
         return sprite_type[k] is >= 0xe4 and <= 0xeb or 0x37 or >= 0x04 and <= 0x07 or 0x1c or 0x1e;
+    }
+
+    /// <summary>Two slots' sprites exchanged (ExtSpriteSlots.SwapSlots): each keeps its area.</summary>
+    internal static void SlotsSwapped(int a, int b)
+    {
+        if ((uint)a < kSlots && (uint)b < kSlots)
+            (s_home[a], s_home[b]) = (s_home[b], s_home[a]);
     }
 
     /// <summary>

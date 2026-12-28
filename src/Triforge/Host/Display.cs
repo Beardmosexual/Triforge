@@ -127,7 +127,7 @@ public sealed class Display
         if (ultraWide && aspect is (< 2.3 or > 2.45))
             return;   // (another kind of screen: the shape asked for, with its bars)
         int extra = (int)Math.Round((aspect * h - 256) / 2);
-        cfg.ExtendedAspectRatio = (byte)Math.Clamp(extra, 0, (int)Ppu.kPpuExtraLeftRight);
+        cfg.ExtendedAspectRatio = Math.Clamp(extra, 0, Ppu.kPpuMostLeftRight);
         if (ultraWide)
             return;   // (its features: already set as the option says)
         if (cfg.ExtendedAspectRatio != 0)
@@ -217,6 +217,7 @@ public sealed class Display
             return;
         (cfg.WindowWidth, cfg.WindowHeight) = (Math.Max(SnesWidth * scale, kMinWindowWidth), Math.Max(SnesHeight * scale, kMinWindowHeight));
         d.Resolution = $"{cfg.WindowWidth}x{cfg.WindowHeight}";
+        Presentation.Settings.GameSettings.AddSize(d.Resolution);
     }
 
     /// <summary>

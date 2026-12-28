@@ -92,6 +92,9 @@ public static partial class Game
     /// <summary>The player's controls: keys and controller buttons for each SNES button.</summary>
     public static GameControls Controls => GameControls.Instance;
 
+    /// <summary>The mouse over the game: where it points in the world, its buttons, its wheel.</summary>
+    public static GameMouse Mouse => GameMouse.Instance;
+
     /// <summary>The main story's rules, starting points and ending.</summary>
     public static GameStory Story => GameStory.Instance;
 

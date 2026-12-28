@@ -110,7 +110,7 @@ public static class ReplayFile
         w.Write7BitEncodedInt(frames.Count);
         for (int i = 0, run; i < frames.Count; i += run)
         {
-            for (run = 1; i + run < frames.Count && frames[i + run] == frames[i]; run++) { }
+            for (run = 1; i + run < frames.Count && frames[i + run].Buttons == frames[i].Buttons && frames[i + run].Music == frames[i].Music; run++) { }
             w.Write((ushort)(frames[i].Buttons & 0x7FFF | (frames[i].Music ? 0x8000 : 0)));
             w.Write7BitEncodedInt(run);
         }
@@ -118,7 +118,27 @@ public static class ReplayFile
         foreach (ulong h in hashes)
             w.Write(h);
         byte[] piece = Piece('I', o.ToArray());
-        return frames.Any(f => f.Controls != 0) ? piece.Concat(Controls(frames)).ToArray() : piece;
+        if (frames.Any(f => f.Controls != 0))
+            piece = piece.Concat(Controls(frames)).ToArray();
+        return frames.Any(f => f.Pointer != default) ? piece.Concat(Pointers(frames)).ToArray() : piece;
+    }
+
+    private static byte[] Pointers(IReadOnlyList<FrameInput> frames)
+    {
+        var o = new MemoryStream();
+        var w = new BinaryWriter(o);
+        w.Write7BitEncodedInt(frames.Count);
+        for (int i = 0, run; i < frames.Count; i += run)
+        {
+            var p = frames[i].Pointer;
+            for (run = 1; i + run < frames.Count && frames[i + run].Pointer == p; run++) { }
+            w.Write(p.X);
+            w.Write(p.Y);
+            w.Write(p.Buttons);
+            w.Write(p.Wheel);
+            w.Write7BitEncodedInt(run);
+        }
+        return Piece('P', o.ToArray());
     }
 
     private static byte[] Controls(IReadOnlyList<FrameInput> frames)
@@ -240,6 +260,9 @@ public static class ReplayFile
                     case 'C':
                         ReadControls(part ?? throw Damaged(), bytes);
                         break;
+                    case 'P':
+                        ReadPointers(part ?? throw Damaged(), bytes);
+                        break;
                     case 'B':
                         r.Benchmark = bytes;
                         break;
@@ -295,6 +318,23 @@ public static class ReplayFile
                 throw Damaged();
             for (; run > 0; run--, at++)
                 part.Frames[at] = part.Frames[at] with { Controls = held };
+        }
+    }
+
+    private static void ReadPointers(ReplayPart part, byte[] bytes)
+    {
+        var r = new BinaryReader(new MemoryStream(bytes));
+        int count = r.Read7BitEncodedInt(), at = part.Frames.Count - count;
+        if (count < 0 || at < 0)
+            throw Damaged();
+        while (at < part.Frames.Count)
+        {
+            var p = new PointerInput(r.ReadInt16(), r.ReadInt16(), r.ReadByte(), r.ReadSByte());
+            int run = r.Read7BitEncodedInt();
+            if (run <= 0 || run > part.Frames.Count - at)
+                throw Damaged();
+            for (; run > 0; run--, at++)
+                part.Frames[at] = part.Frames[at] with { Pointer = p };
         }
     }
 

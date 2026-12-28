@@ -131,7 +131,7 @@ var arrowhead = new Formation((place, count) => (-12 * place, place % 2 == 0 ? 1
 ```
 
 One leads and finds the way for all. The others keep their places from him, go in his steps one by one where the shape has no room (a gate,
-a bridge), and form up again after it. When he falls, the next one leads. Ready shapes: `Column`, `Line`, `Wedge`, `Block`, `Circle`.
+a bridge), and form up again after it. When he falls, the next one leads. A place of a patrol he cannot get to is passed over after a second. Ready shapes: `Column`, `Line`, `Wedge`, `Block`, `Circle`.
 
 ## Creatures that hate each other
 
@@ -154,6 +154,8 @@ void Befriend(Sprite knight) => (knight.Harmless, knight.Untouchable, knight.Ign
 
 ## Good to know
 
+- Soldiers send something invisible ahead of them to look for Link, of the blue soldier's own type in the game's memory. It is no creature here: it keeps to the game's
+  code, belongs to no squad, and is not among `Game.Actors.Enemies`.
 - What a strategy keeps about a sprite, and feuds between two single sprites, are not kept in save states: after loading one, squads think
   afresh from where everyone stands.
 - Members keep `Space` pixels apart as they walk (18); 0: they walk through one another. In a formation, its own places count instead.

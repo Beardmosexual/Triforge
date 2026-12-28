@@ -544,16 +544,20 @@ internal static class HdScene
         HasWater = total != 0;
         WaterPixels = total;
         int min = System.Math.Max(16, total / 1000);
-        if (Indoors != s_seenIndoors || Frame < s_seenFrame)
+        if (OtherLook(ppu) || Indoors != s_seenIndoors || Frame < s_seenFrame)
         {
             s_seenColors.Clear();
             s_seenRaw.Clear();
+            System.Array.Clear(s_seenAs);
         }
         s_seenIndoors = Indoors;
         s_seenFrame = Frame;
         for (int i = 1; i < 256; i++)   // (0: a neighbour area's own colors, not the console's)
             if (s_indexCount[i] >= min)
+            {
                 s_seenRaw[ppu.cgram[i] & 0x7fff] = Frame;
+                s_seenAs[i] = (ushort)(ppu.cgram[i] | 0x8000);
+            }
         foreach (var (c, n) in s_colorCount)
             if (n >= min)
                 s_seenColors[c] = Frame;
@@ -581,6 +585,22 @@ internal static class HdScene
     private static int s_seenFrame;
     private const int kColorFrames = 600;
     private static readonly List<int> s_forgotten = new();
+    // the console's colors the water was seen in (0: not water), and how they were mixed
+    private static readonly ushort[] s_seenAs = new ushort[256];
+    private static int s_seenMix;
+
+    // The colors kept are those of one look. Once it changes (each step of a fade between two rooms, another area's colors),
+    // they show something else: a step's dark blues and its black are the rim's of the pool come to, and the water covered it.
+    private static bool OtherLook(Ppu ppu)
+    {
+        int mix = ppu.brightness | ppu.fixedColorR << 4 | ppu.fixedColorG << 9 | ppu.fixedColorB << 14
+            | (ppu.addSubscreen ? 1 << 19 : 0) | (ppu.subtractColor ? 1 << 20 : 0) | (ppu.halfColor ? 1 << 21 : 0) | (ppu.mathEnabled & 0x3f) << 22;
+        bool other = mix != s_seenMix;
+        s_seenMix = mix;
+        for (int i = 1; i < 256 && !other; i++)
+            other = s_seenAs[i] != 0 && s_seenAs[i] != (ushort)(ppu.cgram[i] | 0x8000);
+        return other;
+    }
 
     private static void Forget(Dictionary<int, int> seen)
     {

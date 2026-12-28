@@ -117,7 +117,7 @@ internal static class BenchmarkMenu
                 () => s_options.Picture, v => s_options = s_options with { Picture = v }, EngineTexts.BenchPictureHelp)
             .Choice(EngineTexts.BenchRate, new[] { (true, EngineTexts.BenchRateFree.Text), (false, EngineTexts.BenchRateOwn.Text) }, () => s_options.Unlimited, v => s_options = s_options with { Unlimited = v }, EngineTexts.BenchRateHelp)
             .Choice(EngineTexts.BenchPasses, new[] { "1", "2", "3", "4", "5" }, () => s_options.Passes - 1, v => s_options = s_options with { Passes = v + 1 }, EngineTexts.BenchPassesHelp)
-            .Choice(EngineTexts.BenchWeigh, new[] { (true, "On"), (false, "Off") }, () => s_options.WeighsSettings, v => s_options = s_options with { WeighsSettings = v }, EngineTexts.BenchWeighHelp)
+            .Choice(EngineTexts.BenchWeigh, new[] { (true, Language.Say("On")), (false, Language.Say("Off")) }, () => s_options.WeighsSettings, v => s_options = s_options with { WeighsSettings = v }, EngineTexts.BenchWeighHelp)
             .Button(EngineTexts.BenchStart, () => PlayOrTell(b, s_options), EngineTexts.BenchStartHelp)
             .Submenu(EngineTexts.BenchPast, () => Past(b));
         // (a mod's own is the mod's: only its maker changes it, as Triforge's are its own)
@@ -210,11 +210,11 @@ internal static class BenchmarkResults
         if (now.Triforge != then.Triforge)
             d.Add($"Triforge {then.Triforge}");
         var (gone, come) = (then.Mods.Except(now.Mods).ToList(), now.Mods.Except(then.Mods).ToList());
-        if (gone.Count != 0) d.Add("with " + string.Join(", ", gone));
-        if (come.Count != 0) d.Add("without " + string.Join(", ", come));
+        if (gone.Count != 0) d.Add(string.Format(Language.Say("with {0}"), string.Join(", ", gone)));
+        if (come.Count != 0) d.Add(string.Format(Language.Say("without {0}"), string.Join(", ", come)));
         if (now.Device?.Window != then.Device?.Window) d.Add(then.Device?.Window);
         if (now.Device?.Graphics != then.Device?.Graphics) d.Add(then.Device?.Graphics);
-        if (!now.Tried.SequenceEqual(then.Tried)) d.Add(then.Tried.Count == 0 ? "with your settings" : string.Join(", ", then.Tried));
+        if (!now.Tried.SequenceEqual(then.Tried)) d.Add(then.Tried.Count == 0 ? Language.Say("with your settings") : string.Join(", ", then.Tried));
         return string.Join("; ", d);
     }
 }

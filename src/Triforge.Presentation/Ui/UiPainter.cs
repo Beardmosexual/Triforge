@@ -645,17 +645,18 @@ public sealed class UiPainter
         return w;
     }
 
-    // The menu actions of an engine key text (null: not one of them).
+    // The menu actions of an engine key text, in the player's language or in English as a mod writes it (null: not one of them).
     private static string[] ActionOf(string key)
     {
-        if (key == EngineTexts.KeysConfirm.Text) return new[] { "Confirm" };
-        if (key == EngineTexts.KeysBack.Text) return new[] { "Back" };
-        if (key == EngineTexts.KeysUpDown.Text) return new[] { "UpDown" };
-        if (key == EngineTexts.KeysLeftRight.Text) return new[] { "LeftRight" };
-        if (key == EngineTexts.KeysArrows.Text) return new[] { "Cross" };
-        if (key == EngineTexts.KeysTab.Text) return new[] { "PrevTab", "NextTab" };
-        if (key == EngineTexts.KeysPages.Text) return new[] { "PageUp", "PageDown" };
-        if (key == EngineTexts.KeysClear.Text) return new[] { "Clear" };
+        bool Is(EngineText t) => key == t.Text || key == t.Original;
+        if (Is(EngineTexts.KeysConfirm)) return new[] { "Confirm" };
+        if (Is(EngineTexts.KeysBack)) return new[] { "Back" };
+        if (Is(EngineTexts.KeysUpDown)) return new[] { "UpDown" };
+        if (Is(EngineTexts.KeysLeftRight)) return new[] { "LeftRight" };
+        if (Is(EngineTexts.KeysArrows)) return new[] { "Cross" };
+        if (Is(EngineTexts.KeysTab)) return new[] { "PrevTab", "NextTab" };
+        if (Is(EngineTexts.KeysPages)) return new[] { "PageUp", "PageDown" };
+        if (Is(EngineTexts.KeysClear)) return new[] { "Clear" };
         return null;
     }
 
