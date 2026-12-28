@@ -200,9 +200,9 @@ public static partial class Dungeon
             }
             else if ((tile2 & 0xf0f0) == 0x1010)
             {
-                // Pot
                 if (ParallelWorlds.On && link_player_handler_state == Player.kPlayerState_StartDash && link_direction_facing == 2)
                     link_y_coord -= 2;   // 21:FCC0
+                // Pot
                 dung_misc_objs_index = (ushort)((tile & 0xf) * 2);
                 RevealPotItem(pos, Get_dung_object_tilemap_pos(tile & 0xf));
                 RoomDraw_16x16Single((byte)dung_misc_objs_index);
