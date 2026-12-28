@@ -37,6 +37,9 @@ public static partial class Game
     /// <summary>The sprites and ancillas there now (the game's and the mods'), as actors.</summary>
     public static ActorQuery Actors { get; } = new(LiveActors);
 
+    /// <summary>The kinds of creatures that hate each other: they hurt one another, and those with a mind of their own go for each other.</summary>
+    public static Feuds Feuds => Feuds.Instance;
+
     /// <summary>The game's rules a mod may turn around: the worlds', without a sword, the bosses', the enemies' numbers.</summary>
     public static GameRules Rules => GameRules.Instance;
 

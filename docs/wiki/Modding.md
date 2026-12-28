@@ -43,6 +43,7 @@ With no mod, the game plays as the original does. What mods add exists only for 
 | [Events](Events) | Listening to the game, stopping what is about to happen. |
 | [Actors](Actors) | Link, enemies, bosses, people, shots: reading them, changing them, making them appear. |
 | [Behaviors](Writing-Behaviors) | How actors act: the ready ones, states, your own. |
+| [Enemies that think](Enemies-That-Think) | Enemies that find their way, work together, keep formations and fight each other. |
 | [New enemies and bosses](New-Enemies-and-Bosses) | A sprite type of your own, drawn and driven by the mod. |
 | [Texts](Texts) | The game's messages, your own, the engine's screens. |
 | [Graphics](Graphics) | Pictures, the game's sheets and palettes, looks, Link's look, sky and light. |

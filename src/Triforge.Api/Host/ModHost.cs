@@ -184,6 +184,8 @@ internal sealed class ModEnemyRules : IEnemyRules
     public bool RunsOwnBehavior(int k) => SpriteBehavior?.Invoke(k) == true;
     public Func<int, int> SpriteHitBoxScale;
     public int HitBoxScale(int k) => SpriteHitBoxScale?.Invoke(k) ?? 1000;
+    public Func<int, Triforge.ZeldaGame.Sprite.SpriteHitBox.Own?> SpriteBody;
+    public Triforge.ZeldaGame.Sprite.SpriteHitBox.Own? BodyOf(int k) => SpriteBody?.Invoke(k);
     // what a sprite drew, for the looks and for the debug overlay
     public Func<int, bool> LookWatches, OverlayWatches;
     public Action<int, byte[]> LookDrawn, OverlayDrawn;

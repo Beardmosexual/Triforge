@@ -27,6 +27,8 @@ public static partial class Sprite
         public byte r4_spr_xlo, r10_spr_xhi;
         public byte r5_spr_ylo, r11_spr_yhi;
         public byte r6_spr_xsize, r7_spr_ysize;
+        public Own? own;   // port: a mod's body for the sprite, of any size (the bytes hold 127 at most)
+        public readonly record struct Own(int X, int Y, int Width, int Height);
     }
 
     public struct SpriteSpawnInfo
@@ -94,19 +96,19 @@ public static partial class Sprite
     private static readonly sbyte[] kSparkleGarnish_XY = { -4, 12, 3, 8 };
     private static readonly byte[] kSpriteStunned_Main_Func1_Masks = { 0x7f, 0xf, 3, 1, 0, 0, 0 };
     private static readonly byte[] kSprite_Func7_Tab = { 8, 4, 2, 1 };
-    private static readonly sbyte[] kSprite_Func5_X = {
+    internal static readonly sbyte[] kSprite_Func5_X = {
         8, 8, 2, 14, 8, 8, -2, 10, 8, 8, 1, 14, 4, 4, 4, 4,
         4, 4, -2, 10, 8, 8, -25, 40, 8, 8, 2, 14, 8, 8, -8, 23,
         8, 8, -20, 36, 8, 8, -1, 16, 8, 8, -1, 16, 8, 8, -8, 24,
         8, 8, -8, 24, 8, 3,
     };
-    private static readonly sbyte[] kSprite_Func5_Y = {
+    internal static readonly sbyte[] kSprite_Func5_Y = {
         6, 20, 13, 13, 0, 8, 4, 4, 1, 14, 8, 8, 4, 4, 4, 4,
         -2, 10, 4, 4, -25, 40, 8, 8, 3, 16, 10, 10, -8, 25, 8, 8,
         -20, 36, 8, 8, -1, 16, 8, 8, 14, 3, 8, 8, -8, 24, 8, 8,
         -8, 32, 8, 8, 12, 4,
     };
-    private static readonly byte[] kSprite_SimplifiedTileAttr = {
+    internal static readonly byte[] kSprite_SimplifiedTileAttr = {
         0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0,
         1, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 1, 0, 3, 3, 3,
         0, 0, 0, 0, 0, 0, 1, 1, 4, 4, 4, 4, 4, 4, 4, 4,
@@ -124,7 +126,7 @@ public static partial class Sprite
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     };
-    private static readonly sbyte[] kSprite_Func5_Tab3 = {
+    internal static readonly sbyte[] kSprite_Func5_Tab3 = {
         0, 1, 2, 3, 2, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0,
         1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1,
         1, 1, 1, 0, 0, 0, 1, 2, -1, -1, -1, -1, -1, -1, -1, -1,
@@ -1570,6 +1572,7 @@ public static partial class Sprite
         //   SpritePrep_LoadProperties(k);
         //   sprite_state[k]++;            // 8 -> 9 (active)
         //   kSpritePrep_Main[sprite_type[k]](k);
+        SpriteMakers.Forget(k);   // port: put there by the game or a mod
         GameHost.Enemies.SpriteStarts(k, false);   // port: a game data's variant, by where it was put
         if (GameHost.Enemies.IsRemoved(k)) { if (sprite_state[k] == 8) sprite_state[k] = 0; return; }   // port: mods take a game sprite away (Game.Story.RemoveNpc); one already started in another slot (a boss moved) kept
         SpritePrep_LoadProperties(k);
@@ -1766,6 +1769,7 @@ public static partial class Sprite
                 sprite_D[j] = sprite_D[k];
                 sprite_die_action[j] = 0;
                 sprite_subtype[j] = 0;
+                SpriteMakers.Set(j, k);   // port: who made it (mods)
                 break;
             }
         } while (--j >= 0);
@@ -1886,6 +1890,7 @@ public static partial class Sprite
 
     public static void Sprite_SetupHitBox(int k, ref SpriteHitBox hb)
     {
+        hb.own = null;
         if (Sign8(sprite_z[k])) { hb.r10_spr_xhi = 0x80; return; }
         int i = sprite_flags4[k] & 0x1f;
         int t = sprite_x_lo[k] + (byte)kSpriteHitbox_XLo[i];
@@ -1900,13 +1905,16 @@ public static partial class Sprite
         hb.r11_spr_yhi = (byte)(tt + u + (byte)kSpriteHitbox_YHi[i]);
         hb.r6_spr_xsize = kSpriteHitbox_XSize[i];
         hb.r7_spr_ysize = kSpriteHitbox_YSize[i];
-        if (GameHost.Enemies.HitBoxScale(k) is var s && s != 1000)
+        if (GameHost.Enemies.BodyOf(k) is { } body)
+            ExtSpriteSize.OwnHitBox(k, ref hb, body);   // port: a mod's body for this sprite
+        else if (GameHost.Enemies.HitBoxScale(k) is var s && s != 1000)
             ExtSpriteSize.ScaleHitBox(k, ref hb, s);   // port: a mod's size for this sprite
     }
 
     public static bool CheckIfHitBoxesOverlap(ref SpriteHitBox hb)
     {
         if (hb.r8_xhi == 0x80 || hb.r10_spr_xhi == 0x80) return false;
+        if (hb.own != null) return ExtSpriteSize.Overlaps(hb);   // port
         int t = hb.r5_spr_ylo - hb.r1_ylo;
         byte r15 = (byte)(t + hb.r7_spr_ysize);
         byte r12 = (byte)(hb.r11_spr_yhi - hb.r9_yhi - (t < 0 ? 1 : 0));
@@ -3758,6 +3766,13 @@ public static partial class Sprite
     }
     public static bool Sprite_SetupHitBox00(int k)
     {
+        if (GameHost.Enemies.BodyOf(k) != null)
+        {
+            SpriteHitBox hb = default;   // port: a mod's body for this sprite
+            Link_SetupHitBox(ref hb);
+            Sprite_SetupHitBox(k, ref hb);
+            return CheckIfHitBoxesOverlap(ref hb);
+        }
         if (GameHost.Enemies.HitBoxScale(k) is var s && s != 1000)
             return ExtSpriteSize.TouchesLink(k, s);   // port: a mod's size for this sprite
         return (ushort)(link_x_coord - cur_sprite_x + 11) < 23 && (ushort)(link_y_coord - cur_sprite_y + sprite_z[k] + 16) < 24;

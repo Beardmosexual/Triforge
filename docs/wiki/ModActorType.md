@@ -23,9 +23,9 @@ A mod's sprite type ([ModSpriteType](ModSpriteType)) as an actor type: its sprit
 
 | Member | What it does |
 |---|---|
-| `override Sprite Spawn(int x, int y, Action<Sprite> onReady = null)` | Puts one in the world at a place (world pixels); null when it could not be put. A mod's sprite is set up at once: `onReady` has run when Spawn returns. |
+| `override Sprite Spawn(int x, int y, Action<Sprite> onReady = null)` | Puts one in the world at a place (world pixels), set up as the game sets up its own; null when every sprite slot is taken. `onReady` runs once the game has set it up (its own set-up would undo what is changed before: its speed, its facing...), before its type's Spawned. |
 
-**From [CreatureType](CreatureType):** `Damaged`, `Died`, `Spawn()`
+**From [CreatureType](CreatureType):** `Abilities`, `Body`, `Damaged`, `Died`, `SetAbilities()`, `Spawn()`
 
 **From [ActorType](ActorType):** `Behavior`, `Instances`, `Kind`, `Look`, `Name`, `Properties`, `Removed`, `Scale`, `Spawned`, `ToString()`
 

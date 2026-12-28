@@ -2,6 +2,20 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.16
+
+- **Creatures that find their way.** `Behaviors.Hunt(speed)`, `Sprite.WalkTo` and `SteerTo` (`WalkState`), `Sprite.FindWay`, `Game.World.FindWay` (`Way`),
+  `Sprite.WayAhead`, `CanSee`, `CanStandAt`; `"hunt"` in the data files. See [Enemies that think](wiki/Enemies-That-Think.md).
+- **Bodies of any size.** `Sprite.Body`, `CreatureType.Body`, `ModSpriteType.Body` (a `Box`), `ActiveBody`; `"body"` in the data files.
+- **Squads.** `Squad`, a behavior for many creatures that think together: `Tactics` (`Rush`, `Flank`, `Surround`, `KeepBack`, `Retreat`, `Hide`, `Guard`,
+  `March`) or strategies of the mod's own (`Tactic`), by what each `Fighter` is, can do (`Abilities`), how it fares and who is around; lookouts (`Sight`,
+  `CallRange`, `Callers`, `Alert`, `Alerted`); `Space` between them, `Hatred` for the ones they hate.
+- **Formations.** `Formation` (`Column`, `Line`, `Wedge`, `Block`, `Circle`, or the mod's own) with `Tactics.March`.
+- **Creatures that hate each other.** `Game.Feuds`: two of them, whole kinds, or a `Rule`. `Sprite.HurtBy`, `Maker`, `MakerType`, `IsShot`.
+- **Shots ahead of the target.** `Behaviors.ShootAhead`, `Fighter.Shoot` and `Ahead`; any type, or a `Shot`: `Fireball`, `Bone`, or with a set-up of the mod's own. `Behaviors.Watch`: stays and looks around.
+- A creature made in the place of one of the same kind that went away in the same frame is taken as a new one: what a mod set as it was made (health, look, behavior) was lost.
+- `RunOriginal(move: false)` now keeps the parts of a pixel of a sprite's place too: a slow walk in a behavior went too fast one way and stood still the other.
+
 ## 14.15
 
 - **Benchmarks.** A recorded playthrough that plays by itself and tells how fast the device draws it, made in the benchmark editor from what was just played or from a replay (options, SYSTEM).

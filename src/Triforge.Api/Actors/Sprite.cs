@@ -132,6 +132,8 @@ public abstract partial class Sprite : Creature
             G.Sprite_SetupHitBox(Slot, ref hb);
             if (hb.r10_spr_xhi == 0x80 && hb.r6_spr_xsize == 0)
                 return new Box(0, 0, 0, 0);
+            if (hb.own is { } own)
+                return new Box(own.X, own.Y, own.Width, own.Height);
             return new Box(hb.r10_spr_xhi << 8 | hb.r4_spr_xlo, hb.r11_spr_yhi << 8 | hb.r5_spr_ylo, hb.r6_spr_xsize, hb.r7_spr_ysize);
         }
     }
@@ -160,6 +162,12 @@ public abstract partial class Sprite : Creature
 
     /// <summary>The walls around it, its velocity turned back off the one it touches. True when it touched one.</summary>
     public bool BounceOffWalls() => G.Sprite_BounceFromTileCollision(Slot) != 0;
+
+    internal override (byte X, byte Y, byte Z) PixelParts
+    {
+        get => (sprite_x_subpixel[Slot], sprite_y_subpixel[Slot], sprite_z_subpos[Slot]);
+        set => (sprite_x_subpixel[Slot], sprite_y_subpixel[Slot], sprite_z_subpos[Slot]) = value;
+    }
 
     /// <summary>Moves by its x and y speed, then checks the walls as the game's sprites do (pushed back out of the one ahead). True when it ran into one.</summary>
     public override bool Step()

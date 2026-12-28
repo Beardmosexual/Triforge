@@ -234,6 +234,7 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public bool TitleStays() => false;
     public void OnSpriteKilled(int k) { }
     public int HitBoxScale(int k) => 1000;
+    public Sprite.SpriteHitBox.Own? BodyOf(int k) => null;
     public bool DrawsBomb(int k, int x, int y, int z, bool flashing) => false;
 
     // IGameEvents

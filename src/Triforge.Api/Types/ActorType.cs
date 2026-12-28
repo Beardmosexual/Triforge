@@ -81,8 +81,24 @@ public abstract class ActorType
 }
 
 /// <summary>The type of actors with health (sprites): adds the events of their hurts and deaths.</summary>
-public abstract class CreatureType : ActorType
+public abstract partial class CreatureType : ActorType
 {
+    private Box? _body;
+
+    /// <summary>
+    /// The body for touching of every sprite of this type, of any size: a box from the sprite's place, as <see cref="Sprite.Body"/>
+    /// (a sprite's own comes first). Null: the game's hit box, or the one a mod's type gives (<see cref="ModSpriteType.Body"/>).
+    /// </summary>
+    public Box? Body
+    {
+        get => _body;
+        set
+        {
+            _body = Sprite.CheckedBody(value);
+            Sprite.InstallBodies();
+        }
+    }
+
     /// <summary>One of this type lost health (Amount: how much).</summary>
     public GameEvent<ActorEventArgs> Damaged => _damaged ??= new("Damaged");
     internal GameEvent<ActorEventArgs> OnDamaged => _damaged;
@@ -116,6 +132,8 @@ public class SpriteType : CreatureType
 
     /// <summary>Its number (0x00-0xF2).</summary>
     public SpriteId Id { get; }
+
+    private protected override Abilities OwnAbilities => OfGame(Id);
 
     /// <summary>Its name ("Octorok").</summary>
     public override string Name { get; }
@@ -310,6 +328,9 @@ public sealed class ModActorType : CreatureType
     public override ActorKind Kind => ModType.Kind;
 
     /// <summary>Puts one in the world at a place (world pixels); null when it could not be put. A mod's sprite is set up at once: <paramref name="onReady"/> has run when Spawn returns.</summary>
+    private protected override Abilities OwnAbilities => ModType.Abilities;
+
+    /// <inheritdoc/>
     public override Sprite Spawn(int x, int y, Action<Sprite> onReady = null)
     {
         // a mod's sprite is set up at once: the actor is ready when Spawn returns

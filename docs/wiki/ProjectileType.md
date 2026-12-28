@@ -16,6 +16,6 @@ A sprite type of the game whose sprites are thrown or shot by other sprites ([Ac
 
 **From [SpriteType](SpriteType):** `ContactDamage`, `ContactTraits`, `Health`, `HurtLike`, `Id`, `Kind`, `Name`, `OriginalContactDamage`, `OriginalContactTraits`, `OriginalHealth`, `OriginalPrizePack`, `Pictures`, `PrizePack`, `Reset()`, `Spawn()`, `SpawnAnyway()`, `Speed`
 
-**From [CreatureType](CreatureType):** `Damaged`, `Died`, `Spawn()`
+**From [CreatureType](CreatureType):** `Abilities`, `Body`, `Damaged`, `Died`, `SetAbilities()`, `Spawn()`
 
 **From [ActorType](ActorType):** `Behavior`, `Instances`, `Kind`, `Look`, `Name`, `Properties`, `Removed`, `Scale`, `Spawned`, `ToString()`
