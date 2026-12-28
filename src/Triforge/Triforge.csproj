@@ -17,6 +17,8 @@
     <EmbeddedResource Include="Icon.ico">
       <LogicalName>Icon.ico</LogicalName>
     </EmbeddedResource>
+    <!-- the benchmarks every player has (put there by the game run from here: Benchmark, For mod makers, Triforge) -->
+    <EmbeddedResource Include="Benchmarks\*.tfbench" LogicalName="benchmarks/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Icon.bmp">
       <LogicalName>Icon.bmp</LogicalName>
     </EmbeddedResource>

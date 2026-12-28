@@ -415,15 +415,40 @@ internal static partial class UiScreens
         p.Begin();
         foreach (var d in draws)
         {
+            Apart(p, d.Draw);
             p.Alpha = 1f;
+            Diagnostics.ModTimes.Enter(d.Draw);
             try { d.Paint(p); }
             catch (Exception ex)
             {
                 Host.HudFailed(d.Draw, ex);
                 RemoveHud(d);
             }
+            Diagnostics.ModTimes.Leave();
         }
         p.End();
+        Apart(null, null);
+    }
+
+    /// <summary>Told, while a benchmark measures, that what was drawn till now is that drawing's (null: the engine's own).</summary>
+    internal static Action<Delegate> Drew { get; set; }
+    private static Delegate s_drawing;
+
+    // Each mod's drawings are given to the graphics card on their own then, to be timed: all in one go else.
+    private static void Apart(UiPainter p, Delegate next)
+    {
+        if (Drew == null)
+            return;
+        if (s_drawing?.Method.Module != next?.Method.Module || p == null)
+        {
+            if (p != null)
+            {
+                p.End();
+                p.Begin();
+            }
+            Drew(s_drawing);
+        }
+        s_drawing = next;
     }
 
     // ---- drawings that are part of the game's picture, under its HUD (Game.Ui.Hud.AddUnder) ----
@@ -454,15 +479,19 @@ internal static partial class UiScreens
         p.Begin();
         foreach (var draw in draws)
         {
+            Apart(p, draw);
             p.Alpha = 1f;
+            Diagnostics.ModTimes.Enter(draw);
             try { draw(p); }
             catch (Exception ex)
             {
                 Host.HudFailed(draw, ex);
                 lock (s_under) s_under.Remove(draw);
             }
+            Diagnostics.ModTimes.Leave();
         }
         p.End();
+        Apart(null, null);
         return gd.Metrics.DrawCount != before;
     }
 

@@ -77,18 +77,24 @@ public sealed class HdPrep
         if (!lights && !water || !Load())
             return;
         int w = HdScene.Width, h = HdScene.Height;
+        long pt = Triforge.Diagnostics.Profiler.Begin();
         UploadInputs(h);
         SetCommon(picture, scale, w, h);
+        Triforge.Diagnostics.Profiler.End("HD maps: what they are made of", pt);
         if (lights)
         {
+            pt = Triforge.Diagnostics.Profiler.Begin();
             RunLights(w, h);
             HasLightMap = true;
+            Triforge.Diagnostics.Profiler.End("HD maps: light", pt);
         }
         if (water && HdScene.HasWater)
         {
+            pt = Triforge.Diagnostics.Profiler.Begin();
             HasDepths = depths || Triforge.ZeldaGame.Config.Instance.EnhWaterStyle == 1;
             RunWater(w, h);
             HasWater = true;
+            Triforge.Diagnostics.Profiler.End("HD maps: water", pt);
         }
         WindowPicture.Set(_gd);
     }
@@ -360,7 +366,7 @@ public sealed class HdPrep
                 _gd.SamplerStates[s] = SamplerState.PointClamp;
             _gd.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _quad, 0, 4, kQuadIndices, 0, 2);
         }
-        if (Profiler.On)
+        if (GpuTimes.On)
             GpuTimes.Mark("maps: " + technique);
     }
 }

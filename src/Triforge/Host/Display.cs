@@ -81,6 +81,9 @@ public sealed class Display
         }
     }
 
+    /// <summary>The same for who asks now and then.</summary>
+    public int Refreshes => ScreenRate;
+
     // The pictures wait for the screen's refresh: with VSync, and with an FPS limit the screen does not go beyond (more
     // pictures than it shows would only make it skip some of them, unevenly). Max without VSync never waits.
     private bool Waits(Config cfg) => cfg.VSync || cfg.FpsLimit > 0 && !_byClock && ScreenRate > 0 && cfg.FpsLimit >= ScreenRate;

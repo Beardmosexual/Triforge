@@ -209,15 +209,18 @@ internal sealed partial class ModSpriteRunner
         }
         var s = ActorTable.At(k);
         OamOwners.SpriteAt(k);   // where it is drawn (motion smoothing)
+        Diagnostics.ModTimes.Enter(type);
         try
         {
             if (DrawOverride?.Invoke(k) != true)
                 type.Draw(s);
         }
         catch (Exception ex) { ModLog.Error(type.Mod, $"{type.FullId}.Draw", ex); }
+        Diagnostics.ModTimes.Leave();
         if (G.Sprite_ReturnIfInactive(k))
             return;
         s_slotAge[i]++;
+        Diagnostics.ModTimes.Enter(type);
         try
         {
             if (BehaviorOverride?.Invoke(k) != true)
@@ -228,6 +231,7 @@ internal sealed partial class ModSpriteRunner
             ModLog.Error(type.Mod, $"{type.FullId}.Update", ex);
             sprite_state[k] = 0;   // a broken sprite goes away instead of failing every frame
         }
+        Diagnostics.ModTimes.Leave();
     }
 
     // The game's range test of Sprite_PrepOamCoordOrDoubleRet (sprites well outside the view go away, unless the

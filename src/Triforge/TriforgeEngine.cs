@@ -181,11 +181,15 @@ public sealed class TriforgeEngine : Game
         Presentation.Settings.GameSettings.OpenReplay = BugReport.Choose;
         Presentation.Ui.PauseScreen.MarkBug = ReportBug.MarkFromMenu;
         Presentation.Settings.GameSettings.OpenSpeedTest = () => SpeedTestScreen.Ask(NewSpeedTest());
+        BenchmarkMenu.Start(NewBenchmark, Leave);
+        BenchmarkMaker.FromCommandLine(Leave);
         BugReport.FromCommandLine();
     }
 
     private SpeedTest NewSpeedTest() => new(GraphicsDevice, _display, _audio.Lock, ApplyLiveSettings, () => _scenes?.Making != true);
-    private long _drawing;   // when the picture was begun (the speed test's)
+    private BenchmarkRun NewBenchmark(Api.Benchmark benchmark, Api.BenchmarkOptions options, Api.BenchmarkTarget tried) =>
+        new(benchmark, options, GraphicsDevice, _display, _audio.Lock, ApplyLiveSettings, () => _scenes?.Making != true, tried);
+    private long _drawing;   // when the picture was begun (the speed test's, a benchmark's)
     private uint? _speedAt = uint.TryParse(LaunchArgs.Get("TF_SPEEDTEST"), out uint frame) ? frame : null;
 
     // Escape: the pause menu (HD), saving, resetting and quitting through the game's own paths.
@@ -354,7 +358,7 @@ public sealed class TriforgeEngine : Game
             _testRun.InjectPresses(_runner.FrameCount);
             _runner.CountPausedFrame();
         }
-        if (SpeedTest.Running == null)
+        if (SpeedTest.Running == null && BenchmarkRun.Running == null)
             _scenes?.MakeMissing();   // (the previews' scenes made in the background the first time a menu opens)
         Presentation.Ui.UiScreens.Update(gameTime.ElapsedGameTime.TotalSeconds, IsActive || Presentation.Input.PlayerKeys.Scripted != null, scripted);
         // the inspector's Run: the game goes on under it (no button of the player's); its Step: one frame
@@ -439,7 +443,7 @@ public sealed class TriforgeEngine : Game
         if (skipped)
             _clock.GameFrames = maxFrames = Math.Min(skip, 600);
         while (_clock.GameFrames >= 1 && ran < maxFrames && (underScreen || !Presentation.Ui.UiScreens.IsOpen && !Api.ModScreens.Instance.IsOpen)   // a screen opened: paused at once
-               && !(toTitle && _titleClip.AtTitle(_runner.FrameCount)) && !ReplayPlayer.Waits)
+               && !(toTitle && _titleClip.AtTitle(_runner.FrameCount)) && !ReplayPlayer.Waits && BenchmarkRun.Running?.Waits != true)
         {
             _clock.GameFrames -= 1;
             ran++;
@@ -450,6 +454,8 @@ public sealed class TriforgeEngine : Game
                 inputs = played.Buttons;   // (each frame's own: the same game however many run at once)
             if (_sceneMaker != null)
                 inputs = _input.GameButtons(_sceneMaker.Buttons(_runner.FrameCount));
+            if (ran > 1 && (ReplayPlayer.Active || BenchmarkRun.Running != null))   // (the one before was not drawn: a recording is played the same, however fast the device draws)
+                ZeldaRtl.FrameNotDrawn();
             RunGameFrame(inputs, speed, covered || skipped || readying || _sceneMaker != null || _clock.Rate < 1);
         }
         if (ran != 0)
@@ -466,7 +472,7 @@ public sealed class TriforgeEngine : Game
         if (ran == maxFrames && _clock.GameFrames > 1)
             _clock.GameFrames = 1;   // too slow to keep up: drop the backlog instead of running in bursts
         // a picture after a frame; with motion smoothing every picture is drawn anew (part of the way)
-        if (ran != 0 || MotionSmoothing.Active)
+        if (ran != 0 || MotionSmoothing.Active || BenchmarkRun.Running?.Weighing == true)
             _renderer.Invalidate();
 
         if (!_clock.PictureDue(now, cfg.FpsLimit, Recorder.Active || _clock.FixedStep > 0))
@@ -480,6 +486,7 @@ public sealed class TriforgeEngine : Game
         long began = System.Diagnostics.Stopwatch.GetTimestamp();
         _runner.RunFrame(inputs);
         SpeedTest.Running?.FrameRun(began);
+        BenchmarkRun.Running?.FrameRun(began);
         _renderer.NewGameFrame();
         if (silent) _audio.SilentFrame();
         else _audio.AfterGameFrame(speed);
@@ -524,14 +531,14 @@ public sealed class TriforgeEngine : Game
                              || _titleClip != null;
             _previews.Look(_grab, noPicture);
             _moments.Look(_grab, _runner.FrameCount, noPicture);
-            long pg = Profiler.Begin();
             var kept = _shaders.Output = _grab.Target(GraphicsDevice);
             try { _shaders.Draw(_renderer.Picture, picture, _runner.FrameCount, w, h, _renderer.Hud); }
             finally { _shaders.Output = null; }
+            long pg = Profiler.Begin();   // (each step of it told on its own)
             if (kept != null)
                 _grab.Shown(GraphicsDevice, _spriteBatch, picture);
             _grab.Read();
-            Profiler.End("HD passes (GPU calls)", pg);
+            Profiler.End("to the window", pg);
             if (_titleClip != null)
             {
                 _titleClip.AfterGamePicture(GraphicsDevice, _shaders, _renderer, _display, _runner.FrameCount, w, h);
@@ -544,12 +551,14 @@ public sealed class TriforgeEngine : Game
 
             _sidePanel.Show(GraphicsDevice, _spriteBatch);
 
+            long po = Profiler.Begin();
             // no turbo badge on the tests' pictures and the trailer's rushes
             _overlays.Draw(picture, w, h, _testRun.Active ? 1 : _clock.Speed, _input.Paused);
             _autoTest.DrawIndicator(_spriteBatch, _pixel, picture, scale);
             if (_testCover.Shown) _testCover.Draw(_spriteBatch, view);
             _overlays.DrawTouchPad();
             GpuTimes.Mark("over the picture");
+            Profiler.End("over the picture", po);
         }
         catch (Exception ex)
         {
@@ -594,12 +603,14 @@ public sealed class TriforgeEngine : Game
         WindowPicture.End(GraphicsDevice, _spriteBatch);
         GpuTimes.Mark("to the window");
         SpeedTest.Running?.Drawn(_drawing);
+        BenchmarkRun.Running?.Drawn(_drawing);
         long p = Profiler.Begin();
         base.EndDraw();   // the picture shown (waits for the screen with VSync)
         Profiler.End("present (GPU + VSync wait)", p);
         GpuTimes.Shown();
         Profiler.FrameShown();
         SpeedTest.Running?.Shown();
+        BenchmarkRun.Running?.Shown();
     }
 
     protected override void OnExiting(object sender, ExitingEventArgs args)

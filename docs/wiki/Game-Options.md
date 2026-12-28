@@ -309,6 +309,7 @@ The keys and buttons themselves are described in [Controls](Controls).
 | Option | Choices | Default | What it does |
 |---|---|---|---|
 | Speed test | Open | | Plays three places of the game by itself for about two minutes and tells how well this device runs them: see [The speed test](Troubleshooting#the-speed-test). |
+| Benchmark | Open | | Link follows a recorded walk by himself while the device draws as many frames as it can. Tells the average and the lowest FPS, what each step of the picture and each mod takes, and which settings to change: see [Running a benchmark](Running-a-Benchmark). |
 
 ### Debug
 

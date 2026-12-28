@@ -2,6 +2,21 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.15
+
+- **Benchmarks.** A recorded playthrough that plays by itself and tells how fast the device draws it, made in the benchmark editor from what was just played or from a replay (options, SYSTEM).
+  A mod gives its own: `.tfbench` files in its `Benchmarks` folder, or `ModContext.AddBenchmark(path, help)`. `Game.Benchmarks` (`GameBenchmarks`): `All`, `Open`,
+  `Run(benchmark, options)`, `Stop`, `Running`, `IsRunning`; `Started`, `SectionStarted`, `Finished`, `Ended`. `BenchmarkOptions`: `Picture`, `Unlimited`, `Passes`, `WeighsSettings`, `ShowsResults`.
+- **A part of a mod timed in one.** `Game.Benchmarks.Measure(name)` (`using`), `Count(name, value)`: in the results' Mods page. They do nothing otherwise.
+- **A mod's settings weighed.** A benchmark turns them off and on, tells what each costs under the mod's name, and advises to turn it off where the device needs it.
+  They are chosen in the game with no code, from the mod's `ModMenu`s and option lines (Benchmark, For mod makers). For a setting that is in no menu:
+  `ModContext.AddBenchmarkSetting(name, get, set, enabled)`, or with several choices.
+- **Benchmarks are published with the mod.** `Package/Benchmarks` goes in the `.tfmod`; Publish reminds of a mod with none, or with one made with another version. In a mod
+  installed from a `.tfmod`, only the files its `mod.json` lists count. Triforge's own are in `src/Triforge/Benchmarks` (`Benchmark.IsTriforges`), part of the program.
+- **The results as objects.** `BenchmarkResult`: `Overall`, `Sections` (`BenchmarkFigures`: FPS, lows, stutters, frame times, each step of the picture, each mod, memory), `Device`, `IsComparable`, and `Targets` (`BenchmarkTarget`):
+  for 30, 60, 90, 120 and 144 FPS, if the device holds it and which settings to change (`BenchmarkAdvice`). `BenchmarkFigures.Settings` (`BenchmarkSetting`):
+  what each HD effect's setting, the filter and the screen effect cost by themselves.
+
 ## 14.14
 
 - **The camera nearer and farther away.** `Game.Camera.ZoomTo(zoom, frames)` (0.5 to 8), `FarthestZoom`, `ZoomOn(x, y)`,

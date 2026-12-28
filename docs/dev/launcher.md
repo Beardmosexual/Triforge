@@ -50,6 +50,7 @@ never references the engine and talks to the game only through files and the gam
   (`ZeldaRtl.ForeignGame`) in three places full of enemies and shots, each from the same state for each set of options (`SettingsStore.Try`: never written), then puts the
   player's game back. What fills them is `SpeedTest.Crowd` and `Strike`, by the test's own dice, so every run is the same game. `DeviceInfo` is all that is told of the device. `--TF_SPEEDTEST=<frame>` runs it from that frame of the game (60 or more); its results are
   in the log and in `speed-test.json`.
+- **The benchmarks** (`src/Triforge/Host/Benchmark`, options, SYSTEM): Triforge's default one, how they work and their tests are in `docs/dev/benchmarks.md`.
 - **The bug log** (`src/Triforge/Host/BugLog`, off with the option **Bug log**): `bug-log.jsonl` in the profile, the whole
   session (`BugLog`: its lines), only ever added to, on a thread of its own (`SessionFile`); a new file is begun at 32 MB.
   `MemoryChanges` tells what each frame changed, by the names of `MemoryNames.g.cs` (made by

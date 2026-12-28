@@ -37,6 +37,17 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `Damaged` | [ActorEventArgs](ActorEventArgs) | This one lost health (Amount: how much). |
 | `Died` | [ActorEventArgs](ActorEventArgs) | This one began to die. |
 
+## `Game.Benchmarks`
+
+[GameBenchmarks](GameBenchmarks)
+
+| Event | It gives | When |
+|---|---|---|
+| `Ended` |  | The one played is over, finished or stopped: the player's game is back. |
+| `Finished` | [BenchmarkResult](BenchmarkResult) | One was played to its end: its results. |
+| `SectionStarted` | [BenchmarkSectionArgs](BenchmarkSectionArgs) | A section begins: the game was just put at its start. |
+| `Started` | [Benchmark](Benchmark) | One begins; the game is not in its first section yet. |
+
 ## `Game.Controls`
 
 [GameControls](GameControls)

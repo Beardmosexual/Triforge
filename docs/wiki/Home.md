@@ -25,6 +25,7 @@ Start with the [Player guide](Player-Guide).
 | [Achievements](Achievements) | The achievements of the game and of the mods. |
 | [Playing online](Playing-Online) | Hosting and joining a game. |
 | [Dedicated server](Dedicated-Server) | Running a server without a player. |
+| [Running a benchmark](Running-a-Benchmark) | How fast your device draws the game, and which settings to change. |
 | [Troubleshooting](Troubleshooting) | Known problems, the logs, reporting a bug. |
 | [FAQ](FAQ) | Short answers to common questions. |
 

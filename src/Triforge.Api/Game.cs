@@ -55,6 +55,9 @@ public static partial class Game
     /// <summary>Replays: the game recorded from now, played back frame for frame.</summary>
     public static GameReplay Replay => GameReplay.Instance;
 
+    /// <summary>Benchmarks: a recorded playthrough the game follows by itself, and how fast this device ran it.</summary>
+    public static GameBenchmarks Benchmarks => GameBenchmarks.Instance;
+
     /// <summary>The players of the game played together: who, their colors, their Links on each other's screens.</summary>
     public static GamePlayers Players => GamePlayers.Instance;
 

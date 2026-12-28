@@ -298,6 +298,13 @@ public static partial class ZeldaRtl
     /// and wide-camera shift are the frame's, not advanced again).</summary>
     public static bool RepeatPicture;
 
+    /// <summary>Port: the frame just run is not drawn. The view goes on as if it were: the sprites at its edges, awake or not, follow it.</summary>
+    public static void FrameNotDrawn()
+    {
+        if (Env.ppu is { } ppu && (ppu.extraLeftRight != 0 || ppu.extraBottomMax != 0))
+            ConfigurePpuSideSpace();
+    }
+
     private static void ConfigurePpuSideSpace()
     {
         ComputeSideSpace(!RepeatPicture, out int extraLeft, out int extraRight, out int extraBottom, out int shiftX, out int shiftY);

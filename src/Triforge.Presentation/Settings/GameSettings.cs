@@ -148,7 +148,7 @@ internal static class GameSettings
         ("CONTROLS", "Controller", new[] { "SwapButtons", "StickAsDpad", "Deadzone", "ControllerInBackground", "Vibration" }),
         ("SYSTEM", "The game", new[] { "Autosave", "SkipIntroOnKeypress", "BugLog", "DebugMenu" }),
         ("SYSTEM", "Comfort", new[] { "DimFlashes" }),
-        ("SYSTEM", "This device", new[] { "SpeedTest" }),
+        ("SYSTEM", "This device", new[] { "SpeedTest", "Benchmark" }),
         ("SYSTEM", "Debug", new[] { "DebugMode", "OpenReplay" }),
     };
 
@@ -560,6 +560,7 @@ internal static class GameSettings
         Toggle("SYSTEM", "DebugMenu", "Debug menu", () => DebugMenu, v => (G.System.DebugMenu, G.System.DebugMode) = (v, v && G.System.DebugMode),
             "Shows the Debug options under this page: the mod makers' tools, and the replays of bug reports, to watch or play again. Turning it off turns the debug mode off too. You do not need it to report a bug: use Mark this moment for bug report in the pause menu."),
         SpeedTestLine(),
+        BenchmarkLine(),
         DebugLine(),
         ReplayLine(),
     }.Where(OnThisSystem).Select(WithChoiceHelp).Select(WithStartChoice).Select(WithNeeds).ToList();
@@ -637,6 +638,16 @@ internal static class GameSettings
         Tab = "SYSTEM", Key = "OpenReplay", InDebugMenu = true, Label = "Replay", Choices = new[] { "Open" }, Get = () => 0, Set = v => { },
         Run = () => OpenReplay?.Invoke(),
         Help = "Opens a replay (.tfreplay), from a bug report or from this profile's own bug log: go to any moment of it, at any speed, and play on from there. Your saves are not touched.",
+    };
+
+    /// <summary>Opens the list of the benchmarks (the program sets it).</summary>
+    public static Action OpenBenchmarks;
+
+    private static Setting BenchmarkLine() => new()
+    {
+        Tab = "SYSTEM", Key = "Benchmark", Label = "Benchmark", Choices = new[] { "Open" }, Get = () => 0, Set = v => { },
+        Run = () => OpenBenchmarks?.Invoke(),
+        Help = "Link follows a recorded walk by himself while this device draws as many pictures as it can. Tells the average and the lowest FPS, what each step of the picture and each mod takes, and which settings to change. Mods can bring their own. Your game waits and comes back as it was. Nothing is sent anywhere.",
     };
 
     /// <summary>Asks for the speed test and runs it (the program sets it).</summary>

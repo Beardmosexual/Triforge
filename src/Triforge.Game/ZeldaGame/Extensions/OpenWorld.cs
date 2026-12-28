@@ -798,6 +798,8 @@ public static class OpenWorld
 
     private static readonly Triforge.Snes.Ppu.AreaBank[] s_banks = new Triforge.Snes.Ppu.AreaBank[64];
     private static byte[] s_ramCopy = Array.Empty<byte>();
+    /// <summary>The game's memory as it was while the areas around were last drawn; null: none drawn yet.</summary>
+    internal static byte[] RamCopy => s_ramCopy.Length == 0 ? null : s_ramCopy;
     private static readonly ushort[] s_spriteColors = new ushort[128];   // the sprites' colors the banks' rows were made with
     private static bool s_newBanks;
 
