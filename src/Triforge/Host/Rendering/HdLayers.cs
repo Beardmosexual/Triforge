@@ -141,7 +141,6 @@ public sealed class HdLayers
     /// <summary>Once the picture is in its texture: the passes' maps, made on the GPU.</summary>
     public void Prepare(Texture2D picture, int scale)
     {
-        long pt = Profiler.Begin();
         var ppu = ZeldaRtl.Env.ppu;
         if (ppu.enhCapture)
         {
@@ -152,7 +151,6 @@ public sealed class HdLayers
         if (ppu.hudApart)
             _apart.Next(_gd, ppu.roomWidth, 240).SetData(ppu.hudApartPixels);
         Mods.DrawMaps(picture, _frame, picture.Width / scale, picture.Height / scale);
-        Profiler.End("HD maps (GPU calls)", pt);
     }
 
     /// <summary>The clouds' clock (seconds, scaled by the wind), for the world map's clouds too.</summary>

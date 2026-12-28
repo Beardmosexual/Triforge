@@ -169,6 +169,8 @@ The results say how many pictures a second were drawn and how many long pauses t
 It is also kept as `speed-test.json` in the profile's folder. It holds the kind of device (a phone's model, the processor, the graphics card, the memory, the system, the screen's
 size), the version of Triforge and how many mods are on. It holds no name, no serial number, no folder and nothing of your games. **Nothing is sent anywhere.**
 
+To see which step of the picture is slow, what a mod costs, or which settings to change, use a benchmark instead (SYSTEM, **Benchmark**): see [Running a benchmark](Running-a-Benchmark).
+
 ## The bug log
 
 The game keeps the whole session in the profile's folder as you play: `bug-log.jsonl`, to read, and `bug-log.tfreplay`, to

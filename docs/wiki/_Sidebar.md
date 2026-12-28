@@ -14,6 +14,7 @@
 - [Controls](Controls)
 - [Playing online](Playing-Online)
 - [Dedicated server](Dedicated-Server)
+- [Running a benchmark](Running-a-Benchmark)
 - [Troubleshooting](Troubleshooting)
 - [FAQ](FAQ)
 
@@ -51,6 +52,7 @@
 - [A complete game](A-Complete-Game)
 - [Debug tools](Debug-Tools)
 - [Bug reports and replays](Bug-Reports-and-Replays)
+- [Benchmarks](Benchmarks)
 - [Publishing a mod](Publishing-a-Mod)
 - [Compatibility and versioning](Compatibility-and-Versioning)
 - [Rules and limits](Rules-and-Limits)

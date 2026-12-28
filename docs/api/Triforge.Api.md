@@ -948,6 +948,306 @@ Speeds in 1/16 pixel per frame (16 = one pixel each frame); places in world pixe
 | `static MoveBehavior Wander(int speed, int radius = 64, int turnEvery = 60)` | Walks about at random around where it started, never farther than `radius` pixels, turning every `turnEvery` frames or at a wall. |
 | `static Behavior When(Func<Actor, bool> test, IBehavior then, IBehavior otherwise = null)` | `then` while the test holds, else `otherwise` (null: the game's own). |
 
+<a id="benchmark"></a>
+## Benchmark
+
+```csharp
+public sealed class Benchmark
+```
+
+A benchmark the player can run: a playthrough in sections (a .tfbench file), made in the benchmark editor from a replay.
+
+**Properties**
+
+| | |
+|---|---|
+| `string FilePath { get; }` | Its file; null when it has none. |
+| `string Help { get; }` | What is told of it beside the list. |
+| `bool IsTriforges { get; }` | It is part of Triforge itself, for every player. |
+| `Mod Mod { get; }` | The mod it comes with; null: Triforge ([Benchmark.IsTriforges](#benchmark)) or the player's own. |
+| `string Name { get; }` | Its name, as its maker gave it. |
+| `string Problem { get; }` | Why it cannot be played, in words for the player; null when it can. |
+| `double Seconds { get; }` | The seconds it measures. |
+| `IReadOnlyList<string> Sections { get; }` | Its sections' names, in order; empty when it cannot be opened. |
+
+<a id="benchmarkadvice"></a>
+## BenchmarkAdvice
+
+```csharp
+public sealed record BenchmarkAdvice : IEquatable<BenchmarkAdvice>
+```
+
+A setting to change, to reach the pictures a second the player wants. `Setting`: Its name in the options. `From`: Its choice when it was measured. `To`: The one advised. `SavesMs`: What it should save of each picture's time, from what the drawing steps took. `Key`: The options' line. `Choice`: Which of its choices.
+
+**Constructors**
+
+| | |
+|---|---|
+| `BenchmarkAdvice(string Setting, string From, string To, double SavesMs, string Key, int Choice)` | A setting to change, to reach the pictures a second the player wants. `Setting`: Its name in the options. `From`: Its choice when it was measured. `To`: The one advised. `SavesMs`: What it should save of each picture's time, from what the drawing steps took. `Key`: The options' line. `Choice`: Which of its choices. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Choice { get; init; }` | Which of its choices. |
+| `string From { get; init; }` | Its choice when it was measured. |
+| `string Key { get; init; }` | The options' line. |
+| `double SavesMs { get; init; }` | What it should save of each picture's time, from what the drawing steps took. |
+| `string Setting { get; init; }` | Its name in the options. |
+| `string To { get; init; }` | The one advised. |
+
+<a id="benchmarkdevice"></a>
+## BenchmarkDevice
+
+```csharp
+public sealed record BenchmarkDevice : IEquatable<BenchmarkDevice>
+```
+
+What the device is: its kind, never whose.
+
+**Constructors**
+
+| | |
+|---|---|
+| `BenchmarkDevice(string System, string Processor, int Cores, double MemoryGB, string Graphics, string Window)` | What the device is: its kind, never whose. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Cores { get; init; }` |  |
+| `string Graphics { get; init; }` |  |
+| `double MemoryGB { get; init; }` |  |
+| `string Processor { get; init; }` |  |
+| `string System { get; init; }` |  |
+| `string Window { get; init; }` |  |
+
+<a id="benchmarkfigures"></a>
+## BenchmarkFigures
+
+```csharp
+public sealed record BenchmarkFigures : IEquatable<BenchmarkFigures>
+```
+
+What was measured of a section, or of them all. Times are in milliseconds.
+
+**Constructors**
+
+| | |
+|---|---|
+| `BenchmarkFigures()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `double AllocatedMBPerSecond { get; init; }` | The memory asked for each second, thrown away later. |
+| `double AverageFps { get; init; }` | Pictures a second. |
+| `double CollectionPausesMs { get; init; }` | The time the game stood still for it, all together. |
+| `int Collections { get; init; }` | How many times unused memory was collected. |
+| `IReadOnlyDictionary<string, BenchmarkTime> Counts { get; init; }` | The numbers mods give ([GameBenchmarks.Count](#gamebenchmarks)), by name: for each picture that had one. |
+| `double DrawCalls { get; init; }` | The draws asked of the graphics card for a picture. |
+| `double DrawMs { get; init; }` | What the processor takes to draw a picture. |
+| `bool Exact { get; init; }` | The game was the recording's to the last detail, every second of it. |
+| `IReadOnlyList<float> FrameTimes { get; init; }` | The time of every picture, in order; only in the results just measured (the .csv file keeps them). |
+| `double GameFrameMs { get; init; }` | What a frame of the game takes (60 a second), the mods' code in it. |
+| `double GameSpeedPercent { get; init; }` | The game's own speed, percent: under 100 the device does not keep up and the game slows down. |
+| `IReadOnlyList<float> Graph { get; init; }` | The time of the pictures through it, for a graph: the longest of each of up to 240 equal stretches. |
+| `double GraphicsMs { get; init; }` | What the graphics card takes for a picture; 0: this device does not tell. |
+| `double GraphicsP99Ms { get; init; }` | The graphics card's time that 99 of 100 pictures are under. |
+| `IReadOnlyDictionary<string, BenchmarkTime> GraphicsSteps { get; init; }` | The graphics card's time, by drawing step: each effect, the HUD, "mod: Id" for what a mod draws over the game. |
+| `string LimitedBy { get; init; }` | What holds the pictures back: "processor", "graphics card" or "limit" (the FPS limit, VSync). |
+| `double Low01Fps { get; init; }` | The 0.1% low: the same of the slowest thousandth. |
+| `double Low1Fps { get; init; }` | The 1% low: pictures a second of the slowest hundredth of the pictures (their average). |
+| `IReadOnlyDictionary<string, BenchmarkTime> Measures { get; init; }` | The times mods measure themselves ([GameBenchmarks.Measure](#gamebenchmarks)), by name. |
+| `double MedianMs { get; init; }` | The time of a picture that half of them are under. |
+| `double MemoryMB { get; init; }` | The most memory the game had. |
+| `IReadOnlyDictionary<string, BenchmarkTime> Mods { get; init; }` | The mods' code, by the mod's id: events, drawings over the game, sprites. |
+| `string Name { get; init; }` | The section's name. |
+| `double OnPathPercent { get; init; }` | The part of the time Link was where the recording has him, percent. Under 100 the game played was another one. |
+| `double P95Ms { get; init; }` | The time that 95 of 100 pictures are under. |
+| `double P99Ms { get; init; }` | The time that 99 of 100 pictures are under. |
+| `int Pictures { get; init; }` | The pictures drawn meanwhile. |
+| `double ProcessorPercent { get; init; }` | The processor's use by the game, percent of all its cores. |
+| `IReadOnlyDictionary<string, BenchmarkTime> ProcessorSteps { get; init; }` | The processor's time, by step of a frame and its picture: the game, the mods, each part of the drawing. |
+| `double Seconds { get; init; }` | How long it was measured. |
+| `IReadOnlyList<BenchmarkSetting> Settings { get; init; }` | What each effect's setting costs by itself, the heaviest first; empty unless asked for ([BenchmarkOptions.WeighsSettings](#benchmarkoptions)). |
+| `int Stutters { get; init; }` | Pictures that took more than two and a half times the median, and 8 ms more than it: what is felt as a jolt. |
+| `double Under60Percent { get; init; }` | The part of the time spent under 60 pictures a second, percent. |
+| `double WorstMs { get; init; }` | The longest time between two pictures. |
+
+<a id="benchmarkoptions"></a>
+## BenchmarkOptions
+
+```csharp
+public sealed record BenchmarkOptions : IEquatable<BenchmarkOptions>
+```
+
+How a benchmark is played ([GameBenchmarks.Run](#gamebenchmarks)).
+
+**Constructors**
+
+| | |
+|---|---|
+| `BenchmarkOptions()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Passes { get; init; }` | How many times it is played, 1 to 5: more of them make a surer result. |
+| `BenchmarkPicture Picture { get; init; }` | The picture's settings while it is played; the player's come back after. |
+| `bool ShowsResults { get; init; }` | The results are shown to the player at its end (else only [GameBenchmarks.Ended](#gamebenchmarks) tells them). |
+| `bool Unlimited { get; init; }` | As many pictures as the device can draw, no FPS limit nor VSync; false: the player's own limit, as they play. |
+| `bool WeighsSettings { get; init; }` | Each effect that is on is weighed on its own after the last pass: some moments of the benchmark are drawn with it and without it ([BenchmarkFigures.Settings](#benchmarkfigures)). The mods' own are weighed too, those they give ([ModContext.AddBenchmarkSetting](#modcontext)), while the game plays on. It takes up to a minute more, two with mods. |
+
+<a id="benchmarkpicture"></a>
+## BenchmarkPicture
+
+```csharp
+public enum BenchmarkPicture
+```
+
+The picture a benchmark is played with.
+
+| Value | | |
+|---|---|---|
+| `Own` | 0 | The player's own settings. |
+| `Fast` | 1 | As the console shows it. |
+| `Balanced` | 2 | The HD effects that cost little. |
+| `Beautiful` | 3 | Every HD effect. |
+
+<a id="benchmarkresult"></a>
+## BenchmarkResult
+
+```csharp
+public sealed record BenchmarkResult : IEquatable<BenchmarkResult>
+```
+
+A benchmark's results, as kept in the profile's benchmarks/results folder (JSON).
+
+**Constructors**
+
+| | |
+|---|---|
+| `BenchmarkResult()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `string Benchmark { get; init; }` | The benchmark's name. |
+| `string BenchmarkId { get; init; }` | What it plays: only results with the same one compare. |
+| `BenchmarkDevice Device { get; init; }` | The device. |
+| `int GoalFps { get; init; }` | The pictures a second to hold: the player's FPS limit, or the screen's own rate; in a trial, the ones it was for. |
+| `bool IsComparable { get; }` | Link went the recorded way all through: the results can be compared with others of the same benchmark. |
+| `IReadOnlyList<string> Mods { get; init; }` | The mods that ran, "Name Version". |
+| `BenchmarkOptions Options { get; init; }` | How it was played. |
+| `BenchmarkFigures Overall { get; init; }` | All the sections together. |
+| `IReadOnlyList<double> PassFps { get; init; }` | The pictures a second of each pass. |
+| `string Picture { get; init; }` | The game's picture: 256 x 224, more when it is wide. |
+| `IReadOnlyList<BenchmarkFigures> Sections { get; init; }` | Each section, all its passes together. |
+| `IReadOnlyList<BenchmarkTarget> Targets { get; init; }` | What to change for each frame rate: 30, 60, 90, 120, 144 and [BenchmarkResult.GoalFps](#benchmarkresult). Only up to the FPS limit when it was kept ([BenchmarkOptions.Unlimited](#benchmarkoptions)). In a trial, what was tried is part of it. |
+| `DateTime Time { get; init; }` | When it was played. |
+| `IReadOnlyList<string> Tried { get; init; }` | The settings advised that were tried in this one, "Render resolution: 1080p". |
+| `string Triforge { get; init; }` | Triforge's version. |
+
+<a id="benchmarksectionargs"></a>
+## BenchmarkSectionArgs
+
+```csharp
+public sealed record BenchmarkSectionArgs : IEquatable<BenchmarkSectionArgs>
+```
+
+What [GameBenchmarks.SectionStarted](#gamebenchmarks) tells. `Name`: The section's name. `Index`: Which one it is, from 0. `Pass`: Which time the benchmark is played, from 0.
+
+**Constructors**
+
+| | |
+|---|---|
+| `BenchmarkSectionArgs(string Name, int Index, int Pass)` | What [GameBenchmarks.SectionStarted](#gamebenchmarks) tells. `Name`: The section's name. `Index`: Which one it is, from 0. `Pass`: Which time the benchmark is played, from 0. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Index { get; init; }` | Which one it is, from 0. |
+| `string Name { get; init; }` | The section's name. |
+| `int Pass { get; init; }` | Which time the benchmark is played, from 0. |
+
+<a id="benchmarksetting"></a>
+## BenchmarkSetting
+
+```csharp
+public sealed record BenchmarkSetting : IEquatable<BenchmarkSetting>
+```
+
+What one of the player's settings costs by itself: the same moment drawn with it, then without it. Effects share a part of their work, so several together cost less than their sum. 0: nothing that could be told from chance. `Key`: The options' line; "mod:Id.name" for a mod's. `Setting`: Its name in the options. `Choice`: Its choice when it was measured. `Step`: The drawing step it is a part of, as in [BenchmarkFigures.GraphicsSteps](#benchmarkfigures); "mod: Id" for a mod's; "" when it is one or several of its own. `ProcessorMs`: The processor's time for each picture. `GraphicsMs`: The graphics card's.
+
+**Constructors**
+
+| | |
+|---|---|
+| `BenchmarkSetting(string Key, string Setting, string Choice, string Step, double ProcessorMs, double GraphicsMs)` | What one of the player's settings costs by itself: the same moment drawn with it, then without it. Effects share a part of their work, so several together cost less than their sum. 0: nothing that could be told from chance. `Key`: The options' line; "mod:Id.name" for a mod's. `Setting`: Its name in the options. `Choice`: Its choice when it was measured. `Step`: The drawing step it is a part of, as in [BenchmarkFigures.GraphicsSteps](#benchmarkfigures); "mod: Id" for a mod's; "" when it is one or several of its own. `ProcessorMs`: The processor's time for each picture. `GraphicsMs`: The graphics card's. |
+
+**Properties**
+
+| | |
+|---|---|
+| `string Choice { get; init; }` | Its choice when it was measured. |
+| `double GraphicsMs { get; init; }` | The graphics card's. |
+| `string Key { get; init; }` | The options' line; "mod:Id.name" for a mod's. |
+| `double ProcessorMs { get; init; }` | The processor's time for each picture. |
+| `string Setting { get; init; }` | Its name in the options. |
+| `string Step { get; init; }` | The drawing step it is a part of, as in [BenchmarkFigures.GraphicsSteps](#benchmarkfigures); "mod: Id" for a mod's; "" when it is one or several of its own. |
+
+<a id="benchmarktarget"></a>
+## BenchmarkTarget
+
+```csharp
+public sealed record BenchmarkTarget : IEquatable<BenchmarkTarget>
+```
+
+A frame rate to hold in the slowest moments (the 1% low), and what to change for it. `Fps`: The pictures a second. `Holds`: The device holds it with the settings that were measured. `Advice`: The settings to change; empty when there is nothing to, or when no setting would do. `Low1Fps`: The 1% low once they are changed: an estimate, to be measured.
+
+**Constructors**
+
+| | |
+|---|---|
+| `BenchmarkTarget(int Fps, bool Holds, IReadOnlyList<BenchmarkAdvice> Advice, double Low1Fps)` | A frame rate to hold in the slowest moments (the 1% low), and what to change for it. `Fps`: The pictures a second. `Holds`: The device holds it with the settings that were measured. `Advice`: The settings to change; empty when there is nothing to, or when no setting would do. `Low1Fps`: The 1% low once they are changed: an estimate, to be measured. |
+
+**Properties**
+
+| | |
+|---|---|
+| `IReadOnlyList<BenchmarkAdvice> Advice { get; init; }` | The settings to change; empty when there is nothing to, or when no setting would do. |
+| `int Fps { get; init; }` | The pictures a second. |
+| `bool Holds { get; init; }` | The device holds it with the settings that were measured. |
+| `bool IsReached { get; }` | It is held, or should be with what is advised (within 3%: no two runs are alike). |
+| `double Low1Fps { get; init; }` | The 1% low once they are changed: an estimate, to be measured. |
+
+<a id="benchmarktime"></a>
+## BenchmarkTime
+
+```csharp
+public sealed record BenchmarkTime : IEquatable<BenchmarkTime>
+```
+
+What was measured of something in one section or in all: its time each picture, in milliseconds. `Average`: For each picture. `Worst`: The picture where it was the most.
+
+**Constructors**
+
+| | |
+|---|---|
+| `BenchmarkTime(double Average, double Worst)` | What was measured of something in one section or in all: its time each picture, in milliseconds. `Average`: For each picture. `Worst`: The picture where it was the most. |
+
+**Properties**
+
+| | |
+|---|---|
+| `double Average { get; init; }` | For each picture. |
+| `double Worst { get; init; }` | The picture where it was the most. |
+
 <a id="biome"></a>
 ## Biome
 
@@ -3408,6 +3708,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static GameAchievements Achievements { get; }` | The achievements: the original game's set and the mods', as the game file being played has them. |
 | `static ActorQuery Actors { get; }` | The sprites and ancillas there now (the game's and the mods'), as actors. |
 | `static Registry<AncillaId, AncillaType> Ancillas { get; }` | Every ancilla type of the game (0x01-0x43): what Link's items and the scenes put in the world. |
+| `static GameBenchmarks Benchmarks { get; }` | Benchmarks: a recorded playthrough the game follows by itself, and how fast this device ran it. |
 | `static Registry<BossId, BossType> Bosses { get; }` | The game's bosses' types. |
 | `static GameCamera Camera { get; }` | The camera, led by a mod. |
 | `static GameControls Controls { get; }` | The player's controls: keys and controller buttons for each SNES button. |
@@ -3467,6 +3768,62 @@ The achievements (`Game.Achievements`): the original game's set and every mod's,
 | `ModAchievement this[string id] { get; }` | The one with that id ("game.sword", "mymod.boss"), else null. |
 | `IEnumerable<ModAchievement> Original { get; }` | The original game's set (it unlocks itself, from the game's memory). |
 | `GameEvent<AchievementArgs> Unlocked { get; }` | An achievement unlocked in the game file being played (the original game's or a mod's). |
+
+<a id="gamebenchmarks"></a>
+## GameBenchmarks
+
+```csharp
+public sealed class GameBenchmarks
+```
+
+Benchmarks (`Game.Benchmarks`): the game follows a recorded playthrough by itself while the device draws as many pictures as it can, and tells how fast it went, section by section, with what each mod took. A mod gives its own: the .tfbench files of its `Benchmarks` folder are found by themselves, or [ModContext.AddBenchmark](#modcontext). The player's own game waits meanwhile and comes back as it was; nothing of the one played is saved.
+
+```csharp
+// how long a part of the mod takes, in the results' details (costs nothing while no benchmark runs)
+var drops = new System.Collections.Generic.List<int>();
+using (Game.Benchmarks.Measure("rain drops"))
+    for (int i = 0; i < drops.Count; i++)
+        drops[i]++;
+Game.Benchmarks.Count("drops", drops.Count);
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `IReadOnlyList<Benchmark> All { get; }` | Every benchmark there is: Triforge's, those of the mods running, then the player's own. |
+| `GameEvent Ended { get; }` | The one played is over, finished or stopped: the player's game is back. |
+| `GameEvent<BenchmarkResult> Finished { get; }` | One was played to its end: its results. |
+| `bool IsRunning { get; }` | One is played now: a mod may leave out what only a player needs (a hint, a question). |
+| `Benchmark Running { get; }` | The benchmark played now, or null. |
+| `GameEvent<BenchmarkSectionArgs> SectionStarted { get; }` | A section begins: the game was just put at its start. |
+| `GameEvent<Benchmark> Started { get; }` | One begins; the game is not in its first section yet. |
+| `static string Folder { get; }` | The player's own benchmarks' folder; what is made in the benchmark editor goes there. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Count(string name, double value)` | A number of the mod's in this picture (drops drawn, sprites kept...): its average and its most are told in the results. |
+| `GameBenchmarks.Timing Measure(string name)` | Times a part of the mod's code, until what it gives is disposed (`using`), under a name of its own in the results: the sum of each picture. Does nothing while no benchmark measures. For the main thread (events, drawings). |
+| `Benchmark Open(string path)` | A benchmark's file, wherever it is; [Benchmark.Problem](#benchmark) says if it cannot be played. |
+| `string Run(Benchmark benchmark, BenchmarkOptions options = null)` | Plays a benchmark now: the player's game is put aside until it ends. The reason it cannot, in words for the player; null when it plays. Ask the player first: it takes the game from them (Back stops it). |
+| `void Stop()` | Stops the one played, without results. |
+
+<a id="gamebenchmarks-timing"></a>
+## GameBenchmarks.Timing
+
+```csharp
+public struct Timing : IDisposable
+```
+
+A part being timed ([GameBenchmarks.Measure](#gamebenchmarks)).
+
+**Methods**
+
+| | |
+|---|---|
+| `void Dispose()` | The part is over. |
 
 <a id="gamecamera"></a>
 ## GameCamera
@@ -9483,6 +9840,9 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 
 | | |
 |---|---|
+| `Benchmark AddBenchmark(string relativePath, string help = null)` | Gives the player a benchmark to run (Options, System, Benchmark): a .tfbench file of the mod's folder, made in the benchmark editor from a replay. Those of its `Benchmarks` folder are found by themselves; this adds one from elsewhere, or with a `help` of its own shown beside the list. |
+| `void AddBenchmarkSetting(string name, Func<bool> get, Action<bool> set, Func<bool> enabled = null)` | A setting of the mod's that a benchmark may weigh: it is turned off and on again while the benchmark plays, and the results tell what it costs and advise to turn it off where the device needs it. For what only changes the picture (grass, rain, shadows): one that changes how the game plays would make Link leave the recorded path. It is not a line of the options: the mod shows it in its menu as ever. A setting that is in the mod's [ModMenu](#modmenu) needs no code: it is chosen in the game (Options, System, Benchmark, For mod makers). `ctx.AddBenchmarkSetting("Standing grass", () => ctx.Settings.Get("Grass", true), v => ctx.Settings.Set("Grass", v));` `name`: Its name in the mod's menu. `get`: Is it on? `set`: Turns it on or off, at once; called again and again. What goes to [ModContext.Settings](#modcontext) meanwhile is not written. `enabled`: False while it has no effect (another setting it needs is off); null: always. |
+| `void AddBenchmarkSetting(string name, string[] choices, Func<int> get, Action<int> set, int lightest = 0, Func<bool> enabled = null)` | The same for a setting with several choices, weighed against `lightest`, the one that costs the least. `get`: The choice now, its number in `choices`. |
 | `ModControl AddControl(string id, string name, string help, ControlInput key, ControlInput controller)` | A control of the mod's own: a key and a controller input (null: none) that do something of the mod's. The options' Change buttons shows it under the mod's name, `help` telling what it does, and the player changes it there; what they chose is kept with the mod's settings. A key the game or another mod already has is left to it ([ModControl.Keyboard](#modcontrol) is empty then), until the player gives one. `id`: Its name in the settings: letters, digits and '_', never changed once the mod is out. `name`: What the player reads ("Open the journal"). |
 | `ModControl AddControl(string id, string name, string help, ControlInput[] keyboard, ControlInput[] controller)` | The same with several inputs held together on a side (up to four; null or empty: none). |
 | `void AddMenu(string label, Func<ModMenu> build)` | A line on the mod's page (Options > Mods > the mod) opening a menu the mod describes (switches, choices, sliders, buttons, submenus...) and the engine draws and runs (see [ModMenu](#modmenu)). Built each time it opens. |

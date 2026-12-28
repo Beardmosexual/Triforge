@@ -15,6 +15,9 @@ public static class Profiler
 {
     public static readonly bool On = Triforge.LaunchArgs.Get("TF_PROFILE") == "1";
 
+    /// <summary>Who is told each section's time as well, in timer ticks (a benchmark, while it measures); null: nobody.</summary>
+    internal static Action<string, long> Told { get; set; }
+
     private sealed class Section { public long Ticks, Worst, Count, FrameTicks; }
 
     private static readonly Dictionary<string, Section> s_sections = new();
@@ -29,12 +32,16 @@ public static class Profiler
     private static readonly double HitchMs = double.TryParse(Triforge.LaunchArgs.Get("TF_HITCHMS"), out double ms) ? ms : 20;
 
     /// <summary>Starts timing; pass the result to <see cref="End"/>.</summary>
-    public static long Begin() => On ? Stopwatch.GetTimestamp() : 0;
+    public static long Begin() => On || Told != null ? Stopwatch.GetTimestamp() : 0;
 
     public static void End(string name, long start)
     {
+        if (!On && Told == null || start == 0)
+            return;
+        long took = Stopwatch.GetTimestamp() - start;
         if (On)
-            Add(name, Stopwatch.GetTimestamp() - start);
+            Add(name, took);
+        Told?.Invoke(name, took);
     }
 
     /// <summary>A time measured elsewhere (the graphics card's), in milliseconds.</summary>

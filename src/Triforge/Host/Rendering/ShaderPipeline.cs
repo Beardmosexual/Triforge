@@ -101,6 +101,16 @@ public sealed partial class ShaderPipeline
         catch (Exception ex) { GameLog.LogOnce("warm_err", $"the effects' warm-up stopped: {ex.Message}"); }   // (each is read at its first use then)
     }
 
+    private long _began;
+
+    // A step of the picture is asked for: its time to the graphics card's table, and to the processor's.
+    private void Done(string step)
+    {
+        GpuTimes.Mark(step);
+        Profiler.End(step, _began);
+        _began = Profiler.Begin();
+    }
+
     private RenderTarget2D _fewerTarget;   // the picture drawn with fewer lines than it shows with
     private HudLayer _hudAfter;            // its HUD, drawn over it once enlarged
 
@@ -123,6 +133,7 @@ public sealed partial class ShaderPipeline
     /// over it when it is at another size than the game's (<paramref name="layer"/>).</summary>
     public void Draw(Texture2D picture, Rectangle dest, uint frame, int snesWidth, int snesHeight, HudLayer layer)
     {
+        _began = Profiler.Begin();
         var size = DrawnSize(dest.Size, snesWidth, snesHeight);
         if (size == dest.Size)
         {
@@ -142,7 +153,7 @@ public sealed partial class ShaderPipeline
         _spriteBatch.End();
         if (hud != null)
             DrawHud(hud.Value, dest, _gd.Viewport.Width, _gd.Viewport.Height);
-        GpuTimes.Mark("enlarged");
+        Done("enlarged");
     }
 
     // (enlarged: shown larger once drawn; its HUD is left for then where nothing goes over it)
@@ -240,7 +251,7 @@ public sealed partial class ShaderPipeline
             var rt = PassTarget(ref _nightLights, _snesWidth * 2, _snesHeight * 2);
             _gd.SetRenderTarget(rt);
             DrawQuad(night, rt.Bounds, rt.Width, rt.Height);
-            GpuTimes.Mark("NightLights");
+            Done("NightLights");
         }
         if (enlarged && at == passes.Count && !WorldMapZoom.KeepsStill)
             (_hudAfter, layer) = (layer, null);
@@ -286,13 +297,13 @@ public sealed partial class ShaderPipeline
             }
             src = rt;
             filtered = true;
-            GpuTimes.Mark(mods.NameOf(passes[i]));
+            Done(mods.NameOf(passes[i]));
             if (water != null && passes[i] == water)
                 DrawOver(rt.Bounds);
             if (hud != null && i == at - 1)
             {
                 DrawHud(hud.Value, rt.Bounds, rt.Width, rt.Height);
-                GpuTimes.Mark("HUD");
+                Done("HUD");
             }
         }
         // the last pass: on the screen, or first into the kept picture of the world (the X map pulls back from it)
@@ -315,13 +326,13 @@ public sealed partial class ShaderPipeline
             _spriteBatch.Draw(src, into, Color.White);
             _spriteBatch.End();
         }
-        GpuTimes.Mark(passes.Count != 0 ? mods.NameOf(passes[^1]) : "the picture as it is");
+        Done(passes.Count != 0 ? mods.NameOf(passes[^1]) : "the picture as it is");
         if (water != null && passes.Count != 0 && passes[^1] == water)
             DrawOver(into);
         if (hud != null && at == passes.Count)
         {
             DrawHud(hud.Value, into, keep ? dest.Width : _gd.Viewport.Width, keep ? dest.Height : _gd.Viewport.Height);
-            GpuTimes.Mark("HUD");
+            Done("HUD");
         }
         if (keep)
         {
@@ -367,7 +378,7 @@ public sealed partial class ShaderPipeline
         _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         _spriteBatch.Draw(_hd.Over, at, new Rectangle((_hd.Over.Width - _snesWidth) / 2, 0, _snesWidth, _snesHeight), Color.White);
         _spriteBatch.End();
-        GpuTimes.Mark("see-through pictures");
+        Done("see-through pictures");
     }
 
     private readonly RenderTarget2D[] _beforeTargets = new RenderTarget2D[2];
@@ -385,7 +396,7 @@ public sealed partial class ShaderPipeline
             var rt = PassTarget(ref _beforeTargets[drawn++ % 2], picture.Width, picture.Height);
             _gd.SetRenderTarget(rt);
             _hd.Mods.DrawPass(pass, fx, rt.Bounds, rt.Width, rt.Height);
-            GpuTimes.Mark(_hd.Mods.NameOf(pass));
+            Done(_hd.Mods.NameOf(pass));
             picture = rt;
         }
         return picture;
@@ -492,7 +503,7 @@ public sealed partial class ShaderPipeline
         fx.Parameters["PictureSize"]?.SetValue(new Vector2(_snesWidth, _snesHeight));
         SpriteLayer(fx, "SpriteColors", ref _spritesSnes, ref _spritesShown, w, h);
         SpriteLayer(fx, "SpriteMask", ref _spritesMaskSnes, ref _spritesMaskShown, w, h);
-        GpuTimes.Mark("the map's characters");
+        Done("the map's characters");
         var labels = MapLook(fx, WorldMapArt.DarkWorld, WorldMapArt.Texture, WorldMapArt.Shore, WorldMapArt.FogOn);
         fx.Parameters["SpriteTexture"]?.SetValue(_spritesShown);
         fx.Parameters["SpriteMaskTexture"]?.SetValue(_spritesMaskShown);
@@ -553,7 +564,7 @@ public sealed partial class ShaderPipeline
         var rt = PassTarget(ref _worldMapTarget, w, h);
         _gd.SetRenderTarget(rt);
         DrawQuad(fx, new Rectangle(0, 0, w, h), w, h, SamplerState.AnisotropicClamp);   // (the world's mipmaps, seen tilted)
-        GpuTimes.Mark("the world map");
+        Done("the world map");
         return rt;
     }
 
@@ -703,7 +714,7 @@ public sealed partial class ShaderPipeline
                 _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque, SamplerState.LinearClamp, null, null, fx, null);
                 _spriteBatch.Draw(src, new Rectangle(0, 0, w, h), Color.White);
                 _spriteBatch.End();
-                GpuTimes.Mark(chain[i].Technique);
+                Done(chain[i].Technique);
                 first ??= rt;
                 src = rt;
                 continue;
@@ -716,7 +727,7 @@ public sealed partial class ShaderPipeline
                 fx.Parameters["Pass0Size"]?.SetValue(new Vector2(first.Width, first.Height));
             }
             DrawQuad(fx, new Rectangle(0, 0, w, h), w, h);
-            GpuTimes.Mark(chain[i].Technique);
+            Done(chain[i].Technique);
             first ??= rt;
             src = rt;
         }

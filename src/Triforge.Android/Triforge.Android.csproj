@@ -32,6 +32,7 @@
   <ItemGroup>
     <Compile Include="*.cs" />
     <Compile Include="..\Triforge\**\*.cs" Exclude="..\Triforge\bin\**;..\Triforge\obj\**;..\Triforge\Content\**;..\Triforge\Program.cs" LinkBase="Game" />
+    <EmbeddedResource Include="..\Triforge\Benchmarks\*.tfbench" LogicalName="benchmarks/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Triforge.Api\Triforge.Api.csproj" />
