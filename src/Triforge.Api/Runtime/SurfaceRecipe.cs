@@ -12,6 +12,7 @@ namespace Triforge.Modding;
 /// Algorithm 1 preserves the original Aza path blend's interpolated mask,
 /// two-tone broken lip and alternating surface grain. Algorithm 2 retains
 /// the original six surface palettes and quadratic multi-material blends.
+/// Algorithm 3 adds regional donors and full deterministic variation.
 /// </summary>
 internal sealed record SurfaceRecipe(int Look, int Ground, int Material, int Mask, int Phase, int Algorithm = 1, string Region = null, int Column = 0, int Row = 0, int Variant = 0)
 {
@@ -19,13 +20,14 @@ internal sealed record SurfaceRecipe(int Look, int Ground, int Material, int Mas
     [System.Text.Json.Serialization.JsonIgnore]
     public bool Valid => Look is >= 0 and < 128 && Ground is >= 0 and < 4096 && Mask is >= 0 and <= 511 &&
         (Algorithm == 1 && Material is >= 0 and < 4096 && (Mask & 16) != 0 && Phase is 0 or 1 ||
-        Algorithm == 2 && Region?.Length <= 26 && RegionMaterial.ValidCode(Material) && Column is >= 0 and < 256 &&
-        Row is >= 0 and < 256 && Variant is >= 0 and < 6 && RegionMaterial.TryCodes(Region, out var ids) && ids[4] == Material);
+        Algorithm is 2 or 3 && Region?.Length <= 26 && RegionMaterial.ValidCode(Material) && Column is >= 0 and < 256 &&
+        Row is >= 0 and < 256 && Variant is >= 0 and <= 255 && RegionMaterial.TryCodes(Region, out var ids) && ids[4] == Material &&
+        (Algorithm==3 || Variant<6 && ids.All(RegionMaterial.BaseCode)));
 
     internal uint[] Render(Func<int, int, uint[]> source, Func<int,uint[][]> palette=null)
     {
         if (!Valid) throw new InvalidDataException("Invalid or unsupported surface recipe.");
-        if (Algorithm == 2)
+        if (Algorithm is 2 or 3)
         {
             RegionMaterial.TryCodes(Region,out var ids);
             return RegionMaterial.Render(this,ids,source,palette??LocalPalette);
