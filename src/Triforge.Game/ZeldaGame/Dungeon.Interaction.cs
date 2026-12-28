@@ -95,6 +95,7 @@ public static partial class Dungeon
         {
             Set_dung_replacement_tile_state(y, 0xffff);
         }
+        DungBigRoom.BlockRests(y, dungeon_room_index, p);   // port: a mod's big room: to be put back
         Dungeon_Store2x2((ushort)p, 0x922, 0x932, 0x923, 0x933, 0x27);
     }
 

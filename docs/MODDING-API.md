@@ -1680,6 +1680,9 @@ Game.World.Entrances { int Count; EntranceId AddLike(EntranceId existing, room, 
     view first glides into Link's part (4 pixels a frame, Link held), then the game's transition runs; falls,
     the mirror and continuing after a game over leave once the screen is dark. Holes lead to the room below as
     from any room; pits that hurt put Link back where he came into the big room.
+  - Each part read and changed as he plays (ModApi 14.20): `Game.World.BigRoom` (null outside one), `BigRoomPart`: tiles, pushed blocks, fallen
+    floor, doors, locks, shutters, ways, sprites. `SetBigRoom(..., openSeams, BigRoomRules)`: what each part does by itself as Link goes to another.
+    See `docs/wiki/Joined-Rooms.md`.
   - `Game.Events.World.RoomEntered` is raised once, for the part entered (its mods' sprites and every other part's spawn
     then); `Game.World.Room` is the current part (usually the one Link's center is in). Kill-all tags count the enemies of
     the whole big room. A room is part of one big room at a time (a new one over it replaces the old).

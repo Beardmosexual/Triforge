@@ -206,6 +206,7 @@ The actors there now ([Game.Actors](#game)): every sprite and ancilla, the game'
 | | |
 |---|---|
 | `bool AreHeld { get; set; }` | Every sprite waits, the game's and the mods': drawn, but its own code does not run and it hurts nobody, as while Link holds up what he found. Link himself still plays: take his buttons away in Game.Events.Input.Read. False again once what needs it is over (it also ends when a game file starts or a state is loaded). |
+| `int FreeGameSlots { get; }` | How many of the game's own 16 places for sprites are free. |
 | `int MaxModSprites { get; }` | Most mods' sprites at the same time (the game itself keeps its 16). |
 | `ActorQuery<Sprite> ModSprites { get; }` | The mods' sprites there now (alive, dying...). |
 | `IEnumerable<Person> People { get; }` | The game's people the mods have put, there now. |
@@ -1269,6 +1270,138 @@ What was measured of something in one section or in all: its time each picture, 
 |---|---|
 | `double Average { get; init; }` | For each picture. |
 | `double Worst { get; init; }` | The picture where it was the most. |
+
+<a id="bigroom"></a>
+## BigRoom
+
+```csharp
+public sealed class BigRoom
+```
+
+The big room Link is in ([WorldRegistry.BigRoom](#worldregistry); made with [RoomRegistry.SetBigRoom](#roomregistry)): its rooms, each with all that it keeps, to read and change while he plays, wherever he is in it.
+
+```csharp
+if (Game.World.BigRoom is { } big)
+    foreach (var part in big.Parts)
+        if (part.IsCleared && part.AreShuttersDown) part.OpenShutters();
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `Box Bounds { get; }` | All of it, in world pixels. |
+| `int HeightRooms { get; }` | How many rooms down. |
+| `BigRoomPart this[RoomId room] { get; }` | One of its rooms, null for a room that is not in it. |
+| `BigRoomPart LinksPart { get; }` | The room Link is in. |
+| `IReadOnlyList<BigRoomPart> Parts { get; }` | Its rooms, row by row. |
+| `BigRoomRules Rules { get; }` | What its rooms do by themselves. |
+| `RoomId TopLeftRoom { get; }` | Its top left room. |
+| `int WidthRooms { get; }` | How many rooms across. |
+
+**Methods**
+
+| | |
+|---|---|
+| `BigRoomPart PartAt(int worldX, int worldY)` | The room at a world pixel, null outside the big room. |
+
+<a id="bigroomdoor"></a>
+## BigRoomDoor
+
+```csharp
+public sealed class BigRoomDoor
+```
+
+A door of a big room's part ([BigRoomPart.Doors](#bigroompart)).
+
+**Properties**
+
+| | |
+|---|---|
+| `bool HasLock { get; }` | It takes a key, small or big. |
+| `int Index { get; }` | Its place in the room's list of doors. |
+| `bool IsOpen { get; }` | A door that opens and shuts, or has a lock, is open. |
+| `bool IsShutter { get; }` | It goes up and down with the room's shutters. |
+| `BigRoomDoor OtherSide { get; }` | The door it faces past the seam, in the next room of the big room; null with none. |
+| `BigRoomPart Part { get; }` | The room it is in. |
+| `Facing Side { get; }` | The way through it, from inside the room. |
+| `RoomDoorType Type { get; }` | What kind of door. |
+| `int X { get; }` | Its left tile in the room. |
+| `int Y { get; }` | Its top tile in the room. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Unlock(bool atOnce = false)` | Its lock opens, no key taken, and stays open in the game file: as the game opens it, or `atOnce` with no movement nor sound. |
+
+<a id="bigroompart"></a>
+## BigRoomPart
+
+```csharp
+public sealed class BigRoomPart
+```
+
+One room of the big room Link is in ([BigRoom.Parts](#bigroom)): what it is now, his own room's or another's. Once he has left the big room it is no longer there ([BigRoomPart.Exists](#bigroompart)): reading it gives nothing, changing it throws.
+
+**Properties**
+
+| | |
+|---|---|
+| `bool AreShuttersDown { get; }` | It has shutters, and they are down. |
+| `bool AreStarsTurned { get; set; }` | Its star tiles are turned over (Link stepped on one: the holes are elsewhere). Set: the picture of the stars only. |
+| `Box Bounds { get; }` | Where it is, in world pixels (512 x 512). |
+| `IReadOnlyList<BigRoomDoor> Doors { get; }` | Its doors, in the order of its list (at most 16). |
+| `bool Exists { get; }` | Link is in the big room it is a part of. |
+| `bool HasFallenFloor { get; }` | Some of its floor fell away since Link came into the big room. |
+| `RoomId HoleDestination { get; set; }` | The room its holes lead to. |
+| `bool IsAsleep { get; set; }` | Its sprites wait, drawn but still, until set back. |
+| `bool IsCleared { get; }` | No enemy of its own is left, of those the game counts for its doors and chests. |
+| `bool IsHere { get; }` | Link is in it. |
+| `byte this[int address] { get; set; }` | The room's own value of a byte of the game's memory, for what has no name here ([BigRoomPart.Keeps](#bigroompart)). |
+| `IReadOnlyList<PushedBlock> PushedBlocks { get; }` | The blocks pushed that are at rest now. |
+| `Room Room { get; }` | The room. |
+| `ActorQuery<Sprite> Sprites { get; }` | The sprites that belong to it, wherever they are now. |
+| `bool WasVisited { get; }` | Link has been in it since he came into the big room. |
+
+**Methods**
+
+| | |
+|---|---|
+| `bool IsBeaten(int listPlace)` | The sprite of this place in the room's list ([RoomDefinition.Sprites](#roomdefinition)) is beaten and does not come back while the game remembers it. |
+| `bool MendFloor()` | The floor that fell away is whole again. False: none had fallen. |
+| `void OpenShutters(bool atOnce = false)` | Its shutters open: as the game moves them, or with `atOnce` with no movement nor sound. On the next frame of play. |
+| `bool PutBlocksBack(bool all = false)` | Its pushed blocks go back to their places, to be pushed again. Where one opened something they stay, unless `all`. False: none moved. |
+| `void ResetSprites(bool revive = false)` | Its sprites are put back at their places on the next frame of play: all but those beaten, or with `revive` all. |
+| `void SetBeaten(int listPlace, bool beaten)` | Marks a sprite of the room's list beaten or not (it changes nothing to one that is there now). |
+| `void SetStairDestination(int staircase, RoomId room)` | Has a staircase (0-3) lead elsewhere, until Link leaves the big room. |
+| `void SetTile(int x, int y, RoomTile tile, bool upper = false)` | Changes a tile, shown at once; no limit to how many in a frame. Until Link leaves the big room. |
+| `void SetTileBehavior(int x, int y, TileBehavior behavior, bool upper = false)` | Changes what a tile does, not its picture. |
+| `void ShutShutters(bool atOnce = false)` | Its shutters come down. |
+| `RoomId StairDestination(int staircase)` | The room a staircase leads to (0-3). |
+| `RoomTile Tile(int x, int y, bool upper = false)` | A tile as it is now: 8-pixel tiles from the room's top left (0-63 each way), of the lower layer or the `upper` one. |
+| `override string ToString()` | The room's name. |
+| `static bool Keeps(int address)` | This address of the game's memory ([Game.Memory](#game)) is one that each room of a big room has its own value of. |
+
+<a id="bigroomrules"></a>
+## BigRoomRules
+
+```csharp
+public enum BigRoomRules
+```
+
+What each room of a big room does by itself as Link walks from one to another ([RoomRegistry.SetBigRoom](#roomregistry)): what the game does as it loads a room anew, which a big room, loaded once, does not.
+
+| Value | | |
+|---|---|---|
+| `None` | 0 | Everything stays as it is until Link leaves the whole big room. |
+| `BlocksReturn` | 1 | The blocks he pushed go back once he is in another room, but not in a room where a pushed block opened something. |
+| `FloorsReturn` | 2 | The floor that fell away is whole again once he is in another room. |
+| `EnemiesReturn` | 4 | The room's sprites are put back at their places as he leaves it; those he beat stay beaten, as in the game. |
+| `EnemiesWait` | 8 | Its sprites wait, drawn but still, while he is in another room. |
+| `OwnEnemies` | 16 | Its doors and chests that ask for every enemy beaten count its own only. |
+| `LocksOpenBothSides` | 32 | A lock opened between two of the rooms is open on both sides. |
+| `RoomByRoom` | 63 | All of them: each room as if it were loaded by itself. |
 
 <a id="biome"></a>
 ## Biome
@@ -12427,6 +12560,30 @@ Link pushed back by a sprite: [PlayerEvents.PushedBack](#eventhub-playerevents).
 | `int VelocityY { get; set; }` | The push along y. |
 | `int VelocityZ { get; set; }` | The hop. |
 
+<a id="pushedblock"></a>
+## PushedBlock
+
+```csharp
+public struct PushedBlock : IEquatable<PushedBlock>
+```
+
+A block Link pushed, at rest ([BigRoomPart.PushedBlocks](#bigroompart)). `From`: The tile it was at as he came (0-63 each way), null when that is no longer known. `Part`: The room it is in now. `X`: Its left tile there. `Y`: Its top tile there.
+
+**Constructors**
+
+| | |
+|---|---|
+| `PushedBlock((int, int)? From, BigRoomPart Part, int X, int Y)` | A block Link pushed, at rest ([BigRoomPart.PushedBlocks](#bigroompart)). `From`: The tile it was at as he came (0-63 each way), null when that is no longer known. `Part`: The room it is in now. `X`: Its left tile there. `Y`: Its top tile there. |
+
+**Properties**
+
+| | |
+|---|---|
+| `(int, int)? From { get; init; }` | The tile it was at as he came (0-63 each way), null when that is no longer known. |
+| `BigRoomPart Part { get; init; }` | The room it is in now. |
+| `int X { get; init; }` | Its left tile there. |
+| `int Y { get; init; }` | Its top tile there. |
+
 <a id="receiptid"></a>
 ## ReceiptId
 
@@ -13748,6 +13905,7 @@ The dungeon rooms: read any of the game's, change them, and add new ones. The ga
 | `void OpenShutters()` | The shutters of the room Link is in go up now, the game's own way (as a cleared room's). |
 | `void SetBigRoom(RoomId topLeftRoom, int widthRooms, int heightRooms)` | Makes a rectangle of new rooms one big room: `widthRooms` x `heightRooms` rooms from `topLeftRoom` (+1 across, +16 down, inside its bank's 16 x 16 grid), played as one room: the camera scrolls over all of it, Link, sprites and shots cross between them with no transition, the doors and edges on its outside lead out as usual. Each part is an ordinary room (its objects, doors, sprites, chests, blocks, torches): give them the same header look (Bg2Mode, Palette, TileSet, SpriteGraphics, lights out) and open their walls on the inner sides (floor objects over the layout's walls, or doorways). 1 x 1 takes a big room off those rooms. |
 | `void SetBigRoom(RoomId topLeftRoom, int widthRooms, int heightRooms, bool openSeams)` | [RoomRegistry.SetBigRoom](#roomregistry); with `openSeams` the parts' walls on the inner sides are taken away for the mod (the lower layer's floor drawn over the layout there, 64 pixels deep, before each room's own objects), so the parts join with no wall or gap. Without it the parts stay as made: open their inner sides yourself (floor objects over the walls) or put doorways there (walls and doors show). |
+| `void SetBigRoom(RoomId topLeftRoom, int widthRooms, int heightRooms, bool openSeams, BigRoomRules rules)` | [RoomRegistry.SetBigRoom](#roomregistry), its rooms doing by themselves what `rules` say as Link walks from one to another ([BigRoomRules.RoomByRoom](#bigroomrules): each as if it were loaded by itself). |
 | `void ShowObjectFrom(RoomSpecialObject obj, RoomId fromRoom)` | Object `obj`, a boss's shell (Kholdstare's, [RoomSpecialObject.BG2](#roomspecialobject), or Trinexx's, [RoomSpecialObject.TrinexxShellBossGooShellBG2](#roomspecialobject)), in every room whose objects have it now (call after [Room.Set](#room)), shown in the background graphics game room `fromRoom` loads: only its own tiles copied there as Link comes in, those the room uses for something else of its own (its floor, its walls) moved to tiles it does not use, the object's tile data changed to them (for every room: the rooms having it all counted). The main tile set's tiles (shared by the rooms) are left. Its colors too: its palette rows (2-7) copied from that room's, onto a row no room having it uses when one does (the game's effects on the shell's colors following: Trinexx's flashes, Kholdstare's fading); none free: a room's own colors left where it uses that row. [RoomRegistry.ClearObjectsFrom](#roomregistry) puts it all back. |
 | `void ShowTile(int x, int y, ushort[] tiles, byte[] kinds)` | A 16 x 16 tile of the room Link is in changed at once (tile x, y from its top left, 0-31), on its lower layer: its four 8 x 8 tiles (the game's words) and what each is for Link (its tile kinds), sent to the screen. |
 | `int WorldX(RoomId room, int x)` | World X of the pixel x (0-511) of a room (what Game.Link.X, Sprite.X... use indoors). |
@@ -14073,6 +14231,28 @@ A room's tag (its header's two routines, [RoomDefinition.Tag1](#roomdefinition) 
 | `KillToOpenGanonsDoor` | 61 |  |
 | `LightTorchesForChest` | 62 |  |
 | `KillBossAgain` | 63 |  |
+
+<a id="roomtile"></a>
+## RoomTile
+
+```csharp
+public struct RoomTile : IEquatable<RoomTile>
+```
+
+A tile of a room as it is now: its picture and what it does. `Tile`: The tile word as the game stores it (tile number, palette, flips). `Behavior`: What it does to who walks there.
+
+**Constructors**
+
+| | |
+|---|---|
+| `RoomTile(int Tile, TileBehavior Behavior)` | A tile of a room as it is now: its picture and what it does. `Tile`: The tile word as the game stores it (tile number, palette, flips). `Behavior`: What it does to who walks there. |
+
+**Properties**
+
+| | |
+|---|---|
+| `TileBehavior Behavior { get; init; }` | What it does to who walks there. |
+| `int Tile { get; init; }` | The tile word as the game stores it (tile number, palette, flips). |
 
 <a id="roomtorch"></a>
 ## RoomTorch
@@ -15212,6 +15392,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `HitBoxShape HitBoxShape { get; set; }` | The shape of its body for touching: one of the game's 32 hit boxes (the first with no other flag: the game's fixed small box for Link's touch). [Actor.HitBox](#actor) is the box now. |
 | `int HitFlash { get; set; }` | Its hurt flash: frames left (0-127); while it runs, Link's sword does not hit it again. |
 | `int Home { get; set; }` | The room (indoors) or the overworld area it belongs to; outdoors it goes when Link leaves that area. |
+| `BigRoomPart HomePart { get; set; }` | The room of the big room it belongs to: whose doors wait for its end, whose key it drops; null for one that belongs to none (a mod's own, until set), or outside a big room. |
 | `bool IgnoresFloor { get; set; }` | The floor's kinds do nothing to it (no pits, water ripples or conveyors): a flier. |
 | `bool IgnoresProjectiles { get; set; }` | Thrown things, arrows, the boomerang and bees go through it. |
 | `bool ImmuneToPowder { get; set; }` | Magic powder does nothing to it. |
@@ -15229,6 +15410,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `int this[SpriteField field] { get; set; }` | The game's own numbers of the slot, by their C names (sprite_flags... - each bit is a property above), for what a property does not cover. Reading and writing the game's RAM: Game.Memory for the rest. |
 | `override ActorKind Kind { get; }` | What it is: an enemy, a boss, a person, a projectile, an ancilla... |
 | `bool KnockbackIgnoresWalls { get; set; }` | Its knockback goes through walls. |
+| `int ListPlace { get; }` | Its place in its room's list ([RoomDefinition.Sprites](#roomdefinition)), -1 for one that was not in it. Indoors. |
 | `Sprite Maker { get; }` | The sprite that shot, threw or made this one (an Octorok's rock, a soldier's arrow), while it is still there; null: none did, or it is gone. |
 | `SpriteType MakerType { get; }` | The game's type of the one that made it, even when that one is gone since; null: none did. |
 | `ModSpriteType ModType { get; }` | A mod's sprite type, null for the game's own. |
@@ -15319,6 +15501,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `WalkState SteerTo(IPlaced target, int speed, int reach = 512, Func<int, int, bool> avoid = null)` | The same to another thing, its body on it: Link, an actor, a place. |
 | `override bool Step()` | Moves by its x and y speed, then checks the walls as the game's sprites do (pushed back out of the one ahead). True when it ran into one. |
 | `void Stop()` | Stops moving on the ground. |
+| `bool TakeGameSlot()` | Takes one of the game's sixteen slots, the contrary of [Sprite.LeaveGameSlot](#sprite): some of the game's creatures only do all they do there. The object stays the same. True when it is in one (already, or now); false: none is free ([ActorQuery.FreeGameSlots](#actorquery)), it is of a mod's own type (those run past them), or it is a sprite's turn. From Game.Events.Frame.Ended, for one. |
 | `override string ToString()` | Its kind, name and slot, for logs. |
 | `override bool TouchesWall()` | The game's walls (and its floor's tiles that stop sprites) ahead of it, the way its speed goes; as in the game, it is pushed back out of one it ran into. |
 | `void Unload()` | Taken away as the game does when it goes far off screen: a sprite placed in the overworld area comes in again when its place nears the view ([SpriteEvents.Loading](#eventhub-spriteevents) may keep it away); anything else is simply removed. |
@@ -17296,6 +17479,7 @@ Game.World.Areas[AreaId.LinksHouse].SetTile(10, 20, OverworldTile.Grass);
 |---|---|
 | `AreaId? Area { get; }` | The overworld area Link is in (a large one's top left), null indoors. |
 | `AreaRegistry Areas { get; }` | The overworld's areas, by number. |
+| `BigRoom BigRoom { get; }` | The big room Link is in (several rooms played as one: [RoomRegistry.SetBigRoom](#roomregistry)), null when he is in none. |
 | `Biome Biome { get; }` | The kind of land Link is in ([Biome](#biome): a forest, a lake, a village...); None indoors. |
 | `Dungeon CurrentDungeon { get; }` | The dungeon Link is in now, or null. |
 | `DungeonRegistry Dungeons { get; }` | The game's dungeons ([DungeonId](#dungeonid)), their prizes and keys, and the mods' dungeons. |

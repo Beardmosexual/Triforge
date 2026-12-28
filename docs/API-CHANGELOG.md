@@ -2,6 +2,22 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.20
+
+- **The rooms of a big room, each by itself.** `Game.World.BigRoom` (`BigRoom`: `Parts`, `LinksPart`, `PartAt`, `this[RoomId]`): every room of the big room Link is in, wherever
+  he stands in it, to read and change while he plays (`BigRoomPart`). See [Joined rooms](wiki/Joined-Rooms.md).
+  - Its tiles: `Tile`, `SetTile` (`RoomTile`), `SetTileBehavior`: shown at once, as many as wanted.
+  - What Link did there: `PushedBlocks`, `PutBlocksBack`, `HasFallenFloor`, `MendFloor`, `AreStarsTurned`, `WasVisited`.
+  - Where it leads: `HoleDestination`, `StairDestination`, `SetStairDestination`.
+  - Its doors: `Doors` (`BigRoomDoor`: `IsOpen`, `HasLock`, `Unlock`, `OtherSide`), `AreShuttersDown`, `OpenShutters`, `ShutShutters`.
+  - Its sprites: `Sprites`, `IsCleared`, `IsAsleep`, `ResetSprites`, `IsBeaten`, `SetBeaten`.
+  - Any other byte that each room has its own value of: `part[address]`, `BigRoomPart.Keeps(address)`.
+- **Rules for a big room.** `SetBigRoom(room, w, h, openSeams, rules)` (`BigRoomRules`): blocks and floors go back, enemies wait and return, only a room's own enemies count for its
+  doors, a lock opens on both sides; `RoomByRoom`: all of them. Without rules it is as before.
+- `Sprite.HomePart` (the room it belongs to, to set too), `ListPlace`, `TakeGameSlot` (the contrary of `LeaveGameSlot`); `Game.Actors.FreeGameSlots`.
+- A Mini-Moldorm in a big room's part takes one of the game's own places, which its code needs: it was taken away.
+- All that is drawn in a big room goes by the order of the room Link is in: with rooms of both orders side by side, sprites could show over or under one another wrongly.
+
 ## 14.19
 
 - **Creatures that find their way.** `Behaviors.Hunt(speed)`, `Sprite.WalkTo` and `SteerTo` (`WalkState`), `Sprite.FindWay`, `Game.World.FindWay` (`Way`),

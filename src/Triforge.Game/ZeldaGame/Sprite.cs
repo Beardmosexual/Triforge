@@ -1866,6 +1866,7 @@ public static partial class Sprite
 
     public static bool Sprite_CheckIfScreenIsClear()
     {
+        if (DungBigRoom.OwnEnemiesOnly) return DungBigRoom.IsCleared(DungBigRoom.PartAsking, true);   // port: by a mod's big room's rules
         for (int i = 15; i >= 0; i--)
         {
             if (sprite_state[i] != 0 && (sprite_flags4[i] & 0x40) == 0)
@@ -1881,6 +1882,7 @@ public static partial class Sprite
 
     public static bool Sprite_CheckIfRoomIsClear()
     {
+        if (DungBigRoom.OwnEnemiesOnly) return DungBigRoom.IsCleared(DungBigRoom.PartAsking);   // port: by a mod's big room's rules
         for (int i = 15; i >= 0; i--)
         {
             if (sprite_state[i] != 0 && (sprite_flags4[i] & 0x40) == 0)

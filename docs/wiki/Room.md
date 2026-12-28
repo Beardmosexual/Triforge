@@ -9,7 +9,7 @@ public sealed class Room : IPlace, IGameObject
 
 A room of a building, a cave or a dungeon: what the game loads for it (its [RoomDefinition](RoomDefinition): header, objects, doors, sprites, chests, secrets...), to read and change. A change shows the next time the room loads.
 
-**Reached with** `Game.Events.Bosses.Defeated[...].Room`, `Game.Events.Sprites.PickingUp[...].Room`, `Game.Events.World.ChestOpened[...].Room`
+**Reached with** `Game.Actors.Bosses[...].HomePart.Room`, `Game.Events.Bosses.Defeated[...].Room`, `Game.Events.Sprites.PickingUp[...].Room`
 
 **Properties**
 

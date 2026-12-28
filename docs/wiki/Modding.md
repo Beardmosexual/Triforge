@@ -48,6 +48,7 @@ With no mod, the game plays as the original does. What mods add exists only for 
 | [Graphics](Graphics) | Pictures, the game's sheets and palettes, looks, Link's look, sky and light. |
 | [Sound](Sound) | Effects, music, loops, files, send buses. |
 | [The world](The-World) | Rooms, areas, tiles, entrances, dungeons, worlds of your own. |
+| [Joined rooms](Joined-Rooms) | Several rooms played as one: what each does by itself, reading and changing them while Link plays. |
 | [Items and the game file](Items-and-the-Game-File) | Link's items, new items, the saved game's values, shops. |
 | [Story and cutscenes](Story-and-Cutscenes) | The main story's rules, starting points, the ending, cutscenes, the camera. |
 | [Events with commands](Events-with-Commands) | Switches, variables and command lists, as the GD Editor writes them. |

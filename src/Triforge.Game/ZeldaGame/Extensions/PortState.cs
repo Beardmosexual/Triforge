@@ -34,7 +34,7 @@ public static class PortState
         "RoomFrame.Rooms", "RoomStore.DataOffs", "RoomStore.DoorOffs", "RoomStore.HeaderOffs", "RoomStore.SpriteOffs",
         "RoomStore.SecretOffs", "RoomStore.TeleMsg", "RoomStore.Empty", "RoomStore.TravelHi", "RoomStore.ModBlocks", "RoomStore.ModTorches", "RoomStore.StandFor",
         "RoomStore.DoorEntranceHi", "RoomStore.HoleEntranceHi", "RoomStore.StartingPointEntranceHi",
-        "DungBigRoom.s_defs", "DungBigRoom.s_open", "OpenWorld.s_saveBg2",
+        "DungBigRoom.s_defs", "DungBigRoom.s_rules", "DungBigRoom.s_open", "OpenWorld.s_saveBg2",
         "OpenWorld.s_banks", "OpenWorld.s_bankCache", "OpenWorld.s_sharedWith", "OpenWorld.s_spriteColors", "OpenWorld.s_newBanks",
         "ExtSpriteSlots.OamBank", "ExtSpriteSlots.CurrentBank", "ExtSpriteSlots.CurrentColors", "ExtSpriteSlots.s_oamSave", "ExtSpriteSlots.s_oamExtSave",
         "ExtSpriteSlots.s_trueXSave", "ExtSpriteSlots.s_trueXStampSave", "ExtSpriteSlots.s_orders", "Player.s_ramBeforeA",

@@ -50,6 +50,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `HitBoxShape HitBoxShape { get; set; }` | The shape of its body for touching: one of the game's 32 hit boxes (the first with no other flag: the game's fixed small box for Link's touch). [Actor.HitBox](Actor) is the box now. |
 | `int HitFlash { get; set; }` | Its hurt flash: frames left (0-127); while it runs, Link's sword does not hit it again. |
 | `int Home { get; set; }` | The room (indoors) or the overworld area it belongs to; outdoors it goes when Link leaves that area. |
+| `BigRoomPart HomePart { get; set; }` | The room of the big room it belongs to: whose doors wait for its end, whose key it drops; null for one that belongs to none (a mod's own, until set), or outside a big room. |
 | `bool IgnoresFloor { get; set; }` | The floor's kinds do nothing to it (no pits, water ripples or conveyors): a flier. |
 | `bool IgnoresProjectiles { get; set; }` | Thrown things, arrows, the boomerang and bees go through it. |
 | `bool ImmuneToPowder { get; set; }` | Magic powder does nothing to it. |
@@ -67,6 +68,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `int this[SpriteField field] { get; set; }` | The game's own numbers of the slot, by their C names (sprite_flags... - each bit is a property above), for what a property does not cover. Reading and writing the game's RAM: Game.Memory for the rest. |
 | `override ActorKind Kind { get; }` | What it is: an enemy, a boss, a person, a projectile, an ancilla... |
 | `bool KnockbackIgnoresWalls { get; set; }` | Its knockback goes through walls. |
+| `int ListPlace { get; }` | Its place in its room's list ([RoomDefinition.Sprites](RoomDefinition)), -1 for one that was not in it. Indoors. |
 | `Sprite Maker { get; }` | The sprite that shot, threw or made this one (an Octorok's rock, a soldier's arrow), while it is still there; null: none did, or it is gone. |
 | `SpriteType MakerType { get; }` | The game's type of the one that made it, even when that one is gone since; null: none did. |
 | `ModSpriteType ModType { get; }` | A mod's sprite type, null for the game's own. |
@@ -157,6 +159,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `WalkState SteerTo(IPlaced target, int speed, int reach = 512, Func<int, int, bool> avoid = null)` | The same to another thing, its body on it: Link, an actor, a place. |
 | `override bool Step()` | Moves by its x and y speed, then checks the walls as the game's sprites do (pushed back out of the one ahead). True when it ran into one. |
 | `void Stop()` | Stops moving on the ground. |
+| `bool TakeGameSlot()` | Takes one of the game's sixteen slots, the contrary of [Sprite.LeaveGameSlot](Sprite): some of the game's creatures only do all they do there. The object stays the same. True when it is in one (already, or now); false: none is free ([ActorQuery.FreeGameSlots](ActorQuery)), it is of a mod's own type (those run past them), or it is a sprite's turn. From Game.Events.Frame.Ended, for one. |
 | `override string ToString()` | Its kind, name and slot, for logs. |
 | `override bool TouchesWall()` | The game's walls (and its floor's tiles that stop sprites) ahead of it, the way its speed goes; as in the game, it is pushed back out of one it ran into. |
 | `void Unload()` | Taken away as the game does when it goes far off screen: a sprite placed in the overworld area comes in again when its place nears the view ([SpriteEvents.Loading](EventHub.SpriteEvents) may keep it away); anything else is simply removed. |
@@ -167,4 +170,4 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 
 **From [Actor](Actor):** `ActiveBehavior`, `ActiveLook`, `ActiveScale`, `Behavior`, `BreakTerrain()`, `Center`, `DistanceTo()`, `Exists`, `FaceMovement()`, `Facing`, `FacingToward()`, `Floor`, `HitBox`, `IsAlive`, `Kind`, `Look`, `Move()`, `Name`, `Properties`, `Removed`, `RunOriginal()`, `Scale`, `SetVelocityAwayFrom()`, `SetVelocityToward()`, `ShownAt`, `Step()`, `ToString()`, `Touches()`, `TouchesWall()`, `Type`, `VelocityX`, `VelocityY`, `VelocityZ`, `X`, `Y`, `Z`
 
-**Types used here:** [ActorKind](ActorKind), [ActorType](ActorType), [Box](Box), [CreatureType](CreatureType), [Facing](Facing), [HitBoxShape](HitBoxShape), [IPlaced](IPlaced), [ModImage](ModImage), [ModSpriteType](ModSpriteType), [SoundEffect](SoundEffect), [SpriteDrop](SpriteDrop), [SpriteField](SpriteField), [SpriteId](SpriteId), [SpriteState](SpriteState), [SpriteType](SpriteType), [WalkState](WalkState), [WallSides](WallSides), [Way](Way), [Weapon](Weapon)
+**Types used here:** [ActorKind](ActorKind), [ActorType](ActorType), [BigRoomPart](BigRoomPart), [Box](Box), [CreatureType](CreatureType), [Facing](Facing), [HitBoxShape](HitBoxShape), [IPlaced](IPlaced), [ModImage](ModImage), [ModSpriteType](ModSpriteType), [SoundEffect](SoundEffect), [SpriteDrop](SpriteDrop), [SpriteField](SpriteField), [SpriteId](SpriteId), [SpriteState](SpriteState), [SpriteType](SpriteType), [WalkState](WalkState), [WallSides](WallSides), [Way](Way), [Weapon](Weapon)

@@ -67,7 +67,7 @@ Game.World.Rooms[cave].Set(room);
 A room is 512 x 512 pixels. A bigger one joins several, played as one: `Game.World.Rooms.SetBigRoom`. Link walks from one to the next
 with no transition, and each keeps what is its own: its keys, its doors, its switches, the enemies beaten there. `Game.World.Room` is the
 one he is in, and `Game.Events.World.RoomChanged` tells each time he walks into another. A room that opens once cleared waits for the enemies of all of
-them.
+them, unless its rules say otherwise. What each of them holds is read and changed with `Game.World.BigRoom`: see [Joined rooms](Joined-Rooms).
 
 A room may be defined, or changed, at any time: the next time Link enters it, he finds it as it was last given. Its blocks and its lamps are
 followed even while he is in the dungeon. For a room made again at each visit, `ForgetState` first: its chests are shut again, its

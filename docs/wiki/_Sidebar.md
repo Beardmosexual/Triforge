@@ -45,6 +45,7 @@
 - [Shaders](Shaders)
 - [Sound](Sound)
 - [The world](The-World)
+- [Joined rooms](Joined-Rooms)
 - [Items and the game file](Items-and-the-Game-File)
 - [Story and cutscenes](Story-and-Cutscenes)
 - [Events with commands](Events-with-Commands)
