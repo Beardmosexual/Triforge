@@ -498,6 +498,7 @@ public static partial class PlayerOam
     public static void LinkOam_Main()
     {
         OamOwners.Begin();   // port: the OAM entries Link writes are his (motion smoothing)
+        LinkTinted.Begin();   // port: a mod's effect on his colors
         FarObjects.Begin(link_x_coord, link_y_coord);   // port
         OamOverflow.Begin(0);   // port
         try { LinkOam_MainBody(); }
@@ -507,6 +508,7 @@ public static partial class PlayerOam
             FarObjects.End();    // port
         }
         OamOwners.End(0);    // port
+        LinkTinted.End();    // port
     }
 
     // The high bits of an entry of Link's (its x is written already), as the game gives them. Port (widescreen): most of

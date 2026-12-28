@@ -18,8 +18,8 @@ In [Game.Traits](TraitRegistry). They are made like any mod's, so you may change
 | `Huge` | Twice the size, 2.5 times the health, a touch half as hard again, slower. |
 | `Tiny` | Half the size, the health and the harm; quick. |
 | `Elite` | Golden: three times the health, twice the harm, quicker, a better prize. |
-| `Fire` | A harder touch, and it spits fireballs. The fire rod and Bombos do nothing to it, the ice rod and Ether twice as much. |
-| `Ice` | Half as much again of health, and the sword does half. The ice rod and Ether do nothing to it; fire and the hammer do twice as much. |
+| `Fire` | A harder touch that sets Link on fire, and it spits fireballs. Fire does nothing to it, ice twice as much. |
+| `Ice` | Half as much again of health, and the sword does half. Its touch slows Link. Ice does nothing to it; fire and the hammer do twice as much. |
 | `Magic` | Its touch takes magic from Link too, and when hurt it is suddenly elsewhere. |
 
 With several, the numbers multiply, the abilities add up, the colors are laid one over the other in the order given, and each does what it does.
@@ -63,7 +63,8 @@ splitting.Died = me =>                                            // beaten, it 
 | `Hover` | It flies this many pixels up. |
 | `PrizePack` | What it leaves, in place of the creature's. |
 | `Shoots`, `ShootEvery`, `ShootSpeed`, `ShootRange` | What it shoots at Link when it sees him, beside its own attacks. |
-| `Against`, `AgainstSword`, `AgainstHammer`, `AgainstThrown` | 0: no harm at all; 2: twice. |
+| `Against`, `AgainstSword`, `AgainstHammer`, `AgainstThrown` | 0: no harm at all; 2: twice. `Against` takes a weapon, or an [element or effect](Elements-and-Effects). |
+| `Inflict` | What it hurts gets an [effect](Elements-and-Effects): burning, slowed... |
 | `Color` | A change of each color of its picture; `Trait.Tint` makes one. |
 | `Gives`, `Takes` | What the strategies are told it can and can no longer do. |
 | `Includes` | Other traits that come with it. |

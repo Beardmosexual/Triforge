@@ -97,6 +97,8 @@ public interface IEnemyRules
     bool LosesLink(int k);
     /// <summary>What guarded sprite k was taken from it: a soldier's shield (he parries no more, and is drawn without it), a mini helmasaur's mask.</summary>
     bool IsUnguarded(int k);
+    /// <summary>A mod holds sprite k where it is: drawn, and hit as ever, but it does nothing.</summary>
+    bool IsHeld(int k);
     /// <summary>Link's sword and hammer go through sprite k this frame, as while he is in the air.</summary>
     bool IsUntouchable(int k);
     /// <summary>Lever k is pulled from afar (a mod): it goes through its movement and leaves Link where he is.</summary>
@@ -117,6 +119,10 @@ public interface IPlayerHost
     int LinkPose { get; }
     /// <summary>A mod's move has a frame of Link's: started now, or going on. True: it moved him, the game's own handler does not run.</summary>
     bool RunMove();
+    /// <summary>How fast he walks, runs and swims, in hundredths of the game's (100: the game's).</summary>
+    int LinkPace { get; }
+    /// <summary>Changes his colors (a BGR555 color in and out) as he is drawn; null: none.</summary>
+    System.Func<ushort, ushort> LinkTint { get; }
     /// <summary>A mod's move holds him above the ground (his shadow is the small one).</summary>
     bool LinkInAir { get; }
     /// <summary>Link is about to lose <paramref name="damage"/> health (eighths of a heart): the amount he loses (0: none), null the game's.</summary>

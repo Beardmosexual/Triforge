@@ -383,6 +383,9 @@ public sealed class DamageArgs
     /// <summary>The weapon that hit it (not the sword, the hammer nor a thrown thing: <see cref="BySword"/>, <see cref="ByHammer"/>, <see cref="ByThrown"/>), or null.</summary>
     public Weapon? Weapon => DamageClass is 0 or >= 6 ? (Weapon)DamageClass : null;
 
+    /// <summary>The effect whose own hurt this is (<see cref="StatusEffect.Every"/>: burning, poisoned...); null: none.</summary>
+    public StatusEffect Status { get; internal set; }
+
     /// <summary>The sword hit it (a slash, a beam, a spin).</summary>
     public bool BySword => DamageClass is >= 1 and <= 5 && !ByHammer && !ByThrown;
 

@@ -21,6 +21,7 @@ internal static class TraitRunner
         public bool Applied;                         // (not before the game has set the sprite up)
         public double Health = 1, Speed = 1, Damage = 1, Scale = 1;   // of all together
         public int Hover, Time;
+        public readonly StatusRunner.Had Statuses = new();
         public byte SpeedBefore, FlagsBefore, Flags3Before, Flags5Before;   // the sprite's own, from before the first trait
     }
 
@@ -33,7 +34,7 @@ internal static class TraitRunner
 
     public static Held At(int k) => k < s_slot.Length ? s_slot[k] : null;
 
-    private static void Install()
+    public static void Install()
     {
         if (Any)
             return;
@@ -41,7 +42,22 @@ internal static class TraitRunner
         ModHost.Enemies.SpriteSlotSpeeds ??= new byte[ExtSpriteSlots.Most];
         ModHost.Enemies.SpriteFlies = k => At(k) is { Applied: true, Hover: > 0 };
         ModHost.Enemies.SpriteResists = Resisted;
+        StatusRunner.Install();
         LookRunner.Install();
+    }
+
+    /// <summary>A place for what is put on the sprite, a trait or not.</summary>
+    public static void Hold(Sprite s)
+    {
+        if (At(s.Slot) == null)
+            Change(s, _ => { });
+    }
+
+    /// <summary>Its numbers again: an effect on it changed.</summary>
+    public static void Renumber(int k)
+    {
+        if (At(k) is { Applied: true } h)
+            Numbers(k, h);
     }
 
     private static Held Hold(int k)
@@ -137,7 +153,8 @@ internal static class TraitRunner
     private static void Numbers(int k, Held h)
     {
         int own = h.SpeedBefore != 0 ? h.SpeedBefore : ModHost.Enemies.SpriteSpeeds is { } types && types[sprite_type[k]] != 0 ? types[sprite_type[k]] : 100;
-        ModHost.Enemies.SpriteSlotSpeeds[k] = h.Speed == 1 ? h.SpeedBefore : (byte)Math.Clamp((int)Math.Round(own * h.Speed), 1, 255);
+        double speed = h.Speed * h.Statuses.Speed;
+        ModHost.Enemies.SpriteSlotSpeeds[k] = speed == 1 ? h.SpeedBefore : (byte)Math.Clamp((int)Math.Round(own * speed), 1, 255);
         // a flier: the ground does nothing to it, and it has a shadow
         Bits(sprite_flags, k, 0x01, h.Hover > 0 ? (byte)0 : h.FlagsBefore);
         Bits(sprite_flags3, k, 0x10, h.Hover > 0 ? (byte)0x10 : h.Flags3Before);
@@ -159,6 +176,7 @@ internal static class TraitRunner
         if (before != null && h.Applied)
             foreach (var t in h.All)
                 Call(t, before, "Ended", t.Ended);
+        StatusRunner.Gone(before, h.Statuses);
     }
 
     public static void SlotsSwapped(int a, int b) => (s_slot[a], s_slot[b]) = (s_slot[b], s_slot[a]);
@@ -170,9 +188,10 @@ internal static class TraitRunner
     {
         if (!Any || main_module_index is not (0x07 or 0x09 or 0x0b) || submodule_index != 0 || ModHost.Enemies.AllHeld)
             return;
+        StatusRunner.AfterFrame();
         for (int k = 0; k < ActorTable.SlotCount; k++)
         {
-            if (At(k) is not { Applied: true } h || h.All.Length == 0 || ActorTable.At(k) is not { } s || At(k) != h || sprite_state[k] != 9 || sprite_pause[k] != 0)
+            if (At(k) is not { Applied: true } h || ModHost.Enemies.IsHeld(k) || h.All.Length == 0 || ActorTable.At(k) is not { } s || At(k) != h || sprite_state[k] != 9 || sprite_pause[k] != 0)
                 continue;
             Refresh(h);
             Numbers(k, h);
@@ -222,16 +241,49 @@ internal static class TraitRunner
 
     private static byte Resisted(int k, int damageClass, bool hammer, bool thrown, byte damage)
     {
-        if (damage == 0 || At(k) is not { Applied: true } h)
+        if (damage == 0)
             return damage;
         int what = thrown ? Trait.kThrown : damageClass is >= 1 and <= 5 ? hammer ? Trait.kHammer : Trait.kSword : damageClass;
+        var gives = (uint)what < (uint)StatusRegistry.Instance.ByWeapon.Length ? StatusRegistry.Instance.ByWeapon[what] : null;
         double times = 1;
-        foreach (var t in h.All)
-            times *= (uint)what < (uint)t.Resists.Length ? t.Resists[what] ?? 1 : 1;
+        if (At(k) is { Applied: true } h)
+            foreach (var t in h.All)
+                times *= t.TimesOf(what);
         if (times == 0)
             return 0;
+        if (gives is { } g)
+        {
+            ActorTable.At(k)?.Statuses.Give(g.Effect, g.Frames, Game.Link);
+            damage = (byte)(g.Damage ?? damage);
+        }
         // (249 and up are no numbers: a stun, a freeze, a burn, a spell)
         return times == 1 || damage >= 249 ? damage : (byte)Math.Clamp((int)Math.Round(damage * times), 1, 248);
+    }
+
+    /// <summary>How long an effect lasts on a sprite and how much it hurts it, by its traits: 0 not at all.</summary>
+    public static double TimesAgainst(int k, StatusEffect effect)
+    {
+        double times = 1;
+        if (At(k) is { } h)
+            foreach (var t in h.All)
+                times *= t.TimesOf(effect);
+        return times;
+    }
+
+    /// <summary>What a sprite's traits, or those of the one that shot it, put on whom it hurts.</summary>
+    public static void Inflict(Sprite by, Creature whom)
+    {
+        if (!Any || by == null || whom == null)
+            return;
+        if (At(by.Slot) is not { Applied: true } && by.Maker is { } maker)
+            by = maker;
+        if (At(by.Slot) is not { Applied: true } h)
+            return;
+        foreach (var t in h.All)
+            foreach (var g in t.Inflicts)
+                // (not the game's chance: a replay goes the same way)
+                if (g.Chance >= 1 || (ModHooks.Frame * 61 + by.Slot * 17) % 100 < g.Chance * 100)
+                    whom.Statuses.Give(g.Effect, g.Frames, by);
     }
 
     public static bool Damaging(Sprite s, DamageArgs e)
@@ -304,13 +356,16 @@ internal static class TraitRunner
     }
 
     /// <summary>Its traits change its colors.</summary>
-    public static bool Colors(int k) => Any && At(k) is { Applied: true } h && Array.Exists(h.All, t => t.Color != null);
+    public static bool Colors(int k) => Any && (At(k) is { Applied: true } h && Array.Exists(h.All, t => t.Color != null) || At(k) is { } on && on.Statuses.List.Exists(s => s.Effect.Color != null));
 
     /// <summary>What was drawn of it since the mark, in its traits' colors.</summary>
     public static void Paint(int k, int mark)
     {
         foreach (var t in At(k).All)
             if (t.Color is { } color)
+                GraphicsRegistry.Instance.RecolorSince(mark, color);
+        foreach (var s in At(k).Statuses.List)
+            if (s.Effect.Color is { } color)
                 GraphicsRegistry.Instance.RecolorSince(mark, color);
     }
 
@@ -336,7 +391,7 @@ internal static class TraitRunner
 
     // ---- saved moments
 
-    internal sealed record Kept(int Slot, string[] Own, string Breed, bool Applied, double Health, int Time, byte[] Before);
+    internal sealed record Kept(int Slot, string[] Own, string Breed, bool Applied, double Health, int Time, byte[] Before, StatusRunner.KeptAll Statuses = null);
 
     public static List<Kept> Keep()
     {
@@ -346,7 +401,7 @@ internal static class TraitRunner
         for (int k = 0; k < ActorTable.SlotCount; k++)
             if (At(k) is { } h && sprite_state[k] != 0)
                 list.Add(new Kept(k, h.Own.Select(t => t.FullId).ToArray(), h.Breed?.FullId, h.Applied, h.Health, h.Time,
-                                  new[] { h.SpeedBefore, h.FlagsBefore, h.Flags3Before, h.Flags5Before }));
+                                  new[] { h.SpeedBefore, h.FlagsBefore, h.Flags3Before, h.Flags5Before }, StatusRunner.Keep(h.Statuses)));
         return list.Count == 0 ? null : list;
     }
 
@@ -377,13 +432,17 @@ internal static class TraitRunner
                 SetBreed(s, breed);
             h.Time = o.Time;
             if (!o.Applied)
+            {
+                StatusRunner.PutBack(s, h.Statuses, o.Statuses);
                 continue;
+            }
             (h.Applied, h.SpeedBefore, h.FlagsBefore, h.Flags3Before, h.Flags5Before) = (true, o.Before[0], o.Before[1], o.Before[2], o.Before[3]);
             Sum(h);
             h.Health = o.Health;   // (as it was given: its health is already so)
             Numbers(o.Slot, h);
             foreach (var t in h.All)
                 Call(t, s, "Started", t.Started);
+            StatusRunner.PutBack(s, h.Statuses, o.Statuses);
         }
     }
 }

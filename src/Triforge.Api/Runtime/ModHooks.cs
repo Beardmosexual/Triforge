@@ -84,6 +84,7 @@ internal static partial class ModHooks
         {
             ModSpriteRunner.Instance.Clear();
             TraitRunner.PutBack(null);
+            StatusRunner.PutBackLink(null);
             LinkMoves.PutBack(null);
             int file = srm_var1 >> 1;   // the state's game file: its data as last saved
             if (file >= 1 && file <= 3)
@@ -165,7 +166,10 @@ internal static partial class ModHooks
             var a = new DamageArgs { Amount = dmg, Attacker = s_linkHitBy.frame >= s_frame - 1 ? ActorTable.At(s_linkHitBy.slot) : null };
             s_linkHitBy = (-1, -10);
             TraitRunner.HurtingLink(a);
+            StatusRunner.Damaging(Game.Link, a);
             EventHub.Instance.Player.Damaging.Raise(a);
+            if (!a.Cancel)
+                TraitRunner.Inflict(a.Attacker, Game.Link);
             return a.Cancel ? (byte)0 : (byte)System.Math.Clamp(a.Amount, 0, 0xa0);
         };
         ModHost.Enemies.SpriteDamage = (k, dmg) =>
@@ -174,7 +178,9 @@ internal static partial class ModHooks
                 return dmg;
             var hit = s_hitClass.Remove(k, out var h) ? h : (cls: -1, hammer: false, thrown: false);
             var a = new DamageArgs { Sprite = ActorTable.At(k), Amount = dmg, DamageClass = hit.cls, ByHammer = hit.hammer && !hit.thrown, ByThrown = hit.thrown };
+            a.Status = hit.cls < 0 ? StatusRunner.HurtingNow(k) : null;
             TraitRunner.Damaging(a.Sprite, a);
+            StatusRunner.Damaging(a.Sprite, a);
             EventHub.Instance.Sprites.Damaging.Raise(a);
             return a.Cancel ? (byte)0 : (byte)System.Math.Clamp(a.Amount, 0, 250);
         };

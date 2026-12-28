@@ -170,13 +170,14 @@ internal static class Definitions
             return;
         }
         int entries = 0;
-        foreach (var (section, node) in root.OrderBy(s => s.Key switch { "traits" => 0, "enemies" => 1, "breeds" => 2, _ => 3 }))   // (the others may name them)
+        foreach (var (section, node) in root.OrderBy(s => s.Key switch { "statuses" => 0, "traits" => 1, "enemies" => 2, "breeds" => 3, _ => 4 }))   // (the others may name them)
         {
             try
             {
                 entries += section switch
                 {
                     "enemies" => Each(f, node, "enemies", (k, v) => Enemy(f, k, v)),
+                    "statuses" => Each(f, node, "statuses", (k, v) => StatusEntry(f, k, v)),
                     "traits" => Each(f, node, "traits", (k, v) => TraitEntry(f, k, v)),
                     "breeds" => Each(f, node, "breeds", (k, v) => BreedEntry(f, k, v)),
                     "types" => Each(f, node, "types", (k, v) => TypeEntry(f, k, v)),
@@ -186,7 +187,7 @@ internal static class Definitions
                     "engineTexts" => Each(f, node, "engineTexts", (k, v) => EngineTextEntry(f, k, v)),
                     "palettes" => Each(f, node, "palettes", (k, v) => PaletteEntry(f, k, v)),
                     "sheets" => Each(f, node, "sheets", (k, v) => SheetEntry(f, k, v)),
-                    _ => throw new FormatException($"unknown section \"{section}\" (traits, enemies, breeds, types, spawns, maps, texts, engineTexts, palettes, sheets)"),
+                    _ => throw new FormatException($"unknown section \"{section}\" (statuses, traits, enemies, breeds, types, spawns, maps, texts, engineTexts, palettes, sheets)"),
                 };
             }
             catch (Exception ex) { Problem(f, $"{section}: {ex.Message}"); }
@@ -335,18 +336,50 @@ internal static class Definitions
         t.Shoots = o["shoots"] is { } s ? ShotOf(f, (string)s) : null;
         (t.ShootEvery, t.ShootSpeed, t.ShootRange) = (Int(o["shootEvery"], 120), Int(o["shootSpeed"], 24), Int(o["shootRange"], 160));
         Array.Clear(t.Resists);
+        t.ForgetEffects();
+        foreach (var (effect, frames) in o["inflicts"] as JsonObject ?? new JsonObject())
+            t.Inflict(StatusOf(f, effect), frames == null ? null : Int(frames));
         foreach (var (weapon, times) in o["against"] as JsonObject ?? new JsonObject())
             _ = weapon.ToLowerInvariant() switch
             {
                 "sword" => t.AgainstSword(Number(times, 1)),
                 "hammer" => t.AgainstHammer(Number(times, 1)),
                 "thrown" => t.AgainstThrown(Number(times, 1)),
-                _ => t.Against(Enum.TryParse<Weapon>(weapon, true, out var w) ? w : throw new FormatException($"no weapon \"{weapon}\""), Number(times, 1)),
+                _ when Enum.TryParse<Weapon>(weapon, true, out var w) => t.Against(w, Number(times, 1)),
+                _ when ElementOf(f, weapon) is { } element => t.Against(element, Number(times, 1)),
+                _ => t.Against(StatusOf(f, weapon, "no weapon, element or effect"), Number(times, 1)),
             };
         t.Includes.Clear();
         foreach (var other in TraitsOf(f, o["includes"]))
             t.Includes.Add(other);
     }
+
+    private static readonly Dictionary<(string Mod, string Id), StatusEffect> s_statuses = new();
+
+    private static void StatusEntry(FileState f, string id, JsonNode v)
+    {
+        var o = v.AsObject();
+        var key = (f.Context.Mod.Id, id);
+        if (!s_statuses.TryGetValue(key, out var e))
+            s_statuses[key] = e = f.Context.AddStatus(id);
+        e.Name = (string)o["name"] ?? id;
+        e.Element = o["element"] is { } of ? ElementOf(f, (string)of) ?? throw new FormatException($"no element \"{(string)of}\"") : null;
+        (e.Duration, e.Rest, e.MaxStacks) = (Int(o["duration"], 180), Int(o["rest"], 0), Int(o["maxStacks"], 1));
+        e.DurationOnLink = o["durationOnLink"] is { } d ? Int(d) : null;
+        (e.Every, e.Damage, e.DamageOnLink) = (Int(o["every"], 0), Int(o["damage"], 0), Int(o["damageOnLink"], 0));
+        (e.Speed, e.Harm) = (Number(o["speed"], 1), Number(o["harm"], 1));
+        (e.Kills, e.Holds, e.HoldsBosses) = ((bool?)o["kills"] ?? true, (bool?)o["holds"] ?? false, (bool?)o["holdsBosses"] ?? false);
+        (e.HoldEvery, e.HoldFrames) = (Int(o["holdEvery"], 0), Int(o["holdFrames"], 0));
+        e.Color = o["tint"] is { } c ? Trait.Tint(Color(c), Number(o["tintStrength"], 0.6)) : null;
+        e.PutsOut.Clear();
+        foreach (var other in o["putsOut"] as JsonArray ?? new JsonArray())
+            e.PutsOut.Add(StatusOf(f, (string)other));
+    }
+
+    private static StatusEffect StatusOf(FileState f, string name, string none = "no effect") =>
+        Game.Statuses.Find($"{f.Context.Mod.Id}.{name}") ?? Game.Statuses.Find(name) ?? throw new FormatException($"{none} \"{name}\"");
+
+    private static Element ElementOf(FileState f, string name) => Game.Elements.Find($"{f.Context.Mod.Id}.{name}") ?? Game.Elements.Find(name);
 
     private static void BreedEntry(FileState f, string id, JsonNode v)
     {

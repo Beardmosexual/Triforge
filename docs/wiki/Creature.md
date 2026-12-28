@@ -9,7 +9,7 @@ public abstract class Creature : Actor, ICreature
 
 An actor with health (every sprite, Link): it is hurt, it dies.
 
-**Reached with** `Game.Actors.Creatures[...]`, `Game.Actors.Alive.Creatures[...]`
+**Reached with** `Game.Actors.Creatures[...]`, `Game.Actors.Alive.Creatures[...]`, `Game.Statuses.Giving[...].From`
 
 **Is a** [Actor](Actor)
 
@@ -22,6 +22,7 @@ An actor with health (every sprite, Link): it is hurt, it dies.
 | `GameEvent<ActorEventArgs> Damaged { get; }` | This one lost health (Amount: how much). |
 | `GameEvent<ActorEventArgs> Died { get; }` | This one began to die. |
 | `abstract int Health { get; set; }` | Health: Link's in eighths of a heart, a sprite's in hit points. |
+| `StatusSet Statuses { get; }` | The effects on it: burning, frozen, poisoned... ([StatusEffect](StatusEffect)), to give, take away and ask for. |
 
 **Methods**
 
@@ -32,4 +33,4 @@ An actor with health (every sprite, Link): it is hurt, it dies.
 
 **From [Actor](Actor):** `ActiveBehavior`, `ActiveLook`, `ActiveScale`, `Behavior`, `BreakTerrain()`, `Center`, `DistanceTo()`, `Exists`, `FaceMovement()`, `Facing`, `FacingToward()`, `Floor`, `HitBox`, `IsAlive`, `Kind`, `Look`, `Move()`, `Name`, `Properties`, `Removed`, `RunOriginal()`, `Scale`, `SetVelocityAwayFrom()`, `SetVelocityToward()`, `ShownAt`, `Step()`, `ToString()`, `Touches()`, `TouchesWall()`, `Type`, `VelocityX`, `VelocityY`, `VelocityZ`, `X`, `Y`, `Z`
 
-**Types used here:** [ActorEventArgs](ActorEventArgs), [GameEvent&lt;T&gt;](GameEvent-T)
+**Types used here:** [ActorEventArgs](ActorEventArgs), [GameEvent&lt;T&gt;](GameEvent-T), [StatusSet](StatusSet)

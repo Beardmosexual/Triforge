@@ -218,6 +218,8 @@ internal sealed class ModEnemyRules : IEnemyRules
     public void KeepOnceSetUp(int k, int type) => _kept[k] = type;
     public readonly bool[] Unguarded = new bool[ExtSpriteSlots.Most], PulledFromAfar = new bool[ExtSpriteSlots.Most], Untouchable = new bool[ExtSpriteSlots.Most];   // by slot
     public bool IsUnguarded(int k) => k < Unguarded.Length && Unguarded[k];
+    public Func<int, bool> SpriteHeld;
+    public bool IsHeld(int k) => SpriteHeld?.Invoke(k) == true;
     public bool IsUntouchable(int k) => k < Untouchable.Length && Untouchable[k];
     // (a lever back up, its room left for a moment, is Link's to pull again)
     public bool IsPulledFromAfar(int k) => k < PulledFromAfar.Length && (PulledFromAfar[k] &= ZeldaGame.Ram.sprite_graphics[k] != 0);
@@ -251,7 +253,11 @@ internal sealed class ModPlayerHost : IPlayerHost
     public int MovePose = -1;
     int IPlayerHost.LinkPose => MovePose >= 0 ? MovePose : LinkPose;
     public Func<bool> LinkMoved;
-    public bool RunMove() => LinkMoved?.Invoke() == true;
+    /// <summary>An effect holds him this frame: neither the game nor a move carries him.</summary>
+    public Func<bool> LinkHeld;
+    public bool RunMove() => LinkHeld?.Invoke() == true || LinkMoved?.Invoke() == true;
+    public int LinkPace { get; set; } = 100;
+    public Func<ushort, ushort> LinkTint { get; set; }
     public bool LinkInAir { get; set; }
     public Func<byte, byte> LinkDamage;
     public byte? DamageToLink(byte damage) => LinkDamage?.Invoke(damage);

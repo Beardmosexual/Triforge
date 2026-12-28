@@ -43,6 +43,12 @@ public static partial class Game
     /// <summary>The traits a creature may have: flying, huge, of fire... and the mods' own.</summary>
     public static TraitRegistry Traits => TraitRegistry.Instance;
 
+    /// <summary>The effects that may be on a creature or on Link: burning, frozen, poisoned... and the mods' own.</summary>
+    public static StatusRegistry Statuses => StatusRegistry.Instance;
+
+    /// <summary>What weapons and effects are made of: fire, ice, lightning... and the mods' own.</summary>
+    public static ElementRegistry Elements => ElementRegistry.Instance;
+
     /// <summary>The creatures the mods made of a type and traits.</summary>
     public static BreedRegistry Breeds => BreedRegistry.Instance;
 

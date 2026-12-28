@@ -2,6 +2,16 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.24
+
+- **Effects.** `StatusEffect`: something on a creature or on Link for a while, which hurts (`Every`, `Damage`), slows (`Speed`), holds (`Holds`), makes one easier to hurt (`Harm`),
+  colors, and runs the mod's code. Ready ones in `Game.Statuses`: `Burning`, `Frozen`, `Slowed`, `Shocked`, `Poisoned`; a mod's own by `ModContext.AddStatus`.
+  `Creature.Statuses` (`StatusSet`) gives, takes away and asks. Kept in save states. See [Elements and effects](wiki/Elements-and-Effects.md).
+- **Who gives them.** Link's weapons (`Game.Statuses.OnWeapon`, `OnSword`, `OnHammer`, `OnThrown`), traits (`Trait.Inflict`). `Game.Statuses.Giving`: change or cancel one about to come.
+- **Elements.** `Element`, `Game.Elements` (`Fire`, `Ice`, `Lightning`, `Poison`, `Magic`), `ModContext.AddElement`; `Trait.Against` takes an element or an effect too.
+- The ready traits `Fire` and `Ice` now set Link on fire and slow him, and take nothing from all of their own element.
+- `DamageArgs.Status`: the effect that hurts. `"statuses"` in the data files; `inflicts` in `traits`, and elements and effects in their `against`.
+
 ## 14.23
 
 - **Enemy traits.** `Trait`: something added to a creature that changes what it is, as many at once as wanted: numbers (`Health`, `Speed`, `Damage`, `Scale`), flying (`Hover`),

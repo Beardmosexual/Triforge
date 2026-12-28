@@ -112,6 +112,7 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public byte Resisted(int k, int damageClass, bool hammer, bool thrown, byte damage) => damage;
     public int RespawnSprite(string type, int x, int y) => -1;
     public bool IsUnguarded(int k) => false;
+    public bool IsHeld(int k) => false;
     public bool IsUntouchable(int k) => false;
     public bool IsPulledFromAfar(int k) => false;
     public bool AllHeld => false;
@@ -121,6 +122,8 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public bool LinkHidden => false;
     public int LinkPose => -1;
     public bool RunMove() => false;
+    public int LinkPace => 100;
+    public System.Func<ushort, ushort> LinkTint => null;
     public bool LinkInAir => false;
     public byte? DamageToLink(byte damage) => null;
     public void OnLinkRecoil(int k) { }

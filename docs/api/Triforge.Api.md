@@ -2231,6 +2231,7 @@ An actor with health (every sprite, Link): it is hurt, it dies.
 | `GameEvent<ActorEventArgs> Damaged { get; }` | This one lost health (Amount: how much). |
 | `GameEvent<ActorEventArgs> Died { get; }` | This one began to die. |
 | `abstract int Health { get; set; }` | Health: Link's in eighths of a heart, a sprite's in hit points. |
+| `StatusSet Statuses { get; }` | The effects on it: burning, frozen, poisoned... ([StatusEffect](#statuseffect)), to give, take away and ask for. |
 
 **Methods**
 
@@ -2374,6 +2375,7 @@ Damage about to be dealt (health units: eighths of a heart for Link); handlers m
 | `bool Cancel { get; set; }` | True: no damage at all. |
 | `bool IsUnknownSource { get; }` | What hit is not known: the sprite's touch on Link, a mod's Hurt. Else [DamageArgs.BySword](#damageargs), [DamageArgs.ByHammer](#damageargs), [DamageArgs.ByThrown](#damageargs) or [DamageArgs.Weapon](#damageargs) says what. |
 | `Sprite Sprite { get; }` | The sprite being hurt (Game.Events.Sprites.Damaging), null for Link. |
+| `StatusEffect Status { get; }` | The effect whose own hurt this is ([StatusEffect.Every](#statuseffect): burning, poisoned...); null: none. |
 | `Weapon? Weapon { get; }` | The weapon that hit it (not the sword, the hammer nor a thrown thing: [DamageArgs.BySword](#damageargs), [DamageArgs.ByHammer](#damageargs), [DamageArgs.ByThrown](#damageargs)), or null. |
 
 <a id="debugoverlay"></a>
@@ -2730,6 +2732,57 @@ public sealed class EffectType : SpriteType
 ```
 
 A sprite type of the game whose sprites have no body of their own ([ActorKind.Effect](#actorkind)), and every sprite type of no other kind.
+
+<a id="element"></a>
+## Element
+
+```csharp
+public sealed class Element
+```
+
+What a weapon or an effect is made of: fire, ice... so that a trait can be strong or weak against all of it at once ([Trait.Against](#trait)). The ready ones are in `Game.Elements`; a mod adds its own ([ModContext.AddElement](#modcontext)).
+
+**Properties**
+
+| | |
+|---|---|
+| `string FullId { get; }` | Its name among all: "MyMod.wind"; a ready one's is its [Element.Id](#element). |
+| `string Id { get; }` | Its name among the mod's. |
+| `Mod Mod { get; }` | The mod that added it; null for a ready one. |
+| `string Name { get; set; }` | A word to show for it. Its id until one is given. |
+| `IList<Weapon> Weapons { get; }` | The weapons that are of it; add and take away as you like. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | Its full id. |
+
+<a id="elementregistry"></a>
+## ElementRegistry
+
+```csharp
+public sealed class ElementRegistry : IEnumerable<Element>, IEnumerable
+```
+
+Every element there is (`Game.Elements`).
+
+**Properties**
+
+| | |
+|---|---|
+| `Element Fire { get; }` | The fire rod, Bombos, and burning. |
+| `Element Ice { get; }` | The ice rod, Ether, being frozen or slowed. |
+| `Element Lightning { get; }` | Being shocked; no weapon of the game's. |
+| `Element Magic { get; }` | The magic powder. |
+| `Element Poison { get; }` | Being poisoned; no weapon of the game's. |
+
+**Methods**
+
+| | |
+|---|---|
+| `Element Find(string id)` | One by its full id ("MyMod.wind", "fire"), capitals or not; null: there is none. |
+| `IEnumerator<Element> GetEnumerator()` | All of them, the ready ones first. |
 
 <a id="enemy"></a>
 ## Enemy
@@ -4204,6 +4257,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static GameData Data { get; }` | The game's data: its assets' blocks and its code's tables. |
 | `static GameEdition Edition { get; }` | The version of the game the player's data comes from: region, revision, language of its texts. |
 | `static GameEffects Effects { get; }` | The game's own bombs, arrows and effects, started for a mod. |
+| `static ElementRegistry Elements { get; }` | What weapons and effects are made of: fire, ice, lightning... and the mods' own. |
 | `static Registry<EnemyId, EnemyType> Enemies { get; }` | The game's enemies' types. |
 | `static EventHub Events { get; }` | Every event a mod can listen to, by subject: Game.Events.Frame.Ended.Subscribe(...). |
 | `static Feuds Feuds { get; }` | The kinds of creatures that hate each other: they hurt one another, and those with a mind of their own go for each other. |
@@ -4231,6 +4285,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static GameShops Shops { get; }` | The mods' wares in the game's shops. |
 | `static GameSound Sound { get; }` | The game's sound effects and music, and the mods' sounds. |
 | `static Registry<SpriteId, SpriteType> Sprites { get; }` | Every sprite type of the game (0x00-0xF2), whatever its kind. |
+| `static StatusRegistry Statuses { get; }` | The effects that may be on a creature or on Link: burning, frozen, poisoned... and the mods' own. |
 | `static GameStory Story { get; }` | The main story's rules, starting points and ending. |
 | `static TextRegistry Texts { get; }` | Every text of the text box: the game's messages by number, the mods' ([TextRegistry](#textregistry)). |
 | `static GameTime Time { get; }` | The world's time: the hour, the days, the seasons, the moon, the night (driven by the mod that makes time pass). |
@@ -10467,6 +10522,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `Breed AddBreed(string id, CreatureType type, params Trait[] traits)` | A kind of creature of the mod's own, made of another and of traits ([Breed](#breed)). `var terror = ctx.AddBreed("terror", Game.Enemies[EnemyId.Octorok], Game.Traits.Huge, Game.Traits.Fire);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `ModControl AddControl(string id, string name, string help, ControlInput key, ControlInput controller)` | A control of the mod's own: a key and a controller input (null: none) that do something of the mod's. The options' Change buttons shows it under the mod's name, `help` telling what it does, and the player changes it there; what they chose is kept with the mod's settings. A key the game or another mod already has is left to it ([ModControl.Keyboard](#modcontrol) is empty then), until the player gives one. `id`: Its name in the settings: letters, digits and '_', never changed once the mod is out. `name`: What the player reads ("Open the journal"). |
 | `ModControl AddControl(string id, string name, string help, ControlInput[] keyboard, ControlInput[] controller)` | The same with several inputs held together on a side (up to four; null or empty: none). |
+| `Element AddElement(string id)` | An element of the mod's own ([Element](#element)): say which weapons are of it, and give it to effects. `var wind = ctx.AddElement("wind"); wind.Weapons.Add(Weapon.Boomerang); Game.Traits.Flying.Against(wind, 2);` `id`: Its name in data files: letters, digits and '_', never changed once the mod is out. |
 | `void AddMenu(string label, Func<ModMenu> build)` | A line on the mod's page (Options > Mods > the mod) opening a menu the mod describes (switches, choices, sliders, buttons, submenus...) and the engine draws and runs (see [ModMenu](#modmenu)). Built each time it opens. |
 | `void AddMenu(string label, Func<ModScreen> open)` | Adds an entry to the mod's page (the options' MODS tab, title screen and in game). Choosing it pauses the game and shows the screen `open` returns, until that screen closes itself. |
 | `void AddMenu(string label, Func<ModHdScreen> open)` | A line on the mod's page (Options > Mods > the mod) opening an HD screen the mod draws itself. |
@@ -10481,6 +10537,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `ShaderMap AddShaderMap(string relativePath, int width, int height, bool precise = false)` | The same with a size of its own, in pixels, whatever the game's picture is. |
 | `void AddStartupScreen(Func<ModMenu> build)` | Same as [ModContext.AddStartupScreen](#modcontext) with a menu the mod describes (Back closes it). |
 | `void AddStartupScreen(Func<ModHdScreen> open)` | A screen in the game's startup: once every mod is loaded, before the title screen, the game waits until it closes (the mods' startup screens come one after the other, in load order). For what must be chosen before playing (a mode, a seed, a difficulty) and then holds for the whole run. |
+| `StatusEffect AddStatus(string id)` | An effect of the mod's own, to put on creatures and on Link ([StatusEffect](#statuseffect)): say how long it lasts and what it does. `var rooted = ctx.AddStatus("rooted"); (rooted.Name, rooted.Duration, rooted.Holds) = ("Rooted", 90, true);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `Trait AddTrait(string id)` | A trait of the mod's own, to put on any creature ([Trait](#trait)): give it its numbers, its colors and what it does. `var ghostly = ctx.AddTrait("ghostly"); (ghostly.Name, ghostly.Speed, ghostly.Hover) = ("Ghostly", 1.3, 6);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `ModDungeon CreateDungeon(string id)` | Creates a dungeon of the mod with its own keys, big key, map and compass (see [ModDungeon](#moddungeon)). |
 | `ModWorld CreateWorld(string id)` | Creates a new overworld of the mod (see [ModWorld](#modworld)). |
@@ -16661,6 +16718,172 @@ One actor in a [StateBehavior](#statebehavior): its state, the time in it, its w
 | `void Go(string state)` | Goes to another state: at once from outside a frame's code; from within it, once that code is done (its Exit, then the other's Enter). Going to the state it is in starts it again. |
 | `override string ToString()` | The actor, its state and the frames spent in it, for logs. |
 
+<a id="status"></a>
+## Status
+
+```csharp
+public sealed class Status
+```
+
+One effect on one creature: how long still, how many times over.
+
+**Properties**
+
+| | |
+|---|---|
+| `StatusEffect Effect { get; }` | Which it is. |
+| `Creature From { get; }` | Who gave it, when that is known and still there; null after a save state is loaded. |
+| `int Left { get; set; }` | Frames it still lasts; change it as you like, 0 ends it. |
+| `int Length { get; }` | Frames it was given for, the last time: with [Status.Left](#status), how much of it is over. |
+| `int Stacks { get; }` | How many times over ([StatusEffect.MaxStacks](#statuseffect)). |
+| `int Time { get; }` | Frames since it began. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | Its effect's id, how often and how long still. |
+
+<a id="statusargs"></a>
+## StatusArgs
+
+```csharp
+public sealed class StatusArgs
+```
+
+An effect about to come over someone ([StatusRegistry.Giving](#statusregistry)).
+
+**Properties**
+
+| | |
+|---|---|
+| `bool Cancel { get; set; }` | True: it does not come. |
+| `StatusEffect Effect { get; }` | Which effect. |
+| `int Frames { get; set; }` | How long; change it. |
+| `Creature From { get; }` | Who gives it, or null. |
+| `Creature Who { get; }` | Who gets it: a sprite, or Link. |
+
+<a id="statuseffect"></a>
+## StatusEffect
+
+```csharp
+public sealed class StatusEffect
+```
+
+Something that is on a creature or on Link for a while: burning, frozen, slowed, shocked, poisoned. It hurts now and then, slows, holds in place, makes one easier to hurt, colors, and runs code of the mod's. The ready ones are in `Game.Statuses`; a mod makes its own ([ModContext.AddStatus](#modcontext)), or writes them in its data file. Nothing gives one by itself: a mod does, at once ([StatusSet.Give](#statusset)), by a weapon ([StatusRegistry.OnWeapon](#statusregistry)) or by a trait ([Trait.Inflict](#trait)).
+
+```csharp
+var rooted = ctx.AddStatus("rooted");
+(rooted.Name, rooted.Duration, rooted.Holds) = ("Rooted", 90, true);
+rooted.Color = Trait.Tint(0xff40a060, 0.6);              // 0xAABBGGRR
+rooted.Started = (who, status) => ctx.Log($"{who.Name} is rooted");
+
+Game.Actors.Enemies.First().Statuses.Give(rooted);
+```
+
+What is changed on it holds at once for those that have it.
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<uint, uint> Color { get; set; }` | Changes each color of who has it (0xAABBGGRR in and out), after its traits' ([Trait.Color](#trait), [Trait.Tint](#trait)); null: none. The same answer each time. |
+| `int Damage { get; set; }` | Health a creature loses each time. |
+| `int DamageOnLink { get; set; }` | What Link loses each time, in eighths of a heart. |
+| `Action<Creature, Status, DamageArgs> Damaging { get; set; }` | Who has it is about to lose health, by anything but this: change how much, or cancel it. |
+| `int Duration { get; set; }` | Frames it lasts (60 a second) when no other time is given. |
+| `int? DurationOnLink { get; set; }` | The same for Link; null: as for the others. |
+| `Element Element { get; set; }` | What it is made of: what is strong or weak against that ([Trait.Against](#trait)) is so against it too; null: nothing. |
+| `Action<Creature, Status> Ended { get; set; }` | It is over, taken away, or the one who had it is gone. |
+| `int Every { get; set; }` | Frames between two hurts; 0: it does not hurt. |
+| `string FullId { get; }` | Its name among all: "MyMod.rooted"; a ready one's is its [StatusEffect.Id](#statuseffect). |
+| `double Harm { get; set; }` | How many times as much one loses by every other hurt: 2 twice, 0 nothing. |
+| `int HoldEvery { get; set; }` | With [StatusEffect.Holds](#statuseffect): held only for the first [StatusEffect.HoldFrames](#statuseffect) of every so many frames, free in between; 0: all the time. |
+| `int HoldFrames { get; set; }` | See [StatusEffect.HoldEvery](#statuseffect). |
+| `bool Holds { get; set; }` | One can do nothing: a creature stands where it is and hurts nobody, but is hurt as ever; Link neither walks nor uses anything, once he stands on the ground. |
+| `bool HoldsBosses { get; set; }` | Bosses are held too. Not by default: many of their fights count on them moving. |
+| `string Id { get; }` | Its name among the mod's. |
+| `bool Kills { get; set; }` | It can kill; false: it leaves the last bit of health. |
+| `int MaxStacks { get; set; }` | How many times over it can be had: each time it is given again it counts one more, and hurts that many times as much. 1: given again, only its time starts anew. |
+| `Mod Mod { get; }` | The mod that added it; null for a ready one. |
+| `string Name { get; set; }` | A word to show for it: "Burning". Its id until one is given. |
+| `IList<StatusEffect> PutsOut { get; }` | Others it puts an end to when it comes: fire thaws what is frozen. |
+| `int Rest { get; set; }` | Frames after it ended in which it cannot come back, so that nobody is held for good. |
+| `double Speed { get; set; }` | How many times as fast one goes: 0.5 half. |
+| `Action<Creature, Status> Started { get; set; }` | Someone got it (not when it is given again). Also when a saved moment comes back with it, so it is for what is not kept there. |
+| `Action<Creature, Status> Updated { get; set; }` | Each frame it is on someone, held or not. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | Its full id. |
+
+<a id="statusregistry"></a>
+## StatusRegistry
+
+```csharp
+public sealed class StatusRegistry : IEnumerable<StatusEffect>, IEnumerable
+```
+
+Every effect there is (`Game.Statuses`): the ready ones, which may be changed, and the mods' ([ModContext.AddStatus](#modcontext)); and which weapons give one.
+
+**Properties**
+
+| | |
+|---|---|
+| `StatusEffect Burning { get; }` | Hurt again and again for three seconds; it ends being frozen or slowed. |
+| `StatusEffect Frozen { get; }` | Held in ice for three seconds, Link for a little over one; it puts out a fire. The hammer shatters the ice for three times the harm. |
+| `GameEvent<StatusArgs> Giving { get; }` | Someone is about to get an effect, a sprite or Link: change how long, or cancel it. A ring against the cold: `Game.Statuses.Giving.Subscribe(e => e.Cancel \|= e.Who == Game.Link && e.Effect == Game.Statuses.Frozen);` |
+| `StatusEffect Poisoned { get; }` | Hurt slowly for eight seconds, up to four times over; it never kills by itself. |
+| `StatusEffect Shocked { get; }` | Stiff for a moment every second, and hurt half as much again by everything. |
+| `StatusEffect Slowed { get; }` | Half as fast for four seconds; it puts out a fire. |
+
+**Methods**
+
+| | |
+|---|---|
+| `StatusEffect Find(string id)` | One by its full id ("MyMod.rooted", "burning"), capitals or not; null: there is none. |
+| `IEnumerator<StatusEffect> GetEnumerator()` | All of them, the ready ones first. |
+| `void OnHammer(StatusEffect effect, int? frames = null, int? damage = null)` | The same for the hammer. |
+| `void OnSword(StatusEffect effect, int? frames = null, int? damage = null)` | The same for the sword (its beam: [Weapon.Beam](#weapon)). |
+| `void OnThrown(StatusEffect effect, int? frames = null, int? damage = null)` | The same for what Link throws. |
+| `void OnWeapon(Weapon weapon, StatusEffect effect, int? frames = null, int? damage = null)` | Link's weapon gives this to what it hurts. `damage`: what the blow itself takes, in place of the game's own for that weapon (which may freeze, burn up or stun by itself); null: the game's. A null effect: none any more. `Game.Statuses.OnWeapon(Weapon.FireRod, Game.Statuses.Burning, damage: 2);` |
+
+<a id="statusset"></a>
+## StatusSet
+
+```csharp
+public sealed class StatusSet : IReadOnlyCollection<Status>, IEnumerable<Status>, IEnumerable
+```
+
+The effects on one creature, or on Link ([Creature.Statuses](#creature)): to give, take away and ask for at any time. They are kept in save states.
+
+```csharp
+var sprite = Game.Actors.Enemies.First();
+sprite.Statuses.Give(Game.Statuses.Burning, 120, Game.Link);
+if (Game.Link.Statuses.Has(Game.Statuses.Poisoned))
+    Game.Link.Statuses.Remove(Game.Statuses.Poisoned);
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `int Count { get; }` | How many it has. |
+| `bool IsHeld { get; }` | One of them holds it in place now. |
+| `Status this[StatusEffect effect] { get; }` | This effect on it; null: it has none such. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Clear()` | Ends them all. |
+| `IEnumerator<Status> GetEnumerator()` | Each of them, in the order they came. |
+| `Status Give(StatusEffect effect, int? frames = null, Creature from = null)` | Gives it `effect` for so many frames (null: as long as the effect lasts by itself). When it has it already, its time starts anew unless more is left, and it counts once more ([StatusEffect.MaxStacks](#statuseffect)). `effect`: Which. `frames`: How long, 60 a second. `from`: Who gives it ([Status.From](#status)). Returns The effect on it; null: it did not get it (gone, dying, immune by a trait, resting from it, or a mod said no). |
+| `bool Has(StatusEffect effect)` | It has it. |
+| `bool Remove(StatusEffect effect)` | Ends it; false: it had none such. |
+
 <a id="storycredits"></a>
 ## StoryCredits
 
@@ -17541,9 +17764,12 @@ What is changed on a trait holds at once for the sprites that have it, but for t
 | | |
 |---|---|
 | `Trait Against(Weapon weapon, double times)` | How many times its usual harm a weapon does to it: 0 none (nor does it stun, freeze or burn), 0.5 half, 2 twice. |
+| `Trait Against(Element element, double times)` | The same for all of an element: its weapons, and how long its effects last and how much they hurt. With one of its weapons named too, both count. |
+| `Trait Against(StatusEffect effect, double times)` | The same for one effect: 0 it never gets it, 0.5 half as long and half the hurt. |
 | `Trait AgainstHammer(double times)` | The same for the hammer. |
 | `Trait AgainstSword(double times)` | The same for the sword (its beam: [Weapon.Beam](#weapon)). |
 | `Trait AgainstThrown(double times)` | The same for what Link throws. |
+| `Trait Inflict(StatusEffect effect, int? frames = null, double chance = 1)` | What its creature hurts, by its touch or by what it shoots, gets this effect: Link, or a creature it has a feud with. `Game.Traits.Magic.Inflict(Game.Statuses.Slowed, 120);` `effect`: Which. `frames`: How long; null: as long as it lasts by itself; 0: no longer that effect. `chance`: How often: 1 always, 0.25 one time in four. |
 | `override string ToString()` | Its full id. |
 | `static Func<uint, uint> Tint(uint color, double strength = 1)` | For [Trait.Color](#trait): every color turned toward `color` (0xAABBGGRR), dark ones staying dark and light ones light, so that its lines and its shadow still read. `strength`: 0 not at all, 1 altogether. |
 
@@ -17561,10 +17787,10 @@ Every trait there is (`Game.Traits`): the ready ones, which are like any mod's a
 | | |
 |---|---|
 | `Trait Elite { get; }` | The best of its kind: golden, three times the health, twice the harm, quicker, and a better prize. |
-| `Trait Fire { get; }` | It burns: a harder touch, and it spits fireballs. Fire does nothing to it, ice twice as much. |
+| `Trait Fire { get; }` | It burns: a harder touch that sets Link alight, and it spits fireballs. Fire does nothing to it, ice twice as much. |
 | `Trait Flying { get; }` | It flies above the ground, over pits and water. |
 | `Trait Huge { get; }` | Twice the size: more health, a harder touch, slower. |
-| `Trait Ice { get; }` | Of ice: hard to cut. Ice does nothing to it; fire and the hammer do twice as much. |
+| `Trait Ice { get; }` | Of ice: hard to cut, and its touch slows Link. Ice does nothing to it; fire and the hammer do twice as much. |
 | `Trait Magic { get; }` | It works magic: its touch takes magic from Link too, and when hurt it is suddenly elsewhere. |
 | `Trait Tiny { get; }` | Half the size: little health, a weak touch, quick. |
 

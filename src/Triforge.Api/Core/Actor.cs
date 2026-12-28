@@ -267,6 +267,10 @@ public abstract class Creature : Actor, ICreature
     /// <inheritdoc/>
     public abstract void Kill();
 
+    /// <summary>The effects on it: burning, frozen, poisoned... (<see cref="StatusEffect"/>), to give, take away and ask for.</summary>
+    public StatusSet Statuses => _statuses ??= new StatusSet(this);
+    private StatusSet _statuses;
+
     /// <summary>This one lost health (Amount: how much).</summary>
     public GameEvent<ActorEventArgs> Damaged => _damaged ??= new("Damaged");
     internal GameEvent<ActorEventArgs> OnDamaged => _damaged;

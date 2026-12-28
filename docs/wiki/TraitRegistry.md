@@ -16,10 +16,10 @@ Every trait there is (`Game.Traits`): the ready ones, which are like any mod's a
 | Member | What it does |
 |---|---|
 | `Trait Elite { get; }` | The best of its kind: golden, three times the health, twice the harm, quicker, and a better prize. |
-| `Trait Fire { get; }` | It burns: a harder touch, and it spits fireballs. Fire does nothing to it, ice twice as much. |
+| `Trait Fire { get; }` | It burns: a harder touch that sets Link alight, and it spits fireballs. Fire does nothing to it, ice twice as much. |
 | `Trait Flying { get; }` | It flies above the ground, over pits and water. |
 | `Trait Huge { get; }` | Twice the size: more health, a harder touch, slower. |
-| `Trait Ice { get; }` | Of ice: hard to cut. Ice does nothing to it; fire and the hammer do twice as much. |
+| `Trait Ice { get; }` | Of ice: hard to cut, and its touch slows Link. Ice does nothing to it; fire and the hammer do twice as much. |
 | `Trait Magic { get; }` | It works magic: its touch takes magic from Link too, and when hurt it is suddenly elsewhere. |
 | `Trait Tiny { get; }` | Half the size: little health, a weak touch, quick. |
 

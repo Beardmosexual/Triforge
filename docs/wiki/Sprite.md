@@ -170,7 +170,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `WalkState WalkTo(int x, int y, int speed, int reach = 512, Func<int, int, bool> avoid = null)` | Walks to a place by a way of its own, around walls, pits and water: to call each frame. [Sprite.SteerTo](Sprite), a step, and it faces the way it goes. `Game.Enemies[EnemyId.Octorok].Behavior = Behavior.From(a => { a.RunOriginal(move: false); // (its look and its rocks, on our way) ((Sprite)a).WalkTo(Game.Link, 14); });` `x`: The place, world pixels, as its own [Actor.X](Actor) would be there. `y`: The place, as its own Y. `speed`: 1/16 pixel per frame. `reach`: How far from itself it looks for a way, in pixels each side (64 to 1024). `avoid`: Places it keeps out of (as [Sprite.SteerTo](Sprite)). |
 | `WalkState WalkTo(IPlaced target, int speed, int reach = 512, Func<int, int, bool> avoid = null)` | The same to another thing: Link, an actor, a place. It goes on following one that moves. |
 
-**From [Creature](Creature):** `Damage()`, `Damaged`, `Died`, `Health`, `Kill()`
+**From [Creature](Creature):** `Damage()`, `Damaged`, `Died`, `Health`, `Kill()`, `Statuses`
 
 **From [Actor](Actor):** `ActiveBehavior`, `ActiveLook`, `ActiveScale`, `Behavior`, `BreakTerrain()`, `Center`, `DistanceTo()`, `Exists`, `FaceMovement()`, `Facing`, `FacingToward()`, `Floor`, `HitBox`, `IsAlive`, `Kind`, `Look`, `Move()`, `Name`, `Properties`, `Removed`, `RunOriginal()`, `Scale`, `SetVelocityAwayFrom()`, `SetVelocityToward()`, `ShownAt`, `Step()`, `ToString()`, `Touches()`, `TouchesWall()`, `Type`, `VelocityX`, `VelocityY`, `VelocityZ`, `X`, `Y`, `Z`
 

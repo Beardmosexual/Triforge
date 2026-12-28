@@ -160,7 +160,10 @@ public sealed class Feuds
                 int damage = maker != null ? DamageOf(maker, whom) : DamageOf(kind, whom.Type);
                 if (damage <= 0)
                     continue;
-                if (whom.HurtBy(damage, who) && shot)
+                bool hurt = whom.HurtBy(damage, who);
+                if (hurt)
+                    TraitRunner.Inflict(maker ?? who, whom);
+                if (hurt && shot)
                 {
                     Spend(who);
                     break;

@@ -96,6 +96,60 @@ public sealed class Trait
     /// <summary>The same for what Link throws.</summary>
     public Trait AgainstThrown(double times) { Resists[kThrown] = Factor(times); return this; }
 
+    private readonly Dictionary<object, double> _against = new();   // by element or effect
+    private readonly List<(StatusEffect Effect, int? Frames, double Chance)> _inflicts = new();
+    internal IReadOnlyList<(StatusEffect Effect, int? Frames, double Chance)> Inflicts => _inflicts;
+
+    /// <summary>The same for all of an element: its weapons, and how long its effects last and how much they hurt. With one of its weapons named too, both count.</summary>
+    public Trait Against(Element element, double times)
+    {
+        ArgumentNullException.ThrowIfNull(element);
+        _against[element] = Factor(times);
+        return this;
+    }
+
+    /// <summary>The same for one effect: 0 it never gets it, 0.5 half as long and half the hurt.</summary>
+    public Trait Against(StatusEffect effect, double times)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        _against[effect] = Factor(times);
+        return this;
+    }
+
+    /// <summary>
+    /// What its creature hurts, by its touch or by what it shoots, gets this effect: Link, or a creature it has a feud with.
+    /// <code>Game.Traits.Magic.Inflict(Game.Statuses.Slowed, 120);</code>
+    /// </summary>
+    /// <param name="effect">Which.</param>
+    /// <param name="frames">How long; null: as long as it lasts by itself; 0: no longer that effect.</param>
+    /// <param name="chance">How often: 1 always, 0.25 one time in four.</param>
+    public Trait Inflict(StatusEffect effect, int? frames = null, double chance = 1)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        _inflicts.RemoveAll(g => g.Effect == effect);
+        if (frames is not 0)
+            _inflicts.Add((effect, frames, chance));
+        return this;
+    }
+
+    internal void ForgetEffects()
+    {
+        _against.Clear();
+        _inflicts.Clear();
+    }
+
+    internal double TimesOf(int what)
+    {
+        double times = (uint)what < (uint)Resists.Length ? Resists[what] ?? 1 : 1;
+        foreach (var (of, much) in _against)
+            if (what < kSword && of is Element e && e.Weapons.Contains((Weapon)what))
+                times *= much;
+        return times;
+    }
+
+    internal double TimesOf(StatusEffect effect) =>
+        (_against.TryGetValue(effect, out double own) ? own : 1) * (effect.Element != null && _against.TryGetValue(effect.Element, out double of) ? of : 1);
+
     // ---- how it looks
 
     /// <summary>

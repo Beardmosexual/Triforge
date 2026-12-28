@@ -482,6 +482,8 @@ only), then their steering, `Step()`, `FaceMovement()`; write one with `Steer(ac
   The guide: docs/wiki/Enemies-That-Think.md.
 - 14.23: `Trait`s on any creature (`Sprite.Traits`, `CreatureType.Traits`): `Game.Traits.Flying/Huge/Tiny/Elite/Fire/Ice/Magic`, a mod's own by
   `ModContext.AddTrait`; `ModContext.AddBreed`: a kind made of a type and traits. The guide: docs/wiki/Enemy-Traits.md.
+- 14.24: effects on creatures and Link (`Creature.Statuses`): `Game.Statuses.Burning/Frozen/Slowed/Shocked/Poisoned`, a mod's own by `ModContext.AddStatus`; given by
+  code, weapons (`Game.Statuses.OnWeapon`) or traits (`Trait.Inflict`). `Game.Elements` for strengths and weaknesses. The guide: docs/wiki/Elements-and-Effects.md.
 - `All(params parts)` (each frame in order, the game's look once), `When(test, then, otherwise = Original)`,
   `Near(range, near, far = Original, target)`.
 ```csharp

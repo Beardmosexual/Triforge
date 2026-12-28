@@ -730,11 +730,11 @@ public static partial class Sprite
     // (port, both: a boss that waits for Link in another part of a mod's big room)
     public static bool Sprite_ReturnIfInactive(int k) =>
         sprite_state[k] != 9 || flag_unk1 != 0 || submodule_index != 0 ||
-        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0) || DungBigRoom.Asleep(k);
+        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0) || DungBigRoom.Asleep(k) || GameHost.Enemies.IsHeld(k);
 
     public static bool Sprite_ReturnIfPaused(int k) =>
         flag_unk1 != 0 || submodule_index != 0 ||
-        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0) || DungBigRoom.Asleep(k);
+        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0) || DungBigRoom.Asleep(k) || GameHost.Enemies.IsHeld(k);
 
     // C: sprite_main.c:7904 Sprite_ReturnIfBossFinished
     public static bool Sprite_ReturnIfBossFinished(int k)
@@ -1141,10 +1141,13 @@ public static partial class Sprite
         }
         if ((submodule_index | flag_unk1) == 0 && !DungBigRoom.Asleep(k))   // port: a boss that waits for Link (a mod's big room)
         {
-            if (sprite_delay_main[k] != 0) sprite_delay_main[k]--;
-            if (sprite_delay_aux1[k] != 0) sprite_delay_aux1[k]--;
-            if (sprite_delay_aux2[k] != 0) sprite_delay_aux2[k]--;
-            if (sprite_delay_aux3[k] != 0) sprite_delay_aux3[k]--;
+            if (!GameHost.Enemies.IsHeld(k))   // port: held by a mod, only its hurting goes on
+            {
+                if (sprite_delay_main[k] != 0) sprite_delay_main[k]--;
+                if (sprite_delay_aux1[k] != 0) sprite_delay_aux1[k]--;
+                if (sprite_delay_aux2[k] != 0) sprite_delay_aux2[k]--;
+                if (sprite_delay_aux3[k] != 0) sprite_delay_aux3[k]--;
+            }
 
             byte timer = (byte)(sprite_hit_timer[k] & 0x7f);
             if (timer != 0)

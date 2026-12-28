@@ -305,6 +305,14 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `Showing` | [MessageShowingArgs](MessageShowingArgs) | It is about to show (in play): change [MessageShowingArgs.Text](MessageShowingArgs) for this showing only, or skip it. |
 | `Shown` | [MessageShowingArgs](MessageShowingArgs) | Its box opened. |
 
+## `Game.Statuses`
+
+[StatusRegistry](StatusRegistry)
+
+| Event | It gives | When |
+|---|---|---|
+| `Giving` | [StatusArgs](StatusArgs) | Someone is about to get an effect, a sprite or Link: change how long, or cancel it. A ring against the cold: `Game.Statuses.Giving.Subscribe(e => e.Cancel \|= e.Who == Game.Link && e.Effect == Game.Statuses.Frozen);` |
+
 ## AsepriteFile
 
 [AsepriteFile](AsepriteFile): each one of them has these events.

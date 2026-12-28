@@ -4011,6 +4011,8 @@ public static partial class Player
             }
         }
         byte vel = (byte)(link_speed_modifier + kSpeedMod[r0]);
+        if (GameHost.Player.LinkPace is var pace && pace != 100 && vel < 128)   // port: a mod's effect on him
+            vel = (byte)Math.Clamp(vel * pace / 100, Math.Min((int)vel, 1), 127);
         if ((link_direction & 3) != 0) link_actual_vel_x = (byte)((link_direction & 2) != 0 ? -vel : vel);
         if ((link_direction & 0xC) != 0) link_actual_vel_y = (byte)((link_direction & 8) != 0 ? -vel : vel);
         link_actual_vel_z = 0xff; link_z_coord = 0xffff; link_subpixel_z = 0;

@@ -59,10 +59,13 @@ What is changed on a trait holds at once for the sprites that have it, but for t
 | Member | What it does |
 |---|---|
 | `Trait Against(Weapon weapon, double times)` | How many times its usual harm a weapon does to it: 0 none (nor does it stun, freeze or burn), 0.5 half, 2 twice. |
+| `Trait Against(Element element, double times)` | The same for all of an element: its weapons, and how long its effects last and how much they hurt. With one of its weapons named too, both count. |
+| `Trait Against(StatusEffect effect, double times)` | The same for one effect: 0 it never gets it, 0.5 half as long and half the hurt. |
 | `Trait AgainstHammer(double times)` | The same for the hammer. |
 | `Trait AgainstSword(double times)` | The same for the sword (its beam: [Weapon.Beam](Weapon)). |
 | `Trait AgainstThrown(double times)` | The same for what Link throws. |
+| `Trait Inflict(StatusEffect effect, int? frames = null, double chance = 1)` | What its creature hurts, by its touch or by what it shoots, gets this effect: Link, or a creature it has a feud with. `Game.Traits.Magic.Inflict(Game.Statuses.Slowed, 120);` `effect`: Which. `frames`: How long; null: as long as it lasts by itself; 0: no longer that effect. `chance`: How often: 1 always, 0.25 one time in four. |
 | `override string ToString()` | Its full id. |
 | `static Func<uint, uint> Tint(uint color, double strength = 1)` | For [Trait.Color](Trait): every color turned toward `color` (0xAABBGGRR), dark ones staying dark and light ones light, so that its lines and its shadow still read. `strength`: 0 not at all, 1 altogether. |
 
-**Types used here:** [Abilities](Abilities), [DamageArgs](DamageArgs), [Mod](Mod), [Shot](Shot), [Sprite](Sprite), [Weapon](Weapon)
+**Types used here:** [Abilities](Abilities), [DamageArgs](DamageArgs), [Element](Element), [Mod](Mod), [Shot](Shot), [Sprite](Sprite), [StatusEffect](StatusEffect), [Weapon](Weapon)

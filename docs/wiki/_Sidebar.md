@@ -40,6 +40,7 @@
 - [New enemies and bosses](New-Enemies-and-Bosses)
 - [Enemies that think](Enemies-That-Think)
 - [Enemy traits](Enemy-Traits)
+- [Elements and effects](Elements-and-Effects)
 - [New moves for Link](Moves-for-Link)
 - [Texts](Texts)
 - [Graphics](Graphics)

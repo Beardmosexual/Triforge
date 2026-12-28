@@ -300,6 +300,37 @@ public sealed class ModContext
     }
 
     /// <summary>
+    /// An effect of the mod's own, to put on creatures and on Link (<see cref="StatusEffect"/>): say how long it lasts and what it does.
+    /// <code>
+    /// var rooted = ctx.AddStatus("rooted");
+    /// (rooted.Name, rooted.Duration, rooted.Holds) = ("Rooted", 90, true);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public StatusEffect AddStatus(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return StatusRegistry.Instance.Add(Mod, id);
+    }
+
+    /// <summary>
+    /// An element of the mod's own (<see cref="Element"/>): say which weapons are of it, and give it to effects.
+    /// <code>
+    /// var wind = ctx.AddElement("wind");
+    /// wind.Weapons.Add(Weapon.Boomerang);
+    /// Game.Traits.Flying.Against(wind, 2);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in data files: letters, digits and '_', never changed once the mod is out.</param>
+    public Element AddElement(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return ElementRegistry.Instance.Add(Mod, id);
+    }
+
+    /// <summary>
     /// A kind of creature of the mod's own, made of another and of traits (<see cref="Breed"/>).
     /// <code>var terror = ctx.AddBreed("terror", Game.Enemies[EnemyId.Octorok], Game.Traits.Huge, Game.Traits.Fire);</code>
     /// </summary>

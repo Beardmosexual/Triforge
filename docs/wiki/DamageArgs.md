@@ -23,6 +23,7 @@ Damage about to be dealt (health units: eighths of a heart for Link); handlers m
 | `bool Cancel { get; set; }` | True: no damage at all. |
 | `bool IsUnknownSource { get; }` | What hit is not known: the sprite's touch on Link, a mod's Hurt. Else [DamageArgs.BySword](DamageArgs), [DamageArgs.ByHammer](DamageArgs), [DamageArgs.ByThrown](DamageArgs) or [DamageArgs.Weapon](DamageArgs) says what. |
 | `Sprite Sprite { get; }` | The sprite being hurt (Game.Events.Sprites.Damaging), null for Link. |
+| `StatusEffect Status { get; }` | The effect whose own hurt this is ([StatusEffect.Every](StatusEffect): burning, poisoned...); null: none. |
 | `Weapon? Weapon { get; }` | The weapon that hit it (not the sword, the hammer nor a thrown thing: [DamageArgs.BySword](DamageArgs), [DamageArgs.ByHammer](DamageArgs), [DamageArgs.ByThrown](DamageArgs)), or null. |
 
-**Types used here:** [Sprite](Sprite), [Weapon](Weapon)
+**Types used here:** [Sprite](Sprite), [StatusEffect](StatusEffect), [Weapon](Weapon)

@@ -30,14 +30,14 @@ public sealed class TraitRegistry : IEnumerable<Trait>
         {
             (t.Damage, t.Shoots, t.ShootEvery) = (1.5, Shot.Fireball, 150);
             t.Color = Trait.Tint(0xff2050f8, 0.8);
-            t.Against(Weapon.FireRod, 0).Against(Weapon.Bombos, 0).Against(Weapon.IceRod, 2).Against(Weapon.Ether, 2);
+            t.Against(ElementRegistry.Instance.Fire, 0).Against(ElementRegistry.Instance.Ice, 2).Inflict(StatusRegistry.Instance.Burning, 135);
             t.Updated = s => Glitter.Around(s, Glitter.Embers, 3);
         });
         Ice = Ready("ice", "Ice", t =>
         {
             t.Health = 1.5;
             t.Color = Trait.Tint(0xfff8d080, 0.8);
-            t.Against(Weapon.IceRod, 0).Against(Weapon.Ether, 0).Against(Weapon.FireRod, 2).Against(Weapon.Bombos, 2).AgainstSword(0.5).AgainstHammer(2);
+            t.Against(ElementRegistry.Instance.Ice, 0).Against(ElementRegistry.Instance.Fire, 2).Inflict(StatusRegistry.Instance.Slowed, 150).AgainstSword(0.5).AgainstHammer(2);
             t.Updated = s => Glitter.Around(s, Glitter.Frost, 6);
         });
         Magic = Ready("magic", "Magic", t =>
@@ -66,9 +66,9 @@ public sealed class TraitRegistry : IEnumerable<Trait>
     public Trait Tiny { get; }
     /// <summary>The best of its kind: golden, three times the health, twice the harm, quicker, and a better prize.</summary>
     public Trait Elite { get; }
-    /// <summary>It burns: a harder touch, and it spits fireballs. Fire does nothing to it, ice twice as much.</summary>
+    /// <summary>It burns: a harder touch that sets Link alight, and it spits fireballs. Fire does nothing to it, ice twice as much.</summary>
     public Trait Fire { get; }
-    /// <summary>Of ice: hard to cut. Ice does nothing to it; fire and the hammer do twice as much.</summary>
+    /// <summary>Of ice: hard to cut, and its touch slows Link. Ice does nothing to it; fire and the hammer do twice as much.</summary>
     public Trait Ice { get; }
     /// <summary>It works magic: its touch takes magic from Link too, and when hurt it is suddenly elsewhere.</summary>
     public Trait Magic { get; }
