@@ -450,7 +450,7 @@ internal static partial class UiScreens
         if (draws.Length == 0 || !UiTheme.Ready)
             return false;
         long before = gd.Metrics.DrawCount;
-        var p = new UiPainter(sb, gd, s_underPool, s_time) { GameView = gd.Viewport.Bounds, GameWidth = gameWidth, GameHeight = gameHeight };
+        var p = new UiPainter(sb, gd, s_underPool, s_time) { Under = true, GameView = gd.Viewport.Bounds, GameWidth = gameWidth, GameHeight = gameHeight };
         p.Begin();
         foreach (var draw in draws)
         {

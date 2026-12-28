@@ -98,7 +98,11 @@ internal static partial class ModHooks
             RoomStore.EntranceHi = 0;
         }
         TextRegistry.Instance.Clear();
+        // a cutscene ends with the moment it was in, and the zoom it (or a way the camera went) had set; a mod's own zoom stays
+        if (GameCutscenes.Instance.IsRunning || ExtCamera.Active)
+            ExtZoom.Reset();
         GameCutscenes.Instance.Reset();
+        ExtCamera.BackToLinkOffScreen();
         LetGo();
         LinkGraphics.Instance.OnStateLoaded();
         s_stateLoaded = true;
@@ -463,6 +467,7 @@ internal static partial class ModHooks
                 ModSpriteRunner.Instance.Clear();
                 LinkLimits.Instance.Stop();
                 GameCutscenes.Instance.Reset();
+                ExtZoom.Reset();
                 LetGo();
                 EventHub.Instance.Game.Reset.Raise(f);
             }
@@ -474,7 +479,7 @@ internal static partial class ModHooks
         // A door, a warp or a load (rooms from an entrance, the overworld from an exit): a mod's camera (Game.Camera.PanTo)
         // ends there, its point left in the place Link leaves (in the new place it drifted over the view from there).
         if (module == 0x06 || module == 0x08)
-            ZeldaGame.ExtCamera.Active = ZeldaGame.ExtCamera.Returning = false;
+            ZeldaGame.ExtCamera.Stop();
         // A load (an entrance, back from dying: continue, a file) draws its room or area anew: entered again, even the
         // same one (its mods' graphics and sprites put back).
         if (module == 0x05 || module == 0x06 || module == 0x08)
@@ -606,6 +611,7 @@ internal static partial class ModHooks
         RoomRegistry.Instance.AfterFrame();   // a room's mods' sprites, once it is ready
         ModWorldRegistry.Instance.AfterFrame();
         GameCutscenes.Instance.AfterFrame();
+        ExtZoom.Advance();
         EventHub.Instance.Frame.Ended.Raise(f);
         SaveMods.DrawSigns();   // the file select: a warning sign before files saved with other mods
         MapEventRunner.Instance.AfterFrame();   // the game data's events with commands

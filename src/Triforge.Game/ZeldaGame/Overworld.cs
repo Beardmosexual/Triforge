@@ -1854,7 +1854,7 @@ public static partial class Overworld
     // ========== Camera ==========
     public static void Overworld_OperateCameraScroll()
     {
-        if (ExtCamera.Active && ExtCamera.Run(Overworld_OperateCameraScroll))   // port: a mod leads the camera (cutscene)
+        if (ExtCamera.Leads && ExtCamera.Run(Overworld_OperateCameraScroll))   // port: a mod leads the camera (cutscene)
             return;
         int z = (allow_scroll_z != 0 && link_z_coord != 0xffff) ? link_z_coord : 0;
         ushort y = (ushort)(link_y_coord - z + 12);

@@ -108,7 +108,7 @@ public static class OwWalls
         bool isAtCastle = area == OwBorders.kCastle;
         if (s_world != world || s_isOnPyramid != isOnPyramid || s_isAtCastle != isAtCastle)
             FindWalls(world, isOnPyramid, isAtCastle);
-        int e = Config.Instance.WideCamera && ZeldaRtl.Env.ppu != null ? ZeldaRtl.Env.ppu.extraLeftRight : 0;
+        int e = Config.Instance.WideCamera && ZeldaRtl.Env.ppu != null ? ZeldaRtl.Env.ppu.ownLeftRight : 0;
         int width = 0x100 + 2 * e;
         int left = U16(0x604), right = U16(0x606) + 0x100, top = U16(0x600), bottom = U16(0x602) + kViewHeight;
         // Wider than an area: no view would do.
@@ -120,7 +120,8 @@ public static class OwWalls
         if (s_half != width / 2)
             (s_half, s_isPlaced) = (width / 2, false);
         int x = Math.Clamp(BG2HOFS_copy2 - e, left, right - width), y = BG2VOFS_copy2;
-        int linkX = link_x_coord + kLinkWidth / 2, linkY = link_y_coord + kLinkHeight / 2;
+        // (a camera a mod leads: the point it looks at in his place)
+        int linkX = (ExtCamera.Active ? ExtCamera.X : link_x_coord) + kLinkWidth / 2, linkY = (ExtCamera.Active ? ExtCamera.Y : link_y_coord) + kLinkHeight / 2;
         // The game's camera put elsewhere, by a bound that came or went: the picture stays and follows.
         if (s_isPlaced && Math.Abs(x - s_gameX) + Math.Abs(y - s_gameY) > kJump)
             (s_x, s_y) = (s_x + s_gameX - x, s_y + s_gameY - y);

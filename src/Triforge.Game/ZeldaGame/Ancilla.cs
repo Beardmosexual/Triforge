@@ -263,9 +263,14 @@ public static partial class Ancilla
             if (Ram.ancilla_type[i] != 0)
             {
                 OamOwners.Begin();   // port: which object writes each OAM entry (motion smoothing)
+                FarObjects.Begin(Ram.Get_ancilla_x_lo(i) | Ram.Get_ancilla_x_hi(i) << 8, Ram.Get_ancilla_y_lo(i) | Ram.Get_ancilla_y_hi(i) << 8);   // port
                 OamOverflow.Begin(17 + i);   // port
-                Ancilla_ExecuteOne(Ram.ancilla_type[i], i);
-                OamOverflow.End();   // port
+                try { Ancilla_ExecuteOne(Ram.ancilla_type[i], i); }
+                finally
+                {
+                    OamOverflow.End();   // port
+                    FarObjects.End();    // port
+                }
                 OamOwners.End(17 + i);   // port
             }
         }
@@ -275,9 +280,14 @@ public static partial class Ancilla
             if (Ram.ancilla_type[i] == 0)
                 continue;
             cur_object_index = (byte)i;
+            FarObjects.Begin(Ram.Get_ancilla_x_lo(i) | Ram.Get_ancilla_x_hi(i) << 8, Ram.Get_ancilla_y_lo(i) | Ram.Get_ancilla_y_hi(i) << 8);
             ExtSpriteSlots.ExtOamBegin();
-            Ancilla_ExecuteOne(Ram.ancilla_type[i], i);
-            ExtSpriteSlots.ExtOamEnd();
+            try { Ancilla_ExecuteOne(Ram.ancilla_type[i], i); }
+            finally
+            {
+                ExtSpriteSlots.ExtOamEnd();
+                FarObjects.End();
+            }
         }
     }
 

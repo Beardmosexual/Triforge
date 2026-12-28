@@ -336,11 +336,23 @@ public static class OpenWorld
         else if (cx > xe) MoveCamera(xe - cx, 0);
         if (cy < ys) MoveCamera(0, ys - cy);
         else if (cy > ye) MoveCamera(0, ye - cy);
+        (s_rangeLeft, s_rangeRight, s_rangeTop, s_rangeBottom) = (xs, xe, ys, ye);
         WriteU16(0x600, ys);
         WriteU16(0x602, ye);
         WriteU16(0x604, xs);
         WriteU16(0x606, xe);
     }
+
+    private static int s_rangeLeft, s_rangeRight, s_rangeTop, s_rangeBottom;
+
+    /// <summary>
+    /// Where the camera's scroll may be outdoors: the game's bounds, and in the open world those of the land, without the walls the
+    /// player's own picture keeps to (<see cref="OwWalls"/>): from farther away both sides of one show.
+    /// </summary>
+    public static (int Left, int Right, int Top, int Bottom) CameraRange =>
+        Active && s_rangeRight != 0 && BG2HOFS_copy2 >= s_rangeLeft && BG2HOFS_copy2 <= s_rangeRight && BG2VOFS_copy2 >= s_rangeTop && BG2VOFS_copy2 <= s_rangeBottom
+            ? (s_rangeLeft, s_rangeRight, s_rangeTop, s_rangeBottom)
+            : (BitConverter.ToUInt16(g_ram, 0x604), BitConverter.ToUInt16(g_ram, 0x606), BitConverter.ToUInt16(g_ram, 0x600), BitConverter.ToUInt16(g_ram, 0x602));
 
     /// <summary>After the camera moved: the picture kept from showing two areas across a border Link cannot walk over (<see cref="OwWalls"/>).</summary>
     public static void KeepToWalls()
@@ -681,10 +693,16 @@ public static class OpenWorld
     // A world place in the visible picture (its wide bands too) or near it.
     private static bool InView(int x, int y)
     {
+        var (x0, x1, y0, y1) = Seen();
+        return x >= x0 - 0x40 && x < x1 + 0x40 && y >= y0 - 0x40 && y < y1 + 0x40;
+    }
+
+    // What the picture can show, its wide bands too (a larger one, a mod's camera farther away: as many rows above).
+    private static (int X0, int X1, int Y0, int Y1) Seen()
+    {
         var ppu = ZeldaRtl.Env.ppu;
         int wide = ppu != null ? ppu.extraLeftRight : 0, tall = ppu != null ? ppu.extraBottomMax : 0;
-        return x >= BG2HOFS_copy2 - wide - 0x40 && x < BG2HOFS_copy2 + 256 + wide + 0x40
-            && y >= BG2VOFS_copy2 - 0x40 && y < BG2VOFS_copy2 + 224 + tall + 0x40;
+        return (BG2HOFS_copy2 - wide, BG2HOFS_copy2 + 256 + wide, BG2VOFS_copy2 - (ppu is { Grown: true } ? tall : 0), BG2VOFS_copy2 + 224 + tall);
     }
 
     // Two areas within a cell of each other (sideways or diagonally) that may show together.
@@ -740,10 +758,8 @@ public static class OpenWorld
     private static void LoadNeighbours()
     {
         int live = s_liveArea, world = live & 0x40;
-        var ppu = ZeldaRtl.Env.ppu;
-        int wide = ppu != null ? ppu.extraLeftRight : 0, tall = ppu != null ? ppu.extraBottomMax : 0;
-        int vx0 = BG2HOFS_copy2 - wide - 0x30, vx1 = BG2HOFS_copy2 + 256 + wide + 0x30;
-        int vy0 = BG2VOFS_copy2 - 0x30, vy1 = BG2VOFS_copy2 + 224 + tall + 0x30;
+        var (vx0, vx1, vy0, vy1) = Seen();
+        (vx0, vx1, vy0, vy1) = (vx0 - 0x30, vx1 + 0x30, vy0 - 0x30, vy1 + 0x30);
         var seen = new System.Collections.Generic.HashSet<int>();
         for (int cy = Math.Max(vy0, 0) >> 9; cy <= Math.Min(vy1, kCells * 512 - 1) >> 9; cy++)
             for (int cx = Math.Max(vx0, 0) >> 9; cx <= Math.Min(vx1, kCells * 512 - 1) >> 9; cx++)
@@ -1185,9 +1201,7 @@ public static class OpenWorld
     private static void RegrowUnseen()
     {
         int world = overworld_area_index & 0x40;
-        var ppu = ZeldaRtl.Env.ppu;
-        int wide = ppu != null ? ppu.extraLeftRight : 0, tall = ppu != null ? ppu.extraBottomMax : 0;
-        int vx0 = BG2HOFS_copy2 - wide, vx1 = BG2HOFS_copy2 + 256 + wide, vy0 = BG2VOFS_copy2, vy1 = BG2VOFS_copy2 + 224 + tall;
+        var (vx0, vx1, vy0, vy1) = Seen();
         for (int h = 0; h < 64; h++)
         {
             int area = h | world;

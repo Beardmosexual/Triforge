@@ -87,7 +87,7 @@ internal static partial class HudPlaces
     /// <summary>The host, before each picture: where the game's picture is in the window.</summary>
     internal static void Shown(Rectangle window, int width, int height) => View = (window, width, height);
 
-    private static int Side => ZeldaRtl.Env.ppu.extraLeftRight;
+    private static int Side => ZeldaRtl.Env.ppu.ownLeftRight;
 
     private static Rectangle Picture => new(-Side, 0, 256 + 2 * Side, View.Height);
 

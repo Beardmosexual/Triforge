@@ -64,14 +64,17 @@ public sealed partial class WorldRegistry
     /// <summary>The room's number, -1 outdoors (the engine's own use).</summary>
     // (in a big room, still Link's part while a sprite of another part runs)
     internal int RoomNumber => !IsIndoors ? -1 : DungBigRoom.CurrentPart is >= 0 and int part ? part : dungeon_room_index;
-    /// <summary>The part of the world on the screen now (world pixels), the wide sides included.</summary>
+    /// <summary>
+    /// The part of the world on the screen now (world pixels), the wide sides included. With a mod's own zoom (<see cref="GameCamera.ZoomTo"/>)
+    /// the part the game draws: more than shows when the camera is nearer, a little more when it is farther away.
+    /// </summary>
     public (int X, int Y, int Width, int Height) View
     {
         get
         {
             var ppu = ZeldaRtl.Env.ppu;
             return (BG2HOFS_copy2 + ppu.viewShiftX - ppu.extraLeftRight, BG2VOFS_copy2 - ppu.viewShiftY,
-                    256 + 2 * ppu.extraLeftRight, Config.Instance.ExtendY ? 240 : 224);
+                    256 + 2 * ppu.extraLeftRight, 224 + ppu.extraBottomMax);
         }
     }
     /// <summary>
@@ -89,7 +92,7 @@ public sealed partial class WorldRegistry
 
     /// <summary>
     /// Where a point of the world (world pixels) is in the window, on the picture <paramref name="painter"/> draws over: the wide
-    /// camera and motion smoothing counted. Off the view, it is out of the game's picture. An actor's point: <see cref="Actor.ShownAt"/>;
+    /// camera, motion smoothing and a mod's own zoom (<see cref="GameCamera.ZoomTo"/>) counted. Off the view, it is out of the game's picture. An actor's point: <see cref="Actor.ShownAt"/>;
     /// sizes: <see cref="Presentation.Ui.UiPainter.GameScale"/>. On the game's map: <see cref="GameMap.PointOn"/>.
     /// <code>
     /// using Triforge.Presentation.Ui;
@@ -108,7 +111,9 @@ public sealed partial class WorldRegistry
     {
         ArgumentNullException.ThrowIfNull(painter);
         var v = ShownView;
-        return painter.GamePoint(x - v.X - ZeldaRtl.Env.ppu.extraLeftRight, y - v.Y);
+        bool isLarger = ZeldaRtl.Env.ppu.Grown;
+        var at = new Microsoft.Xna.Framework.Vector2((x - v.X) / (isLarger ? v.Width : painter.GameWidth), (y - v.Y) / (isLarger ? v.Height : painter.GameHeight));
+        return painter.PicturePoint(painter.Under ? at : Presentation.Hd.Lens.Through(at));
     }
 
     /// <summary>Whether a rectangle of the world (world pixels) shows on the screen now, even in part.</summary>

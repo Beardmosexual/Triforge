@@ -49,6 +49,7 @@ Everything a mod uses, as objects under Game: actors, types, behaviors, texts, g
 | [ButtonGraphics](Triforge.Api.md#buttongraphics) | class | The controller buttons' pictures, each to read and replace ([ButtonPicture](#buttonpicture)). |
 | [ButtonPicture](Triforge.Api.md#buttonpicture) | class | One button's picture: the engine's, or a mod's in its place everywhere it shows. |
 | [Buttons](Triforge.Api.md#buttons) | enum | Controller buttons, as the game reads them. |
+| [CameraShot](Triforge.Api.md#camerashot) | struct | A shot of [GameCamera.Play](#gamecamera): the place of the world the camera looks at (world pixels, the middle of the picture), how many game frames it takes to get there from the shot before (60 a second), and how near it is then ([GameCamera.ZoomTo](#gamecamera); null: as it was). |
 | [CancelArgs](Triforge.Api.md#cancelargs) | class | Something about to happen that handlers may stop ([CancelArgs.Cancel](#cancelargs)). |
 | [Canvas](Triforge.Api.md#canvas) | class | What a mod screen draws on: the size of the game picture in game pixels (256 or wider x 224 or 240). Text uses the game's 8x8 letters (A-Z, 0-9, '.', other characters are left blank). |
 | [ChestArgs](Triforge.Api.md#chestargs) | class | A chest opened ([WorldEvents.ChestOpened](#eventhub-worldevents)). |

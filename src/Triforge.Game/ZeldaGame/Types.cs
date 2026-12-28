@@ -568,6 +568,8 @@ public static class ExtSpriteSlots
     public static readonly System.Collections.Generic.List<(uint entry, byte high)> Oam = new();
     /// <summary>Each <see cref="Oam"/> entry's whole x on the screen (wide view, Oam.RecordTrueX), short.MinValue when not known.</summary>
     public static readonly System.Collections.Generic.List<short> OamTrueX = new();
+    /// <summary>How far from the view each <see cref="Oam"/> entry's own is (<see cref="FarObjects"/>).</summary>
+    public static readonly System.Collections.Generic.List<(short X, short Y)> OamOff = new();
     /// <summary>Each <see cref="Oam"/> entry's sprite slot, -1 when another object's, -2 - n when object n of <see cref="OamOwners"/> (motion smoothing).</summary>
     public static readonly System.Collections.Generic.List<int> OamSlot = new();
     /// <summary>The game's entry each <see cref="Oam"/> entry is drawn before (<see cref="OamOverflow"/>), in this order; the extra slots' at the end of the region their object draws in, as the game's own.</summary>
@@ -654,6 +656,7 @@ public static class ExtSpriteSlots
         Oam.Insert(at, (entry, high));
         OamBank.Insert(at, CurrentBank);
         OamTrueX.Insert(at, trueX);
+        OamOff.Insert(at, FarObjects.Off);
         OamSlot.Insert(at, slot);
         OamColors.Insert(at, colors);
         OamOrder.Insert(at, order);
@@ -678,6 +681,7 @@ public static class ExtSpriteSlots
         Oam.Clear();
         OamBank.Clear();
         OamTrueX.Clear();
+        OamOff.Clear();
         OamSlot.Clear();
         OamColors.Clear();
         OamOrder.Clear();

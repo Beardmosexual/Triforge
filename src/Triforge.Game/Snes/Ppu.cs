@@ -24,7 +24,6 @@ namespace Triforge.Snes
         // for 21:9 screens; past 512 the 9-bit OAM x and the 64-tile tilemaps need the port's helpers (see
         // oamTrueX and PatchExtRow).
         public const int kPpuExtraLeftRight = kEnableLargeScreen != 0 ? 160 : 0;
-        public const int kPpuXPixels = 256 + kPpuExtraLeftRight * 2;
 
         public const int kPpuRenderFlags_NewRenderer = 1;
         public const int kPpuRenderFlags_4x4Mode7 = 2;
@@ -48,7 +47,7 @@ namespace Triforge.Snes
         public byte renderFlags;
         public uint renderPitch;
         public byte[] renderBuffer;
-        public byte extraLeftCur, extraRightCur, extraLeftRight, extraBottomCur;
+        public int extraLeftCur, extraRightCur, extraLeftRight, extraBottomCur;
         public float mode7PerspectiveLow, mode7PerspectiveHigh;
 
         public byte[] screenEnabled = new byte[2];
@@ -115,10 +114,10 @@ namespace Triforge.Snes
         public byte[] brightnessMult = new byte[32 + 31];
         public byte[] brightnessMultHalf = new byte[32 * 2];
         public ushort[] cgram = new ushort[0x100];
-        public byte[] mosaicModulo = new byte[kPpuXPixels];
+        public byte[] mosaicModulo;
         public uint[] colorMapRgb = new uint[256];
         public ushort[][] bgBuffers = new ushort[2][];
-        public ushort[] objBuffer = new ushort[kPpuXPixels];
+        public ushort[] objBuffer;
         public ushort[] vram = new ushort[0x8000];
 
         /// <summary>port: words past the video memory's end, for the text layer's tiles 0x200 and on (LoadGfx: the German
@@ -134,8 +133,7 @@ namespace Triforge.Snes
         {
             for (int i = 0; i < 4; i++)
                 bgLayer[i] = new BgLayer();
-            bgBuffers[0] = new ushort[kPpuXPixels];
-            bgBuffers[1] = new ushort[kPpuXPixels];
+            MakeRoom(kPpuExtraLeftRight, 240);
             extraLeftRight = kPpuExtraLeftRight;
         }
 
@@ -252,6 +250,11 @@ namespace Triforge.Snes
             renderPitch = (uint)pitch;
             renderBuffer = pixels;
             BeginMix();
+            if (hudApart)
+            {
+                hudApartPixels ??= new uint[roomWidth * 240];
+                Array.Clear(hudApartPixels);
+            }
             if (enhCapture)
                 Array.Fill(enhInfo, 0xfu);   // lines not drawn by the line renderer stay "nothing"
 
@@ -481,7 +484,7 @@ namespace Triforge.Snes
                     continue;
                 int x = (int)((uint)(win.edges[windex] + shiftX + bglayer.hScroll));
                 int w = win.edges[windex + 1] - win.edges[windex];
-                int dstzBase = win.edges[windex] + kPpuExtraLeftRight;
+                int dstzBase = win.edges[windex] + roomSide;
                 ushort[] dstz = bgBuffers[subIdx];
 
                 int tpIdx = (x >> 8) & 1;
@@ -692,7 +695,7 @@ namespace Triforge.Snes
                     continue;
                 int x = (int)((uint)(win.edges[windex] + shiftX + bglayer.hScroll));
                 int w = win.edges[windex + 1] - win.edges[windex];
-                int dstzBase = win.edges[windex] + kPpuExtraLeftRight;
+                int dstzBase = win.edges[windex] + roomSide;
                 ushort[] dstz = bgBuffers[subIdx];
 
                 int tpIdx = (x >> 8) & 1;
@@ -846,8 +849,8 @@ namespace Triforge.Snes
                 if ((win.bits & (1 << windex)) != 0)
                     continue;
                 int sx = win.edges[windex];
-                int dstzBase = sx + kPpuExtraLeftRight;
-                int dstzEnd = win.edges[windex + 1] + kPpuExtraLeftRight;
+                int dstzBase = sx + roomSide;
+                int dstzEnd = win.edges[windex + 1] + roomSide;
                 ushort[] dstz = bgBuffers[subIdx];
                 int x = (int)((uint)(sx + shiftX + bglayer.hScroll));
                 int tpIdx = (x >> 8) & 1;
@@ -860,7 +863,7 @@ namespace Triforge.Snes
                 // (port: left of the SNES screen, sx < 0, its own place in the mosaic's block - the table starts at 0 -
                 // not the first pixel's: the wide picture's left columns streaked)
                 int w = sx < 0 ? mosaicSize - (((sx % mosaicSize) + mosaicSize) % mosaicSize)
-                              : mosaicSize - (sx - mosaicModulo[sx >= kPpuXPixels ? kPpuXPixels - 1 : sx]);
+                              : mosaicSize - (sx - mosaicModulo[sx >= roomWidth ? roomWidth - 1 : sx]);
                 do
                 {
                     w = IntMin(w, dstzEnd - dstzBase);
@@ -936,8 +939,8 @@ namespace Triforge.Snes
                 if ((win.bits & (1 << windex)) != 0)
                     continue;
                 int sx = win.edges[windex];
-                int dstzBase = sx + kPpuExtraLeftRight;
-                int dstzEnd = win.edges[windex + 1] + kPpuExtraLeftRight;
+                int dstzBase = sx + roomSide;
+                int dstzEnd = win.edges[windex + 1] + roomSide;
                 ushort[] dstz = bgBuffers[subIdx];
                 int x = (int)((uint)(sx + shiftX + bglayer.hScroll));
                 int tpIdx = (x >> 8) & 1;
@@ -948,7 +951,7 @@ namespace Triforge.Snes
                 // (port: left of the SNES screen, sx < 0, its own place in the mosaic's block - the table starts at 0 -
                 // not the first pixel's: the wide picture's left columns streaked)
                 int w = sx < 0 ? mosaicSize - (((sx % mosaicSize) + mosaicSize) % mosaicSize)
-                              : mosaicSize - (sx - mosaicModulo[sx >= kPpuXPixels ? kPpuXPixels - 1 : sx]);
+                              : mosaicSize - (sx - mosaicModulo[sx >= roomWidth ? roomWidth - 1 : sx]);
                 do
                 {
                     w = IntMin(w, dstzEnd - dstzBase);
@@ -1000,8 +1003,8 @@ namespace Triforge.Snes
                     continue;
                 int left = win.edges[windex];
                 int width = win.edges[windex + 1] - left;
-                int srcBase = left + kPpuExtraLeftRight;
-                int dstBase = left + kPpuExtraLeftRight;
+                int srcBase = left + roomSide;
+                int dstBase = left + roomSide;
                 if (clear_backdrop)
                 {
                     Array.Copy(objBuffer, srcBase, bgBuffers[subIdx], dstBase, width);
@@ -1047,8 +1050,8 @@ namespace Triforge.Snes
                 if ((win.bits & (1 << windex)) != 0)
                     continue;
                 int x = win.edges[windex], x2 = win.edges[windex + 1];
-                int dstzBase = x + kPpuExtraLeftRight;
-                int dstzEnd = x2 + kPpuExtraLeftRight;
+                int dstzBase = x + roomSide;
+                int dstzEnd = x2 + roomSide;
                 ushort[] dstzBuf = bgBuffers[subIdx];
                 uint rx = m7xFlip ? (uint)(255 - x) : (uint)x;
                 uint xpos = m7startXLocal + (uint)(m7matrix[0] * (int)rx);
@@ -1060,7 +1063,7 @@ namespace Triforge.Snes
 
                 if (mosaic_enabled)
                 {
-                    int w = mosaicSize - (x - mosaicModulo[x < 0 ? 0 : (x >= kPpuXPixels ? kPpuXPixels - 1 : x)]);
+                    int w = mosaicSize - (x - mosaicModulo[x < 0 ? 0 : (x >= roomWidth ? roomWidth - 1 : x)]);
                     int curIdx = dstzBase;
                     do
                     {
@@ -1194,7 +1197,7 @@ namespace Triforge.Snes
         /// </summary>
         public delegate int BankBlendSource(int worldX, int worldY);
         public BankBlendSource extBankBlend;
-        private readonly int[] extBankBlendLine = new int[extLineLen];
+        private int[] extBankBlendLine;
         /// <summary>
         /// The color (BGR555) another area's background shows where its tiles have nothing, -1: the game's backdrop, as
         /// everywhere. For Link in an area with something else behind its map (the pyramid's sky): it is not theirs.
@@ -1253,7 +1256,7 @@ namespace Triforge.Snes
 
         /// <summary>A color's place in the palette is of Link's own: his mail (row 7 of the sprites'), his sword and shield (row 5's second half).</summary>
         public static bool OfLink(int place) => place >= 0xf0 || (place & 0xf8) == 0xd8;
-        private readonly AreaBank[] extBankLine = new AreaBank[extLineLen];
+        private AreaBank[] extBankLine;
         /// <summary>Each OAM entry's sprite set when not the video memory's (another area's, a sprite's own graphics):
         /// uploaded with the OAM at the NMI (ZeldaGame.Sprite.UploadOamBanks), null for the others.</summary>
         public readonly AreaBank[] oamBank = new AreaBank[128];
@@ -1578,9 +1581,9 @@ namespace Triforge.Snes
         // Port: the tilemap row seen by line yy, as a straight list of tiles from the left edge of the picture
         // (a picture wider than 512 pixels would wrap around the 64-tile VRAM row): VRAM inside the SNES
         // screen, extTileSource outside it.
-        private const int extLineLen = kPpuXPixels / 8 + 2;
+        private int extLineLen;
         private const ushort ExtNone = 0xffff;   // an extended tilemap's entry with nothing (drawn transparent: the backdrop)
-        private readonly ushort[] extLine = new ushort[extLineLen];
+        private ushort[] extLine;
         private int extFirst, extWorldLeft;
 
         private bool PatchExtRow(BgLayer bglayer, int yy, int tp0base, int tp1base, int shiftX)
@@ -1664,8 +1667,8 @@ namespace Triforge.Snes
         public System.Collections.Generic.Dictionary<long, ExtBgTile>[] extRecolored;
         /// <summary>World position of each layer's scroll this frame (BG1, BG2), as the game keeps it (BGnHOFS_copy2).</summary>
         public readonly int[] extBgWorldX = new int[2], extBgWorldY = new int[2];
-        private readonly ExtBgTile[] colorLine = new ExtBgTile[extLineLen];
-        private readonly ushort[][] extBgColor = { new ushort[kPpuXPixels], new ushort[kPpuXPixels] };   // main, sub
+        private ExtBgTile[] colorLine;
+        private readonly ushort[][] extBgColor = new ushort[2][];   // main, sub
         private int colorFirst, colorWorldLeft;
 
         public static long ExtBgKey(int tileX, int tileY) => (uint)tileX | (long)(uint)tileY << 32;
@@ -1776,9 +1779,9 @@ namespace Triforge.Snes
             int wx0 = extBgWorldX[1] + (((bg2.hScroll - extBgWorldX[1]) << 22) >> 22) + viewShiftX;
             var dstz = bgBuffers[sub ? 1 : 0];
             var colors = extBgColor[sub ? 1 : 0];
-            for (int i = 0; i < kPpuXPixels; i++)
+            for (int i = 0; i < roomWidth; i++)
             {
-                int wx = wx0 + i - kPpuExtraLeftRight;
+                int wx = wx0 + i - roomSide;
                 ExtBgTile t = null;
                 if ((recolored == null || !recolored.TryGetValue(ExtBgKey(wx >> 3, wy >> 3), out t)) && (map == null || !map.TryGetValue(ExtBgKey(wx >> 3, wy >> 3), out t)))
                 {
@@ -1858,7 +1861,7 @@ namespace Triforge.Snes
 
         // Port customisation (enhancements): per pixel of the picture being drawn, the layer that won on the main
         // screen (0-3 BG, 4 OBJ, 5 backdrop, 0xf nothing drawn) and its priority level, and the color of the sprite
-        // layer alone (RGBA, 0 = none), plus BG2's scroll on each line. Indexed [row * kPpuXPixels + i], i as in the
+        // layer alone (RGBA, 0 = none), plus BG2's scroll on each line. Indexed [row * roomWidth + i], i as in the
         // line buffers; the HD passes take them as they are (textures of the line buffers' width).
         public bool enhCapture;
         public float enhFade = 1f;   // the frame's screen brightness (0 black .. 1): the HD passes fade with it
@@ -1868,19 +1871,19 @@ namespace Triforge.Snes
         /// The main screen pixel's layer (bits 0-3) and priority level (bits 8-11, 0-15, see DrawBackgrounds: sprites of
         /// OAM priority p are 4p+2), its color's place in CGRAM (bits 16-23): the bytes R, G and B of a texel.
         /// </summary>
-        public readonly uint[] enhInfo = new uint[kPpuXPixels * 240];
+        public uint[] enhInfo;
         public int EnhLayer(int i) => (int)(enhInfo[i] & 0xf);
-        public readonly uint[] enhObj = new uint[kPpuXPixels * 240];
-        public readonly ushort[] enhBg2H = new ushort[240], enhBg2V = new ushort[240];
+        public uint[] enhObj;
+        public ushort[] enhBg2H, enhBg2V;
 
         private void CaptureEnhLine(int y)
         {
             int row = y - 1;
-            if ((uint)row >= 240)
+            if ((uint)row >= (uint)roomLines)
                 return;
-            int o = row * kPpuXPixels;
+            int o = row * roomWidth;
             var main = bgBuffers[0];
-            for (int i = 0; i < kPpuXPixels; i++)
+            for (int i = 0; i < roomWidth; i++)
             {
                 uint layer = (uint)((main[i] >> 8) & 0xf);
                 if ((layer == 4 || layer == 6) && (main[i] & 0x8f) == 0x80 && extObjLine)
@@ -1912,7 +1915,7 @@ namespace Triforge.Snes
         public readonly int[] oamColorsStamp = new int[128];
 
         /// <summary>Extra lines below the 224 the current frame can show (16 with the 240-line flag).</summary>
-        public int extraBottomMax => (renderFlags & kPpuRenderFlags_Height240) != 0 ? 16 : 0;
+        public int extraBottomMax => ownBottomMax + moreRows;
 
         public void SetViewShift(int x, int y)
         {
@@ -1933,9 +1936,9 @@ namespace Triforge.Snes
 
         public void SetExtraSideSpace(int left, int right, int bottom)
         {
-            extraLeftCur = (byte)UintMin((uint)left, extraLeftRight);
-            extraRightCur = (byte)UintMin((uint)right, extraLeftRight);
-            extraBottomCur = (byte)UintMin((uint)bottom, 16);
+            extraLeftCur = (int)UintMin((uint)left, (uint)extraLeftRight);
+            extraRightCur = (int)UintMin((uint)right, (uint)extraLeftRight);
+            extraBottomCur = (int)UintMin((uint)bottom, Grown ? (uint)extraBottomMax : 16);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -2042,7 +2045,7 @@ namespace Triforge.Snes
             if (lineHasSprites)
             {
                 int dstOff = renderBase + dstStartOff;
-                int pixelsBase = kPpuExtraLeftRight - extraLeftCur;
+                int pixelsBase = roomSide - extraLeftCur;
                 for (int i = 0; i < draw_width; i++, dstOff += 16)
                 {
                     uint pixel = (uint)(objBuffer[pixelsBase + i] & 0xff);
@@ -2076,6 +2079,40 @@ namespace Triforge.Snes
             }
         }
 
+        /// <summary>
+        /// Port (a mod's own zoom: Presentation/Hd/Lens): the HUD's layer, and what goes over it, left out of the picture and
+        /// drawn into <see cref="hudApartPixels"/> (RGBA, <see cref="roomWidth"/> x 240, transparent where it has nothing).
+        /// </summary>
+        public bool hudApart;
+        public uint[] hudApartPixels;
+        private ushort[] _apartLine;
+
+        private void DrawHudLayer(int y, bool sub)
+        {
+            if (IsMosaicEnabled(2))
+                DrawBackground_2bpp_mosaic(y, sub, 2, 0xf200, 0x1200);
+            else
+                DrawBackground_2bpp(y, sub, 2, 0xf200, 0x1200);
+            DrawHudObjs(y, sub ? 1 : 0, 0xf200);   // port: mods' HUD pictures, in the HUD's layer
+        }
+
+        private void DrawHudApart(int line)
+        {
+            if (forcedBlank || mode != 1 || line > 240)
+                return;
+            _apartLine ??= new ushort[roomWidth];
+            ClearBackdrop(_apartLine);
+            var main = bgBuffers[0];
+            bgBuffers[0] = _apartLine;
+            DrawHudLayer(line, false);
+            bgBuffers[0] = main;
+            for (int i = 0; i < roomWidth; i++)
+                if (_apartLine[i] >= 0xf000)
+                    hudApartPixels[(line - 1) * roomWidth + i] = Rgba(Rgb((ushort)Color(_apartLine[i], i)));
+        }
+
+        private static uint Rgba(uint bgr) => 0xff000000u | bgr & 0xff00u | bgr >> 16 & 0xffu | (bgr & 0xffu) << 16;
+
         private void DrawBackgrounds(int y, bool sub)
         {
             int subIdx = sub ? 1 : 0;
@@ -2094,11 +2131,8 @@ namespace Triforge.Snes
                 else
                     DrawBackground_4bpp(y, sub, 1, 0xb100, 0x7100);
 
-                if (IsMosaicEnabled(2))
-                    DrawBackground_2bpp_mosaic(y, sub, 2, 0xf200, 0x1200);
-                else
-                    DrawBackground_2bpp(y, sub, 2, 0xf200, 0x1200);
-                DrawHudObjs(y, subIdx, 0xf200);   // port: mods' HUD pictures, in the HUD's layer
+                if (!hudApart)
+                    DrawHudLayer(y, sub);
             }
             else
             {
@@ -2156,8 +2190,8 @@ namespace Triforge.Snes
             int windex = 0;
             do
             {
-                int left = cwin.edges[windex] + kPpuExtraLeftRight;
-                int right = cwin.edges[windex + 1] + kPpuExtraLeftRight;
+                int left = cwin.edges[windex] + roomSide;
+                int right = cwin.edges[windex + 1] + roomSide;
                 uint clip_color_mask = (cw_clip_math & 1) != 0 ? 0x1fu : 0u;
                 uint math_enabled_cur = (cw_clip_math & 0x100) != 0 ? math_enabled : 0;
                 uint fixed_color = (uint)(fixedColorR | fixedColorG << 5 | fixedColorB << 10);
@@ -2329,7 +2363,7 @@ namespace Triforge.Snes
             int dst = (y - 1) * (int)renderPitch + (extraLeftRight - extraLeftCur) * 4;
             for (int x = -extraLeftCur; x < 256 + extraRightCur; x++, dst += 4)
             {
-                int i = x + kPpuExtraLeftRight;
+                int i = x + roomSide;
                 ushort main = bgBuffers[0][i];
                 if ((kPlacedOverlayLayers >> (main >> 8 & 0xf) & 1) == 0)
                     continue;
@@ -2548,8 +2582,8 @@ namespace Triforge.Snes
                     else
                     {
                         pixel = 0;
-                        if ((objBuffer[x + kPpuExtraLeftRight] >> 12) == SpritePrioToPrioHi(curPriority))
-                            pixel = objBuffer[x + kPpuExtraLeftRight] & 0xff;
+                        if ((objBuffer[x + roomSide] >> 12) == SpritePrioToPrioHi(curPriority))
+                            pixel = objBuffer[x + roomSide] & 0xff;
                     }
                 }
                 if (pixel > 0)
@@ -2559,14 +2593,14 @@ namespace Triforge.Snes
                 }
             }
             bool modPicture = layer == 4 && (pixel & 0x8f) == 0x80 && extObjLine;
-            ushort color = modPicture ? extObjColor[x + kPpuExtraLeftRight] : cgram[pixel & 0xff];
+            ushort color = modPicture ? extObjColor[x + roomSide] : cgram[pixel & 0xff];
             if (oldExtColor >= 0)   // port: a mods' tile's pixel
             {
                 color = (ushort)oldExtColor;
                 oldExtColor = -1;
             }
-            if (layer == 5 && extBackLine && extBackColor[x + kPpuExtraLeftRight] != 0)   // port: the mods' backdrop layer
-                color = (ushort)(extBackColor[x + kPpuExtraLeftRight] & 0x7fff);
+            if (layer == 5 && extBackLine && extBackColor[x + roomSide] != 0)   // port: the mods' backdrop layer
+                color = (ushort)(extBackColor[x + roomSide] & 0x7fff);
             else if (layer == 5 && !sub && extRecolored != null && BehindTilePixel(x, y) is not 0 and var behind)   // port: a mod's color for the ground behind BG2's tiles
                 color = (ushort)(behind & 0x7fff);
             r = color & 0x1f;
@@ -2701,7 +2735,7 @@ namespace Triforge.Snes
             byte spriteSize0 = kSpriteSizes[objSize, 0];
             byte spriteSize1 = kSpriteSizes[objSize, 1];
             int extra_left_right = extraLeftRight;
-            if ((renderFlags & kPpuRenderFlags_NoSpriteLimits) != 0)
+            if ((renderFlags & kPpuRenderFlags_NoSpriteLimits) != 0 || Grown)
                 spritesLeft = tilesLeft = 1024;
             int tilesLeftOrg = tilesLeft;
             int ext = 0, extAt = ExtOamAt(0);   // port: the extended entries drawn before one of the 128 (OamOverflow)
@@ -2719,7 +2753,8 @@ namespace Triforge.Snes
                     index = (index + 2) & 0xff;
                     continue;
                 }
-                int row = (line - yy) & 0xff;
+                var off = Grown && oamOffStamp[index >> 1] == oamStamp ? oamOff[index >> 1] : default;
+                int row = Grown ? RowOf(line, yy, off.Y) : (line - yy) & 0xff;
                 int highOam = oam[0x100 + (index >> 4)] >> (index & 15);
                 int spriteSize = ((highOam >> 1) & 1) != 0 ? spriteSize1 : spriteSize0;
                 if (row >= spriteSize)
@@ -2730,8 +2765,10 @@ namespace Triforge.Snes
                 int x = (oam[index] & 0xff) + (highOam & 1) * 256;
                 if (spriteWrapCentered && oamTrueXStamp[index >> 1] == oamStamp && (oamTrueX[index >> 1] & 0x1ff) == x)
                 {
-                    x = oamTrueX[index >> 1];
+                    x = oamTrueX[index >> 1] + off.X;
                 }
+                else if (Grown)
+                    x = NearX(x) + off.X;
                 else if (spriteWrapCentered)
                 {
                     // Port: wrap the 9-bit x around the centre of the visible view (OAM coordinates) instead
@@ -2779,9 +2816,9 @@ namespace Triforge.Snes
                             plane = (uint)(obank.ObjChars[addrIdx - AreaBank.ObjFirst] | (obank.ObjChars[addrIdx - AreaBank.ObjFirst + 8] << 16));   // port: its area's sprite set
                         else if (obank?.LowChars != null && (uint)(addrIdx - AreaBank.LowFirst) < AreaBank.LowWords - 8)
                             plane = (uint)(obank.LowChars[addrIdx - AreaBank.LowFirst] | (obank.LowChars[addrIdx - AreaBank.LowFirst + 8] << 16));   // port: a sprite's own graphics
-                        int px_left = IntMax(-(col + x + kPpuExtraLeftRight), 0);
-                        int px_right = IntMin(256 + kPpuExtraLeftRight - (col + x), 8);
-                        int dstIdx = col + x + px_left + kPpuExtraLeftRight;
+                        int px_left = IntMax(-(col + x + roomSide), 0);
+                        int px_right = IntMin(256 + roomSide - (col + x), 8);
+                        int dstIdx = col + x + px_left + roomSide;
                         ushort[] tc = trueColorTiles?[addrIdx >> 4];
                         if (tc != null)
                         {
@@ -2867,12 +2904,15 @@ namespace Triforge.Snes
                 AreaBank ebank = banks?[ei];
                 int yy = (int)(entry >> 8 & 0xff);
                 int spriteSize = (high & 2) != 0 ? spriteSize1 : spriteSize0;
-                int row = (line - yy) & 0xff;
+                var off = Grown && extOamOff.Count == extOam.Count ? extOamOff[ei] : default;
+                int row = Grown ? RowOf(line, yy, off.Y) : (line - yy) & 0xff;
                 if (row >= spriteSize)
                     continue;
                 int x = (int)(entry & 0xff) + (high & 1) * 256;
                 if (spriteWrapCentered && trueX != null && trueX[ei] != short.MinValue && (trueX[ei] & 0x1ff) == x)
-                    x = trueX[ei];   // its whole x: a picture wider than 512 pixels never shows it on the other side
+                    x = trueX[ei] + off.X;   // its whole x: a picture wider than 512 pixels never shows it on the other side
+                else if (Grown)
+                    x = NearX(x) + off.X;
                 else if (spriteWrapCentered)
                 {
                     int centre = viewShiftX + (256 + extraRightCur - extraLeftCur) / 2;
@@ -2901,9 +2941,9 @@ namespace Triforge.Snes
                         plane = (uint)(ebank.ObjChars[addrIdx - AreaBank.ObjFirst] | (ebank.ObjChars[addrIdx - AreaBank.ObjFirst + 8] << 16));   // port: its area's sprite set
                     else if (ebank?.LowChars != null && (uint)(addrIdx - AreaBank.LowFirst) < AreaBank.LowWords - 8)
                         plane = (uint)(ebank.LowChars[addrIdx - AreaBank.LowFirst] | (ebank.LowChars[addrIdx - AreaBank.LowFirst + 8] << 16));   // port: a sprite's own graphics
-                    int px_left = IntMax(-(col + x + kPpuExtraLeftRight), 0);
-                    int px_right = IntMin(256 + kPpuExtraLeftRight - (col + x), 8);
-                    int dstIdx = col + x + px_left + kPpuExtraLeftRight;
+                    int px_left = IntMax(-(col + x + roomSide), 0);
+                    int px_right = IntMin(256 + roomSide - (col + x), 8);
+                    int dstIdx = col + x + px_left + roomSide;
                     for (int px = px_left; px < px_right; px++, dstIdx++)
                     {
                         int shift = (oam1 & 0x4000) != 0 ? px : 7 - px;
@@ -3052,11 +3092,17 @@ namespace Triforge.Snes
                         if ((px & 0x8000) == 0)
                             continue;
                         uint color = hudAlways ? Bright(px) : Rgb((ushort)(px & 0x7fff));
-                        if (extMixed && line <= 240)
-                            extMix[(line - 1) * kPpuXPixels + x + kPpuExtraLeftRight] = 0;
-                        if (enhCapture && line <= 240)
+                        if (hudApart)
                         {
-                            ref uint info = ref enhInfo[(line - 1) * kPpuXPixels + x + kPpuExtraLeftRight];
+                            if (line <= 240)
+                                hudApartPixels[(line - 1) * roomWidth + x + roomSide] = Rgba(color);
+                            continue;
+                        }
+                        if (extMixed && line <= roomLines)
+                            extMix[(line - 1) * roomWidth + x + roomSide] = 0;
+                        if (enhCapture && line <= roomLines)
+                        {
+                            ref uint info = ref enhInfo[(line - 1) * roomWidth + x + roomSide];
                             info = info & ~0xfu | 2;   // the HUD's layer: the HD effects leave it as it is
                         }
                         int dst = start + (x - from) * 4 * scale;
@@ -3069,7 +3115,7 @@ namespace Triforge.Snes
             }
         }
 
-        private readonly ushort[][] hudColor = { new ushort[kPpuXPixels], new ushort[kPpuXPixels] };
+        private readonly ushort[][] hudColor = new ushort[2][];
         private readonly bool[] hudLine = new bool[2];
 
         // The old renderer: the mods' HUD pixel at screen (x, y) after the mosaic (BG3's scroll applied here).
@@ -3118,8 +3164,8 @@ namespace Triforge.Snes
                     continue;
                 for (int sx = win.edges[windex]; sx < win.edges[windex + 1]; sx++)
                 {
-                    int dst = sx + kPpuExtraLeftRight;
-                    if ((uint)dst >= kPpuXPixels || z <= dstz[dst])
+                    int dst = sx + roomSide;
+                    if ((uint)dst >= roomWidth || z <= dstz[dst])
                         continue;
                     int mx = mos ? sx - (((sx % m) + m) % m) : sx;
                     int hx = mx + hs;
@@ -3140,9 +3186,9 @@ namespace Triforge.Snes
                 }
             }
         }
-        private readonly ushort[] extObjColor = new ushort[kPpuXPixels];
+        private ushort[] extObjColor;
         private bool extObjLine;   // the current line has extended OBJ pixels
-        private readonly ushort[] extTopColor = new ushort[kPpuXPixels];   // Top pictures: color | 0x8000
+        private ushort[] extTopColor;   // Top pictures: color | 0x8000
         private bool extTopLine;
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -3175,7 +3221,7 @@ namespace Triforge.Snes
 
         /// <summary>Front to back. Filled by the mod layer during a game frame, emptied before the next one.</summary>
         public readonly System.Collections.Generic.List<ExtObj> backObjs = new();
-        private readonly ushort[] extBackColor = new ushort[kPpuXPixels];   // color | 0x8000, 0 = the game's backdrop
+        private ushort[] extBackColor;   // color | 0x8000, 0 = the game's backdrop
         private bool extBackLine;
 
         private void EvaluateBackObjs(int line)
@@ -3192,10 +3238,10 @@ namespace Triforge.Snes
                     continue;
                 int x0 = o.X - viewShiftX;
                 int src = (o.SrcY + (o.VFlip ? o.Height - 1 - row : row)) * o.Image.Width + o.SrcX;
-                int c0 = Math.Max(0, -(x0 + kPpuExtraLeftRight)), c1 = Math.Min(o.Width, kPpuXPixels - kPpuExtraLeftRight - x0);
+                int c0 = Math.Max(0, -(x0 + roomSide)), c1 = Math.Min(o.Width, roomWidth - roomSide - x0);
                 for (int c = c0; c < c1; c++)
                 {
-                    int dst = x0 + c + kPpuExtraLeftRight;
+                    int dst = x0 + c + roomSide;
                     ushort px = o.Image.Pixels[src + (o.HFlip ? o.Width - 1 - c : c)];
                     if ((px & 0x8000) == 0 || extBackColor[dst] != 0)
                         continue;
@@ -3239,7 +3285,7 @@ namespace Triforge.Snes
                 uint b = bits >> (flip ? x & 7 : 7 - (x & 7));
                 int pixel = (int)((b & 1) | (b >> 7) & 2 | (b >> 14) & 4 | (b >> 21) & 8);
                 int ci = pal + pixel;
-                ref ushort to = ref extBackColor[i + kPpuExtraLeftRight];
+                ref ushort to = ref extBackColor[i + roomSide];
                 if (to == 0)   // (a mod's picture is before it)
                     to = (ushort)((pixel == 0 ? 0 : extSkyBank.Kept[ci] ? cgram[ci] & 0x7fff : BankColor(extSkyBank.Colors[ci])) | 0x8000);
             }
@@ -3286,10 +3332,10 @@ namespace Triforge.Snes
                 int x0 = o.Screen ? o.X : o.X - viewShiftX;
                 int src = (o.SrcY + (o.VFlip ? o.Height - 1 - row : row)) * o.Image.Width + o.SrcX;
                 ushort z = (ushort)(0x80 + (SpritePrioToPrio(o.Priority & 3, true) << 8));
-                int c0 = Math.Max(0, -(x0 + kPpuExtraLeftRight)), c1 = Math.Min(o.Width, kPpuXPixels - kPpuExtraLeftRight - x0);
+                int c0 = Math.Max(0, -(x0 + roomSide)), c1 = Math.Min(o.Width, roomWidth - roomSide - x0);
                 for (int c = c0; c < c1; c++)
                 {
-                    int dst = x0 + c + kPpuExtraLeftRight;
+                    int dst = x0 + c + roomSide;
                     ushort px = o.Image.Pixels[src + (o.HFlip ? o.Width - 1 - c : c)];
                     if ((px & 0x8000) == 0)
                         continue;
@@ -3317,7 +3363,7 @@ namespace Triforge.Snes
         // Port: what only the line renderer knows makes it draw whatever the option says: the open world (the world's map and
         // the neighbours' own graphics) and what the effects read of the picture (enhInfo: a mod's color grade leaves the HUD and
         // Link as they are). Not in mode 7, whose picture's size comes from the option (GetCurrentRenderScale).
-        private bool ByLines => (renderFlags & kPpuRenderFlags_NewRenderer) != 0 || mode != 7 && (extCoreToo || enhCapture || _mixUsed != 0);
+        private bool ByLines => (renderFlags & kPpuRenderFlags_NewRenderer) != 0 || mode != 7 && (extCoreToo || enhCapture || hudApart || _mixUsed != 0);
 
         // ---- Public API ----
 
@@ -3345,7 +3391,7 @@ namespace Triforge.Snes
                 if ((backObjs.Count != 0 || extBackLine || extSkyBank != null) && !forcedBlank)
                     EvaluateBackObjs(line - 1 - viewShiftY);
 
-                if (line >= 225 + extraBottomCur)
+                if (line >= 225 + extraBottomCur || line <= blankTop)
                 {
                     int clrOfs = (line - 1) * (int)renderPitch;
                     int clrLen = 4 * (256 + extraLeftRight * 2);
@@ -3382,6 +3428,8 @@ namespace Triforge.Snes
                 }
                 if (_mixUsed != 0)
                     EndMixLine(line);
+                if (hudApart)
+                    DrawHudApart(line);
                 if (hudPieces.Count != 0)
                     DrawHudPieces(line);
                 if (extTopLine)
@@ -3395,17 +3443,23 @@ namespace Triforge.Snes
             extTopLine = false;
             int dstOrg = (line - 1) * (int)renderPitch;
             int visible = 256 + extraLeftRight * 2;
-            for (int i = 0; i < kPpuXPixels; i++)
+            for (int i = 0; i < roomWidth; i++)
             {
                 ushort c = extTopColor[i];
                 if (c == 0)
                     continue;
                 extTopColor[i] = 0;
-                if (extMixed && line >= 1 && line <= 240)
-                    extMix[(line - 1) * kPpuXPixels + i] = 0;
-                if (enhCapture && line >= 1 && line <= 240)
-                    enhInfo[(line - 1) * kPpuXPixels + i] = enhInfo[(line - 1) * kPpuXPixels + i] & ~0xfu | 2;   // like the HUD: the HD effects leave it as it is
-                int x = i - kPpuExtraLeftRight + extraLeftRight;
+                if (hudApart)
+                {
+                    if (line >= 1 && line <= 240)
+                        hudApartPixels[(line - 1) * roomWidth + i] = Rgba(Rgb(c));
+                    continue;
+                }
+                if (extMixed && line >= 1 && line <= roomLines)
+                    extMix[(line - 1) * roomWidth + i] = 0;
+                if (enhCapture && line >= 1 && line <= roomLines)
+                    enhInfo[(line - 1) * roomWidth + i] = enhInfo[(line - 1) * roomWidth + i] & ~0xfu | 2;   // like the HUD: the HD effects leave it as it is
+                int x = i - roomSide + extraLeftRight;
                 if ((uint)x < (uint)visible && dstOrg >= 0 && dstOrg + x * 4 + 4 <= renderBuffer.Length)
                     WriteUint32(renderBuffer, dstOrg + x * 4, Rgb(c));
             }

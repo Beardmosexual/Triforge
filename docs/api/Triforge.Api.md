@@ -1302,6 +1302,36 @@ Controller buttons, as the game reads them.
 | `L` | 1024 |  |
 | `R` | 2048 |  |
 
+<a id="camerashot"></a>
+## CameraShot
+
+```csharp
+public struct CameraShot : IEquatable<CameraShot>
+```
+
+A shot of [GameCamera.Play](#gamecamera): the place of the world the camera looks at (world pixels, the middle of the picture), how many game frames it takes to get there from the shot before (60 a second), and how near it is then ([GameCamera.ZoomTo](#gamecamera); null: as it was).
+
+**Constructors**
+
+| | |
+|---|---|
+| `CameraShot(int X, int Y, int Frames, double? Zoom = null)` | A shot of [GameCamera.Play](#gamecamera): the place of the world the camera looks at (world pixels, the middle of the picture), how many game frames it takes to get there from the shot before (60 a second), and how near it is then ([GameCamera.ZoomTo](#gamecamera); null: as it was). |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Frames { get; init; }` |  |
+| `int X { get; init; }` |  |
+| `int Y { get; init; }` |  |
+| `double? Zoom { get; init; }` |  |
+
+**Methods**
+
+| | |
+|---|---|
+| `static CameraShot OnLink(int frames, double? zoom = null)` | A shot of Link, wherever he is by then. The last one: the camera follows him again. |
+
 <a id="cancelargs"></a>
 ## CancelArgs
 
@@ -1640,6 +1670,7 @@ One cutscene runs at a time; starting one while another runs queues it after.
 
 | | |
 |---|---|
+| `Cutscene Camera(params CameraShot[] shots)` | Leads the camera through shots, each with its place, time and zoom, in one smooth curve ([GameCamera.Play](#gamecamera)), and waits until it is at the last one. |
 | `Cutscene CameraBack(int speed = 2)` | The camera goes back to Link, and the step waits until it is there. |
 | `Cutscene CameraTo(int x, int y, int speed = 2)` | Moves the camera to center world point (x, y), and waits until it is there (or as far as it goes). |
 | `Cutscene Do(Action action)` | Runs an action of the mod (spawn a sprite, play a sound, give an item...). |
@@ -1652,6 +1683,7 @@ One cutscene runs at a time; starting one while another runs queues it after.
 | `Cutscene WaitUntil(Func<bool> condition)` | Waits until a condition holds (checked every frame). |
 | `Cutscene Walk(int x, int y)` | Link walks to world point (x, y) (his top left), the game's way; he stops if he cannot go on. |
 | `Cutscene WalkBy(int dx, int dy)` | Link walks by (dx, dy) pixels from where he is when the step starts. |
+| `Cutscene Zoom(double zoom, int frames = 30)` | Brings the camera nearer or farther away ([GameCamera.ZoomTo](#gamecamera); 1: as the game has it), and waits until it is there. |
 
 <a id="damageargs"></a>
 ## DamageArgs
@@ -3450,16 +3482,26 @@ The camera, led by a mod (in cutscenes or not): it travels with the game's own s
 | | |
 |---|---|
 | `bool Arrived { get; }` | The camera reached the point of [GameCamera.PanTo](#gamecamera), or follows Link again. |
+| `double FarthestZoom { get; }` | How far away the camera can go here (0.5 to 1, for [GameCamera.ZoomTo](#gamecamera)). Outdoors it stops where the area fills the picture, with the player's Open world option the whole land; in a room, once all of it shows. |
+| `bool HasOwnFollow { get; }` | A mod's own way of following Link is set ([GameCamera.FollowWith](#gamecamera)). |
 | `bool IsLed { get; }` | A mod leads the camera (until it is back on Link after [GameCamera.Follow](#gamecamera)). |
+| `bool IsZooming { get; }` | The camera is still coming nearer or going back ([GameCamera.ZoomTo](#gamecamera)), or turning to another place ([GameCamera.ZoomOn](#gamecamera)). |
+| `float ShownZoom { get; }` | The same in the picture being shown (1 on a screen that has no zoom: the map, the title...). For a drawing at the window's size ([HudDrawings](#huddrawings)): what is placed with [WorldRegistry.PointOn](#worldregistry) is as large as the world with `p.GameScale * Game.Camera.ShownZoom`. |
 | `int X { get; }` | World position of the top left of the game's view. |
 | `int Y { get; }` | The view's top, world pixels. |
+| `double Zoom { get; }` | How near the camera is now: 1 the game's picture as it is, 2 everything twice as large, 0.5 half as large. |
 
 **Methods**
 
 | | |
 |---|---|
 | `void Follow(int speed = 2)` | Back to following Link (moving there at `speed` pixels a frame). |
+| `void FollowWith(Func<(int, int)?> point, int speed = 4)` | The camera follows Link a mod's own way: `point` is asked each game frame while he is played and gives the place of the world to look at (null: Link himself), and the view goes there by at most `speed` pixels a frame more than Link moves. It scrolls as the game's does: inside the area or the room part he is in, and by his side near its edges, so that he leaves it as always. He always stays in the picture. It lasts through doors and areas until it is changed or taken away (null; the camera goes back to him); one at a time, the last one set. [GameCamera.PanTo](#gamecamera) and the cutscenes go before it. When it fails it is taken away, and the mods' log says why. `// the camera looks ahead, where Link is going Game.Camera.FollowWith(() => Game.Link.Facing switch { Facing.Up => (Game.Link.X + 8, Game.Link.Y - 36), Facing.Down => (Game.Link.X + 8, Game.Link.Y + 60), Facing.Left => (Game.Link.X - 56, Game.Link.Y + 12), _ => (Game.Link.X + 72, Game.Link.Y + 12), }, speed: 2);` |
 | `void PanTo(int x, int y, int speed = 2)` | Moves the view toward world point (x, y) (the view's center goes there, as far as the area or room allows), `speed` pixels a frame. The camera stays there until [GameCamera.Follow](#gamecamera). |
+| `void Play(params CameraShot[] shots)` | Leads the camera through a scene's shots, one after the other: from where it is, in one smooth curve through their places, each reached in its own time and with its own zoom. It starts and stops gently and does not stop on the way; two shots of the same place keep it there. It stays at the last one until [GameCamera.Follow](#gamecamera), or goes on following Link when that is [CameraShot.OnLink](#camerashot). In a cutscene: [Cutscene.Camera](#cutscene). `Game.Camera.Play( new CameraShot(2300, 2840, 90, Zoom: 0.6), // up over the land, in a second and a half new CameraShot(2620, 2700, 120), // across it new CameraShot(2620, 2700, 60, Zoom: 2), // down to that place CameraShot.OnLink(90, zoom: 1)); // and back to Link` Where it can go: the area or the room Link is in; with the player's Open world option, all the land around it. |
+| `void ZoomOn(int x, int y, int frames = 30)` | A zoom looks at this place of the world (world pixels) rather than at what the camera follows, turning to it in `frames` frames, as far as the game's picture goes: to a place out of it, lead the camera ([GameCamera.PanTo](#gamecamera)). |
+| `void ZoomOnFollowed(int frames = 30)` | A zoom looks at what the camera follows again (Link, the point it is led to, a mod's own way of following him). |
+| `void ZoomTo(double zoom, int frames = 30)` | Brings the camera nearer (above 1, to 8) or farther away (below 1, to 0.5: twice as much of the world each way), in `frames` game frames; 1: as the game has it. What the camera follows is kept in the middle, or the place of [GameCamera.ZoomOn](#gamecamera). The HUD, the texts and the menus keep their size. Nearer, only the picture changes. Farther away, the enemies of all that shows are awake, as in a wide picture, and it goes no farther than [GameCamera.FarthestZoom](#gamecamera). It lasts until it is changed, or the game goes back to its title. `Game.Camera.ZoomTo(2, frames: 45); // nearer, in three quarters of a second Game.Camera.ZoomTo(0.6, frames: 60); // far away Game.Camera.ZoomTo(1); // and back` |
 
 <a id="gamecontrols"></a>
 ## GameControls
@@ -6978,6 +7020,7 @@ Every graphic of the game and the engine ([Game.Graphics](#game)): the graphics 
 | | |
 |---|---|
 | `ParticleSystem AddParticles(ModImage image)` | Particles: many small pictures that appear, move and go by themselves, for smoke, sparks, magic, dust or leaves. The system is there until [ParticleSystem.Remove](#particlesystem): make one of each kind when the mod loads. `// sparks that rise from a point of the world var sparks = Game.Graphics.AddParticles(new ModImage(2, 2, new uint[] { 0xff40c0ff, 0xff40c0ff, 0xff40c0ff, 0xff40c0ff })); (sparks.X, sparks.Y, sparks.Rate, sparks.Spread, sparks.PullY, sparks.Adds) = (660, 2136, 20, 60, -15, true);` |
+| `uint[][] AreaPalette(AreaId area)` | Eight local background palette rows (RGBA, sixteen colours each), as an area draws them. Read apart from the live game graphics; the caller owns the arrays. |
 | `ModImage AreaPicture(AreaId area, int x, int y, int width, int height)` | A part of a game area as the game's data draws it, whatever is loaded now: its ground and what is built on it, no sprite. In 16 x 16 tiles from the area's top left (32 x 32, a large one 64 x 64). |
 | `ModImage Background(int x, int y, int w, int h)` | Background layers 2 then 1 (1 over 2, their color 0 left out) of a rectangle of the view, in pixels from the view's top left (as the game draws it now: its scroll; a layer the game does not show is left out). Black where neither draws. |
 | `ushort[] Colors(AreaId area)` | The 256 colors (the game's 15-bit BGR) an area draws its background with (a copy). |
@@ -16265,7 +16308,7 @@ Game.World.Areas[AreaId.LinksHouse].SetTile(10, 20, OverworldTile.Grass);
 | `SecretRegistry Secrets { get; }` | The overworld's secrets and the rooms' bombable walls. |
 | `(int, int, int, int) ShownView { get; }` | The same in the picture being drawn: with motion smoothing, a picture between two of the game's frames has the view part of the way. For a drawing at the window's size ([HudDrawings](#huddrawings)); elsewhere the same as [WorldRegistry.View](#worldregistry). |
 | `TileRegistry Tiles { get; }` | The mods' tiles: behaviors and pictures. |
-| `(int, int, int, int) View { get; }` | The part of the world on the screen now (world pixels), the wide sides included. |
+| `(int, int, int, int) View { get; }` | The part of the world on the screen now (world pixels), the wide sides included. With a mod's own zoom ([GameCamera.ZoomTo](#gamecamera)) the part the game draws: more than shows when the camera is nearer, a little more when it is farther away. |
 
 **Methods**
 
@@ -16276,7 +16319,7 @@ Game.World.Areas[AreaId.LinksHouse].SetTile(10, 20, OverworldTile.Grass);
 | `Terrain? BreakableAt(int x, int y, int? floor = null)` | What an attack can break at world pixel (x, y) of the area or the room Link is in: tall grass, a bush, a small rock, a pot. Null: none of these there. `floor`: in a room, 0 the upper floor, 1 the lower (left out: Link's). |
 | `void EnterEntrance(EntranceId entrance)` | Takes Link through entrance `entrance` (the game's 0-132 or one from Game.World.Entrances) as if he stepped into its door, now: the view closes and he arrives in its room. He must be walking around outdoors ([WorldRegistry.IsPlaying](#worldregistry), not [WorldRegistry.IsIndoors](#worldregistry)); leaving the room outdoors brings him back here. |
 | `bool IsOnScreen(int x, int y, int width, int height)` | Whether a rectangle of the world (world pixels) shows on the screen now, even in part. |
-| `Vector2 PointOn(UiPainter painter, float x, float y)` | Where a point of the world (world pixels) is in the window, on the picture `painter` draws over: the wide camera and motion smoothing counted. Off the view, it is out of the game's picture. An actor's point: [Actor.ShownAt](#actor); sizes: [UiPainter.GameScale](Triforge.Presentation.Ui.md#uipainter). On the game's map: [GameMap.PointOn](#gamemap). `using Triforge.Presentation.Ui; Game.Ui.Hud.AddFixed(p => { foreach (var enemy in Game.Actors.Enemies) // a glow on each enemy { var (x, y) = enemy.ShownAt; p.Glow(Game.World.PointOn(p, x + 8, y + 8), 20 * p.GameScale, 20 * p.GameScale, UiTheme.Gold * 0.5f); } });` |
+| `Vector2 PointOn(UiPainter painter, float x, float y)` | Where a point of the world (world pixels) is in the window, on the picture `painter` draws over: the wide camera, motion smoothing and a mod's own zoom ([GameCamera.ZoomTo](#gamecamera)) counted. Off the view, it is out of the game's picture. An actor's point: [Actor.ShownAt](#actor); sizes: [UiPainter.GameScale](Triforge.Presentation.Ui.md#uipainter). On the game's map: [GameMap.PointOn](#gamemap). `using Triforge.Presentation.Ui; Game.Ui.Hud.AddFixed(p => { foreach (var enemy in Game.Actors.Enemies) // a glow on each enemy { var (x, y) = enemy.ShownAt; p.Glow(Game.World.PointOn(p, x + 8, y + 8), 20 * p.GameScale, 20 * p.GameScale, UiTheme.Gold * 0.5f); } });` |
 
 <a id="worldrules"></a>
 ## WorldRules
