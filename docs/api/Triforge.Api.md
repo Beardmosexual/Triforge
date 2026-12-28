@@ -3863,6 +3863,8 @@ The game's own map of the world (X outdoors), for a mod's marks on it: whether i
 | `Func<bool, IEnumerable<MapMark>> MarksNow { get; set; }` | The marks a world's map shows, asked each time it is drawn (true: the Dark World's; up to 7), whatever the step of the story; null, or an answer of null: those of the story ([GameMap.Marks](#gamemap)). |
 | `float Presence { get; }` | How much of the map is to be seen on the picture being drawn, 0 (none) to 1: its fades, and in Real world and Parchment its camera coming up from the place Link is in and going back down. The opacity of what a mod draws over it. |
 | `int Scale { get; }` | World pixels a pixel of the map's own picture stands for (the map shows the world at 1 / 16). |
+| `float SkyPresence { get; }` | How much of the sky over the map is to be seen on the picture being drawn, 0 to 1: in Real world it comes before the marks do ([GameMap.Presence](#gamemap)), as the camera rises from the place Link is in. The opacity of what a mod draws of a weather. 0 on the other maps, which have none. |
+| `MapStyle Style { get; }` | The map the player chose in the options (World map): the one drawn when it is opened. |
 | `IReadOnlyList<AreaId> Whirlpools { get; }` | The areas that have a whirlpool, in the game's order. |
 | `float Zoom { get; }` | How large the map shows the world on the picture being drawn: 1 the game's map of the whole world, 4 its map close on Link; in Real world and Parchment all between and beyond, as the player zooms (R and L; a little more than 1 there for the whole world, that fills the view). |
 
@@ -3887,6 +3889,7 @@ The game's own map of the world (X outdoors), for a mod's marks on it: whether i
 | `IReadOnlyList<MapMark> Marks(int step)` | The world map's marks at a step of the story (0-8; up to 7). |
 | `(int, int) OriginalFluteIcon(int spot)` | The game's own flute map icon of place `spot`. |
 | `IReadOnlyList<MapMark> OriginalMarks(int step)` | The game's own marks at a step of the story. |
+| `Vector2? PlaceAt(UiPainter painter, Vector2 at)` | The world point (overworld pixels, the same in both worlds) under a point of the window, on the map `painter` draws over: [GameMap.PointOn](#gamemap) the other way round, for a pointer or a picture made pixel by pixel. Outside 0 .. 4095 it is past the world's edges. Null when there is no map there. A shader finds it by itself ([ShaderStep.Map](#shaderstep)). |
 | `IReadOnlyList<MapPlaceName> PlaceNames(bool darkWorld)` | The places' names of a world on the world map (the Place names effect): the Light World's or the Dark World's. |
 | `Vector2? PointOn(UiPainter painter, int x, int y)` | Where world point (`x`, `y`) (overworld pixels, the same in both worlds) is in the window on the picture `painter` draws over, whichever map the player chose: the game's own, Original HD, Real world or Parchment, zoomed, moved and tilted as it is now. Null when it is not there (no map, or past its horizon); a point off the view is out of the window. `using Triforge.Presentation.Ui; Game.Ui.Hud.AddFixed(p => { var map = Game.World.Map; if (map.Presence > 0 && map.PointOn(p, 2304, 2640) is { } at) // Link's house p.Circle(at, 5, UiTheme.Gold * map.Presence); });` |
 | `void ResetFluteIcons()` | The flute map's icons back to the game's. |
@@ -6692,6 +6695,7 @@ The game's sound effects and music, and the mods' sounds.
 | | |
 |---|---|
 | `AmbientSound Ambient { get; }` | The ambient sound loop asked for last: the one waiting to go to the sound chip this frame, else the last one it got ([AmbientSound.Stop](#ambientsound) after a stop). A mod that plays its own loop sees here when the game has put another in its place (a change of place: the Lost Woods' none, an area's own). |
+| `bool AreEffectsOn { get; }` | The player has the sound effects on (the options' Sound effects). The mods' sounds are silent by themselves when they are off: this is for one that need not be made then. |
 | `IReadOnlyList<SoundBus> Buses { get; }` | The sound buses open now, every mod's. |
 | `bool KakarikoMusicStays { get; set; }` | With [GameSound.MusicByPlace](#gamesound): Kakariko keeps its song once Agahnim is beaten. |
 | `MusicTrack LastMusic { get; }` | The last music command the sound chip got: a track, or a command (fade out, lower, full volume). |
@@ -8570,9 +8574,10 @@ Game.World.Map.Look.Snow = 1f;      // the land under the snow
 
 | | |
 |---|---|
+| `bool AreaWeather { get; set; }` | The weather that lasts in a place of the game, on the map for as long as it does: the fog over the Lost Woods, the rain over the Dark World's swamp. False: neither, on the Parchment too. |
 | `float Autumn { get; set; }` | The greens turned to autumn's yellows and reds, 0 .. 1. |
 | `float Blue { get; set; }` | The map's blue multiplied (1: as it is). |
-| `float Clouds { get; set; }` | How much of the sky the clouds over the map cover, 0 none .. 1 all. |
+| `float Clouds { get; set; }` | How much of the sky the clouds over the map cover, 0 none (not one, for a mod that draws its own) .. 1 all. |
 | `float Green { get; set; }` | The map's green multiplied (1: as it is). |
 | `float Night { get; set; }` | The night over the map: 0 day .. 1 deep night. |
 | `float Overcast { get; set; }` | A grey, heavy sky: the clouds darker, the land dimmer, 0 .. 1. |
@@ -8671,6 +8676,22 @@ A place's name on the world map (the Place names effect): the middle of the name
 | `string Name { get; init; }` | The name. |
 | `int X { get; init; }` | The name's middle, x (world pixels). |
 | `int Y { get; init; }` | The name's middle, y (world pixels). |
+
+<a id="mapstyle"></a>
+## MapStyle
+
+```csharp
+public enum MapStyle
+```
+
+The maps of the world the player can choose ([GameMap.Style](#gamemap)).
+
+| Value | | |
+|---|---|---|
+| `Original` | 0 | The game's own. |
+| `OriginalHd` | 1 | The game's own, drawn finer. |
+| `RealWorld` | 2 | The world seen from the sky, with its clouds. |
+| `Parchment` | 3 | A drawing on an old sheet. |
 
 <a id="medallion"></a>
 ## Medallion
@@ -13828,6 +13849,7 @@ The steps the game's picture goes through on its way to the screen, in their ord
 | `Grade` | 4 | The mods' colors, night, weather and fog ([GraphicsRegistry.Grade](#graphicsregistry), [GraphicsRegistry.Sky](#graphicsregistry)). |
 | `Hud` | 5 | The HUD laid over the finished world: before it, the whole world with what mods draw in it ([HudDrawings.AddUnder](#huddrawings)); after it, the whole picture. Nothing goes in its place. |
 | `Screen` | 6 | The player's screen effect (CRT, Scanlines...), over everything, the maps and the title screen too. |
+| `Map` | 7 | The HD map of the world (Real world, Parchment), with the game's marks on it and before the HUD: a weather, a light, a border of a mod's own. After it alone. Drawn while that map shows ([GameMap.Style](#gamemap)), where the steps from the filter to the colors are not; `MapPlaceAt` of Triforge.fxh says which place of the world is under a pixel. |
 
 <a id="shadertexture"></a>
 ## ShaderTexture
@@ -14168,7 +14190,10 @@ The sky over the game ([GraphicsRegistry.Sky](#graphicsregistry)), set by a mod 
 | `float Amount { get; }` | How much falls, 0 .. 1: a few drops .. a downpour ([Sky.SetFall](#sky)). |
 | `float? CloudCover { get; set; }` | How much of the sky the clouds cover, 0 clear (no cloud at all) .. 1 overcast (no gap left: no sun anywhere); null: the engine's own (a few clouds). Under the trees of the Lost Woods no cloud's shadow is seen: the light only goes down as the sky gets covered. |
 | `Precipitation Fall { get; }` | What falls ([Sky.SetFall](#sky)). |
+| `float FlashLevel { get; }` | What is left now of the last [Sky.Flash](#sky), already softened for the player: 0 none .. 1.5. |
+| `float FlashScale { get; }` | How strong the player lets a flash be: 1, or 3/14 with the options' "Dim flashes". [Sky.Flash](#sky) sees to it itself; a mod multiplies its own flashing lights by it (a shader, a picture). |
 | `bool HideGameRain { get; set; }` | The game's own rain on the story's rainy night (its overlay added over the picture: the drops, the dark of the night and the flashes of lightning) not drawn, a mod drawing its own instead ([Sky.SetFall](#sky), [ScreenGrade.Darkness](#screengrade), [Sky.Flash](#sky)). Drawing only: the game runs as it does (its thunder heard, Misery Mire's rain kept). |
+| `bool HideMist { get; set; }` | The mist the HD atmosphere drifts through the Lost Woods (and the Dark World's woods) not drawn, a mod drawing its own. The rest of the player's Atmosphere stays, and so does the game's own fog there. |
 | `float Rainbow { get; }` | The rainbow's strength now, 0: none ([Sky.SetRainbow](#sky)). |
 | `float Wind { get; set; }` | The wind: how fast the clouds drift and how slanted the rain and snow fall (1 the engine's, 0 calm, up to 4), blowing to the right; negative, to the left (the clouds, the rain and the snow all go that way). |
 

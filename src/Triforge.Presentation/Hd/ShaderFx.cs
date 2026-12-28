@@ -7,7 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 namespace Triforge.Presentation.Hd;
 
 /// <summary>The steps the picture goes through, in their order (Triforge.Api.ShaderStep: the same numbers).</summary>
-internal enum FxStep { Filter, Water, Lights, Atmosphere, Grade, Hud, Screen }
+internal enum FxStep { Filter, Water, Lights, Atmosphere, Grade, Hud, Screen, Map }
 
 /// <summary>Where a shader goes by its step (Triforge.Api.ShaderPlace: the same numbers).</summary>
 internal enum FxPlace { Before, Instead, After }

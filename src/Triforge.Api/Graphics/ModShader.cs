@@ -29,6 +29,10 @@ public enum ShaderStep
     Hud,
     /// <summary>The player's screen effect (CRT, Scanlines...), over everything, the maps and the title screen too.</summary>
     Screen,
+    /// <summary>The HD map of the world (Real world, Parchment), with the game's marks on it and before the HUD: a weather, a light, a
+    /// border of a mod's own. After it alone. Drawn while that map shows (<see cref="GameMap.Style"/>), where the steps from the filter
+    /// to the colors are not; <c>MapPlaceAt</c> of Triforge.fxh says which place of the world is under a pixel.</summary>
+    Map,
 }
 
 /// <summary>Where a mod's shader goes by its <see cref="ShaderStep"/>.</summary>
@@ -68,6 +72,8 @@ public sealed class ModShader
             throw new ArgumentOutOfRangeException(nameof(place));
         if (step == ShaderStep.Hud && place == ShaderPlace.Instead)
             throw new ArgumentException("nothing goes in the HUD's place: before it or after it", nameof(place));
+        if (step == ShaderStep.Map && place != ShaderPlace.After)
+            throw new ArgumentException("a shader of the map goes after it: ShaderPlace.After", nameof(place));
         string path = Path.Combine(folder, file);
         if (!System.IO.File.Exists(path))
             throw new FileNotFoundException($"the shader '{file}' is not in the mod's folder", path);

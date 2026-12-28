@@ -62,8 +62,8 @@ public sealed class ModShaders
     }
 
     /// <summary>Which are drawn over the picture to come. <paramref name="on"/>: the additions are on; <paramref name="world"/>: it
-    /// is the world, not a map.</summary>
-    public void Choose(bool on, bool world)
+    /// is the world, not a map; <paramref name="map"/>: it is the HD world map.</summary>
+    public void Choose(bool on, bool world, bool map)
     {
         _passes.Clear();
         _maps.Clear();
@@ -74,7 +74,8 @@ public sealed class ModShaders
         foreach (var fx in ShaderFx.All)
         {
             bool anywhere = fx.Step == FxStep.Screen || fx.Step == FxStep.Hud && fx.Place == FxPlace.After;
-            if (!fx.On || !(world || anywhere && fx.Map == null) || Get(fx) is not { } s)
+            bool shown = fx.Step == FxStep.Map && fx.Map == null ? map : world || anywhere && fx.Map == null;
+            if (!fx.On || !shown || Get(fx) is not { } s)
                 continue;
             (fx.Map != null ? _maps : _passes).Add(s);
             NeedScene |= world;
@@ -251,6 +252,8 @@ public sealed class ModShaders
             p["LinkPlace"]?.SetValue(LinkPlace(ppu));
             _hd.SetSkyParameters(fx, frame);
             _hd.SetMapParameters(fx, None());
+            if (s.Fx.Step == FxStep.Map && s.Fx.Map == null)
+                SetWorldMap(fx);
             if (s.Ripples)
             {
                 Array.Clear(_ripples);
@@ -286,6 +289,30 @@ public sealed class ModShaders
             Fail(s, at, ex);
             return null;
         }
+    }
+
+    // What the map of the world is drawn with (Triforge.fxh's MapPlaceAt and MapMarkAt)
+    private void SetWorldMap(Effect fx)
+    {
+        var p = fx.Parameters;
+        var m = WorldMapView.Plane;
+        p["Fade"]?.SetValue(WorldMapView.Fade);
+        p["White"]?.SetValue(0f);
+        p["Spotlight"]?.SetValue(0f);
+        p["LightMapTexture"]?.SetValue(None());   // (of the world's picture before it)
+        p["DarkWorld"]?.SetValue(WorldMapArt.DarkWorld ? 1f : 0f);
+        p["MapPlane"]?.SetValue(new Vector3(m[0], m[1], m[2]));
+        p["MapPlaneOrigin"]?.SetValue(new Vector4(m[3], m[4], m[5], m[6]));
+        p["MapPlaneDepth"]?.SetValue(new Vector2(m[7], m[8]));
+        p["MapSide"]?.SetValue(WorldMapView.Side);
+        p["MapCamera"]?.SetValue(new Vector3(WorldMapView.Zoom, WorldMapView.Pan.X, WorldMapView.Pan.Y));
+        p["MapStart"]?.SetValue(WorldMapView.Place);
+        p["MapRise"]?.SetValue(WorldMapView.Amount);
+        p["MapSky"]?.SetValue(WorldMapView.SkyShown / Math.Max(WorldMapView.Fade, 0.001f));
+        p["MapParchment"]?.SetValue(WorldMapArt.Parchment ? 1f : 0f);
+        p["MapMarks"]?.SetValue(WorldMapArt.MarkBoxes);
+        p["MapMarkShifts"]?.SetValue(WorldMapArt.MarkShifts);
+        p["MapMarkCount"]?.SetValue((float)WorldMapArt.MarkCount);
     }
 
     // Link's feet on the picture, in the game's pixels

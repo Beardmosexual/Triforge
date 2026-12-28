@@ -2,6 +2,16 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.12
+
+- **Shaders over the HD world map.** `ShaderStep.Map` with `ShaderPlace.After`, and in `Triforge.fxh` `MapPlaceAt(uv)` (the world's place under a
+  pixel), `MapMarkAt(uv)`, `MapSky`, `MapRise`, `MapParchment`. See [Shaders](wiki/Shaders.md#over-the-world-map).
+- **The map read.** `Game.World.Map.PlaceAt(painter, at)` (`PointOn` the other way round, on every map), `Style` (`MapStyle`), `SkyPresence`.
+- **The engine's own weather away.** `MapLook.AreaWeather` (the woods' fog and the swamp's rain on the map), `Game.Graphics.Sky.HideMist` (the HD
+  atmosphere's mist in the Lost Woods).
+- `MapLook.Clouds = 0` now draws no cloud, as it said: some were left. From 0.05 up nothing changed.
+- **What the player chose.** `Game.Graphics.Sky.FlashScale` (Dim flashes) and `FlashLevel`, `Game.Sound.AreEffectsOn`.
+
 ## 14.11
 
 - **Moves of a mod's own for Link.** `ModContext.AddMove(id)` (`LinkMove`): a jump, a roll, a climb, a glide. `Control`, `CanStart`, `WhileDashing`,

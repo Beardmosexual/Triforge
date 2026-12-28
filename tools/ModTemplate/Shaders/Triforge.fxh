@@ -82,6 +82,19 @@ float4 Ripples[MAX_RIPPLES];
 Texture2D NoiseTexture;
 sampler2D NoiseSampler = sampler_state { Texture = <NoiseTexture>; };
 
+// ---- for a shader of the HD world map (ShaderStep.Map): read with MapPlaceAt and MapMarkAt
+
+float MapSky;                  // how much of the map's sky shows: 0 .. 1 as the camera rises over it. A weather is multiplied by it
+float MapRise;                 // the camera on its way up: 0 on the place Link is in .. 1 the map
+float MapParchment;            // 1 on the Parchment, 0 on the Real world
+float3 MapCamera;              // the player's view: its zoom (1 the game's own view), its shift
+float3 MapPlane;               // (how the map lies: for the two functions)
+float4 MapPlaneOrigin, MapStart;
+float2 MapPlaneDepth;
+float MapSide, MapMarkCount;
+#define MAX_MAP_MARKS 24
+float4 MapMarks[MAX_MAP_MARKS], MapMarkShifts[MAX_MAP_MARKS];
+
 // ---- for a shader that draws a map (ModContext.AddShaderMap)
 
 Texture2D PreviousTexture;     // what it drew the time before
@@ -137,6 +150,55 @@ float LayerAt(float2 uv)
 
 // The world's place at uv, in the game's pixels: what is drawn by it stays on the ground as the view moves.
 float2 WorldAt(float2 uv) { return uv * SourceSize + WorldOrigin; }
+
+// The HD world map (ShaderStep.Map). MapFlatAt: the map lying flat, at uv; its view then, in parts of the world.
+float2 MapFlatAt(float2 uv)
+{
+    float aspect = SourceSize.x / SourceSize.y, up = 0.5 - uv.y;
+    up = up * 1.6 / (1.6 * 0.949235 - up * 0.314567);   // (leaning back by 0.32, seen from 1.6 picture heights)
+    float depth = (1.6 + up * 0.314567) / 1.6;
+    return 0.5 + MapCamera.yz + float2((uv.x - 0.5) * aspect * depth / aspect, -up) / MapCamera.x;
+}
+float2 MapOwnPlace(float2 uv)
+{
+    float2 s = MapFlatAt(uv) * SourceSize - 0.125;
+    float a = MapPlaneDepth.x > 0.0 ? 1.0 / lerp(MapPlaneDepth.x, MapPlaneDepth.y, s.y / 223.0) : MapPlane.x;
+    float2 h = s + float2(-MapSide - 0.5, 0.5) + MapPlaneOrigin.xy;
+    return (float2(a * h.x + MapPlane.y * h.y, MapPlane.z * h.x + a * h.y) + MapPlaneOrigin.zw - 128.0) / 256.0;
+}
+
+// The world's place under the map's pixel at uv, in the game's pixels: 0 .. 4096 across and down, past them the sea. True also while the
+// camera rises from the place Link is in and comes back down.
+float2 MapPlaceAt(float2 uv)
+{
+    float2 own = MapOwnPlace(uv);
+    float2 middle = MapOwnPlace(float2(0.5, 0.5));
+    float high = max(length(MapOwnPlace(float2(0.5, 0.55)) - MapOwnPlace(float2(0.5, 0.45))) * 10.0, MapStart.w * 1.001);
+    float low = max(MapStart.w, 1e-5);
+    float scale = exp(lerp(log(low), log(high), MapRise));
+    float2 eye = lerp(MapStart.xy + MapStart.zw * 0.5, middle, (scale - low) / (high - low));
+    float2 rising = eye + lerp((uv - 0.5) * MapStart.zw / low, (own - middle) / high, smoothstep(0.0, 1.0, MapRise)) * scale;
+    return (MapRise >= 0.9999 ? own : rising) * 4096.0;
+}
+
+// How much one of the game's marks (Link's head, a crystal) is at uv, soft at its box's edges: 0 .. 1. They are in the picture already:
+// a weather is drawn thinner there, for them to be seen.
+float MapMarkAt(float2 uv)
+{
+    float2 at = MapFlatAt(uv);
+    float mark = 0.0;
+    for (int i = 0; i < MAX_MAP_MARKS; i++)
+    {
+        if (i < MapMarkCount)
+        {
+            float2 from = MapMarks[i].xy, to = MapMarks[i].zw, middle = (from + to) * 0.5;
+            float2 g = middle + (at - middle - MapMarkShifts[i].xy) * MapCamera.x;
+            float2 outside = max(from - g, g - to) * SourceSize;
+            mark = max(mark, 1.0 - saturate(max(outside.x, outside.y) / 5.0));
+        }
+    }
+    return mark * smoothstep(0.85, 1.0, MapRise);
+}
 
 // The noise at p (one tile from 0 to 1).
 float4 NoiseAt(float2 p) { return tex2Dlod(NoiseSampler, float4((frac(p) * 256.0 + 1.0) / 258.0, 0.0, 0.0)); }

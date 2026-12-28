@@ -231,6 +231,7 @@ Everything a mod uses, as objects under Game: actors, types, behaviors, texts, g
 | [MapMarker](Triforge.Api.md#mapmarker) | enum | What the world map marks for the player ([GameStory.MapMarker](#gamestory)), as the story moves it on. |
 | [MapOpeningArgs](Triforge.Api.md#mapopeningargs) | class | The map about to open (X outdoors): [WorldEvents.MapOpening](#eventhub-worldevents). |
 | [MapPlaceName](Triforge.Api.md#mapplacename) | struct | A place's name on the world map (the Place names effect): the middle of the name (world pixels) and the name. |
+| [MapStyle](Triforge.Api.md#mapstyle) | enum | The maps of the world the player can choose ([GameMap.Style](#gamemap)). |
 | [Medallion](Triforge.Api.md#medallion) | enum | The three medallions ([WorldRules.MiseryMireMedallion](#worldrules), [WorldRules.TurtleRockMedallion](#worldrules)). |
 | [MemoryArray&lt;T&gt;](Triforge.Api.md#memoryarray-t) | class | An array of the game's RAM (by slot, by index), read and written in place. |
 | [MemoryBounds](Triforge.Api.md#memorybounds) | struct | A room's bounds as the game keeps them (room_bounds_x / y): two pairs of edges. |

@@ -18,3 +18,4 @@ The steps the game's picture goes through on its way to the screen, in their ord
 | `Grade` | 4 | The mods' colors, night, weather and fog ([GraphicsRegistry.Grade](GraphicsRegistry), [GraphicsRegistry.Sky](GraphicsRegistry)). |
 | `Hud` | 5 | The HUD laid over the finished world: before it, the whole world with what mods draw in it ([HudDrawings.AddUnder](HudDrawings)); after it, the whole picture. Nothing goes in its place. |
 | `Screen` | 6 | The player's screen effect (CRT, Scanlines...), over everything, the maps and the title screen too. |
+| `Map` | 7 | The HD map of the world (Real world, Parchment), with the game's marks on it and before the HUD: a weather, a light, a border of a mod's own. After it alone. Drawn while that map shows ([GameMap.Style](GameMap)), where the steps from the filter to the colors are not; `MapPlaceAt` of Triforge.fxh says which place of the world is under a pixel. |
