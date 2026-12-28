@@ -331,6 +331,10 @@ public static partial class PlayerOam
     };
 
     private static readonly byte[] kShieldStuff_oam_index_ptrs_1 = { 36, 20, 36, 8, 32, 36, 20, 36, 36, 36, 16, 28 };
+    /// <summary>Port (<see cref="LeftHanded"/>): the OAM place of what he holds behind his body, from the start of OAM.</summary>
+    internal static int BehindLinkOamPos => sort_sprites_offset_into_oam_buffer +
+        (draw_water_ripples_or_grass != 0 ? kSwordStuff_oam_index_ptrs_1 : kSwordStuff_oam_index_ptrs_0)[LeftHanded.kOrder];
+
     private static readonly byte[] kShieldStuff_oam_index_ptrs_0 = { 28, 0, 28, 0, 24, 28, 12, 28, 36, 28, 8, 8 };
     private static readonly byte[] kLinkBody_oam_index_0 = { 20, 28, 8, 16, 0, 20, 24, 0, 16, 4, 16, 28 };
     private static readonly byte[] kLinkBody_oam_index_1 = { 28, 36, 16, 24, 8, 28, 36, 8, 16, 12, 24, 36 };
@@ -463,7 +467,7 @@ public static partial class PlayerOam
         if (link_sword_type == 0 || link_sword_type == 0xff) return;
         if (link_sword_type >= 2 && button_b_frames < 9)
         {
-            int i = button_b_frames + ((link_direction_facing >> 1) * 9);
+            int i = LeftHanded.Swing(button_b_frames) + ((link_direction_facing >> 1) * 9);
             if ((byte)kSwordTipSomething[i] != 0xff)
             {
                 player_oam_y_offset = (byte)kSwordOamYOffs_Good[i];
@@ -471,7 +475,7 @@ public static partial class PlayerOam
                 return;
             }
         }
-        byte offs = button_b_frames;
+        byte offs = (byte)LeftHanded.Swing(button_b_frames);
         if (offs == 9) return;
         byte y = 39;
         if (offs >= 10) { offs -= 10; y = 3; }
@@ -529,6 +533,7 @@ public static partial class PlayerOam
 
     private static void LinkOam_MainBody()
     {
+        LeftHanded.Begin();   // port
         if (GameHost.Player.LinkHidden || ExtCamera.Active && ExtCamera.LinkOffView)
             return;   // port: a mod draws Link, or leads the camera away from him (his OAM y would wrap)
         ushort y_coord_backup = link_y_coord;
@@ -719,7 +724,7 @@ public static partial class PlayerOam
             }
             else
             {
-                yt = 0x27; rt = button_b_frames;
+                yt = 0x27; rt = (byte)LeftHanded.Swing(button_b_frames);   // port: LeftHanded
                 if (rt >= 9) { yt = 3; rt -= 10; }
             }
         }
@@ -733,6 +738,10 @@ public static partial class PlayerOam
         int dir = link_direction_facing >> 1;
         int r2 = (int)kPlayerOamOtherOffs[dir * 40 + yt] + rt;
         int r4loc = kPlayerOamSpriteLocs[r2];
+        bool leftHanded = LeftHanded.Shows(yt, rt);   // port: facing right, the sword on his far side and the shield before him
+        bool carries = LeftHanded.Carries(yt) && GameHost.StoryAnswer(GameHost.kStoryEquipment, sram_progress_indicator != 0);   // port: walking right, the shield on his near arm
+        int bodyPicture = leftHanded ? LeftHanded.Body(yt, rt) : carries ? LeftHanded.CarryingBody(yt, rt, kLinkDmaGraphicsIndices[r2]) : kLinkDmaGraphicsIndices[r2];
+        if (carries || LeftHanded.Behind(yt, rt)) r4loc = LeftHanded.kOrder;
 
         link_palette_bits_of_oam = palette_swap_flag != 0 ? (ushort)0 : (ushort)0xe00;
         link_dma_var1 = link_dma_var2 = 0;
@@ -749,7 +758,7 @@ public static partial class PlayerOam
                 link_dma_var1 = (ushort)(bank1 * 2);
                 int oam_pos = ((scratch_0_var != 0 ? kPlayerOam_Tab19B : kPlayerOam_Tab19A)[r4loc] + sort_sprites_offset_into_oam_buffer) >> 2;
                 byte zt = (byte)(((short)link_z_coord >= 0 || (byte)link_z_coord < 0xf0) ? (byte)link_z_coord : 0);
-                OamSetY(oam_pos, (byte)(kPlayerOam_Spr1Y[j] + ycoord - zt));
+                OamSetY(oam_pos, (byte)(kPlayerOam_Spr1Y[j] + ycoord - zt - (leftHanded ? LeftHanded.HandUp(yt) : 0)));
                 OamSetX(oam_pos, (byte)(kPlayerOam_Spr1X[j] + xcoord));
                 ushort q = PrioWord(bank1 >> 1);
                 q = (bank1 & 1) != 0 ? (ushort)(q << 4) : q;
@@ -781,7 +790,7 @@ public static partial class PlayerOam
         else if (PlayerOam_WantInvokeSword() && !LinkOam_SetWeaponVRAMOffsets(r2, ref sr))
         {
             byte zcoord = (byte)(((short)link_z_coord >= 0 || (byte)link_z_coord < 0xf0) ? (byte)link_z_coord : 0);
-            byte oam_y = (byte)(kDrawSword_y[r2] + ycoord - zcoord);
+            byte oam_y = (byte)(kDrawSword_y[r2] + ycoord - zcoord - (leftHanded ? LeftHanded.HandUp(yt) : 0));
             byte oam_x = (byte)(kDrawSword_x[r2] + xcoord);
 
             if ((link_item_in_hand & 2) != 0 ? (player_handler_timer == 2 && link_delay_timer_spin_attack == 15) : ((link_item_in_hand & 5) == 0))
@@ -823,13 +832,16 @@ public static partial class PlayerOam
         }
 
         // Shield drawing
-        if (link_shield_type != 0 && GameHost.StoryAnswer(GameHost.kStoryEquipment, sram_progress_indicator != 0) && !LinkOam_SetEquipmentVRAMOffsets(r2, ref sr))
+        if (link_shield_type != 0 && GameHost.StoryAnswer(GameHost.kStoryEquipment, sram_progress_indicator != 0) && !LinkOam_SetEquipmentVRAMOffsets(r2, ref sr, leftHanded))
         {
             byte zcoord = (byte)(((short)link_z_coord >= 0 || (byte)link_z_coord < 0xf0) ? (byte)link_z_coord : 0);
-            byte oam_y = (byte)(kShieldStuff_y[r2] + ycoord - 1 - zcoord);
-            byte oam_x = (byte)(kShieldStuff_x[r2] + xcoord);
+            int body = bodyPicture;
+            int shield_x = leftHanded ? kLinkSpriteBodys_x[body] + LeftHanded.kShieldX : kShieldStuff_x[r2];
+            int shield_y = leftHanded ? kLinkSpriteBodys_y[body] + LeftHanded.kShieldY : kShieldStuff_y[r2];
+            byte oam_y = (byte)(shield_y + ycoord - 1 - zcoord);
+            byte oam_x = (byte)(shield_x + xcoord);
 
-            LinkOam_CalculateXOffsetRelativeLink((byte)kShieldStuff_x[r2]);
+            LinkOam_CalculateXOffsetRelativeLink((byte)shield_x);
 
             ushort oam_pal = (ushort)((link_palette_bits_of_oam >> 8) != 0 ? 0xa00 : 0x600);
             int oam_pos = ((scratch_0_var != 0 ? kShieldStuff_oam_index_ptrs_1 : kShieldStuff_oam_index_ptrs_0)[r4loc] + sort_sprites_offset_into_oam_buffer) >> 2;
@@ -892,7 +904,7 @@ public static partial class PlayerOam
         // Link body
         {
             int oam_pos = ((scratch_0_var != 0 ? kLinkBody_oam_index_1 : kLinkBody_oam_index_0)[r4loc] + sort_sprites_offset_into_oam_buffer) >> 2;
-            int j = kLinkDmaGraphicsIndices[r2];
+            int j = bodyPicture;   // port: LeftHanded
             link_dma_graphics_index = (ushort)(j * 2);
 
             if (link_visibility_status != 12)
@@ -987,9 +999,9 @@ public static partial class PlayerOam
         return false;
     }
 
-    private static bool LinkOam_SetEquipmentVRAMOffsets(int r2, ref SwordResult sr)
+    private static bool LinkOam_SetEquipmentVRAMOffsets(int r2, ref SwordResult sr, bool leftHanded)
     {
-        byte j = (byte)kPlayerOam_ShieldStuff_array1[r2];
+        byte j = leftHanded ? (byte)0 : (byte)kPlayerOam_ShieldStuff_array1[r2];   // port: 0, the shield seen from the front
         sr.r6 = j;
         if (j == 0xff) return true;
         byte y = kPlayerOam_ShieldStuff_array2[j];
@@ -1013,7 +1025,7 @@ public static partial class PlayerOam
         if (link_sword_type == 0 || link_sword_type == 1 || link_sword_type == 0xff || (button_mask_b_y & 0x80) == 0 || button_b_frames >= 9)
             return oam_pos;
 
-        int i = (link_direction_facing >> 1) * 9 + button_b_frames;
+        int i = (link_direction_facing >> 1) * 9 + LeftHanded.Swing(button_b_frames);
         ushort td = kSwordTipSomething[i];
         if (td == 0xffff) return oam_pos;
         td = (ushort)((td & ~0x3000) | oam_priority_value);
@@ -1022,7 +1034,7 @@ public static partial class PlayerOam
         player_oam_x_offset = (byte)kSwordOamXOffs_Good[i];
         player_oam_y_offset = (byte)kSwordOamYOffs_Good[i];
         oam_x = (byte)(oam_x + player_oam_x_offset);
-        oam_y = (byte)(oam_y + player_oam_y_offset);
+        oam_y = (byte)(oam_y + player_oam_y_offset - (LeftHanded.Shows(39) ? LeftHanded.kHandUp : 0));   // port: LeftHanded
         OamSetXY(oam_pos, oam_x, oam_y);
         LinkOam_CalculateXOffsetRelativeLink(player_oam_x_offset);
         LinkOam_SetExt(oam_pos, (byte)bit9_of_xcoord);

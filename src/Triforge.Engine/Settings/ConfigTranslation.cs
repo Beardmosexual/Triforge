@@ -118,5 +118,6 @@ public static class ConfigTranslation
         ("Features", "GameChangingBugFixes", B(o.GameChangingBugFixes)),
         ("Features", "CancelBirdTravel", B(o.CancelBirdTravel)),
         ("Features", "AutomaticTranslation", B(o.AutomaticTranslation)),
+        ("Features", "LeftHanded", B(o.LeftHanded)),
     };
 }

@@ -72,6 +72,7 @@ How the game plays. Each game file has its own choices.
 | Sword picks up items | Off, On | Off | A sword swing picks up hearts, rupees and other items lying on the ground. |
 | Sword breaks pots | Off, On | Off | With the Master Sword or a better sword, a swing breaks pots. |
 | The first sword too | Off, On | Off | With **Sword breaks pots**, the first sword of the game breaks them too. |
+| Left-handed Link | Off, On | Off | Link always holds his sword and items in his left hand, and his shield on his right arm. In the original game, he is the mirror image of himself when he faces right, and so swaps hands. With the sword held out to the right, his shield now blocks from below instead of from above. The bow, the bug net and the shovel stay as they are: they take both hands. |
 | Four bombs at once | Off, On | Off | Up to four bombs on screen at the same time (the original game allows two). |
 | Big wallet | Off, On | Off | The wallet holds ten times more rupees; the counter shows the extra digit. |
 | Cancel the bird's flight | Off, On | Off | While choosing where the bird flies, X cancels the trip and leaves Link where he was. |

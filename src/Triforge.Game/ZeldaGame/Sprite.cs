@@ -2124,6 +2124,13 @@ public static partial class Sprite
         return Sprite_CheckDamageToLink_ignore_layer(k);
     }
 
+    /// <summary>
+    /// The side Link's shield covers (0 above, 2 below, 4 left, 6 right) when he faces <paramref name="facing"/>, with his
+    /// sword out or not. Port: facing right with it out, below instead of above for a left-handed Link (LeftHanded).
+    /// </summary>
+    public static byte ShieldSide(int facing, bool swordOut) =>
+        !swordOut ? (byte)facing : facing == 6 && LeftHanded.On ? (byte)2 : kSpriteDamage_Tab2[facing >> 1];
+
     public static bool Sprite_CheckDamageToLink_ignore_layer(int k)
     {
         bool carry;
@@ -2149,7 +2156,7 @@ public static partial class Sprite
         if (!do_damage)
         {
             sprite_state[k] = 0;
-            t = (byte)(button_b_frames != 0 ? kSpriteDamage_Tab2[link_direction_facing >> 1] : link_direction_facing);
+            t = ShieldSide(link_direction_facing, button_b_frames != 0);
             if (t != kSpriteDamage_Tab3[sprite_D[k]])
                 do_damage = true;
         }

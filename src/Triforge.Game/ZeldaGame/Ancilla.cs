@@ -2253,7 +2253,7 @@ public static partial class Ancilla
         byte r = GetRandomNumber();
         Ancilla_SetXY(k,
             link_x_coord + x + kSwordChargeSparkle_X[j] + ((r & m1) >> 4),
-            link_y_coord + y + kSwordChargeSparkle_Y[j] + (r & m0));
+            link_y_coord + y + kSwordChargeSparkle_Y[j] + (r & m0) - (LeftHanded.Shows(2) ? LeftHanded.kHandUp : 0));   // port: LeftHanded
     }
 
     // =========================================================================

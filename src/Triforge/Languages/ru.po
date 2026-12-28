@@ -5539,6 +5539,14 @@ msgstr "Автоматический перевод"
 msgid "Once Link has the Book of Mudora, press A to read the ancient Hylian texts, whatever item he has equipped. It works just as if he used the book: the Desert Palace opens, and the tablets of Ether and Bombos give their magic if he has the Master Sword. In the original game, the book must be equipped."
 msgstr "Когда у Линка есть Книга Мудоры, нажмите A, чтобы прочитать древние хилианские тексты, какой бы предмет ни был выбран. Всё как при использовании книги: Пустынный дворец открывается, а плиты Этера и Бомбоса отдают магию, если есть Мастер-меч. В оригинале книгу нужно выбрать."
 
+#. the options, tab GAME FILE, "Left-handed Link"
+msgid "Left-handed Link"
+msgstr ""
+
+#. the options, tab GAME FILE, "Left-handed Link"
+msgid "Link always holds his sword and items in his left hand, and his shield on his right arm. In the original game, he swaps hands when he faces right. With the sword held out to the right, his shield now blocks from below instead of from above."
+msgstr ""
+
 #. the options, tab GAME FILE, "Achievements"
 msgid "Achievements are unlocked as this game file is played: the game's own and those of the mods. Each game file has its own. Off, nothing is unlocked and nothing pops up. They are listed in the pause menu."
 msgstr "Достижения открываются по ходу этого сохранения: и самой игры, и модов. У каждого сохранения они свои. Если выключить, ничего не открывается и не всплывает. Список есть в меню паузы."
