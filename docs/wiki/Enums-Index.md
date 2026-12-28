@@ -52,6 +52,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [MailColor](MailColor) | 3 | The color of Link's mail (his tunic): the game's levels 0-2. |
 | [MapIcon](MapIcon) | 8 | The icons of the world map's marks. |
 | [MapMarker](MapMarker) | 8 | What the world map marks for the player ([GameStory.MapMarker](GameStory)), as the story moves it on. |
+| [MapStyle](MapStyle) | 4 | The maps of the world the player can choose ([GameMap.Style](GameMap)). |
 | [Medallion](Medallion) | 3 | The three medallions ([WorldRules.MiseryMireMedallion](WorldRules), [WorldRules.TurtleRockMedallion](WorldRules)). |
 | [MenuPicture](MenuPicture) | 7 | The item menu's pictures that are no item's ([ItemRegistry.MenuIcon](ItemRegistry)): the pendants, a dungeon's map, compass and big key, a whole heart. |
 | [MessageId](MessageId) | 397 | The game's messages ([TextRegistry](TextRegistry): `Game.Texts[MessageId.SignLostWoods]`), named after who says them and what they say in the game's English text. The same message in every version of the game; a mod's own messages are the [Message](Message) that [TextRegistry.Add](TextRegistry) gives. |
@@ -89,7 +90,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [Season](Season) | 4 | The four seasons, in their order. |
 | [SecretKind](SecretKind) | 5 | What an overworld secret is: one of the specials named here (the game's codes 0x80 on), or an item drop (the game's codes 0x01-0x7F, as `(SecretKind)code`). |
 | [ShaderPlace](ShaderPlace) | 3 | Where a mod's shader goes by its [ShaderStep](ShaderStep). |
-| [ShaderStep](ShaderStep) | 7 | The steps the game's picture goes through on its way to the screen, in their order. A mod's shader goes before one, after one or in its place ([ModContext.AddShader](ModContext)). Those up to [ShaderStep.Hud](ShaderStep) work on the world: they are drawn where Link is, never over the maps, the title screen or the file select. |
+| [ShaderStep](ShaderStep) | 8 | The steps the game's picture goes through on its way to the screen, in their order. A mod's shader goes before one, after one or in its place ([ModContext.AddShader](ModContext)). Those up to [ShaderStep.Hud](ShaderStep) work on the world: they are drawn where Link is, never over the maps, the title screen or the file select. |
 | [SheetKind](SheetKind) | 2 | What a graphics sheet holds. |
 | [ShopWareKind](ShopWareKind) | 10 | A ware of the game's shops (the shopkeeper's subtype, [ShopPlace.Ware](ShopPlace)). |
 | [SideQuests](SideQuests) | 7 | The side quests done in the game file ([GameStory.SideQuests](GameStory)). |

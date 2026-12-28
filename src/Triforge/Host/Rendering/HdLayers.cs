@@ -93,7 +93,7 @@ public sealed class HdLayers
         _underMap = UnderOn && _underLeft > 0;
         if (_underLeft > 0)
             _underLeft--;
-        Mods.Choose(GameHost.PortAdditions && !IsPreview, !WorldMapArt.Drawn && !ZeldaRtl.DungeonMapShown);
+        Mods.Choose(GameHost.PortAdditions && !IsPreview, !WorldMapArt.Drawn && !ZeldaRtl.DungeonMapShown, WorldMapArt.Drawn);
         var ppu = ZeldaRtl.Env.ppu;
         ppu.enhCapture = NeedWater || NeedLightMap || Mods.NeedScene;
         ppu.extMixKept = WaterOn || Mods.AtWater;   // (the water is drawn over the picture: what is see-through goes over it)
@@ -253,6 +253,7 @@ public sealed class HdLayers
                 var (edge, start) = ZeldaGame.OwOverlay.Edge;
                 fx.Parameters["WeatherEdge"]?.SetValue(new Vector4(edge.X, edge.Y, start.X, start.Y));
                 fx.Parameters["CloudStrength"].SetValue(cfg.EnhAtmosphere ? 1f : 0f);
+                fx.Parameters["MistShows"]?.SetValue(Presentation.Hd.SkyFx.HideMist ? 0f : 1f);
                 fx.Parameters["CloudShadowStrength"].SetValue(cfg.EnhCloudShadows ? 1f : 0f);
                 fx.Parameters["MiasmaStrength"].SetValue(cfg.EnhDarkMiasma ? 1f : 0f);
                 fx.Parameters["ShadowStrength"].SetValue(cfg.EnhShadows ? 1f : 0f);

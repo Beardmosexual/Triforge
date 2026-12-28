@@ -1177,8 +1177,18 @@ Game.Graphics.Sky {   // a Sky
     void Flash(float strength = 1);   // lightning over the picture, fades in ~0.5 s
     bool HideGameRain;            // 3.5: the story's rainy night not drawn (its overlay = drops, dark, flashes: the color
                                   // math outdoors), the mod draws its own; drawing only, the game's sounds kept, Mire's rain kept
+    bool HideMist;                // 14.12: the HD atmosphere's mist in the Lost Woods not drawn (the game's own fog there stays)
+    float FlashScale;             // 14.12: 1, or 3/14 with the player's Dim flashes: multiply a flashing light of the mod's own by it
+    float FlashLevel;             // 14.12: what is left of the last Flash, 0 .. 1.5
     void Reset();
 }
+Game.World.Map {   // 14.12: the world map on the picture being drawn (docs/wiki/Shaders.md#over-the-world-map for a shader over it)
+    MapStyle Style;               // the player's: Original, OriginalHd, RealWorld, Parchment
+    Vector2? PlaceAt(UiPainter painter, Vector2 at);   // the world's point under a point of the window, on all four (PointOn the other way round)
+    float SkyPresence;            // Real world: 0..1 as its sky comes, before the marks do (Presence)
+    MapLook Look { float Clouds; bool AreaWeather; }   // 0: not one cloud; false: no fog over the woods, no rain over the swamp
+}
+Game.Sound.AreEffectsOn;          // 14.12: the player has the sound effects on
 Game.Graphics.Grade {   // a ScreenGrade: over the game's picture, never the HUD / text boxes
     float Red, Green, Blue;       // multiply (1)
     float Saturation;             // 1; 0 grey .. 2

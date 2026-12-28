@@ -1017,6 +1017,7 @@ technique Lights { pass P0 { VertexShader = compile VS_SHADERMODEL QuadVS(); Pix
 // Atmosphere: same map as Lights (B = soft contact shadows, A = HUD). Cloud shadows drift over the overworld, mist
 // in the Lost Woods, fine rain during the storm, a colder grade in the Dark World. All pinned to the world.
 float LostWoods, CloudStrength, CloudShadowStrength, ShadowStrength, MiasmaStrength;
+float MistShows;   // 0: a mod hides the woods' mist (Game.Graphics.Sky.HideMist), 1: as ever
 // Where the rain or the woods' mist ends beside a neighbour area (the open world), as the game's overlay there does: per
 // direction, how much a world pixel adds and its start; both 0 and 1: everywhere.
 float4 WeatherEdge;   // x, y: the growth a pixel east, south; z, w: the values at the world's corner
@@ -1089,7 +1090,7 @@ float4 AtmospherePSFull(VertexShaderOutput input)
         if (LostWoods > 0.0)
         {
             float mist = Fbm(wp / 80.0 + float2(t * 0.05, -t * 0.02));
-            c = lerp(c, float3(0.86, 0.92, 0.86), smoothstep(0.40, 0.90, mist) * 0.22 * CloudStrength * LostWoods * weather);
+            c = lerp(c, float3(0.86, 0.92, 0.86), smoothstep(0.40, 0.90, mist) * 0.22 * CloudStrength * LostWoods * weather * MistShows);
         }
         if (RainFalls > 0.5)   // the drops, their splashes (not under cover)
         {

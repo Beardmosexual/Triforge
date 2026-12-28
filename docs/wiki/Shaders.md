@@ -43,6 +43,7 @@ The picture goes through these steps, in this order (`ShaderStep`):
 | `Grade` | The mods' colors, night, weather and fog |
 | `Hud` | The HUD laid over the finished world. A shader goes before it or after it, not in its place |
 | `Screen` | The player's screen effect (CRT, Scanlines...) |
+| `Map` | The HD world map (Real world, Parchment), instead of all from `Filter` to `Grade`: see [Over the world map](#over-the-world-map) |
 
 And where a shader goes by its step (`ShaderPlace`):
 
@@ -52,7 +53,7 @@ And where a shader goes by its step (`ShaderPlace`):
 
 The steps up to `Hud` with `Before` belong to the world: they are drawn where Link is, not over the maps, the title screen
 or the file select. End them with `Result(color, input.Uv)`, which leaves the HUD and the texts alone and follows the game's fades.
-From `Hud` with `After`, the shader has the whole picture: read it with `WholePictureAt` and end with `WholeResult`.
+`Map` is the world map's own step. From `Hud` with `After`, the shader has the whole picture: read it with `WholePictureAt` and end with `WholeResult`.
 
 ## What a shader can read
 
@@ -68,6 +69,41 @@ Name it and the engine gives it. The engine makes only the maps some shader uses
 - **A noise that repeats:** `NoiseAt(p)`.
 
 `Triforge.fxh` says what each channel holds. Use `WorldAt` for a pattern that must stay on the ground as the view moves.
+
+## Over the world map
+
+A shader of the step `Map` is drawn over the HD world map, with `After`: a weather, the night, a border. The marks are in the picture
+already, and the HUD's line of keys comes over it.
+
+```hlsl
+#include "Triforge.fxh"
+
+float2 Middle;   // a place of the world, in its pixels
+
+float4 FogPS(PixelInput input) : COLOR
+{
+    float2 place = MapPlaceAt(input.Uv);
+    float fog = saturate(1.0 - length(place - Middle) / 700.0) * MapSky * (1.0 - 0.8 * MapMarkAt(input.Uv));
+    return Result(lerp(PictureAt(input.Uv), 0.9, fog), input.Uv);
+}
+TECHNIQUE(Fog, FogPS)
+```
+
+```csharp
+using Microsoft.Xna.Framework;
+
+ModShader fog = context.AddShader("Shaders/Fog.mgfx", ShaderStep.Map, ShaderPlace.After);
+fog.Drawing = s => s.Set("Middle", new Vector2(Game.Link.X, Game.Link.Y));
+```
+
+- `MapPlaceAt(uv)`: the place of the world under a pixel, 0 to 4096 across and down. It stays right as the player zooms and moves, and while the
+  camera rises from the place Link is in and comes back.
+- `MapSky`: 0 to 1 as the camera rises. What is in the sky is multiplied by it. `MapRise` is the whole way up.
+- `MapMarkAt(uv)`: 1 on one of the game's marks. Draw thinner there, so that the player still finds Link.
+- `DarkWorld`, `MapParchment` (1 on the Parchment), `Time`, `NoiseAt(p)`.
+
+To draw a sky of the mod's own, take the engine's away: `Game.World.Map.Look.Clouds = 0` and `Look.AreaWeather = false`. The game's own map
+(Original, Original HD) has no `Map` step: `Game.World.Map.Style` says which one the player chose.
 
 ## The mod's own values and pictures
 

@@ -204,6 +204,9 @@ public sealed partial class ShaderPipeline
                 passes.RemoveAt(0);
                 at--;
             }
+            var onMap = _screenEffectFailed || !WorldMapView.Drawn ? Array.Empty<string>() : mods.At(FxStep.Map, FxPlace.After);
+            passes.InsertRange(0, onMap);   // the mods' own over it, before all else
+            at += onMap.Count;
         }
         else if (!_screenEffectFailed && !modFilter && Shaders.Chain(cfg.Filter) is { } chain)
             src = RunChain(chain, src, _chainTargets);
@@ -513,7 +516,7 @@ public sealed partial class ShaderPipeline
         fx.Parameters["PropsTexture"]?.SetValue(Props());
         var look = Api.Game.World.Map.Look;   // (a mod's: the hour, the season, the weather)
         fx.Parameters["MapNight"]?.SetValue(Math.Clamp(look.Night, 0f, 1f));
-        fx.Parameters["MapClouds"]?.SetValue(Math.Clamp(look.Clouds, 0f, 1f));
+        fx.Parameters["MapClouds"]?.SetValue(Math.Min(look.Clouds, 1f) - Math.Max(0f, 0.05f - look.Clouds) * 80f);   // (its scale leaves some at 0: far below it, none)
         fx.Parameters["MapOvercast"]?.SetValue(Math.Clamp(look.Overcast, 0f, 1f));
         fx.Parameters["MapRain"]?.SetValue(Math.Clamp(look.Rain, 0f, 1f));
         fx.Parameters["MapSnow"]?.SetValue(Math.Clamp(look.Snow, 0f, 1f));
@@ -523,7 +526,7 @@ public sealed partial class ShaderPipeline
         fx.Parameters["NoiseTexture"]?.SetValue(_hd.NoiseTexture());
         fx.Parameters["CloudTime"]?.SetValue(_hd.CloudTime);
         fx.Parameters["DarkWorld"]?.SetValue(dark ? 1f : 0f);
-        fx.Parameters["AreaWeather"]?.SetValue(new Vector2(WorldMapArt.HasWoodsFog ? 1f : 0f, WorldMapArt.HasSwampRain ? 1f : 0f));
+        fx.Parameters["AreaWeather"]?.SetValue(look.AreaWeather ? new Vector2(WorldMapArt.HasWoodsFog ? 1f : 0f, WorldMapArt.HasSwampRain ? 1f : 0f) : Vector2.Zero);
         fx.Parameters["WorldMargin"]?.SetValue((float)WorldMapArt.Margin / WorldMapArt.TextureSize);
         fx.Parameters["Units"]?.SetValue(new Vector2(1f / WorldMapArt.TextureSize, 1f / 256));
         var names = Engine.Settings.SettingsStore.General.Effects.MapNames;
