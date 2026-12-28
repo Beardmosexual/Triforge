@@ -40,7 +40,8 @@ Game.Events.Frame.Ended.Subscribe(e =>
 | `DrawWorldInFront` | At a world position, over everything of the world. |
 | `DrawScreen`, `DrawScreenInFront` | At a screen position. |
 | `DrawHud` | With the game's HUD, hidden when it is. |
-| `DrawBackdrop`, `DrawBackdropTiled`, `DrawBackdropWorld` | Behind the game's picture. |
+| `DrawBackdrop`, `DrawBackdropTiled`, `DrawBackdropWorld`, `DrawBackdropStill` | Behind the game's picture. |
+| `DrawWindowInFront` | A window in the room onto a picture that stays still. |
 | `DrawShadow` | The game's small shadow, at a world position. |
 
 ## See-through, turned, resized

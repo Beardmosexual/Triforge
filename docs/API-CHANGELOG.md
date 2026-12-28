@@ -7,6 +7,10 @@ One section per version of the modding API (`ModApi.Version`). A major version m
 - **A mod for the original game only.** `Mod.OriginalGameOnly` (`originalGameOnly` in mod.json): with `true` the mod stays off when a hack
   (Parallel Worlds) is played; the launcher and the log say so. See [How a mod works](wiki/How-a-Mod-Works.md).
 - In Parallel Worlds `Dungeon.Map` has no floors: its dungeons have no map.
+- **Pictures that stay still with motion smoothing.** `Game.Graphics.DrawBackdropStill`: a backdrop that keeps its place on the screen in the
+  pictures between two of the game's frames too (land far below, a sky). `DrawWindowInFront`: a window in the room onto such a picture.
+- Sprites that work anywhere: a Geldman, Leever, Blob, Wizzrobe and StalfosKnight have their own graphics too, and a pot Link lifts near a
+  foe keeps the place's.
 
 ## 14.19
 

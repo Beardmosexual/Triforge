@@ -1429,6 +1429,8 @@ Game.Graphics
     // behind every layer of the game, where it shows its backdrop color (later drawn = in front):
     void DrawBackdrop(ModImage, int frame, int x, int y, bool flipX = false, bool flipY = false);   // screen position
     void DrawBackdropWorld(ModImage, int frame, int x, int y);
+    void DrawBackdropStill(ModImage, int frame, int x, int y);   // 14.27: keeps its place on the screen between two frames too (motion smoothing)
+    void DrawWindowInFront(ModImage, int srcX, int srcY, int width, int height, int x, int y);   // 14.27: a window in the room onto a still picture
     void DrawBackdropTiled(ModImage, int frame, int offsetX, int offsetY);   // fills the view (parallax: -CameraX / 2)
     void HideGameLayers(bool background /*BG2*/, bool foreground /*BG1*/);   // this frame; tiles still collide
 }

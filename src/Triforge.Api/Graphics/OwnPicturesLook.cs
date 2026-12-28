@@ -84,6 +84,8 @@ internal static class OwnGraphics
         if (k < 0 || k >= slots) return false;
         if (s_inherited.Length < slots) Array.Resize(ref s_inherited, slots);
         s_inherited[k] = null;
+        // (a pot, a bush or a stone Link lifted: no foe made it, its graphics are the place's)
+        if (type == SpriteId.ThrownItem) return false;
         int x = sprite_x_lo[k] | sprite_x_hi[k] << 8, y = sprite_y_lo[k] | sprite_y_hi[k] << 8;
         Triforge.Snes.Ppu.AreaBank best = null;
         // (within 64 pixels: a sprite is made where its maker is, give or take its own offset - Vitreous's eyes around
@@ -124,7 +126,10 @@ internal static class OwnGraphics
     private static Triforge.Snes.Ppu.AreaBank BankOf(SpriteId type)
     {
         if (s_banks.TryGetValue(type, out var known)) return known;
-        var f = Game.Sprites[type].Pictures.Frame(0);
+        // (some show nothing in their first moment - a Geldman, a Leever, a Blob, a Wizzrobe, a StalfosKnight, under the floor or
+        // unseen yet: their graphics are taken from a later one)
+        var pictures = Game.Sprites[type].Pictures;
+        var f = pictures.Frame(0) ?? pictures.Frame(2, 0, 1) ?? pictures.Frame(2, 0, 2);
         Triforge.Snes.Ppu.AreaBank bank = null;
         if (f?.SpriteVram != null && f.Colours.Length >= 128)
         {
