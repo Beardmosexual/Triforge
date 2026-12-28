@@ -115,7 +115,7 @@ public sealed class Room : IPlace
     /// <summary>Which room it is: one of the game's by its name, or a mod's (<see cref="RoomRegistry.NewId"/>).</summary>
     public RoomId Id => (RoomId)Number;
     /// <summary>Its <see cref="RoomId"/>'s name for a room that has one; else "room" and its number.</summary>
-    public string Name => Enum.IsDefined(Id) ? Id.ToString() : $"room 0x{Number:X3}";
+    public string Name => Enum.IsDefined(Id) && !ZeldaGame.ParallelWorlds.On ? Id.ToString() : $"room 0x{Number:X3}";   // (a hack's rooms are other ones)
     /// <summary>Always true: a room is never removed.</summary>
     public bool Exists => true;
     /// <inheritdoc/>
@@ -298,7 +298,8 @@ public sealed partial class Area : IPlace
     public AreaId Id { get; }
     int IPlace.Id => _id;
     /// <summary>Its name in the API ("LinksHouse"; "area 0x83" for one with none).</summary>
-    public string Name => Enum.IsDefined(Id) ? Id.ToString() : $"area 0x{_id:X2}";
+    public string Name => ZeldaGame.ParallelWorlds.On ? ZeldaGame.PwMapNames.OfArea(_id) ?? $"area 0x{_id:X2}"   // (a hack's areas are other ones)
+        : Enum.IsDefined(Id) ? Id.ToString() : $"area 0x{_id:X2}";
     /// <summary>Always true: an area is never removed.</summary>
     public bool Exists => true;
     /// <inheritdoc/>
@@ -572,7 +573,7 @@ public sealed class Dungeon
     /// <summary>Its name ("Eastern Palace"); set: one of its own (null: the game's again).</summary>
     public string Name
     {
-        get => OwnNames != null && _id < OwnNames.Length && OwnNames[_id] != null ? OwnNames[_id] : kNames[_id];
+        get => OwnNames != null && _id < OwnNames.Length && OwnNames[_id] != null ? OwnNames[_id] : OriginalName;
         set
         {
             OwnNames ??= new string[16];
@@ -581,7 +582,9 @@ public sealed class Dungeon
     }
 
     /// <summary>Its name in the game.</summary>
-    public string OriginalName => kNames[_id];
+    public string OriginalName => ZeldaGame.ParallelWorlds.On ? s_hackNames[_id] ??= ZeldaGame.PwMapNames.OfDungeon(_id) ?? $"dungeon {_id}" : kNames[_id];
+
+    private static readonly string[] s_hackNames = new string[16];   // (a hack's: as its own menu writes them)
 
     // the game data's own names (the editor's database), null each: the game's
     internal static string[] OwnNames;
@@ -642,7 +645,7 @@ public sealed class Dungeon
     private DungeonMap ReadMap()
     {
         var rooms = new List<(int, int, int, int, RoomQuarters)>();
-        var (low, high) = ZeldaGame.Messaging.DungeonFloors(_id);
+        var (low, high) = ZeldaGame.Messaging.DungeonsHaveMaps ? ZeldaGame.Messaging.DungeonFloors(_id) : (0, -1);   // (a hack's without: no floors)
         for (int floor = low; floor <= high; floor++)
         {
             var on = ZeldaGame.Messaging.DungeonFloorRooms(_id, floor);

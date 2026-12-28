@@ -2172,12 +2172,12 @@ public static partial class SpriteMain
         if ((sprite_subtype[k] & 7) < 5)
         {
             if (sprite_wallcoll[k] == 0)
-                Sprite_MoveXY(k);
+                ParallelWorlds.GuardMoves(k);
             Sprite_CheckTileCollision(k);
         }
         else
         {
-            Sprite_MoveXY(k);
+            ParallelWorlds.GuardMoves(k);
         }
         if (sprite_ai_state[k] != 4)
             sprite_G[k] = 0;
@@ -2342,7 +2342,7 @@ public static partial class SpriteMain
         Guard_ParrySwordAttacks(k);
         if (Sprite_ReturnIfRecoiling(k)) return;
         if (sprite_wallcoll[k] == 0)
-            Sprite_MoveXY(k);
+            ParallelWorlds.GuardMoves(k);
         Sprite_CheckTileCollision(k);
         Sprite_CheckDamageToLink(k);
         if (((k ^ frame_counter) & 15) == 0)
@@ -2376,7 +2376,7 @@ public static partial class SpriteMain
         Guard_ParrySwordAttacks(k);
         if (Sprite_ReturnIfRecoiling(k)) return;
         if (sprite_wallcoll[k] == 0)
-            Sprite_MoveXY(k);
+            ParallelWorlds.GuardMoves(k);
         Sprite_CheckTileCollision(k);
         Sprite_CheckDamageToLink(k);
         if (((k ^ frame_counter) & 15) == 0)
@@ -6048,7 +6048,7 @@ public static partial class SpriteMain
         } else {
             if (Sprite_ReturnIfInactive(k)) return;
             sprite_subtype2[k]++;
-            if ((sprite_subtype2[k] & 0x7f) == 0 && sprite_floor[k] == link_is_on_lower_level) {
+            if ((ParallelWorlds.On ? ParallelWorlds.MedusaShoots(k) : (sprite_subtype2[k] & 0x7f) == 0) && sprite_floor[k] == link_is_on_lower_level) {
                 int j = Sprite_SpawnFireball(k);
                 if (j >= 0) {
                     sprite_defl_bits[j] |= 8;
@@ -9583,7 +9583,9 @@ public static partial class SpriteMain
     {
         if (((j ^ frame_counter) & 7) != 0)
             return;
-        int k = GarnishAlloc();  // may return -1: the C then writes just before each garnish array, as RamByteArray does
+        int k = GarnishAlloc();
+        if (k < 0)
+            return;   // all taken: no tail, as the console (1ed24d); the C writes before the garnish arrays
         garnish_type[k] = 1;
         garnish_active = 1;
         garnish_x_lo[k] = sprite_x_lo[j];

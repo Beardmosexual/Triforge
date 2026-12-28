@@ -601,6 +601,13 @@ internal static class GameSettings
             s.Applies = () => keys.All(On);
             s.Needs = () => EngineTexts.OptionsNeedsLine.Format(EngineTexts.Label(Line(keys[^1])));
         }
+        // (what Parallel Worlds does by itself, whatever the line says)
+        if (ParallelWorlds.On && s.Key is "CollectItemsWithSword" or "BreakPotsWithSword" or "BreakPotsWithFirstSword" or "CarryMoreRupees")
+        {
+            s.Applies = () => false;
+            s.Needs = () => EngineTexts.OptionsAlwaysSo.Text;
+            return s;
+        }
         switch (s.Key)
         {
             case "ItemSwitchLRLimit" or "ShowLRItems" or "ItemLine": Parent("ItemSwitchLR"); break;

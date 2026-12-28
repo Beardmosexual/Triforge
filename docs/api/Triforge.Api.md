@@ -8581,7 +8581,8 @@ Link's items and equipment ([Game.Items](#game)), by kind or by name.
 | `IReadOnlyList<DungeonPrize> Pendants { get; }` | The three pendants (1 Courage, 2 Power, 3 Wisdom): whether Link has each ([DungeonPrize.Has](#dungeonprize)), their pictures. |
 | `ItemPlaces Places { get; }` | The places where there is something to find, as the mod that moves the items about (the Randomizer) tells them. |
 | `ModImage RupeeIcon { get; }` | The HUD's rupee, as by the rupee counter. 8 x 8. |
-| `IReadOnlyList<Item> YItems { get; }` | The Y items in the item menu's order (the Bottle stands for the four [ItemRegistry.Bottles](#itemregistry)). |
+| `Item Shovel { get; }` | The shovel where it has a place of its own, beside the flute's (Parallel Worlds); null in the game, whose shovel is level 1 of [ItemId.Flute](#itemid). |
+| `IReadOnlyList<Item> YItems { get; }` | The Y items in the item menu's order (the Bottle stands for the four [ItemRegistry.Bottles](#itemregistry)); last the [ItemRegistry.Shovel](#itemregistry) where it is an item of its own. |
 
 **Methods**
 
@@ -9947,6 +9948,7 @@ public sealed class MyMod : Mod
 | `abstract string Id { get; }` | Internal name: letters, digits and '_', starting with a letter, at most 64 characters, unique among the loaded mods. Used to register things (sprites, menus, saved data) and by other mods to depend on this one. Never change it once the mod is published: saved data is stored under it. |
 | `abstract string Name { get; }` | Name shown to the player (menus, list of mods). Required, as Id, Version, Author and Description. |
 | `virtual string[] Opens { get; }` | The kinds of files this mod opens (".aplttp"): a player who opens one with Triforge from their computer or their phone is offered the profiles that have this mod, and the game gives it the file (`Game.Events.Program.FileGiven`). |
+| `virtual bool? OriginalGameOnly { get; }` | True: the mod is made for the original game and stays off with a hack (Parallel Worlds), where its items, places or story are others; the launcher and the log say so. False: it runs with a hack too. Null, not said: it runs. |
 | `abstract Version Version { get; }` | Version of the mod (major.minor.patch). |
 | `virtual string Website { get; }` | Where to find it or report problems (optional). |
 

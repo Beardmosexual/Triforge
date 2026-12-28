@@ -1714,7 +1714,7 @@ public static partial class Ancilla
         link_auxiliary_state = 1;
         countdown_for_blink = 58;
         if ((dung_savegame_state_bits & 0x8000) == 0)
-            link_give_damage = kBomb_Dmg_ToLink[link_armor];
+            link_give_damage = ParallelWorlds.On ? (byte)0 : kBomb_Dmg_ToLink[link_armor];   // (08:990C) a bomb only throws Link
     }
 
     private static readonly byte[] kAncilla_Liftable_Delay = { 16, 8, 9 };
@@ -2822,10 +2822,13 @@ public static partial class Ancilla
         }
     }
 
-    private static readonly ushort[] kEntranceTrigger_BaseY = { 0xd40, 0x210, 0xcfc, 0x100 };
-    private static readonly ushort[] kEntranceTrigger_BaseX = { 0xd80, 0xe68, 0x130, 0xf10 };
+    private static ushort[] kEntranceTrigger_BaseY => VersionTables.Words("kEntranceTrigger_BaseY", kEntranceTrigger_BaseY_Own);
+    private static readonly ushort[] kEntranceTrigger_BaseY_Own = { 0xd40, 0x210, 0xcfc, 0x100 };
+    private static ushort[] kEntranceTrigger_BaseX => VersionTables.Words("kEntranceTrigger_BaseX", kEntranceTrigger_BaseX_Own);
+    private static readonly ushort[] kEntranceTrigger_BaseX_Own = { 0xd80, 0xe68, 0x130, 0xf10 };
     private static readonly byte[] kEntranceTrigger_SizeY = { 11, 32, 16, 12 };
-    private static readonly byte[] kEntranceTrigger_SizeX = { 16, 16, 16, 16 };
+    private static ushort[] kEntranceTrigger_SizeX => VersionTables.Words("kEntranceTrigger_SizeX", kEntranceTrigger_SizeX_Own);
+    private static readonly ushort[] kEntranceTrigger_SizeX_Own = { 16, 16, 16, 16 };
 
     public static bool Ancilla_CheckForEntranceTrigger(int what)  // 88f844
     {

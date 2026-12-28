@@ -387,17 +387,21 @@ public static class WorldMapArt
         // (behind the pyramid the ground of the areas around it, as they show it: its own is the black behind the sky)
         uint backdrop = area == OwBorders.kPyramid && OpenWorld.Chosen
             ? GraphicsRegistry.Rgba(GraphicsRegistry.Instance.Colors((AreaId)(area - 1))[0]) : 0;
+        // (Parallel Worlds: the isles of the sky, all around them the sky's layer as the game shows it there)
+        var sky = ParallelWorlds.On && ParallelWorlds.Overlay(area) == 0x95 ? OverworldMap.Instance.GameScreenMap((AreaId)0x95) : null;
+        uint skyBack = sky == null ? 0 : GraphicsRegistry.Rgba(GraphicsRegistry.Instance.Colors((AreaId)area)[0]);
         int ox = (s & 7) * 512, oy = (s >> 3) * 512;
         for (int ty = 0; ty < 32; ty++)
             for (int tx = 0; tx < 32; tx++)
             {
                 tiles[((s >> 3) * 32 + ty) * 256 + (s & 7) * 32 + tx] = map[ty, tx];
                 var tile = (OpenWorld.Chosen ? WorldMapFade.Pixels(w, (s & 7) * 32 + tx, (s >> 3) * 32 + ty, map[ty, tx], isLaid: false) : null)
-                    ?? GraphicsRegistry.Instance.TilePixels((AreaId)area, map[ty, tx], backdrop != 0);
+                    ?? GraphicsRegistry.Instance.TilePixels((AreaId)area, map[ty, tx], backdrop != 0 || sky != null);
+                var behind = sky == null ? null : GraphicsRegistry.Instance.TilePixels((AreaId)area, sky[ty, tx]);
                 int d = (oy + ty * 16) * WorldSize + ox + tx * 16;
                 for (int y = 0; y < 16; y++, d += WorldSize)
                     for (int x = 0; x < 16; x++)
-                        px[d + x] = (tile[y * 16 + x] is var c and not 0 ? c : backdrop) | 0xff000000;
+                        px[d + x] = (tile[y * 16 + x] is var c and not 0 ? c : behind == null ? backdrop : behind[y * 16 + x] is var b and not 0 ? b : skyBack) | 0xff000000;
             }
     }
 

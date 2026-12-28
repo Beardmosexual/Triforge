@@ -37,6 +37,8 @@ public static class GamePlaces
     /// <summary>Where Link is now, or null in a house or a cave of no dungeon (and before a game file plays).</summary>
     public static string Current()
     {
+        if (ParallelWorlds.On)
+            return PwMapNames.Here();
         if (Ram.player_is_indoors != 0)
         {
             int d = Ram.cur_palace_index_x2 & 0xff;

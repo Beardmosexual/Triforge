@@ -111,8 +111,10 @@ public sealed class Item : IGameObject
                     if (b <= v && now == 0) GameFile.Instance.SetByte(0x35C + b - 1, 2);   // an empty bottle
                     else if (b > v) GameFile.Instance.SetByte(0x35C + b - 1, 0);
                 }
-                GameFile.Instance.SetByte(0x34F, v != 0 ? 1 : 0);
+                link_item_bottle_index = (byte)(v != 0 ? 1 : 0);   // (0x34F of the game file; Parallel Worlds has its shovel there)
             }
+            else if (_y == ItemRegistry.kShovel)
+                GameFile.Instance.SetByte(0x34F, v);
             else
                 GameFile.Instance.SetByte(0x340 + (int)_y - 1, v);
             return;
@@ -233,8 +235,9 @@ public sealed partial class ItemRegistry : IEnumerable<Item>
 
     private ItemRegistry()
     {
-        _y = kYItems.ToDictionary(i => i, i => new Item(i));
-        YItems = kYItems.Select(i => _y[i]).ToList();
+        _y = kYItems.Append(kShovel).ToDictionary(i => i, i => new Item(i));
+        _yItems = kYItems.Select(i => _y[i]).ToList();
+        _yItemsAndShovel = _yItems.Append(_y[kShovel]).ToList();
         _gear = Enum.GetValues<Equipment>().ToDictionary(e => e, e => new Item(e));
         Bottles = Enumerable.Range(1, 4).Select(i => new Bottle(i)).ToList();
     }
@@ -245,8 +248,19 @@ public sealed partial class ItemRegistry : IEnumerable<Item>
     /// <summary>A piece of equipment.</summary>
     public Item this[Equipment e] => _gear[e];
 
-    /// <summary>The Y items in the item menu's order (the Bottle stands for the four <see cref="Bottles"/>).</summary>
-    public IReadOnlyList<Item> YItems { get; }
+    /// <summary>
+    /// The Y items in the item menu's order (the Bottle stands for the four <see cref="Bottles"/>); last the <see cref="Shovel"/>
+    /// where it is an item of its own.
+    /// </summary>
+    public IReadOnlyList<Item> YItems => Shovel == null ? _yItems : _yItemsAndShovel;
+
+    private readonly List<Item> _yItems, _yItemsAndShovel;
+
+    /// <summary>
+    /// The shovel where it has a place of its own, beside the flute's (Parallel Worlds); null in the game, whose shovel is
+    /// level 1 of <see cref="ItemId.Flute"/>.
+    /// </summary>
+    public Item Shovel => ZeldaGame.ParallelWorlds.On ? _y[kShovel] : null;
 
     /// <summary>By the kind's name ("Hookshot", "Sword", any case).</summary>
     public Item this[string name] =>
@@ -264,7 +278,7 @@ public sealed partial class ItemRegistry : IEnumerable<Item>
     public Bottle EquippedBottle => EquippedSlot is (ItemId.Bottle, >= 1 and <= 4) slot ? Bottles[slot.Bottle - 1] : null;
 
     /// <summary>The Y items, then the equipment.</summary>
-    public IEnumerator<Item> GetEnumerator() => _y.Values.Concat(_gear.Values).GetEnumerator();
+    public IEnumerator<Item> GetEnumerator() => YItems.Concat(_gear.Values).GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }
 

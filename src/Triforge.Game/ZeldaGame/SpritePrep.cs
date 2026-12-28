@@ -427,7 +427,7 @@ public static partial class SpritePrep
             sprite_flags2[k] = (byte)((sprite_flags2[k] & 0xf0) | 0x02);
             sprite_flags4[k] = 3;
             int j;
-            if (GearStory.Sword >= 2 && !stays)
+            if ((ParallelWorlds.On ? Ram.g_ram[0xF278] : GearStory.Sword) >= 2 && !stays)   // (05:DA7B)
             {
                 sprite_D[k] = 4;
                 sprite_graphics[k] = 0;
@@ -894,7 +894,7 @@ public static partial class SpritePrep
     // C: sprite_main.c:7950 SpritePrep_Lanmolas
     private static void Prep_Lanmolas(int k)
     {
-        ReadOnlySpan<byte> kDelay = [128, 192, 255];
+        ReadOnlySpan<byte> kDelay = [128, 192, 255, 0xbf];   // port: a fourth slot (Parallel Worlds has another sprite before them in room 1D) reads the opcode after the table, as the console does (05:A37A)
         if (Sprite.Sprite_ReturnIfBossFinished(k)) return;
         sprite_delay_main[k] = kDelay[k];
         sprite_z[k] = unchecked((byte)-1);
@@ -1254,7 +1254,7 @@ public static partial class SpritePrep
             sprite_subtype2[j] = 1;
             sprite_ignore_projectile[j] = 1;
         }
-        if ((link_has_crystals & 5) == 5 && ((sram_progress_indicator_3 & 32) != 0 || GameFaults.Corrected(GameFaults.BigBombNeedsSmiths))) {
+        if (ParallelWorlds.On ? link_has_crystals != 0 : (link_has_crystals & 5) == 5 && ((sram_progress_indicator_3 & 32) != 0 || GameFaults.Corrected(GameFaults.BigBombNeedsSmiths))) {
             int j2 = Sprite.Sprite_SpawnDynamically(k, 0xb5, out info);
             if (j2 >= 0) {
                 Sprite.Sprite_SetX(j2, (ushort)(info.r0_x - 56));

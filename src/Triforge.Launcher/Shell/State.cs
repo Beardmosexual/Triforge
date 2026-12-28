@@ -27,11 +27,12 @@ internal static class State
         game = GameInstall.Folder != null,
             roms = GameData.All().Select(e => new
             {
-                sha1 = e.Sha1, name = e.Shown, label = e.Label, language = e.Language, added = e.Added, bytes = e.Bytes,
+                sha1 = e.Sha1, name = e.Shown, label = e.Label, language = e.Language, hack = e.Hack != null, added = e.Added, bytes = e.Bytes,
                 edited = e.Edited, baseName = e.Edited ? GameData.Find(e.Base)?.Shown : null, project = e.Edited ? GameData.ProjectKind(e) : null,
                 usedBy = ProfileStore.All.Where(p => string.Equals(p.Rom, e.Sha1, StringComparison.OrdinalIgnoreCase)).Select(p => p.Name).ToArray(),
             }).ToArray(),
         playable = GameData.Playable,
+        hacks = GameData.Hacks,
         selected = ProfileStore.Selected?.Id,
         playing = playing?.Id,
         profiles = ProfileStore.All.Select(p => Profile(p, inline, lib)).ToArray(),
@@ -90,6 +91,8 @@ internal static class State
             kept = p.KeptAt(m.Id) != null,
             // false: made for another version of Triforge, the game will not load it (null: not known)
             loads = GameApi.Loads(m.Api),
+            // the hack it stays off with (it is made for the original game), or null
+            offWith = m.OriginalOnly ? GameData.Of(p)?.Hack?.Hack : null,
             inLibrary = lib.Any(l => string.Equals(l.Id, m.Id, StringComparison.OrdinalIgnoreCase)),
         }).ToArray(),
         files = p.Files.Select(f => f == null ? null : new

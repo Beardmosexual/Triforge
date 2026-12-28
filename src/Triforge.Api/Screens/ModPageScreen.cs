@@ -123,6 +123,8 @@ internal sealed class ModPageScreen : UiScreen
             p.Check(new Vector2(tx + 10 * S, ty + 12 * S), 10 * S, UiTheme.Ok);
             p.Text(EngineTexts.ModsRunning, tx + 30 * S, ty, UiTheme.Ok);
         }
+        else if (_entry.StaysOff)
+            ty += p.Paragraph($"Not running: {_entry.Problem}.", tx, ty, tw, UiTheme.Dim, UiTextSize.Small, 3);
         else
         {
             p.Check(new Vector2(tx + 10 * S, ty + 12 * S), 10 * S, UiTheme.Bad, cross: true);

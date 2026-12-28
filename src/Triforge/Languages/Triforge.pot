@@ -152,6 +152,10 @@ msgid "Not for this version of Triforge"
 msgstr ""
 
 #. the launcher
+msgid "Made for the original game: off with {0}"
+msgstr ""
+
+#. the launcher
 msgid "From the catalogue"
 msgstr ""
 
@@ -193,6 +197,10 @@ msgstr ""
 
 #. the launcher
 msgid "That did not work"
+msgstr ""
+
+#. the launcher
+msgid "Or a patch of the USA version, .ips or .zip"
 msgstr ""
 
 #. the launcher
@@ -2708,6 +2716,22 @@ msgid "The game data of your ROM could not be made."
 msgstr ""
 
 #. the launcher
+msgid "This is a patch: it changes the USA version of A Link to the Past. Add your USA ROM first, then this file."
+msgstr ""
+
+#. the launcher
+msgid "This patch is not one Triforge knows, or it is damaged. It plays {0}."
+msgstr ""
+
+#. the launcher
+msgid "This .zip could not be read: it may be damaged. Download it again."
+msgstr ""
+
+#. the launcher
+msgid "There is no patch (.ips) in this .zip. If your ROM is in it, take it out first."
+msgstr ""
+
+#. the launcher
 msgid "This file is empty: it holds no game."
 msgstr ""
 
@@ -2904,7 +2928,7 @@ msgid "Your A Link to the Past ROM"
 msgstr ""
 
 #. the launcher
-msgid "SNES ROM"
+msgid "SNES ROM, or a patch"
 msgstr ""
 
 #. the launcher
@@ -4383,6 +4407,10 @@ msgstr ""
 msgid "Works only with the Real world or the Parchment map."
 msgstr ""
 
+#. the options' help: a line for what Parallel Worlds does by itself
+msgid "This game always does it."
+msgstr ""
+
 #. the options' help: Wide camera
 msgid "Works only with a wide or taller screen."
 msgstr ""
@@ -4529,6 +4557,10 @@ msgstr ""
 
 #. a piece of the HUD, its name: a dungeon's floor, the big bomb's countdown (options, Video, Move the HUD)
 msgid "Floor, big bomb"
+msgstr ""
+
+#. a piece of the HUD, its name: Parallel Worlds writes there where Link is (options, Video, Move the HUD)
+msgid "Name of the place"
 msgstr ""
 
 #. a piece of the HUD, its name: the mods' cards at the right (options, Video, Move the HUD)
@@ -7457,6 +7489,10 @@ msgstr ""
 
 #. a version of the game
 msgid "Canada"
+msgstr ""
+
+#. a version of the game
+msgid "Parallel Worlds"
 msgstr ""
 
 #. the buttons (options, Controls, Change buttons)

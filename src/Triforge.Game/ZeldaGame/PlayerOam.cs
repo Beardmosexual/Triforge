@@ -460,7 +460,7 @@ public static partial class PlayerOam
 
     public static void CalculateSwordHitBox()
     {
-        if (link_sword_type == 0 || link_sword_type == 0xff) return;
+        if ((link_sword_type == 0 || link_sword_type == 0xff) && !ParallelWorlds.On) return;   // (07:9E67)
         if (link_sword_type >= 2 && button_b_frames < 9)
         {
             int i = button_b_frames + ((link_direction_facing >> 1) * 9);

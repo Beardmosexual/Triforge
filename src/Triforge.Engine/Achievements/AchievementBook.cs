@@ -118,6 +118,8 @@ public static class AchievementBook
         s_gameSetAdded = true;
         foreach (var a in GameAchievements.Make())
         {
+            if (ParallelWorlds.On && !GameAchievements.HoldsInParallelWorlds(a.Id))
+                continue;
             s_all.Add(a);
             s_byId[a.Id] = a;
         }

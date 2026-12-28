@@ -253,7 +253,7 @@ public sealed partial class GraphicsRegistry
         var cg = new ushort[256];
         Array.Copy(ZeldaRtl.Env.ppu.cgram, cg, 32);
         // the backdrop as Overworld_SetFixedColAndScroll sets it: black on Death Mountain and the Pyramid
-        cg[0] = (ushort)(area == 0x5b || (area & 0xbf) is 3 or 5 or 7 ? 0 : (area & 0x40) != 0 ? 0x2A32 : 0x2669);
+        cg[0] = (ushort)(area == 0x5b || (area & 0xbf) is 3 or 5 or 7 ? 0 : (area & 0x40) != 0 ? VersionTables.Word("kSetFixedCol_Dark", 0x2A32) : VersionTables.Word("kSetFixedCol_Light", 0x2669));
         int sc = area & 0x3f;
         int mode = (sc == 3 || sc == 5 || sc == 7 ? 2 : 0) + ((area & 0x40) != 0 ? 1 : 0);
         Rows(cg, kPalette_OverworldBgMain_idx, mode * 35, 0x21, 5);

@@ -560,6 +560,7 @@ Chaque mod expose dans son code :
 | `Author`, `Description`, `Website` | Informations affichées dans l'onglet MODS. |
 | `ApiVersion` | Version de l'API avec laquelle le mod a été compilé, lue dans sa bibliothèque (rien à écrire). Le mod est refusé si l'API du jeu a une autre version majeure ou une version mineure plus ancienne. |
 | `Dependencies` | Les mods nécessaires, chargés avant celui-ci : leur `Id` (`"ExtendedPlus"`), ou leur `Id` et la plus ancienne version qui convient (`"ExtendedPlus>=1.2"`). S'il en manque un, s'il est trop ancien, s'il ne peut pas tourner, ou si deux mods dépendent l'un de l'autre, le mod n'est pas chargé et l'écran de chargement dit pourquoi. |
+| `OriginalGameOnly` | `true` : le mod est fait pour le jeu original et reste éteint avec un hack (Parallel Worlds) ; le launcher et le journal le disent. `false` ou rien : il tourne aussi. |
 
 ## Un mod en un seul fichier (`.tfmod`)
 
@@ -586,6 +587,7 @@ C'est une archive zip : les fichiers du mod (sa bibliothèque, `Content`, `Data`
 | Champ | D'où il vient |
 |---|---|
 | `id`, `name`, `version`, `author`, `description`, `website`, `dependencies` | La classe `Mod` du mod. |
+| `originalGameOnly` | `OriginalGameOnly` de la classe `Mod` (absent si elle ne le dit pas). |
 | `api` | `ApiVersion` : la version de l'API pour laquelle le mod est compilé. |
 | `entry` | La bibliothèque qui contient la classe `Mod`. |
 | `icon`, `banner`, `screenshots` | Le dossier `Package` du projet (`icon.png` carré, `banner.png` large, environ 3,5 : 1, `screenshots/`), choisis dans le panneau de publication. |

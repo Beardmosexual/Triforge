@@ -920,7 +920,7 @@ public static partial class Ram
     public static byte link_item_flute { get => g_ram[0xF34C]; set => g_ram[0xF34C] = value; }
     public static byte link_item_bug_net { get => g_ram[0xF34D]; set => g_ram[0xF34D] = value; }
     public static byte link_item_book_of_mudora { get => g_ram[0xF34E]; set => g_ram[0xF34E] = value; }
-    public static byte link_item_bottle_index { get => g_ram[0xF34F]; set => g_ram[0xF34F] = value; }
+    public static byte link_item_bottle_index { get => g_ram[GameCode.BottleIndexAt]; set => g_ram[GameCode.BottleIndexAt] = value; }   // port: a version keeps it elsewhere (0xF34F in the C)
     public static byte link_item_cane_somaria { get => g_ram[0xF350]; set => g_ram[0xF350] = value; }
     public static byte link_item_cane_byrna { get => g_ram[0xF351]; set => g_ram[0xF351] = value; }
     public static byte link_item_cape { get => g_ram[0xF352]; set => g_ram[0xF352] = value; }
