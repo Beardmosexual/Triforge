@@ -5303,7 +5303,8 @@ public static partial class Ancilla
             j++;
         } while ((++r8 & 3) != 0);
 
-        if (SomarianBlock_CheckEmpty(oam_org))
+        if (SomarianBlock_CheckEmpty(oam_org)
+            && !ViewReach.ShowsPastTheC((short)pt.x, (short)pt.y, 8))   // port: gone once off the visible view
         {
             dung_flag_somaria_block_switch = 0;
             ancilla_type[k] = 0;
