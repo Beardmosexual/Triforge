@@ -4510,7 +4510,7 @@ public static partial class Ancilla
                        (byte)(kTravelBird_Draw_Flags[0] | 0x30 | kTravelBirdIntro_Tab0[ancilla_dir[k] & 1]), 2);
         oam += 4;
         AncillaDraw_Shadow(oam, 1, info.x, info.y + 48, 0x30);
-        if (!Sign16(info.x) && info.x >= 248)
+        if ((short)info.x + FarObjects.Off.X >= 248)   // port: the view may stand by the bird
         {
             ancilla_type[k] = 0;
             submodule_index = 0;
