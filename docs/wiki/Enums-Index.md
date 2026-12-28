@@ -45,6 +45,8 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [ItemId](ItemId) | 21 | The game's Y items, in the item menu's order (its HUD item numbers 1-20): `Game.Items[ItemId.Hookshot]`. |
 | [ItemSourceKind](ItemSourceKind) | 4 | What gives Link an item (Game.Events.Player.ItemGiving). |
 | [LinkAction](LinkAction) | 11 | What the A button does ([PlayerCharacter.ActionOfA](PlayerCharacter)). |
+| [LinkMoveEnd](LinkMoveEnd) | 6 | How a [LinkMove](LinkMove) ended. |
+| [LinkOver](LinkOver) | 4 | What a [LinkMove](LinkMove) goes over instead of being stopped or taken by it ([LinkMove.Over](LinkMove)). |
 | [LinkState](LinkState) | 26 | The game's player states (what Link is doing), for Game.Link.State. |
 | [MagicMeterColor](MagicMeterColor) | 5 | What fills the magic meter: the game's green, or another of the HUD's colors ([HudDrawings.MagicColor](HudDrawings)). |
 | [MailColor](MailColor) | 3 | The color of Link's mail (his tunic): the game's levels 0-2. |

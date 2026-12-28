@@ -433,7 +433,22 @@ public static partial class TileDetect
         {
             tile = Overworld_GetTileAttributeAtLocation(x, y);
         }
+        if (LinkMoving.Filters)
+            tile = LinkMoving.Tile(tile, Ram.player_is_indoors != 0);   // port: a mod's move carries Link over it
         TileDetect_ExecuteInner(tile, offs, bits, Ram.player_is_indoors != 0);
+    }
+
+    /// <summary>Port: the tile so many pixels from Link's place, read and nothing else.</summary>
+    internal static byte TileNear(int dx, int dy)
+    {
+        if (Ram.cheatWalkThroughWalls != 0)
+            return 0;
+        ushort x = (ushort)(((Ram.link_x_coord + dx) & Ram.tilemap_location_calc_mask) >> 3);
+        ushort y = (ushort)((Ram.link_y_coord + dy) & Ram.tilemap_location_calc_mask);
+        if (Ram.player_is_indoors == 0)
+            return Overworld_GetTileAttributeAtLocation(x, y);
+        ushort offs = (ushort)((y & ~7) * 8 + (x & 63) + (Ram.link_is_on_lower_level != 0 ? 0x1000 : 0));
+        return DungBigRoom.TryAttrNearLink(x, y, offs & 0x1000, out byte big) ? big : Ram.Get_dung_bg2_attr_table(offs);
     }
 
     public static void TileDetect_ExecuteInner(byte tile, ushort offs, ushort bits, bool is_indoors)

@@ -10,7 +10,7 @@ namespace Triforge.ZeldaGame;
 /// </summary>
 public static partial class Player
 {
-    private static bool g_ApplyLinksMovementToCamera_called;
+    internal static bool g_ApplyLinksMovementToCamera_called;
 
     // Player state constants
     public const byte kPlayerState_Ground = 0;
@@ -163,6 +163,9 @@ public static partial class Player
             }
         }
     after_damage:
+        if (GameHost.Player.RunMove())
+            return;   // port: a mod's move carries him this frame
+        LinkMoving.Untouched(false);   // (left by a move this session does not have: a state saved with a mod)
         if (link_player_handler_state != 0) Player_CheckHandleCapeStuff();
         kPlayerHandlers[link_player_handler_state]();
     }

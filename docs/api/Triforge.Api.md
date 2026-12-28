@@ -8255,6 +8255,104 @@ Link's counters past the game's limits: more hearts, a bigger magic meter, more 
 | `int MaxMagic { get; set; }` | Magic units in a full meter (game: 128). Items cost what they cost in the game (the fire rod 8, half with the magic upgrade), so a bigger meter lasts longer; jars and refills fill the same share of the meter. |
 | `int MaxRupees { get; set; }` | Most rupees (game: 999, or 9999 with the "carry more rupees" option); the HUD shows as many digits. |
 
+<a id="linkmove"></a>
+## LinkMove
+
+```csharp
+public sealed class LinkMove
+```
+
+A move of a mod's own for Link ([ModContext.AddMove](#modcontext)): a jump, a roll, a climb, a glide. It starts with its [LinkMove.Control](#linkmove) or [LinkMove.Start](#linkmove), when he is on his feet with his hands free, and has him frame after frame until it ends. [LinkMove.Moving](#linkmove) says how fast he goes and in which pose; the game keeps him out of walls. On the ground, pits, water, doors and ledges take him as when he walks; in the air he goes over what [LinkMove.Over](#linkmove) says. His sword and items wait until it is over. Its speeds, height, pose and [LinkMove.Untouchable](#linkmove) are nothing again at each start.
+
+```csharp
+// a roll, twice as fast as he walks, that nothing harms
+var roll = ctx.AddMove("roll");
+roll.Started = m => { m.Untouchable = true; m.Steer(3); };
+roll.Moving = m => { if (m.Frame == 16) m.End(); };
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<bool> CanStart { get; set; }` | May it start now, besides what every move needs (an item owned, magic left)? Null: always. |
+| `ModControl Control { get; set; }` | What the player presses for it ([ModContext.AddControl](#modcontext)); null: only [LinkMove.Start](#linkmove) starts it. |
+| `Action<LinkMove, LinkMoveEnd> Ended { get; set; }` | It is over, and how. He is the game's again. |
+| `bool EndsOnLanding { get; set; }` | Back on the ground from the air, it is over (true at first). False: [LinkMove.IsLanding](#linkmove) tells, and the mod ends it. |
+| `int Frame { get; }` | How many frames it has run: 0 in [LinkMove.Started](#linkmove) and at the first. |
+| `bool FromDash { get; }` | He was running with the boots when it started. |
+| `double Gravity { get; set; }` | What pulls him down (0.15). With a [LinkMove.Rise](#linkmove) of 2.5, a jump of 33 frames, 21 pixels high. |
+| `double Height { get; set; }` | How high he is above the ground, pixels (0 to [LinkMove.MaxHeight](#linkmove)). |
+| `int HeldX { get; }` | The way the player holds: -1 left, 1 right, 0 neither. |
+| `int HeldY { get; }` | The way the player holds: -1 up, 1 down, 0 neither. |
+| `bool Hovers { get; set; }` | He goes over it on the ground too: hover boots, a climb. |
+| `string Id { get; }` | Its name among the mod's moves. |
+| `bool IsBlockedX { get; }` | Something stopped him along x with the last frame. |
+| `bool IsBlockedY { get; }` | Something stopped him along y with the last frame. |
+| `bool IsLanding { get; }` | He came back to the ground with the last frame. |
+| `bool IsRunning { get; }` | It has him now. |
+| `Mod Mod { get; }` | The mod that added it. |
+| `Action<LinkMove> Moving { get; set; }` | Each frame of it, before he moves: the first right after [LinkMove.Started](#linkmove). |
+| `LinkOver Over { get; set; }` | What he goes over while he is in the air ([LinkOver.Floors](#linkover) at first), on the ground too with [LinkMove.Hovers](#linkmove). |
+| `BodyPose? Pose { get; set; }` | The body pose he is drawn in, over [PlayerCharacter.Pose](#playercharacter); null: the game's walk. |
+| `int PoseStep { get; set; }` | The step of [LinkMove.Pose](#linkmove), from 0; past its last ([PlayerCharacter.StepsOf](#playercharacter)), from its first again: a growing number plays it. |
+| `double Rise { get; set; }` | How fast he rises, pixels a frame (less than 0: he falls). Each frame takes [LinkMove.Gravity](#linkmove) from it while he is in the air. |
+| `double SpeedX { get; set; }` | His speed to the right, pixels a frame (his walk: 1.5). It stays until changed. |
+| `double SpeedY { get; set; }` | His speed down, pixels a frame. |
+| `Action<LinkMove> Started { get; set; }` | It starts: the speeds, the sound. |
+| `bool Untouchable { get; set; }` | Enemies, their shots and traps go through him. |
+| `bool WhileDashing { get; set; }` | It also starts while he runs with the boots; [LinkMove.FromDash](#linkmove) tells. |
+
+**Fields**
+
+| | |
+|---|---|
+| `public const double MaxHeight` | The highest he goes, pixels. |
+| `public const double MaxSpeed` | The fastest he goes along each way, pixels a frame. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void End()` | Ends it with this frame. In the air, he is on the ground at once: let him fall for a landing. |
+| `bool Start()` | Starts it at the coming frame, without its [LinkMove.Control](#linkmove). False: he cannot now (in the air, hurt, carrying, swimming, in a doorway, a bunny, another move going on, or [LinkMove.CanStart](#linkmove) refuses). |
+| `void Steer(double speed, bool always = false)` | Goes the way the player holds at this speed, the same in the eight directions, and faces it; nothing held: the way he faces (`always`), or he stays where he is. |
+| `override string ToString()` | Its mod's name and its own. |
+
+<a id="linkmoveend"></a>
+## LinkMoveEnd
+
+```csharp
+public enum LinkMoveEnd
+```
+
+How a [LinkMove](#linkmove) ended.
+
+| Value | | |
+|---|---|---|
+| `Done` | 0 | The mod ended it ([LinkMove.End](#linkmove)). |
+| `Landed` | 1 | He came down on his feet. |
+| `Water` | 2 | He is in deep water: he swims, or goes under without the flippers. |
+| `Pit` | 3 | He falls into a pit. |
+| `Hurt` | 4 | Something hurt him. |
+| `Interrupted` | 5 | The game took him for something else: a door, the next area, a ledge he hops from. |
+
+<a id="linkover"></a>
+## LinkOver
+
+```csharp
+public enum LinkOver
+```
+
+What a [LinkMove](#linkmove) goes over instead of being stopped or taken by it ([LinkMove.Over](#linkmove)).
+
+| Value | | |
+|---|---|---|
+| `None` | 0 | Nothing: as when he walks. |
+| `Floors` | 1 | What is flat: pits, water, spikes, ice, belts, warps. Doors and stairs are then walls. |
+| `Ledges` | 2 | The edges of the high ground, which stop him from below and make him hop from above. |
+| `Walls` | 4 | Everything, walls too: the mod says where he may go ([PlayerCharacter.CanStandAt](#playercharacter)). |
+
 <a id="linkspeeds"></a>
 ## LinkSpeeds
 
@@ -9321,6 +9419,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void AddMenu(string label, Func<ModMenu> build)` | A line on the mod's page (Options > Mods > the mod) opening a menu the mod describes (switches, choices, sliders, buttons, submenus...) and the engine draws and runs (see [ModMenu](#modmenu)). Built each time it opens. |
 | `void AddMenu(string label, Func<ModScreen> open)` | Adds an entry to the mod's page (the options' MODS tab, title screen and in game). Choosing it pauses the game and shows the screen `open` returns, until that screen closes itself. |
 | `void AddMenu(string label, Func<ModHdScreen> open)` | A line on the mod's page (Options > Mods > the mod) opening an HD screen the mod draws itself. |
+| `LinkMove AddMove(string id)` | A move of the mod's own for Link: a jump, a roll, a climb ([LinkMove](#linkmove)). The mod says when it starts, how he moves and in which pose; the game keeps him out of walls, and pits, water and enemies take him as ever. `using Microsoft.Xna.Framework.Input; var jump = ctx.AddMove("jump"); jump.Control = ctx.AddControl("jump", "Jump", "Link jumps.", ControlInput.OfKey(Keys.Space), ControlInput.OfController("R3")); jump.Started = m => m.Rise = 2.5; jump.Moving = m => m.Steer(1.5);` `id`: Its name in save states: letters, digits and '_', never changed once the mod is out. |
 | `void AddOption(OptionsPage page, string label, string help, Func<ModMenu> build)` | The same, opening a menu the mod describes. |
 | `void AddOption(OptionsPage page, string label, string help, Func<ModHdScreen> open)` | A line of the mod's in one of the options' pages, under the mod's name, that opens its screen: for what the player looks for there (its keys in Controls, its picture in Video). The mod's other settings are on its own page ([ModContext.AddMenu](#modcontext)). `help`: What it is for, shown beside the list when the line is chosen. |
 | `void AddOption(OptionsPage page, string label, string help, Func<bool> get, Action<bool> set)` | A line of the mod's in one of the options' pages, changed there: off or on. |
@@ -11281,6 +11380,7 @@ Link, the player's character ([Game.Link](#game)): where he is (world pixels, on
 | `int BombUpgrades { get; set; }` | The bombs he can carry more than the game's 10 (the fairy's upgrades, and a mod's), 0-99. |
 | `int BonusHealth { get; }` | All the hearts lent by mods now (eighths). |
 | `bool CanOpenMenu { get; }` | Start would open the item menu now: he walks around and is free (no medallion spell, not held still, the menu not blocked, outdoors no special entrance opening). Where he is: [Game.World](#game). |
+| `LinkMove CurrentMove { get; }` | The move of a mod's that carries him now ([ModContext.AddMove](#modcontext)); null: none. [PlayerCharacter.State](#playercharacter) is then [LinkState.Ground](#linkstate). |
 | `int DashCharge { get; set; }` | The Pegasus dash's charge, the frames left before he runs (29 as it starts, while [PlayerCharacter.State](#playercharacter) is StartDash). Lower it to make the dash charge faster. |
 | `override bool Exists { get; }` | Always true: Link is never removed. |
 | `override Facing Facing { get; set; }` | The way Link faces. Set: he turns at once. |
@@ -11331,6 +11431,7 @@ Link, the player's character ([Game.Link](#game)): where he is (world pixels, on
 |---|---|
 | `void Bonk()` | Link running hits something a mod put in his way (a post, a statue): the game's own bonk, as against a wall or a solid sprite (the tremor, the sound, the rebound). Nothing when he is not dashing. |
 | `int BonusHealthOf(ModContext ctx, string name)` | The health a mod gave him under a name ([PlayerCharacter.SetBonusHealth](#playercharacter)), in eighths of a heart. |
+| `bool CanStandAt(int x, int y)` | His feet would stand on floor with his body's top left at (`x`, `y`), world pixels of the place he is in: no wall, ledge, door, pit, deep water or spikes there. For a [LinkMove](#linkmove) to know where it may end. |
 | `override void Damage(int amount)` | Hurt as a sprite's touch hurts him, on the game's next frame (blinking, the sound, the game over at 0); his mail does not lessen it. |
 | `void ForceBunny()` | He is a bunny at once, as he is in the Dark World without the Moon Pearl, and until something ends it. |
 | `void ForceNotBunny()` | He is no longer a bunny, at once (the game's own way out of it). |

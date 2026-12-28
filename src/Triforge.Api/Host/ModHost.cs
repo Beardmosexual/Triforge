@@ -237,6 +237,12 @@ internal sealed class ModPlayerHost : IPlayerHost
 {
     public bool LinkHidden { get; set; }
     public int LinkPose { get; set; } = -1;
+    /// <summary>The pose of the move that runs (LinkMove.Pose), over the one a mod set; -1: none.</summary>
+    public int MovePose = -1;
+    int IPlayerHost.LinkPose => MovePose >= 0 ? MovePose : LinkPose;
+    public Func<bool> LinkMoved;
+    public bool RunMove() => LinkMoved?.Invoke() == true;
+    public bool LinkInAir { get; set; }
     public Func<byte, byte> LinkDamage;
     public byte? DamageToLink(byte damage) => LinkDamage?.Invoke(damage);
     public Action<int> LinkRecoil;

@@ -83,6 +83,7 @@ internal static partial class ModHooks
         if (!withMods)
         {
             ModSpriteRunner.Instance.Clear();
+            LinkMoves.PutBack(null);
             int file = srm_var1 >> 1;   // the state's game file: its data as last saved
             if (file >= 1 && file <= 3)
                 foreach (var d in ModLoader.FileStores)
@@ -382,6 +383,7 @@ internal static partial class ModHooks
     public static int BeforeFrame(int inputs)
     {
         GraphicsRegistry.Instance.BeginFrame();
+        LinkMoves.BeforeFrame();
         RawPrevious = HeldButtons;
         HeldButtons = (Buttons)(inputs & 0xfff);
         ModControls.BeforeFrame();
