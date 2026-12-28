@@ -12,7 +12,7 @@ namespace Triforge.Api;
 /// Frames, a time in frames (60 a second); Target, whom it is about (below 0 this event, 0 Link, else an event's id);
 /// YesNo, 0 or 1; Event, an event's id; Field, a map of the game data's own; OwnItem, an item of the project's own.
 /// </summary>
-public enum ParamKind { Number, Switch, Variable, SwitchValue, SelfSwitch, Receipt, Item, Sprite, Sound, Music, Area, Entrance, Message, Common, Frames, Target, YesNo, Button, Weather, Balloon, Room, Event, Field, Follower, Equipment, OwnItem }
+public enum ParamKind { Number, Switch, Variable, SwitchValue, SelfSwitch, Receipt, Item, Sprite, Sound, Music, Area, Entrance, Message, Common, Frames, Target, YesNo, Button, Weather, Balloon, Room, Event, Field, Follower, Equipment, OwnItem, Relic, FormCharm }
 
 /// <summary>A command's number: its name, its kind, its range (numbers).</summary>
 public sealed record CommandParam(string Label, ParamKind Kind, int Min = 0, int Max = 9999, int Default = 0);
@@ -45,6 +45,9 @@ public static class EventCommands
         new("message", "Show a game message", "Messages", "One of the game's own messages", new[] { new CommandParam("Message", ParamKind.Message) }),
         new("gamewords", "The game's words", "Messages", "A person of this scene says one of the game's own messages, as the game shows it (its text: Database › Texts); the line taken away, the person no longer says it", new[] { new CommandParam("Message", ParamKind.Message) }),
         new("gamegift", "The game's gift", "Link", "What a person of this scene gives, as the game gives it (changed in Database › Sprites, the person's gifts)", new[] { new CommandParam("Person", ParamKind.Sprite), new CommandParam("The game's item", ParamKind.Receipt, 0, 0x4b) }),
+        new("release", "Free the prisoner", "Game progress", "Send this prisoner to their village home", Array.Empty<CommandParam>()),
+        new("displayware", "Display shop item", "Messages", "On entering a room, put a purchasable item and its price on this event's tile. 7 red potion, 8 fighter shield, 9 fire shield, 10 heart, 11 arrows, 12 bombs, 13 bee.", new[]
+            { new CommandParam("Ware (7–13)", ParamKind.Number, 7, 13, 12), new CommandParam("Shelf (0–2)", ParamKind.Number, 0, 2, 0) }),
         new("shop", "Shop", "Messages", "A shop: the question, then one or two wares and their prices; Link pays and holds up what he buys (not enough rupees: the shopkeeper says so)", new[]
             { new CommandParam("Ware", ParamKind.Receipt, 0, 0x4b, 0x31), new CommandParam("Price", ParamKind.Number, 0, 9999, 50), new CommandParam("Second ware", ParamKind.Receipt, 0, 0x4b, 0x16), new CommandParam("Its price (-1: no second ware)", ParamKind.Number, -1, 9999, -1) },
             "What the shopkeeper asks (empty: \"What will you buy?\")"),
@@ -65,6 +68,11 @@ public static class EventCommands
         new("savemenu", "Open the save menu", "Flow", "The game's own menu: Continue, or Save and quit", Array.Empty<CommandParam>()),
         new("title", "Save and go back to the title", "Flow", "The game file saved, then the title screen, as the game's Save and quit", Array.Empty<CommandParam>()),
         new("comment", "Comment", "Flow", "A note for the maker (does nothing)", Array.Empty<CommandParam>(), "Comment", 3),
+        new("journal", "Write in journal", "Messages", "Place after the words the player heard. Use one line for the heading, one for the meeting place, then the memory. Reuse the same thread number for each step of a promise. Zero uses this event.", new[] {
+            new CommandParam("Kind (0 rumor, 1 offer, 2 promise, 3 reply, 4 finished)",ParamKind.Number,0,4),
+            new CommandParam("Thread",ParamKind.Number,0,999999),
+            new CommandParam("Retire on switch (0 none)",ParamKind.Number,0,9000),
+            new CommandParam("Retire on item (0 none)",ParamKind.Number,0,9999) }, "Heading, meeting place and memory", 6),
         new("switch", "Control switches", "Game progress", "Switches on, off or the other way (saved with the game file)", new[]
             { new CommandParam("First switch", ParamKind.Switch, 1, 9999, 1), new CommandParam("Last switch", ParamKind.Switch, 1, 9999, 1), new CommandParam("Set", ParamKind.SwitchValue, 0, 2, 1) }),
         new("variable", "Control variables", "Game progress", "Sets, adds, takes away... a number to variables (saved with the game file)", new[]
@@ -76,6 +84,11 @@ public static class EventCommands
             { new CommandParam("Item", ParamKind.Item, 0, 999, 0), new CommandParam("Level (0: taken away)", ParamKind.Number, 0, 99, 1) }),
         new("equip", "Change equipment", "Link", "Link's sword (1-4), shield (1-3), armor (0-2: green, blue, red), gloves (1-2), boots, flippers or Moon Pearl (1: has it), at once (0: taken away; armor 0: the green mail)", new[]
             { new CommandParam("Equipment", ParamKind.Equipment, 0, 6, 0), new CommandParam("Level", ParamKind.Number, 0, 4, 1) }),
+        new("charm", "Give transformation charm", "Link", "Equip on the Charms inventory page. In the Dark World, the wolf runs and attacks, and the crow flies with passive gear. Remove a charm to use the Moon Pearl or return to bunny form.", new[]
+            { new CommandParam("Charm", ParamKind.FormCharm, 1, 2, 1) }),
+        new("relic", "Give enchanted gear", "Link", "Adds a weapon or charm to the extra inventory pages. Use a different draw number for each reward in a set. Each game file rolls its own effects.", new[]
+            { new CommandParam("Set seed", ParamKind.Number, 0, int.MaxValue, 1), new CommandParam("Draw", ParamKind.Number, 0, 99999, 0),
+              new CommandParam("Item family", ParamKind.Relic, 0, RelicShape.All.Length, 0) }),
         new("ownitem", "Give an own item", "Link", "Gives Link (or takes away) one of the project's own items (the database's Items page): it shows on the item menu's pages after the game's, used on Y", new[]
             { new CommandParam("Item", ParamKind.OwnItem, 1, 999, 1), new CommandParam("Give (No: take away)", ParamKind.YesNo, 0, 1, 1) }),
         new("follower", "Change the follower", "Link", "Who follows Link (Zelda, the old man, the frog, the purple chest...; nobody); kept with the game file, it comes as the next place loads", new[] { new CommandParam("Follower", ParamKind.Follower, 0, 13, 0) }),
@@ -251,7 +264,9 @@ public static class EventCommands
             case "callevent": return $"Call event {(c.Arg(0) == 0 ? "(this event)" : W(ParamKind.Event, c.Arg(0)))}, " + (c.Arg(1) == 0 ? "the page at work" : $"page {c.Arg(1)}");
             case "common": return $"Call common event {W(ParamKind.Common, c.Arg(0))}";
             case "exit": return "Exit event";
+            case "displayware": return $"Display {(ShopWareKind)c.Arg(0)} on shelf {c.Arg(1)+1}";
             case "comment": return "Comment: " + First(c.T);
+            case "journal": return "Journal · " + First(c.T);
             case "shop": return $"Shop: {W(ParamKind.Receipt, c.Arg(0))} for {c.Arg(1)}" + (c.Arg(3) >= 0 ? $", {W(ParamKind.Receipt, c.Arg(2))} for {c.Arg(3)}" : "");
             case "inn": return $"Inn: {c.Arg(0)} rupees";
             case "gameover": return "Game over";
@@ -261,6 +276,8 @@ public static class EventCommands
             case "itemlevel": return c.Arg(1) == 0 ? $"Item: {W(ParamKind.Item, c.Arg(0))} taken away" : $"Item: {W(ParamKind.Item, c.Arg(0))} at level {c.Arg(1)}";
             case "equip": return $"Equipment: {Spaced(((Equipment)c.Arg(0)).ToString())} at level {c.Arg(1)}";
             case "follower": return $"Follower: {Spaced(((Follower)c.Arg(0)).ToString())}";
+            case "charm": return c.Arg(0)==2?"Give Crow Charm":"Give Wolf Charm";
+            case "relic": return $"Enchanted gear · {(c.Arg(2)>0 && c.Arg(2)<=RelicShape.All.Length?RelicShape.All[c.Arg(2)-1].Name:"Random")} · draw {c.Arg(1)}";
             case "ownitem": return $"Own item: {(OwnItemNames.TryGetValue(c.Arg(0), out var oi) ? oi : "item " + c.Arg(0))} {(c.Arg(1) != 0 ? "given" : "taken away")}";
             case "memorize": return $"Memorize the place: {Var(c.Arg(0))}, {Var(c.Arg(1))}, {Var(c.Arg(2))}";
             case "recall": return $"Go to the place in {Var(c.Arg(0))}, {Var(c.Arg(1))}, {Var(c.Arg(2))}";

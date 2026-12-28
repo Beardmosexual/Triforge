@@ -572,6 +572,7 @@ public static partial class Sprite
     // port: the game data's own speed of the sprite (a variant's) or of its type (percent; 0 and 100 the game's)
     private static int Speeded(int k, int v)
     {
+        if (FieldSteers?.Invoke(k) == true) return 0;
         var slot = GameHost.Enemies.SpriteSlotSpeeds;
         int p = slot != null && k < slot.Length ? slot[k] : 0;
         if (p == 0)
@@ -1111,7 +1112,7 @@ public static partial class Sprite
                 Triforge.Diagnostics.GameLog.LogError($"sprite {type:X2} (slot {k}) taken away: its code fails here ({e.Message}) | room {dungeon_room_index:X}, area {overworld_screen_index:X}");
             return;
         }
-        if (far)
+        if (far || st != 0 && k < ExtSpriteSlots.First && FieldCloaked?.Invoke(k) == true)
             for (int a = oamStart; a < oamStart + oamBytes && a < Oam.oam_buf + 0x200; a += 4)
                 Ram.g_ram[a + 1] = 0xf0;
         if (watched)
@@ -2120,12 +2121,14 @@ public static partial class Sprite
 
     public static bool Sprite_CheckDamageToLink_same_layer(int k)
     {
+        if (DifferentRoute?.Invoke(k) == true) return false;
         if (link_is_on_lower_level != sprite_floor[k]) return false;
         return Sprite_CheckDamageToLink_ignore_layer(k);
     }
 
     public static bool Sprite_CheckDamageToLink_ignore_layer(int k)
     {
+        if (FieldCloaked?.Invoke(k) == true) return false;
         bool carry;
         byte t;
         if (sprite_flags4[k] != 0)
@@ -2169,8 +2172,14 @@ public static partial class Sprite
         else return false;
     }
 
+    public static Func<int,bool> DifferentRoute;
+    // Optional per-slot behavior for user-created outdoor encounters.
+    internal static Func<int,int,byte,int> FieldWeaponHit;
+    internal static Func<int,bool> FieldSteers, FieldCloaked;
+
     public static byte Sprite_CheckDamageFromLink(int k)
     {
+        if (DifferentRoute?.Invoke(k) == true) return 0;
         if ((sprite_hit_timer[k] & 0x80) != 0 || sprite_floor[k] != link_is_on_lower_level || player_oam_y_offset == 0x80 || GameHost.Enemies.IsUntouchable(k))   // port: IsUntouchable
             return 0;
         SpriteHitBox hb = default;
@@ -3702,6 +3711,12 @@ public static partial class Sprite
     }
     public static void Sprite_GiveDamage(int k, byte dmg, byte r0_hit_timer)
     {
+        if (FieldWeaponHit != null)
+        {
+            int resolved = FieldWeaponHit(k, damage_type_determiner, dmg);
+            if (resolved < 0) return;
+            dmg = (byte)resolved;
+        }
         if (dmg == 249) { Sprite_Func18(k, GameHost.Items.PowderFairy); return; }   // port: Game.ItemFunctions
         if (dmg == 250) { Sprite_Func18(k, 0x8f); sprite_ai_state[k] = 2; sprite_z_vel[k] = 32; sprite_oam_flags[k] = 8; sprite_F[k] = 0; sprite_hit_timer[k] = 0; sprite_health[k] = 0; sprite_bump_damage[k] = 1; sprite_flags5[k] = 1; return; }
         if (dmg >= sprite_give_damage[k]) sprite_give_damage[k] = dmg;

@@ -170,6 +170,7 @@ internal static class ActorTable
         if (changed)
         {
             Triforge.Modding.SpriteVariants.Check(k);   // (a variant's numbers: its sprite only)
+            Triforge.Modding.FieldEncounters.Forget(k);
             var before = s_pending[k] ? null : Previous(k);
             s_on[k] = on;
             s_type[k] = type;

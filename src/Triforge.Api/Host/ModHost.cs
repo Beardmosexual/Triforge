@@ -44,6 +44,9 @@ internal static class ModHost
 
 internal sealed class ModItemRules : IItemRules
 {
+    public void StrikeRoadStake() => MapEventRunner.Instance.StrikeStake();
+    public bool LightRoadTorch() => MapEventRunner.Instance.LightBrazier();
+    public bool CatchRoadHook(int slot) => MapEventRunner.Instance.RoadHook(slot);
     public int[] MagicCosts;   // the game data's own costs by kLinkItem_MagicCosts' row (full magic), 0: the game's
     public int MagicCost(int x, int consumption, int game) =>
         MagicCosts is { } c && x >= 0 && x < c.Length && c[x] > 0 ? Math.Max(1, c[x] >> consumption) : game;
@@ -80,6 +83,7 @@ internal sealed class ModItemRules : IItemRules
     public bool ByrnaNoProtection { get; set; }
     public byte[] ByrnaDepletion { get; set; }
     public int Endless { get; set; }
+    int IItemRules.Endless => Endless | MapEventRunner.Instance.TargetAmmo();
     public bool NoFairyCatching { get; set; }
     public bool SilverArrowsOnlyOnGanon { get; set; }
     public byte PowderFairy { get; set; } = 0xe3;
@@ -242,6 +246,9 @@ internal sealed class ModEnemyRules : IEnemyRules
 internal sealed class ModPlayerHost : IPlayerHost
 {
     public bool LinkHidden { get; set; }
+    bool IPlayerHost.LinkHidden => LinkHidden || DarkForms.Replacing;
+    public byte PlayerTerrain(int x,int y,byte tile)=>DarkForms.Terrain(x,y,tile);
+    public byte PlayerSpeed(int setting,byte speed)=>DarkForms.Speed(setting,speed);
     public int LinkPose { get; set; } = -1;
     /// <summary>The pose of the move that runs (LinkMove.Pose), over the one a mod set; -1: none.</summary>
     public int MovePose = -1;
@@ -450,10 +457,13 @@ internal sealed class ModMenuHost : IMenuHost
         Shops != null && Shops.TryGetValue((Triforge.ZeldaGame.RoomStore.Here, Triforge.ZeldaGame.Ram.overworld_area_index), out var s) ? s : null;
     public int WarePrice(int ware, int price)
     {
+        // The shelf drawing and the actual purchase both ask here. Apply
+        // the local shop's offer after any project-specific base price.
+        int Final(int cost)=>FieldTerrain.CounterPrice(ware,cost);
         if (ShopHere() is { } s)
             for (int i = 0; i < 3; i++)
-                if (s.Prices[i] != 0 && s_placed[i] == ware) return Math.Max(0, s.Prices[i]);
-        return WarePrices is { } p && ware - 7 is >= 0 and < 7 && p[ware - 7] != 0 ? Math.Max(0, p[ware - 7]) : price;
+                if (s.Prices[i] != 0 && s_placed[i] == ware) return Final(Math.Max(0, s.Prices[i]));
+        return Final(WarePrices is { } p && ware - 7 is >= 0 and < 7 && p[ware - 7] != 0 ? Math.Max(0, p[ware - 7]) : price);
     }
     private readonly int[] s_placed = new int[3];
     public int ShopItem(int place, int item)
@@ -534,6 +544,7 @@ internal sealed class ModSoundHost : ISoundHost
     public bool FanfaresAreShort { get; set; }
     public EffectTables Effects { get; set; }
     public Func<int, IEnumerable<int>> Recordings;
+    public int MusicLocation(int track) => LocationMusic.PackLocation((Api.MusicTrack)track);
     public int RecordingFor(int track, Func<int, bool> isThere)
     {
         foreach (int recording in Recordings?.Invoke(track) ?? Array.Empty<int>())

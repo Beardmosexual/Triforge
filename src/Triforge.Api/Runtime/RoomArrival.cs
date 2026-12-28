@@ -49,6 +49,7 @@ internal static class RoomArrival
     /// </summary>
     public static int EntranceLike(int room)
     {
+        if (RoomBook.RockWalls(room)) return (int)EntranceId.OldMansCaveUpper;
         var entrances = Game.World.Entrances;
         for (int i = 0; i < entrances.Count; i++)
             if ((int)entrances.RoomOf((EntranceId)i) == room && !s_made.ContainsValue((EntranceId)i)) return i;
@@ -70,7 +71,7 @@ internal static class RoomArrival
         !RoomBook.IsMade(room) && DungeonDoor(room) is >= 0 and var door
             ? Game.World.Entrances.AddLike((EntranceId)door, room)   // (a room of a game dungeon: as from its door - its tiles' set)
         : RoomBook.IsMade(room) && RoomBook.DungeonOf(room) == null
-            ? Game.World.Entrances.AddLike(EntranceId.LinksHouse, room)
+            ? Game.World.Entrances.AddLike(RoomBook.RockWalls(room) ? EntranceId.OldMansCaveUpper : EntranceId.LinksHouse, room)
             : Game.World.Entrances.AddLike(EntranceId.DesertPalaceMain, room, RoomBook.DungeonOf(room)?.DungeonId);
 
     /// <summary>Link taken into a room onto a tile (16 pixels, his feet), now (indoors: at once; outdoors: through the iris).</summary>
@@ -84,6 +85,9 @@ internal static class RoomArrival
             e = own ? MakeFor(room) : Game.World.Entrances.AddLike((EntranceId)like, room);
             s_made[room] = e;
         }
+        // Refresh even a cached entrance when returning to a defeated boss.
+        if (LocationMusic.Entrance(room) is {} song && Game.World.Entrances[e].Music != song)
+            Game.World.Entrances[e].Music = song;
         Place((int)e, room, tx, ty, own || RoomBook.IsMade(room));
         Game.World.EnterEntrance(e);
     }

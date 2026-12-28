@@ -137,6 +137,10 @@ public sealed partial class Inventory
     // Hud_Init: the menu opens on the game's page.
     internal void OnMenuOpen()
     {
+        CritterCare.Page.Reset();
+        TravelJournal.Reopen();
+        Triforge.Modding.Hearth.Menu.Reset();
+        Relics.ReopenGear();
         s_page = s_from = 0;
         s_turnedAt = 0;
     }
@@ -175,6 +179,7 @@ public sealed partial class Inventory
         if (turn != 0)
         {
             int n = pages.Count + 1;
+            CritterCare.Page.Cancel();
             s_from = s_page;
             s_page = ((s_page + turn) % n + n) % n;
             s_turn = turn;
@@ -184,7 +189,9 @@ public sealed partial class Inventory
         }
         if (s_page == 0)
             return false;
-        if ((pressed & Buttons.Start) != 0)
+        // Native HUD consumes Start on the next frame, after NMI latches the pad.
+        // Hand it that frame too, even for a one-frame tap on a custom page.
+        if ((pressed & Buttons.Start) != 0 || (Triforge.ZeldaGame.Ram.filtered_joypad_H & 0x10) != 0)
             return false;   // the game closes its menu (on its own page again next time)
         try { pages[s_page - 1].Update(pressed, held); }
         catch (Exception ex) { Fail(pages[s_page - 1], "Update", ex); }

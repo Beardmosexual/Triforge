@@ -68,15 +68,22 @@ public sealed partial class ActorQuery
     /// does, or when they are all taken in an extra slot (as many as the mods' sprites, run by the game's own code and
     /// drawn with no OAM limit). Its slot, -1 when every slot is taken. (SpriteType.Spawn gives the sprite.)
     /// </summary>
-    internal static int SpawnGameSprite(int type, int x, int y)
+    internal static int SpawnGameSprite(int type, int x, int y, bool register = true)
     {
         if (type < 0 || type > 0xf2)
             throw new ArgumentOutOfRangeException(nameof(type));
-        int k = G.Sprite_SpawnDynamically(0, (byte)type, out _);
+        // A field event can be drawn before the end-of-frame Spawned notification.
+        // Cache by type before allocating a slot, including off-screen registrations.
+        if (SpriteFit.IsOn && SpriteFit.OnField && Game.Sprites[(SpriteId)type].Look == null)
+            OwnGraphics.Give((SpriteId)type);
+        // (a Swamola keeps its 32 segments in the game's tables of six: only slots 0-5 have room - the game's own
+        // Swamolas are loaded there; past them its code reads beyond its tables)
+        int k = type == 0xCF ? G.Sprite_SpawnDynamicallyEx(0, (byte)type, out _, 5) : G.Sprite_SpawnDynamically(0, (byte)type, out _);
+        if (k < 0 && type == 0xCF) return -1;
         if (k < 0)
         {
             k = ModSpriteRunner.Instance.SpawnGame(type, x, y);
-            if (k >= 0 && player_is_indoors == 0)
+            if (register && k >= 0 && player_is_indoors == 0)
                 sprite_N_word[k] = OwBigArea.Register(x, y, type, null);   // a mod's world: kept at its place
             return k;
         }
@@ -86,7 +93,7 @@ public sealed partial class ActorQuery
         sprite_floor[k] = link_is_on_lower_level;
         sprite_state[k] = 8;   // the game's own set-up for that type runs on the next frame
         if (player_is_indoors == 0)
-            sprite_N_word[k] = OwBigArea.Register(x, y, type, null);   // a mod's world: kept at its place (0xFFFF elsewhere)
+            sprite_N_word[k] = register ? OwBigArea.Register(x, y, type, null) : (ushort)0xffff;
         return k;
     }
 }

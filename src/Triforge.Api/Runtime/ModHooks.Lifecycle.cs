@@ -204,6 +204,7 @@ internal static partial class ModHooks
 
     private static void SpriteKilled(int k)
     {
+        FieldEncounters.Defeated(k);
         s_killedNow.Add(k);
         s_killedInRoom[k] = true;
     }
@@ -229,10 +230,11 @@ internal static partial class ModHooks
             if (!EndsFight(type) || OneOfSeveral(type) && AnotherStands(type, k))
                 continue;
             s_bossBeaten = true;
+            RoomBook.GuardianDefeated(room,type);
             if (ActorTable.At(k) is { } boss)
                 EventHub.Instance.Bosses.Defeated.Raise(new BossDefeatedArgs(boss,
                     room >= 0 ? WorldRegistry.Instance.Rooms[room] : null,
-                    PlayerCharacter.Instance.Dungeon is int d and >= 0 ? DungeonRegistry.Instance[(DungeonId)d] : null));
+                    PlayerCharacter.Instance.Dungeon is int d and >= 0 and < 14 ? DungeonRegistry.Instance[(DungeonId)d] : null));
         }
         s_killedNow.Clear();
     }

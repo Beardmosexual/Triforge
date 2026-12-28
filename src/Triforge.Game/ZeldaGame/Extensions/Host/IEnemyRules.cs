@@ -106,6 +106,10 @@ public interface IPlayerHost
 {
     /// <summary>The game does not draw Link (he is drawn another way).</summary>
     bool LinkHidden { get; }
+    // Only the player's movement probes see an airborne override. Keep
+    // scenery, ordinary sprite collision and the saved map unchanged.
+    byte PlayerTerrain(int x,int y,byte tile)=>tile;
+    byte PlayerSpeed(int setting,byte speed)=>speed;
     /// <summary>The body pose Link is drawn in, in place of the one the game chooses: its row of the game's poses (kPlayerOam_Main,
     /// as yt in LinkOam_Main) times 256, plus its step; -1: the game's.</summary>
     int LinkPose { get; }

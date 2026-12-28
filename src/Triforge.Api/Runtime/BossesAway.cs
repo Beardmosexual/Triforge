@@ -87,7 +87,12 @@ internal static class BossesAway
         int type = sprite_type[k];
         bool extra = k >= ExtSpriteSlots.First, moved = k == s_movedTo;
         s_movedTo = -1;
-        if (!IsBoss(type) || !extra && !moved && !Away(type)) return;
+        if (!IsBoss(type) || !extra && !moved && !Away(type)) return;        if (player_is_indoors != 0 && RoomBook.GuardianGone(dungeon_room_index,type))
+        {
+            sprite_state[k]=0;
+            s_dropped=k;
+            return;
+        }
         // its slot: the first one with no boss (as in its room, where the bosses are the first sprites)
         int to = -1;
         if (moved) { }

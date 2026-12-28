@@ -290,7 +290,12 @@ public class SpriteType : CreatureType
 
     /// <inheritdoc/>
     public override Sprite Spawn(int x, int y, Action<Sprite> onReady = null) =>
-        ActorQuery.SpawnGameSprite((int)Id, x, y) is int k and >= 0 ? ActorTable.Adopt(k, Kind == ActorKind.Pickup ? s => { Show(s); onReady?.Invoke(s); } : onReady) : null;
+        SpawnAt(x, y, onReady, register: true);
+
+    // MapEventRunner tracks the page and brings its actor back into view itself.
+    // A second registration in OwBigArea would respawn another copy on each return.
+    internal Sprite SpawnAt(int x, int y, Action<Sprite> onReady, bool register) =>
+        ActorQuery.SpawnGameSprite((int)Id, x, y, register) is int k and >= 0 ? ActorTable.Adopt(k, Kind == ActorKind.Pickup ? s => { Show(s); onReady?.Invoke(s); } : onReady) : null;
 
     // The game sets up a pick-up outdoors as one hidden under a bush, unseen and out of reach until the bush goes: a spawned one is
     // there to be taken.

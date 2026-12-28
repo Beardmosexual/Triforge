@@ -2114,6 +2114,7 @@ public static partial class Player
         if (player_handler_timer == 1)
         {
             TileDetect.TileDetect_MainHandler(3);
+            GameHost.Items.StrikeRoadStake();
             Ancilla.Ancilla_AddHitStars(22, 0);
             if (sound_effect_1 == 0)
             {
@@ -2218,8 +2219,9 @@ public static partial class Player
         }
         else if (b == 3)
         {  // red potion
-            if (link_health_capacity == link_health_current)
+            if (link_health_capacity == link_health_current && !FieldPoisoned)
                 goto fail;
+            FieldPoisoned = false;
             Ram.Set_link_bottle_info(btidx, 2);
             link_item_in_hand = 0;
             submodule_index = 4;
@@ -2242,8 +2244,9 @@ public static partial class Player
         }
         else if (b == 5)
         { // blue potion
-            if (link_health_capacity == link_health_current && link_magic_power == 128)
+            if (link_health_capacity == link_health_current && link_magic_power == 128 && !FieldPoisoned)
                 goto fail;
+            FieldPoisoned = false;
             Ram.Set_link_bottle_info(btidx, 2);
             link_item_in_hand = 0;
             submodule_index = 9;
@@ -2285,7 +2288,7 @@ public static partial class Player
     public static void LinkItem_Lamp()
     {
         if (is_standing_in_doorway != 0 || !CheckYButtonPress()) return;
-        if (link_item_torch != 0 && LinkCheckMagicCost(6))
+        if (link_item_torch != 0 && (GameHost.Items.LightRoadTorch() || LinkCheckMagicCost(6)))
         {
             Ancilla.AncillaAdd_MagicPowder(0x1a, 0);
             // port: a mod's big room: the torch's own part becomes the current room (the powder's place)
@@ -2680,6 +2683,8 @@ public static partial class Player
     public static byte[] GameSpeeds => VersionTables.BytesPrefix("kSpeedMod", kSpeedMod_C);   // (a version's own: tools/RomData/code_operands.txt)
     // port: the game data's own speeds (the editor's database; -1 the version's), null: the version's
     public static int[] OwnSpeeds;
+    internal static bool FieldPoisoned, StickyGround;
+    internal static byte StickySpeed(byte speed) => (byte)((speed * 3 + 4) / 5);
     /// <summary>Port (modding): his swimming's speed in thousandths of the game's (0: the game's).</summary>
     public static int OwnSwimSpeed;
     private static byte[] s_speedsBase, s_speedsMade;
@@ -4007,6 +4012,8 @@ public static partial class Player
             }
         }
         byte vel = (byte)(link_speed_modifier + kSpeedMod[r0]);
+        if (StickyGround) vel = StickySpeed(vel);
+        vel = GameHost.Player.PlayerSpeed(r0, vel);
         if ((link_direction & 3) != 0) link_actual_vel_x = (byte)((link_direction & 2) != 0 ? -vel : vel);
         if ((link_direction & 0xC) != 0) link_actual_vel_y = (byte)((link_direction & 8) != 0 ? -vel : vel);
         link_actual_vel_z = 0xff; link_z_coord = 0xffff; link_subpixel_z = 0;

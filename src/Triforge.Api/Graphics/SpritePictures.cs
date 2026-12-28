@@ -403,12 +403,46 @@ public sealed class SpritePictures
         return null;
     }
 
-    private SpriteFrame Draw(int graphics, int direction, int behavior, int pass)
+    // A sprite can start completely hidden. Its home still supplies the tiles and colours
+    // the game will request when it emerges. Don't run its behaviour or force it visible.
+    internal Triforge.Snes.Ppu.AreaBank HomeBank()
+    {
+        if (!Exists) return null;
+        var ram = (byte[])g_ram.Clone();
+        var vram = (ushort[])ZeldaRtl.Env.vram.Clone();
+        try
+        {
+            SetUpHome();
+            var bank = new Triforge.Snes.Ppu.AreaBank { LowChars = new ushort[Triforge.Snes.Ppu.AreaBank.LowWords] };
+            Array.Copy(ZeldaRtl.Env.vram, Triforge.Snes.Ppu.AreaBank.LowFirst, bank.LowChars, 0, bank.LowChars.Length);
+            Array.Copy(ZeldaRtl.Env.vram, Triforge.Snes.Ppu.AreaBank.ObjFirst, bank.ObjChars, 0, bank.ObjChars.Length);
+            for (int c = 0x80; c < 0x100; c++) bank.Colors[c] = Get_aux_palette_buffer(c);
+            bank.MakeRows();
+            return bank;
+        }
+        catch (Exception ex)
+        {
+            Triforge.Modding.ModLog.Write("pictures", $"{Id} home graphics: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            Array.Copy(ram, g_ram, ram.Length);
+            Array.Copy(vram, ZeldaRtl.Env.vram, vram.Length);
+        }
+    }
+
+    private void SetUpHome()
     {
         if (_room >= 0)
             SetUpRoom(_room);
         else
             SetUpArea(_area, _phase);
+    }
+
+    private SpriteFrame Draw(int graphics, int direction, int behavior, int pass)
+    {
+        SetUpHome();
         byte_7E0FC6 = 0;   // (as an area freshly loaded: no sprite graphics loaded in halves)
         flag_unk1 = 0;
 

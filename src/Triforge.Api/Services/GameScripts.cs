@@ -33,6 +33,19 @@ public sealed class GameScripts
 
     private GameScripts() { }
 
+    // Optional presentation hooks for a mod's temporary version of a resident.
+    // Keep story commands and conditions in the book and out of the renderer.
+    internal Func<ScriptEvent,EventPage,string,EventPage> ResidentPage;
+    internal Func<ScriptEvent,int,int,int,int,bool> ResidentArt;
+    internal Func<ScriptEvent,bool> ResidentSpoken;
+    internal Func<ScriptEvent,ScriptEvent> ResidentSpeaker;
+    public ScriptEvent PresentedSpeaker(ScriptEvent e) => e==null ? null : ResidentSpeaker?.Invoke(e) ?? e;
+    public void SetResidentPresentation(Func<ScriptEvent,EventPage,string,EventPage> page,
+        Func<ScriptEvent,int,int,int,int,bool> draw, Func<ScriptEvent,bool> spoken, Func<ScriptEvent,ScriptEvent> speaker)
+    {
+        ResidentPage=page; ResidentArt=draw; ResidentSpoken=spoken; ResidentSpeaker=speaker;
+    }
+
     private static MapEventRunner R => MapEventRunner.Instance;
 
     /// <summary>The book running (the game data's, a mod's given by <see cref="Use"/>, or an empty one).</summary>

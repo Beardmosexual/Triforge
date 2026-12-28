@@ -129,8 +129,8 @@ public sealed partial class GraphicsRegistry
             if (bx + 44 > sx && bx < sx + w && by + 60 > sy && by < sy + h)
                 rects.AddRange(new[] { bx, by, bx + 44, by + 60 });
         }
-        if (link_y_coord + 16 < footY)
-            Behind(link_x_coord, link_y_coord, (sbyte)link_z_coord);
+        if (link_y_coord + ZeldaRtl.WalkOffsetY + 16 < footY)
+            Behind(link_x_coord + ZeldaRtl.WalkOffsetX, link_y_coord + ZeldaRtl.WalkOffsetY, (sbyte)link_z_coord);
         for (int k = 0; k < 16; k++)
             if (sprite_state[k] != 0 && Triforge.ZeldaGame.Sprite.Sprite_GetY(k) + 16 < footY)
                 Behind(Triforge.ZeldaGame.Sprite.Sprite_GetX(k), Triforge.ZeldaGame.Sprite.Sprite_GetY(k), sprite_z[k]);
@@ -145,7 +145,7 @@ public sealed partial class GraphicsRegistry
         {
             Image = image.Pixels, SrcX = sx, SrcY = sy, Width = image.FrameWidth, Height = image.FrameHeight,
             X = x, Y = y, Priority = (byte)Math.Clamp(priority, 0, 3), HFlip = flipX, VFlip = flipY, Flash = flash,
-            Front = front, FrontRects = rects, Shadow = shadow,
+            Front = front, FrontRects = rects, Shadow = shadow, PassageSlotPlusOne = ItemOrigin.RunningSprite+1,
         }));
     }
 

@@ -28,7 +28,20 @@ internal sealed class RoomBook
     /// <summary>The next place's id: ids are never given twice.</summary>
     public int NextPlaceId { get; set; } = 1;
 
+#if TRIFORGE_ENGINE
+    // Kept separate from the room bytes so original rooms can also opt in.
+    public Dictionary<int, FieldOverlay> Overlays { get; set; }
+    public bool IsEmpty => Places.Count == 0 && Rooms.Count == 0 && Overlays is not { Count: > 0 };
+
+    internal FieldOverlay Overlay(int room) => Overlays?.GetValueOrDefault(room);
+    internal void SetOverlay(int room, FieldOverlay value)
+    {
+        if (value?.Enabled == true) (Overlays ??= new())[room] = value;
+        else if (Overlays?.Remove(room) == true && Overlays.Count == 0) Overlays = null;
+    }
+#else
     public bool IsEmpty => Places.Count == 0 && Rooms.Count == 0;
+#endif
 
     private static readonly JsonSerializerOptions kJson = new()
     {
@@ -67,6 +80,16 @@ internal sealed class RoomBook
     public HashSet<int> BanksUsed() => Places.SelectMany(p => p.Floors.Select(f => f.Bank)).ToHashSet();
 
     /// <summary>A bank (a room id's high byte: 256 rooms, a 16 x 16 grid) no place has yet; -1: none left.</summary>
+#if TRIFORGE_ENGINE
+    public int FreeBank() => FreeBanks().FirstOrDefault(-1);
+
+    public IEnumerable<int> FreeBanks()
+    {
+        var used = BanksUsed();
+        // ids 0x200-0x7FF, then 0x800-0xFFF, then past the game's special exits (0x1000-0x10FF)
+        foreach (int b in Enumerable.Range(0x02, 0x0e).Concat(Enumerable.Range(0x11, 0x6f)))
+            if (!used.Contains(b)) yield return b;
+#else
     public int FreeBank()
     {
         var used = BanksUsed();
@@ -74,11 +97,76 @@ internal sealed class RoomBook
         foreach (int b in Enumerable.Range(0x02, 0x0e).Concat(Enumerable.Range(0x11, 0x6f)))
             if (!used.Contains(b)) return b;
         return -1;
+#endif
     }
 
     // ---------------------------------------------------------------- the game's start
 
     private static readonly Dictionary<int, ModDungeon> s_dungeons = new();
+#if TRIFORGE_ENGINE
+    // Only generated quests opt in. An empty room, a despawned sprite and
+    // a player leaving the arena are never evidence of a victory.
+    private static readonly Dictionary<int,(int Type,int Flag,int? Map)> s_guardians=new();
+    private static readonly HashSet<int> s_questRooms=new();
+    private static readonly Dictionary<int,int> s_campaignFields=new();
+    internal static bool CampaignStart(int map)=>s_campaignFields.ContainsKey(map) || WorldBook.OnCampaign(map);
+    internal static bool PendingGate(int map)=>s_campaignFields.TryGetValue(map,out int flag) && !Game.Scripts.Switch(flag);
+    // Side dungeons, houses and caves share campaign equipment and saves.
+    // Keep the ending and guardian rules specific to their own quests.
+    private static bool AdventureRoom(int room) => s_questRooms.Contains(room) || ((IsMade(room) || FormDens.Field(room)>=0) && WorldBook.HasCampaignStart);
+    internal static bool InAdventure(int room, bool indoors) => indoors ? AdventureRoom(room) : QuestRules(room, false, false);
+    // Different dungeons can share one entrance map. Check each real guardian
+    // on this campaign's route, including the paired world, without new save flags.
+    internal static CampaignDifficulty Difficulty()
+    {
+        if (!WorldBook.HasCampaignStart) return default;
+        var goals = new HashSet<int>();
+        int cleared = 0;
+        foreach (var g in s_guardians.Values)
+        {
+            if (g.Map is not int map || !WorldBook.OnStartingRoute(map) || !goals.Add(g.Flag)) continue;
+            if (Game.Scripts.Switch(g.Flag)) cleared++;
+        }
+        return new(cleared, goals.Count);
+    }
+
+    internal static bool QuestRules(int room,bool indoors,bool savingAfterDefeat)
+    {
+        // The death menu can already have switched to outdoors while it
+        // still holds the room where the player fell.
+        if (savingAfterDefeat && AdventureRoom(room)) return true;
+        if (indoors && s_questRooms.Contains(room)) return true;
+        if(indoors || s_campaignFields.Count==0)return false;
+        int map=WorldBook.MapOf(Game.World.ModWorlds.Current);
+        return CampaignStart(map);
+    }
+    internal static bool ActiveGuardian(int room)=>s_guardians.TryGetValue(room,out var g) && !Game.Scripts.Switch(g.Flag);
+    internal static IEnumerable<(BookMap Map,ModDungeon Dungeon,int Flag)> Chapters()
+    {
+        foreach(var pair in s_guardians)
+            if(pair.Value.Map is int id && WorldBook.OnStartingRoute(id) &&
+               WorldBook.VisitedField(id) is {Campaign.Gate: >0} field && DungeonOf(pair.Key) is {} dungeon)
+                yield return (field,dungeon,pair.Value.Flag);
+    }
+    internal static bool GuardianRoom(int room)=>s_guardians.ContainsKey(room);
+    internal static bool IsGuardian(int room,int type)=>s_guardians.TryGetValue(room,out var g) && g.Type==type;
+    internal static bool GuardianGone(int room,int type)=>s_guardians.TryGetValue(room,out var g) &&
+        g.Type==type && Game.Scripts.Switch(g.Flag);
+    internal static void GuardianDefeated(int room,int type)
+    {
+        if(s_guardians.TryGetValue(room,out var g) && g.Type==type && !MapEventRunner.Instance.Shielded(room,type))
+        {
+            bool first=!Game.Scripts.Switch(g.Flag);
+            Game.Scripts.SetSwitch(g.Flag,true);
+            if(first) TravelJournal.GuardianWin(g.Flag);
+        }
+    }
+    private static Dictionary<int, FieldOverlay> s_effects;
+    private static readonly HashSet<int> s_caves = new();
+    internal static bool RockWalls(int room) => s_caves.Contains(room);
+    internal static bool HasEffects => s_effects is { Count: > 0 } || RoomRelief.Any || LocationMusic.Any;
+    internal static FieldOverlay EffectAt(int room) => s_effects?.GetValueOrDefault(room);
+#endif
 
     /// <summary>The dungeon (its number for the game) a place of the book is, once applied; null: none.</summary>
     public static ModDungeon DungeonOf(int room) => s_rooms.TryGetValue(room, out var p) && s_dungeons.TryGetValue(p, out var d) ? d : null;
@@ -97,6 +185,34 @@ internal sealed class RoomBook
     /// </summary>
     public static bool Apply(string assetsFile)
     {
+#if TRIFORGE_ENGINE
+        s_guardians.Clear();s_questRooms.Clear();s_campaignFields.Clear();
+        RoomBook book;
+        try { book = Beside(assetsFile); }
+        catch (Exception e) { Game.Log.Error("Rooms", "The game data's rooms could not be read: " + e.Message); return false; }
+        DarkForms.BindRooms(book);
+        FieldEncounters.RegisterRooms(book);
+        s_effects = book.Overlays;
+        RoomRelief.Load(book.Rooms);
+        HomeExit.Load(book);
+        Hearth.BindRooms(book);
+        MapEventRunner.Instance.ClearVillageDay();
+        var homes=book.Places.Where(p=>p.Kind==PlaceKind.House).Select(p=>p.Id).ToHashSet();
+        LocationMusic.Load(book);
+        SceneryAudio.LoadRooms(book);
+        s_caves.Clear();
+        if (book.IsEmpty) return false;
+        if (book.Rooms.Count == 0 && book.Places.Count == 0) return true;
+        foreach (var r in book.Rooms)
+        {
+            try
+            {
+                var definition=r.Definition();
+                Game.World.Rooms[(RoomId)r.Id].Set(definition);
+                if(r.Floor==0 && homes.Contains(r.Place))
+                    MapEventRunner.Instance.HouseBeds[r.Id]=VillageDay.Beds(definition);
+            }
+#else
         RoomBook book;
         try { book = Beside(assetsFile); }
         catch (Exception e) { Game.Log.Error("Rooms", "The game data's rooms could not be read: " + e.Message); return false; }
@@ -104,6 +220,7 @@ internal sealed class RoomBook
         foreach (var r in book.Rooms)
         {
             try { Game.World.Rooms[(RoomId)r.Id].Set(r.Definition()); }
+#endif
             catch (Exception e) { Game.Log.Error("Rooms", $"Room {r.Id:X}: " + e.Message); }
         }
         foreach (var p in book.Places.Where(p => p.Kind == PlaceKind.Dungeon))
@@ -112,10 +229,25 @@ internal sealed class RoomBook
             if (d == null) break;
             d.BossRoom = p.BossRoom < 0 ? null : (RoomId)p.BossRoom;
             s_dungeons[p.Id] = d;
+#if TRIFORGE_ENGINE
+            if(p.GuardianSwitch is >0 and <GameState.First && p.BossRoom>=0 &&
+                book.Room(p.BossRoom)?.Place==p.Id && p.GuardianType>0)
+            {
+                s_guardians[p.BossRoom]=(p.GuardianType,p.GuardianSwitch,p.CampaignMap);
+                foreach(var room in book.Rooms.Where(room=>room.Place==p.Id))s_questRooms.Add(room.Id);
+                if(p.CampaignMap is int map && map>=0)s_campaignFields[map]=p.GuardianSwitch;
+            }
         }
         foreach (var r in book.Rooms)
         {
             s_rooms[r.Id] = r.Place;
+            if (book.Place(r.Place)?.RockWalls == true) s_caves.Add(r.Id);
+#else
+        }
+        foreach (var r in book.Rooms)
+        {
+            s_rooms[r.Id] = r.Place;
+#endif
             s_floors[r.Id] = r.Floor;
             if (s_dungeons.TryGetValue(r.Place, out var d)) d.AddRoom((RoomId)r.Id, r.Floor);
         }
@@ -131,6 +263,10 @@ internal enum PlaceKind { Dungeon, House, Cave }
 /// <summary>A place made: a dungeon, a house or a cave, its floors (each a bank of room ids: a 16 x 16 grid of its own).</summary>
 internal sealed class BookPlace
 {
+#if TRIFORGE_ENGINE
+    // Old places keep their original entrance graphics until explicitly authored with cave walls.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool RockWalls { get; set; }
+#endif
     public int Id { get; set; }
     public string Name { get; set; }
     public PlaceKind Kind { get; set; }
@@ -138,6 +274,14 @@ internal sealed class BookPlace
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Folder { get; set; }
     /// <summary>Its boss's room (-1: none).</summary>
     public int BossRoom { get; set; } = -1;
+#if TRIFORGE_ENGINE
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int GuardianSwitch { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int GuardianType { get; set; }
+    public int? CampaignMap { get; set; }
+    public DungeonPowers Powers { get; set; }
+#endif
     public List<BookFloor> Floors { get; set; } = new();
 }
 
@@ -151,6 +295,17 @@ internal sealed class BookFloor
 /// <summary>A room made: its id, name, place and floor, its bytes in the game's formats.</summary>
 internal sealed class BookRoom
 {
+#if TRIFORGE_ENGINE
+    // 1 eligible starter, 2 for sale, 3 provision shop, 4 ordinary. Zero for older rooms.
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public int Cottage {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public int Music {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public RoomRelief Relief {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string Regent {get;set;}
+#endif
     public int Id { get; set; }
     public string Name { get; set; }
     /// <summary>The place it is in (the book's place id).</summary>

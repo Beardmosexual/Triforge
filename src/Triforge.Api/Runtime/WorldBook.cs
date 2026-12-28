@@ -32,6 +32,14 @@ internal sealed class WorldBook
     public ProjectKind Kind { get; set; } = ProjectKind.Game;
     /// <summary>The project's name (its simple title screen shows it).</summary>
     public string Name { get; set; }
+#if TRIFORGE_ENGINE
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public int? NatureVolume { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FixedDaylight { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public bool FixedVillageHours { get; set; }
+#endif
     public List<BookFolder> Folders { get; set; } = new();
     public List<BookMap> Maps { get; set; } = new();
     /// <summary>Where a game file starts: a map of the book (null: the game's own start).</summary>
@@ -51,7 +59,11 @@ internal sealed class WorldBook
     /// <summary>The tiles that, put in an upper layer, stop Link (the others: he passes under them, RPG Maker's star).</summary>
     public List<int> UpperSolid { get; set; }
 
+#if TRIFORGE_ENGINE
+    public bool IsEmpty => !FixedVillageHours && !FixedDaylight && NatureVolume == null && Maps.Count == 0 && Folders.Count == 0 && Start == null && Name == null && !Scenes && (AreaUppers == null || AreaUppers.Count == 0);
+#else
     public bool IsEmpty => Maps.Count == 0 && Folders.Count == 0 && Start == null && Name == null && !Scenes && (AreaUppers == null || AreaUppers.Count == 0);
+#endif
 
     /// <summary>A game area's upper layer (null when it has none).</summary>
     public BookUpper AreaUpper(int area) => AreaUppers?.FirstOrDefault(u => u.Area == area);
@@ -111,6 +123,9 @@ internal sealed class WorldBook
 
     private static readonly Dictionary<int, ModWorld> s_worlds = new();
     private static BookStart s_start;
+#if TRIFORGE_ENGINE
+    internal static bool HasCampaignStart => s_start is { Room: null } home && RoomBook.CampaignStart(home.Map);
+#endif
 
     /// <summary>The world a map of the book is, once applied; null: none.</summary>
     public static ModWorld WorldOf(int map) => s_worlds.TryGetValue(map, out var w) ? w : null;
@@ -144,12 +159,25 @@ internal sealed class WorldBook
     /// </summary>
     public static bool Apply(string assetsFile)
     {
+#if TRIFORGE_ENGINE
+        s_in = null;
+        WorldBook book;
+        try { book = Beside(assetsFile); }
+        catch (Exception e) { Game.Log.Error("World", "The game data's maps could not be read: " + e.Message); return false; }
+        SceneryAudio.Volume = Math.Clamp(book.NatureVolume ?? 100, 0, 150);
+        Sunlight.Enabled = !book.FixedDaylight;
+        if (book.IsEmpty) return false;
+        int solid = SolidTile();
+        string folder = Path.GetDirectoryName(Path.GetFullPath(assetsFile)) ?? "";
+        var terrain = FieldTerrain.Read(folder);
+#else
         WorldBook book;
         try { book = Beside(assetsFile); }
         catch (Exception e) { Game.Log.Error("World", "The game data's maps could not be read: " + e.Message); return false; }
         if (book.IsEmpty) return false;
         int solid = SolidTile();
         string folder = Path.GetDirectoryName(Path.GetFullPath(assetsFile)) ?? "";
+#endif
         var sets = new Dictionary<int, (ModImage Image, int[] Types)>();
         foreach (var ts in book.Tilesets ?? new())
             try
@@ -165,6 +193,9 @@ internal sealed class WorldBook
             {
                 s_worlds[m.Id] = m.Make(solid); s_maps[m.Id] = m;
                 if (m.Looks != null) PutLooks(s_worlds[m.Id], m);
+#if TRIFORGE_ENGINE
+                SceneryAudio.Register(s_worlds[m.Id],m);
+#endif
                 if (m.Own != null && sets.TryGetValue(m.Tileset, out var set)) PutOwnTiles(s_worlds[m.Id], m, set.Image, set.Types);
                 if (m.Upper != null)
                 {
@@ -172,6 +203,10 @@ internal sealed class WorldBook
                     foreach (var (x, y, t) in UpperCells(m.Upper, m.Width, m.Height))
                         PutUpper(s_worlds[m.Id], x * 16, y * 16, t, m.Look, own, book.UpperSolid, false);
                 }
+#if TRIFORGE_ENGINE
+                var terrainSheet = sets.GetValueOrDefault(m.Tileset);
+                FieldTerrain.Attach(terrain, m, s_worlds[m.Id], terrainSheet.Image, book.UpperSolid, terrainSheet.Types);
+#endif
             }
             catch (Exception e) { Game.Log.Error("World", $"Map {m.Id} ({m.Name}): " + e.Message); }
         }
@@ -184,17 +219,45 @@ internal sealed class WorldBook
                     PutUpper(null, (a & 7) * 512 + x * 16, ((a & 0x3f) >> 3) * 512 + y * 16, t, a, null, book.UpperSolid, a >= 0x40);
             }
             catch (Exception e) { Game.Log.Error("World", $"Area {u.Area:X2}'s upper layer: " + e.Message); }
+#if TRIFORGE_ENGINE
+        OpenBorders.Load(book,MapEventRunner.Instance.Book,terrain);
+        MapEventRunner.Instance.BindVillageDay(!book.FixedVillageHours);
+        FieldTerrain.PlanFinds(book,MapEventRunner.Instance.Book);
+        FieldTerrain.PlanRumors(book,MapEventRunner.Instance.Book,terrain);
+        WorldAtlas.Load(book,MapEventRunner.Instance.Book,terrain,sets);
+        DarkForms.BindFields(book,MapEventRunner.Instance.Book);
+        Hearth.BindFields(book,MapEventRunner.Instance.Book,terrain);
+        FormDens.Load(book,MapEventRunner.Instance.Book);
+#endif
         if (book.Start is { Room: int sr } rs && RoomBook.IsMade(sr))
         {
             // a room made (a dungeon, a house, a cave): a starting point of its own, on the tile
             s_start = rs;
             Game.Story.FirstStart = Game.Story.AddStartingPoint(
+#if TRIFORGE_ENGINE
+                Game.World.Entrances.Add((RoomId)sr, rs.X, rs.Y, RoomBook.DungeonOf(sr)?.DungeonId, music: LocationMusic.Entrance(sr), floor: RoomBook.FloorOf(sr)));
+        }
+        else if (book.Start is { Room: null } st && s_worlds.ContainsKey(st.Map))
+        {
+            s_start = st;
+            var file = Game.Story.NewFile;
+            // Fresh campaign files need the basic sword before the first field fight.
+            // Leave a stronger starting loadout and all existing save slots alone.
+            if (RoomBook.CampaignStart(st.Map))
+            {
+                if (file.EquipmentLevels.GetValueOrDefault(Equipment.Sword) < 1)
+                    file.SetEquipment(Equipment.Sword, 1);
+                file.Hearts ??= 4; // Only the default start. Respect authored health and existing saves.
+            }
+            file.StartOutdoors(s_worlds[st.Map], 0, st.X, st.Y);
+#else
                 Game.World.Entrances.Add((RoomId)sr, rs.X, rs.Y, RoomBook.DungeonOf(sr)?.DungeonId, floor: RoomBook.FloorOf(sr)));
         }
         else if (book.Start is { Room: null } st && s_worlds.ContainsKey(st.Map))
         {
             s_start = st;
             Game.Story.NewFile.StartOutdoors(s_worlds[st.Map], 0, st.X, st.Y);
+#endif
         }
         if (book.Kind == ProjectKind.Empty)
         {
@@ -253,7 +316,17 @@ internal sealed class WorldBook
     }
 
     private static readonly Dictionary<int, BookMap> s_maps = new();
+#if TRIFORGE_ENGINE
+    internal static bool OnStartingRoute(int map) => s_start is { Room: null } start &&
+        (map == start.Map || (VisitedField(start.Map)?.Campaign is { } route &&
+            VisitedField(map)?.Campaign?.Home == route.Home));
+    internal static bool OnCampaign(int map)=>s_maps.TryGetValue(map,out var field) && field.Campaign!=null;
+    internal static BookMap VisitedField(int map)=>s_maps.GetValueOrDefault(map);
     private static string s_in;
+    private static FieldOverlay s_overlay;
+#else
+    private static string s_in;
+#endif
     private static bool s_fell;
 
     /// <summary>
@@ -262,6 +335,44 @@ internal sealed class WorldBook
     /// </summary>
     public static void AfterFrame()
     {
+#if TRIFORGE_ENGINE
+        if (s_maps.Count == 0 && !RoomBook.HasEffects && !FieldEncounters.HasDungeons && !SceneryAudio.CanPlay) return;
+        if (Game.Memory.main_module_index==9 && Game.Memory.submodule_index==0 &&
+            Game.Memory.link_sword_type==0 && HasCampaignStart && OnStartingRoute(MapOf(Game.World.ModWorlds.Current)) &&
+            !Game.Scripts.SavedValues.Get("Campaign.StarterSwordRecovered",false))
+        {
+            Game.Items[Equipment.Sword].Level=1;
+            Game.Scripts.SavedValues.Set("Campaign.StarterSwordRecovered",true);
+            Game.Log.Write("Campaign","Restored the starter sword on an unarmed campaign file.");
+        }
+        if (s_maps.Count != 0) RegionScroll.Camera();
+        SceneryAudio.Frame();
+        SceneryAudio.BeginLighting();
+        if (s_maps.Count != 0)
+        {
+            FieldTerrain.Draw();
+            FieldTerrain.FindFrame();
+            MapEventRunner.Instance.BorderFrame();
+        }
+        string now = MapEventRunner.MapNow();
+        FormDens.Frame();
+        FieldEncounters.StepVariants(now);
+        FieldEncounters.UpdateBosses(now);
+        if (now == null || !Game.World.IsPlaying) { FieldAtmosphere.Use(null); return; }
+        if (RoomRelief.Any && Game.Memory.main_module_index==7 && Game.Memory.submodule_index==0)
+            RoomRelief.Frame(Game.Memory.dungeon_room_index);
+        int room=Game.Memory.main_module_index==7?Game.Memory.dungeon_room_index:-1;
+        if (now == s_in) { LocationMusic.Arrive(null,room,false); FieldAtmosphere.Use(s_overlay); return; }
+        s_in = now;
+        BookMap m = now.StartsWith("map:") && s_maps.TryGetValue(Convert.ToInt32(now[4..], 16), out var mm) ? mm : null;
+        s_overlay = Game.Memory.main_module_index == 7
+            ? RoomBook.EffectAt(Game.Memory.dungeon_room_index) : m?.Overlay;
+        FieldAtmosphere.Use(s_overlay);
+        LocationMusic.Arrive(m,room,true);
+        if (m != null && m.Weather != 0)
+        {
+            Game.Graphics.Sky.SetFall(m.Weather is 1 or 3 ? Precipitation.Rain : Precipitation.Snow, m.Weather==3?.94f:.5f);
+#else
         if (s_maps.Count == 0) return;
         string now = MapEventRunner.MapNow();
         if (now == s_in || now == null || !Game.World.IsPlaying) return;
@@ -271,6 +382,7 @@ internal sealed class WorldBook
         if (m != null && m.Weather != 0)
         {
             Game.Graphics.Sky.SetFall(m.Weather == 1 ? Precipitation.Rain : Precipitation.Snow, 0.5f);
+#endif
             s_fell = true;
         }
         else if (s_fell) { Game.Graphics.Sky.SetFall(Precipitation.None, 0.5f); s_fell = false; }
@@ -353,8 +465,27 @@ internal sealed class BookUpper
     }
 }
 
+#if TRIFORGE_ENGINE
+internal sealed record CampaignSign(int Home,bool Dark,string Region,int Gate,int X,int Y)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Quiet { get; init; }
+}
+
 internal sealed class BookMap
 {
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public int Outing {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public RegionAddress Region { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public CampaignSign Campaign { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public List<FormDen> FormDens { get; set; }
+#else
+internal sealed class BookMap
+{
+#endif
     public int Id { get; set; }
     public string Name { get; set; }
     /// <summary>The folder it is in (0: the top).</summary>
@@ -365,8 +496,15 @@ internal sealed class BookMap
     public int Look { get; set; }
     /// <summary>Its music (a MusicTrack; 0: the music of the area it takes its look from).</summary>
     public int Music { get; set; }
+#if TRIFORGE_ENGINE
+    /// <summary>What falls from its sky (0 none, 1 rain, 2 snow, 3 storm).</summary>
+    public int Weather { get; set; }
+    /// <summary>Optional screen-space atmosphere, independent of rain and snow.</summary>
+    public FieldOverlay Overlay { get; set; }
+#else
     /// <summary>What falls from its sky (0 none, 1 rain, 2 snow).</summary>
     public int Weather { get; set; }
+#endif
     /// <summary>Its map16 tiles, row after row (Width x Height little-endian words, base 64).</summary>
     public string Tiles { get; set; }
     /// <summary>The project's tileset its own tiles are of (0: none).</summary>
@@ -452,6 +590,9 @@ internal sealed class BookMap
         w.SetSize(cw, ch);
         if (cw > 1 || ch > 1) w.SetArea(0, cw, ch);
         w.SetLookFrom(0, (AreaId)(Look & 0x7f));
+#if TRIFORGE_ENGINE
+        if (Music is >0 and <=15) w.SetMusic(0,(MusicTrack)Music);
+#endif
         w.SetTileSize(0, Width, Height);
         var tiles = GetTiles();
         int ground = Own != null ? GroundOf(Look) : 0;

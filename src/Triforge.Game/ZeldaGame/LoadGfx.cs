@@ -1568,7 +1568,8 @@ public static partial class LoadGfx
 
         // (a PAL version's own steps and goals: VersionTables, as words)
         spotlight_var1 = (byte)(spotlight_var1 + (short)VersionTables.Words("kSpotlight_delta_size", kSpotlight_delta_size_Words)[spotlight_var2 >> 1]);
-        if (spotlight_var1 != (byte)VersionTables.Words("kSpotlight_goal", kSpotlight_goal_Words)[spotlight_var2 >> 1]) return;
+        if (!(ZeldaRtl.RegionLoading && main_module_index==16 && submodule_index==1) &&
+            spotlight_var1 != (byte)VersionTables.Words("kSpotlight_goal", kSpotlight_goal_Words)[spotlight_var2 >> 1]) return;
 
         if (spotlight_var2 == 0) INIDISP_copy = 0x80;
         else IrisSpotlight_ResetTable();

@@ -427,11 +427,13 @@ public static partial class TileDetect
                 tile = bigAttr;   // port: a mod's big room: the tile is in another part
             if (Ram.cheatWalkThroughWalls != 0)
                 tile = 0;
+            if(tile==1)tile=GameHost.Player.PlayerTerrain(x << 3, y, tile);
             Ram.link_tile_below = tile;
         }
         else
         {
             tile = Overworld_GetTileAttributeAtLocation(x, y);
+            tile = GameHost.Player.PlayerTerrain(x << 3, y, tile);
         }
         if (LinkMoving.Filters)
             tile = LinkMoving.Tile(tile, Ram.player_is_indoors != 0);   // port: a mod's move carries Link over it
