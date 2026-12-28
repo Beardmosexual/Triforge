@@ -285,6 +285,35 @@ public sealed class ModContext
     }
 
     /// <summary>
+    /// A trait of the mod's own, to put on any creature (<see cref="Trait"/>): give it its numbers, its colors and what it does.
+    /// <code>
+    /// var ghostly = ctx.AddTrait("ghostly");
+    /// (ghostly.Name, ghostly.Speed, ghostly.Hover) = ("Ghostly", 1.3, 6);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public Trait AddTrait(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return TraitRegistry.Instance.Add(Mod, id);
+    }
+
+    /// <summary>
+    /// A kind of creature of the mod's own, made of another and of traits (<see cref="Breed"/>).
+    /// <code>var terror = ctx.AddBreed("terror", Game.Enemies[EnemyId.Octorok], Game.Traits.Huge, Game.Traits.Fire);</code>
+    /// </summary>
+    /// <param name="id">Its name in save states and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public Breed AddBreed(string id, CreatureType type, params Trait[] traits)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(traits);
+        return BreedRegistry.Instance.Add(new Breed(Mod, id, type, traits));
+    }
+
+    /// <summary>
     /// A line of the mod's in one of the options' pages, under the mod's name, that opens its screen: for what the player looks for
     /// there (its keys in Controls, its picture in Video). The mod's other settings are on its own page (<see cref="AddMenu(string, Func{ModMenu})"/>).
     /// </summary>

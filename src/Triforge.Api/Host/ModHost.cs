@@ -168,6 +168,10 @@ internal sealed class ModEnemyRules : IEnemyRules
     public int MoldormEyes { get; set; } = 2;
     public bool VitreousEyesEmpty { get; set; }
     public byte[] FlyingTiles { get; set; }
+    public Func<int, bool> SpriteFlies;
+    public bool Flies(int k) => SpriteFlies?.Invoke(k) == true;
+    public Func<int, int, bool, bool, byte, byte> SpriteResists;
+    public byte Resisted(int k, int damageClass, bool hammer, bool thrown, byte damage) => SpriteResists?.Invoke(k, damageClass, hammer, thrown, damage) ?? damage;
     public Func<int, bool> SpriteWades;
     public bool Wades(int k) => SpriteWades?.Invoke(k) == true
         || ArrghusOnGround && Triforge.ZeldaGame.Ram.sprite_type[k] == 0x8c;   // (able to stand on the ground, he keeps his own room's water)

@@ -266,6 +266,40 @@ public sealed partial class GraphicsRegistry
     internal int QueueMark => s_queue.Count;
 
     private readonly System.Collections.Generic.Dictionary<(Ppu.ExtImage, int, int, int, int, int, int), Ppu.ExtImage> s_scaled = new();
+    private readonly System.Collections.Generic.Dictionary<(Ppu.ExtImage, Func<uint, uint>), Ppu.ExtImage> _painted = new();
+
+    /// <summary>The pictures queued since <paramref name="mark"/>, each of their colors through a function (0xAABBGGRR); the game's shadows as they are.</summary>
+    internal void RecolorSince(int mark, Func<uint, uint> color)
+    {
+        for (int i = mark; i < s_queue.Count; i++)
+        {
+            var (depth, seq, o) = s_queue[i];
+            if (o.Shadow)
+                continue;
+            if (!_painted.TryGetValue((o.Image, color), out var img))
+            {
+                if (_painted.Count > 1024)
+                    _painted.Clear();
+                var made = new System.Collections.Generic.Dictionary<ushort, ushort>();
+                ushort[] Paint(ushort[] from) => from == null ? null : Array.ConvertAll(from, c =>
+                {
+                    if ((c & 0x8000) == 0)
+                        return c;
+                    if (!made.TryGetValue(c, out ushort to))
+                    {
+                        static uint Wide(int five) => (uint)(five << 3 | five >> 2);
+                        uint rgb = color(0xff000000u | Wide(c >> 10 & 31) << 16 | Wide(c >> 5 & 31) << 8 | Wide(c & 31));
+                        to = rgb >> 24 == 0 ? (ushort)0 : (ushort)(0x8000 | rgb >> 3 & 31 | (rgb >> 11 & 31) << 5 | (rgb >> 19 & 31) << 10);
+                        made[c] = to;
+                    }
+                    return to;
+                });
+                _painted[(o.Image, color)] = img = new Ppu.ExtImage(o.Image.Width, o.Image.Height, Paint(o.Image.Pixels), Paint(o.Image.Soft), o.Image.Alpha);
+            }
+            o.Image = img;
+            s_queue[i] = (depth, seq, o);
+        }
+    }
 
     /// <summary>
     /// The pictures queued since <paramref name="mark"/> drawn <paramref name="scale"/> times their size around a

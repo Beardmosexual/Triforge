@@ -87,6 +87,12 @@ public interface IEnemyRules
     bool IsRemoved(int k);
     /// <summary>Sprite k was hit: the game's damage class (0 boomerang, 1-5 the sword, 6 arrow ... 15 Quake), whether Link swung the hammer and whether it was something thrown.</summary>
     void OnSpriteHit(int k, int damageClass, bool hammer, bool thrown);
+
+    /// <summary>It flies: pits and water are no walls to it.</summary>
+    bool Flies(int k);
+
+    /// <summary>What a weapon does to it (249 and up: a stun, a freeze, a burn, a spell), before anything comes of it.</summary>
+    byte Resisted(int k, int damageClass, bool hammer, bool thrown, byte damage);
     /// <summary>Active sprite k has lost sight of Link this frame: it looks for him somewhere else and cannot touch him (LostLink).</summary>
     bool LosesLink(int k);
     /// <summary>What guarded sprite k was taken from it: a soldier's shield (he parries no more, and is drawn without it), a mini helmasaur's mask.</summary>

@@ -204,7 +204,7 @@ internal static class LookRunner
         if (s_installed)
             return;
         s_installed = true;
-        ModHost.Enemies.LookWatches = k => ActorTable.At(k) is { } a && (a.ActiveLook != null || a.IsScaled);
+        ModHost.Enemies.LookWatches = k => ActorTable.At(k) is { } a && (a.ActiveLook != null || a.IsScaled || TraitRunner.Colors(k));
         ModHost.Enemies.LookDrawn = SpriteDrawn;
         ModHost.Items.AncillaBeforeDraw = AncillaDrawing;
         ModHost.Items.AncillaAfterDraw = AncillaDrawn;
@@ -223,11 +223,11 @@ internal static class LookRunner
         if (a == null)
             return;
         var look = a.ActiveLook;
-        bool scaled = a.IsScaled;
-        if (look == null && !scaled)
+        bool scaled = a.IsScaled, painted = TraitRunner.Colors(k) && a.State is (SpriteState)6 or (SpriteState)9 or (SpriteState)10 or (SpriteState)11;   // (not its flames, its splash)
+        if (look == null && !scaled && !painted)
             return;
         int st = (int)a.State;
-        if (st is not (6 or 9 or 10 or 11) && look != null && !scaled)
+        if (st is not (6 or 9 or 10 or 11) && look != null && !scaled && !painted)
             return;
         if (look != null && st is not (6 or 9 or 10 or 11))
             look = null;   // falling, drowning, burning: the game's picture (at its size)
@@ -238,6 +238,8 @@ internal static class LookRunner
         (Bank, Colors) = (Triforge.ZeldaGame.Sprite.BankOf(k), ModHost.Enemies.ColorsOf(k));
         Draw(a, look, priority);
         (Bank, Colors) = (null, null);
+        if (painted)
+            TraitRunner.Paint(k, mark);
         if (scaled)
             ScaleDrawn(a, mark);
     }
@@ -247,7 +249,8 @@ internal static class LookRunner
     {
         if (ActorTable.At(k) is not { } a)
             return false;
-        if (!a.IsScaled)
+        bool painted = TraitRunner.Colors(k);
+        if (!a.IsScaled && !painted)
             return a.ActiveLook != null;
         int mark = GraphicsRegistry.Instance.QueueMark;
         if (a.ActiveLook is { } look)
@@ -257,7 +260,10 @@ internal static class LookRunner
             try { type.Draw(s); }
             catch (Exception ex) { ModLog.Error(type.Mod, $"{type.FullId}.Draw", ex); }
         }
-        ScaleDrawn(a, mark);
+        if (painted)
+            TraitRunner.Paint(k, mark);
+        if (a.IsScaled)
+            ScaleDrawn(a, mark);
         return true;
     }
 

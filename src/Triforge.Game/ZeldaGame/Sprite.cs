@@ -3054,6 +3054,7 @@ public static partial class Sprite
                 return (b != 8) && (b != 9);
         }
         if ((b == 8 || b == 9) && GameHost.Enemies.Wades(k)) return false;   // port: a mod's boss in water
+        if ((b == 8 || b == 9 || b == 0x20) && GameHost.Enemies.Flies(k)) return false;   // port: a mod's flier
         if (kSprite_Func5_Tab3[b] == 0) return false;
         if (sprite_tiletype >= 0x10 && sprite_tiletype < 0x14) return Entity_CheckSlopedTileCollision(x, y);
         if (sprite_tiletype == 0x44)
@@ -3704,6 +3705,7 @@ public static partial class Sprite
     }
     public static void Sprite_GiveDamage(int k, byte dmg, byte r0_hit_timer)
     {
+        dmg = GameHost.Enemies.Resisted(k, damage_type_determiner, (link_item_in_hand & 10) != 0, s_byThrown, dmg);   // port: a mod's strengths and weaknesses
         if (dmg == 249) { Sprite_Func18(k, GameHost.Items.PowderFairy); return; }   // port: Game.ItemFunctions
         if (dmg == 250) { Sprite_Func18(k, 0x8f); sprite_ai_state[k] = 2; sprite_z_vel[k] = 32; sprite_oam_flags[k] = 8; sprite_F[k] = 0; sprite_hit_timer[k] = 0; sprite_health[k] = 0; sprite_bump_damage[k] = 1; sprite_flags5[k] = 1; return; }
         if (dmg >= sprite_give_damage[k]) sprite_give_damage[k] = dmg;

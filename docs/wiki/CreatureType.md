@@ -4,7 +4,7 @@
 [API reference](API-Reference) · class · namespace `Triforge.Api`
 
 ```csharp
-public abstract class CreatureType : ActorType
+public abstract class CreatureType : ActorType, ICreatureKind
 ```
 
 The type of actors with health (sprites): adds the events of their hurts and deaths.
@@ -23,6 +23,7 @@ The type of actors with health (sprites): adds the events of their hurts and dea
 | `Box? Body { get; set; }` | The body for touching of every sprite of this type, of any size: a box from the sprite's place, as [Sprite.Body](Sprite) (a sprite's own comes first). Null: the game's hit box, or the one a mod's type gives ([ModSpriteType.Body](ModSpriteType)). |
 | `GameEvent<ActorEventArgs> Damaged { get; }` | One of this type lost health (Amount: how much). |
 | `GameEvent<ActorEventArgs> Died { get; }` | One of this type began to die. |
+| `IList<Trait> Traits { get; }` | The traits every one of this type has, whatever put it in the world, for those that come from then on; what it shoots or throws has none of them. `Game.Enemies[EnemyId.Octorok].Traits.Add(Game.Traits.Flying);` |
 
 **Methods**
 
@@ -33,4 +34,4 @@ The type of actors with health (sprites): adds the events of their hurts and dea
 
 **From [ActorType](ActorType):** `Behavior`, `Instances`, `Kind`, `Look`, `Name`, `Properties`, `Removed`, `Scale`, `Spawned`, `ToString()`
 
-**Types used here:** [Abilities](Abilities), [ActorEventArgs](ActorEventArgs), [Box](Box), [GameEvent&lt;T&gt;](GameEvent-T), [Sprite](Sprite)
+**Types used here:** [Abilities](Abilities), [ActorEventArgs](ActorEventArgs), [Box](Box), [GameEvent&lt;T&gt;](GameEvent-T), [Sprite](Sprite), [Trait](Trait)

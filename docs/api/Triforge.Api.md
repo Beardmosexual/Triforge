@@ -82,7 +82,7 @@ The base of every actor: what all share (place, speed, facing, body, the mods' d
 |---|---|
 | `IBehavior ActiveBehavior { get; }` | The behavior that runs it: its own, else its type's, else null (the game's own). |
 | `ILook ActiveLook { get; }` | The look it is drawn with: its own, else its type's, else null (the game's picture). |
-| `double ActiveScale { get; }` | The size it is drawn at: its own [Actor.Scale](#actor), else its type's, else 1. |
+| `double ActiveScale { get; }` | The size it is drawn at: its own [Actor.Scale](#actor), else its type's, else 1; a sprite's traits make it bigger or smaller still. |
 | `IBehavior Behavior { get; set; }` | This actor's own behavior, run every frame it is active instead of the game's (null: its type's, else the game's own). Sprites and ancillas; Link is the player's. |
 | `(int, int) Center { get; }` | The middle of its body, in world pixels. |
 | `abstract bool Exists { get; }` | The object is still there (an actor alive or dying; false once its slot is free or reused). |
@@ -1823,6 +1823,61 @@ A rectangle in world pixels. `X`: Its left, world pixels. `Y`: Its top, world pi
 | `bool Contains(int x, int y)` | The point (x, y) is inside it. |
 | `bool Overlaps(Box o)` | It meets another box. |
 
+<a id="breed"></a>
+## Breed
+
+```csharp
+public sealed class Breed : ICreatureKind
+```
+
+A kind of creature made of another and of traits: the Huge Flying Fire Octorok ([ModContext.AddBreed](#modcontext)). It keeps its type's code and pictures, and may have a behavior and a look of its own; the others of its type stay as they are.
+
+```csharp
+var terror = ctx.AddBreed("terror", Game.Enemies[EnemyId.Octorok], Game.Traits.Huge, Game.Traits.Flying, Game.Traits.Fire);
+terror.Name = "Terror of the Lake";
+terror.Behavior = Behaviors.Hunt(14);
+terror.Spawn(Game.Link.X, Game.Link.Y - 64);
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `IBehavior Behavior { get; set; }` | What it does instead of its type's behavior, a [Squad](#squad) for one; null: as its type. |
+| `string FullId { get; }` | Its name among all: "MyMod.terror". |
+| `string Id { get; }` | Its name among the mod's breeds. |
+| `IEnumerable<Sprite> Instances { get; }` | Those there now. |
+| `ILook Look { get; set; }` | How it looks instead of its type's look; null: as its type. |
+| `Mod Mod { get; }` | The mod that added it. |
+| `string Name { get; set; }` | A name to show; until one is given, its traits' names and its type's: "Huge Flying Fire Octorok". |
+| `Action<Sprite> Spawned { get; set; }` | One came into the world, set up and with its traits. |
+| `IList<Trait> Traits { get; }` | Its traits, for those that come from then on. |
+| `CreatureType Type { get; }` | What it is made of. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void MakeOf(Sprite sprite)` | Makes a sprite that is already there one of this breed: its traits, its behavior and its look. It must be of the breed's [Breed.Type](#breed). |
+| `Sprite Spawn(int x, int y, Action<Sprite> onReady = null)` | Puts one in the world at a place (world pixels); null when no sprite slot is left. `onReady` runs once it is set up. |
+| `override string ToString()` | Its full id. |
+
+<a id="breedregistry"></a>
+## BreedRegistry
+
+```csharp
+public sealed class BreedRegistry : IEnumerable<Breed>, IEnumerable
+```
+
+Every breed the mods made (`Game.Breeds`).
+
+**Methods**
+
+| | |
+|---|---|
+| `Breed Find(string fullId)` | A breed by its full id ("MyMod.terror"), capitals or not; null: there is none. |
+| `IEnumerator<Breed> GetEnumerator()` | All of them. |
+
 <a id="bunnyargs"></a>
 ## BunnyArgs
 
@@ -2188,7 +2243,7 @@ An actor with health (every sprite, Link): it is hurt, it dies.
 ## CreatureType
 
 ```csharp
-public abstract class CreatureType : ActorType
+public abstract class CreatureType : ActorType, ICreatureKind
 ```
 
 The type of actors with health (sprites): adds the events of their hurts and deaths.
@@ -2201,6 +2256,7 @@ The type of actors with health (sprites): adds the events of their hurts and dea
 | `Box? Body { get; set; }` | The body for touching of every sprite of this type, of any size: a box from the sprite's place, as [Sprite.Body](#sprite) (a sprite's own comes first). Null: the game's hit box, or the one a mod's type gives ([ModSpriteType.Body](#modspritetype)). |
 | `GameEvent<ActorEventArgs> Damaged { get; }` | One of this type lost health (Amount: how much). |
 | `GameEvent<ActorEventArgs> Died { get; }` | One of this type began to die. |
+| `IList<Trait> Traits { get; }` | The traits every one of this type has, whatever put it in the world, for those that come from then on; what it shoots or throws has none of them. `Game.Enemies[EnemyId.Octorok].Traits.Add(Game.Traits.Flying);` |
 
 **Methods**
 
@@ -3817,7 +3873,7 @@ A member of a [Fighter.Squad](#fighter): what a strategy knows of it, and how it
 
 | | |
 |---|---|
-| `Abilities Abilities { get; }` | What its kind can do ([CreatureType.Abilities](#creaturetype)). |
+| `Abilities Abilities { get; }` | What it can do: its kind, with its traits ([Sprite.Abilities](#sprite)). |
 | `int AlertLeft { get; }` | Frames left before it gives up on what it knew. |
 | `Fighter CalledBy { get; }` | The one whose call it heard; null: it saw for itself. |
 | `bool CanSeeTarget { get; }` | No wall is between it and its target. |
@@ -3841,11 +3897,12 @@ A member of a [Fighter.Squad](#fighter): what a strategy knows of it, and how it
 | `(int, int) Ahead(int shotSpeed, double skill = 1)` | Where to aim for a shot of that speed (1/16 pixel a frame) to meet its target; `skill`: 1 right there, 0 where it is now. |
 | `(int, int) Among()` | Its own number among the members at the same strategy against the same target (0 first, by slot), and how many they are. |
 | `void Call(int range)` | It calls the members within `range` pixels: they know of the target too. |
-| `bool Can(Abilities what)` | Its kind can do all of these. |
+| `bool Can(Abilities what)` | It can do all of these. |
 | `T Data<T>()` | A strategy's own data on it: made the first time, gone when it takes up another. |
 | `void Face()` | Faces its target. |
 | `WalkState GoTo(IPlaced other, int speed)` | Goes to another thing. |
 | `WalkState GoTo(int x, int y, int speed, int keepOut = 0)` | Goes to a place by a way around the walls, for this frame. `keepOut`: it goes around its target too, no nearer than that many pixels. |
+| `bool Has(Trait trait)` | It has this trait: `me => me.Has(Game.Traits.Elite)`. |
 | `bool Is(params EnemyId[] kinds)` | It is of one of these kinds. |
 | `void Leave()` | It is done with its strategy: it thinks again at its next frame, and rests from this one ([Tactic.Rest](#tactic)). |
 | `bool Sees(IPlaced other)` | It sees something: within the squad's [Squad.Sight](#squad), no wall between, and before it (on the alert, or right beside it: any way). |
@@ -4140,6 +4197,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static Registry<AncillaId, AncillaType> Ancillas { get; }` | Every ancilla type of the game (0x01-0x43): what Link's items and the scenes put in the world. |
 | `static GameBenchmarks Benchmarks { get; }` | Benchmarks: a recorded playthrough the game follows by itself, and how fast this device ran it. |
 | `static Registry<BossId, BossType> Bosses { get; }` | The game's bosses' types. |
+| `static BreedRegistry Breeds { get; }` | The creatures the mods made of a type and traits. |
 | `static GameCamera Camera { get; }` | The camera, led by a mod. |
 | `static GameControls Controls { get; }` | The player's controls: keys and controller buttons for each SNES button. |
 | `static GameCutscenes Cutscenes { get; }` | The cutscenes running. |
@@ -4176,6 +4234,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static GameStory Story { get; }` | The main story's rules, starting points and ending. |
 | `static TextRegistry Texts { get; }` | Every text of the text box: the game's messages by number, the mods' ([TextRegistry](#textregistry)). |
 | `static GameTime Time { get; }` | The world's time: the hour, the days, the seasons, the moon, the night (driven by the mod that makes time pass). |
+| `static TraitRegistry Traits { get; }` | The traits a creature may have: flying, huge, of fire... and the mods' own. |
 | `static UiLayer Ui { get; }` | What a mod shows over the game: its screens, HD drawings, notification cards, the debug overlay. |
 | `static Version Version { get; }` | The game's version (Triforge's own, major.minor.patch), as the launcher shows it. |
 | `static GameWeather Weather { get; }` | The world's weather and the snow on the ground (driven by the mod that makes the weather). |
@@ -8298,6 +8357,27 @@ An actor with health: it can be hurt and killed (every sprite, Link).
 | `void Damage(int amount)` | Hurt by this much (hit points; eighths of a heart for Link). |
 | `void Kill()` | Dies as the game makes it die (its animation, its drop). |
 
+<a id="icreaturekind"></a>
+## ICreatureKind
+
+```csharp
+public interface ICreatureKind
+```
+
+What can be put in the world as a creature: a type ([CreatureType](#creaturetype): the game's Octorok, a mod's Slime) or one made of a type and traits ([Breed](#breed)). For what takes either.
+
+**Properties**
+
+| | |
+|---|---|
+| `string Name { get; }` | A name to show. |
+
+**Methods**
+
+| | |
+|---|---|
+| `Sprite Spawn(int x, int y, Action<Sprite> onReady = null)` | Puts one in the world at a place (world pixels); null when no sprite slot is left. `onReady` runs once it is set up. |
+
 <a id="igameobject"></a>
 ## IGameObject
 
@@ -10384,6 +10464,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `Benchmark AddBenchmark(string relativePath, string help = null)` | Gives the player a benchmark to run (Options, System, Benchmark): a .tfbench file of the mod's folder, made in the benchmark editor from a replay. Those of its `Benchmarks` folder are found by themselves; this adds one from elsewhere, or with a `help` of its own shown beside the list. |
 | `void AddBenchmarkSetting(string name, Func<bool> get, Action<bool> set, Func<bool> enabled = null)` | A setting of the mod's that a benchmark may weigh: it is turned off and on again while the benchmark plays, and the results tell what it costs and advise to turn it off where the device needs it. For what only changes the picture (grass, rain, shadows): one that changes how the game plays would make Link leave the recorded path. It is not a line of the options: the mod shows it in its menu as ever. A setting that is in the mod's [ModMenu](#modmenu) needs no code: it is chosen in the game (Options, System, Benchmark, For mod makers). `ctx.AddBenchmarkSetting("Standing grass", () => ctx.Settings.Get("Grass", true), v => ctx.Settings.Set("Grass", v));` `name`: Its name in the mod's menu. `get`: Is it on? `set`: Turns it on or off, at once; called again and again. What goes to [ModContext.Settings](#modcontext) meanwhile is not written. `enabled`: False while it has no effect (another setting it needs is off); null: always. |
 | `void AddBenchmarkSetting(string name, string[] choices, Func<int> get, Action<int> set, int lightest = 0, Func<bool> enabled = null)` | The same for a setting with several choices, weighed against `lightest`, the one that costs the least. `get`: The choice now, its number in `choices`. |
+| `Breed AddBreed(string id, CreatureType type, params Trait[] traits)` | A kind of creature of the mod's own, made of another and of traits ([Breed](#breed)). `var terror = ctx.AddBreed("terror", Game.Enemies[EnemyId.Octorok], Game.Traits.Huge, Game.Traits.Fire);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `ModControl AddControl(string id, string name, string help, ControlInput key, ControlInput controller)` | A control of the mod's own: a key and a controller input (null: none) that do something of the mod's. The options' Change buttons shows it under the mod's name, `help` telling what it does, and the player changes it there; what they chose is kept with the mod's settings. A key the game or another mod already has is left to it ([ModControl.Keyboard](#modcontrol) is empty then), until the player gives one. `id`: Its name in the settings: letters, digits and '_', never changed once the mod is out. `name`: What the player reads ("Open the journal"). |
 | `ModControl AddControl(string id, string name, string help, ControlInput[] keyboard, ControlInput[] controller)` | The same with several inputs held together on a side (up to four; null or empty: none). |
 | `void AddMenu(string label, Func<ModMenu> build)` | A line on the mod's page (Options > Mods > the mod) opening a menu the mod describes (switches, choices, sliders, buttons, submenus...) and the engine draws and runs (see [ModMenu](#modmenu)). Built each time it opens. |
@@ -10400,6 +10481,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `ShaderMap AddShaderMap(string relativePath, int width, int height, bool precise = false)` | The same with a size of its own, in pixels, whatever the game's picture is. |
 | `void AddStartupScreen(Func<ModMenu> build)` | Same as [ModContext.AddStartupScreen](#modcontext) with a menu the mod describes (Back closes it). |
 | `void AddStartupScreen(Func<ModHdScreen> open)` | A screen in the game's startup: once every mod is loaded, before the title screen, the game waits until it closes (the mods' startup screens come one after the other, in load order). For what must be chosen before playing (a mode, a seed, a difficulty) and then holds for the whole run. |
+| `Trait AddTrait(string id)` | A trait of the mod's own, to put on any creature ([Trait](#trait)): give it its numbers, its colors and what it does. `var ghostly = ctx.AddTrait("ghostly"); (ghostly.Name, ghostly.Speed, ghostly.Hover) = ("Ghostly", 1.3, 6);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `ModDungeon CreateDungeon(string id)` | Creates a dungeon of the mod with its own keys, big key, map and compass (see [ModDungeon](#moddungeon)). |
 | `ModWorld CreateWorld(string id)` | Creates a new overworld of the mod (see [ModWorld](#modworld)). |
 | `AsepriteFile LoadAseprite(string relativePath)` | Reads a drawing of Aseprite in the mod's folder: its layers, its frames with their times, its tags as animations ([AsepriteFile](#asepritefile)). |
@@ -15570,6 +15652,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 
 | | |
 |---|---|
+| `Abilities Abilities { get; }` | What it can do: what its type can ([CreatureType.Abilities](#creaturetype)), with what its traits give and take. |
 | `Box? ActiveBody { get; }` | The body it has: its own, else its type's; null: the game's hit box. |
 | `int Age { get; }` | A mod's sprite: the frames it has been active (handy for animations; 0 for the game's). |
 | `int AiState { get; set; }` | The step of its behavior (the game's AI state of the slot). |
@@ -15578,6 +15661,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `bool BeeTarget { get; set; }` | The player's bee may go for it even though it is [Sprite.Harmless](#sprite). |
 | `bool BlockedByShield { get; set; }` | Link's shield stops it (a projectile): bounced or gone when he faces it. |
 | `Box? Body { get; set; }` | Its body for touching, of any size: a box from its place (0, 0: the top left of its 16 x 16 body, [Actor.X](#actor) and [Actor.Y](#actor)), raised with its height. Link's weapons, his touch, thrown things and the mods' own checks all go by it. Null (default): its type's ([CreatureType.Body](#creaturetype)), else the game's ([Sprite.HitBoxShape](#sprite)). [Sprite.HitBox](#sprite) is the box in the world now. It grows with [Actor.Scale](#actor), around its feet. Walls do not go by it: see [Sprite.WallProbes](#sprite). |
+| `Breed Breed { get; }` | The breed it is of ([Breed](#breed)); null: only its type. |
 | `int ContactDamage { get; set; }` | How hard its touch hurts Link: the game's damage class 0-9 (the damage by his armor: `Game.Rules`'s player damages). [Sprite.Harmless](#sprite): no hurt at all. |
 | `CreatureType CreatureType { get; }` | Its type with the creatures' members (Spawn, Damaged, Died). |
 | `bool DeflectsArrows { get; set; }` | Arrows bounce off it. |
@@ -15662,6 +15746,8 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `int Timer3 { get; set; }` | The game's third timer of the sprite (sprite_delay_aux2, counts down each frame). |
 | `int Timer4 { get; set; }` | The game's fourth timer of the sprite (sprite_delay_aux3). |
 | `int Timer5 { get; set; }` | The game's fifth timer of the sprite (sprite_delay_aux4: a hit's cool-down, a lift's wait). |
+| `string Title { get; }` | Its name to show: its breed's, else its traits' and its type's ("Huge Fire Octorok"). |
+| `TraitSet Traits { get; }` | Its traits ([Trait](#trait)): to add, take away and ask for at any time, also right after it was spawned. They last as long as it does, and are kept in save states. `var sprite = Game.Actors.Enemies.First(); sprite.Traits.Add(Game.Traits.Flying, Game.Traits.Ice); if (sprite.Traits.Has(Game.Traits.Elite)) sprite.PrizePack = 7;` |
 | `override ActorType Type { get; }` | What it is: a game sprite type ([SpriteType](#spritetype)) or a mod's ([ModActorType](#modactortype)). |
 | `bool Unguarded { get; set; }` | What guarded it was taken away: a soldier's shield (he parries the sword no more and is drawn without it; he fights on), a mini helmasaur's mask (the sword hurts it from the front too). For as long as it lives. |
 | `bool Untouchable { get; set; }` | Link's sword and hammer go through it: no blow, no push back, no sound (what he shoots or throws still reaches it: [SpriteEvents.Damaging](#eventhub-spriteevents)). Until set back, or for as long as it lives. |
@@ -16379,6 +16465,7 @@ A sprite of one's own made from one of the game's types (the GD Editor's Duplica
 | `int? PrizePack { get; set; }` | Its prize pack (0-7; null: its type's). |
 | `double? Scale { get; set; }` | Its size: 1.00 the game's, 0.25 to 4 (its picture and its hit box, as [Actor.Scale](#actor); null: its type's). |
 | `int? Speed { get; set; }` | Its speed (1/16 of its type's per 16: 16 the same, 32 twice; null: its type's). |
+| `IList<Trait> Traits { get; }` | Its traits ([Trait](#trait)), on top of its numbers. |
 
 **Methods**
 
@@ -17396,6 +17483,123 @@ The game's title screen (`Game.Ui.Title`): the triforce, the logo and the sword 
 | `void ReplaceWithPicture(string path)` | A title of one's own: a picture file (its full path) over the whole view, "Press Start" under it once the title waits. |
 | `void Show()` | Back to the title from anywhere (as the pause menu's Reset: a game playing is left unsaved). |
 | `bool ToFileSelect()` | Leaves the title for the file select, as Start does there (the music fades, the file select builds itself); false when the title is not on (the attract mode, a game playing). |
+
+<a id="trait"></a>
+## Trait
+
+```csharp
+public sealed class Trait
+```
+
+Something added to a creature that changes what it is: flying, made of fire, huge, the elite of its kind. Traits go on any sprite ([Sprite.Traits](#sprite)), on every one of a type ([CreatureType.Traits](#creaturetype)) or into a [Breed](#breed), as many at once as one likes: their numbers multiply, their abilities and colors add up, and each does what it does. The ready ones are in `Game.Traits`; a mod makes its own ([ModContext.AddTrait](#modcontext)), or writes them in its data file.
+
+```csharp
+var ghostly = ctx.AddTrait("ghostly");
+ghostly.Name = "Ghostly";
+(ghostly.Health, ghostly.Speed, ghostly.Hover) = (0.5, 1.3, 6);
+ghostly.Color = Trait.Tint(0xffffc8a0, 0.6);              // 0xAABBGGRR
+ghostly.Against(Weapon.SilverArrow, 4).AgainstSword(0.5);
+ghostly.Damaged = (me, amount) => me.PlaySound(SoundEffect.HeavyPush);
+
+Game.Enemies[EnemyId.Octorok].Spawn(Game.Link.X, Game.Link.Y - 64)?.Traits.Add(ghostly, Game.Traits.Huge);
+```
+
+What is changed on a trait holds at once for the sprites that have it, but for their health, which is given once.
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<uint, uint> Color { get; set; }` | Changes each color of its picture (0xAABBGGRR in and out), whether that is the game's or a look; with several traits one after the other. Null: none. It is asked once for each color, so it must give the same answer each time: give another function to change it. |
+| `double Damage { get; set; }` | What Link loses by its touch, and by what it shoots or throws. |
+| `Action<Sprite, int> Damaged { get; set; }` | Its creature lost health. |
+| `Action<Sprite, DamageArgs> Damaging { get; set; }` | Its creature is about to lose health by Link's weapons: change how much, or cancel it. |
+| `Action<Sprite> Died { get; set; }` | Its creature begins to die. |
+| `Action<Sprite> Ended { get; set; }` | It is taken from its creature, or the creature is gone. |
+| `string FullId { get; }` | Its name among all: "MyMod.ghostly"; a ready one's is its [Trait.Id](#trait). |
+| `Abilities Gives { get; set; }` | What it lets its creature do, for the strategies that go by it ([Fighter.Can](#fighter)). Flying and shooting are told by [Trait.Hover](#trait) and [Trait.Shoots](#trait). |
+| `double Health { get; set; }` | Hit points: 2 for twice as many. A creature holds 255 at the most. |
+| `int Hover { get; set; }` | It flies this many pixels above the ground, over pits and water; walls still stop it. 0: it does not fly. The highest of its traits' counts. |
+| `Action<Sprite, DamageArgs> HurtingLink { get; set; }` | Its creature, or what it shot, is about to hurt Link: change how much, or cancel it. |
+| `string Id { get; }` | Its name among the mod's traits. |
+| `IList<Trait> Includes { get; }` | Other traits that come with it: a creature that has this one has them too. |
+| `Mod Mod { get; }` | The mod that added it; null for a ready one. |
+| `string Name { get; set; }` | A word to show before its creature's name ([Sprite.Title](#sprite)): "Huge". Its id until one is given; empty: none. |
+| `int? PrizePack { get; set; }` | Its prize pack in place of the creature's (0 to 7); null: none in its place. The last trait that gives one counts. |
+| `double Scale { get; set; }` | Its size, picture and hit box. All together, 0.25 to 4. |
+| `int ShootEvery { get; set; }` | Frames between two shots (60 a second). |
+| `int ShootRange { get; set; }` | No shot when Link is farther, pixels. |
+| `Shot Shoots { get; set; }` | What it shoots at Link, beside its creature's own attacks: a ready shot, or any type; null: nothing. Only when it sees him. |
+| `int ShootSpeed { get; set; }` | How fast they go, 1/16 pixel a frame. |
+| `double Speed { get; set; }` | How fast it goes: 1.5 for half as fast again. All together, 2.55 at the most. |
+| `Action<Sprite> Started { get; set; }` | A creature got it: once set up, or at once. Also when a saved moment comes back with it, so it is for what is not kept there. |
+| `Abilities Takes { get; set; }` | What its creature can no longer do, as far as the strategies are told. |
+| `Action<Sprite> Updated { get; set; }` | Each frame its creature acts, after it did. |
+
+**Methods**
+
+| | |
+|---|---|
+| `Trait Against(Weapon weapon, double times)` | How many times its usual harm a weapon does to it: 0 none (nor does it stun, freeze or burn), 0.5 half, 2 twice. |
+| `Trait AgainstHammer(double times)` | The same for the hammer. |
+| `Trait AgainstSword(double times)` | The same for the sword (its beam: [Weapon.Beam](#weapon)). |
+| `Trait AgainstThrown(double times)` | The same for what Link throws. |
+| `override string ToString()` | Its full id. |
+| `static Func<uint, uint> Tint(uint color, double strength = 1)` | For [Trait.Color](#trait): every color turned toward `color` (0xAABBGGRR), dark ones staying dark and light ones light, so that its lines and its shadow still read. `strength`: 0 not at all, 1 altogether. |
+
+<a id="traitregistry"></a>
+## TraitRegistry
+
+```csharp
+public sealed class TraitRegistry : IEnumerable<Trait>, IEnumerable
+```
+
+Every trait there is (`Game.Traits`): the ready ones, which are like any mod's and may be changed, and the mods' ([ModContext.AddTrait](#modcontext)).
+
+**Properties**
+
+| | |
+|---|---|
+| `Trait Elite { get; }` | The best of its kind: golden, three times the health, twice the harm, quicker, and a better prize. |
+| `Trait Fire { get; }` | It burns: a harder touch, and it spits fireballs. Fire does nothing to it, ice twice as much. |
+| `Trait Flying { get; }` | It flies above the ground, over pits and water. |
+| `Trait Huge { get; }` | Twice the size: more health, a harder touch, slower. |
+| `Trait Ice { get; }` | Of ice: hard to cut. Ice does nothing to it; fire and the hammer do twice as much. |
+| `Trait Magic { get; }` | It works magic: its touch takes magic from Link too, and when hurt it is suddenly elsewhere. |
+| `Trait Tiny { get; }` | Half the size: little health, a weak touch, quick. |
+
+**Methods**
+
+| | |
+|---|---|
+| `Trait Find(string id)` | A trait by its full id ("MyMod.ghostly", "huge"), capitals or not; null: there is none. |
+| `IEnumerator<Trait> GetEnumerator()` | All of them, the ready ones first. |
+
+<a id="traitset"></a>
+## TraitSet
+
+```csharp
+public sealed class TraitSet : IReadOnlyCollection<Trait>, IEnumerable<Trait>, IEnumerable
+```
+
+The traits of one sprite ([Sprite.Traits](#sprite)), in the order they were given.
+
+**Properties**
+
+| | |
+|---|---|
+| `int Count { get; }` | How many it has. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Add(params Trait[] traits)` | Gives it these; one it has already is left out. Nothing for a sprite that is gone. |
+| `void Clear()` | Takes all away. |
+| `IEnumerator<Trait> GetEnumerator()` | Each of them. |
+| `bool Has(Trait trait)` | It has it, by itself or with another that includes it. |
+| `bool Has(string fullId)` | The same by its full id: "fire", "MyMod.ghostly". |
+| `bool Remove(Trait trait)` | Takes one away; false: it had none such (one that only comes with another goes with that one). |
 
 <a id="transportevent"></a>
 ## TransportEvent

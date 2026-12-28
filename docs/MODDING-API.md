@@ -480,6 +480,8 @@ only), then their steering, `Step()`, `FaceMovement()`; write one with `Steer(ac
   `Rest`; or `Choose`): `Tactics.Rush/Flank/Surround/KeepBack/Retreat/Hide/Guard/March`, `Tactic.From(behavior | function)` or a class.
   `Sight`, `CallRange`, `Callers`, `Alert`: lookouts. `Game.Feuds`: creatures that hate each other. `Sprite.Body`: a body of any size.
   The guide: docs/wiki/Enemies-That-Think.md.
+- 14.23: `Trait`s on any creature (`Sprite.Traits`, `CreatureType.Traits`): `Game.Traits.Flying/Huge/Tiny/Elite/Fire/Ice/Magic`, a mod's own by
+  `ModContext.AddTrait`; `ModContext.AddBreed`: a kind made of a type and traits. The guide: docs/wiki/Enemy-Traits.md.
 - `All(params parts)` (each frame in order, the game's look once), `When(test, then, otherwise = Original)`,
   `Near(range, near, far = Original, target)`.
 ```csharp

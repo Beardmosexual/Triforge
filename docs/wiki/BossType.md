@@ -16,6 +16,6 @@ A sprite type of the game whose sprites are bosses or parts of one ([ActorKind.B
 
 **From [SpriteType](SpriteType):** `ContactDamage`, `ContactTraits`, `Health`, `HurtLike`, `Id`, `Kind`, `Name`, `OriginalContactDamage`, `OriginalContactTraits`, `OriginalHealth`, `OriginalPrizePack`, `Pictures`, `PrizePack`, `Reset()`, `Spawn()`, `SpawnAnyway()`, `Speed`, `WeaponRows`
 
-**From [CreatureType](CreatureType):** `Abilities`, `Body`, `Damaged`, `Died`, `SetAbilities()`, `Spawn()`
+**From [CreatureType](CreatureType):** `Abilities`, `Body`, `Damaged`, `Died`, `SetAbilities()`, `Spawn()`, `Traits`
 
 **From [ActorType](ActorType):** `Behavior`, `Instances`, `Kind`, `Look`, `Name`, `Properties`, `Removed`, `Scale`, `Spawned`, `ToString()`

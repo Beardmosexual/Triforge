@@ -23,7 +23,8 @@ internal static class ModStates
                                 int[] Seen = null, string SeenWorld = null, Dictionary<string, byte[]> Entrance = null,
                                 byte[] OpenWorldSprites = null, Dictionary<string, ushort[]> TorchHomes = null,
                                 Dictionary<string, ushort> Pots = null, Dictionary<string, ushort> Beaten = null, Dictionary<string, ulong> MorePots = null,
-                                ushort[] ChestPlaces = null, int[] Travel = null, LinkMoves.Kept Move = null);
+                                ushort[] ChestPlaces = null, int[] Travel = null, LinkMoves.Kept Move = null,
+                                List<TraitRunner.Kept> Traits = null);
 
     private static string PathOf(string statePath) => statePath + ".mods";
 
@@ -83,7 +84,7 @@ internal static class ModStates
                               Entrance: EntranceRegistry.Instance.Record(RoomStore.Entrance),
                               OpenWorldSprites: ZeldaGame.OpenWorld.SaveSprites(), TorchHomes: Hex(RoomStore.TorchHomes),
                               Pots: Hex(RoomStore.ExtPots), Beaten: Hex(Ram.sprite_where_in_room.Ext), MorePots: Hex(RoomStore.MorePots),
-                              ChestPlaces: RoomStore.ExtChestLocations.ToArray(), Travel: (int[])RoomStore.CurTravelHi.Clone(), Move: LinkMoves.Keep());
+                              ChestPlaces: RoomStore.ExtChestLocations.ToArray(), Travel: (int[])RoomStore.CurTravelHi.Clone(), Move: LinkMoves.Keep(), Traits: TraitRunner.Keep());
         return state;
     }
 
@@ -161,6 +162,7 @@ internal static class ModStates
         ZeldaGame.DoorSlots.Restore(state.Doors);   // a mod's room's door slots past the game's 16
         DungBigRoom.LoadState(state.BigRoom);   // a mod's big room: its parts' copies, its sprites' parts
         LinkMoves.PutBack(state.Move);
+        TraitRunner.PutBack(state.Traits);
         if (!exact)
             ZeldaGame.OpenWorld.AfterStateLoad(state.OpenWorldSprites);   // the open world: the whole world's map built again for the place loaded
         return true;

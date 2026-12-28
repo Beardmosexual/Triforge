@@ -2,6 +2,16 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.23
+
+- **Enemy traits.** `Trait`: something added to a creature that changes what it is, as many at once as wanted: numbers (`Health`, `Speed`, `Damage`, `Scale`), flying (`Hover`),
+  what it shoots, what hurts it (`Against`, `AgainstSword`...), its colors (`Color`, `Trait.Tint`), and its own code (`Updated`, `Damaging`, `HurtingLink`, `Died`...).
+  Ready ones in `Game.Traits`: `Flying`, `Huge`, `Tiny`, `Elite`, `Fire`, `Ice`, `Magic`; a mod's own by `ModContext.AddTrait`. On one sprite (`Sprite.Traits`), a type
+  (`CreatureType.Traits`) or a variant (`SpriteVariant.Traits`). Kept in save states. See [Enemy traits](wiki/Enemy-Traits.md).
+- **Breeds.** `ModContext.AddBreed` (`Breed`, `Game.Breeds`): a kind of creature made of a type and traits, with a name, a behavior and a look of its own. `ICreatureKind`: a type or a breed.
+- `Sprite.Title` (a name to show), `Sprite.Breed`, `Sprite.Abilities`; `Fighter.Has(trait)`, and `Fighter.Abilities` counts what traits give and take.
+- `"traits"` and `"breeds"` in the data files, `traits` in `types` and `spawns`; a spawn may be a breed.
+
 ## 14.22
 
 - **64 pots, blocks and torches in a room**, instead of 16. No new call: `RoomDefinition.Objects`, `Blocks` and `Torches` take them, in a new room, a changed one or a part of a big room.

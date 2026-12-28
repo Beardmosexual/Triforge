@@ -277,10 +277,12 @@ public sealed class Fighter
     public ActorType Type => Sprite.Type;
     /// <summary>It is of one of these kinds.</summary>
     public bool Is(params EnemyId[] kinds) => Sprite.ModType == null && Array.IndexOf(kinds, (EnemyId)(int)Sprite.GameType) >= 0;
-    /// <summary>What its kind can do (<see cref="CreatureType.Abilities"/>).</summary>
-    public Abilities Abilities => Sprite.CreatureType.Abilities;
-    /// <summary>Its kind can do all of these.</summary>
+    /// <summary>What it can do: its kind, with its traits (<see cref="Sprite.Abilities"/>).</summary>
+    public Abilities Abilities => Sprite.Abilities;
+    /// <summary>It can do all of these.</summary>
     public bool Can(Abilities what) => (Abilities & what) == what;
+    /// <summary>It has this trait: <c>me => me.Has(Game.Traits.Elite)</c>.</summary>
+    public bool Has(Trait trait) => Sprite.Traits.Has(trait);
 
     /// <summary>Whom it goes for: Link, or one it hates. A strategy may set another; it holds until it thinks again.</summary>
     public IPlaced Target

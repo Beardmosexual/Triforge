@@ -83,6 +83,7 @@ internal static partial class ModHooks
         if (!withMods)
         {
             ModSpriteRunner.Instance.Clear();
+            TraitRunner.PutBack(null);
             LinkMoves.PutBack(null);
             int file = srm_var1 >> 1;   // the state's game file: its data as last saved
             if (file >= 1 && file <= 3)
@@ -159,19 +160,21 @@ internal static partial class ModHooks
         ModHost.Events.Bonk = () => EventHub.Instance.Player.Bonked.Raise(new FrameArgs(s_frame));
         ModHost.Player.LinkDamage = dmg =>
         {
-            if (!EventHub.Instance.Player.Damaging.HasHandlers)
+            if (!EventHub.Instance.Player.Damaging.HasHandlers && !TraitRunner.Any)
                 return dmg;
             var a = new DamageArgs { Amount = dmg, Attacker = s_linkHitBy.frame >= s_frame - 1 ? ActorTable.At(s_linkHitBy.slot) : null };
             s_linkHitBy = (-1, -10);
+            TraitRunner.HurtingLink(a);
             EventHub.Instance.Player.Damaging.Raise(a);
             return a.Cancel ? (byte)0 : (byte)System.Math.Clamp(a.Amount, 0, 0xa0);
         };
         ModHost.Enemies.SpriteDamage = (k, dmg) =>
         {
-            if (!EventHub.Instance.Sprites.Damaging.HasHandlers || dmg == 0)
+            if (!EventHub.Instance.Sprites.Damaging.HasHandlers && TraitRunner.At(k) == null || dmg == 0)
                 return dmg;
             var hit = s_hitClass.Remove(k, out var h) ? h : (cls: -1, hammer: false, thrown: false);
             var a = new DamageArgs { Sprite = ActorTable.At(k), Amount = dmg, DamageClass = hit.cls, ByHammer = hit.hammer && !hit.thrown, ByThrown = hit.thrown };
+            TraitRunner.Damaging(a.Sprite, a);
             EventHub.Instance.Sprites.Damaging.Raise(a);
             return a.Cancel ? (byte)0 : (byte)System.Math.Clamp(a.Amount, 0, 250);
         };
@@ -631,6 +634,7 @@ internal static partial class ModHooks
         ModWorldRegistry.Instance.AfterFrame();
         GameCutscenes.Instance.AfterFrame();
         ExtZoom.Advance();
+        TraitRunner.AfterFrame();
         EventHub.Instance.Frame.Ended.Raise(f);
         SaveMods.DrawSigns();   // the file select: a warning sign before files saved with other mods
         MapEventRunner.Instance.AfterFrame();   // the game data's events with commands

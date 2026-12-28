@@ -36,9 +36,11 @@ look at the game.
 
 | Section | What it does |
 |---|---|
-| `types` | Changes a type that exists: a sprite of the game (by its name), an ancilla, or a mod's own. `health`, `contactDamage`, `body` (`[x, y, width, height]`), `look`, `behavior`. |
+| `types` | Changes a type that exists: a sprite of the game (by its name), an ancilla, or a mod's own. `health`, `contactDamage`, `body` (`[x, y, width, height]`), `look`, `behavior`, and `traits` for every one of it. |
+| `traits` | Traits of this mod, to put on creatures: numbers, a tint, what hurts them. See [Enemy traits](Enemy-Traits). |
+| `breeds` | Creatures made of a `type` and `traits`, with a `name`, a `behavior` and a `look` if wanted. |
 | `enemies` | New enemies of this mod, made from the file. Give a `look`: the type draws nothing itself. With no `behavior` it stays in place. |
-| `spawns` | Puts a type in a room or an area, by their names, each time Link comes in (`x`, `y` in the place's pixels). |
+| `spawns` | Puts a type or a breed in a room or an area, by their names, each time Link comes in (`x`, `y` in the place's pixels), with more `traits` if wanted. |
 | `maps` | Maps of Tiled: `file`, then `room` or `area` with `x`, `y` in the place's pixels. See [Tiled and Aseprite](Tiled-and-Aseprite). |
 | `texts` | The messages of the text box, by name ([MessageId](MessageId)). |
 | `engineTexts` | The engine's own texts, by key. |

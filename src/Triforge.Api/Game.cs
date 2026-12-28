@@ -40,6 +40,12 @@ public static partial class Game
     /// <summary>The kinds of creatures that hate each other: they hurt one another, and those with a mind of their own go for each other.</summary>
     public static Feuds Feuds => Feuds.Instance;
 
+    /// <summary>The traits a creature may have: flying, huge, of fire... and the mods' own.</summary>
+    public static TraitRegistry Traits => TraitRegistry.Instance;
+
+    /// <summary>The creatures the mods made of a type and traits.</summary>
+    public static BreedRegistry Breeds => BreedRegistry.Instance;
+
     /// <summary>The game's rules a mod may turn around: the worlds', without a sword, the bosses', the enemies' numbers.</summary>
     public static GameRules Rules => GameRules.Instance;
 

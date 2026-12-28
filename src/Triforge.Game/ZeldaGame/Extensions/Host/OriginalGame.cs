@@ -108,6 +108,8 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public void SpriteDrawn(int k, byte[] before) { }
     public bool IsRemoved(int k) => false;
     public void OnSpriteHit(int k, int damageClass, bool hammer, bool thrown) { }
+    public bool Flies(int k) => false;
+    public byte Resisted(int k, int damageClass, bool hammer, bool thrown, byte damage) => damage;
     public int RespawnSprite(string type, int x, int y) => -1;
     public bool IsUnguarded(int k) => false;
     public bool IsUntouchable(int k) => false;
