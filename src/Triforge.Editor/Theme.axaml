@@ -300,6 +300,10 @@
   <Style Selector="ListBoxItem">
     <Setter Property="CornerRadius" Value="8"/>
   </Style>
+  <!-- (dark on gold: a thin letter is hardly read) -->
+  <Style Selector="ListBoxItem:selected">
+    <Setter Property="FontWeight" Value="Bold"/>
+  </Style>
   <Style Selector="ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
     <Setter Property="Background" Value="{StaticResource Gold}"/>
     <Setter Property="Foreground" Value="{StaticResource GoldTxt}"/>

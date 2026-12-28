@@ -17,7 +17,7 @@ internal sealed class PhotinoLauncherWindow(PhotinoWindow window) : ILauncherWin
         var at = window.Location;
         window.Location = new System.Drawing.Point(at.X + dx, at.Y + dy);
     });
-    public void Grow(int dw, int dh) => window.Invoke(() => window.SetSize(Math.Max(1024, window.Width + dw), Math.Max(700, window.Height + dh)));
+    public void Grow(int dw, int dh) => window.Invoke(() => window.SetSize(Math.Max(window.MinWidth, window.Width + dw), Math.Max(window.MinHeight, window.Height + dh)));
     public void Minimize() => window.Invoke(() => window.SetMinimized(true));
     public void Restore() => window.Invoke(() => window.SetMinimized(false));
     public void ToggleMaximized() => window.Invoke(() => window.SetMaximized(!window.Maximized));

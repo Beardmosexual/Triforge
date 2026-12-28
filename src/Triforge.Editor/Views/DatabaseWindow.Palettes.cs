@@ -48,6 +48,9 @@ public sealed partial class DatabaseWindow
             if (_palList.SelectedIndex < 0) return;
             _pal = _sheets.Palettes[_palList.SelectedIndex];
             _palColour = Math.Min(_palColour, _pal.Colors.Length - 1);
+            // (Link's shields and swords: seen on their own sheet)
+            if (_pal.Name == SheetNames.ShieldPalette) _previewSheet.SelectedIndex = _sheets.Sprites.FindIndex(s => s.Index == (int)Api.SpriteSheetId.LinkSwordsAndShields);
+            else if (_pal.Name == SheetNames.SwordPalette) _previewSheet.SelectedIndex = _sheets.Sprites.FindIndex(s => s.Index == (int)Api.SpriteSheetId.LinkSwords);
             DrawPalette();
         };
         var left = Island("Palettes", new Border { CornerRadius = new CornerRadius(0), ClipToBounds = true, Child = _palList }, fill: true);
@@ -137,10 +140,22 @@ public sealed partial class DatabaseWindow
     /// <summary>How many colours a row shows: the palette's own rows (15 or 7 a row in the game's data), else 16.</summary>
     internal static int RowLength(int count) => count % 15 == 0 && count >= 30 ? 15 : count % 7 == 0 ? 7 : count % 15 == 0 ? 15 : 16;
 
+    /// <summary>The same for a palette: Link's shields have a row of 4 colours each, his swords one of 3.</summary>
+    internal static int RowLength(PaletteColours p) => p.Name == SheetNames.ShieldPalette ? SheetNames.ShieldColours : p.Name == SheetNames.SwordPalette ? SheetNames.SwordColours : RowLength(p.Colors.Length);
+
+    // whose a colour is, when a row of the palette is one thing's
+    private static string OwnerOf(PaletteColours p, int colour)
+    {
+        string[] rows = p.Name == SheetNames.ShieldPalette ? new[] { "the fighter's shield", "the fire shield", "the mirror shield" }
+            : p.Name == SheetNames.SwordPalette ? new[] { "the fighter's sword", "the Master Sword", "the tempered sword", "the golden sword" } : null;
+        int row = colour / RowLength(p);
+        return rows != null && row < rows.Length ? "  ·  " + rows[row] : "";
+    }
+
     private void DrawPalette()
     {
         if (_pal == null) return;
-        int n = _pal.Colors.Length, row = RowLength(n);
+        int n = _pal.Colors.Length, row = RowLength(_pal);
         _palTitle.Text = PaletteWords(_pal.Name);
         _palNote.Text = $"{n} colours, {row} a row. A click chooses a colour.";
         _palGrid.Children.Clear();
@@ -155,7 +170,7 @@ public sealed partial class DatabaseWindow
                 BorderBrush = new SolidColorBrush(k == _palColour ? Color.Parse("#f7ece2") : _pal.Colors[k] != _pal.Saved[k] ? Color.Parse("#f2c17d") : Color.Parse("#4a3442")),
                 Background = new SolidColorBrush(ToColor(_pal.Colors[k])),
             };
-            ToolTip.SetTip(sq, $"Colour {k}{(_pal.Colors[k] != _pal.Saved[k] ? " (changed)" : "")}");
+            ToolTip.SetTip(sq, $"Colour {k}{OwnerOf(_pal, k)}{(_pal.Colors[k] != _pal.Saved[k] ? " (changed)" : "")}");
             sq.PointerPressed += (_, _) => { _palColour = k; DrawPalette(); };
             _palGrid.Children.Add(sq);
         }
@@ -163,7 +178,7 @@ public sealed partial class DatabaseWindow
         uint c = _pal.Colors[_palColour];
         int w = GameSheets.Snes(c);
         _palFilling = true;
-        _colourName.Text = $"Colour {_palColour}";
+        _colourName.Text = $"Colour {_palColour}{OwnerOf(_pal, _palColour)}";
         if (!_colourBusy)   // (a slider moving: it shows its own value)
         {
             _colourBig.Background = new SolidColorBrush(ToColor(c));
@@ -180,9 +195,15 @@ public sealed partial class DatabaseWindow
         if (_pal == null || _previewSheet.SelectedIndex < 0) return;
         var all = _sheets.Sprites.Concat(_sheets.Scenery).ToList();
         var s = all[_previewSheet.SelectedIndex];
-        int row = RowLength(_pal.Colors.Length), start = _palColour / row * row, n = s.Bits == 3 ? 8 : 4;
+        int row = RowLength(_pal), start = _palColour / row * row, n = s.Bits == 3 ? 8 : 4;
         var colours = new uint[n];
         for (int i = 1; i < n; i++) colours[i] = _pal.Colors[Math.Min(_pal.Colors.Length - 1, start + i - 1)] | 0xFF000000u;
+        // Link's swords and shields: the row chosen where the game puts it, with what goes with it
+        if (SheetNames.IsGear(s) && _pal.Name is SheetNames.ShieldPalette or SheetNames.SwordPalette)
+        {
+            var with = SheetNames.Gear.FirstOrDefault(g => (_pal.Name == SheetNames.ShieldPalette ? g.Shield : g.Sword) == _palColour / row);
+            if (n == 8) colours = GearColours(with.Sword, with.Shield);
+        }
         _preview.Show(s.Indexes, s.Width, s.Height, colours);
     }
 
@@ -287,7 +308,7 @@ public sealed partial class DatabaseWindow
             path = file?.TryGetLocalPath();
         }
         if (path == null) return null;
-        int n = _pal.Colors.Length, row = RowLength(n), rows = (n + row - 1) / row;
+        int n = _pal.Colors.Length, row = RowLength(_pal), rows = (n + row - 1) / row;
         var bmp = new WriteableBitmap(new PixelSize(row * 16, rows * 16), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
         using (var fb = bmp.Lock())
         {
@@ -324,7 +345,9 @@ public sealed partial class DatabaseWindow
         uint[] px; int w, h;
         try { (px, w, h) = ReadPng(path); }
         catch (Exception e) { return _palNote.Text = "Not read: " + e.Message; }
-        int n = _pal.Colors.Length, row = RowLength(n), rows = (n + row - 1) / row;
+        int n = _pal.Colors.Length, row = RowLength(_pal);
+        if (w == RowLength(n) * 16) row = RowLength(n);   // (the shields' and the swords' saved by an older editor: all in one row)
+        int rows = (n + row - 1) / row;
         if (w != row * 16 || h != rows * 16) return _palNote.Text = $"The picture is {w} x {h}: it must be {row * 16} x {rows * 16} (a square of 16 x 16 a colour, {row} a row).";
         if (!_palBefore.ContainsKey(_pal)) _palBefore[_pal] = _pal.Colors.ToArray();
         var colours = Enumerable.Range(0, n).Select(i => (i, GameSheets.FromSnes(GameSheets.Snes(px[(i / row * 16 + 8) * w + i % row * 16 + 8])))).ToList();

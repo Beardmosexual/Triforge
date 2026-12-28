@@ -600,7 +600,7 @@ function toolData(tool) {
 }
 
 // ---- the Game data page: every game data made from the player's ROMs
-const LANGS = { us: 'English', en: 'English (Europe)', ja: 'Japanese', fr: 'French', 'fr-c': 'French (Canada)', de: 'German', es: 'Spanish', it: 'Italian', nl: 'Dutch', sv: 'Swedish', pt: 'Portuguese', pl: 'Polish' };
+const LANGS = { us: 'English', en: 'English (Europe)', ja: 'Japanese', fr: 'French', 'fr-c': 'French (Canada)', de: 'German', es: 'Spanish', it: 'Italian', nl: 'Dutch', sv: 'Swedish', ru: 'Russian', pt: 'Portuguese', pl: 'Polish' };
 const langName = code => LANGS[String(code || '').toLowerCase()] || (code ? String(code).toUpperCase() : '—');
 function dataPage() {
   const roms = S.data.roms;
@@ -1854,6 +1854,13 @@ document.addEventListener('input', e => {
   });
   document.addEventListener('pointerup', () => { drag = null; });
   document.addEventListener('dblclick', e => { if (e.target.closest('#titlebar') && !e.target.closest('.wc')) Bridge.call('window.maximize'); });
+  // the whole screen and back, by the keys of any program
+  document.addEventListener('keydown', e => {
+    if (onPhone() || e.repeat || !(e.key === 'F11' || e.key === 'Enter' && e.altKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    Bridge.call('window.maximize');
+  }, true);
 })();
 
 // ------------------------------------------------------------------ .tfmod files dropped on the window

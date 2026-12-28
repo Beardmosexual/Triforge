@@ -496,6 +496,10 @@ msgid "Swedish"
 msgstr ""
 
 #. the launcher
+msgid "Russian"
+msgstr ""
+
+#. the launcher
 msgid "Portuguese"
 msgstr ""
 

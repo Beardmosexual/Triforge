@@ -1359,6 +1359,17 @@ public static class DungBigRoom
     }
 
     /// <summary>
+    /// A word of a room's upper tilemap (dung_bg1) changed: in WRAM for the current room (true: the picture's is the caller's), in
+    /// its kept state for another part.
+    /// </summary>
+    public static bool PutUpper(int room, int at, ushort tile)
+    {
+        bool here = !s_active || room == s_cur;
+        BitConverter.TryWriteBytes((here ? g_ram : s_ram[PartIndex(room)]).AsSpan(dung_bg1_offset + at * 2), tile);
+        return here;
+    }
+
+    /// <summary>
     /// Bomb_CheckForDestructibles: the tile at world pixel (wx, wy) is one that a blast opens (a floor that gives way, a
     /// wall or a door): its part becomes the current room, whose tables say the rest; <paramref name="pos"/>: its place there.
     /// </summary>

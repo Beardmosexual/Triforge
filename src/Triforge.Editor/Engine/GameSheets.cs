@@ -18,7 +18,14 @@ public sealed class SheetPicture
     /// <summary>Its bytes as the game data saved holds them (what it is written back as, when it is that again).</summary>
     public byte[] SavedRaw { get; set; }
     public bool Changed { get; set; }
-    public string Name => (Kind == SheetKind.Sprite ? "Sprite sheet " : "Scenery sheet ") + $"0x{Index:X2}";
+    /// <summary>What it is, in words: "Link's swords and shields" (Engine/SheetNames).</summary>
+    public string Title => SheetNames.Of(Kind, Index).Name;
+    /// <summary>What it holds, when its title does not say it all (else null).</summary>
+    public string Holds => SheetNames.Of(Kind, Index).Holds;
+    /// <summary>Its place among the game's: "Sprite sheet 0x5F".</summary>
+    public string Number => (Kind == SheetKind.Sprite ? "Sprite sheet " : "Scenery sheet ") + $"0x{Index:X2}";
+    /// <summary>Both, for a title or a list: "Link's swords and shields (sprite sheet 0x5F)".</summary>
+    public string Name => $"{Title} ({(Kind == SheetKind.Sprite ? "sprite" : "scenery")} sheet 0x{Index:X2})";
 }
 
 /// <summary>One of the game's palettes (kPalette_..., kHudPalData...): its colours now (RGBA 0xAABBGGRR), as saved.</summary>

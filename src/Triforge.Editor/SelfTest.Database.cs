@@ -148,7 +148,7 @@ internal static partial class SelfTest
             win.TestPaletteExportPath = Path.Combine(folder, "db_palette.png");
             Pump(win.ExportPalette());
             var (ppx, pw, ph) = DatabaseWindow.ReadPng(win.TestPaletteExportPath);
-            int prow = DatabaseWindow.RowLength(pal.Colors.Length);
+            int prow = DatabaseWindow.RowLength(pal);
             var pb = new WriteableBitmap(new PixelSize(pw, ph), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Unpremul);
             using (var fb = pb.Lock())
                 for (int y = 0; y < ph; y++)

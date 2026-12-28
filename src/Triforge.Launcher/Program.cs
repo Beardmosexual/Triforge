@@ -1,4 +1,5 @@
 using System;
+using System.Drawing;
 using System.IO;
 using System.Linq;
 using Photino.NET;
@@ -32,18 +33,53 @@ internal static class Program
         catch (Exception) { }
     }
 
-    // Once the window exists: back to the middle of the main screen when the place kept is on no screen any more
-    // (a screen unplugged since).
+    // Once the window exists: whole on a screen, with its title bar in reach. The screen may be smaller than the window (a small
+    // laptop, a low resolution, a television), and the place kept may be on a screen unplugged since.
     private static void KeepOnAScreen(PhotinoWindow w)
     {
         try
         {
-            var r = new System.Drawing.Rectangle(w.Left, w.Top, w.Width, w.Height);
-            if (!w.Monitors.Any(m => m.WorkArea.IntersectsWith(r)))
-                w.Center();
+            var r = new Rectangle(w.Left, w.Top, w.Width, w.Height);
+            var free = w.Monitors.Select(m => m.WorkArea).Where(a => a.Width > 0 && a.Height > 0).ToArray();
+            if (LaunchArgs.Get("TF_WORKAREA") is { Length: > 0 } test)   // the tests: another screen, "X,Y,WIDTH,HEIGHT"
+            {
+                var n = Array.ConvertAll(test.Split(','), int.Parse);
+                free = new[] { new Rectangle(n[0], n[1], n[2], n[3]) };
+            }
+            if (free.Length == 0)
+                return;
+            long On(Rectangle a) { var both = Rectangle.Intersect(a, r); return (long)both.Width * both.Height; }
+            var screen = free.MaxBy(On);   // (the one most of the window is on)
+            bool nowhere = On(screen) == 0;
+            if (w.Maximized)
+            {
+                if (nowhere)
+                    w.Center();
+                return;
+            }
+            var size = new Size(Math.Min(r.Width, screen.Width), Math.Min(r.Height, screen.Height));
+            if (size != r.Size)
+            {
+                w.SetMinSize(Math.Min(kLeastWidth, size.Width), Math.Min(kLeastHeight, size.Height));
+                w.SetSize(size.Width, size.Height);
+            }
+            if (OperatingSystem.IsMacOS())   // (a Mac counts a screen's free place from its bottom, the window's from its top)
+            {
+                if (nowhere || size != r.Size)
+                    w.Center();
+                return;
+            }
+            var at = nowhere
+                ? new Point(screen.X + (screen.Width - size.Width) / 2, screen.Y + (screen.Height - size.Height) / 2)
+                : new Point(Math.Clamp(r.X, screen.Left, screen.Right - size.Width), Math.Clamp(r.Y, screen.Top, screen.Bottom - size.Height));
+            if (at != r.Location)
+                w.Location = at;
         }
         catch (Exception) { }
     }
+
+    /// <summary>The smallest the window gets by hand (less on a screen that has not that much: <see cref="KeepOnAScreen"/>).</summary>
+    private const int kLeastWidth = 1024, kLeastHeight = 700;
 
     private static int Run(string[] args)
     {
@@ -78,7 +114,7 @@ internal static class Program
             .SetUseOsDefaultSize(false)
             .SetUseOsDefaultLocation(false)
             .SetSize(1280, 800)
-            .SetMinSize(1024, 700)
+            .SetMinSize(kLeastWidth, kLeastHeight)
             .SetResizable(true)
             .SetContextMenuEnabled(false)
             .SetDevToolsEnabled(LaunchArgs.Get("DEVTOOLS") != null)
@@ -100,15 +136,15 @@ internal static class Program
                 window.Invoke(() => window.Close());
             };
         // the window where it was left (when that place is still on a screen), and kept when it closes
-        if (LauncherSettings.Current.Window is { Width: >= 1024, Height: >= 700 } place)
+        if (LauncherSettings.Current.Window is { Width: > 0, Height: > 0 } place)
         {
             window.SetSize(place.Width, place.Height).SetLeft(place.X).SetTop(place.Y);
             if (place.Maximized)
                 window.SetMaximized(true);
-            window.RegisterWindowCreatedHandler((s, e) => KeepOnAScreen((PhotinoWindow)s));
         }
         else
             window.Center();
+        window.RegisterWindowCreatedHandler((s, e) => KeepOnAScreen((PhotinoWindow)s));
         if (OperatingSystem.IsWindows())
             window.RegisterWindowCreatedHandler((s, e) => BesideTaskbar.Keep(((PhotinoWindow)s).WindowHandle));
         window.RegisterWindowClosingHandler((s, e) =>

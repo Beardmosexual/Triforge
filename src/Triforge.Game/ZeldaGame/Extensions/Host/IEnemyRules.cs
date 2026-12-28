@@ -51,6 +51,9 @@ public interface IEnemyRules
     /// <summary>The palette rows of Trinexx's shell (its flashes; the game's 4) and of Kholdstare's (its fading; -1 the game's).</summary>
     int TrinexxShellRow { get; }
     int KholdstareShellRow { get; }
+    /// <summary>Trinexx (sprite k) has just lost its shell, tiles of the room's upper layer: true when they were taken off it. The
+    /// game (false) moves that layer a screen up, where Trinexx's own room has nothing; another room goes on there.</summary>
+    bool ShellTakenOff(int k);
 
     /// <summary>
     /// Sprite k's own graphics (its sheets and colors as where it lives), drawn by the PPU in place of the video

@@ -28,7 +28,8 @@ public sealed partial class DatabaseWindow : Window
     private readonly List<SheetPicture> _rows = new();
     private readonly PixelCanvas _overview = new() { Zoom = 3 };
     private readonly PixelCanvas _edit = new();
-    private readonly TextBlock _sheetTitle = new() { Classes = { "title" }, FontSize = 15 };
+    private readonly TextBlock _sheetTitle = new() { Classes = { "title" }, FontSize = 15, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _sheetHolds = new() { Classes = { "muted" }, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _status = new() { Classes = { "muted" }, FontSize = 12.5, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _usedBy = new() { TextWrapping = TextWrapping.Wrap, FontSize = 13 };
     private readonly StackPanel _swatches = new() { Orientation = Orientation.Horizontal, Spacing = 5 };
@@ -87,11 +88,11 @@ public sealed partial class DatabaseWindow : Window
         foreach (var s in _sheets.Scenery) { _list.Items.Add(Row(s)); _rows.Add(s); }
         _list.SelectionChanged += (_, _) =>
         {
-            if (_list.SelectedIndex < 0 || _rows[_list.SelectedIndex] is not { } s) return;
+            if (_list.SelectedIndex < 0 || _rows[_list.SelectedIndex] is not { } s || s == _sheet) return;
             Open(s);
         };
         var left = Island("Sheets", new Border { CornerRadius = new CornerRadius(0), ClipToBounds = true, Child = _list }, fill: true);
-        left.Width = 250;
+        left.Width = 300;
 
         // the colours shown
         _palette.Items.Add("Greys");
@@ -136,7 +137,7 @@ public sealed partial class DatabaseWindow : Window
         Cell(_mode, 1, 1);
 
         var middle = new StackPanel { Spacing = 10 };
-        middle.Children.Add(_sheetTitle);
+        middle.Children.Add(new StackPanel { Spacing = 2, Children = { _sheetTitle, _sheetHolds } });
         middle.Children.Add(settings);
         middle.Children.Add(new ScrollViewer { HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Content = _overview });
         middle.Children.Add(new TextBlock { Text = "A click on the sheet chooses the part to edit.", Classes = { "muted" }, FontSize = 12 });
@@ -192,17 +193,18 @@ public sealed partial class DatabaseWindow : Window
 
     // ---------------------------------------------------------------- the sheet open
 
-    /// <summary>A sheet opened: its colours (the palette kept), the part at its top left.</summary>
+    /// <summary>A sheet opened: its colours (those chosen last for a sheet of its kind), the part at its top left, its row in the list.</summary>
     public void Open(SheetPicture s)
     {
         _sheet = s;
         _work = s.Indexes.ToArray();
         _part = new PixelRect(0, 0, 0, 0);
         _part = PartAt(0, 0);
-        _filling = true;
-        if (_palette.SelectedIndex < 0) _palette.SelectedIndex = DefaultPalette(s.Kind);
-        _filling = false;
-        _sheetTitle.Text = s.Name + (s.Bits == 2 ? "  ·  4 colours (HUD, menus)" : "");
+        ColoursFor(s);
+        _sheetTitle.Text = $"{s.Title}  ·  {s.Number}" + (s.Bits == 2 ? "  ·  4 colours (HUD, menus)" : "");
+        _sheetHolds.Text = s.Holds == null ? "" : char.ToUpperInvariant(s.Holds[0]) + s.Holds[1..] + ".";
+        _sheetHolds.IsVisible = s.Holds != null;
+        if (_rows.IndexOf(s) is int row and >= 0 && _list.SelectedIndex != row) _list.SelectedIndex = row;
         var sets = s.Kind == SheetKind.Sprite ? _sheets.SetsUsing(s.Index).ToList() : new List<int>();
         _usedBy.Text = s.Kind == SheetKind.Background
             ? "The rooms and areas whose graphics take this sheet (their tile graphics in Properties)."
@@ -211,17 +213,58 @@ public sealed partial class DatabaseWindow : Window
         Draw();
     }
 
-    private int DefaultPalette(SheetKind kind)
+    /// <summary>A sheet opened (as from the list) and painted in the Pixel Studio, whatever page asks for it.</summary>
+    private void PaintSheet(SheetPicture s)
     {
-        string want = kind == SheetKind.Sprite ? "kPalette_SpriteAux1" : "kPalette_OverworldBgMain";
-        int i = _sheets.Palettes.FindIndex(p => p.Name == want);
-        return i < 0 ? 0 : i + 1;
+        Open(s);
+        OpenStudio(new SheetDoc(this));
+    }
+
+    // the colours chosen, kept for each kind of sheet: the sprites', the scenery's, the HUD's of 4 colours, Link's swords
+    // and shields (these have their own: with one of them open, the list ends with what Link can hold, coloured as in the game)
+    private readonly Dictionary<string, (int Palette, decimal? First)> _coloursOf = new();
+    private string _coloursKind;
+
+    private void ColoursFor(SheetPicture s)
+    {
+        string kind = SheetNames.IsGear(s) ? "gear" : s.Bits == 2 ? "hud" : s.Kind.ToString();
+        if (kind == _coloursKind) return;
+        _filling = true;
+        if (_coloursKind != null) _coloursOf[_coloursKind] = (_palette.SelectedIndex, _first.Value);
+        _coloursKind = kind;
+        int gear = _sheets.Palettes.Count + 1;   // (greys, the palettes, then the gear's)
+        while (_palette.Items.Count > gear) _palette.Items.RemoveAt(_palette.Items.Count - 1);
+        if (kind == "gear") foreach (var g in SheetNames.Gear) _palette.Items.Add("As in the game: " + g.Name);
+        int Palette(string name) => _sheets.Palettes.FindIndex(p => p.Name == name) + 1;   // (none: the greys)
+        var (at, first) = _coloursOf.TryGetValue(kind, out var was) ? was
+            : kind switch { "gear" => (gear, 0), "hud" => (Palette("kHudPalData"), 1), nameof(SheetKind.Sprite) => (Palette("kPalette_SpriteAux1"), 0), _ => (Palette("kPalette_OverworldBgMain"), 0m) };
+        _palette.SelectedIndex = at;
+        _first.Value = first;
+        _filling = false;
+    }
+
+    // which pair of Link's gear the colours shown are, or -1
+    private int GearShown => _palette.SelectedIndex - 1 - _sheets.Palettes.Count is int g and >= 0 && g < SheetNames.Gear.Length ? g : -1;
+
+    // colours 1 to 3 the sword's, 4 to 7 the shield's, as the game puts them in Link's row (Palette_Load_Sword, _Shield)
+    private uint[] GearColours(int sword, int shield)
+    {
+        var c = new uint[8];
+        void Put(string palette, int from, int to, int count)
+        {
+            var pal = _sheets.Palettes.Find(p => p.Name == palette)?.Colors;
+            for (int i = 0; i < count; i++) c[to + i] = pal != null && from + i < pal.Length ? pal[from + i] | 0xFF000000u : 0xFF808080u;
+        }
+        Put(SheetNames.SwordPalette, sword * SheetNames.SwordColours, 1, SheetNames.SwordColours);
+        Put(SheetNames.ShieldPalette, shield * SheetNames.ShieldColours, 1 + SheetNames.SwordColours, SheetNames.ShieldColours);
+        return c;
     }
 
     /// <summary>The colours shown: colour 0 transparent, then the palette's from the colour chosen (greys without one).</summary>
     public uint[] Colours()
     {
         int n = _sheet == null || _sheet.Bits == 3 ? 8 : 4;
+        if (n == 8 && GearShown is int g and >= 0) return GearColours(SheetNames.Gear[g].Sword, SheetNames.Gear[g].Shield);
         var c = new uint[n];
         int pi = _palette.SelectedIndex - 1;
         if (pi < 0 || pi >= _sheets.Palettes.Count)
@@ -249,6 +292,7 @@ public sealed partial class DatabaseWindow : Window
     {
         if (_sheet == null) return;
         var colours = Colours();
+        _first.IsEnabled = GearShown < 0;
         _overview.Show(_work, _sheet.Width, _sheet.Height, colours);
         bool whole = _part.Width == _sheet.Width;
         _overview.Frame = whole ? null : _part;
@@ -335,7 +379,7 @@ public sealed partial class DatabaseWindow : Window
         Remember();
         await _sheets.Restore(sheet, raw, !raw.AsSpan().SequenceEqual(sheet.SavedRaw));
         _work = sheet.Indexes.ToArray();
-        if (_list.Items[_rows.IndexOf(sheet)] is ListBoxItem li) li.Content = (sheet.Changed ? "● " : "") + sheet.Name;
+        MarkRow(sheet);
         Draw();
         Checkpoint();
     }
@@ -353,7 +397,7 @@ public sealed partial class DatabaseWindow : Window
         if (_sheet == null || _work.AsSpan().SequenceEqual(_sheet.Indexes)) return;
         var sheet = _sheet;
         await _sheets.Set(sheet, _work.ToArray());
-        if (_list.Items[_rows.IndexOf(sheet)] is ListBoxItem li) li.Content = "● " + sheet.Name;
+        MarkRow(sheet);
         if (!_stroke) Checkpoint();
     }
 
@@ -400,7 +444,7 @@ public sealed partial class DatabaseWindow : Window
         string path = TestExportPath;
         if (path == null)
         {
-            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "Save " + _sheet.Name, SuggestedFileName = _sheet.Name.Replace(' ', '_') + ".png", DefaultExtension = "png", FileTypeChoices = new[] { new FilePickerFileType("PNG picture") { Patterns = new[] { "*.png" } } } });
+            var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = "Save " + _sheet.Name, SuggestedFileName = _sheet.Number.Replace(' ', '_') + ".png", DefaultExtension = "png", FileTypeChoices = new[] { new FilePickerFileType("PNG picture") { Patterns = new[] { "*.png" } } } });
             path = file?.TryGetLocalPath();
         }
         if (path == null) return null;
@@ -497,13 +541,38 @@ public sealed partial class DatabaseWindow : Window
     internal void TestTool(int t) => SetTool((Tool)t);
     internal void TestColour(int c) { _colour = c; Draw(); }
     internal SheetPicture Sheet => _sheet;
+    internal SheetPicture TestRow => _list.SelectedIndex < 0 ? null : _rows[_list.SelectedIndex];
+    internal bool TestAdvanced => _advanced;
+    internal string TestColours => _palette.SelectedItem as string ?? "";
+    internal int TestColoursCount => _palette.Items.Count;
+    internal void TestGear(int i) => _palette.SelectedIndex = _sheets.Palettes.Count + 1 + i;
     internal GameSheets Sheets => _sheets;
     internal void TestPart(int x, int y) { _part = PartAt(x, y); Draw(); }
 
     // ---------------------------------------------------------------- looks
 
     private static ListBoxItem Group(string t) => new() { Content = t.ToUpperInvariant(), IsEnabled = false, FontSize = 11.5, Foreground = new SolidColorBrush(Color.Parse("#f2c17d")), Padding = new Thickness(10, 10, 8, 3) };
-    private static ListBoxItem Row(SheetPicture s) => new() { Content = (s.Changed ? "● " : "") + s.Name, Padding = new Thickness(10, 4) };
+    // a sheet's row in the list: its number, what it is, a dot when it has changes
+    private static ListBoxItem Row(SheetPicture s)
+    {
+        var row = new ListBoxItem { Content = RowOf(s), Padding = new Thickness(10, 4) };
+        ToolTip.SetTip(row, s.Number + (s.Holds == null ? "" : ": " + s.Holds));
+        return row;
+    }
+
+    private static Control RowOf(SheetPicture s) => new DockPanel
+    {
+        Children =
+        {
+            Docked(new TextBlock { Text = $"{s.Index:X2}", Width = 26, FontSize = 12, Opacity = 0.65, Margin = new Thickness(0, 1.5, 0, 0) }, Dock.Left),
+            new TextBlock { Text = (s.Changed ? "● " : "") + s.Title, TextWrapping = TextWrapping.Wrap },
+        },
+    };
+
+    private void MarkRow(SheetPicture s)
+    {
+        if (_rows.IndexOf(s) is int i and >= 0 && _list.Items[i] is ListBoxItem li) li.Content = RowOf(s);
+    }
 
     private static Button Act(string text, Action a, string tip)
     {

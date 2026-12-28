@@ -40,7 +40,8 @@ public sealed partial class BossRules
         set => ModHost.Enemies.HeartContainerOnLinkRoom = value is RoomId id ? (int)id : -1;
     }
 
-    /// <summary>Arrghus stands on the ground (the game: he needs his room's water, else he dies at once).</summary>
+    /// <summary>Arrghus stands on the ground (the game: anything but water is a wall for him). He goes through water all the same: his
+    /// own room is full of it.</summary>
     public bool ArrghusOnGround { get => ModHost.Enemies.ArrghusOnGround; set => ModHost.Enemies.ArrghusOnGround = value; }
 
     /// <summary>Trinexx's ice breath leaves the floor as it was (the game: ice tiles of Turtle Rock's tile set; the

@@ -40,7 +40,7 @@ public sealed partial class DatabaseWindow
     private static string LanguageName(string code) => code switch
     {
         "us" => "English (USA)", "en" => "English (Europe)", "uk" => "English (Europe)", "fr" => "French", "fr-c" => "French (Canada)",
-        "de" => "German", "es" => "Spanish", "it" => "Italian", "nl" => "Dutch", "sv" => "Swedish", "pl" => "Polish", "pt" => "Portuguese",
+        "de" => "German", "es" => "Spanish", "it" => "Italian", "nl" => "Dutch", "sv" => "Swedish", "ru" => "Russian", "pl" => "Polish", "pt" => "Portuguese",
         "jp" or "ja" => "Japanese", "redux" => "English (Redux)", _ => code,
     };
 

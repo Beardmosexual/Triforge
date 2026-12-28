@@ -462,6 +462,19 @@ internal static class HdScene
                 for (int dx = 0; dx < 4; dx++)
                     s_chestTiles.Add((j + dy * 64 + dx) & 0xfff);
         }
+        if (!RoomTiles.Filling)
+            return;
+        // the pots not in the game's table yet, from its list (as Dungeon_LoadObjectAttribute writes them there): the gold of
+        // their rims lit up as fires while Link came in, by a fall above all
+        n = dung_misc_objs_index >> 1;
+        for (int i = 0; i < n && i < 32; i++)
+        {
+            if ((Get_dung_replacement_tile_state(i) & 0xf0) == 0x30)
+                continue;
+            int j = (Get_dung_object_tilemap_pos(i) & 0x3fff) >> 1;
+            foreach (int t in (System.ReadOnlySpan<int>)[j, j + 1, j + 64, j + 65])
+                s_chestTiles.Add(t & 0xfff);
+        }
     }
 
     // A chest or a pot there (their gold and orange give no light): one of the room's chests' places (opened ones too), a

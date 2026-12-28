@@ -177,8 +177,7 @@ public sealed partial class DatabaseWindow
         public override async Task Commit()
         {
             if (!_px.AsSpan().SequenceEqual(_s.Indexes)) await _w._sheets.Set(_s, _px.ToArray());
-            int row = _w._rows.IndexOf(_s);
-            if (row >= 0 && _s.Changed && _w._list.Items[row] is ListBoxItem li) li.Content = "● " + _s.Name;
+            _w.MarkRow(_s);
         }
         public override Func<int, Task<string>> Import => async _ => { var r = await _w.Import(); _px = _s.Indexes.ToArray(); return r; };
         public override Func<int, Task<string>> Export => async _ => await _w.Export();

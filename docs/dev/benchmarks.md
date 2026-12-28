@@ -4,6 +4,9 @@ For whoever makes Triforge. The players' page is `docs/wiki/Running-a-Benchmark.
 
 ## Triforge's default benchmark
 
+**There is none for now.** A `.tfbench` holds saved moments of the game, its graphics and sounds in memory included, encrypted or not, and nothing of the game is given out with Triforge
+or with a mod of the catalogue. What follows is how one is set, for the day a benchmark holds only a place, Link's items and the buttons pressed.
+
 The benchmarks in `src/Triforge/Benchmarks` are built into the program: every player has them, first in the list, under "Triforge", phones included. The folder does not exist until the first one is added. They are
 made in the game, with no code and no file to move.
 

@@ -420,6 +420,27 @@ public sealed class ProbeMod : Mod
                 if (int.Parse(stairs) is var n && n < found.Count) { Game.Link.X = (sr & 15) * 512 + found[n].X; Game.Link.Y = (sr >> 4 & 15) * 512 + found[n].Y + 12; Triforge.ZeldaGame.Ram.link_is_on_lower_level = (byte)found[n].Low; }
             });
         }
+        // PHOLES=1 with PROBE=room:RRRR: the room's holes, one letter a tile of 16 pixels ("o" a hole, "." the floor, "#" anything
+        // else), its floor then its lower level; and at each fall the camera beside Link ("fall:").
+        if (Game.Launch.Get("PHOLES") == "1")
+        {
+            int shown = -1, before = -1;
+            Game.Events.Frame.Ended.Subscribe(_ =>
+            {
+                if (Game.Memory.main_module_index != 7) return;
+                if (Game.Memory.submodule_index != before)
+                {
+                    before = Game.Memory.submodule_index;
+                    ctx.Log($"fall: submodule {before:x} room {RoomNumbers.Now:x} Link {Game.Link.X & 0x1ff:x},{Game.Link.Y & 0x1ff:x} camera {Triforge.ZeldaGame.Ram.BG2HOFS_copy2 & 0x1ff:x},{Triforge.ZeldaGame.Ram.BG2VOFS_copy2 & 0x1ff:x} whole {Triforge.ZeldaGame.Ram.quadrant_fullsize_x},{Triforge.ZeldaGame.Ram.quadrant_fullsize_y}");
+                }
+                if (before != 0 || shown == RoomNumbers.Now) return;
+                shown = RoomNumbers.Now;
+                for (int level = 0; level < 2; level++)
+                    for (int y = 0; y < 64; y += 2)
+                        ctx.Log($"hole {shown:x} {level} {y / 2:00} " + string.Concat(Enumerable.Range(0, 32).Select(x =>
+                            Triforge.ZeldaGame.Ram.Get_dung_bg2_attr_table((ushort)(level << 12 | y << 6 | x * 2)) switch { 0x20 => 'o', 0 => '.', _ => '#' })));
+            });
+        }
         // PCANNON=1 with PROBE=room:00b9 (PENEMIES=1, PGOD=1): the cannons' balls (0x50) fired in the last 120 frames, those
         // there now, the sprites in all, and each cannon's place on the picture ("cannon:").
         if (Game.Launch.Get("PCANNON") == "1")
@@ -533,6 +554,9 @@ public sealed class ProbeMod : Mod
                 ctx.Log($"spawnat {n}: slot {slot} state {m.sprite_state[slot]} type {m.sprite_type[slot]:x} at {Triforge.ZeldaGame.Sprite.Sprite_GetX(slot):x4},{Triforge.ZeldaGame.Sprite.Sprite_GetY(slot):x4} camera {m.BG2HOFS_copy2:x4}, big room {Triforge.ZeldaGame.DungBigRoom.Active}, alive there {Triforge.ZeldaGame.ViewReach.KeepsAlive((ushort)v[1], (ushort)v[2])}, paused {Triforge.ZeldaGame.Ram.sprite_pause[slot]}: shown {string.Join(" ", eyes)}");
             });
         }
+        // PARRGHUS=1 with PROBE=room:0006 (PENEMIES=1, PGOD=1): Arrghus able to stand on the ground, as the Randomizer's boss shuffle has him.
+        if (Game.Launch.Get("PARRGHUS") == "1")
+            Game.Rules.Bosses.ArrghusOnGround = true;
         // PTORCHCHEST=1 with PROBE=room:RRRR: once in the room, its torches are lit one after the other (the game's own
         // Dungeon_LightTorch, as the fire rod does), then Link is put below its first chest, faces up and presses A; what
         // the game knows of the chest and the item received are logged.

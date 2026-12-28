@@ -169,11 +169,13 @@ internal sealed class ModEnemyRules : IEnemyRules
     public bool VitreousEyesEmpty { get; set; }
     public byte[] FlyingTiles { get; set; }
     public Func<int, bool> SpriteWades;
-    public bool Wades(int k) => SpriteWades?.Invoke(k) == true;
+    public bool Wades(int k) => SpriteWades?.Invoke(k) == true
+        || ArrghusOnGround && Triforge.ZeldaGame.Ram.sprite_type[k] == 0x8c;   // (able to stand on the ground, he keeps his own room's water)
     public Func<int, int> SpritePalettesFrom;
     public int PalettesFrom(int palette) => SpritePalettesFrom?.Invoke(palette) ?? -1;
     public int TrinexxShellRow { get; set; } = 4;
     public int KholdstareShellRow { get; set; } = -1;
+    public bool ShellTakenOff(int k) => Triforge.Api.RoomRegistry.Instance.TakeShellOff(k);
     public Func<int, Triforge.Snes.Ppu.AreaBank> SpriteOwnBank;
     public Triforge.Snes.Ppu.AreaBank OwnBank(int k) => SpriteOwnBank?.Invoke(k);
     public Func<int, ushort[][]> SpriteColors;

@@ -16,6 +16,8 @@ One section per version of the modding API (`ModApi.Version`). A major version m
 - A creature made in the place of one of the same kind that went away in the same frame is taken as a new one: what a mod set as it was made (health, look, behavior) was lost.
 - What a guard sends ahead of him to look for Link (invisible, of the blue soldier's own type) keeps to the game's code whatever behavior that kind is given,
   and is no longer among `Game.Actors.Enemies`.
+- Since Triforge 1.0.8, `Game.World.Rooms.ShowObjectFrom` works again: since 11.0 it left the shells of Kholdstare and Trinexx with the tiles of the room they were put in. In a room a mod made or changed,
+  Trinexx's shell is taken away when it breaks: the game moves it 256 pixels up, where such a room may go on.
 - `RunOriginal(move: false)` now keeps the parts of a pixel of a sprite's place too: a slow walk in a behavior went too fast one way and stood still the other.
 
 ## 14.18

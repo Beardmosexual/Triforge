@@ -79,7 +79,7 @@ public sealed partial class DatabaseWindow
         _frameWork.Clear();
         if (_sheet != null) _work = _sheet.Indexes.ToArray();
         for (int i = 0; i < _rows.Count; i++)
-            if (_rows[i] is { } s && _list.Items[i] is ListBoxItem li) li.Content = (s.Changed ? "● " : "") + s.Name;
+            if (_rows[i] is { } s && _list.Items[i] is ListBoxItem li) li.Content = RowOf(s);
         _sprPictures.Clear();
         _textsEditor?.Reshow();
         if (_anOwner != null) AnBuild();

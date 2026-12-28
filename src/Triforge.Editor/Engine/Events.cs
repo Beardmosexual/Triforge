@@ -95,7 +95,10 @@ public static class Events
     };
 
     public static string SpriteName(int type) => Enum.IsDefined((SpriteId)type) ? Words(((SpriteId)type).ToString()) : "A sprite";
-    public static string ItemName(ReceiptId id) => Enum.IsDefined(id) ? Words(id.ToString()) : "An item";
+    public static string ItemName(ReceiptId id) => Enum.IsDefined(id) ? Owned(Words(id.ToString())) : "An item";
+
+    /// <summary>An item's words with the apostrophe an enum's name cannot have: "Fighters shield" is "Fighter's shield".</summary>
+    internal static string Owned(string words) => words.Replace("Fighters ", "Fighter's ").Replace("Titans ", "Titan's ");
     public static string EntranceName(int e) => (uint)e < GameNames.Entrances.Length ? GameNames.Entrances[e] : $"New entrance {e}";
 
     /// <summary>One of the game's starting points (kStartingPoint's rows: the house, the sanctuary, the mountain's cave...).</summary>

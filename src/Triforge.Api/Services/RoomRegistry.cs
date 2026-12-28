@@ -223,8 +223,8 @@ public sealed partial class RoomRegistry
     private readonly HashSet<int> s_rowsTaken = new();
 
     /// <summary>
-    /// Object <paramref name="objectId"/> (one of 0xF80-0xFFF drawn from the game's tile data in a block
-    /// of 10 x 8 tiles: Kholdstare's shell 0xF95, Trinexx's 0xFF2), in every room whose objects have it now (call after
+    /// Object <paramref name="obj"/>, a boss's shell (Kholdstare's, <see cref="RoomSpecialObject.BG2"/>, or Trinexx's,
+    /// <see cref="RoomSpecialObject.TrinexxShellBossGooShellBG2"/>), in every room whose objects have it now (call after
     /// <see cref="Room.Set"/>), shown in the background graphics game room <paramref name="fromRoom"/> loads: only its own
     /// tiles copied there as Link comes in, those the room uses for something else of its own (its floor, its walls)
     /// moved to tiles it does not use, the object's tile data changed to them (for every room: the rooms having it
@@ -237,10 +237,10 @@ public sealed partial class RoomRegistry
     public void ShowObjectFrom(RoomSpecialObject obj, RoomId fromRoom) => ShowObjectFrom(obj, (int)fromRoom);
     internal void ShowObjectFrom(RoomSpecialObject obj, int fromRoom)
     {
-        int objectId = (int)obj;
+        int objectId = 0xf80 | (int)obj;   // (as the rooms' data says it)
         int src = Triforge.ZeldaGame.Dungeon.Subtype3TileData(objectId & 0x7f);
         if (src < 0)
-            throw new ArgumentOutOfRangeException(nameof(objectId), "A shell-like object of ids 0xF80-0xFFF");
+            throw new ArgumentOutOfRangeException(nameof(obj), "Kholdstare's shell or Trinexx's");
         s_tileDataBefore ??= (byte[])Assets.kPredefinedTileData_Ptr.Clone();
         int at = Assets.kPredefinedTileData_Offset + (src >> 1) * 2;
         var data = Assets.kPredefinedTileData_Ptr;
@@ -363,6 +363,31 @@ public sealed partial class RoomRegistry
             }
             Ram.flag_update_cgram_in_nmi++;
         }
+    }
+
+    // Trinexx (sprite k) has lost its shell in a room a mod made or changed: the shell's tiles are taken off the upper layer (what
+    // the room has there without it is back) and the layer, which followed Trinexx, goes back to its place. The game's way, the
+    // whole layer moved 256 pixels up, showed the shell again on the rest of the room: over the three chests above the Armos
+    // Knights' arena of Ganon's Tower, at the bottom of the Tower of Hera's. False: a room of the game's own, or no shell there.
+    internal bool TakeShellOff(int k)
+    {
+        int room = DungBigRoom.SlotRoom(k, Ram.dungeon_room_index);
+        static bool IsShell(RoomObject o) => o.SpecialId == RoomSpecialObject.TrinexxShellBossGooShellBG2;
+        if (!s_rooms.TryGetValue(room, out var d) || !d.Objects[1].Exists(IsShell))
+            return false;
+        var bare = d.Clone();
+        bare.Objects[1].RemoveAll(IsShell);
+        var (_, upper, _) = Triforge.ZeldaGame.Dungeon.DrawRoomApart(bare.EncodeData(out _), bare.TileSet);
+        foreach (var shell in d.Objects[1].FindAll(IsShell))
+            for (int i = 0; i < 80; i++)   // (10 x 8 tiles)
+            {
+                int at = (shell.Y + i / 10) * 64 + shell.X + i % 10 & 0xfff;
+                if (!DungBigRoom.PutUpper(room, at, upper[at]))
+                    continue;
+                ZeldaRtl.Env.ppu.vram[Triforge.ZeldaGame.Dungeon.Dungeon_MapVramAddrNoSwap((ushort)(0x1000 + at))] = upper[at];
+                Ram.dung_floor_x_offs = Ram.dung_floor_y_offs = 0;
+            }
+        return true;
     }
 
     internal void RoomEntered(int room)

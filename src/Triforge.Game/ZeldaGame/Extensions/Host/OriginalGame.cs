@@ -98,6 +98,7 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public int PalettesFrom(int palette) => -1;
     public int TrinexxShellRow => 4;
     public int KholdstareShellRow => -1;
+    public bool ShellTakenOff(int k) => false;
     public Triforge.Snes.Ppu.AreaBank OwnBank(int k) => null;
     public bool HasSpriteColors => false;
     public ushort[][] ColorsOf(int k) => null;

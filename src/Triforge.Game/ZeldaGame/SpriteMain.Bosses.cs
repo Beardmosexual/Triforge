@@ -1842,7 +1842,8 @@ public static partial class SpriteMain
                 sprite_anim_clock[k] = 16;
                 sprite_x_vel[k] = sprite_y_vel[k] = 0;
                 sprite_A[k] = 128;
-                Ram.g_ram[0x311] = 255; // HIBYTE(dung_floor_y_vel)
+                if (!GameHost.Enemies.ShellTakenOff(k))   // port: in a room a mod changed, whose rest may be above the arena
+                    Ram.g_ram[0x311] = 255; // HIBYTE(dung_floor_y_vel)
             } else if (sprite_delay_main[k] >= 0xe0) {
                 if ((sprite_delay_main[k] & 3) == 0) {
                     dung_floor_y_vel = unchecked((ushort)(short)-1);

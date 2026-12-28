@@ -12,7 +12,7 @@ Press **F8**, or **Database** in the toolbar, or **Tools › Database...**.
 |---|---|
 | The list at the left | The pages, by section |
 | **Simple** / **Advanced** | Simple shows the game in plain words. Advanced also shows the game's numbers (in hexadecimal) and the section **Advanced** |
-| The search field | Searches the whole database by name |
+| The search field | Searches the whole database by name: the characters, the items, the places, the texts, and also the sheets and the palettes of **Advanced** ("shield" finds Link's shields) |
 | **OK** / **Cancel** | OK keeps the changes; they are written to the game data when you save in the editor |
 
 ## The ● mark and putting the game's back
@@ -95,8 +95,8 @@ Shown with **Advanced** only.
 | Page | What it edits |
 |---|---|
 | **Link's sheet** | Link's whole sheet, his poses, his gloves' colours; **Import .zspr...** and **Save as .zspr...** |
-| **Sheets** | The game's sheets of pictures, made of tiles of 8 × 8 pixels |
-| **Colours** | The game's palettes |
+| **Sheets** | The game's sheets of pictures, made of tiles of 8 × 8 pixels: each with its number, its name and what it holds. Link's swords and shields show in the game's colours: choose which ones under **Colours** |
+| **Colours** | The game's palettes. A shield has a row of 4 colours, a sword a row of 3 |
 | **Graphics sets** | Which sheets a map loads for its sprites |
 | **Own looks** | The sprites and effects given pictures and animations of their own |
 | **Other sprites** | Things to pick up, things of the world, shots, effects |

@@ -9,8 +9,8 @@ namespace Triforge.Editor.Views;
 
 /// <summary>
 /// The database's search over everything: the characters found shown as cards, and beside them whatever else bears the
-/// words - a category, an item, a music, a sound, a dungeon, a place, a message (its words around them), in Advanced a
-/// sheet or a palette - each a click away from its page.
+/// words - a category, an item, a music, a sound, a dungeon, a place, a sheet of pictures (its name, what it holds), a
+/// palette, a message (its words around them) - each a click away from its page (a sheet's and a palette's: Advanced's).
 /// </summary>
 public sealed partial class DatabaseWindow
 {
@@ -45,6 +45,10 @@ public sealed partial class DatabaseWindow
         var areas = PlaceAreas();
         for (int k = 0; k < areas.Count; k++)
             if (Has(MapCatalog.AreaName(areas[k]), find)) { int i = k; _hits.Add(new(MapCatalog.AreaName(areas[k]), "Places", () => { _place = i; ShowPlaces(); })); }
+        foreach (var s in _sheets.Sprites.Concat(_sheets.Scenery).Where(s => Has(s.Name, find) || Has(s.Holds, find)).Take(16))
+            _hits.Add(new(s.Title, $"Sheets · {char.ToLowerInvariant(s.Number[0])}{s.Number[1..]}" + (s.Holds == null ? "" : ": " + s.Holds), () => { ShowTechnical("Sheets"); Open(s); }));
+        foreach (var p in _sheets.Palettes.Where(p => Has(PaletteWords(p.Name), find) || Has(p.Name, find)).Take(12))
+            _hits.Add(new(PaletteWords(p.Name), "Colours", () => { ShowTechnical("Colours"); _palList.SelectedIndex = _sheets.Palettes.IndexOf(p); }));
         if (_texts != null)
         {
             int n = 0;
@@ -62,13 +66,13 @@ public sealed partial class DatabaseWindow
             }
             if (n > 30) _hits.Add(new($"{n - 30} more messages", "Texts: its own search", () => ShowCategory("Texts")));
         }
-        if (_advanced)
-        {
-            foreach (var s in _sheets.Sprites.Concat(_sheets.Scenery).Where(s => Has(s.Name, find)).Take(12))
-                _hits.Add(new(s.Name, "Sheets", () => { ShowCategory("Sheets"); Open(s); }));
-            foreach (var p in _sheets.Palettes.Where(p => Has(p.Name, find)).Take(12))
-                _hits.Add(new(p.Name, "Colours", () => { ShowCategory("Colours"); if (_palList != null) _palList.SelectedIndex = _sheets.Palettes.IndexOf(p); }));
-        }
+    }
+
+    // a page of Advanced's, asked for in Simple too: the window turns to Advanced, where its rail shows it
+    private void ShowTechnical(string category)
+    {
+        _cat = category;
+        if (_advanced) ShowCategory(category); else SetAdvanced(true);
     }
 
     // the hits as rows over the cards
@@ -88,7 +92,7 @@ public sealed partial class DatabaseWindow
                     Children =
                     {
                         new TextBlock { Text = h.Title, FontSize = 13, TextWrapping = TextWrapping.Wrap },
-                        new TextBlock { Text = h.Where, FontSize = 11.5, Foreground = Ui.Muted },
+                        new TextBlock { Text = h.Where, FontSize = 11.5, Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap },
                     },
                 },
             };

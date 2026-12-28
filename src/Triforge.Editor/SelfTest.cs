@@ -230,6 +230,7 @@ internal static partial class SelfTest
             if (Environment.GetCommandLineArgs().Contains("--tools9")) Tools9(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--finish10")) Finish10(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--uisize")) UiSizes(w, folder, Log);
+            if (Environment.GetCommandLineArgs().Contains("--sheetnames")) SheetNames(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--fix11")) Fix11(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--bosses")) Bosses(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--projects")) Projects(w, folder, assets, Log);

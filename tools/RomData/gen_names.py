@@ -2,7 +2,7 @@
 # assets/text_compression.py, assets/sprite_sheets.py): the names its extraction writes and its compilation reads back,
 # the languages of the dialogue, the fonts. Names and tables of the tool only: nothing of the ROM.
 #   python -I tools/RomData/gen_names.py [reference folder]   (default: external/zelda3-reference)
-import os, sys
+import os, re, sys
 
 repo = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 ref = sys.argv[1] if len(sys.argv) > 1 else os.path.join(repo, 'external', 'zelda3-reference')
@@ -82,6 +82,7 @@ out.append('    public static readonly System.Collections.Generic.Dictionary<str
 out.append('    {')
 for code, info in text_compression.kLanguages.items():
     out.append('        [%s] = %s,' % (s(code), type(info).__name__))
+out.append('        ["ru"] = LangRU,')   # not in the asset tool: TextLanguages.Russian.cs
 out.append('    };')
 out.append('}')
 out.append('')
@@ -101,6 +102,9 @@ g.append('    private static readonly System.Collections.Generic.Dictionary<stri
 g.append('    {')
 for code, info in text_compression.kLanguages.items():
     g.append('        [%s] = (new string[] { %s }, %s),' % (s(code), ', '.join(s(x) for x in info.alphabet), 'true' if info.encoder == 'new' else 'false'))
+# the Russian translation's, not in the asset tool: as its own file has it
+ru = open(os.path.join(repo, 'src', 'Triforge.RomData', 'TextLanguages.Russian.cs'), encoding='utf-8-sig').read()
+g.append('        ["ru"] = (new string[] { %s }, false),' % re.search(r'Alphabet = new string\[\] \{ (.*?) \},', ru).group(1))
 g.append('    };')
 g.append('}')
 g.append('')

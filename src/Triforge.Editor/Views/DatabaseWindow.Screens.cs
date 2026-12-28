@@ -187,10 +187,8 @@ public sealed partial class DatabaseWindow
             ToolTip.SetTip(b, "The HUD's sheet of 4 colours, in the Pixel Studio (the digits, the hearts, the frames)");
             b.Click += (_, _) =>
             {
-                _sheet = sh; _work = sh.Indexes.ToArray(); _part = PartAt(0, 0);
-                if (_palette.SelectedIndex < 0) _palette.SelectedIndex = 0;
                 _hudPicture = null;   // (drawn again after)
-                OpenStudio(new SheetDoc(this));
+                PaintSheet(sh);
             };
             paint.Children.Add(b);
         }
@@ -396,9 +394,7 @@ public sealed partial class DatabaseWindow
             card.PointerPressed += (_, e) =>
             {
                 e.Handled = true;
-                _sheet = sheet; _work = sheet.Indexes.ToArray(); _part = PartAt(0, 0);
-                if (_palette.SelectedIndex < 0) _palette.SelectedIndex = 0;
-                OpenStudio(new SheetDoc(this));
+                PaintSheet(sheet);
             };
             wrap.Children.Add(card);
         }

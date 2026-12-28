@@ -114,8 +114,7 @@ public sealed partial class DatabaseWindow
             var sent = w.ToArray();
             if (!sent.AsSpan().SequenceEqual(pic.Indexes)) await _sheets.Set(pic, sent);
             if (_frameWork.TryGetValue(sh, out var now) && now.AsSpan().SequenceEqual(sent)) _frameWork.Remove(sh);
-            int row = _rows.IndexOf(pic);
-            if (row >= 0 && pic.Changed && _list.Items[row] is ListBoxItem li) li.Content = "● " + pic.Name;
+            MarkRow(pic);
         }
         if (_frameWork.Count == 0) Checkpoint();
     }

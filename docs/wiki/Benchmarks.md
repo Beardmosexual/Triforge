@@ -67,7 +67,9 @@ What you choose is kept in the project's `Package/Benchmarks` folder, beside the
 
 ## 4. Publish
 
-Nothing more to do: **Publish**, then **Compile**, puts the folder in the mod's `.tfmod`, and you send that file as always (see [Publishing a mod](Publishing-a-Mod)). The build reminds you
+**Publish**, then **Compile**, puts the folder in the mod's `.tfmod`. **The mods' catalogue takes no package with a `.tfbench` in it for now**: the file holds saved moments of the game, its
+graphics and sounds included, and nothing of the game is given out with Triforge or its mods. Keep the benchmark for your own measures, and take it out (**Take it out of the mod**) before you make
+the package for the catalogue (see [Publishing a mod](Publishing-a-Mod)). The build reminds you
 when one was made with another version of the mod. Players find it in their Benchmark list, under the mod's name.
 A benchmark plays with the version of Triforge it was made with and the newer ones; an older one says to update Triforge first.
 
@@ -81,13 +83,13 @@ A new version of your mod, or of Triforge, can make a guard turn another way, an
 3. **Update the replay**: the editor opens with its sections. **Try it**, and look at each one.
 4. If Link goes where he should, **Save benchmark**: it is played again with this version, and takes the old one's place in the mod.
 5. If he does not, change the section, or remove it. If too little is left, record a new playthrough, add it, and take the old one out with **Take it out of the mod**.
-6. Publish. Players get the new one with the mod's update.
+6. Publish: whoever you give the package to gets the new one.
 
 With nobody there, the same is done by `Triforge --benchmark-editor FILE --TF_BENCHMAKE=`.
 
 ## What is in the file
 
-A `.tfbench` file holds the moments of the game that were recorded and the state of its mods. It holds no ROM. The moments are encrypted, and open only for someone who
+A `.tfbench` file holds the moments of the game that were recorded, its graphics and sounds in memory included, and the state of its mods. It holds no ROM. The moments are encrypted, and open only for someone who
 has the game.
 
 **Your name is not in it.** The names of the save's files are replaced with "Link" when it is saved. Two things are yours to look at: a text already drawn on the screen when a section begins is a
