@@ -38,6 +38,8 @@ internal static partial class SelfTest
         {
             var a=trial.PlanContinent(c,r,77133+c*719+r*573+level,level,100-level);
             var b=trial.PlanNight(a);
+            var gates=Enumerable.Range(0,a.Hubs.Length).Select(i=>MainWindow.PortalPoint(a,b,i)).ToArray();
+            MainWindow.ReservePortals(a,gates);MainWindow.ReservePortals(b,gates);
             var seen=new HashSet<PixelPoint>{b.Hubs[b.Home]};
             var queue=new Queue<PixelPoint>(seen);
             while(queue.TryDequeue(out var p))
@@ -58,17 +60,15 @@ internal static partial class SelfTest
         var d=w.WorldDialog;d.Extent.SelectedIndex=0;
         d.Seed.Value=42173;d.Move.IsChecked=true;d.TitleBox.Text="Foxglove Coast";
         if(Environment.GetCommandLineArgs().Contains("--large-world")){d.Across.SelectedIndex=3;d.Down.SelectedIndex=3;}
-        Check(d.Pair.IsChecked==true && d.Night!=null,"Dark World defaults on");
-        bool twist=!Environment.GetCommandLineArgs().Contains("--no-twins");
-        Check(d.Twist.IsChecked==true && d.Twist.IsVisible,"Paired interiors default on for two worlds");
-        d.Twist.IsChecked=twist;
+        Check(d.Pair.IsChecked!=true && d.Night==null,"Dark World defaults off");
+        d.Pair.IsChecked=true;Pause();
         bool populated=Environment.GetCommandLineArgs().Contains("--populated-pairs");
         if(populated && !Environment.GetCommandLineArgs().Contains("--large-world")){d.Across.SelectedIndex=0;d.Down.SelectedIndex=0;}
         var light=d.Plan;var dark=d.Night;
         d.ShowNight.IsChecked=true;Pause();
         Snap(d,Path.Combine(folder,"preview.png"));
         d.Pair.IsChecked=false;
-        Check(d.Night==null && !d.ShowNight.IsVisible && !d.Twist.IsVisible && light==d.Plan,"Opting out keeps the same daylight layout");
+        Check(d.Night==null && !d.ShowNight.IsVisible && light==d.Plan,"Opting out keeps the same daylight layout");
         d.Pair.IsChecked=true;Pause();
         Check(dark.Overview().Bgra.SequenceEqual(d.Night.Overview().Bgra),"Stable night seed");
         if(populated)
@@ -83,12 +83,12 @@ internal static partial class SelfTest
             Check(d.Requests.Any(r=>r.Biome==darkFirst) && d.Requests.Where(r=>r.Biome==darkFirst).All(r=>!r.Any) &&
                 daylight.SequenceEqual(d.RequestsFor(d.Plan)),"Zero a dark biome independently of daylight");
             d.ShowNight.IsChecked=false;
-            Check(daylight.SequenceEqual(d.Requests),"Light preview retains all five rates");
+            Check(daylight.SequenceEqual(d.Requests),"Light preview retains all four rates");
             d.ShowNight.IsChecked=true;
             Check(d.Rates.All(s=>s.Value==0),"Return to the selected dark biome and its saved rates");
             foreach(var slider in d.Rates)slider.Value=100;
             d.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="AllWorldRates").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Check(d.Requests.All(r=>r.Biome>=10 && r.Village && r.Cave && r.Dungeon && r.Enemies>0 && r.Boss),
+            Check(d.Requests.All(r=>r.Biome>=10 && r.Village && r.Cave && r.Dungeon && r.Enemies>0),
                 "Preview requests adventures on dark biomes");
             d.ShowNight.IsChecked=false;
             Check(d.Requests.All(r=>r.Biome<10 && r.Any),"Preview requests on the light side");
@@ -106,7 +106,7 @@ internal static partial class SelfTest
         if(populated)
         {
             log(w.WorldResult.Describe());
-            Check(w.WorldResult is {Caves:>0,Dungeons:>0,Enemies:>0,Bosses:>0,Villages:>0},"Populated worlds include every category");
+            Check(w.WorldResult is {Caves:>0,Dungeons:>0,Enemies:>0,Villages:>0},"Populated worlds include every category");
         }
         Check(w.Save(),"Save editable worlds");
         var json=w.TestWorldJson();var book=w.BookModel.ToJson();var marks=w.DecorModel.ToJson();
@@ -120,60 +120,12 @@ internal static partial class SelfTest
         if(populated)
         {
             var rooms=RoomBook.FromJson(reload.TestRoomsJson);
-            if(Environment.GetCommandLineArgs().Contains("--town-stories"))TownStories(reload,rooms,false,log);
             var doors=reload.BookModel.Events.Where(v=>v.Name.StartsWith("Enter · ")).ToArray();
             Check(doors.Length>0 && doors.All(v=>{
                 int id=v.Pages[0].Commands[0].Arg(1);
                 return rooms.Room(id)!=null && reload.BookModel.Events.Any(back=>back.Map==EventBook.MapKey(true,id) &&
                     back.Pages.Any(page=>page.Commands.Any(c=>c.Op=="transfer" && c.Arg(0)==3 && EventBook.FieldKey(c.Arg(1))==v.Map)));
             }),"Every generated entrance has a room and return to its own field");
-            var links=reload.DecorModel.WorldPairs.SelectMany(p=>p.Interiors??[]).ToList();
-            if(!twist)Check(links.Count==0 && w.WorldResult.Paired==0,"Independent buildings with pairing disabled");
-            else
-            {
-                Check(links.Count>0 && links.Select(l=>l.Light).Distinct().Count()==links.Count &&
-                    links.Select(l=>l.Dark).Distinct().Count()==links.Count && links.All(l=>
-                        reload.PairedRoom(l.Light)==l.Dark && reload.PairedRoom(l.Dark)==l.Light &&
-                        rooms.Place(l.LightPlace).GuardianSwitch==0 && rooms.Place(l.LightPlace).Kind==rooms.Place(l.DarkPlace).Kind &&
-                        rooms.Overlay(l.Dark)!=null),"Unique surviving links, both directions, no campaign gates");
-                var homes=links.Where(l=>rooms.Place(l.LightPlace).Kind==Triforge.Modding.PlaceKind.House).ToList();
-                var depths=links.Except(homes).ToList();
-                Check(homes.Count>0 && homes.All(l=>rooms.Room(l.Light).Data!=rooms.Room(l.Dark).Data &&
-                    rooms.Room(l.Light).Floor==rooms.Room(l.Dark).Floor),"Changed furnishings on matching floors");
-                var locals=reload.BookModel.Events.Where(e=>e.Villager!=null && e.Map==EventBook.MapKey(true,e.Villager.Home))
-                    .GroupBy(e=>e.Villager.Home).ToDictionary(g=>g.Key,g=>g.First());
-                var hosts=homes.Where(l=>rooms.Room(l.Light).Floor==0).ToList();
-                Check(hosts.Count>0 && hosts.All(l=>locals[l.Light].Villager.Name!=locals[l.Dark].Villager.Name &&
-                    locals[l.Light].Pages[0].Sprite!=locals[l.Dark].Pages[0].Sprite &&
-                    locals[l.Dark].Pages[0].Commands.Any(c=>c.T?.Replace("[2]"," ").Replace("[3]"," ").Contains(locals[l.Light].Villager.Name)==true)),
-                    "Different residents remember the household across the mirror");
-                HashSet<int> Stock(int id)=>reload.BookModel.Events.Where(e=>e.Map==EventBook.MapKey(true,id))
-                    .SelectMany(e=>e.Pages).SelectMany(p=>p.Commands).Where(c=>c.Op=="displayware").Select(c=>c.Arg(0)).ToHashSet();
-                var shops=hosts.Where(l=>Stock(l.Light).Count>0).ToList();
-                Check(shops.Count>0 && shops.All(l=>Stock(l.Dark).Count==3 && !Stock(l.Light).SetEquals(Stock(l.Dark))),
-                    "Mirrored merchants display three wares and different stock");
-                Check(depths.Any(l=>rooms.Place(l.LightPlace).Kind==Triforge.Modding.PlaceKind.Dungeon) &&
-                    depths.Any(l=>rooms.Place(l.LightPlace).Kind==Triforge.Modding.PlaceKind.Cave) &&
-                    depths.All(l=>(l.Light&255)==((l.Dark&255)^15) && reload.RoomModel.Get(l.Light).Doors.SelectMany(a=>a).All(d=>
-                        reload.RoomModel.Get(l.Dark).Doors.SelectMany(a=>a).Any(e=>(int)e.Side==((int)d.Side<2?(int)d.Side:(int)d.Side^1)))),
-                    "Actual door graph reflected across each dungeon and cave");
-                Check(depths.Select(l=>l.DarkPlace).Distinct().All(place=>rooms.Rooms.Any(r=>r.Place==place &&
-                    r.Chests.Count>0 && reload.PairedRoom(r.Id)==0)),"New treasure wing in each reflected depth");
-                Check(depths.Any(l=>rooms.Room(l.Dark).Sprites.Length>4),"New dungeon inhabitants");
-                Check(hosts.Count+depths.Select(l=>l.DarkPlace).Distinct().Count()==w.WorldResult.Paired,
-                    "Reported sites count only committed counterpart entrances");
-            }
-            if(pairs.Count==25)
-            {
-                Check(rooms.FreeBank()>=0 && rooms.Places.Any(p=>p.Name.Contains("Village interiors")) &&
-                    w.WorldResult.Villages>40,"Sharing floors leaves room for villages across both 25-map regions");
-                var prisoners=reload.BookModel.Events.Where(v=>v.Trial?.Kind==TrialKind.Prisoner).ToArray();
-                Check(prisoners.Length>0 && prisoners.All(captive=>reload.BookModel.Events.Count(v=>
-                    v.RescuedFrom==captive.Id && v.Villager!=null && doors.Any(door=>
-                    door.Pages[0].Commands[0].Arg(1)==v.Villager.Home && pairs.Any(pair=>
-                    door.Map==EventBook.FieldKey(pair.Light) || door.Map==EventBook.FieldKey(pair.Dark))))==1),
-                    "Each rescued prisoner has exactly one home in the generated worlds after reopen");
-            }
         }
         int crystals=0,flowers=0,trees=0;
         for(int n=0;n<pairs.Count;n++)
@@ -183,7 +135,7 @@ internal static partial class SelfTest
             var pair=pairs[n];
             int id=night?pair.Dark:pair.Light;
             var m=reload.World.Map(id);
-            Check(m.Overlay==MainWindow.BiomeSkies.Region(land.ClimateOf(n),land.Seed,n,night),$"Seeded atmosphere on {m.Name}");
+            Check(m.Overlay==null,"Atmosphere defaults off");
             var sheet=reload.World.Tilesets.Single(t=>t.Id==m.Tileset);
             var e=reload.BookModel.Events.Single(e=>e.Id==(night?pair.Return:pair.Outbound));
             var page=e.Pages.Single();
@@ -213,8 +165,8 @@ internal static partial class SelfTest
             Check(clear && (populated || aligned),"Walkable roads, clear portal and aligned art in "+m.Name);
             if(populated)
             {
-                var enemies=reload.BookModel.Events.Where(v=>v.Map==e.Map && v.Encounter!=null).ToArray();
-                Check(!reload.BookModel.Events.Any(v=>v.Map==e.Map && v.Villager!=null &&
+                var enemies=reload.BookModel.Events.Where(v=>v.Map==e.Map && v.Name=="Enemy").ToArray();
+                Check(!reload.BookModel.Events.Any(v=>v.Map==e.Map && v.Name=="Resident" &&
                     Math.Abs(v.X-e.X)<=1 && v.Y>=e.Y-1 && v.Y<=e.Y+4),"Villagers leave the portal approach open on "+m.Name);
                 Check(enemies.Length>0 && enemies.All(v=>Math.Max(Math.Abs(v.X-e.X),Math.Abs(v.Y-e.Y))>3 &&
                     Math.Max(Math.Abs(v.X-e.X),Math.Abs(v.Y-e.Y-3))>2),"Portal and landing clear of encounters on "+m.Name);
@@ -222,7 +174,7 @@ internal static partial class SelfTest
             var roads=reload.BookModel.Events.Where(v=>v.Map==e.Map && v.Name.StartsWith("Road · ")).ToArray();
             if(populated)
             {
-                var occupied=reload.BookModel.Events.Where(v=>v.Map==e.Map && v.Villager!=null)
+                var occupied=reload.BookModel.Events.Where(v=>v.Map==e.Map && v.Name=="Resident")
                     .Select(v=>new PixelPoint(v.X,v.Y)).ToHashSet();
                 foreach(var swirl in reload.BookModel.Events.Where(v=>v.Map==e.Map && v.Pages[0].Sprite==(int)SpriteId.Whirlpool))
                     for(int dx=-1;dx<=1;dx++)for(int dy=-1;dy<=1;dy++)occupied.Add(new(swirl.X+dx,swirl.Y+dy));
@@ -250,30 +202,6 @@ internal static partial class SelfTest
             }
         }
         if(!populated)Check(crystals>0 && trees>0 && flowers>0,$"Crystal tiles {crystals}, dark trees {trees}, glowing flowers {flowers}");
-        if(populated && !twist)
-        {
-            (string,string,string,string) State()=>(reload.TestWorldJson(),reload.TestRoomsJson,reload.BookModel.ToJson(),reload.DecorModel.ToJson());
-            bool added=false;
-            foreach(var pair in pairs)
-            {
-                var originalPair=State();
-                var add=reload.AddNightInteriors(pair.Light);Pump(add);Pause();
-                if(add.Result==0)continue;
-                added=true;
-                var linked=State();
-                var twins=reload.DecorModel.WorldPairs.Single(f=>f.Light==pair.Light).Interiors.ToArray();
-                Check(twins.Length>0 && twins.All(t=>reload.PairedRoom(t.Light)==t.Dark),"Add missing interiors to an old pair");
-                Check(reload.Save(),"Save retrofitted building sheets");
-                Pump(reload.UndoStep(true));Pause();
-                Check(State()==originalPair,"Undo retrofit with art, rooms and events");
-                Pump(reload.UndoStep(false));Pause();
-                Check(State()==linked,"Redo retrofit with art, rooms and events");
-                var repeat=reload.AddNightInteriors(pair.Dark);Pump(repeat);Pause();
-                Check(twins.All(t=>reload.PairedRoom(t.Light)==t.Dark),"Run from either field without duplicating a paired door");
-                break;
-            }
-            Check(added,"Find at least one vacant site after reopening a populated pair");
-        }
         // A legacy folder can be paired in one command, excluding maps already
         // linked on either side. Exercise real project sizes, including minimum.
         int tiny=reload.MakeField("Little orchard",0,16,15,44);

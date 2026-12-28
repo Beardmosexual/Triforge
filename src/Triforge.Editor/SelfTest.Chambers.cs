@@ -33,7 +33,6 @@ internal static partial class SelfTest
                 var issue=floor.Draft.CheckPaths(cell,r,pic.Attributes,false);
                 if(shots || issue!=null || !pic.ByTheGame)
                 {
-                    if(r.Trial!=null)MainWindow.DungeonWindow.TrialPreview(pic.Picture,r.Trial);
                     using var bitmap=Controls.Bitmaps.From(pic.Picture);
                     SavePng(bitmap,Path.Combine(folder,$"{name}-{floor.Number}-{cell}.png"));
                 }
@@ -82,7 +81,7 @@ internal static partial class SelfTest
             Inspect("theme"+i,i is 6 or 8 or 18);
         }
         d.ThemeChoice.SelectedIndex=0;d.Sliders["Details"].Value=100;
-        d.Adventure.SelectedIndex=1;d.FloorCount.Value=2;Ready();
+        d.FloorCount.Value=2;Ready();
         Inspect("two-floors",true);
         Check(w.TestRoomsJson==before,"No edits while previewing");
         d.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Ready();

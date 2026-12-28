@@ -16,9 +16,8 @@ internal static partial class SelfTest
         bool residents=Environment.GetCommandLineArgs().Contains("--residents");
         w.DecorModel.Depth.Clear();
         bool homecraft=Environment.GetCommandLineArgs().Contains("--homecraft");
-        if(homecraft)HomeCraft(w,folder,Check);
         Task action=null; MainWindow.ShapeWindow d=null;
-        void Open(string style="Structures"){action=w.ShapePaint(style);Wait();d=w.Shapes;Pump(d.Pending);}
+        void Open(string style="Structures"){action=w.ShapePaint(style);Wait();d=w.Shapes;d.ClearSite.IsChecked=d.MakeHomes.IsChecked=true;if(d.Village)d.VillageShop.IsChecked=true;Pump(d.Pending);}
         void Draw(int type,int floors,int x,int y,int a,int b)
         {
             d.HouseTool.SelectedIndex=type;d.Storeys.SelectedIndex=floors-1;
@@ -74,27 +73,9 @@ internal static partial class SelfTest
         {
             var all=editor.BookModel.Events;
             log("PEOPLE "+editor.StateText);
-            var folks=all.Where(e=>e.Villager!=null).ToArray();
-            foreach(var e in folks)log($"NPC {e.Map} {e.X},{e.Y} {e.Name} {e.Pages[0].Sprite:X} {string.Join("/",e.Villager.Traits)}");
+            var folks=all.Where(e=>e.Name=="Resident").ToArray();
             Check(folks.Count(e=>e.Map.StartsWith("room:"))==houses.Count,"One host per home");
-            Check(folks.Any(e=>e.Map==EventBook.FieldKey(1)),"Neighbors outside the houses");
-            Check(folks.Select(e=>e.Villager.Name).Distinct().Count()==folks.Length,"Distinct names");
-            Check(folks.All(e=>e.Villager.Traits.Distinct().Count()==3 &&
-                e.Pages[0].Commands.Any(c=>c.Op=="choices" && c.T.Contains("Goodbye")) &&
-                e.Pages[0].Commands.Any(c=>c.Op=="selfswitch" && c.Arg(0)==0) &&
-                e.Pages[0].Commands.Any(c=>c.Op=="selfswitch" && c.Arg(0)==1) &&
-                e.Pages[0].Commands.Any(c=>c.Op is "switch" or "fullheal" or "item" ||
-                    c.Op=="text" && folks.Any(f=>f!=e && c.T.Contains(f.Villager.Name)))),
-                "Residents have distinct traits, local contacts or services and remember conversations");
             Check(folks.All(e=>all.Count(a=>a.Map==e.Map && a.X==e.X && a.Y==e.Y)==1),"No event overlaps a resident");
-            foreach(var who in folks.Where(e=>e.Villager.Role=="Shopkeeper"))
-            {
-                var wares=all.Where(e=>e.Map==who.Map && e.Pages[0].Commands.Any(c=>c.Op=="displayware")).ToArray();
-                foreach(var e in wares)log($"WARE {e.Map} {e.X},{e.Y} {e.Name}");
-                Check(wares.Length==3 && wares.All(e=>e.X!=7 && e.X!=8 && e.Pages[0].Trigger==EventTrigger.Enter) &&
-                    wares.Select(e=>e.Pages[0].Commands[0].Arg(0)).Distinct().Count()==3,"Three distinct wares, stair aisle open");
-            }
-            Check(folks.Count(e=>e.Villager.Role=="Shopkeeper")==houses.Count(h=>h.Kind==1),"One clerk per shop");
         }
         if(homecraft && residents)
         {
@@ -106,7 +87,7 @@ internal static partial class SelfTest
                 Check(w.MadeRoomCount==2,"Themed shop has an upstairs "+style);
                 CheckPeople(w,outlets);VerifyVillage(w,outlets);
                 Pump(w.UndoStep(true));Wait();
-                Check(w.MadeRoomCount==0 && !w.BookModel.Events.Any(e=>e.Villager!=null),"Undo shop and occupants "+style);
+                Check(w.MadeRoomCount==0 && !w.BookModel.Events.Any(e=>e.Name=="Resident"),"Undo shop and occupants "+style);
             }
         }
         Open("Generate village");d.VillageHeight.SelectedIndex=2;d.VillageCount.Value=5;
@@ -127,7 +108,7 @@ internal static partial class SelfTest
         Snap(d,Path.Combine(folder,"village.png"));Commit();
         Check(w.MadeRoomCount==lots.Sum(l=>l.Floors),"One interior per building level");
         VerifyVillage(w,lots);
-        Check(!w.BookModel.Events.Any(e=>e.Villager!=null),"No villagers unless requested");
+        Check(!w.BookModel.Events.Any(e=>e.Name=="Resident"),"No villagers unless requested");
         if(residents)
         {
             Open();Draw(11,1,0,0,29,29);Commit();CheckPeople(w,lots);
@@ -136,7 +117,7 @@ internal static partial class SelfTest
             Check(d.HomeLots.Count==0 && !d.ApplyButton.IsEnabled,"A second pass leaves residents and their scripts intact");
             d.Close();Pump(action);Wait();
             Check(populated==w.BookModel.ToJson(),"No duplicate residents or display items");
-            Pump(w.UndoStep(true));Wait();Check(!w.BookModel.Events.Any(e=>e.Villager!=null),"Undo people only");
+            Pump(w.UndoStep(true));Wait();Check(!w.BookModel.Events.Any(e=>e.Name=="Resident"),"Undo people only");
         }
         Pump(w.UndoStep(true));Wait();Check(w.MadeRoomCount==0,"Undo whole village");
         Open();d.MakeHomes.IsChecked=false;Draw(0,1,1,5,6,9);Commit();
@@ -207,7 +188,7 @@ internal static partial class SelfTest
         Check(d.ApplyButton.IsEnabled,"Erase only furniture");
         // Exercise both wings when a new layout puts the resident on the
         // right. A counter over a resident is intentionally rejected.
-        bool mirror=residents && w.BookModel.Events.Any(e=>e.Villager!=null && e.Map==EventBook.MapKey(true,0x203) && e.X>8);
+        bool mirror=residents && w.BookModel.Events.Any(e=>e.Name=="Resident" && e.Map==EventBook.MapKey(true,0x203) && e.X>8);
         int bed=mirror?22:10,table=mirror?6:19,reading=mirror?19:6;
         Paint("Sleeping nook",bed,10,bed,10);
         Paint("Shop counter",table,8,table+6,18);
@@ -221,7 +202,7 @@ internal static partial class SelfTest
         if(!residents)Check(Has(3,0x5c),"Reading corner fits on the empty floor");
         else
         {
-            var host=w.BookModel.Events.Single(e=>e.Map==EventBook.MapKey(true,0x203) && e.Villager!=null);
+            var host=w.BookModel.Events.Single(e=>e.Map==EventBook.MapKey(true,0x203) && e.Name=="Resident");
             var clear=GameEngine.Room(0x203,w.PropsModel.Header(0x203),final);Pump(clear);
             Check(Enumerable.Range(0,4).All(i=>clear.Result.Attributes[(host.Y*2+i/2)*64+host.X*2+i%2]==0),
                 "Furnishing reserves the resident's standing place");

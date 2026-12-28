@@ -34,7 +34,6 @@ internal static class DungeonKeys
             foreach(var (cell,ch) in f.Rooms)
             {
                 int id=f.Id(cell);Rooms.Add(id,ch);Near.Add(id,[]);
-                if(ch.Trial is {Kind:TrialKind.Drop,Below:>=0} t)Falls.Add((id,t.Below));
             }
             foreach(var f in floors)
             {
@@ -45,7 +44,7 @@ internal static class DungeonKeys
                 }
                 foreach(var (cell,to) in f.Ways)if(Near.ContainsKey(to))Near[f.Id(cell)].Add(to);
             }
-            Boss=Rooms.Where(r=>r.Value.Trial?.Kind==TrialKind.Boss).Select(r=>r.Key).DefaultIfEmpty(-1).First();
+            Boss=Distances(Start,-1).OrderByDescending(p=>p.Value).Select(p=>p.Key).FirstOrDefault(-1);
             Distance=Distances(Start,Boss);
         }
         internal Dictionary<int,int> Distances(int from,int skip)
@@ -150,7 +149,7 @@ internal static class DungeonKeys
             {
                 var r=Rooms[p];
                 return Distance.ContainsKey(p) && !loot.ContainsKey(p) && r.ExtraLoot.Length==0 &&
-                    r.Trial?.Kind is not (TrialKind.Boss or TrialKind.Runes or TrialKind.Dark or TrialKind.Hoard);
+                    !r.Prize.HasValue;
             }
             // Prefer an unexplored side room over the square directly in front of its lock.
             int Pick(IEnumerable<int> pool,int gate,bool big)
@@ -159,7 +158,7 @@ internal static class DungeonKeys
                 return pool.Where(Allowed).OrderByDescending(p=>
                     (big?dist.GetValueOrDefault(p)*4:-Math.Abs(dist.GetValueOrDefault(p)-2)*5)+
                     (Near[p].Count==1?6:0)-(p==Start?14:0)-
-                    (Rooms[p].Prize.HasValue?2:0)-(Rooms[p].Trial?.Combat==true?3:0))
+                    (Rooms[p].Prize.HasValue?2:0))
                     .ThenBy(p=>unchecked((uint)(p*374761393+seed*668265263))).DefaultIfEmpty(-1).First();
             }
             foreach(var (edge,type) in gates)
@@ -227,21 +226,6 @@ internal static class DungeonKeys
         return result;
     }
 
-    // Quest and campaign floors already have mandatory silver stages with
-    // scripted rune rewards. Recheck the final stage with the actual gold doors.
-    internal static void FinishQuest(Level f)
-    {
-        var q=f.Quest;
-        var gates=q.Locks.ToDictionary(e=>Edge.Between(f.Id(e>>8),f.Id(e&255)),_=>RoomDoorType.SmallKey);
-        var loot=q.Keys.Keys.ToDictionary(f.Id,_=>ReceiptId.SmallKey);
-        int key=f.Id(q.BossKey);
-        loot.Add(key,ReceiptId.BigKey);
-        foreach(int side in f.Draft.Sides(f.Boss))
-            gates.Add(Edge.Between(f.Id(f.Boss),f.Id(DungeonDraft.Next(f.Boss,side))),RoomDoorType.BigKey);
-        var proof=new Graph([f]).Verify(gates,loot);
-        if(proof.Error!=null){q.Problem=proof.Error;return;}
-        Stamp([f],new(gates,new(){{key,ReceiptId.BigKey}},proof.States));
-    }
 
     internal static Result Apply(IReadOnlyList<Level> levels,int mode,int seed)
     {

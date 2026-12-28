@@ -161,8 +161,6 @@ public sealed partial class MainWindow
                 Guard(r,protectedArea);
             }
             // Keep the four usable hearth fixtures and the aisle to the front door open.
-            if(_w._places.Room(room)?.Cottage is 1 or 2)
-                foreach(var (x,y) in Hearth.Fixtures)Guard(new(x-1,y-1,2,2),lane);
             if(_w._places.Room(room)?.Relief?.Home is {Valid:true} plan)
                 for(int y=0;y<64;y++)for(int x=0;x<64;x++)if(plan.Reserved(x,y))lane[x,y]=true;
             foreach(var ev in _w.BookModel.Events.Where(e=>e.Map==EventBook.MapKey(true,room)))

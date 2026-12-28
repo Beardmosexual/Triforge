@@ -5,11 +5,6 @@ public interface IItemRules
 {
     /// <summary>An item's magic cost (x: kLinkItem_MagicCosts' row, consumption 0-2), the game's given.</summary>
     int MagicCost(int x, int consumption, int game);
-    // Optional custom field obstacles. With no project loaded all three
-    // leave the original item and terrain handlers alone.
-    void StrikeRoadStake() { }
-    bool LightRoadTorch() => false;
-    bool CatchRoadHook(int slot) => false;
     /// <summary>What a weapon's damage class does to an enemy of a row (index: class * 8 + row of kEnemyDamages), the game's given.</summary>
     byte WeaponDamage(int index, byte game);
     /// <summary>Whether a sword's swing sends its beam (sword: link_sword_type, healthy: Link's hearts full but half a heart), the game's given.</summary>

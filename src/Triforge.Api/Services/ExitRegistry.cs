@@ -61,22 +61,18 @@ public sealed partial class ExitRegistry
 
     // An exit at a tile of an area whose top left is world pixel (ox, oy), sizeX x sizeY pixels (a mod's world gives
     // its own layout's).
-    internal int AddAt(int area, int ox, int oy, int sizeX, int sizeY, int tileX, int tileY, int viewWidth = 0, int viewHeight = 0)
+    internal int AddAt(int area, int ox, int oy, int sizeX, int sizeY, int tileX, int tileY)
     {
         if (tileX < 0 || tileY < 0 || tileX >= sizeX / 16 || tileY >= sizeY / 16)
             throw new ArgumentOutOfRangeException(nameof(tileX), $"The area is {sizeX / 16} x {sizeY / 16} tiles");
         int x = ox + tileX * 16, y = oy + tileY * 16;
 
-        // Clamp the camera to the playable rectangle. Keep the full cell
-        // dimensions for WindowOrigin below, including a partial final cell.
-        if (viewWidth == 0) viewWidth = sizeX;
-        if (viewHeight == 0) viewHeight = sizeY;
         // The view: Link in its middle, inside the area, on a 16-pixel boundary (so the map loading counters are 0
         // and the first map16 row / column to load is the view's own).
-        int sx = Math.Clamp(x - 0x78, ox, ox + viewWidth - 0x100) & ~15;
+        int sx = Math.Clamp(x - 0x78, ox, ox + sizeX - 0x100) & ~15;
         // (its lowest is 0xe2 above the area's end, as the game keeps it: 2 lines lower, a walk south never came to that end and
         // the view went on for ever)
-        int sy = Math.Clamp(y - 0x70, oy, oy + viewHeight - 0xe2) & ~15;
+        int sy = Math.Clamp(y - 0x70, oy, oy + sizeY - 0xe2) & ~15;
         // map16_load_src_off: the view's top left tile in the map buffer; an area larger than 2 x 2 cells has a
         // window of 2 x 2 cells of its map there, put where the view is (OwBigArea).
         int vr = (sy - oy) / 16, vc = (sx - ox) / 16;

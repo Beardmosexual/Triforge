@@ -14,11 +14,7 @@ namespace Triforge.Modding;
 /// self switches are saved with the game file (<see cref="Game.Scripts.SavedValues"/>). Started only when the game data
 /// has events (the original game is left as it is).
 /// </summary>
-#if TRIFORGE_ENGINE
 internal sealed partial class MapEventRunner
-#else
-internal sealed class MapEventRunner
-#endif
 {
     internal static readonly MapEventRunner Instance = new();
     private MapEventRunner() { }
@@ -122,10 +118,6 @@ internal sealed class MapEventRunner
         try { _book = EventBook.Beside(assetsFile); }
         catch (Exception e) { Game.Log.Error("Events", "The game data's events could not be read: " + e.Message); _book = new EventBook(); }
         Active = !_book.IsEmpty;
-#if TRIFORGE_ENGINE
-        TravelJournal.Bind(_book);
-        Relics.Load(_book);
-#endif
         GameState.ApplyGates(_book, this);   // (the story's gates the project sets)
         UseScenes();
         if (Active)
@@ -142,12 +134,7 @@ internal sealed class MapEventRunner
         // one book runs at a time: the game's project. A second one given takes the first's place, said in the log
         if (_book is { IsEmpty: false } && !ReferenceEquals(_book, book))
             Game.Log.Error("Events", $"A book of events was given while another ran ({_book.Events.Count} events, {_book.Common.Count} common events): it takes its place. Only one book runs at a time.");
-#if TRIFORGE_ENGINE
-        _book = book ?? new EventBook(); Active = true; ListenInput(); GameState.ApplyGates(_book, this); UseScenes(); Reset(); Relics.Load(_book);
-        TravelJournal.Bind(_book);
-#else
         _book = book ?? new EventBook(); Active = true; ListenInput(); GameState.ApplyGates(_book, this); UseScenes(); Reset();
-#endif
     }
 
     internal EventBook Book => _book;
@@ -228,16 +215,6 @@ internal sealed class MapEventRunner
 
     internal void Reset()
     {
-#if TRIFORGE_ENGINE
-        ClearBorderActors();
-        foreach(var job in _day.People.Values){job.Shelter.Reset();job.Words.Reset();}
-        ClearRoadGates();
-        LeaveHome();
-        Hearth.Reset();
-        Relics.Clear();
-        LeaveTrial();
-        FieldEncounters.ClearCombat();
-#endif
         foreach (var l in _live) RemoveLook(l);
         DropAway();
         // the commands at work stopped (a fade they were making finished: never a screen left half dark)
@@ -246,6 +223,9 @@ internal sealed class MapEventRunner
         foreach (var it in _queue) it.Abort();
         foreach (var it in _commonParallel.Values) it.Abort();
         _live.Clear(); _running.Clear(); _queue.Clear(); _commonParallel.Clear();
+#if TRIFORGE_ENGINE
+        LeaveHome();
+#endif
         _blocking = null; _map = null; _blockingFrames = 0;
         _lastCellX = _lastCellY = -1;
         StopLinkRoute();
@@ -274,9 +254,6 @@ internal sealed class MapEventRunner
     internal static string DataFile(string sub, string name) =>
         System.IO.Path.Combine(Game.Data.Folder, GameDatabase.PicturesFolder, sub, System.IO.Path.GetFileName(name ?? ""));
 
-#if TRIFORGE_ENGINE
-    internal bool HasMusicFile => _musicFile != null;
-#endif
     private string _musicFile;   // the game data's music file the events play now (null: the game's music)
 
     internal bool PlayMusicFile(string name)
@@ -517,21 +494,6 @@ internal sealed class MapEventRunner
 
     // ---------------------------------------------------------------- the map
 
-#if TRIFORGE_ENGINE
-    internal bool OccupiedByEvent(Triforge.Api.Sprite who,int x,int y)
-    {
-        foreach(var live in _live)
-        {
-            var other=live.Sprite;
-            if(other==null || other==who || !other.IsAlive || live.Erased || !FieldTerrain.SameRoute(who.Slot,other.Slot) ||
-                other.ModType!=EventActorType.Instance || Math.Abs(other.X-x)>=13 || Math.Abs(other.Y-y)>=10)continue;
-            var state=other.Data<EventActorType.State>();
-            if(!state.Through && !state.Hidden && state.Priority==(int)EventPriority.Same && state.JumpT<=0)return true;
-        }
-        return false;
-    }
-
-#endif
     private sealed class Live
     {
         public ScriptEvent Event;
@@ -545,9 +507,6 @@ internal sealed class MapEventRunner
         public int Slot = -1, Type = -1, Age;   // the game's sprite of a page playing its behavior: its slot, its type, its frames
         public bool Erased;
         public int PutBacks;        // its game sprite put back after the game took it away in its first frames
-#if TRIFORGE_ENGINE
-        public EncounterVisit Visit;
-#endif
         public Interp Parallel;
     }
 
@@ -577,17 +536,6 @@ internal sealed class MapEventRunner
 
     private EventPage ActivePage(ScriptEvent e)
     {
-#if TRIFORGE_ENGINE
-        if(e.Villager!=null && _day.People.TryGetValue(e,out var assignment))
-        {
-            if(!ResidentPresent(e,assignment))return null;
-            e=assignment.Source;
-        }
-        // Suppress the whole defeated company on the home field and in
-        // neighboring-map previews, including actors held during a scroll.
-        if(e.Encounter is {DefeatSwitch:>0} hunt && Switch(hunt.DefeatSwitch))return null;
-        if (e.RescuedFrom > 0 && !Data.Get($"Freed:{e.RescuedFrom}", false)) return null;
-#endif
         for (int i = e.Pages.Count - 1; i >= 0; i--)
         {
             var p = e.Pages[i];
@@ -596,34 +544,13 @@ internal sealed class MapEventRunner
             if (p.Variable > 0 && Variable(p.Variable) < p.VariableAtLeast) continue;
             if (p.SelfSwitch is { Length: 1 } ss && !SelfSwitch(e.Map, e.Id, "ABCD".IndexOf(ss[0]))) continue;
             if (p.Item >= 0 && !Game.Items[(ItemId)p.Item].Has) continue;
-#if TRIFORGE_ENGINE
-            if (p.GearFamily>0 && !Relics.OwnsFamily(p.GearFamily)) continue;
-            if (GameScripts.Instance.ResidentPage is { } filter && p.Trigger==EventTrigger.Action && !p.GameBehavior && p.Sprite>=0)
-                return filter(e,p,e==_grottoMerchant?.Event?FieldTerrain.MerchantSite:null);
-#endif
             return p;
         }
         return null;
     }
 
-#if TRIFORGE_ENGINE
-    internal bool DrawResident(Sprite actor,int facing,int z)
-    {
-        if(GameScripts.Instance.ResidentArt is not { } draw)return false;
-        foreach(var live in _live)
-            if(live.Sprite is {IsAlive:true} current && current.Slot==actor.Slot && live.Page is {Trigger: EventTrigger.Action,GameBehavior:false})
-                return draw(ResidentSource(live.Event),actor.X,actor.Y,facing,z);
-        return false;
-    }
-
     private void Enter(string map)
     {
-        ArriveBorder(map);
-        LeaveTrial();
-#else
-    private void Enter(string map)
-    {
-#endif
         bool walking = _map != null && _map.StartsWith("area") && map.StartsWith("area") && Game.World.IsOpenWorld;
         if (walking)
         {
@@ -650,9 +577,7 @@ internal sealed class MapEventRunner
         foreach (var it in waiting) _queue.Enqueue(it);
         string prev = _map;
 #if TRIFORGE_ENGINE
-        ClearRoadGates();
         LeaveHome();
-        Relics.Clear();
 #endif
         _map = map;
         _lastCellX = _lastCellY = -1;
@@ -662,11 +587,7 @@ internal sealed class MapEventRunner
         _balloons.Clear();
         ApplyLinkLook();
         if (Trace) Game.Log.Write("Events", $"map {map} (from {prev}): {_book.Events.Count(e => e.Map == map)} events, {back?.Count ?? 0} kept, frame {Game.Memory.frame_counter}");
-#if TRIFORGE_ENGINE
-        foreach (var e in VillageEvents(map))
-#else
         foreach (var e in _book.Events.Where(e => e.Map == map))
-#endif
         {
             var l = back?.FirstOrDefault(b => b.Event == e);
             if (l != null)
@@ -674,38 +595,18 @@ internal sealed class MapEventRunner
                 _live.Add(l);   // as it was (its look where it went)
                 continue;
             }
-#if TRIFORGE_ENGINE
-            if (e.Trial != null && map.StartsWith("room:")) BeginTrial(e);
-            l = new Live { Event = e };
-            _live.Add(l);
-            if(_day.Shelves.Contains(e))_counter.Add(l);
-            Refresh(l);
-            if (l.Page?.Trigger == EventTrigger.Enter) Start(l, blocking: true);
-        }
-        AttachGrottoMerchant(map);
-        AttachRoadGates();
-        EnterDiscovery(prev);
-#else
             l = new Live { Event = e };
             _live.Add(l);
             Refresh(l);
             if (l.Page?.Trigger == EventTrigger.Enter) Start(l, blocking: true);
         }
-#endif
     }
 
     // the event's page at work now; its sprite with it
     private void Refresh(Live l)
     {
-#if TRIFORGE_ENGINE
-        if(l.Event.Villager!=null && l.Running is {Done:false} && _day.People.ContainsKey(l.Event))return;
         var p = l.Erased ? null : ActivePage(l.Event);
         if (p == l.Page) return;
-        if(l.Page==null && p!=null && WaitForSpace(l.Event))return;
-#else
-        var p = l.Erased ? null : ActivePage(l.Event);
-        if (p == l.Page) return;
-#endif
         // where the event's figure stands now and its facing: a page changed keeps them (RPG Maker's), on its tile
         var (ox0, oy0) = Origin(l.Event.Map);
         int faced = EventActorType.FacingOf(l.Sprite);
@@ -715,45 +616,16 @@ internal sealed class MapEventRunner
         l.Parallel?.Abort();   // (one parallel process an event: the old page's stops)
         l.Parallel = null;
         l.Page = p;
-#if TRIFORGE_ENGINE
-        bool field = l.Event.Map.StartsWith("map:");
-        l.Visit = null;
-        if (field)
-        {
-            (l.Slot, l.Type, l.Age, l.PutBacks) = (-1, -1, 0, 0);
-            l.Killed = l.HomeSeen = l.Paused = false;
-        }
         // its look: the event itself in the world (EventActor: the game sprite's own pictures wherever it is, its page's
         // movement, in Link's way), not a live sprite of the game that would fight and show in the colours of the place
-        if (field && p is { GameBehavior:true, Sprite:>=0 } &&
-            p.Commands.Count==0 && l.Event.Pages.Count==1 && EncounterFor(l.Event,p) is { } rule)
-        {
-            l.Visit=ResumeEncounter(l.Event,p) ?? new EncounterVisit(rule,p.Sprite,l.Event);
-            return;
-        }
-#else
-        // its look: the event itself in the world (EventActor: the game sprite's own pictures wherever it is, its page's
-        // movement, in Link's way), not a live sprite of the game that would fight and show in the colours of the place
-#endif
         if (p != null && p.Sprite >= 0)
         {
             var (ox, oy) = Origin(l.Event.Map);
             try
             {
-#if TRIFORGE_ENGINE
-                int x = ox + l.Event.X * 16, y = oy + l.Event.Y * 16;
-                // Large fields can have many more enemies than there are sprite slots.
-                // Keep scripted events available immediately, including off-screen ones.
-                if (field && p.GameBehavior) ResumePerson(l.Event, p, ref x, ref y);
-                if (field && p.GameBehavior && p.Commands.Count == 0 && !HomeInView(x, y, true)) return;
-                l.Sprite = p.GameBehavior
-                    ? Game.Sprites[(SpriteId)p.Sprite].SpawnAt(x, y, null, register: !field)
-                    : ResumeWalker(l.Event, p, x, y);
-#else
                 l.Sprite = p.GameBehavior
                     ? Game.Sprites[(SpriteId)p.Sprite].Spawn(ox + l.Event.X * 16, oy + l.Event.Y * 16)   // the game's sprite, its AI (its pictures where not loaded: SpriteFit)
                     : EventActorType.Put(p.Sprite, p, ox + l.Event.X * 16, oy + l.Event.Y * 16);
-#endif
                 if (!p.GameBehavior && stands is { } at && l.Sprite is { } moved && moved.Data<EventActorType.State>() is { } st)
                 {
                     (moved.X, moved.Y) = at;
@@ -792,11 +664,7 @@ internal sealed class MapEventRunner
     private void KeepPlaced(Live l)
     {
         FollowSlot(l);
-#if TRIFORGE_ENGINE
-        if (l.Slot < 0 || l.Page == null || !l.Page.GameBehavior || l.Killed) return;
-#else
         if (l.Slot < 0 || l.Page == null || !l.Page.GameBehavior) return;
-#endif
         if (++l.Age > 8)
         {
             if (Trace && l.Age == 9)
@@ -874,16 +742,6 @@ internal sealed class MapEventRunner
         l.Sprite = null;
     }
 
-#if TRIFORGE_ENGINE
-    private static bool HomeInView(int x, int y, bool field)
-    {
-        int dx = x - Game.Memory.BG2HOFS_copy2, dy = y - Game.Memory.BG2VOFS_copy2;
-        if (!field) return dx > -32 && dx < 272 && dy > -32 && dy < 240;
-        return dx > -32 - ZeldaGame.ViewReach.Left && dx < 272 + ZeldaGame.ViewReach.Right &&
-               dy > -32 - ZeldaGame.ViewReach.Top && dy < 240 + ZeldaGame.ViewReach.Bottom;
-    }
-
-#endif
     // an event's look each frame: it rests a moment after its commands (so that it does not start them again at once);
     // the game's sprite stands still while an event's commands hold Link (it neither moves nor hurts him); beaten, it
     // stays gone until Link comes into the map again; gone off the screen (the game takes away what leaves the view), it
@@ -894,22 +752,9 @@ internal sealed class MapEventRunner
         if (l.Running != null && l.Running.Done) { l.Running = null; l.Rest = 90; }
         if (l.Rest > 0 && l.Running == null) l.Rest--;
         if (l.Page == null || l.Page.Sprite < 0 || l.Erased) return;
-#if TRIFORGE_ENGINE
-        if (l.Visit != null) { EncounterFrame(l); return; }
-        var (ox, oy) = Origin(l.Event.Map);
-        int hx = ox + l.Event.X * 16, hy = oy + l.Event.Y * 16;
-        bool field = l.Event.Map.StartsWith("map:");
-        bool homeSeen = HomeInView(hx, hy, field);
-        // A dying sprite is no longer IsAlive. Follow its actual lifetime, even
-        // after the eight setup frames and in extra slots, before retrying the page.
-        if (field && l.Page.GameBehavior && l.Sprite is { Exists: true } actor &&
-            actor.State is >= SpriteState.Falling and <= SpriteState.Burning)
-            l.Killed = true;
-#else
         var (ox, oy) = Origin(l.Event.Map);
         int hx = ox + l.Event.X * 16, hy = oy + l.Event.Y * 16;
         bool homeSeen = hx + 16 > Game.Memory.BG2HOFS_copy2 - 16 && hx < Game.Memory.BG2HOFS_copy2 + 272 && hy + 16 > Game.Memory.BG2VOFS_copy2 - 16 && hy < Game.Memory.BG2VOFS_copy2 + 240;
-#endif
         bool alive = l.Sprite != null && l.Sprite.IsAlive && (l.Slot < 0 || Holds(l))
             || PutBack(l) || l.Slot >= 0 && l.Age <= 8;   // (its first frames: the game may take it away as it sets it up)
         if (alive && l.Slot >= 0)
@@ -944,20 +789,7 @@ internal sealed class MapEventRunner
     private void Start(Live l, bool blocking)
     {
         if (l.Running != null && !l.Running.Done) return;   // (already at work: not twice)
-#if TRIFORGE_ENGINE
-        if(l.Event.Discovery>0 && !_revealed)return;
-        var commands = l==_grottoMerchant ? GrottoSale() : EntranceCommands(l);
-        var source=ResidentSource(l.Event);
-        if (blocking && l.Page.Trigger==EventTrigger.Action && source.Villager!=null)
-        {
-            commands=FieldTerrain.VillageTalk(source,commands);
-            if(_day.People.TryGetValue(l.Event,out var job))
-                commands=VillageDay.Greeting(job,VillageDay.Now,[new("villageweather"),..commands]);
-        }
-        var it = new Interp(this, commands, source, l);
-#else
         var it = new Interp(this, l.Page.Commands, l.Event, l);
-#endif
         l.Running = it;
         if (blocking) { if (_blocking == null) _blocking = it; else _queue.Enqueue(it); }
         else _running.Add(it);
@@ -972,9 +804,6 @@ internal sealed class MapEventRunner
     /// pressed facing an event (or on it) starts its commands and is not the game's.</summary>
     internal Buttons Filter(Buttons held, Buttons previous)
     {
-#if TRIFORGE_ENGINE
-        if(DarkForms.Restricted)held=DarkForms.FilterTools(held);
-#endif
         Held = held;
         Pressed = held & ~previous;
         if (!Active || OutOfPlay) return held;
@@ -988,10 +817,6 @@ internal sealed class MapEventRunner
         if (_linkRoute is { Done: false, Way: >= 0 } lr && Game.Memory.main_module_index != 0x0e) return lr.Way switch { 0 => Buttons.Up, 1 => Buttons.Down, 2 => Buttons.Left, _ => Buttons.Right };
         if (_linkRoute is { Done: false, Repeat: false } && Game.Memory.main_module_index != 0x0e) return Buttons.None;
         if (_blocking != null && Game.Memory.main_module_index != 0x0e) return Buttons.None;
-#if TRIFORGE_ENGINE
-        if (Game.World.IsPlaying && FormDens.Input(held & ~previous))return Buttons.None;
-        if (Game.World.IsPlaying && DiscoveryInput(held,previous))return Buttons.None;
-#endif
         if (Game.World.IsPlaying && _map != null && ActionEvent() is { } l)
         {
             Game.Link.TellAction(l.Sprite != null ? LinkAction.Talk : LinkAction.Use, l.Sprite);
@@ -1000,32 +825,17 @@ internal sealed class MapEventRunner
             Start(l, blocking: true);
             return held & ~Buttons.A;
         }
-#if TRIFORGE_ENGINE
-        if(Game.World.IsPlaying && _map!=null && (held & ~previous & Buttons.A)!=0 && Hearth.Interact(_map))
-            return held & ~Buttons.A;
-        return TrialInput(held);
-    }
-
-    private Live ActionEvent()
-    {
-        if (!DarkForms.Restricted && FacedTrial() is { } trial) return trial;
-#else
         return held;
     }
 
     private Live ActionEvent()
     {
-#endif
         var (x, y) = LinkCell(_map);
         int dx = 0, dy = 0;
         switch (Game.Memory.link_direction_facing) { case 0: dy = -1; break; case 2: dy = 1; break; case 4: dx = -1; break; case 6: dx = 1; break; }
         return _live.FirstOrDefault(l =>
         {
             if (l.Page?.Trigger != EventTrigger.Action) return false;
-#if TRIFORGE_ENGINE
-            if (DarkForms.Restricted && (l.Event.RoadGate!=null || l.Event.DungeonGate!=null))return false;
-            if (l.Sprite?.IsAlive==true && !FieldTerrain.SameRoute(-1,l.Sprite.Slot))return false;
-#endif
             if (l.Sprite != null && l.Sprite.IsAlive)
             {
                 // a look: A facing it, near it (it stands in Link's way), its middle from his feet
@@ -1051,16 +861,9 @@ internal sealed class MapEventRunner
         if (_map != null && map == _map)
         {
 #if TRIFORGE_ENGINE
-            TrialFrame();
             HomeFrame();
-            Hearth.Frame(_map,_blocking==null);
-            LinkRouteFrame();
-            RoadGateFrame();
-            DiscoveryFrame();
-            Relics.Frame(_blocking==null);
-#else
-            LinkRouteFrame();
 #endif
+            LinkRouteFrame();
             TimerAndNumberFrame();
             ScreenFrame();
             BalloonFrame();
@@ -1068,9 +871,6 @@ internal sealed class MapEventRunner
             // the tiles the events changed here, a few a frame (as the game sends tiles to the screen)
             for (int n = 0; n < 8 && _tilesBack.Count > 0 && (Game.Memory.main_module_index is 7 or 9) && Game.Memory.submodule_index == 0; n++) EventWorld.PutBack(_map, _tilesBack.Dequeue());
             foreach (var l in _live) { Refresh(l); KeepPlaced(l); Look(l); }
-#if TRIFORGE_ENGINE
-            VillageCounterFrame();
-#endif
             if (_away.Count != 0) AwayFrame();
             if (Game.World.IsPlaying && _blocking == null)
             {
@@ -1085,11 +885,7 @@ internal sealed class MapEventRunner
                 // touching an event's look (it stands in Link's way)
                 foreach (var l in _live.Where(l => l.Page?.Trigger == EventTrigger.Touch && l.Sprite != null && l.Sprite.IsAlive))
                 {
-#if TRIFORGE_ENGINE
-                    bool touch = Math.Abs(l.Sprite.X - Game.Link.X) <= 20 && Math.Abs(l.Sprite.Y - Game.Link.Y) <= 20 && FieldTerrain.SameRoute(-1,l.Sprite.Slot);
-#else
                     bool touch = Math.Abs(l.Sprite.X - Game.Link.X) <= 20 && Math.Abs(l.Sprite.Y - Game.Link.Y) <= 20;   // (it stops a step before Link: 18)
-#endif
                     if (touch && !l.Touching && _blocking == null && l.Rest == 0) Start(l, blocking: true);
                     l.Touching = touch;
                 }
@@ -1277,13 +1073,7 @@ internal sealed class MapEventRunner
         private float? _fadeTo;            // a fade being made: where it goes
 
         public bool Done { get; private set; }
-#if TRIFORGE_ENGINE
-        // Speaker metadata is for the dialogue overlay. Script conditions,
-        // journal entries and rewards always use the actual event below.
-        public ScriptEvent Event => GameScripts.Instance.PresentedSpeaker(_event);
-#else
         public ScriptEvent Event => _event;
-#endif
         /// <summary>It waits as asked (a Wait command), not stuck.</summary>
         public bool Waiting => _wait > 0;
 
@@ -1297,13 +1087,7 @@ internal sealed class MapEventRunner
             Done = true;
         }
 
-#if TRIFORGE_ENGINE
-        public Interp(MapEventRunner r, List<EventCommand> cmds, ScriptEvent ev, Live live) { _r = r; _cmds = cmds ?? new(); _event = ev; _live = live;
-            _residentAction=live?.Page is {Trigger: EventTrigger.Action, GameBehavior:false, Sprite:>=0};
-        }
-#else
         public Interp(MapEventRunner r, List<EventCommand> cmds, ScriptEvent ev, Live live) { _r = r; _cmds = cmds ?? new(); _event = ev; _live = live; }
-#endif
 
         public void Step()
         {
@@ -1318,20 +1102,7 @@ internal sealed class MapEventRunner
             {
                 if (_pc >= _cmds.Count)
                 {
-#if TRIFORGE_ENGINE
-                    if (_calls.Count == 0)
-                    {
-                        Done = true;
-                        if(_heardDialogue && !_failedDialogue && _residentAction && _event!=null &&
-                            GameScripts.Instance.ResidentSpoken is { } spoken)
-                        {
-                            if(spoken(_event) && _r._live.Contains(_live))_r.Refresh(_live);
-                        }
-                        return;
-                    }
-#else
                     if (_calls.Count == 0) { Done = true; return; }
-#endif
                     (_cmds, _pc) = _calls.Pop();
                     continue;
                 }
@@ -1415,50 +1186,17 @@ internal sealed class MapEventRunner
             };
         }
 
-#if TRIFORGE_ENGINE
-        private bool _heardDialogue,_failedDialogue,_residentAction;
-        private void WaitText(string spoken=null,bool aside=false)
-#else
         private void WaitText()
-#endif
         {
             _guard = 0;
             bool opened = false;
             _until = () =>
             {
                 if (Game.Memory.main_module_index == 0x0e) { opened = true; return false; }
-#if TRIFORGE_ENGINE
-                if (!opened)
-                {
-                    if(++_guard<=240)return false;
-                    if(aside)return true;
-                    _failedDialogue=true;_missedWords=true;_heard=null;
-                    return true;
-                }
-                if(!Game.World.IsPlaying)return false;
-                if(aside)return true;
-                _heardDialogue=true;
-                if(!_missedWords && spoken!=null && _event?.Villager!=null && TravelJournal.Legacy(_event))
-                {
-                    _heard=(_heard+" "+spoken).Trim();
-                    if(_pc>=_cmds.Count || _cmds[_pc].Op!="text")
-                    {
-                        try { TravelJournal.Recall(_event,_heard,_cmds,_pc); }
-                        catch(Exception ex){Game.Log.Error("Journal",ex.Message);}
-                        _heard=null;
-                    }
-                }
-                return true;
-            };
-        }
-        private string _heard;
-        private bool _missedWords;
-#else
                 if (!opened) return ++_guard > 240;   // never opened: go on
                 return Game.World.IsPlaying;
             };
         }
-#endif
 
         private bool Cond(EventCommand c)
         {
@@ -1497,11 +1235,7 @@ internal sealed class MapEventRunner
             var link = Game.Link;
             return what switch
             {
-#if TRIFORGE_ENGINE
-                0 => link.Bombs, 1 => link.Arrows, 2 => Game.World.Dungeons.CurrentMod?.Keys ?? Game.World.CurrentDungeon?.Keys ?? 0, 3 => link.Magic, 4 => link.Health / 8, _ => link.MaxHealth / 8,
-#else
                 0 => link.Bombs, 1 => link.Arrows, 2 => Game.World.CurrentDungeon?.Keys ?? 0, 3 => link.Magic, 4 => link.Health / 8, _ => link.MaxHealth / 8,
-#endif
             };
         }
 
@@ -1536,64 +1270,10 @@ internal sealed class MapEventRunner
             var link = Game.Link;
             switch (c.Op)
             {
-#if TRIFORGE_ENGINE
-                case "villageweather":
-                    // This runtime-only aside is inside the wake-up branch.
-                    // It never supplies the journal or a resident quest beat.
-                    if(_live!=null && _r._day.People.TryGetValue(_live.Event,out var host) &&
-                        host.Words.Speak(host,_live.Event,VillageDay.Now,
-                            SceneryAudio.VillageForecast(host.Field,host.Source.Villager.Home),
-                            Game.Time.Sunrise,Game.Time.Sunset,ModHooks.Frame) is {} aside)
-                    {
-                        Game.Texts.Show(aside);
-                        WaitText(aside:true);
-                    }
-                    break;
-                case "text":
-                    if (Trace) Game.Log.Write("Events", $"text: {c.T}");
-                    string words=_r.FillText(c.T);
-                    if(_event?.Villager is {Name:{Length:>0} name} && Event?.Villager is {Name:{Length:>0} display} &&
-                        display!=name && words.StartsWith(name+" - ",StringComparison.Ordinal))
-                    {
-                        // Preserve all three native line slots. A long reply uses
-                        // the speaker caption rather than spilling onto a fourth.
-                        string body=words.Substring(name.Length+3);
-                        int split=body.IndexOf("[2]",StringComparison.Ordinal);
-                        if(display.Length+3+(split<0?body.Length:split)<=18)words=display+" - "+body;
-                        else if(!body.Contains("[3]"))words=display+"[2]"+body.Replace("[2]","[3]");
-                        else words=body;
-                    }
-                    Game.Texts.Show(words);
-                    WaitText(c.T);
-                    break;
-                case "villageWord":
-                    if(!_missedWords && !_failedDialogue)FieldTerrain.HeardWord(_event,c,_cmds);
-                    _missedWords=false;
-                    break;
-                case "grottoReport":
-                    if(!_missedWords && !_failedDialogue)FieldTerrain.ReportedGrotto(_event,c);
-                    _missedWords=false;
-                    break;
-                case "grottoTale":
-                    if(!_missedWords)FieldTerrain.HeardGrotto(_event,c);
-                    _missedWords=false;
-                    break;
-                case "guardianRoad":
-                    if(!_missedWords && !_failedDialogue)TravelJournal.KeepRoad(c);
-                    break;
-                case "journal":
-                    if(!_missedWords && !_failedDialogue && TravelJournal.ExplainRoad(_event,c) is {} speech)
-                    {Call(speech);break;}
-                    goto case "heardGuardian";
-                case "heardGuardian":
-                    if(!_missedWords || c.Arg(0)>=3)TravelJournal.Remember(_event,c);
-                    _missedWords=false;
-#else
                 case "text":
                     if (Trace) Game.Log.Write("Events", $"text: {c.T}");
                     Game.Texts.Show(_r.FillText(c.T));
                     WaitText();
-#endif
                     break;
                 case "message":
                     Game.Texts.Show((MessageId)c.Arg(0));
@@ -1710,29 +1390,10 @@ internal sealed class MapEventRunner
                     if (_r.Common(c.Arg(0)) is { } ce && _calls.Count < 32) { _calls.Push((_cmds, _pc)); _cmds = ce.Commands; _pc = 0; }
                     break;
                 case "exit": _pc = _cmds.Count; _calls.Clear(); break;
-#if TRIFORGE_ENGINE
-                case "charm":
-                    Game.Texts.Show(DarkForms.Give(c.Arg(0),c.Arg(1)==1));
-                    WaitText();
-                    break;
-                case "relic":
-                    Game.Texts.Show(Relics.Give(c));
-                    WaitText();
-                    break;
-                case "ownitem": ProjectItems.Give(c.Arg(0), c.Arg(1) != 0); break;
-                case "switch":
-                    bool milestone=c.Arg(2)==1 && c.Arg(0)==c.Arg(1) && c.Arg(0)>0 &&
-                        c.Arg(0)<GameState.First && !_r.Switch(c.Arg(0));
-                    for (int n = c.Arg(0); n <= Math.Max(c.Arg(0), c.Arg(1)); n++)
-                        _r.SetSwitch(n, c.Arg(2) == 2 ? !_r.Switch(n) : c.Arg(2) != 0);
-                    if(milestone)TravelJournal.Milestone(_event,c.Arg(0));
-                    if(c.Arg(2)==1 && c.Arg(0)==c.Arg(1))TravelJournal.OlderReply(_event,c.Arg(0));
-#else
                 case "ownitem": ProjectItems.Give(c.Arg(0), c.Arg(1) != 0); break;
                 case "switch":
                     for (int n = c.Arg(0); n <= Math.Max(c.Arg(0), c.Arg(1)); n++)
                         _r.SetSwitch(n, c.Arg(2) == 2 ? !_r.Switch(n) : c.Arg(2) != 0);
-#endif
                     break;
                 case "variable":
                     for (int n = c.Arg(0); n <= Math.Max(c.Arg(0), c.Arg(1)); n++)
@@ -1766,16 +1427,7 @@ internal sealed class MapEventRunner
                 case "equip": Game.Items[(Equipment)Math.Clamp(c.Arg(0), 0, 6)].Level = Math.Max(0, c.Arg(1)); break;
                 case "follower": link.Follower = (Follower)c.Arg(0); break;
                 case "gameover": link.Kill(); _pc = _cmds.Count; _calls.Clear(); break;
-#if TRIFORGE_ENGINE
-                case "endgame":
-                    // The standard ending draws its own map. A custom field
-                    // still active here supplies an incompatible tile set.
-                    if (Game.Story.Ending == null && RoomBook.QuestRules(Game.Memory.dungeon_room_index, Game.Memory.player_is_indoors != 0, false))
-                        Triforge.ZeldaGame.GameHost.World.ModWorld?.Leave();
-                    Game.Story.EndGame(); _pc = _cmds.Count; _calls.Clear(); break;
-#else
                 case "endgame": Game.Story.EndGame(); _pc = _cmds.Count; _calls.Clear(); break;
-#endif
                 case "savemenu":
                 {
                     bool opened = false;
@@ -1836,28 +1488,7 @@ internal sealed class MapEventRunner
                     _until = () => cam.Arrived || ++_guard > 900;
                     break;
                 }
-#if TRIFORGE_ENGINE
-                case "release":
-                    if (_event?.Trial?.Kind == TrialKind.Prisoner)
-                    {
-                        Data.Set($"Freed:{_event.Id}", true);
-                        _r.SetSelfSwitch(_event.Map, _event.Id, 0, true);
-                    }
-                    break;
-                case "displayware":
-                    if (_event != null && _event.Map == _r._map && _event.Map.StartsWith("room:") &&
-                        _event.X is >= 0 and < 32 && _event.Y is >= 0 and < 32 && c.Arg(0) is >= 7 and <= 13 && c.Arg(1) is >= 0 and < 3)
-                    {
-                        if(!_r._day.Shelves.Contains(_event))ShowWare(_event,c,true);
-                    }
-                    break;
-                case "shop":
-                    if(_event==null || !_r._day.Keepers.Contains(_event) || VillageDay.Trading(VillageDay.Now))Call(ShopCommands(c));
-                    else Call([EventCommand.Say("Shop hours[2]8 AM to 6 PM.")]);
-                    break;
-#else
                 case "shop": Call(ShopCommands(c)); break;
-#endif
                 case "inn": Call(InnCommands(c)); break;
                 case "hearts": if (c.Arg(0) >= 0) link.Heal(c.Arg(0)); else link.Damage(-c.Arg(0)); break;
                 case "fullheal": link.Heal(link.MaxHealth); link.Magic = 128; break;
@@ -1865,14 +1496,7 @@ internal sealed class MapEventRunner
                 case "magic": link.Magic += c.Arg(0); break;
                 case "bombs": link.Bombs += c.Arg(0); break;
                 case "arrows": link.Arrows += c.Arg(0); break;
-#if TRIFORGE_ENGINE
-                case "keys":
-                    if (Game.World.Dungeons.CurrentMod is { } custom) custom.Keys += c.Arg(0);
-                    else if (Game.World.CurrentDungeon is { } d) d.Keys = Math.Max(0, d.Keys + c.Arg(0));
-                    break;
-#else
                 case "keys": if (Game.World.CurrentDungeon is { } d) d.Keys = Math.Max(0, d.Keys + c.Arg(0)); break;
-#endif
                 case "transfer":
                 {
                     // to an area's tile (0), through an entrance (1), into a room onto a tile (2); facing a way (0: as he is);
@@ -1883,15 +1507,6 @@ internal sealed class MapEventRunner
                     {
                         try
                         {
-#if TRIFORGE_ENGINE
-                            // A scripted stair, fall or exit bypasses the native door transition.
-                            // Commit the current room and key balance before loading the landing.
-                            if (Game.Memory.main_module_index == 7 && RoomBook.DungeonOf(Game.Memory.dungeon_room_index) != null)
-                            {
-                                Triforge.ZeldaGame.Dungeon.SaveDungeonKeys();
-                                Triforge.ZeldaGame.Dungeon.Dung_SaveDataForCurrentRoom();
-                            }
-#endif
                             // an area: Link free at once on the tile (his feet), facing the way asked (else as he is), not walking out of a door
                             if (kind == 0) Game.World.ModWorlds.Warp(null, Game.World.Exits.Add((AreaId)c.Arg(1), c.Arg(2), Math.Max(0, c.Arg(3) - 1)),
                                 (Facing)(facing is >= 1 and <= 4 ? facing - 1 : (Game.Memory.link_direction_facing >> 1) & 3));   // (the game's 0, 2, 4, 6: the API's order)
@@ -1908,25 +1523,12 @@ internal sealed class MapEventRunner
                         }
                         catch (Exception e) { Game.Log.Error("Events", "Transfer: " + e.Message); return false; }
                     }
-#if TRIFORGE_ENGINE
-                    // Only an actual transfer command on a generated border road can take
-                    // this path. All of the page conditions and gate scripts have already run.
-                    bool road=kind==3 && facing is >=1 and <=4 &&
-                        RegionScroll.Road(_event,WorldBook.WorldOf(c.Arg(1)),(Facing)(facing-1),c.Arg(2),c.Arg(3));
-                    if(road)step=1;
-#endif
                     const int FadeFrames = 16;
                     bool loading = false, put = false, inDoorway = false;
                     if (step == 0) { _fadeTo = 1f; _r._fadeTouched = true; }
                     _guard = 0;
                     _until = () =>
                     {
-#if TRIFORGE_ENGINE
-                        // Even a second swing on an already open road must
-                        // finish before the room transition takes its input.
-                        if(step<=1 && _event?.RoadGate!=null && (Triforge.ZeldaGame.Ram.link_item_in_hand&2)!=0 &&
-                            Triforge.ZeldaGame.Ram.player_is_indoors==0 && ++_guard<=32)return false;
-#endif
                         switch (step)
                         {
                             case 0:   // the screen going dark
@@ -1936,18 +1538,9 @@ internal sealed class MapEventRunner
                                 step = 2; f = 0;
                                 return false;
                             case 1:   // as the game goes
-#if TRIFORGE_ENGINE
-                                if(road && RegionScroll.Start(Game.World.ModWorlds.Current,WorldBook.WorldOf(c.Arg(1)),
-                                    (Facing)(facing-1),c.Arg(2),c.Arg(3),true)){step=4;return false;}
                                 if (!Go()) return true;
                                 step = 2;
                                 return false;
-                            case 4: return RegionScroll.Landing;
-#else
-                                if (!Go()) return true;
-                                step = 2;
-                                return false;
-#endif
                             case 2:   // there: the new map, Link walking around
                                 loading |= Game.Memory.main_module_index == 8;
                                 if (kind is 0 or 3 && loading && !put && Game.Memory.main_module_index is 9 or 0x10)

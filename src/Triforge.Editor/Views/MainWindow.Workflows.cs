@@ -215,9 +215,9 @@ public sealed partial class MainWindow
             GeneratorButtons[name]=button;
         }
         Add("Terrain",Ui.Terrain,"Climate, seed and landscape layers",()=>{OpenGenerator();return Task.CompletedTask;});
-        Add("World",Ui.Map,"Regions, roads and adventure settings",OpenContinent);
+        Add("World",Ui.Map,"Regions, roads and optional sites",OpenContinent);
         Add("Village",Ui.LayerUpper,"Streets, homes and linked interiors",()=>ShapePaint("Generate village"));
-        Add("Encounters",Ui.LayerEvents,"Enemies, patrols and spawn points",()=>ShapePaint("Populate enemies"));
+        Add("Encounters",Ui.LayerEvents,"Place ordinary enemies on clear ground",()=>ShapePaint("Populate enemies"));
         Add("Dungeon",Ui.Grid,"Floors, room roles and locks",()=>{StartDungeonSketch();return DungeonFinished;},false);
         Add("Cave",Ui.LayerLower,"Passages and a field entrance",()=>{StartCaveSketch();return DungeonFinished;},false);
         Add("Wilderness",Ui.Blend,"Open Paint to draw a landscape",()=>{StartPaint("Wilderness");return Task.CompletedTask;});

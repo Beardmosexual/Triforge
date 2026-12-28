@@ -54,13 +54,10 @@ public sealed partial class MainWindow
 
     private async Task PopulateHouse(ShapeWindow win,EventBook events,BookRoom line,InteriorLot lot,string field,int? detachedField=null)
     {
-        if(line.Cottage is 1 or 2)return;
         int home=line.Id;
         string map=EventBook.MapKey(true,home);
-        if(events.Events.Any(e=>e.Villager?.Home==home))return;
+        if(events.Events.Any(e=>e.Map==map && e.Name=="Resident"))return;
         var random=new Random(unchecked((int)(win.WildSeed.Value??1842)*397 + (detachedField??_open.Id)*5003 + lot.Door*47 + lot.Front*1201 + lot.Kind*2309));
-        bool shadow=!detachedField.HasValue && win.NightField;
-        var twin=shadow?win.TwinFor(lot.Stamp):null;
         bool store=lot.Kind==1;
         var shape=RoomShape.Decode(Convert.FromHexString(line.Data),0,out _);
         byte[] header=Convert.FromHexString(line.Header);
@@ -119,50 +116,12 @@ public sealed partial class MainWindow
         }
         var hosts=places.OrderBy(HostingSpot).ToArray();
         PixelPoint SelectHost()=>hosts.FirstOrDefault(p=>!displays.Any(q=>p.X==q.X && Math.Abs(q.Y-p.Y)<=1) && Accessible(p));
-        PixelPoint here=default;
-        var offers=new List<int>();
-        if(store)
-        {
-            // Lay out one row with a two-tile gap for the stair aisle.
-            // Retrofitting checks the existing layout before using a display.
-            var candidates=(from y in new[]{9,10,8,7,6,5} from x in new[]{4,6,11,9,12,3,5,10}
-                where Stand(x,y) && Floor(x,y+1) select new PixelPoint(x,y)).ToArray();
-            bool Fit(int first)
-            {
-                if(displays.Count==3)return (here=SelectHost())!=default;
-                for(int i=first;i<candidates.Length;i++)
-                {
-                    var p=candidates[i];
-                    if(displays.Any(q=>Math.Abs(q.X-p.X)<2 && Math.Abs(q.Y-p.Y)<3))continue;
-                    displays.Add(p);
-                    if(Fit(i+1))return true;
-                    displays.RemoveAt(displays.Count-1);
-                }
-                return false;
-            }
-            if(!Fit(0))throw new InvalidOperationException("Leave three clear display spots in "+line.Name+" first.");
-            int[] general=[10,11,12],special=[7,8,9,13];
-            offers.Add(general[random.Next(general.Length)]);
-            offers.Add(special[random.Next(special.Length)]);
-            int[] other=Enumerable.Range(7,7).Except(offers).Where(w=>w is not (8 or 9) || offers[1] is not (8 or 9)).ToArray();
-            offers.Add(other[random.Next(other.Length)]);
-            if(twin!=null && twin.Wares.ToHashSet().SetEquals(offers))
-                offers[0]=general.First(n=>!offers.Contains(n));
-            for(int i=0;i<3;i++)
-            {
-                var p=displays[i];used.Add(p);
-                var e=new ScriptEvent{Id=events.NewEventId(),Name="For sale · "+(ShopWareKind)offers[i],Map=map,X=p.X,Y=p.Y};
-                var page=e.Pages[0];page.Trigger=EventTrigger.Enter;page.Priority=EventPriority.Below;
-                page.Commands.Add(new("displayware",null,offers[i],i));
-                events.Events.Add(e);
-            }
-            line.Header=Convert.ToHexString(header);
-        }
-        else here=SelectHost();
-        if(here==default)throw new InvalidOperationException("Clear a walking route in "+line.Name+" before adding residents.");
-        string role=lot.Kind switch {1=>"Shopkeeper",2=>"Steward",3=>"Caretaker",_=>lot.Finish==2?"Woodworker":"Resident"};
-        var host=NewVillager(events,home,map,here,role,random,offers,night:shadow,counterpart:twin?.Resident);
-        if(!detachedField.HasValue && win.Porch(lot,events,field,random) is {} p2)
-            NewVillager(events,home,field,p2,"Neighbor",random,[],host.Name,shadow);
+        var here=SelectHost();
+        if(here==default)throw new InvalidOperationException("Clear space for a resident in "+line.Name);
+        var host=new ScriptEvent{Id=events.NewEventId(),Name="Resident",Map=map,X=here.X,Y=here.Y};
+        var page=host.Pages[0];page.Sprite=(int)SpriteId.LostOldMan;page.Trigger=EventTrigger.Action;
+        if(store)page.Commands.Add(new("shop",null,(int)ReceiptId.ThreeBombs,30,(int)ReceiptId.TenArrows,20));
+        else page.Commands.Add(EventCommand.Say("Welcome!"));
+        events.Events.Add(host);
     }
 }

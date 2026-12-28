@@ -65,23 +65,6 @@ internal static partial class SelfTest
             }
         }
         Check(true,"28,800 locations match exhaustive footprint checks");
-        List<PixelPoint> gates=[new(7,10),new(21,10),new(9,24)];
-        PixelPoint start=new(17,17);
-        for(int mode=0;mode<=10;mode++)
-        {
-            var tools=MW.DungeonWindow.PlanTools(8,3,mode);
-            var widths=MW.PlanFronts(field,start,gates,tools,out var trial);
-            var cells=new HashSet<PixelPoint>();
-            Check(widths.All(w=>w==12) && MW.DungeonWindow.Walkable(trial,start,gates,tools:tools) &&
-                widths.SelectMany((w,i)=>MW.Panels(gates[i],w)).All(t=>cells.Add(new(t.X,t.Y))) &&
-                gates.All(p=>trial[p.Y,p.X] && trial[p.Y,p.X+1] && !trial[p.Y-1,p.X] && trial[p.Y+3,p.X]) &&
-                field.Walk.Cast<bool>().All(x=>x),$"Disjoint walls, two open steps and round trips for tool mode {mode}");
-        }
-        var near=MW.PlanFronts(field,new(9,18),gates,null,out var bypass);
-        Check(near[2]<12 && bypass[18,9],"Shrink the wall at the starting tile");
-        var crowded=new List<PixelPoint>{new(14,10),new(14,17),new(1,25)};
-        var sizes=MW.PlanFronts(field,start,crowded,null,out var tight);
-        Check(sizes[0]==12 && sizes[1]<6 && sizes[2]==0 && MW.DungeonWindow.Walkable(tight,start,crowded),"Adjacent and boundary entrances keep their aprons");
 
         var bank=new Dictionary<(int,int),uint[]>();
         foreach(int area in new[]{19,27})
@@ -108,27 +91,12 @@ internal static partial class SelfTest
             }
             Check(distinct.Count>=5,$"{w}-wide native-scale layout, {Sanctum.Halls.Length+1} themes, stable crest and ground cutouts");
         }
-        for(int seed=0;seed<12;seed++)
-        {
-            var land=new MW.Continent(2,1,seed);
-            land.Hubs[0]=new(16,16);land.Hubs[1]=new(48,16);
-            land.Links.Add(new(0,1,true,16,1));
-            for(int x=0;x<64;x++)land.Road.Add(new(x,16));
-            var sites=new MW.WorldSites(land,new(false,false,false,false,false),journey:new(2,6,true));
-            var map=new Picture(land.Width*5,land.Height*5);
-            foreach(var c in sites.Chapters)MW.KeepOutline(map,c.Lot,c.Dark);
-            Check(sites.Chapters.Count==2 && sites.Chapters.All(c=>c.Lot.Width==12 && c.Lot.Depth==8 &&
-                MW.Panels(c.Lot.Door,c.Lot.Width).All(p=>!land.Road.Contains(new(p.X,p.Y)))) && map.Bgra.Any(v=>v!=0),
-                $"Region seed {seed} reserves two keeps clear of roads");
-        }
         var b=new EventBook();
         var e=new ScriptEvent{Id=b.NewEventId(),Name="Enter · Keep",Map="map:1",X=11,Y=10};
         b.Events.Add(e);
         var page=e.Pages[0];page.Trigger=EventTrigger.Touch;page.Priority=EventPriority.Below;
         page.Sprite=(int)SpriteId.Whirlpool;page.Switch1=13;page.Commands.Add(new("transfer",null,2,411,15,26,1,1));
         Check(MW.GeneratedDoor(e,0,out int first) && first==411 && !MW.GeneratedDoor(e,1,out _),"Recognize a generated dungeon landing");
-        e.StoryStone=3;Check(!MW.GeneratedDoor(e,0,out _),"Keep story stones");e.StoryStone=0;
-        e.Discovery=1;Check(!MW.GeneratedDoor(e,0,out _),"Keep world crossings");e.Discovery=0;
         page.Commands.Add(new("text","lore"));Check(!MW.GeneratedDoor(e,0,out _),"Keep custom event scripts");page.Commands.RemoveAt(1);
         var rooms=new RoomBook{Rooms=[new(){Id=411,Place=1}],Places=[new(){Id=1,Kind=PlaceKind.Dungeon}]};
         var marks=new Dictionary<int,DecorBook.Mark>();

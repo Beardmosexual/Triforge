@@ -13,10 +13,6 @@ public sealed partial class MainWindow
     {
         internal sealed record Level(int Number,int Bank,DungeonDraft Draft,Dictionary<int,DungeonDraft.Chamber> Rooms)
         {
-            internal int Chapter;
-            internal DungeonQuest Quest;
-            internal int Boss=-1;
-            internal SpriteId Guardian;
             internal readonly Dictionary<int,int> Ways=new();
             internal int Id(int cell)=>Bank*256+cell;
         }
@@ -28,6 +24,8 @@ public sealed partial class MainWindow
         private readonly StackPanel _tabs=new(){Orientation=Orientation.Horizontal,Spacing=4};
         internal readonly Button _go=new(){Padding=new(9,6),IsVisible=false};
         private int _index;
+        private int Total=>Count;
+        private int Slot(int i)=>i;
         private int Count=>(int)(FloorCount.Value??1);
         private int Number(int i)=>Direction.SelectedIndex==1?-(i%Count):i%Count;
         private int FloorSeed(int i)=>KeyValue+i*104729;
@@ -82,42 +80,21 @@ public sealed partial class MainWindow
                 _tabs.Children.Add(tab);
             }
             Direction.IsEnabled=Count>1;
-            if(Campaign)
-            {
-                bool was=_mute;_mute=true;
-                ChapterBox.ItemsSource=Enumerable.Range(1,ChapterCount).Select(n=>$"Dungeon {n}").ToArray();
-                ChapterBox.SelectedIndex=_index/Count;_mute=was;
-            }
         }
         private void PreviewFloors(DungeonDraft.Settings settings)
         {
-            UpdatePortals();
             Levels.Clear();Board.Stairs.Clear();int next=-1;
-            var patrols=ThemePatrols;
+            var patrols=_patrols;
             for(int i=0;i<Total;i++)
             {
                 bool first=i%Count==0,last=i%Count==Count-1;
                 var raw=_plans[Slot(i)];
                 int seed=FloorSeed(Slot(i));
-                var q=QuestMode?DungeonQuest.Plan(raw,seed+raw.Variation,(int)(KeyCount.Value??1),Puzzles.SelectedIndex,last):null;
-                var draft=q?.Layout??raw;
+                var draft=raw;
                 int forward=draft.Distances().Where(k=>k.Key!=draft.Start)
                     .OrderByDescending(k=>k.Value).ThenBy(k=>k.Key).Select(k=>k.Key).DefaultIfEmpty(-1).First();
                 var stairs=new HashSet<int>();
                 if(!first)stairs.Add(draft.Start);
-                if(q is {Problem:null})
-                {
-                    forward=q.Goal;
-                    foreach(int p in q.Keys.Keys)draft.Roles[p]=q.Runes.ContainsKey(p)?DungeonDraft.Purpose.Rest:DungeonDraft.Purpose.Treasure;
-                    // The three interactive rune seals and their inscription need a clear aisle.
-                    foreach(int p in q.Runes.Keys)draft.Styles[p]=1;
-                    if(last)
-                    {
-                        draft.Roles[forward]=DungeonDraft.Purpose.Rest;
-                        draft.Roles[q.BossKey]=DungeonDraft.Purpose.Rest;
-                        if(Campaign && VaultTool(Tools,i/Count)!=null)draft.Styles[q.BossKey]=1;
-                    }
-                }
                 if(!last && forward>=0)stairs.Add(forward);
                 var options=settings with {Seed=seed};
                 var floor=_owner._ro.Get(_look).FloorByte;
@@ -126,8 +103,7 @@ public sealed partial class MainWindow
                     draft.Furnish(options,floor,header,patrols,MiddlePlace,stairs);
                 if(Cave)foreach(var chamber in rooms.Values)chamber.Shape.RockWalls=_rockWalls;
                 if(!first)rooms[draft.Start]=rooms[draft.Start] with {Name="Landing"};
-                var f=new Level(Number(i),_banks[i],draft,rooms){Chapter=i/Count,Quest=q};
-                if(q is {Problem:null})DressQuest(f,last,seed);
+                var f=new Level(Number(i),_banks[i],draft,rooms);
                 Levels.Add(f);
                 if(!first && next>=0)
                 {
@@ -153,37 +129,19 @@ public sealed partial class MainWindow
                 objects.Add(RoomObjectBytes.Make(3,0x2f,27,56));
                 objects.Add(RoomObjectBytes.Make(3,0x2f,35,56));
             }
-            TrialPlan();
             if(!Cave)
                 for(int i=0;i<Levels.Count;i++)
                     DungeonArchitecture.Dress(Levels[i],FloorSeed(Slot(i)),settings.Style,settings.Decor);
-            KeyRoute=Cave || _extend || QuestMode?DungeonKeys.Result.Empty:DungeonKeys.Apply(Levels,LockMode.SelectedIndex,KeyValue);
-            if(QuestMode)
-                foreach(var level in Levels)
-                    if(level.Boss>=0 && level.Quest.Problem==null)DungeonKeys.FinishQuest(level);
-            if(Campaign)foreach(var group in Levels.GroupBy(l=>l.Chapter))
-                PlanVault(group.ToList(),Tools);
-            if(!Cave && !_extend && KeyRoute.Error==null)
-                DungeonItems.Populate(Levels,InteriorItems.SelectedIndex,RoomSize.SelectedIndex,settings,patrols,
-                    campaign:Campaign?Tools.Select(t=>t?.Item??ItemId.None).ToArray():null);
-            if(InteriorTheme is {} theme)
-            {
-                foreach(var level in Levels)theme.Dress(level,Cave,settings.Decor);
-                if(!Cave && !_extend && !QuestMode)GuardianSeal.Plan(Levels);
-            }
-            if(!Cave)foreach(var level in Levels)ChamberDetails.Furnish(level,settings,InteriorTheme,_extend);
+            KeyRoute=Cave || _extend?DungeonKeys.Result.Empty:DungeonKeys.Apply(Levels,LockMode.SelectedIndex,KeyValue);
             Board.Plan=Current.Draft;
-            Board.Quest=Current.Quest;Board.Boss=Current.Boss;
             Board.Preview=Current.Rooms;
-            if(QuestMode)JourneySummary();
         }
         private string FloorProblem()
         {
-            if(_owner._bookBroken && (Count>1 || Linked || QuestMode))return "Restore the event file before connecting floors.";
+            if(_owner._bookBroken && (Count>1 || Linked))return "Restore the event file before connecting floors.";
             foreach(var f in Levels)
             {
-                string floor=(Campaign?$"Dungeon {f.Chapter+1} · ":"")+FloorName(f.Number);
-                if(f.Quest?.Problem is {} reason)return $"{floor} · {reason}";
+                string floor=FloorName(f.Number);
                 if(f.Rooms.Count<2 && (!Cave || _extend || Count>1))return $"{floor} needs at least two rooms. Draw from the starting room or use Generate.";
                 if(f.Draft.Distances().Count!=f.Rooms.Count)return $"Some rooms on {floor} are cut off. Draw a link or use Refine there.";
             }

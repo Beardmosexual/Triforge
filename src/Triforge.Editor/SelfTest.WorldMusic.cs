@@ -33,28 +33,11 @@ internal static partial class SelfTest
         foreach(var theme in cave?Sanctum.Caves:Sanctum.Halls)
         {
             T track=W.DepthSong(cave,theme.Motif,theme.Warped);
-            Test(LocationMusic.Indoor.Contains(track) && !LocationMusic.OutdoorBank(track) &&
+            Test(
                 (!theme.Warped || track==T.DarkWorldDungeon),theme.Name+" / "+track);
         }
         Test(W.DepthSong(true,"crystal",false)==T.FairyFountain && W.DepthSong(true,"stone",false)==T.Cave,"grotto and stone cave");
         Test(W.DepthSong(false,"banner",false)==T.HyruleCastle && W.DepthSong(false,"chain",false)==T.SecretWay,"fortress and prison");
-        foreach(var t in LocationMusic.Indoor)
-            Test(LocationMusic.OutdoorBank(t)==((int)t is 7 or 14),"door song bank for "+t);
-        foreach(var (cue,night,expected) in new (T,bool,int)[]{
-            (T.LightWorld,false,42),(T.LostWoods,false,37),(T.Kakariko,false,43),(T.DarkWorld,true,51),
-            (T.DeathMountain,false,38),(T.DeathMountain,true,50),(T.HyruleCastle,false,61),
-            (T.LightWorldDungeon,false,64),(T.Cave,false,75),(T.DarkWorldDungeon,true,71),
-            (T.FairyFountain,false,81),(T.FortuneTeller,false,91),(T.Shop,false,14),(T.Boss,false,21)})
-        {
-            int index=LocationMusic.OriginalPlace(cue,night);
-            int Pick(bool available)=>Triforge.ZeldaGame.Audio.DeluxeLocationTrack((byte)cue,index,_=>available);
-            Test(Pick(true)==expected && Pick(false)==(int)cue,$"Deluxe {cue} ({night}) slot {Pick(true)}, fallback {Pick(false)}");
-        }
-        Test(!LocationMusic.MayStart(5,0,false,true),"no repeat when crossing into same music");
-        Test(!LocationMusic.MayStart(5,15,false,false),"leave fanfare alone");
-        Test(!LocationMusic.MayStart(5,0,true,false),"leave music file alone");
-        Test(!LocationMusic.MayStart(5,0xf1,false,false),"leave fade alone");
-        Test(LocationMusic.MayStart(5,0,false,false),"new track on changed region");
         var world=new WorldBook();
         var events=new EventBook();
         var decor=new DecorBook{WorldPairs=[new(1,5,12,13)]};
@@ -111,11 +94,6 @@ internal static partial class SelfTest
         Test(WorldBook.FromJson(world.ToJson()).Map(1).Music==7 && restored.Room(768).Music==7,"world and indoor JSON round trip");
         Test(RoomBook.FromJson(beforeRooms).Room(513).Music==0 && WorldBook.FromJson(before).Map(1).Music==0,"undo snapshots restore inherited cues");
         restored.Room(514).Music=(int)T.Fanfare;
-        LocationMusic.Load(restored);
-        Test(LocationMusic.Choose(1024,true)==T.Boss && LocationMusic.Choose(1024,false)==T.FairyFountain,"live and defeated guardian use different cues");
-        Test(LocationMusic.Choose(514,false)==null && LocationMusic.Choose(769,true)==null,"invalid or unscored rooms inherit as before");
-        LocationMusic.Load(new RoomBook());
-        Test(!LocationMusic.Any,"new project drops previous assignments");
 
         foreach(var dir in (Environment.GetEnvironmentVariable("TRIFORGE_SCORE_FIXTURES")??"").Split(';',StringSplitOptions.RemoveEmptyEntries))
         {

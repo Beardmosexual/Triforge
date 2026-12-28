@@ -3725,9 +3725,6 @@ public static partial class Ancilla
             ancilla_x_vel[k] = (byte)-ancilla_x_vel[k];
         }
 
-        // Only the outbound tip can catch a generated road anchor.
-        if (ancilla_step[k] == 0 && GameHost.Items.CatchRoadHook(k))
-            goto do_draw;
         TileDetect.Hookshot_CheckTileCollision(k);
 
         r0 = 0;

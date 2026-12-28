@@ -26,8 +26,8 @@ internal sealed class FieldAtmosphere
     internal static void Use(FieldOverlay options)
     {
         if (options?.Enabled != true) options = null;
-        s_particles=options!=null || FieldEncounters.Glowing || FieldTerrain.ShowPoison;
-        bool glow=Sunlight.Active || s_particles;
+        s_particles=options!=null;
+        bool glow=s_particles;
         if (s_options == options && (Ppu.FieldEffect != null)==glow) return;
         s_options = options;
         if (!glow) { Ppu.FieldEffect = null; return; }
@@ -47,18 +47,9 @@ internal sealed class FieldAtmosphere
         int w = 256 + left + right, h = 224 + ppu.extraBottomCur;
         int start = y * (int)ppu.renderPitch + (ppu.extraLeftRight - left) * 4;
         if ((uint)y >= h || start < 0 || start + 4 * w > ppu.renderBuffer.Length) return;
-        if(Sunlight.Active)
-        {
-            Sunlight.DrawLine(ppu,w,h,left,y,start);
-            if(!s_particles)return;
-        }
         if (_tick != ModHooks.Frame || _width != w || _height != h || _options != s_options)
         {
             Render(w, h, s_options, ModHooks.Frame);
-            if(FieldEncounters.Glowing)FieldEncounters.Glow(_pixels,w,h,left,ModHooks.Frame);
-            if(FieldTerrain.ShowPoison)FieldTerrain.PoisonBubbles(_pixels,w,h,left,ModHooks.Frame);
-            FieldEncounters.DrawVariants(_pixels,w,h,left,ModHooks.Frame);
-            FieldEncounters.DrawBoss(_pixels,w,h,left);
         }
         Composite(ppu.renderBuffer, start, y, ppu.brightness, ppu.bgBuffers[0], Ppu.kPpuExtraLeftRight - left);
     }

@@ -8,21 +8,6 @@ public sealed partial class MainWindow
 {
     internal const int CanopyBlock=-4; // Outside the three signed hill levels.
     internal readonly record struct CaveCut(int Width,int Rows,bool Inset,bool Legacy=false);
-    internal static void CaveOutline(Picture pic,WorldLot lot,Sanctum theme)
-    {
-        var tiles=CaveArt(lot.Door,new(lot.Width,lot.Depth,false),theme);
-        foreach(var (x,y,i) in Panels(lot.Door,lot.Width))
-        {
-            if(tiles[i]==null)continue;
-            for(int j=0;j<5;j++)for(int k=0;k<5;k++)
-            {
-                uint c=tiles[i][(j*3+1)*16+k*3+1];
-                if(c>>24==0)continue;
-                int at=4*((y*5+j)*pic.Width+x*5+k);
-                pic.Bgra[at]=(byte)(c>>16);pic.Bgra[at+1]=(byte)(c>>8);pic.Bgra[at+2]=(byte)c;
-            }
-        }
-    }
     internal static int RockFace(DecorBook.Mark m,int tile,int upper,bool flat)
     {
         if(m==null || m.Tile!=tile || m.Terrain is not ("auto:hill" or "auto:cliff") ||

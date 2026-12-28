@@ -19,7 +19,7 @@ public sealed partial class MainWindow
         internal readonly ComboBox Streets=Options("Village green","Market street","Winding lanes","Follow terrain");
         internal readonly CheckBox FrontGardens=new(){Content="Plant front gardens",IsChecked=true};
         internal readonly ComboBox VillageHeight=Options("Single storey","Up to 2 storeys","Up to 3 storeys");
-        internal readonly CheckBox VillageShop=new(){Content="Include a shop",IsChecked=true};
+        internal readonly CheckBox VillageShop=new(){Content="Include a shop",IsChecked=false};
         internal PixelRect? VillageArea;
         private PixelPoint? _villageCentre;
         private readonly string _villageKey=Guid.NewGuid().ToString("N");

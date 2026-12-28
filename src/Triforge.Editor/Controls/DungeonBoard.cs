@@ -12,7 +12,6 @@ internal sealed class DungeonBoard:Control
 {
     internal DungeonDraft Plan;
     internal Dictionary<int,DungeonDraft.Chamber> Preview=new();
-    internal DungeonQuest Quest;
     internal int Boss=-1;
     internal readonly Dictionary<int,string> Stairs=new();
     internal int Selected;
@@ -83,16 +82,6 @@ internal sealed class DungeonBoard:Control
             {
                 dc.DrawRectangle(Enemy,null,Cell(c,.36),4,4);Label(c,"B",Ui.Cream,.49);
             }
-            else if(Preview.TryGetValue(p,out var vault) && (vault.ToolChest!=null || vault.Vault.HasValue))
-            {
-                dc.DrawRectangle(Gilt,null,Cell(c,.36),4,4);
-                string icon=vault.ToolChest==null?"G":vault.Vault.HasValue?"T G":Quest.Runes.ContainsKey(p)?"T R":Quest.Keys.ContainsKey(p)?"T K":"T";
-                Label(c,icon,Ui.GoldInk,icon.Length>1?.3:.45);
-            }
-            else if(Quest?.Keys.ContainsKey(p)==true)
-            {
-                dc.DrawRectangle(Gilt,null,Cell(c,.36),4,4);Label(c,Quest.Runes.ContainsKey(p)?"R":"K",Ui.GoldInk,.45);
-            }
             else if(Stairs.TryGetValue(p,out string way))
             {
                 dc.DrawRectangle(Gilt,null,Cell(c,.365),4,4);
@@ -102,19 +91,6 @@ internal sealed class DungeonBoard:Control
             else if(here)Label(c,"IN",Ui.GoldInk,.35);
             else if(Preview.TryGetValue(p,out var ch))
             {
-                if(ch.Trial is {} trial)
-                {
-                    string tag=trial.Kind switch
-                    {
-                        Triforge.Api.TrialKind.SpikePit=>"PIT",Triforge.Api.TrialKind.Spikes=>"SPIKE",Triforge.Api.TrialKind.Boss=>"BOSS",Triforge.Api.TrialKind.Champion=>"MINI",
-                        Triforge.Api.TrialKind.Prisoner=>"SOS",Triforge.Api.TrialKind.Merchant=>"SHOP",
-                        Triforge.Api.TrialKind.Waves=>"x3",Triforge.Api.TrialKind.Runes=>"RUNE",
-                        Triforge.Api.TrialKind.Hoard=>"LOOT",Triforge.Api.TrialKind.Reward=>"GIFT",
-                        _=>trial.Kind.ToString().ToUpperInvariant()
-                    };
-                    Label(c,tag,trial.Combat?Enemy:Ui.Cream,tag.Length>4?.205:tag.Length>2?.265:.32);
-                    continue;
-                }
                 bool enemy=ch.Guards.Count>0,chest=ch.Prize.HasValue;
                 if(chest)
                 {
@@ -145,29 +121,6 @@ internal sealed class DungeonBoard:Control
         {
             var c=Centre(p);
             IBrush Metal(bool big)=>big?Ui.Gold:Brushes.LightCyan;
-            if(chamber.Gear!=null || chamber.Passage!=null)
-            {
-                bool source=chamber.Gear!=null;
-                var item=chamber.Gear??chamber.Passage.Tool;
-                var point=new Point(c.X+s*.24,c.Y+s*.24);
-                var ink=item==Triforge.Api.ItemId.Hookshot?Brushes.Aquamarine:Brushes.LightSalmon;
-                double radius=Math.Max(s*.15,5.5);
-                dc.DrawRectangle(source?ink:Ui.GoldInk,new Pen(ink,1.3),new Rect(point.X-radius,point.Y-radius,2*radius,2*radius),3,3);
-                var glyph=new Pen(source?Ui.GoldInk:ink,Math.Max(1.5,radius*.26));
-                Point AtMark(double x,double y)=>new(point.X+x*radius,point.Y+y*radius);
-                if(item==Triforge.Api.ItemId.Hookshot)
-                {
-                    dc.DrawLine(glyph,AtMark(.22,-.65),AtMark(.22,.23));
-                    dc.DrawLine(glyph,AtMark(.22,.2),AtMark(-.14,.57));
-                    dc.DrawLine(glyph,AtMark(-.14,.57),AtMark(-.52,.18));
-                    dc.DrawEllipse(null,glyph,AtMark(.22,-.5),radius*.17,radius*.17);
-                }
-                else
-                {
-                    dc.DrawLine(glyph,AtMark(-.45,.55),AtMark(.2,-.25));
-                    dc.DrawLine(new Pen(glyph.Brush,radius*.50),AtMark(-.18,-.55),AtMark(.59,.07));
-                }
-            }
             if(chamber.Key is {} key)
             {
                 var ink=Metal(key==Triforge.Api.ReceiptId.BigKey);

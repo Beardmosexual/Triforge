@@ -87,14 +87,11 @@ internal sealed class OpenBorders
         var banned=new HashSet<(string,int,int)>();
         foreach(var ev in events.Events)
         {
-            if(ev.Encounter!=null)continue;
             if(ev.Pages.Any(p=>p.Trigger==EventTrigger.Touch || p.Priority==EventPriority.Same))
                 banned.Add((ev.Map,ev.X,ev.Y));
-            if(ev.RoadGate is {} t)
-                for(int d=0;d<=t.Gap;d++)banned.Add((ev.Map,ev.X-t.DX*d,ev.Y-t.DY*d));
         }
         var samples=new Dictionary<int,Func<int,int,int>>();
-        var villages=actors?events.Events.Where(e=>e.Villager!=null || e.Name?.StartsWith("Enter · ")==true)
+        var villages=actors?events.Events.Where(e=>e.Name?.StartsWith("Enter · ")==true)
             .Select(e=>e.Map).ToHashSet():null;
         foreach(var map in actors ? world.Maps.Where(m=>grid.ContainsKey(m.Id) || villages.Contains(EventBook.FieldKey(m.Id))) : positions.Values.AsEnumerable())
         {

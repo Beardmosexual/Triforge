@@ -725,7 +725,6 @@ public static partial class PlayerOam
         }
 
     continue_after_set:
-        if(ZeldaRtl.WalkPose>=0) { yt=0; rt=(byte)ZeldaRtl.WalkPose; }
         value_computed_for_player_oam = yt;
         if (yt != 5) oam_priority_value_2 = oam_priority_value;
 

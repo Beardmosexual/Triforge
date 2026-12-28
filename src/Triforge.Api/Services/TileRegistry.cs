@@ -302,7 +302,6 @@ public sealed partial class TileRegistry
     }
 
     private byte OutdoorsAttr(int x, int y, byte attr) =>
-        MapEventRunner.Instance.BlocksRoad(x,y) ? (byte)TileBehavior.Solid :
         FieldTerrain.CrossingAttr(x,y,s_outdoors.TryGetValue((ModWorldRegistry.Instance.Current, x >> 3, y >> 3), out byte b) ? b : attr);
 
     private int s_pendingRoom = -1;

@@ -113,12 +113,6 @@ internal static class EditorTest
                 .Select(k => (SpriteId)sprite_type[k]).Distinct().Select(OwnGraphics.Describe)));
         if (s_spriteLog > 0 && s_ready && s_frame % s_spriteLog == 0)   // (the story's bytes of the game file: a scene played by the game or by an event, compared)
             Log($"testhere: story at frame {s_frame}: {string.Join(" ", Enumerable.Range(0xF3C5, 8).Select(a => g_ram[a].ToString("X2")))} map {savegame_map_icons_indicator:X2} pendants {link_which_pendants:X2} crystals {link_has_crystals:X2} ow02 {g_ram[0xF282]:X2} ow1B {g_ram[0xF29B]:X2} rupees {link_rupees_goal} bottle {Get_link_bottle_info(0)} sword {link_sword_type}");
-        // Re-entering the starting room loads the requested entrance but
-        // doesn't change the room number, so RoomEntered may never fire.
-        // Wait until the entrance loader has handed control back to play.
-        if (s_state == 3 && s_room && Covering && s_entered < 0 && player_is_indoors != 0 &&
-            main_module_index == 7 && submodule_index == 0 && dungeon_room_index == s_map)
-            s_entered = s_map;
         if (s_entered >= 0 && submodule_index == 0 && Game.World.IsPlaying)
         {
             Log($"testhere: into room {s_entered:X} at frame {s_frame}, Link at {Game.Link.X & 0x1ff},{Game.Link.Y & 0x1ff}, floor {(sbyte)dung_cur_floor}, keys {link_num_keys}");

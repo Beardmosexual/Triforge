@@ -133,7 +133,7 @@ internal static partial class SelfTest
         Check(!d.ApplyButton.IsEnabled && d.Output.Count==0 && d.Canopy.Count==0,"Hand-authored overlay rejects the whole lot without partial clearing");
         Cancel();Pump(w.UndoStep(true));Wait();
         var native=w.DecorModel.ToJson();var nativeFloor=(int[,])w.OpenTiles.Clone();var nativeTop=(int[,])w.OpenUpper.Clone();
-        Open();Check(d.ClearSite.IsChecked==true,"Site clearing defaults on");
+        Open();Check(d.ClearSite.IsChecked!=true && d.MakeHomes.IsChecked!=true,"Clearing and interiors default off");
         d.ClearSite.IsChecked=false;Draw(0,1,1,5,5,10,8);SnapAs("site-before");
         Check(!d.ApplyButton.IsEnabled && d.Output.Count==0 && d.Canopy.Count==0,"Protect scenery when clearing is off");
         d.ClearSite.IsChecked=true;Pump(d.Pending);SnapAs("site-after");
@@ -154,7 +154,7 @@ internal static partial class SelfTest
         Check(grove.Count>2,"Seed generated woodland");Commit();
         Open("Biome brush");d.Species.SelectedIndex=9;Draw(0,1,0,0,0,29,29);Commit();
         var wild=w.DecorModel.ToJson();var forest=(int[,])w.OpenTiles.Clone();var leaves=(int[,])w.OpenUpper.Clone();
-        Open();SnapAs("woodland");Draw(4,2,0,0,0,29,29);SnapAs("settlement");
+        Open();d.ClearSite.IsChecked=true;Pump(d.Pending);SnapAs("woodland");Draw(4,2,0,0,0,29,29);SnapAs("settlement");
         Check(Count()>=5 && grove.Any(g=>g.Any(p=>d.Output.GetValueOrDefault(p)?.Design!=null)),"Village block fits generated woodland and boulders");
         Check(grove.All(g=>!g.Any(d.Output.ContainsKey) || g.All(d.Output.ContainsKey)),"No half-trees after clearing multiple lots");
         var footprint=d.Output.Where(k=>k.Value.Design!=null).ToDictionary(k=>k.Key,k=>k.Value);

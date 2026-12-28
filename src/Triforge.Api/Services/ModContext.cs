@@ -476,38 +476,7 @@ public sealed class ModFileData : ModValues
     private string PathOf(int file) =>
         Path.Combine(Triforge.ZeldaGame.GameFolders.Saves, "mods", _modId, $"file{file}.json");
 
-    // The pause screen polls every frame. Recheck a changed or restored slot only once,
-    // including switches and journal entries that do not change the native save bytes.
-    private bool? _unsaved;
-    private protected override void Changed() => _unsaved = null;
-
-    internal bool HasUnsavedChanges(int file)
-    {
-        if (file != File || file is < 1 or > 3)
-            return false;
-        if (_unsaved is bool cached)
-            return cached;
-        _unsaved = DiffersFromDisk(file);
-        return _unsaved.Value;
-    }
-
-    private bool DiffersFromDisk(int file)
-    {
-        try
-        {
-            string path = PathOf(file);
-            if (!System.IO.File.Exists(path))
-                return !IsEmpty;
-            var saved = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(System.IO.File.ReadAllText(path));
-            if (saved == null || saved.Count != Values.Count)
-                return true;
-            foreach (var (key, value) in Values)
-                if (!saved.TryGetValue(key, out var previous) || !JsonElement.DeepEquals(previous, value))
-                    return true;
-            return false;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return true; }
-    }
+    private protected override void Changed() { }   // written with the game file
 
     /// <summary>The game file played was just named (a new game), not loaded from its save.</summary>
     public bool IsNewFile { get; private set; }
@@ -523,7 +492,6 @@ public sealed class ModFileData : ModValues
     {
         File = file;
         IsNewFile = newFile;
-        _unsaved = newFile ? null : false;
         if (newFile)
             Values.Clear();
         else
@@ -533,10 +501,7 @@ public sealed class ModFileData : ModValues
     internal void Save(int file)
     {
         if (file >= 1 && file <= 3 && !Triforge.ZeldaGame.ZeldaRtl.ForeignGame)   // (a replay, another player's game: not the player's)
-        {
             Write(PathOf(file));
-            _unsaved = null;
-        }
     }
 
     /// <summary>
@@ -594,7 +559,6 @@ public sealed class ModFileData : ModValues
     {
         File = file;
         IsNewFile = false;
-        _unsaved = null;
         Values.Clear();
         foreach (var kv in values)
             Values[kv.Key] = kv.Value;

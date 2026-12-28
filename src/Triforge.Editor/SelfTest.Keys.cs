@@ -76,7 +76,6 @@ internal static partial class SelfTest
             draft.Generate(seed,8+seed%30,seed*11%101,seed*23%101);
             var f=Floor(draft,seed);
             int last=draft.Distances().MaxBy(x=>x.Value).Key;
-            f.Rooms[last]=f.Rooms[last] with {Trial=new DungeonTrial(TrialKind.Boss,seed,0)};
             var route=DungeonKeys.Plan([f],seed%2,seed);
             if(route.Error!=null || route.Boss!=draft.Sides(last).Length || route.States!=Replay([f],route))
                 throw new Exception("Route "+seed+" "+route.Error);
@@ -103,7 +102,7 @@ internal static partial class SelfTest
         w.StartDungeonSketch();var d=w.DungeonTool;
         void Ready(){Pump(d.Pending);Wait();}
         Ready();d.PlaceName.Text="The Amber Labyrinth";d.Seed.Value=576;
-        d.Sliders["Rooms"].Value=20;d.Adventure.SelectedIndex=1;d.LockMode.SelectedIndex=1;Ready();
+        d.Sliders["Rooms"].Value=20;d.LockMode.SelectedIndex=1;Ready();
         Check(d.ApplyButton.IsEnabled && d.KeyRoute.Small>=2 && d.KeyRoute.Boss>=1,"Adventure adds both kinds of locks. "+d.Notice);
         var sample=d.KeyRoute;
         var pick=sample.Chests.Single(t=>t.Value==ReceiptId.BigKey).Key&255;
@@ -115,8 +114,7 @@ internal static partial class SelfTest
         d.LockMode.SelectedIndex=1;Ready();
         Check(sample.Locks.SequenceEqual(d.KeyRoute.Locks) && sample.Chests.SequenceEqual(d.KeyRoute.Chests),"Seed replays keys and doors");
         d.Direction.SelectedIndex=1;d.FloorCount.Value=2;Ready();
-        Check(d.KeyRoute.Error==null && d.KeyRoute.States==Replay(d.Levels,d.KeyRoute) && d.KeyRoute.Boss>0 &&
-            d.Levels.Any(f=>f.Rooms.Values.Any(c=>c.Trial?.Kind==TrialKind.Drop)),"Stairs, drops and key routes agree");
+        Check(d.KeyRoute.Error==null && d.KeyRoute.States==Replay(d.Levels,d.KeyRoute),"Stairs and key routes agree");
         void CheckRooms(bool snapshots)
         {
             foreach(var f in d.Levels)
@@ -140,7 +138,7 @@ internal static partial class SelfTest
             }
         }
         CheckRooms(false);Check(true,"Native floor routes to doors and keys in all 40 adventure chambers");
-        d.FloorCount.Value=1;d.Adventure.SelectedIndex=0;d.Sliders["Enemies"].Value=100;d.Sliders["Treasure"].Value=100;
+        d.FloorCount.Value=1;d.Sliders["Enemies"].Value=100;d.Sliders["Treasure"].Value=100;
         for(int s=4;s<=9;s++)
         {
             d.Style.SelectedIndex=s;Ready();CheckRooms(true);
@@ -149,7 +147,7 @@ internal static partial class SelfTest
         d.Style.SelectedIndex=0;d.Sliders["Enemies"].Value=0;d.Sliders["Treasure"].Value=0;d.Sliders["Details"].Value=0;
         Click(d.ClearButton);Ready();
         int start=d.Plan.Start;
-        d.Plan.Paint(start+1,start);d.Plan.Paint(start+2,start+1,DungeonDraft.Purpose.Boss);
+        d.Plan.Paint(start+1,start);d.Plan.Paint(start+2,start+1,DungeonDraft.Purpose.Rest);
         d.Inspect(start+1);Ready();
         Check(d.KeyRoute.Small==1 && d.KeyRoute.Boss==1 && d.Chambers[start].Key==ReceiptId.SmallKey &&
             d.Chambers[start+1].Key==ReceiptId.BigKey,"Three-room silver to gold progression");

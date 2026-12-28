@@ -29,9 +29,8 @@ internal static partial class SelfTest
             var launch=w.OpenContinent();Wait();
             var d=w.WorldDialog;
             d.Across.SelectedIndex=d.Down.SelectedIndex=d.Extent.SelectedIndex=0;
-            d.Seed.Value=seed;d.Pair.IsChecked=false;d.Adventure.IsChecked=true;
-            d.Locals.IsChecked=true;d.Move.IsChecked=true;
-            Check(d.Generate.IsEnabled && d.Plan.Sites.Settlements.Count>0,"Planned a town at seed "+seed);
+            d.Seed.Value=seed;d.Pair.IsChecked=false;d.Populate.IsChecked=true;
+            d.Move.IsChecked=true;d.Rates[0].Value=100;
             d.Generate.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             for(int i=0;i<2400 && d.Busy;i++)Wait();
             if(d.Failure!=null)throw d.Failure;

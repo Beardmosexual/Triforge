@@ -22,7 +22,7 @@ internal sealed partial class FieldTerrain
         public List<Pair> WorldPairs {get;set;}
         public sealed record Pair(int Light,int Dark);
     }
-    private sealed record Standing(int X,int Y,int Base,ModImage Image,Sunlight.Lamp Lamp=null);
+    private sealed record Standing(int X,int Y,int Base,ModImage Image);
     private sealed record Wave(int X,int Y,ModImage Image);
     private readonly List<Standing> _props=new();
     private readonly List<Wave> _waves=new();
@@ -57,7 +57,6 @@ internal sealed partial class FieldTerrain
         }
     }
     private readonly Dictionary<(int,int),Liftable> _liftables=new();
-    private FieldCritters _critters;
     private int _phase=-1;
     private static readonly Dictionary<ModWorld,FieldTerrain> Fields=new();
 
@@ -78,7 +77,6 @@ internal sealed partial class FieldTerrain
         if(marks==null && foreground==null)return;
         marks??=new();
         int[] lower=m.GetTiles(),upper=BookUpper.Decode(m.Upper,lower.Length);
-        SceneryAudio.Attach(world,m,marks,lower,upper);
         var field=new FieldTerrain();
         var animated=new Dictionary<(int,int,int,int),ModImage>();
         ModImage Motion(uint[] px,int tile,int kind,int x,int y)
@@ -172,8 +170,6 @@ internal sealed partial class FieldTerrain
                             tiles.SetOutdoors(world,x*16+(q&1)*8,y*16+(q>>1)*8,(TileBehavior)type);
                     }
             }
-            if(owns && glow is SpectralMotion.Pool or SpectralMotion.Lava && mark.Surface>=0)
-                field._hazards[pos]=(glow,mark.Surface);
             if(!owns || covered.Contains(pos))continue;
             uint[] art=ReadTile(up);
             // The crown is independently Y-sorted below. Leave the ground
@@ -272,16 +268,10 @@ internal sealed partial class FieldTerrain
                     }
                     var sprite=lifted && SpectralMotion.Kind(mark.Terrain,mark.Plant)==SpectralMotion.Crystal
                         ?Motion(px,mark.Crown,SpectralMotion.Crystal,x,y):new ModImage(16,16,px);
-                    // Keep each lit pane in its original Y-sorted image. An actor
-                    // or tree in front of the building can still hide the light.
-                    var lamp=lifted && mark.Terrain=="structure" && mark.Crown==upper[y*m.Width+x]
-                        ?Sunlight.Fixture(mark.Design,x-left,right-left+1,foot-y,left,foot,m.Id,px):null;
-                    field._props.Add(new(x*16,y*16,bottom,sprite,lamp));
+                    field._props.Add(new(x*16,y*16,bottom,sprite));
                 }
             }
         }
-        field._critters=FieldCritters.Plan(m,marks,foreground,lower,upper,solid,types,MapEventRunner.Instance.Book,book.WorldPairs);
-        field._settlement=Survey(m.Width,m.Height,lower,marks);
         Fields[world]=field;
         Game.Log.Write("Terrain",$"Field {m.Id}, {field._props.Count} standing cells, {field._waves.Count} animated banks, {raised} separated upper cells");
     }
@@ -330,7 +320,6 @@ internal sealed partial class FieldTerrain
     internal static void Draw()
     {
         if(Fields.Count==0 || Game.World.IsIndoors || ModWorldRegistry.Instance.Current is not {} world)return;
-        Hearth.CampLighting();
         int phase=(int)(ModHooks.Frame/ShoreMotion.Ticks)&7;
         if(RegionScroll.Visible is {} view)
             foreach(var n in view)
@@ -351,14 +340,11 @@ internal sealed partial class FieldTerrain
             foreach(var wave in field._waves)
                 Game.World.Tiles.AdvanceBank(world,wave.X,wave.Y,wave.Image,phase);
         }
-        field._critters?.Draw(dx,dy);
         foreach(var item in field._props)
         {
             if(item.X+dx-BG2HOFS_copy2 is < -384 or > 640 || item.Y+dy-BG2VOFS_copy2 is < -240 or > 464)continue;
             int x=item.X+dx,y=item.Y+dy;
-            if(item.Lamp is {} lamp && Sunlight.Light(lamp,x,y,ModHooks.Frame) is >0 and var lit)
-                Game.Graphics.DrawWorldStanding(lamp.Frames,lit-1,x,y,item.Base+dy);
-            else Game.Graphics.DrawWorldStanding(item.Image,item.Image.FrameCount>1?phase:0,x,y,item.Base+dy);
+            Game.Graphics.DrawWorldStanding(item.Image,item.Image.FrameCount>1?phase:0,x,y,item.Base+dy);
         }
     }
 
@@ -375,13 +361,11 @@ internal sealed partial class FieldTerrain
                obj.Y>=64 && obj.Y>=Triforge.ZeldaGame.OwBigArea.TilesHigh)continue;
             int tile=Game.World.Overworld.GetTile(obj.X,obj.Y);
             bool present=tile==obj.Native;
-            bool cleared=obj.Broken && obj.Present && tile==AfterLift(obj);
             obj.Broken=false;
             if(obj.Present==present)continue;
             Game.World.Tiles.AdvanceBank(world,x,y,obj.Frames,present?0:1);
             if(!present)obj.Lift();
             obj.Present=present;
-            if(cleared)field.Find(world,obj);
         }
     }
 }

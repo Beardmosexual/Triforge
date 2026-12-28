@@ -175,8 +175,6 @@ internal sealed partial class ModSpriteRunner
         return (uint)i < (uint)s_slotAge.Length ? s_slotAge[i] : 0;
     }
 
-    internal void AttachWalker(int k, EventActorType.State state) => s_slotData[k - ExtSpriteSlots.First] = state;
-
     internal T DataAt<T>(int k) where T : class, new()
     {
         int i = k - ExtSpriteSlots.First;

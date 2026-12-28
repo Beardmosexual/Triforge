@@ -122,34 +122,8 @@ public sealed partial class MainWindow
 
     // Mirror the little world sprites on the room preview without baking
     // them into the tiles. Each player can own a different set of upgrades.
-    internal static void PreviewHearth(Picture image,int role,int upgrades=0)
-    {
-        void Place(int icon,int x,int y)
-        {
-            var pixels=HearthArt.Icon(icon).GetPixels();
-            for(int i=0;i<pixels.Length;i++)
-            {
-                uint c=pixels[i];if(c==0)continue;
-                int u=8*x-8+i%16,v=8*y-8+i/16;
-                if((uint)u>=image.Width || (uint)v>=image.Height)continue;
-                int j=(v*image.Width+u)*4;
-                image.Bgra[j]=(byte)(c>>16);image.Bgra[j+1]=(byte)(c>>8);image.Bgra[j+2]=(byte)c;
-            }
-        }
-        if(role==3){Place(9,16,22);return;}
-        if(role==2){Place(6,9,10);return;}
-        if(role!=1)return;
-        Place(5,9,10);Place(14,9,8);
-        for(int i=0;i<3;i++)if((upgrades&1<<i)!=0)
-        {
-            var pos=Hearth.Fixtures[i+1];
-            Place(i==0?10:11+i,pos.X,pos.Y);
-        }
-    }
-
     internal sealed partial class ShapeWindow
     {
-        internal readonly ComboBox Housing=Options("Housing · ordinary","Player cottage","House for sale","Starter + sale homes");
         internal readonly ComboBox HouseLayout=Options("Layout · varied","Open room","Side room","Bent hallway","Divided suite","Winding rooms","Gallery wing");
         internal readonly ComboBox RoomAccess=Options("Doors · occasional locks","Open archways","Unlocked doors","Lock a side room");
         internal readonly ComboBox HomePlan=Options(HomeStyles.Select(s=>"Interior · "+s).ToArray());
@@ -183,7 +157,6 @@ public sealed partial class MainWindow
                     int look=InteriorLook(kind,0,level);
                     int finish=Village?0:HouseTool.SelectedIndex==8?2:Math.Max(0,FinishChoice.SelectedIndex);
                     var example=FurnishHome(kind,finish,HomeVariation,level,_w._ro.Get(look).FloorByte,HomePlanIndex,HomeFloor.SelectedIndex,HouseLayout.SelectedIndex!=1);
-                    if(level==0 && kind==0 && Housing.SelectedIndex>0)ClearCottage(example);
                     var doors=PartitionHome(example,kind,finish,HomeVariation,level,HouseLayout.SelectedIndex,RoomAccess.SelectedIndex);
                     if(level>0)example.Objects[0].Insert(0,HouseStairs(kind)[1]);
                     if((Village?VillageHeight:Storeys).SelectedIndex>level)example.Objects[0].Insert(0,HouseStairs(kind)[0]);
@@ -193,7 +166,6 @@ public sealed partial class MainWindow
                     var exit=level==0?new HomeExit(HomeWidth(kind)*4,HomeHeight(kind)*8-64):null;
                     var shown=CaveGrowth.Preview(room.Picture,new RoomRelief("home",[]){Home=doors},front:exit);
                     if(level==0 && kind<2)
-                        PreviewHearth(shown,kind==1?3:Housing.SelectedIndex==3?1:Housing.SelectedIndex);
                     picture.Source=Bitmaps.Crop(shown,16,16,example.LayoutByte==0?224:480,example.LayoutByte==28?480:224);
                     (previous as IDisposable)?.Dispose();
                     caption.Text="Example  ·  "+(kind>1?(kind==2?"Castle":"Temple"):HomeStyles[RoomStyle(HomeVariation,finish,level,HomePlanIndex)])+(doors?.Lock>=0?" · Key":"");
@@ -216,7 +188,6 @@ public sealed partial class MainWindow
             HomeFloor.SelectionChanged+=(_,_)=>{show=true;view.Content="Hide room";Preview();};
             sample.SelectionChanged+=(_,_)=>Preview();
             ToolTip.SetTip(sample,"Browse example floors without changing the building or its height.");
-            Housing.SelectionChanged+=(_,_)=>{show=true;view.Content="Hide room";Preview();};
             if(Village)
             {
                 WildSeed.ValueChanged+=(_,_)=>Preview();
@@ -233,9 +204,7 @@ public sealed partial class MainWindow
             ToolTip.SetTip(HomePlan,"Choose furnishings for new homes and shops. Existing rooms keep their contents.");
             ToolTip.SetTip(HouseLayout,"Vary the rooms on each new floor. Gallery wing adds three rooms to houses and shops. The entrance, stairs and shop stay in the public hall.");
             ToolTip.SetTip(RoomAccess,"Walk up to a door to open it. Pick up a gold key on the same floor to open a private room. No dungeon key is spent.");
-            ToolTip.SetTip(Housing,"Reserve new cottages without villagers. The first player cottage is free. Buy others for rupees. A provision shop also sells food.");
-            _homeControls.Children.Add(Housing);
-            _homeControls.Children.Add(HouseLayout);_homeControls.Children.Add(RoomAccess);
+            RoomAccess.SelectedIndex=1;_homeControls.Children.Add(HouseLayout);_homeControls.Children.Add(RoomAccess);
             _homeControls.Children.Add(HomePlan);_homeControls.Children.Add(HomeFloor);_homeControls.Children.Add(Row(view,change));
             _homeControls.Children.Add(sample);
             _homeControls.Children.Add(caption);_homeControls.Children.Add(picture);ShowHomeControls();
@@ -245,7 +214,6 @@ public sealed partial class MainWindow
         {
             int k=HouseTool.SelectedIndex;
             _homeControls.IsVisible=Village?MakeHomes.IsChecked==true:k is 5 or 9 || MakeHomes.IsChecked==true && k is 0 or 1 or 2 or 3 or 4 or 8;
-            Housing.IsVisible=Village || k is 0 or 4 or 8 or 9;
             HomePlan.IsVisible=HomeFloor.IsVisible=Village || k is not (2 or 3);
         }
     }

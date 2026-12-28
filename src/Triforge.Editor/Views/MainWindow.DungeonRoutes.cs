@@ -23,19 +23,10 @@ public sealed partial class MainWindow
 
     internal sealed partial class DungeonWindow
     {
-        internal sealed record Route(string Map,int X,int Y,string Name,int Type,int To,int TX,int TY,int Chapter=0,WorldTool Tool=null,int Lane=0);
+        internal sealed record Route(string Map,int X,int Y,string Name,int Type,int To,int TX,int TY,int Chapter=0,int Lane=0);
         internal IEnumerable<Route> Routes()
         {
-            foreach(var group in Levels.GroupBy(f=>f.Chapter))
-            {
-                Avalonia.PixelPoint? portal=Campaign && Linked?Portals[group.Key]:Door;
-                foreach(var link in PlanRoutes(group.ToList(),Linked?Site:null,portal))
-                {
-                    var tool=Campaign && link.Map==Site.Script?Tools[group.Key]:null;
-                    yield return link with {Chapter=group.Key,Tool=tool};
-                    if(tool!=null || Campaign && link.Map==Site.Script && Facades.ContainsKey(group.Key))yield return link with {Chapter=group.Key,Tool=tool,Lane=1,X=link.X+1,TX=link.TX+1};
-                }
-            }
+            return PlanRoutes(Levels,Linked?Site:null,Door);
         }
         internal static IEnumerable<Route> PlanRoutes(List<Level> levels,DungeonSite site,Avalonia.PixelPoint? door)
         {
@@ -61,12 +52,6 @@ public sealed partial class MainWindow
         }
         private IEnumerable<(int,int)> Thresholds(int room)
         {
-            var level=Levels.First(f=>f.Bank==room>>8);
-            if(level.Quest?.Runes.ContainsKey(room&255)==true)
-            {
-                foreach(int x in new[]{10,15,20})yield return(x,15);
-                yield return(15,20);
-            }
             foreach(var r in Routes())
             {
                 if(r.Map==EventBook.MapKey(true,room))yield return(r.X,r.Y);

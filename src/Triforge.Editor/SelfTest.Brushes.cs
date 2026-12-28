@@ -222,25 +222,18 @@ internal static partial class SelfTest
             w.TestSetBrush(new[,]{{52}}); w.SetTool(PaintTool.Rectangle); Drag(map,0,0,29,29); w.SetTool(PaintTool.Pencil);
             var original=(int[,])w.OpenTiles.Clone();
             if(Environment.GetCommandLineArgs().Contains("--replace-world")) { ReplaceWorldTest(w,assets,log);return; }
-            if(Environment.GetCommandLineArgs().Contains("--frontiers")) { FrontierTest(w,folder,assets,log);return; }
-            if(Environment.GetCommandLineArgs().Contains("--settlements")) { SettlementTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--darkworld")) { DarkWorldTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--continents")) { ContinentTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--village")) { VillageTest(w,folder,assets,log);return; }
-            if(Environment.GetCommandLineArgs().Contains("--saplings")) { SaplingTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--skies")) { BiomeSkyTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--overlays")) { OverlayTest(w,folder,assets,log);return; }
-            if(Environment.GetCommandLineArgs().Contains("--rogues")) { RogueTest(w,folder,assets,log);return; }
-            if(Environment.GetCommandLineArgs().Contains("--encounters")) { EncounterTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--structures")) { StructureTest(w,folder,assets,log);return; }
-            if(Environment.GetCommandLineArgs().Contains("--hearth")) { HearthTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--homelayouts")) { LayoutTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--interiors") || Environment.GetCommandLineArgs().Contains("--residents")) { InteriorTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--flora")) { FloraTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--falls")) { FallsTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--fen")) { FenTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--mosaic")) { MosaicTest(w,folder,assets,log);return; }
-            if(Environment.GetCommandLineArgs().Contains("--hazards")) { HazardTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--spectral")) { SpectralTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--routes")) { RoutingTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--landforms")) { LandformsTest(w,folder,assets,log);return; }
@@ -271,6 +264,15 @@ internal static partial class SelfTest
                     ClickMode(w.GeneratorButtons[tool]);
                     Window opened=tool switch {"World"=>w.WorldDialog,"Dungeon" or "Cave"=>w.DungeonTool,_=>w.Shapes};
                     Check(opened?.IsVisible==true,"Open "+tool+" from Generate");
+                    if(tool=="Encounters")
+                    {
+                        Check(w.Shapes.EnemyCount.Value==0 && !w.Shapes.ApplyButton.IsEnabled,"Enemy placement defaults off");
+                        w.Shapes.EnemyCount.Value=2;
+                        Check(w.Shapes.Population.Count==2 && w.Shapes.Population.All(e=>e.Pages.Single().GameBehavior),"Preview native enemies on request");
+                    }
+                    if(tool is "Dungeon" or "Cave")
+                        Check(w.DungeonTool.Sliders["Enemies"].Value==0 && w.DungeonTool.Sliders["Treasure"].Value==0 &&
+                            w.DungeonTool.Levels.All(l=>l.Rooms.Values.All(c=>c.Guards.Count==0 && !c.Loot.Any())),"No automatic loot or enemies in "+tool);
                     Snap(opened,Path.Combine(folder,tool+"-open.png"));
                     opened.Close();Pause();
                     Check(w.GenerateMode.IsChecked==true && w.Shapes==null && w.WorldDialog==null && w.DungeonTool==null,"Return from "+tool);

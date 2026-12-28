@@ -163,8 +163,6 @@ public sealed partial class MainWindow
             int twin = OppositeField(n.Id);
             if (TerrainTools && twin > 0) Item("Open paired map", () => { var other = Find(Maps, MapKind.Field, twin); if (other != null) { Select(other); ShowInTree(other); } });
             else if (TerrainTools) Item("Generate Dark World…", () => _ = PairMaps([n.Id]));
-            if (TerrainTools && twin > 0) Item("Add missing dark interiors…", () => _ = PairMaps([n.Id],interiorsOnly:true));
-            if (TerrainTools) Item("Give villagers stories…", () => _ = OfferStories(n.Id));
             Item("Shift map…", () => _ = OpenThen(n, ShiftMapAsk));
             l.Add(new Separator());
             Item("New map…", () => _ = NewMapWindow(folder));
@@ -202,8 +200,6 @@ public sealed partial class MainWindow
         else
         {
             Item("Open", () => Select(n));
-            if (TerrainTools && n.Kind == MapKind.Room && PairedRoom(n.Id) is > 0 and var partner)
-                Item("Open paired interior", () => { if (Find(Maps, MapKind.Room, partner) is { } other) { Select(other); ShowInTree(other); } });
             Item("Map properties…", () => _ = OpenThen(n, EditProperties));
             Item("Map details…", () => _ = OpenThen(n, () => { OpenInspector(SideTab.Map); return Task.CompletedTask; }));
             if (n.Kind == MapKind.Area) Item("Shift map…", () => _ = OpenThen(n, ShiftMapAsk));
@@ -521,7 +517,7 @@ public sealed partial class MainWindow
             },
         };
         if (isNew) form.Children.Add(Row("Kind", kinds));
-        var night = new CheckBox { Content = "Generate a Dark World map with a two-way portal", IsChecked = isNew && TerrainTools };
+        var night = new CheckBox { Content = "Generate a Dark World map with a two-way portal", IsChecked = false };
         if (isNew && TerrainTools) form.Children.Add(Row("Companion", night));
         form.Children.Add(Row("Size", new StackPanel { Spacing = 6, Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { width, new TextBlock { Text = "×", VerticalAlignment = VerticalAlignment.Center }, height, new TextBlock { Text = "tiles (one tile = 16 pixels)", Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center } } }, sizes } }));
         form.Children.Add(Row("Tiles", new StackPanel { Spacing = 4, Children = { lookCards, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "or any area:", Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center }, lookBox } } } }));

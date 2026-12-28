@@ -16,8 +16,7 @@ public sealed partial class MainWindow
     internal static bool GeneratedDoor(ScriptEvent e,int lane,out int room)
     {
         room=-1;
-        if(e.Discovery!=0 || e.StoryStone!=0 || e.ShopRecovery!=0 || e.Villager!=null ||
-           e.Encounter!=null || e.Trial!=null || e.DungeonGate!=null || e.RescuedFrom!=0 ||
+        if(
            e.Name?.StartsWith("Enter · ",StringComparison.Ordinal)!=true || e.Pages.Count is <1 or >2 ||
            e.Pages.Any(p=>p.GameBehavior || p.Move!=EventMove.Fixed))return false;
         if(e.Pages.Count==2 && (e.Pages[0].Trigger!=EventTrigger.Action ||
@@ -52,7 +51,7 @@ public sealed partial class MainWindow
             var right=next.FirstOrDefault();
             if(right!=null && (!GeneratedDoor(right,1,out int other) || other!=first))continue;
             bool portal=left.Pages[^1].Sprite==(int)SpriteId.Whirlpool;
-            if(right==null && (!portal || left.RoadGate!=null || !string.IsNullOrEmpty(left.Pages[^1].SelfSwitch)))continue;
+            if(right==null && (!portal || !string.IsNullOrEmpty(left.Pages[^1].SelfSwitch)))continue;
             bool Exit(int lane)=>copy.Events.Any(e=>e.Map==EventBook.MapKey(true,first) && e.X==15+lane && e.Y==28 &&
                 e.Name?.StartsWith("Leave · ",StringComparison.Ordinal)==true && e.Pages is [{Trigger:EventTrigger.Touch,Commands:[{Op:"transfer"} t]}] &&
                 t.Arg(0)==3 && t.Arg(1)==id && (t.Arg(2)==at.X || t.Arg(2)==at.X+lane) && t.Arg(3)-at.Y is >=1 and <=3);

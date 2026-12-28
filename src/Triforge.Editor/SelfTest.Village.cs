@@ -16,7 +16,13 @@ internal static partial class SelfTest
         void Ready(){Pump(d.Pending);Wait();log(d.Village?d.VillageStatus:d.Style+" changed "+d.Output.Count);}
         void Open(string style="Generate village")
         {
-            action=w.ShapePaint(style);Wait();d=w.Shapes;Ready();
+            action=w.ShapePaint(style);Wait();d=w.Shapes;
+            if(d.Village)
+            {
+                Check(d.VillageShop.IsChecked!=true && d.MakeHomes.IsChecked!=true && d.People.IsChecked!=true && d.ClearSite.IsChecked!=true,"Village extras default off");
+                d.ClearSite.IsChecked=d.MakeHomes.IsChecked=d.VillageShop.IsChecked=true;
+            }
+            Ready();
             if(d.Village)Check(d.Title.Contains("Generate village") && d.Style=="Structures","Separate village window");
         }
         void Drag(int x,int y,int a,int b)

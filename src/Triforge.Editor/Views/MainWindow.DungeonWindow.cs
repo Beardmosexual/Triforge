@@ -37,7 +37,7 @@ public sealed partial class MainWindow
         internal Dictionary<int,DungeonDraft.Chamber> Chambers=>Board.Preview;
         internal readonly Dictionary<string,Slider> Sliders=new();
         internal readonly NumericUpDown Seed=new(){Minimum=0,Maximum=999999,Value=7241,Increment=1,FormatString="0",Width=116};
-        internal readonly ComboBox Role=Pick(Purposes);
+        internal readonly ComboBox Role=Pick("Auto","Guard","Treasure","Rest");
         internal readonly ComboBox Style=Pick(["Mixed halls",..DungeonArchitecture.Styles]);
         internal readonly ComboBox LocalStyle=Pick(["Use floor style",..DungeonArchitecture.Styles]);
         internal readonly ComboBox Loot=Pick("Mixed supplies","20 rupees","3 bombs","10 arrows");
@@ -98,7 +98,7 @@ public sealed partial class MainWindow
                 _look=choices[Appearance.SelectedIndex].Room;Refresh();
             };
             ToolTip.SetTip(Appearance,"Walls, tiles and palette for all new rooms");
-            var intro=Line(PlaceName,Appearance,Journey);Journey.IsVisible=!extend && !cave;
+            var intro=Line(PlaceName,Appearance);
             var header=new DockPanel{Margin=new(0,0,0,12)};
             _totals.VerticalAlignment=VerticalAlignment.Center;
             DockPanel.SetDock(_totals,Dock.Right);header.Children.Add(_totals);header.Children.Add(intro);
@@ -115,16 +115,15 @@ public sealed partial class MainWindow
             Meter("Rooms",extend?7:cave?8:12,cave?1:2,48,true);Meter("Branching",55,0,100,true);Meter("Loops",36,0,100,true);
             left.Children.Add(Line(new TextBlock{Text="Seed",Foreground=Ui.Cream,VerticalAlignment=VerticalAlignment.Center,Width=60},Seed));
             Seed.ValueChanged+=(_,_)=>{if(!_mute)Generate();};
-            TrialTools(left);
             if(!cave && !extend)KeyTools(left);
             left.Children.Add(Head("Inside the rooms"));
-            Meter("Details",64,0,100);Meter("Enemies",cave?25:48,0,100);Meter("Treasure",24,0,100);
+            Meter("Details",64,0,100);Meter("Enemies",0,0,100);Meter("Treasure",0,0,100);
             if(cave)ToolTip.SetTip(Sliders["Details"],"Grow cave formations and shallow pools to match the theme. Zero leaves bare rock.");
             else ToolTip.SetTip(Sliders["Details"],"Dress the walls, set floor patterns and group furnishings around the aisles. Zero keeps the room bare.");
             left.Children.Add(Loot);
             AddThemes(left,choices);
             {
-                if(!cave)Air.SelectedIndex=6;
+                Air.SelectedIndex=6;
                 left.Children.Add(Head("Screen overlay"));left.Children.Add(Air);
                 ToolTip.SetTip(Air,"Applied to new rooms only. Fine-tune the motion in each room’s Map properties.");
                 Air.SelectionChanged+=(_,_)=>{if(!_mute)Refresh();};
@@ -135,7 +134,7 @@ public sealed partial class MainWindow
             RefineButton=ButtonFor("Refine",()=>{Remember();Plan.Connect();Plan.Variation++;Refresh();});
             ToolTip.SetTip(ShuffleButton,"Generate every floor around the rooms you drew. Gold outlines stay in place.");
             ToolTip.SetTip(RefineButton,"Keep the floor, reconnect any gaps and shuffle the interiors, guards and treasure.");
-            left.Children.Insert(left.Children.IndexOf(Adventure)+1,Line(ShuffleButton,RefineButton));
+            left.Children.Insert(0,Line(ShuffleButton,RefineButton));
             var middle=new DockPanel();
             InitFloors(middle);
             var bar=new WrapPanel{Margin=new(0,0,0,8)};
@@ -166,7 +165,7 @@ public sealed partial class MainWindow
             middle.Children.Add(new Border{Child=Board,Background=Ui.MapBack,CornerRadius=new(9),Padding=new(5),ClipToBounds=true});
             var right=new StackPanel{Spacing=6};
             right.Children.Add(_title);right.Children.Add(_image);right.Children.Add(_info);right.Children.Add(_go);
-            if(!extend){EntranceTools(right);if(!cave)JourneyTools(right);}
+            if(!extend)EntranceTools(right);
             right.Children.Add(Head("This room"));right.Children.Add(Role);right.Children.Add(LocalStyle);
             ToolTip.SetTip(LocalStyle,"Keep a specific style for this room when refining the layout.");
             LocalStyle.SelectionChanged+=(_,_)=>{
@@ -255,7 +254,7 @@ public sealed partial class MainWindow
             }
             int p=Board.Selected;var room=Chambers[p];
             _mute=true;Role.SelectedIndex=(int)Plan.Role(p);Role.IsEnabled=p!=Plan.Start;
-            LocalStyle.SelectedIndex=Plan.Styles.GetValueOrDefault(p);LocalStyle.IsEnabled=room.Trial==null && (!_extend || p!=Plan.Start);_mute=false;
+            LocalStyle.SelectedIndex=Plan.Styles.GetValueOrDefault(p);LocalStyle.IsEnabled=(!_extend || p!=Plan.Start);_mute=false;
             _go.IsVisible=Board.Stairs.TryGetValue(p,out string way);
             _go.Content="Follow stairs  "+way;
             _title.Text=$"{room.Name}  ·  {p%16+1}, {p/16+1}";
@@ -265,28 +264,16 @@ public sealed partial class MainWindow
             _info.Text=(doors==1?"1 door":$"{doors} doors")+(prize==null?"":"   ·   "+prize)+
                 (room.Guards.Count==0?"":"\n"+string.Join(", ",room.Guards.GroupBy(g=>g.Type).Select(g=>$"{g.Count()} × {System.Text.RegularExpressions.Regex.Replace(((SpriteId)g.Key).ToString(), "([a-z])([A-Z])", "$1 $2")}")));
             if(!Cave)ShowKeyInfo(room);
-            if(room.ToolChest is {} pickup)_info.Text="Purple chest  ·  "+Arsenal.First(t=>t.Item==pickup.Item).Label+"\n"+_info.Text;
-            if(room.Vault is {} required)_info.Text=(room.Combination.Length>1?CombinationInfo(room.Combination):
-                "Use the "+NameOf(required)+" from below.")+"\n"+_info.Text;
-            if(room.Ward is {} seal)_info.Text="Guard  ·  "+Arsenal.First(t=>t.Item==seal).Label+"\n"+_info.Text;
-            if(room.Trial is {} trial)_info.Text+="\n"+TrialNote(trial);
-            if(GuardianStyle.Find(room.Regent) is {} regent)
-            {
-                bool minor=room.Trial?.Kind==TrialKind.Champion;
-                _info.Text=regent.Title(minor)+" · "+(minor?GuardianStyle.Cue(regent.Shift):regent.Signature)+"\n"+_info.Text;
-            }
-            _totals.Text=(Count>1?$"{Levels.Sum(f=>f.Rooms.Count)} total   /   {FloorName(Current.Number)}    ":"")+$"{Plan.Rooms.Count} rooms    ·    {Plan.Doors.Count} links    ·    {Chambers.Values.Sum(r=>r.Guards.Count)} enemies    ·    {Chambers.Values.Sum(r=>r.Loot.Count())} chests    ·    {Chambers.Values.Count(r=>r.Trial!=null)} special";
-            if(QuestMode)_totals.Text=$"{Levels.Sum(l=>l.Rooms.Count)} rooms   ·   {Levels.Sum(l=>l.Quest.Locks.Count+(l.Boss<0?0:l.Draft.Sides(l.Boss).Length))} locks   ·   {ChapterCount} boss"+(Campaign?"es":"");
+            _totals.Text=$"{Plan.Rooms.Count} rooms, {Plan.Doors.Count} links, {Chambers.Values.Sum(r=>r.Guards.Count)} enemies, {Chambers.Values.Sum(r=>r.Loot.Count())} chests";
             int lost=Plan.Rooms.Count-Plan.Distances().Count;
             bool alone=Plan.Rooms.Count==1;
             string error=string.IsNullOrWhiteSpace(PlaceName.Text)?"Give this place a name.":lost>0?$"{lost} rooms are cut off. Draw a link or choose Refine.":
                 alone && (!Cave || _extend || Count>1)?"Draw from the starting room or choose Generate to fill the floor.":
                 _patrols.Count==0 && (Dial("Enemies")>0 || Plan.Roles.ContainsValue(DungeonDraft.Purpose.Guard))?
                     "No compatible enemies found. Set Enemies to zero and remove guard assignments.":null;
-            error??=FloorProblem()??TrialProblem()??KeyRoute.Error;
-            if(QuestMode)error??=JourneyProblem();
+            error??=FloorProblem()??KeyRoute.Error;
             ApplyButton.IsEnabled=error==null;_warning.Foreground=error==null?Ui.Muted:Ui.Bad;
-            _warning.Text=error??(QuestMode?JourneyNotice():Plan.Rooms.Count>Dial("Rooms")?"Your drawing takes priority over the room count.":
+            _warning.Text=error??(Plan.Rooms.Count>Dial("Rooms")?"Your drawing takes priority over the room count.":
                 "Refine shuffles this floor. Generate fills all floors. One undo step restores the project.");
             Board.InvalidateVisual();
             if(render)Pending=RenderRoom(_request,p,room);
@@ -303,27 +290,19 @@ public sealed partial class MainWindow
                 if(Cave && !(_extend && p==Plan.Start))
                     (room,pic)=await CaveGrowth.Fit(Current,p,room,KeyValue,Dial("Details"),InteriorTheme,pic);
                 if(request!=_request || _closed)return;
-                if(room.ToolChest!=null && Current.Draft.CheckPaths(p,room,pic.Attributes,false) is {} blocked)
-                    _info.Text+="\n"+blocked;
-                var chest=room.ToolChest==null?null:await _owner.SpritePicture((int)SpriteId.PurpleChest);
-                if(request!=_request || _closed)return;
-                bool runes=Current.Quest?.Runes.ContainsKey(p)==true;
-                if(room.Passage!=null || room.Trial!=null || room.Vault.HasValue || room.Ward.HasValue || room.Relief!=null || !(_extend && p==Plan.Start) && CaveOverlay!=null)
+                bool runes=false;
+                if(room.Relief!=null || !(_extend && p==Plan.Start) && CaveOverlay!=null)
                 {
                     var sample=CaveGrowth.Preview(pic.Picture,room.Relief);
-                    if(room.Trial!=null)TrialPreview(sample,room.Trial);
-                    if(room.Vault is {} tool)VaultPreview(sample,tool,plan:room.Combination);
-                    if(room.Ward is {} ward)VaultPreview(sample,ward,true);
-                    if(room.Passage!=null)PassagePreview(sample,room.Passage);
                     if(!(_extend && p==Plan.Start) && CaveOverlay is {} sky)
                     {
                         var fx=new FieldAtmosphere();
                         fx.Render(sample.Width,sample.Height,sky,120);
                         for(int y=0;y<sample.Height;y++)fx.Composite(sample.Bgra,y*sample.Width*4,y);
                     }
-                    _image.Set(Bitmaps.From(sample),room.Guards,runes,room.ToolChest,chest);
+                    _image.Set(Bitmaps.From(sample),room.Guards,runes);
                 }
-                else _image.Set(Bitmaps.From(pic.Picture),room.Guards,runes,room.ToolChest,chest);
+                else _image.Set(Bitmaps.From(pic.Picture),room.Guards,runes);
             }
             catch(Exception ex)
             {
@@ -334,15 +313,9 @@ public sealed partial class MainWindow
         private async Task Commit()
         {
             if(_busy || !ApplyButton.IsEnabled || string.IsNullOrWhiteSpace(PlaceName.Text))return;
-            _busy=true;ApplyButton.IsEnabled=false;_body.IsEnabled=false;Journey.IsEnabled=PlaceName.IsEnabled=Appearance.IsEnabled=false;_request++;
+            _busy=true;ApplyButton.IsEnabled=false;_body.IsEnabled=false;PlaceName.IsEnabled=Appearance.IsEnabled=false;_request++;
             try
             {
-                if(QuestMode)
-                {
-                    var data=_combatData=_owner._sprites??await GameSprites.Load(_owner._data.DataPath);
-                    foreach(var f in Levels.Where(f=>f.Boss>=0))
-                        if(!CanFight(f.Guardian,data))throw new InvalidOperationException("The starting sword cannot harm this boss. Check weapon damage in the database.");
-                }
                 int n=0,total=Levels.Sum(f=>f.Rooms.Count);
                 foreach(var level in Levels)
                 foreach(var (p,initial) in level.Rooms.ToArray())
@@ -366,14 +339,13 @@ public sealed partial class MainWindow
                     if(problem!=null)throw new InvalidOperationException($"{FloorName(level.Number)} · Room {p%16+1}, {p/16+1}. {problem}");
                 }
                 await PrepareEntrance();
-                if(QuestMode && JourneyProblem() is {} issue)throw new InvalidOperationException(issue);
                 if(_closed)return;
                 Accepted=true;Close();
             }
             catch(Exception ex)
             {
                 if(_closed)return;
-                _busy=false;_body.IsEnabled=true;Journey.IsEnabled=PlaceName.IsEnabled=Appearance.IsEnabled=true;_warning.Foreground=Ui.Bad;
+                _busy=false;_body.IsEnabled=true;PlaceName.IsEnabled=Appearance.IsEnabled=true;_warning.Foreground=Ui.Bad;
                 _warning.Text=ex.Message;ApplyButton.IsEnabled=true;
             }
         }

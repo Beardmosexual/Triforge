@@ -136,15 +136,6 @@ public sealed partial class GameStory
     private int Ask(int rule)
     {
         var r = s_rules[rule];
-        // A project can start at story step zero. The original opening
-        // disables sword input and discards saves there. Allow both inside
-        // generated adventures without moving the story or overriding mods.
-        if (r == null && rule == GameHost.kStoryEquipment &&
-            RoomBook.InAdventure(dungeon_room_index, player_is_indoors != 0))
-            return 1;
-        if (r == null && rule == GameHost.kStorySaveOnDeath &&
-            RoomBook.QuestRules(dungeon_room_index, player_is_indoors != 0, true))
-            return 1;
         if (r == null)
             return rule == GameHost.kStoryIntro && ModHost.Story.FirstStartingPoint >= 0 ? 0 : -1;
         try { return r() ? 1 : 0; }

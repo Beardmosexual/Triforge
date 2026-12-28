@@ -104,11 +104,7 @@ internal static partial class ModHooks
         GameCutscenes.Instance.Reset();
         ExtCamera.BackToLinkOffScreen();
         LetGo();
-        DarkForms.Reset();
-        Hearth.Reset();
-        CritterCare.Reset();
         LinkGraphics.Instance.OnStateLoaded();
-        FieldTerrain.ClearExposure();
         s_stateLoaded = true;
     }
 
@@ -127,9 +123,6 @@ internal static partial class ModHooks
     public static void Start()
     {
         Started = true;
-        Engine.GameSave.InGeneratedQuest = () => RoomBook.InAdventure(dungeon_room_index, player_is_indoors != 0);
-        Engine.GameSave.HasUnsavedFileData = file => ModLoader.EventsFileData.HasUnsavedChanges(file)
-            || DungeonRegistry.Instance.HasUnsavedInventory(file);
         Triforge.Engine.Play.SessionFingerprint.ModsProvider = () => System.Linq.Enumerable.Select(ModLoader.Contexts, c =>
             new Triforge.Engine.Play.ModPrint(c.Mod.Id, c.Mod.Name, c.Mod.Version?.ToString() ?? "",
                 Triforge.Engine.Play.SessionFingerprint.HashFile(c.Mod.GetType().Assembly.Location)));   // a game played together: the mods it has
@@ -149,7 +142,6 @@ internal static partial class ModHooks
         ModHost.Events.SpriteKilled = SpriteKilled;
         ModHost.Events.TerrainBroken = (kind, x, y) =>
         {
-            FieldTerrain.Broken(kind,x,y);
             if (EventHub.Instance.World.TerrainBroken.HasHandlers)
                 EventHub.Instance.World.TerrainBroken.Raise(new TerrainArgs((Terrain)kind, x, y));
         };
@@ -161,35 +153,15 @@ internal static partial class ModHooks
         ModHost.Events.Bonk = () => EventHub.Instance.Player.Bonked.Raise(new FrameArgs(s_frame));
         ModHost.Player.LinkDamage = dmg =>
         {
-            int source = s_linkHitBy.frame >= s_frame - 1 ? s_linkHitBy.slot : -1;
+            if (!EventHub.Instance.Player.Damaging.HasHandlers)
+                return dmg;
+            var a = new DamageArgs { Amount = dmg, Attacker = s_linkHitBy.frame >= s_frame - 1 ? ActorTable.At(s_linkHitBy.slot) : null };
             s_linkHitBy = (-1, -10);
-            if (EventHub.Instance.Player.Damaging.HasHandlers)
-            {
-                var a = new DamageArgs { Amount = dmg, Attacker = source >= 0 ? ActorTable.At(source) : null };
-                EventHub.Instance.Player.Damaging.Raise(a);
-                dmg = a.Cancel ? (byte)0 : (byte)System.Math.Clamp(a.Amount, 0, 0xa0);
-            }
-            dmg = FieldEncounters.AcceptDamage(source, dmg);
-            // Ease ordinary hits along the campaign route. Keep environmental
-            // damage, champions and guardian fights on their own rules.
-            if (dmg > 4 && (uint)source < 16 && FieldEncounters.Rank(source) < 4 &&
-                (player_is_indoors != 0
-                    ? RoomBook.IsMade(dungeon_room_index) && !RoomBook.GuardianRoom(dungeon_room_index)
-                    : WorldBook.OnStartingRoute(WorldBook.MapOf(Game.World.ModWorlds.Current))))
-                return RoomBook.Difficulty().Hit(dmg);
-            return dmg;
+            EventHub.Instance.Player.Damaging.Raise(a);
+            return a.Cancel ? (byte)0 : (byte)System.Math.Clamp(a.Amount, 0, 0xa0);
         };
         ModHost.Enemies.SpriteDamage = (k, dmg) =>
         {
-            if (player_is_indoors!=0 && MapEventRunner.Instance.ShieldedActor(dungeon_room_index,k,sprite_type[k]))
-            {
-                if (dmg>0 && MapEventRunner.Trace)
-                    Game.Log.Write("Events",$"Guard blocked {dmg} damage room:{dungeon_room_index:X} sprite:{k}");
-                s_hitClass.Remove(k);
-                return 0;
-            }
-            if (dmg is >0 and <240 && s_hitClass.TryGetValue(k,out var strike) && !strike.thrown && !strike.hammer)
-                dmg=FieldEncounters.TrailHit(k,strike.cls,dmg);
             if (!EventHub.Instance.Sprites.Damaging.HasHandlers || dmg == 0)
                 return dmg;
             var hit = s_hitClass.Remove(k, out var h) ? h : (cls: -1, hammer: false, thrown: false);
@@ -235,7 +207,6 @@ internal static partial class ModHooks
             SaveMods.Record();   // which mods (and versions) this file was saved with
             foreach (var d in ModLoader.FileStores)
                 d.Save(file);
-            DungeonRegistry.Instance.ForgetSavedInventory();
         };
         ModHost.Events.FileCopied = (from, to) =>
         {
@@ -410,19 +381,17 @@ internal static partial class ModHooks
     }
 
     /// <summary>The player's buttons this frame and the previous one, before any mod changed them.</summary>
-    internal static void EncounterSource(int slot) => s_linkHitBy = (slot, s_frame);
     internal static Buttons HeldButtons, RawPrevious;
 
     /// <summary>Before a game frame: input event (may change the buttons), then Game.Events.Frame.Starting.</summary>
     public static int BeforeFrame(int inputs)
     {
         GraphicsRegistry.Instance.BeginFrame();
-        inputs=RegionScroll.Step(inputs);
-        FieldTerrain.TrackRoutes();
-        DarkForms.Sync();
         LinkMoves.BeforeFrame();
         RawPrevious = HeldButtons;
         HeldButtons = (Buttons)(inputs & 0xfff);
+        inputs=RegionScroll.Step(inputs);
+        FieldTerrain.TrackRoutes();
         ModControls.BeforeFrame();
         GameMouse.Instance.BeforeFrame();
         if (EventHub.Instance.Input.Read.HasHandlers)
@@ -433,8 +402,6 @@ internal static partial class ModHooks
             EventHub.Instance.Input.Read.Raise(s_input);
             inputs = (inputs & ~0xfff) | ((int)s_input.Held & 0xfff);
         }
-        inputs = FieldEncounters.ThawInput(inputs);
-        inputs = DarkForms.Controls(inputs,RawPrevious);
         inputs = ItemUsing(inputs);
         inputs = GameCutscenes.Instance.Inputs(inputs);
         s_prevButtons = (Buttons)(inputs & 0xfff);
@@ -444,7 +411,6 @@ internal static partial class ModHooks
         LinkWornGear.Instance.BeforeFrame();
         LinkLimits.Instance.BeforeFrame();
         (ZeldaGame.Sprite.AskedForA, ZeldaGame.Sprite.WareTouched, GamePeople.Asked) = (-1, -1, null);   // (told again by the sprites of this frame)
-        FieldTerrain.BeforeExposure();
         return inputs;
     }
 
@@ -453,8 +419,6 @@ internal static partial class ModHooks
     {
         var f = new FrameArgs(s_frame);
         LinkLimits.Instance.AfterFrame();
-        FieldTerrain.AfterExposure();
-        RegionScroll.EndFrame();
         PlayerCharacter.Instance.DrawHeldPicture();
         if (!s_started)
         {
@@ -491,8 +455,6 @@ internal static partial class ModHooks
                 s_namedFile = 0;
                 foreach (var d in ModLoader.FileStores)
                     d.Open(file, newFile);
-                Hearth.Reset();
-                CritterCare.Reset();
                 RoomRegistry.Instance.FlagsFromFileData();
                 Engine.Play.ExploredPlaces.Open(file, newFile);   // (before the engine does: FileStarted's mods may ask for them)
                 ModWorldRegistry.Instance.NewFile();   // a game file starts in the game's own overworld (house, sanctuary...)
@@ -660,10 +622,9 @@ internal static partial class ModHooks
         EventHub.Instance.Frame.Ended.Raise(f);
         SaveMods.DrawSigns();   // the file select: a warning sign before files saved with other mods
         FieldTerrain.TrackRoutes();
+        RegionScroll.EndFrame();
         MapEventRunner.Instance.AfterFrame();   // the game data's events with commands
         WorldBook.AfterFrame();                 // the game data's own maps: their music and weather
-        CritterCare.Frame();
-        DarkForms.Draw();
         TextRegistry.Instance.AfterFrame();
         Snapshot();
         GraphicsRegistry.Instance.RunParticles();

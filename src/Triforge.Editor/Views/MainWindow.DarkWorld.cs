@@ -53,7 +53,7 @@ public sealed partial class MainWindow
             select p).First();
     }
 
-    private static void PairFields(EventBook book,DecorBook decor,BookMap light,BookMap dark,PixelPoint day,PixelPoint night,int discovery=0)
+    private static void PairFields(EventBook book,DecorBook decor,BookMap light,BookMap dark,PixelPoint day,PixelPoint night)
     {
         int Place(BookMap from,BookMap to,PixelPoint pos,PixelPoint target,string title)
         {
@@ -61,8 +61,7 @@ public sealed partial class MainWindow
             var page=e.Pages[0];
             page.Priority=EventPriority.Below;
             page.Trigger=EventTrigger.Touch;
-            e.Discovery=discovery==0?0:from==light?discovery:3;
-            page.Sprite=e.Discovery==0?(int)SpriteId.Whirlpool:-1;
+            page.Sprite=(int)SpriteId.Whirlpool;
             page.Commands.Add(new EventCommand("transfer",null,3,to.Id,target.X,target.Y+3,2,1));
             book.Events.Add(e);
             return e.Id;
@@ -114,12 +113,11 @@ public sealed partial class MainWindow
         if(_decor.WorldPairs.Count==0)_decor.WorldPairs=null;
     }
 
-    private async Task PairMaps(int[] ids,bool fresh=false,bool interiorsOnly=false)
+    private async Task PairMaps(int[] ids,bool fresh=false)
     {
         if(_painting || _picking || WorldDialog!=null || Shapes!=null || ids.Length==0)return;
         if(!fresh && await Dialogs.Ask(this,"Generate Dark World",
-            interiorsOnly?"Add unpaired houses, shops, caves and dungeons to this pair's Dark World field? Free lots may replace plants with buildings and connecting paths. Existing interiors and campaign gates stay in place. Undo removes the additions together.":
-            $"Create a twisted outdoor counterpart for each of {ids.Length} unpaired field(s)? Adds portals and altered homes, shops, caves and dungeons where space allows. Existing rooms and story events stay in place. Undo removes the new maps together.",
+            $"Create a twisted outdoor counterpart for each of {ids.Length} unpaired field(s)? Adds portals. Existing rooms and story events stay in place. Undo removes the new maps together.",
             "Generate","Cancel")!=0)return;
         var status=new TextBlock{Text="Looking for clearings…",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(20)};
         var progress=new Window{Title="GD Editor  ·  Dark World",ShowInTaskbar=false,Width=480,Height=142,
@@ -131,8 +129,7 @@ public sealed partial class MainWindow
         try
         {
             if((_open?.Kind!=MapKind.Field || fresh) && Find(Maps,MapKind.Field,ids[0]) is {} first)await Open(first);
-            if(interiorsOnly)await AddNightInteriors(ids[0],t=>status.Text=t);
-            else await MakeDarkFields(ids,t=>status.Text=t,fresh);
+            await MakeDarkFields(ids,t=>status.Text=t,fresh);
         }
         catch(Exception ex){error=ex.Message;}
         finally {busy=false;progress.Close();await modal;}
@@ -240,8 +237,6 @@ public sealed partial class MainWindow
                 sources[set]=WriteRegion(dark,0,canvas,twin,world,decor,set);
                 set++;
                 PairFields(book,decor,field,twin,gates[id],portal);
-                if(book.Events.Any(e=>e.Map==EventBook.FieldKey(id) && e.Name.StartsWith("Enter · ")))
-                    interiors.Add(new(dark,[twin],null,folder.Id,true));
             }
             finally {canvas.CanvasMap.Bitmap?.Dispose();canvas.Close();}
         }

@@ -85,27 +85,5 @@ internal static class DungeonArchitecture
     }
     internal static void Dress(Level floor,int seed,int style,int decor)
     {
-        // Preserve floor space around animated hazards, dialogue and reward objects.
-        // Recess selected corners to make the outline depend on the door approaches.
-        if(decor<=0)return;
-        foreach(int cell in floor.Rooms.Keys.ToArray())
-        {
-            var r=floor.Rooms[cell];
-            if(r.Trial is not {} t || t.Combat)continue;
-            var objects=r.Shape.Objects[0];
-            var corners=new List<Mass>();
-            var order=new[]{0,1,2,3};new Random(t.Seed^seed).Shuffle(order);
-            int howMany=style==1?1:style==2?4:1+((t.Seed>>3)&3);
-            foreach(int i in order.Take(howMany))
-            {
-                int x=i%2==0?13:48,y=i<2?12:46;
-                bool shop=t.Kind is TrialKind.Prisoner or TrialKind.Merchant or TrialKind.Reward or TrialKind.Hoard;
-                int size=shop?16:20;
-                var b=new Mass(i%2==0?0:64-size,i<2?0:64-size,size,size);
-                if(!objects.Remove(RoomObjectBytes.Make(1,0x39,x,y)))continue;
-                corners.Add(b);
-            }
-            foreach(var m in corners)Wall(objects,m);
-        }
     }
 }

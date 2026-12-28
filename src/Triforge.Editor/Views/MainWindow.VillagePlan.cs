@@ -21,7 +21,7 @@ public sealed partial class MainWindow
             var bounds=VillageArea??new PixelRect(0,0,_width,_height);
             var focus=_villageCentre??new PixelPoint(bounds.X+bounds.Width/2,bounds.Y+bounds.Height/2);
             int Dist(PixelPoint p)=>Math.Abs(p.X-focus.X)+Math.Abs(p.Y-focus.Y);
-            bool paired=LightHomes is {Count:>0};
+            bool paired=false;
             int fringe=paired?1:2;
             if(bounds.Width<2+2*fringe || bounds.Height<6)
             {VillageStatus="Allow at least 6 × 6 tiles for a house and its doorway.";return;}
@@ -271,9 +271,7 @@ public sealed partial class MainWindow
                 var b=new PixelPoint(a.X+1,a.Y);
                 if(reserved.Contains(a) || reserved.Contains(b))continue;
                 int roll=Noise(a.X,a.Y,515),index=lots.Count;
-                var twin=LightHomes?.ElementAtOrDefault(index);
-                if(pass==1 && twin==null)break;
-                bool shop=twin!=null?twin.Kind==1:VillageShop.IsChecked==true && (index==0 || theme==1 && index%4==3);
+                bool shop=VillageShop.IsChecked==true && (index==0 || theme==1 && index%4==3);
                 int finish=theme switch {
                     0=>shop?3:roll%3==0?1:2,
                     1=>shop?4:roll%2==0?3:0,
@@ -283,13 +281,7 @@ public sealed partial class MainWindow
                 int roof=theme==0 && finish!=0?3:1+Noise(a.X,a.Y,27)%3;
                 int floors=1+Noise(a.X,a.Y,93)%(VillageHeight.SelectedIndex+1);
                 int width=shop || roll%3==0?8:6;
-                if(twin!=null)
-                {
-                    finish=shop?(twin.Finish==4?3:4):twin.Finish==5?8:5;
-                    floors=Math.Min(twin.Floors,VillageHeight.SelectedIndex+1);
-                    roof=1+(twin.Id+roll)%3;
-                }
-                var h=new House(a.X-(width-2)/2,a.Y-1,width,4+roll%2,twin?.Kind??(shop?1:0),floors,roof,0,
+                var h=new House(a.X-(width-2)/2,a.Y-1,width,4+roll%2,(shop?1:0),floors,roof,0,
                     _villageKey+"-"+index,finish);
                 if(pass==1)
                 {
@@ -298,7 +290,6 @@ public sealed partial class MainWindow
                     continue;
                 }
                 if(TryHouse(h,a,b))continue;
-                if(twin!=null && floors>1 && TryHouse(h with {X=a.X-2,Width=6,Depth=4},a,b))continue;
                 if(width!=6 || floors!=1 || h.Depth!=4)
                     TryHouse(h with {X=a.X-2,Width=6,Depth=4,Floors=1},a,b);
             }

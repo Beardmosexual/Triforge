@@ -133,13 +133,11 @@ public sealed partial class MainWindow
                 var line=new BookRoom{Id=id,Name=title,Place=place.Id,Floor=existing==null?level.Number:floor};
                 if(level.Ways.TryGetValue(p,out int to))line.TravelHigh[1]=to>>8;
                 _places.Rooms.Add(line);
-                line.Relief=room.Relief;line.Regent=room.Regent;
-                line.Music=(int)DepthSong(cave,theme?.Motif,theme?.Warped==true);
+                line.Relief=room.Relief;
                 if(overlay!=null)_places.SetOverlay(id,overlay);
                 _ro.PutExtra(id,room.Shape.Clone());
                 _props.PutExtra(id,(byte[])room.Header.Clone());
                 _rm.PutExtra(id,0,room.Guards,Array.Empty<RmSecret>(),room.Loot.Select(item=>new RmChest(id,false,(int)item)));
-                WriteTrial(place,id,room);
             }
             _drawn.Remove((MapKind.Room,id));_thumbs.Remove((MapKind.Room,id));
         }
@@ -154,27 +152,8 @@ public sealed partial class MainWindow
                 throw new InvalidOperationException("Another event occupies this landing.");
             var link=new ScriptEvent{Id=_book.NewEventId(),Name=r.Name+" · "+name,Map=r.Map,X=r.X,Y=r.Y};
             var page=link.Pages[0];
-            if(previousBoss>0 && r.Map==site.Script)
-            {
-                page.Trigger=EventTrigger.Action;
-                if(r.Tool is {} tool)
-                {
-                    link.Name+=$" · {tool.Label}";
-                    link.RoadGate=new RoadTrial(tool.Item,1,r.Lane);
-                    page.FixedFacing=true;page.Stepping=false;
-                    Tell(page.Commands,$"A seal hums here. {tool.Barrier}. Face north and press Y.");
-                    page=new EventPage{Switch1=previousBoss,SelfSwitch="A",Item=tool.PageItem};
-                }
-                else
-                {
-                    page.Priority=EventPriority.Below;page.Sprite=(int)SpriteId.CrystalSwitch;
-                    page.Commands.Add(EventCommand.Say("The crystal beats[2]in time with a[3]guardian's heart."));
-                    page=new EventPage{Switch1=previousBoss};
-                }
-                link.Pages.Add(page);
-            }
             page.Priority=EventPriority.Below;page.Trigger=EventTrigger.Touch;
-            if(!facade && site is {Arch:false} && r.Map==site.Script && (r.Lane==0 || r.Tool?.Item==ItemId.Hammer))page.Sprite=(int)SpriteId.Whirlpool;
+            if(!facade && site is {Arch:false} && r.Map==site.Script)page.Sprite=(int)SpriteId.Whirlpool;
             page.Commands.Add(new EventCommand("transfer",null,r.Type,r.To,r.TX,r.TY,r.Type==2?1:2,1));
             _book.Events.Add(link);
         }
@@ -189,7 +168,7 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("The floor changed. Open the plan again.");
         var routes=win.Routes().ToList();
         var parts=new List<string>{"rooms"};
-        if(win.QuestMode || routes.Count>0 || win.Levels.Any(f=>f.Rooms.Values.Any(r=>r.Trial!=null)))parts.Add("book");
+        if(routes.Count>0)parts.Add("book");
         var site=win.Linked?win.Site:null;
         if(win.Facades.Count>0)parts.AddRange(["decor",$"tiles:{site.Key}"]);
         if(win.Facades.Values.Any(f=>f.Insets))parts.Add($"upper:{site.Key}");
@@ -199,19 +178,9 @@ public sealed partial class MainWindow
         int first=bottom.Id(bottom.Draft.Start);
         try
         {
-            foreach(var group in win.Levels.GroupBy(l=>l.Chapter))
-            {
-                var start=group.First();
-                destinations.Add(WriteAdventure(win.ChapterName(group.Key),folder,existing,floor,group,win.Cave,
-                    win.CaveOverlay,site,[],start.Id(start.Draft.Start),step,win.InteriorTheme));
-            }
-            if(win.QuestMode)win.WriteQuests(_book,destinations);
-            win.AssignPowers(destinations);
-            for(int i=0;i<destinations.Count;i++)
-                WriteLinks(destinations[i].Name,site,routes.Where(r=>r.Chapter==i),i>0?destinations[i-1].GuardianSwitch:0,win.Facades.ContainsKey(i));
-            if(win.Campaign)win.VerifyToolChain(_book,destinations);
-            if(win.Levels.Any(f=>f.Rooms.Values.Any(r=>r.Trial?.Kind==TrialKind.Prisoner)))
-                await SettleCaptives(_places,_book,step.Maps);
+            destinations.Add(WriteAdventure(name,folder,existing,floor,win.Levels,win.Cave,
+                win.CaveOverlay,site,[],first,step,win.InteriorTheme));
+            WriteLinks(name,site,routes,0,win.Facades.ContainsKey(0));
             if(win.Facades.Count>0)
             {
                 var change=StampGates(site,win.Facades.Values);

@@ -8,8 +8,6 @@ using Triforge.Modding;
 
 namespace Triforge.Api;
 
-public sealed record VillagePerson(int Home, string Name, string Role, string[] Traits, string Interest, string Quirk);
-
 /// <summary>
 /// The game data's events with commands (RPG Maker's events), kept beside its zelda3_assets.dat in
 /// <see cref="FileName"/>: each map's events (a place, pages: conditions, a look, what starts it, the commands), the
@@ -125,32 +123,6 @@ public sealed class EventBook
 /// <summary>An event of a map: its place (16-pixel tiles from the map's top left), its pages (the last one whose conditions hold is the one at work).</summary>
 public sealed class ScriptEvent
 {
-    /// <summary>Optional two-lane crossing. The direction follows the transfer command, 1 up through 4 right.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public RoadTrial RoadGate { get; set; }
-    /// <summary>World crossing under a statue (1), a stone triangle (2), or already exposed (3).</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public int Discovery { get; set; }
-    /// <summary>Positive for a carved story marker. Names its saved blessing switch.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public int StoryStone { get; set; }
-    /// <summary>The local objective that relights this shop's sign and restocks it.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public int ShopRecovery { get; set; }
-    /// <summary>Indoor obstacle with a persistent return route. Does not transfer maps.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public RoadTrial DungeonGate { get; set; }
-    /// <summary>The resident's home and the three traits used to write their editable event script.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public VillagePerson Villager { get; set; }
-    /// <summary>Optional settings for a population marker. Ordinary events never need this.</summary>
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public FieldEncounter Encounter { get; set; }
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public DungeonTrial Trial { get; set; }
-    // The rescued person's event id. The home page appears only after their release.
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
-    public int RescuedFrom { get; set; }
     /// <summary>Its id, unique in the book and never given again (<see cref="EventBook.NewEventId"/>): commands name an event by it, and its self switches are kept under it.</summary>
     public int Id { get; set; }
     /// <summary>A name for the maker; the game does not show it.</summary>
@@ -234,9 +206,6 @@ public sealed class EventPage
     /// <summary>Link has this item (an ItemId; -1: no condition).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]   // (its default is not C#'s: always written, or false / 0 would read back as the default)
     public int Item { get; set; } = -1;
-    /// <summary>One-based enchanted gear family required by this page, zero for none.</summary>
-    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
-    public int GearFamily { get; set; }
     /// <summary>A game sprite shown at the event's place while the page is at work (a SpriteId; -1: nothing shown).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]   // (its default is not C#'s: always written, or false / 0 would read back as the default)
     public int Sprite { get; set; } = -1;

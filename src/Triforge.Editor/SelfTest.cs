@@ -123,32 +123,15 @@ internal static partial class SelfTest
                             if (t.Result[y, x] != own[y, x]) diff++;
                 Log($"area {id:x2} in the game's memory: " + (t.Result == null ? "not reached" : diff == 0 ? "the same tiles as the file" : $"{diff} tiles DIFFERENT"));
             }
-            if (Environment.GetCommandLineArgs().Contains("--atlas"))
-                AtlasTest(folder,Log);
-            else if (Environment.GetCommandLineArgs().Contains("--relics"))
-            {
-                if(!Environment.GetCommandLineArgs().Contains("--brushfield"))throw new InvalidOperationException("Use --brushfield for relics.");
-                RelicTest(folder,Log);
-            }
-            else if (Environment.GetCommandLineArgs().Contains("--chambers"))
+            if (Environment.GetCommandLineArgs().Contains("--chambers"))
             {
                 if(!Environment.GetCommandLineArgs().Contains("--brushfield"))throw new InvalidOperationException("Use --brushfield for chambers.");
                 ChamberTest(w,folder,assets,Log);
-            }
-            else if (Environment.GetCommandLineArgs().Contains("--dungeonitems"))
-            {
-                if(!Environment.GetCommandLineArgs().Contains("--brushfield"))throw new InvalidOperationException("Use --brushfield for dungeon items.");
-                DungeonItemTest(w,folder,assets,Log);
             }
             else if (Environment.GetCommandLineArgs().Contains("--keys"))
             {
                 if(!Environment.GetCommandLineArgs().Contains("--brushfield"))throw new InvalidOperationException("Use --brushfield for keys.");
                 KeyTest(w,folder,assets,Log);
-            }
-            else if (Environment.GetCommandLineArgs().Contains("--trials"))
-            {
-                if(!Environment.GetCommandLineArgs().Contains("--brushfield"))throw new InvalidOperationException("Use --brushfield for trials.");
-                TrialTest(w,folder,assets,Log);
             }
             else if (Environment.GetCommandLineArgs().Contains("--cavegrowth"))
             {
@@ -165,8 +148,7 @@ internal static partial class SelfTest
                 if(!Environment.GetCommandLineArgs().Contains("--brushfield") &&
                     !(Environment.GetCommandLineArgs().Contains("--brushes") && Environment.GetCommandLineArgs().Contains("--connections")))
                     throw new InvalidOperationException("Run --drawdungeon with --brushfield on a test copy.");
-                if(Environment.GetCommandLineArgs().Contains("--quests"))DungeonQuestTest(w,folder,assets,Log);
-                else if(Environment.GetCommandLineArgs().Contains("--connections"))DungeonConnectionTest(w,folder,assets,Log);
+                if(Environment.GetCommandLineArgs().Contains("--connections"))DungeonConnectionTest(w,folder,assets,Log);
                 else DrawDungeonTest(w,folder,assets,Log);
             }
             else if (Environment.GetCommandLineArgs().Contains("--brushes") || Environment.GetCommandLineArgs().Contains("--brushfield")) BrushTest(w, folder, assets, Log);

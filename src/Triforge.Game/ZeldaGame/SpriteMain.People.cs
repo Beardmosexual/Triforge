@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using static Triforge.ZeldaGame.Ram;
 using static Triforge.ZeldaGame.Sprite;
 using static Triforge.ZeldaGame.TypeHelpers;
@@ -4294,18 +4294,8 @@ public static partial class SpriteMain
         new( 4,  8, 0x0ff4, 0),
         new( 4, 11, 0x0338, 0),
     };
-    // Shop logic uses subtype2. The first subtype is cleared on allocation.
-    const byte EventShelf = 0xfe;
     static void SpriteDraw_ShopItem(int k)  // 9ef4ce
     {
-        if (sprite_subtype[k] == EventShelf && main_module_index == 0x0e && submodule_index == 2)
-        {
-            // The text panel is translucent. Keep price digits out of its
-            // lettering and leave wares on the other side of the room visible.
-            int top = ((text_msgbox_topleft - 0x6000) >> 5) * 8;
-            int y = (short)(Sprite_GetY(k) - BG2VOFS_copy2);
-            if (y < top + 64 && y + 24 > top) return;
-        }
         int ware = sprite_subtype2[k], price = WarePrice(ware);
         if (price == kWarePrices[ware - 7])
         {
@@ -4326,36 +4316,6 @@ public static partial class SpriteMain
     static readonly sbyte[] kShopKeeper_ItemX = {-44, 8, 60};
     // port: the three places put out (their sprite slots), to center the items when a mod leaves places empty
     static readonly int[] s_shopRow = new int[3];
-    // Use the regular shop sprite for the picture, price and purchase.
-    internal static void CloseEventShelf(int x,int y)
-    {
-        // The room may also have a native counter or a mod's other wares.
-        // A closed shelf owns only the marked display at these coordinates.
-        for(int k=0;k<16;k++)
-            if(sprite_state[k]!=0 && sprite_type[k]==0xbb && sprite_subtype[k]==EventShelf &&
-               Sprite_GetX(k)==x && Sprite_GetY(k)==y)
-            {
-                sprite_state[k]=0;
-                s_shopWares.Remove(k);
-            }
-    }
-    internal static void PlaceShopWare(int pos, int what, int x, int y)
-    {
-        for (int slot = 0; slot < 16; slot++)
-            if (sprite_state[slot] != 0 && sprite_type[slot] == 0xbb && sprite_subtype2[slot] >= 7 &&
-                Sprite_GetX(slot) == x && Sprite_GetY(slot) == y) return;
-        int j = Sprite_SpawnDynamicallyEx(0, 0xbb, out _, 12);
-        if (j < 0) return;
-        sprite_subtype[j] = EventShelf;
-        what = GameHost.Menus.ShopItem(pos, what);
-        sprite_ignore_projectile[j] = sprite_subtype2[j] = (byte)what;
-        s_shopWares[j] = GameHost.Menus.WareAt(pos, what);
-        if (s_shopWares[j]?.Gone() == true) sprite_state[j] = 0;
-        Sprite_SetX(j, x);
-        Sprite_SetY(j, y);
-        sprite_floor[j] = link_is_on_lower_level;
-        sprite_flags2[j] |= 4;
-    }
     internal static void ShopKeeper_SpawnShopItem(int k, int pos, int what)  // 9ef1b3
     {
         what = GameHost.Menus.ShopItem(pos, what);   // port: the game data's own ware there (the editor's Shops)

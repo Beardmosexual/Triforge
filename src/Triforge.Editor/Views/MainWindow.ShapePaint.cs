@@ -178,8 +178,7 @@ public sealed partial class MainWindow
             if(encounters)
             {
                 ApplyButton=ActionButton("Apply enemies",()=>{if(ApplyButton.IsEnabled){Accepted=true;Close();}});
-                PopulationWindow();
-                return;
+                PopulationWindow();return;
             }
             if(village)
             {

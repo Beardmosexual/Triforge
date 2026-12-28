@@ -10,13 +10,13 @@ public sealed partial class MainWindow
     {
         private sealed record LandSettings(int Sea=50,int Roads=40,int Scenery=58,WorldGeography Shape=null);
         private sealed record WorldPreset(int Version,string Name,int Seed,int Columns,int Rows,int Size,
-            LandSettings Land,int Dungeons,int Rooms,Dictionary<string,bool> Options,int[][] Rates,Dictionary<int,int> Crossings=null,int Legend=0,int Outing=0)
+            LandSettings Land,Dictionary<string,bool> Options,int[][] Rates)
         {
-            internal bool Valid=>Version==1 && Outing is >=0 and <=3 && Legend is >=0 and <=5 && !string.IsNullOrWhiteSpace(Name) && Name.Length<=42 &&
+            internal bool Valid=>Version==1 && !string.IsNullOrWhiteSpace(Name) && Name.Length<=42 &&
                 Seed is >=1 and <=999999 && Columns is >=2 and <=5 && Rows is >=2 and <=5 && Size is >=0 and <=3 &&
                 Land is {Sea:>=0 and <=100,Roads:>=0 and <=100,Scenery:>=0 and <=100,Shape.Valid:true} &&
-                Dungeons is >=2 and <=12 && Rooms is >=5 and <=14 && Options!=null &&
-                Rates?.Length==Kinds.Length && Rates.All(row=>row?.Length==5 && row.All(v=>v is >=0 and <=100));
+                Options!=null &&
+                Rates?.Length==Kinds.Length && Rates.All(row=>row?.Length is 4 or 5 && row.All(v=>v is >=0 and <=100));
         }
 
         private static IReadOnlyDictionary<string,LandSettings> StartingLand()
@@ -57,39 +57,21 @@ public sealed partial class MainWindow
         // Names are stable identifiers in the saved file. A preset never
         // moves the project's start or replaces the user's new world title.
         private Dictionary<string,CheckBox> SavedSwitches()=>new(){
-            [nameof(Pair)]=Pair,[nameof(WalkEdges)]=WalkEdges,[nameof(Twist)]=Twist,[nameof(Adventure)]=Adventure,
-            [nameof(Campaign)]=Campaign,[nameof(ChapterTools)]=ChapterTools,[nameof(ChapterRewards)]=ChapterRewards,
-            [nameof(Towns)]=Towns,[nameof(Depths)]=Depths,[nameof(Puzzles)]=Puzzles,[nameof(Gear)]=Gear,
-            [nameof(Loot)]=Loot,[nameof(Locks)]=Locks,[nameof(Locals)]=Locals,[nameof(Populate)]=Populate,
-            [nameof(Residents)]=Residents,[nameof(RogueWorld)]=RogueWorld};
+            [nameof(Pair)]=Pair,[nameof(WalkEdges)]=WalkEdges,[nameof(Populate)]=Populate,[nameof(Residents)]=Residents};
         private WorldPreset Snapshot(string name)=>new(1,name,(int)(Seed.Value??0),Across.SelectedIndex+2,Down.SelectedIndex+2,
             Extent.SelectedIndex,new((int)_sea.Value,(int)_extra.Value,(int)_scenery.Value,ReadLandscape()),
-            (int)(ChapterCount.Value??4),(int)(ChapterRoomsCount.Value??8),
-            SavedSwitches().ToDictionary(p=>p.Key,p=>p.Value.IsChecked==true),_chances.Select(row=>(int[])row.Clone()).ToArray(),new Dictionary<int,int>(_crossings),Legends.SelectedIndex,Outings.SelectedIndex);
+            SavedSwitches().ToDictionary(p=>p.Key,p=>p.Value.IsChecked==true),_chances.Select(row=>(int[])row.Clone()).ToArray());
 
         private void Restore(WorldPreset p,bool seed)
         {
-            Outings.SelectedIndex=p.Outing;
-            Legends.SelectedIndex=p.Legend;
             Across.SelectedIndex=p.Columns-2;Down.SelectedIndex=p.Rows-2;Extent.SelectedIndex=p.Size;
             if(seed)Seed.Value=p.Seed;
 
-            // Restore frontier choices before the new preview. A preset
-            // without choices must not reuse pins from the previous world.
-            _field=-1;_step=0;_crossings.Clear();
-            if(p.Crossings!=null)
-            {
-                var tools=CrossingTools(false,true).Concat(DungeonWindow.Arsenal).Select(t=>t.Key).ToHashSet();
-                foreach(var (step,key) in p.Crossings.OrderBy(k=>k.Key))
-                    if(step is >=1 and <=25 && tools.Remove(key))_crossings[step]=key;
-            }
             ApplyLand(p.Land);
             foreach(var (key,box) in SavedSwitches())
                 if(p.Options.TryGetValue(key,out bool value))box.IsChecked=value;
             if(Pair.IsChecked!=true)ShowNight.IsChecked=false;
-            ChapterCount.Maximum=12;
-            ChapterCount.Value=p.Dungeons;ChapterRoomsCount.Value=p.Rooms;
-            _chances=p.Rates.Select(row=>(int[])row.Clone()).ToArray();
+            _chances=p.Rates.Select(row=>row.Take(4).ToArray()).ToArray();
             _loadBiome();
         }
 
@@ -107,7 +89,7 @@ public sealed partial class MainWindow
             };
 
             page.Children.Add(Section("My world presets"));
-            page.Children.Add(FinePrint("Save world size, terrain, biome weights, crossing tools, campaign and population across projects. The name and player start stay yours."));
+            page.Children.Add(FinePrint("Save world size, terrain, biome weights, and population across projects. The name and player start stay yours."));
             var list=new ComboBox{HorizontalAlignment=HorizontalAlignment.Stretch,PlaceholderText="Choose a saved preset"};
             var useSeed=new CheckBox{Content="Restore saved seed",IsChecked=true};
             var load=SmallButton("Load");var remove=SmallButton("Delete");
@@ -156,7 +138,7 @@ public sealed partial class MainWindow
                 if(files.Any(f=>string.Equals(name,f.Entry.Name,StringComparison.OrdinalIgnoreCase)))
                 {notice.Text="Choose a different name to keep both presets.";return;}
                 var entry=Snapshot(name);
-                if(!entry.Valid){notice.Text="Check the seed and campaign values first.";return;}
+                if(!entry.Valid){notice.Text="Check the seed and map dimensions first.";return;}
                 string path=Path.Combine(folder,Guid.NewGuid().ToString("N")+".json");
                 try
                 {

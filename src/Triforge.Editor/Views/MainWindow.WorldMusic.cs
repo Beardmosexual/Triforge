@@ -80,7 +80,7 @@ public sealed partial class MainWindow
         }while(more);
         if(groups.Count==0)return plan;
 
-        var nightFields=pairs.Select(p=>p.Dark).Concat(world.Maps.Where(f=>f.Campaign?.Dark==true).Select(f=>f.Id)).ToHashSet();
+        var nightFields=pairs.Select(p=>p.Dark).ToHashSet();
         var nightGroups=nightFields.Where(addresses.ContainsKey).Select(n=>addresses[n].Group).ToHashSet();
         var events=book.Events.ToLookup(e=>e.Map);
         bool Scripted(string map)=>events[map].Any(e=>e.Pages.Any(p=>p.Trigger==EventTrigger.Enter &&
@@ -94,7 +94,7 @@ public sealed partial class MainWindow
         foreach(var f in world.Maps.Where(f=>ids.Contains(f.Id)))
         {
             string map=EventBook.FieldKey(f.Id);
-            bool dark=f.Campaign?.Dark ?? (nightFields.Contains(f.Id) ||
+            bool dark=(nightFields.Contains(f.Id) ||
                 addresses.TryGetValue(f.Id,out var address) && nightGroups.Contains(address.Group));
             var marks=decor.Depth.GetValueOrDefault($"{FieldKey(f.Id)}/0/{f.Width}/{f.Height}");
             var buildings=marks?.Values.Where(m=>m.Design is {Home:>0}).Select(m=>m.Design)

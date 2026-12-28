@@ -55,7 +55,7 @@ public sealed partial class MainWindow
             _y=echo?._y??Cuts(rows,fieldHeight,0x439abcd);
             Soil=new int[Height,Width];Rise=new int[Height,Width];HeightMap=new double[Height,Width];
             Hubs=new PixelPoint[columns*rows];
-            District=echo?.District??(passes?DivideLand():new int[Hubs.Length]);
+            District=new int[Hubs.Length];
         }
         internal bool Dark;
         internal int ExtraRoads;
@@ -67,7 +67,6 @@ public sealed partial class MainWindow
         internal readonly PixelPoint[] Hubs;
         internal sealed record Link(int A,int B,bool East,int Lane,double Cost);
         internal readonly List<Link> Links=new();
-        internal WorldSites Sites;
         internal PixelPoint Local(int n,PixelPoint p)=>new(p.X-Origin(n).X,p.Y-Origin(n).Y);
         internal PixelPoint Gate(Link link,bool fromA,int inset,int offset=0)
         {
@@ -236,7 +235,6 @@ public sealed partial class MainWindow
                 for(int i=0;i<group.Length;i++)if(group[i]==last)group[i]=first;
                 a.Links.Add(link);
             }
-            a.PickPasses(choices);
             void Track(PixelPoint p)
             {
                 a.Road.Add(p);
@@ -313,7 +311,6 @@ public sealed partial class MainWindow
                 for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)a.Reserve.Add(new(p.X+i,p.Y+j));
             foreach(var hub in a.Hubs)
                 for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++)a.Reserve.Add(new(hub.X+i,hub.Y+j));
-            a.ReservePasses();
             if(style.Rivers!=0)DrainToSea(a,damp,uplift);
             // Drop detached specks of coast and fill single-cell pinholes.
             var land=new HashSet<PixelPoint>{a.Hubs[a.Home]};

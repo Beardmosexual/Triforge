@@ -13,7 +13,6 @@ internal static class RegionScroll
 {
     internal sealed record Neighbor(ModWorld World,BookMap Map,int X,int Y);
     private static readonly Dictionary<ModWorld,List<Neighbor>> Views=new();
-    private static readonly Dictionary<int,ScriptEvent[]> Gates=new();
     private static Walk _walk;
     internal static bool Walking=>_walk!=null;
     // Directional input is sampled one frame before the native walking step.
@@ -23,12 +22,6 @@ internal static class RegionScroll
     internal static void Load(WorldBook book,Dictionary<int,RegionAddress> addresses)
     {
         Views.Clear();
-        Gates.Clear();
-        foreach(var group in MapEventRunner.Instance.Book.Events
-            .Where(e=>e.RoadGate is {Valid:true} && e.Pages.Count==2 && e.Map?.StartsWith("map:")==true)
-            .GroupBy(e=>e.Map))
-            if(int.TryParse(group.Key.AsSpan(4),System.Globalization.NumberStyles.HexNumber,null,out int id))
-                Gates[id]=group.ToArray();
         ResetWalk();
         Visible=null;
         ZeldaRtl.RegionView=null;
@@ -48,7 +41,6 @@ internal static class RegionScroll
             }
             if(view.Count!=0)Views[WorldBook.WorldOf(m.Id)]=view;
         }
-        MapEventRunner.Instance.IndexBorderActors(addresses);
         if(Views.Count!=0)OamOwners.ModsTrack=true;
     }
 
@@ -144,7 +136,6 @@ internal static class RegionScroll
             // Decode the destination with the normal exit tables and NMI uploads.
             // No intermediate blank frame is presented, and no game frames
             // in which the player can move are consumed by this loop.
-            MapEventRunner.Instance.DepartBorder(w.From,n,w.X,w.Y,w.EndX,w.EndY);
             Game.World.ModWorlds.CrossBorder(n.World,w.Landing,w.Side);
             main_module_index=8;
             int errors=ZeldaRtl.RunFrameExceptionCount;
@@ -156,7 +147,7 @@ internal static class RegionScroll
             }
             finally {ZeldaRtl.RegionLoading=false;}
             if(main_module_index!=9 || ModWorldRegistry.Instance.Current!=n.World)
-            {MapEventRunner.Instance.ClearBorderActors();ResetWalk();return 0;}
+            {ResetWalk();return 0;}
             link_x_coord=(ushort)w.EndX;
             link_y_coord=(ushort)w.EndY;
             w.Arrived=true;
@@ -192,20 +183,6 @@ internal static class RegionScroll
         }
         ZeldaRtl.RegionView=(x,y,l,r,u,d);
         Visible=view;
-        // Draw the saved state on the far bank before its event interpreter
-        // takes ownership. Only that interpreter can unlock or activate a gate.
-        foreach(var n in view)
-        {
-            if(!Gates.TryGetValue(n.Map.Id,out var gates))continue;
-            foreach(var ev in gates)
-            {
-                int gx=n.X+ev.X*16,gy=n.Y+ev.Y*16;
-                if(gx-x is < -240 or > 496 || gy-y is < -96 or > 336)continue;
-                bool open=MapEventRunner.Instance.SelfSwitch(ev.Map,ev.Id,0);
-                bool lit=MapEventRunner.Instance.SelfSwitch(ev.Map,ev.Id,1);
-                if(ev.RoadGate.Family==0)RoadArt.Draw(ev.RoadGate,gx,gy,open,lit);
-                else EnchantedRoadArt.Draw(ev.RoadGate,gx,gy,open,lit,-1);
-            }
-        }
+
     }
 }

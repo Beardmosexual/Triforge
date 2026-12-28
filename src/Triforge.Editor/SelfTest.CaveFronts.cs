@@ -129,18 +129,5 @@ internal static partial class SelfTest
         floor[at.Y-1,at.X]--;
         rooms.Places[0].Kind=Kind.Dungeon;
         Check(Plans().Count==0,"Cave upgrade leaves dungeon gates alone");
-        for(int seed=0;seed<8;seed++)
-        {
-            var land=new MW.Continent(2,1,seed);
-            land.Hubs[0]=new(16,16);land.Hubs[1]=new(48,16);land.Links.Add(new(0,1,true,16,1));
-            for(int x=0;x<64;x++)land.Road.Add(new(x,16));
-            var sites=new MW.WorldSites(land,new(false,true,false,false,false));
-            var lot=sites.Lots.Single(l=>l.Kind==MW.WorldSites.Cavern);
-            var map=land.Overview();var previous=(byte[])map.Bgra.Clone();
-            MW.CaveOutline(map,lot,Sanctum.Regional(true,land.ClimateOf(lot.Region),false,seed));
-            Check(lot.Buried && lot.Width==8 && land.Road.Contains(new(lot.Door.X,lot.Door.Y+1)) &&
-                MW.Panels(lot.Door,lot.Width).All(t=>!land.Road.Contains(new(t.X,t.Y))) &&
-                !previous.SequenceEqual(map.Bgra),$"World {seed} reserves the headland and connects the cave to the road");
-        }
     }
 }

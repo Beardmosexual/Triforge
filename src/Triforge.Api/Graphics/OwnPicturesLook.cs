@@ -61,11 +61,8 @@ internal static class OwnGraphics
                 // (a boss's explosions are sprites of type 0, a raven, that blow up: the graphics that are always loaded)
                 if (sprite_state[k] == 0 || sprite_state[k] == 4 && sprite_A[k] != 0) return null;
                 var t = (SpriteId)sprite_type[k];
-                if (FieldEncounters.Tinted(k) && ActorTable.At(k)?.ActiveLook==null && BankOf(t) is {} source)
-                    return FieldEncounters.Colours(k,source);
-                if (Inherited(k) is { } kin && kin.Type == t) return ActorTable.At(k)?.ActiveLook != null ? null : kin.Bank;
-                if (!s_banks.TryGetValue(t, out var bank) || bank == null || SpriteFit.OriginalHere((int)t)) return null;
-                return ActorTable.At(k)?.ActiveLook != null ? null : bank;
+                if (Inherited(k) is { } kin && kin.Type == t) return kin.Bank;
+                return s_banks.TryGetValue(t, out var bank) && bank != null && !SpriteFit.OriginalHere((int)t) ? bank : null;
             };
         }
     }
@@ -118,8 +115,8 @@ internal static class OwnGraphics
     /// <summary>A sprite's own bank in words (tests): its tiles' nonzero words at the low sheets and the sprite set, its nonzero colours.</summary>
     internal static string Describe(SpriteId type)
     {
-        // Inspection must not fix a missed spawn by populating the cache.
-        if (!s_banks.TryGetValue(type, out var b) || b == null) return $"{type}: no bank";
+        var b = BankOf(type);
+        if (b == null) return $"{type}: no bank";
         int lo = b.LowChars.Count(w => w != 0), ob = b.ObjChars.Count(w => w != 0), co = b.Colors.Skip(0x80).Count(c => c != 0);
         return $"{type}: low {lo} obj {ob} colours {co} rows " + string.Join("/", Enumerable.Range(0, 8).Select(r => string.Join(",", Enumerable.Range(1, 3).Select(i => b.ObjRows[r][i].ToString("X4")))));
     }
@@ -127,8 +124,7 @@ internal static class OwnGraphics
     private static Triforge.Snes.Ppu.AreaBank BankOf(SpriteId type)
     {
         if (s_banks.TryGetValue(type, out var known)) return known;
-        var pictures = Game.Sprites[type].Pictures;
-        var f = pictures.Frame(0);
+        var f = Game.Sprites[type].Pictures.Frame(0);
         Triforge.Snes.Ppu.AreaBank bank = null;
         if (f?.SpriteVram != null && f.Colours.Length >= 128)
         {
@@ -138,8 +134,6 @@ internal static class OwnGraphics
             for (int c = 0; c < 128; c++) bank.Colors[0x80 + c] = f.Colours[c];
             bank.MakeRows();
         }
-        // A hidden enemy (e.g. a burrowed Blob) can have a home but no visible first frame.
-        else if (pictures.Exists) bank = pictures.HomeBank();
         return s_banks[type] = bank;
     }
 }
@@ -178,7 +172,8 @@ internal static class SpriteFit
     {
         if (s == null || s.Look != null || s.Type?.Look != null || s.Slot < 0) return;
         var type = (SpriteId)sprite_type[s.Slot];
-        if (OriginalHere((int)type)) return;
+        bool room = player_is_indoors != 0;
+        if (s_original != null && Original(room, room ? dungeon_room_index : overworld_area_index, (int)type)) return;
         // its own graphics always (not only where they differ now: the open world loads another area's sheets as Link
         // walks on, under a sprite that fitted where it appeared)
         bool fits = Fits(type);
@@ -191,15 +186,11 @@ internal static class SpriteFit
         if (!fits && s_told.Add(type)) ModLog.Write("pictures", $"{type}: drawn with its own graphics here ({Why})");
     }
 
-    // A book map's area number is a local cell, usually zero. It has no neighbours in
-    // the original world, even when it borrows that world's terrain or palettes.
-    internal static bool OnField => player_is_indoors == 0 && Game.World.ModWorlds.Current is { } w && WorldBook.MapOf(w) >= 0;
-
     /// <summary>The original game places this sprite type where Link is (or in a neighbouring area outdoors).</summary>
     public static bool OriginalHere(int type)
     {
         if (!s_on) s_original ??= OriginalPlacements(null, loaded: true);
-        if (s_original == null || OnField) return false;
+        if (s_original == null) return false;
         bool room = player_is_indoors != 0;
         return Original(room, room ? dungeon_room_index : overworld_area_index, type);
     }

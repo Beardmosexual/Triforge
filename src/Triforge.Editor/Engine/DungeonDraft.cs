@@ -6,7 +6,7 @@ namespace Triforge.Editor.Engine;
 // proposed doors explicitly, so two adjacent rooms can still have a wall.
 internal sealed partial class DungeonDraft
 {
-    internal enum Purpose { Auto, Guard, Treasure, Rest, SpikePit, Drop, Fire, Spikes, Beam, Runes, Ice, Water, Dark, Waves, Champion, Boss, Merchant, Prisoner, Reward, Hoard }
+    internal enum Purpose { Auto, Guard, Treasure, Rest }
     internal readonly int Start;
     internal readonly HashSet<int> Protected;
     internal readonly HashSet<int> ClosedSides;
@@ -152,31 +152,18 @@ internal sealed partial class DungeonDraft
 
     // Check the footprint against the actual room attributes drawn by the
     // game, not just the plan. A room must fit a full 16 px character.
-    internal string CheckPaths(int cell,Chamber room,byte[] tiles,bool existing,IEnumerable<(int x,int y)> landings=null,AmbientPatrol patrol=null)
+    internal string CheckPaths(int cell,Chamber room,byte[] tiles,bool existing,IEnumerable<(int x,int y)> landings=null)
     {
-        // Check every entrance and tool stance with all switches still
-        // closed. Solving a step can only add space, never remove it.
-        var stations=room.Combination.Where(t=>t.Station!=0)
-            .SelectMany(t=>new[]{t,t with {Lane=1}}).ToArray();
-        var covered=new HashSet<(int x,int y)>();
-        foreach(var t in stations)
-        {
-            var (px,py)=VaultLayout.Cell(t);
-            for(int i=0;i<=t.Gap;i++)covered.Add((px-i*t.DX,py-i*t.DY));
-        }
         bool Free(int x,int y)
         {
             if(x<0 || y<0 || x>=63 || y>=63)return false;
-            bool At(int k)=>(tiles[k] is 0 or 9 or 14) &&
-                (stations.Length==0 || !covered.Contains((k%64/2,k/128))) &&
-                (room.Vault is not {} tool || !VaultLayout.Blocks(tool,k%64/2,k/128,false)) &&
-                (room.Ward is not {} ward || !VaultLayout.WardBlocks(ward,k%64/2,k/128));
+            bool At(int k)=>tiles[k] is 0 or 9 or 14;
             int k=x+64*y;
             return At(k) && At(k+1) && At(k+64) && At(k+65);
         }
         var doors=Sides(cell).Select(s=>s switch {0=>(31,9),1=>(31,53),2=>(8,31),_=>(54,31)}).ToArray();
         var queue=new Queue<(int x,int y)>();
-        queue.Enqueue(doors.Length>0 && (existing || doors.Length==1 && room.Passage==null)?doors[0]:(31,31));
+        queue.Enqueue(doors.Length>0 && (existing || doors.Length==1)?doors[0]:(31,31));
         var reached=new HashSet<(int,int)>();
         while(queue.TryDequeue(out var pos))
         {
@@ -188,65 +175,9 @@ internal sealed partial class DungeonDraft
             return existing?"A wall or obstacle blocks a new doorway. Try another side of the starting room.":"A doorway is blocked. Try another room style.";
         if(landings!=null && landings.Any(t=>!reached.Contains((2*t.x,2*t.y))))
             return "A staircase or entrance is blocked. Try another room style.";
-        if(!existing && !room.Vault.HasValue)
+        if(!existing)
             foreach(var box in room.Shape.Objects[0].Where(RoomObjectBytes.IsChest))
                 if(!reached.Contains((box.X,box.Y+2)))return "A chest needs a clear approach from the doors.";
-        if(room.Passage?.Problem(tiles,doors,room) is {} issue)return issue;
-        if(room.ToolChest is {} chest)
-        {
-            // Leave a clear approach on all sides and avoid traffic through
-            // stairs, runes, entrances and the central door-to-door cross.
-            bool Space(int x,int y)=>reached.Contains((2*x,2*y)) && reached.Contains((2*x,2*y+2)) &&
-                reached.Contains((2*x-2,2*y)) && reached.Contains((2*x+2,2*y)) && reached.Contains((2*x,2*y-2)) &&
-                !room.Guards.Any(g=>Math.Abs(g.X-x)+Math.Abs(g.Y-y)<3);
-            var spot=(from y in Enumerable.Range(18,6) from x in Enumerable.Range(18,7)
-                where Space(x,y) orderby Math.Abs(x-20)+Math.Abs(y-19) select (x,y)).FirstOrDefault();
-            if(spot==default)return "Leave a clear approach for the tool chest.";
-            (chest.X,chest.Y)=spot;
-        }
-        if(room.Ward is {} seal)
-        {
-            int approach=VaultLayout.WardY+1+(seal==ItemId.Hookshot?2:0);
-            for(int x=VaultLayout.WardX;x<=VaultLayout.WardX+1;x++)
-                if(!reached.Contains((2*x,2*approach)) || !reached.Contains((2*x,2*approach+2)))
-                    return "Leave room to approach both boss targets from below.";
-        }
-        foreach(var t in stations)
-        {
-            var (x,y)=VaultLayout.Cell(t);
-            // Leave the landing, the whole hook span, and room to line up
-            // shots clear of walls, pots and neighboring puzzle targets.
-            for(int step=0;step<=t.Gap+2;step++)
-            {
-                int u=2*(x-step*t.DX),v=2*(y-step*t.DY);
-                if(step>t.Gap && !reached.Contains((u,v)))
-                    return "A side target needs a clear approach from every doorway.";
-                for(int j=0;j<2;j++)for(int i=0;i<2;i++)
-                    if(tiles[(v+j)*64+u+i] is not (0 or 9 or 14))return "An obstacle covers a vault target.";
-            }
-        }
-        if(room.Vault is {} vault)
-        {
-            int approach=VaultLayout.Y+1+(vault==ItemId.Hookshot?2:0);
-            if(reached.Contains((22,22)) || !reached.Contains((22,2*approach)) || !reached.Contains((24,2*approach)))
-                return "The gold key needs a working barrier and two clear approaches.";
-            // The only path from the near bank to the chest is the opened pair.
-            for(int x=22;x<=24;x+=2)
-            for(int y=22;y<=2*approach;y++)
-            for(int d=0;d<2;d++)
-                if(tiles[y*64+x+d] is not (0 or 9 or 14))return "The path to the gold key is blocked after solving the puzzle.";
-        }
-        if(room.Trial is {} trial)
-        {
-            if(trial.Kind==TrialKind.Runes && DungeonTrial.Corners.Any(c=>!reached.Contains((c.X*2,c.Y*2))))
-                return "A rune is blocked.";
-            if(trial.Kind is TrialKind.Merchant or TrialKind.Prisoner && !reached.Contains((32,30)))
-                return "The resident needs a clear approach.";
-            for(int i=0;i<room.ExtraLoot.Length;i++)
-                if(!reached.Contains((30+i*8,22)))return "A vault chest is blocked.";
-        }
-        if(patrol!=null && !existing)
-            patrol.Place(cell,cell==Start,Role(cell),room,reached,landings);
         if(room.Guards.Any(g=>!reached.Contains((g.X*2,g.Y*2))))return "An enemy starts on blocked ground. Refine this plan.";
         return null;
     }
@@ -257,26 +188,17 @@ internal sealed partial class DungeonDraft
     }
     internal sealed record Chamber(string Name,RoomShape Shape,byte[] Header,List<RmSprite> Guards,ReceiptId? Prize)
     {
-        internal DungeonTrial Trial {get;init;}
         internal RoomRelief Relief {get;init;}
-        internal string Regent {get;init;}
-        internal ReceiptId[] ExtraLoot {get;init;}=[];
         internal ReceiptId? Key {get;init;}
-        internal ItemId? Gear {get;init;}
-        internal DungeonItems.Gate Passage {get;init;}
-        internal ItemId? Vault {get;init;}
-        internal RoadTrial[] Combination {get;init;}=[];
-        internal ItemId? Ward {get;init;}
-        internal ToolSpot ToolChest {get;init;}
+        internal ReceiptId[] ExtraLoot {get;init;}=[];
         internal string Architecture {get;init;}
         internal IEnumerable<ReceiptId> Loot
         {
             get
             {
                 if(Prize.HasValue)yield return Prize.Value;
-                foreach(var item in ExtraLoot)yield return item;
                 if(Key.HasValue)yield return Key.Value;
-                if(Gear is {} gear)yield return gear==ItemId.Hookshot?ReceiptId.Hookshot:ReceiptId.Hammer;
+                foreach(var item in ExtraLoot)yield return item;
             }
         }
     }

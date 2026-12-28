@@ -18,9 +18,7 @@ public sealed partial class MainWindow
         private int[] Layout(DungeonSite site,PixelPoint p,List<PixelPoint> doors,out bool[,] walk)
         {
             walk=site.Walk;
-            if(!Campaign)return [site.Arch?Cave?CutAt(site,p).Width:BestFront(site,p):0];
-            var home=_owner._project.Start;
-            return PlanFronts(site,new(home.X,home.Y),doors,Tools,out walk);
+            return [site.Arch?Cave?CutAt(site,p).Width:BestFront(site,p):0];
         }
         internal readonly CheckBox Outside=new(){Content="Overworld entrance"};
         internal readonly Button MoveEntrance=new(){HorizontalAlignment=HorizontalAlignment.Stretch};
@@ -44,7 +42,6 @@ public sealed partial class MainWindow
                     TextTrimming=TextTrimming.CharacterEllipsis};
                 ToolTip.SetTip(MoveEntrance,"Preview the entrance or click a new spot on the map.");
             }
-            _caption=Caption;
             Caption();
             Outside.IsCheckedChanged+=(_,_)=>{
                 if(_mute)return;
@@ -55,12 +52,12 @@ public sealed partial class MainWindow
             async Task Choose()
             {
                 if(_busy || Picker!=null)return;
-                var dlg=Picker=new GateWindow(_owner,Campaign?[Site.Map]:maps,Site,Door,Cave,Campaign?this:null,InteriorTheme);
+                var dlg=Picker=new GateWindow(_owner,maps,Site,Door,Cave,InteriorTheme);
                 try
                 {
                     await dlg.ShowDialog(this);
                     if(!dlg.Accepted)return;
-                    Site=dlg.Site;Door=dlg.Door;if(Campaign)_manualPortal=dlg.Pinned;
+                    Site=dlg.Site;Door=dlg.Door;
                     _mute=true;Outside.IsChecked=true;_mute=false;
                     Caption();Refresh();
                 }
@@ -75,12 +72,10 @@ public sealed partial class MainWindow
             Facades.Clear();
             if(!Linked)return;
             var p=Door.Value;
-            var check=_owner.GateSite(Site.Map,Site.Arch,campaign:Campaign,cave:Cave);
-            if(Campaign && (PlanPortals(check,_manualPortal,out var actual)!=null || !actual.SequenceEqual(Portals)))
-                throw new InvalidOperationException("The route from your start changed. Reopen the campaign preview.");
+            var check=_owner.GateSite(Site.Map,Site.Arch,cave:Cave);
             if(!check.Spots.Contains(p))
                 throw new InvalidOperationException("The entrance is no longer clear. Choose another spot.");
-            var widths=Layout(check,p,Portals,out _);
+            var widths=Layout(check,p,[p],out _);
             if(widths.Any(w=>w>0))
             {
                 var ground=await _owner.MapPictureOf(Site.Script);
@@ -95,8 +90,8 @@ public sealed partial class MainWindow
                 for(int i=0;i<widths.Length;i++)
                 {
                     if(widths[i]==0)continue;
-                    var at=Campaign?Portals[i]:p;
-                    var level=Levels.First(f=>f.Chapter==i);
+                    var at=p;
+                    var level=Levels.First();
                     var art=widths[i]==4?small:ShapeWindow.DungeonFront(parts,widths[i],InteriorTheme,i);
                     Facades[i]=new(at,FitGate(ground,at,art),level.Id(level.Draft.Start));
                 }
@@ -124,32 +119,23 @@ public sealed partial class MainWindow
             private bool _mute;
             internal bool Accepted;
             internal DungeonSite Site;
-            internal PixelPoint? Door,Pinned;
+            internal PixelPoint? Door;
             internal Task Pending;
-            private readonly CheckBox _showRoutes=new(){Content="Paths",IsChecked=true};
-            private readonly DungeonWindow _campaign;
             private readonly bool _cave;
-            internal GateWindow(MainWindow main,List<MapNode> maps,DungeonSite site,PixelPoint? door,bool cave=false,DungeonWindow campaign=null,Sanctum theme=null)
+            internal GateWindow(MainWindow main,List<MapNode> maps,DungeonSite site,PixelPoint? door,bool cave=false,Sanctum theme=null)
             {
-                _main=main;_maps=maps;_campaign=campaign;MapsBox.IsEnabled=campaign==null;
+                _main=main;_maps=maps;
                 _cave=cave;_theme=theme;
-                if(campaign!=null)Kind.ItemsSource=new[]{"Dungeon facade","Auto fit facades"};
                 if(cave)Kind.ItemsSource=new[]{"Cliff or outcrop","Portal"};
                 Title=cave?"Generate cave  ·  Overworld entrance":"Draw dungeon  ·  Overworld entrance";Width=850;Height=756;MinWidth=630;MinHeight=480;
                 Background=Ui.Bg;WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
                 MapsBox.ItemsSource=maps.Select(m=>m.Name).ToArray();MapsBox.SelectedIndex=Math.Max(0,maps.IndexOf(site.Map));
                 Kind.SelectedIndex=site.Arch?0:1;
                 var suggest=ButtonFor("Suggest",()=>{
-                    if(_campaign!=null && _campaign.PlanPortals(Site,null,out var spots)==null)Move(spots[0],true);
-                    else if(Site?.Suggested is {} p)Move(p);
+                    if(Site?.Suggested is {} p)Move(p);
                 });
                 var bar=new WrapPanel{Children={Line(MapsBox,Kind,suggest,ButtonFor("−",()=>CanvasMap.Scale/=1.3),
                     ButtonFor("+",()=>CanvasMap.Scale*=1.3))},Margin=new(0,0,0,10)};
-                if(campaign!=null)
-                {
-                    bar.Children.Add(_showRoutes);
-                    _showRoutes.IsCheckedChanged+=(_,_)=>{if(Door is {} p)Move(p,Pinned==null);};
-                }
                 MapsBox.SelectionChanged+=(_,_)=>{
                     _mute=true;Kind.SelectedIndex=maps[MapsBox.SelectedIndex].Kind==MapKind.Field?0:1;_mute=false;Pending=Load();
                 };
@@ -162,7 +148,7 @@ public sealed partial class MainWindow
                 var actions=Line(cancel,Use);DockPanel.SetDock(actions,Dock.Right);
                 _label.VerticalAlignment=VerticalAlignment.Center;_label.Margin=new(0,0,10,0);
                 var footer=new DockPanel{Margin=new(0,10,0,0),Children={actions,_label}};
-                var hint=Note(campaign!=null?"S marks your start. Approach from below.    "+campaign.ToolLegend():cave?"Click a south-facing hill or cliff to inset the opening, or choose clear ground for an outcrop. Green marks the return.":"Click where you want to enter. The green outline marks the return spot, clear of the entrance.");
+                var hint=Note(cave?"Click a south-facing hill or cliff to inset the opening, or choose clear ground for an outcrop. Green marks the return.":"Click where you want to enter. The green outline marks the return spot, clear of the entrance.");
                 hint.Margin=new(0,0,0,10);
                 DockPanel.SetDock(bar,Dock.Top);DockPanel.SetDock(hint,Dock.Top);DockPanel.SetDock(footer,Dock.Bottom);
                 Content=new DockPanel{Margin=new(18),Children={bar,hint,footer,
@@ -179,10 +165,10 @@ public sealed partial class MainWindow
                 _label.Foreground=Ui.Muted;_label.Text="Looking for clear ground…";
                 try
                 {
-                    var map=_maps[MapsBox.SelectedIndex];Kind.IsEnabled=_campaign==null && map.Kind==MapKind.Field;
-                    var site=_main.GateSite(map,Kind.SelectedIndex==0,campaign:_campaign!=null,cave:_cave);
+                    var map=_maps[MapsBox.SelectedIndex];Kind.IsEnabled=map.Kind==MapKind.Field;
+                    var site=_main.GateSite(map,Kind.SelectedIndex==0,cave:_cave);
                     var ground=await _main.MapPictureOf(site.Script);
-                    bool fronts=site.Arch || _campaign!=null;
+                    bool fronts=site.Arch;
                     var art=fronts && !_cave?await StoneGate():null;
                     var parts=fronts && !_cave?await ShapeWindow.LoadMasonry():null;
                     var portal=fronts?null:await _main.SpritePicture((int)Triforge.Api.SpriteId.Whirlpool);
@@ -205,7 +191,7 @@ public sealed partial class MainWindow
                     }
                     Site=site;_ground=pic;_art=art;_parts=parts;_fronts.Clear();_portal=portal;CanvasMap.Markers=[];CanvasMap.IsEnabled=true;
                     CanvasMap.Scale=Math.Min(3,Math.Min(766.0/pic.Width,546.0/pic.Height));
-                    if((initial??site.Suggested) is {} p)Move(p,_campaign!=null && _campaign._manualPortal==null);
+                    if((initial??site.Suggested) is {} p)Move(p,false);
                     else
                     {
                         ShowPicture(pic);CanvasMap.Boxes=[];
@@ -247,13 +233,7 @@ public sealed partial class MainWindow
             {
                 if(_ground==null)return;
                 if(_cave && Site.Arch)p=CaveSnap(Site,p);
-                var points=new List<PixelPoint>();
                 bool ok=Site.Spots.Contains(p);
-                if(ok && _campaign!=null)
-                {
-                    Pinned=automatic?null:p;
-                    ok=_campaign.PlanPortals(Site,Pinned,out points)==null && points[0]==p;
-                }
                 Use.IsEnabled=ok;Door=ok?p:null;
                 int x=p.X*16,y=p.Y*16,n=Site.Arch?32:16;
                 _label.Foreground=ok?Ui.Cream:Ui.Bad;
@@ -263,14 +243,13 @@ public sealed partial class MainWindow
                     _label.Text="Blocked here. Choose clear ground with room to walk up, or use Suggest.";return;
                 }
                 var pic=new Picture(_ground.Width,_ground.Height);_ground.Bgra.CopyTo(pic.Bgra,0);
-                var walk=Site.Walk;
                 var cut=_cave && Site.Arch?CutAt(Site,p):default;
-                int[] sizes=_campaign!=null?_campaign.Layout(Site,p,points,out walk):[Site.Arch?_cave?cut.Width:BestFront(Site,p):0];
+                int[] sizes=[Site.Arch?_cave?cut.Width:BestFront(Site,p):0];
                 for(int a=0;a<sizes.Length;a++)
                 {
                     int w=sizes[a];
                     if(w==0)continue;
-                    var door=_campaign==null?p:points[a];
+                    var door=p;
                     uint[][] source;
                     if(_cave)source=CaveArt(door,cut,_theme);
                     else if(!_fronts.TryGetValue((w,a),out source))
@@ -278,17 +257,6 @@ public sealed partial class MainWindow
                     var art=FitGate(pic,door,source);
                     foreach(var (i,j,k) in Panels(door,w))
                         if(art[k]!=null)GameEngine.Blit(pic,art[k],16*i,16*j);
-                }
-                if(_campaign!=null)
-                {
-                    var home=_main._project.Start;
-                    var paths=new List<List<PixelPoint>>();
-                    if(_showRoutes.IsChecked==true && Walkable(walk,new(home.X,home.Y),points,paths,_campaign.Tools))ShowPaths(pic,paths);
-                    ShowPicture(pic);
-                    CanvasMap.Markers=points.Select((k,i)=>new PixelGrid.Marker(k.X,k.Y,i==0?Colors.Gold:Colors.LightBlue,(i+1).ToString()))
-                        .Append(new PixelGrid.Marker(home.X,home.Y,Colors.LightGreen,"S")).ToList();
-                    _label.Text=$"{sizes.Count(w=>w>0)} facades  ·  {sizes.Count(w=>w==0)} portals   ·   Click to move entrance 1.";
-                    CanvasMap.Boxes=[];return;
                 }
                 ShowPicture(pic);
                 CanvasMap.Markers=Site.Arch?[]:[new(p.X,p.Y,Colors.Gold,"◇",Picture:_portal)];

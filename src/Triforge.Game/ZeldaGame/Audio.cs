@@ -145,11 +145,6 @@ public static partial class Audio
     {
         if ((mp.enabled & kMsuEnabled_MsuDeluxe) == 0 || track >= kIsMusicOwOrDungeon.Length)
             return track;
-        // A generated field is usually cell zero, and its entrances are
-        // beyond the original table. Resolve its authored song by location
-        // in both the playback and already-playing checks.
-        if (kIsMusicOwOrDungeon[track] != 0 && GameHost.Sound.MusicLocation(track) is int index and >= 0)
-            return DeluxeLocationTrack(track, index, HasRecording);
         switch (kIsMusicOwOrDungeon[track])
         {
             case 1:
@@ -161,15 +156,6 @@ public static partial class Audio
             default:
                 return track;
         }
-    }
-
-    internal static byte DeluxeLocationTrack(byte track, int index, Func<int, bool> available)
-    {
-        if (track >= kIsMusicOwOrDungeon.Length || kIsMusicOwOrDungeon[track] == 0) return track;
-        byte[] locations = kIsMusicOwOrDungeon[track] == 1 ? kMsuDeluxe_OW_Songs : kMsuDeluxe_Entrance_Songs;
-        if ((uint)index >= locations.Length || locations[index] == 242) return track;
-        byte recording = locations[index];
-        return available(recording) ? recording : track;
     }
 
     public static bool ZeldaIsPlayingMusicTrack(byte track)

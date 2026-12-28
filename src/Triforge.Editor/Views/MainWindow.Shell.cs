@@ -166,7 +166,6 @@ public sealed partial class MainWindow
         var map = Top("Ma_p",
             Item("Go to a map...", OpenBrowser, "Ctrl+O"),
             Item("Map properties...", () => _ = EditProperties(), "Ctrl+P"),
-            Item("Nature sounds, lighting and village life…", () => _ = NatureSounds()),
             Item("Map details (rooms beside, shape, room left)...", () => OpenInspector(SideTab.Map), "M"),
             S(),
             Item("New map...", () => _ = NewMapWindow(FolderOfChoice())),

@@ -15,16 +15,16 @@ public sealed partial class MainWindow
         private void ResidentOption()
         {
             People.IsEnabled=MakeHomes.IsChecked==true || !Village && HouseTool.SelectedIndex==9;
-            ToolTip.SetTip(People,"Add people at home and outside, plus three items for sale per shop. Requires interiors.");
+            ToolTip.SetTip(People,"Add people at home and outside, plus two items for sale per shop. Requires interiors.");
         }
         internal int VisitRoom;
-        internal readonly CheckBox MakeHomes=new(){Content="Generate interiors",IsChecked=true};
+        internal readonly CheckBox MakeHomes=new(){Content="Generate interiors",IsChecked=false};
         internal readonly List<InteriorLot> HomeLots=new();
         internal readonly ComboBox FinishChoice=Options(StructureStyleNames.Select(n=>"Finish · "+n).Append("Finish · local mix").ToArray());
         internal readonly ComboBox Storeys=Options("1 storey","2 storeys","3 storeys");
         internal readonly ComboBox RoofChoice=Options("Roof · local mix","Roof · red","Roof · blue","Roof · timber");
         internal readonly ComboBox EntryChoice=Options("Entrance · centre","Entrance · left","Entrance · right");
-        internal readonly CheckBox ClearSite=new(){Content="Clear site",IsChecked=true};
+        internal readonly CheckBox ClearSite=new(){Content="Clear site",IsChecked=false};
         private StackPanel _townPanel;
         private string _structureStatus;
         private readonly List<Lot> _plots=new();
@@ -298,8 +298,7 @@ public sealed partial class MainWindow
             {
                 var prior=old.GetValueOrDefault(h.Id);
                 bool create=Home(h.Id)==0 && (connect.Contains(h.Id) || prior==null && MakeHomes.IsChecked==true);
-                bool residents=(create && People.IsChecked==true || populate.Contains(h.Id)) &&
-                    (Home(h.Id)==0 || !_w._book.Events.Any(e=>e.Villager?.Home==Home(h.Id)));
+                bool residents=create && People.IsChecked==true || populate.Contains(h.Id);
                 if(prior==h && !create && !residents)continue;
                 if(create || residents || Home(h.Id)>0 && prior?.Floors!=h.Floors)
                     HomeLots.Add(LotFor(h,h.Floors) with {Populate=residents,OnlyPeople=residents && prior==h && !create});

@@ -30,9 +30,6 @@ internal sealed class EventActorType : ModSpriteType
         public int Look = -1, Move, Speed = 2, Facing = (int)Api.Facing.Down, HomeX, HomeY, ToX, ToY, Timer, Step;
         public float Fx, Fy;
         public bool Walking;
-#if TRIFORGE_ENGINE
-        public VillageWalks.Routine Walk;
-#endif
         // its page's options (RPG Maker's): through walls and Link, under / like / over Link, stepping, fixed facing, hidden
         public bool Through, Stepping = true, FixedFacing, Hidden;
         public int Priority = (int)EventPriority.Same;
@@ -43,23 +40,6 @@ internal sealed class EventActorType : ModSpriteType
     }
 
     /// <summary>One in the world at a place (the top left of its 16 x 16 body) with its page's options, or null (no slot free).</summary>
-#if TRIFORGE_ENGINE
-    internal static Sprite Put(int look, EventPage page, int x, int y, State resume = null)
-    {
-        if (!s_registered) { Game.Actors.Register(GameDataMod.Instance, Instance); s_registered = true; }
-        if (Instance.Spawn(x, y) is not { } s) return null;
-        ModSpriteRunner.Instance.AttachWalker(s.Slot, resume ?? Create(look, page, x, y));
-        return s;
-    }
-
-    internal static State Create(int look, EventPage page, int x, int y)
-    {
-        var st = new State();
-        (st.Look, st.Move, st.Speed, st.HomeX, st.HomeY, st.Timer) = (look, (int)page.Move, Math.Clamp(page.Speed, 1, 4), x, y, 30);
-        (st.Through, st.Priority, st.Stepping, st.FixedFacing) = (page.Through, (int)page.Priority, page.Stepping, page.FixedFacing);
-        if (page.Move == EventMove.Route && page.Route is { Count: > 0 } r) SetRoute(st, r, repeat: true, skip: true);
-        return st;
-#else
     internal static Sprite Put(int look, EventPage page, int x, int y)
     {
         if (!s_registered) { Game.Actors.Register(GameDataMod.Instance, Instance); s_registered = true; }
@@ -69,40 +49,16 @@ internal sealed class EventActorType : ModSpriteType
         (st.Through, st.Priority, st.Stepping, st.FixedFacing) = (page.Through, (int)page.Priority, page.Stepping, page.FixedFacing);
         if (page.Move == EventMove.Route && page.Route is { Count: > 0 } r) SetRoute(st, r, repeat: true, skip: true);
         return s;
-#endif
     }
 
     /// <summary>A move route given to an event (its page's, or a command's).</summary>
     internal static void SetRoute(State st, List<string> steps, bool repeat, bool skip)
     {
-#if TRIFORGE_ENGINE
-        if(st.Walk!=null){st.Walk=null;st.Walking=false;st.Fx=st.Fy=0;}
-#endif
         st.Route = steps.ToList();
         (st.RouteAt, st.RouteWait, st.Blocked, st.RouteRepeat, st.RouteSkip, st.RouteDone) = (0, 0, 0, repeat, skip, steps.Count == 0);
         if (st.StepMoving) { st.Walking = st.StepMoving = false; st.Fx = st.Fy = 0; }
     }
 
-#if TRIFORGE_ENGINE
-    private static float Pace(State st) => st.Walk?.Day?.Hurrying==true?2f:st.Speed switch { 1 => 0.5f, 3 => 1.25f, 4 => 2f, _ => 0.85f };
-
-    private static void Face(State st, int way) { if (!st.FixedFacing) st.Facing = way; }
-
-    // Link is in the way of a body at (x, y) (it is not through him, and meets him)
-    private static bool FieldBlock(Sprite s,State st,int ox,int oy,bool landing=false)
-    {
-        if(!FieldTerrain.Active || st.Through)return false;
-        if(FieldTerrain.BlocksFeet(s.X,s.Y) && (landing || !FieldTerrain.BlocksFeet(ox,oy)))return true;
-        if(st.Hidden || st.Priority!=(int)EventPriority.Same)return false;
-        var events=MapEventRunner.Instance;
-        return events.OccupiedByEvent(s,s.X,s.Y) && (landing || !events.OccupiedByEvent(s,ox,oy));
-    }
-
-    private static bool LinkIn(State st, int x, int y)
-    {
-        if (st.Through || st.Priority != (int)EventPriority.Same || st.Hidden ||
-            !FieldTerrain.SameRoute(-1,Triforge.ZeldaGame.ItemOrigin.RunningSprite)) return false;
-#else
     private static float Pace(State st) => st.Speed switch { 1 => 0.5f, 3 => 1.25f, 4 => 2f, _ => 0.85f };
 
     private static void Face(State st, int way) { if (!st.FixedFacing) st.Facing = way; }
@@ -111,52 +67,12 @@ internal sealed class EventActorType : ModSpriteType
     private static bool LinkIn(State st, int x, int y)
     {
         if (st.Through || st.Priority != (int)EventPriority.Same || st.Hidden) return false;
-#endif
         var link = Game.Link;
         return Math.Abs(link.X - x) < 14 && Math.Abs(link.Y + 8 - y) < 14;   // (Link's body: his lower half, 8 pixels under his top)
     }
 
     // the step of its route at work: a tile walked, a jump, a turn, a wait...
-#if TRIFORGE_ENGINE
-    private struct Walker
-    {
-        public int X, Y;
-        public (int X, int Y) Link;
-        public Sprite Local;
-        public Func<int, int, bool> CanStand;
-
-        public int Roll(int n) => Local == null ? Random.Shared.Next(n) : Game.Random.Next(n);
-        public int Roll(int a, int b) => Local == null ? Random.Shared.Next(a, b) : Game.Random.Next(a, b);
-        public bool Blocked(State st, int ox, int oy, bool jump)
-        {
-            if (Local == null) return !CanStand(X, Y);
-            if(st.Walk!=null)
-            {
-                // Routes are planned against each room's floor or the whole
-                // field. Recheck dynamic obstructions before moving a foot.
-                if(X==ox && Y==oy)return false;
-                if(FieldTerrain.Active && FieldTerrain.BlocksFeet(X,Y))return true;
-                if(Game.World.IsIndoors &&
-                    (Game.World.Tiles.BehaviorAt(X+3,Y+9)!=TileBehavior.Floor ||
-                     Game.World.Tiles.BehaviorAt(X+12,Y+9)!=TileBehavior.Floor ||
-                     Game.World.Tiles.BehaviorAt(X+3,Y+15)!=TileBehavior.Floor ||
-                     Game.World.Tiles.BehaviorAt(X+12,Y+15)!=TileBehavior.Floor))return true;
-                if(MapEventRunner.Instance.OccupiedByEvent(Local,X,Y) &&
-                    !MapEventRunner.Instance.OccupiedByEvent(Local,ox,oy))return true;
-                return Math.Abs(Link.X-X)<15 && Math.Abs(Link.Y+8-Y)<15 &&
-                    (Math.Abs(Link.X-X)<Math.Abs(Link.X-ox) || Math.Abs(Link.Y+8-Y)<Math.Abs(Link.Y+8-oy));
-            }
-            Local.X = X; Local.Y = Y;
-            if (FieldBlock(Local, st, ox, oy, jump) || Local.TouchesWall()) return true;
-            return (jump || st.StepMoving || FieldTerrain.Active) && (X != ox || Y != oy) &&
-                   LinkIn(st, X, Y) && (jump || !LinkIn(st, ox, oy));
-        }
-    }
-
-    private static void RouteStep(ref Walker s, State st)
-#else
     private static void RouteStep(Sprite s, State st)
-#endif
     {
         if (st.Walking && st.StepMoving) return;   // (the walk below goes on)
         if (st.JumpT > 0)
@@ -170,11 +86,7 @@ internal sealed class EventActorType : ModSpriteType
             return;
         }
         if (st.RouteWait > 0) { if (--st.RouteWait == 0) st.RouteAt++; return; }
-#if TRIFORGE_ENGINE
-        var link = s.Link;
-#else
         var link = Game.Link;
-#endif
         for (int n = 0; n < 32; n++)   // (the steps that take no time, at once; never forever)
         {
             if (st.RouteAt >= st.Route.Count)
@@ -193,22 +105,14 @@ internal sealed class EventActorType : ModSpriteType
                 case "Left": way = 2; break;
                 case "Right": way = 3; break;
                 case "Forward": way = st.Facing; break;
-#if TRIFORGE_ENGINE
-                case "Random step": way = s.Roll(4); break;
-#else
                 case "Random step": way = Game.Random.Next(4); break;
-#endif
                 case "Toward Link": way = EventRoute.Toward(link.X - s.X, link.Y - s.Y); break;
                 case "Away from Link": way = EventRoute.Back(EventRoute.Toward(link.X - s.X, link.Y - s.Y)); break;
                 case "Jump {0} {1}":
                 {
                     int tx = s.X + k.A * 16, ty = s.Y + k.B * 16, ox = s.X, oy = s.Y;
                     s.X = tx; s.Y = ty;
-#if TRIFORGE_ENGINE
-                    bool wall = !st.Through && s.Blocked(st, ox, oy, true);
-#else
                     bool wall = !st.Through && (s.TouchesWall() || LinkIn(st, tx, ty) && (k.A != 0 || k.B != 0));
-#endif
                     s.X = ox; s.Y = oy;
                     if (wall) { if (st.RouteSkip || ++st.Blocked > 600) { st.Blocked = 0; st.RouteAt++; continue; } return; }
                     if (k.A != 0 || k.B != 0) Face(st, EventRoute.Toward(k.A, k.B));
@@ -250,49 +154,6 @@ internal sealed class EventActorType : ModSpriteType
     public override void Update(Sprite s)
     {
         var st = s.Data<State>();
-#if TRIFORGE_ENGINE
-        var link = Game.Link;
-        var walker = new Walker { Local = s, X = s.X, Y = s.Y, Link = (link.X, link.Y) };
-        Move(ref walker, st, MapEventRunner.Instance.Holding);
-        s.X = walker.X; s.Y = walker.Y;
-        PushLink(s, st);
-    }
-
-    internal static void MoveDistant(State st, ref int x, ref int y, int linkX, int linkY, Func<int, int, bool> canStand)
-    {
-        var walker = new Walker { X = x, Y = y, Link = (linkX, linkY), CanStand = canStand };
-        Move(ref walker, st, false);
-        x = walker.X; y = walker.Y;
-    }
-
-    private static void Move(ref Walker s, State st, bool holding)
-    {
-        if(!holding || st.Walk==null)st.Step++;
-        var link = s.Link;
-        if(st.Walk!=null)
-        {
-            if(holding)
-            {
-                if(Math.Abs(link.X-s.X)<=28 && Math.Abs(link.Y+8-s.Y)<=28)
-                    Face(st,EventRoute.Toward(link.X-s.X,link.Y+8-s.Y));
-                return;
-            }
-            // Cancel a leisurely side excursion immediately, not a step on
-            // the checked route. Return via the work stop before going home.
-            if(st.Walking && st.Walk.Day is {Hurrying:true,Travelling:false})
-            {st.Walking=false;st.Timer=0;st.Fx=st.Fy=0;}
-            if(!st.Walking)VillageWalks.Choose(st,s.X,s.Y,link.X,link.Y);
-        }
-        else if (st.Route != null && !st.RouteDone) RouteStep(ref s, st);   // (a route goes on while an event holds Link: a cutscene)
-        else if (!holding && !st.Walking && --st.Timer <= 0)
-        {
-            if (st.Move == (int)EventMove.Random)
-            {
-                int dir = s.Roll(4), len = s.Roll(16, 40);
-                (int dx, int dy) = dir switch { 0 => (0, -len), 1 => (0, len), 2 => (-len, 0), _ => (len, 0) };
-                (st.ToX, st.ToY, st.Walking) = (Math.Clamp(s.X + dx, st.HomeX - 48, st.HomeX + 48), Math.Clamp(s.Y + dy, st.HomeY - 48, st.HomeY + 48), true);
-                st.Timer = s.Roll(60, 180);
-#else
         st.Step++;
         var link = Game.Link;
         bool holding = MapEventRunner.Instance.Holding;
@@ -305,7 +166,6 @@ internal sealed class EventActorType : ModSpriteType
                 (int dx, int dy) = dir switch { 0 => (0, -len), 1 => (0, len), 2 => (-len, 0), _ => (len, 0) };
                 (st.ToX, st.ToY, st.Walking) = (Math.Clamp(s.X + dx, st.HomeX - 48, st.HomeX + 48), Math.Clamp(s.Y + dy, st.HomeY - 48, st.HomeY + 48), true);
                 st.Timer = Game.Random.Next(60, 180);
-#endif
             }
             else if (st.Move == (int)EventMove.TowardLink && Math.Abs(link.X - s.X) < 160 && Math.Abs(link.Y - s.Y) < 128)
             {
@@ -317,14 +177,8 @@ internal sealed class EventActorType : ModSpriteType
         {
             int dx = st.ToX - s.X, dy = st.ToY - s.Y;
             bool near = !st.StepMoving && st.Move == (int)EventMove.TowardLink && Math.Abs(link.X - s.X) < 18 && Math.Abs(link.Y - s.Y) < 18;
-#if TRIFORGE_ENGINE
-            if (near || dx==0 && dy==0 || st.Walk==null && !st.StepMoving && Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1)
-            {
-                if(st.Walk!=null){VillageWalks.Rest(st,false);return;}
-#else
             if (near || Math.Abs(dx) <= 0 && Math.Abs(dy) <= 0 || !st.StepMoving && Math.Abs(dx) <= 1 && Math.Abs(dy) <= 1)
             {
-#endif
                 st.Walking = false; st.Fx = st.Fy = 0;
                 if (st.StepMoving) { st.StepMoving = false; st.Blocked = 0; st.RouteAt++; }
             }
@@ -337,20 +191,11 @@ internal sealed class EventActorType : ModSpriteType
                 float pace = Pace(st);
                 if (alongX) { st.Fx += Math.Sign(dx) * pace; int m = (int)st.Fx; st.Fx -= m; s.X += Math.Clamp(m, -Math.Abs(dx), Math.Abs(dx)); }
                 else { st.Fy += Math.Sign(dy) * pace; int m = (int)st.Fy; st.Fy -= m; s.Y += Math.Clamp(m, -Math.Abs(dy), Math.Abs(dy)); }
-#if TRIFORGE_ENGINE
-                bool blocked = (st.Walk!=null || !st.Through) && s.Blocked(st, ox, oy, false);
-                if (blocked)
-                {
-                    s.X = ox; s.Y = oy;
-                    if(st.Walk!=null)VillageWalks.Rest(st,true);
-                    else if (!st.StepMoving) { st.Walking = false; st.Timer = 20; }
-#else
                 bool blocked = !st.Through && (s.TouchesWall() || st.StepMoving && (s.X != ox || s.Y != oy) && LinkIn(st, s.X, s.Y) && !LinkIn(st, ox, oy));
                 if (blocked)
                 {
                     s.X = ox; s.Y = oy;
                     if (!st.StepMoving) { st.Walking = false; st.Timer = 20; }
-#endif
                     else if (st.RouteSkip || ++st.Blocked > 600)
                     {
                         // a blocked step skipped: back on the tile it left
@@ -363,20 +208,9 @@ internal sealed class EventActorType : ModSpriteType
                 }
             }
         }
-#if TRIFORGE_ENGINE
-    }
-
-    private static void PushLink(Sprite s, State st)
-    {
-        var link = Game.Link;
-        // it stands in Link's way, as the game's people do (not through him, nor under or over him)
-        int lx = link.X - s.X, ly = link.Y + 8 - s.Y;   // (Link's body: his lower half, 8 pixels under his top)
-        if (!st.Through && st.Priority == (int)EventPriority.Same && !st.Hidden && Math.Abs(lx) < 14 && Math.Abs(ly) < 14 && FieldTerrain.SameRoute(-1,s.Slot))
-#else
         // it stands in Link's way, as the game's people do (not through him, nor under or over him)
         int lx = link.X - s.X, ly = link.Y + 8 - s.Y;   // (Link's body: his lower half, 8 pixels under his top)
         if (!st.Through && st.Priority == (int)EventPriority.Same && !st.Hidden && Math.Abs(lx) < 14 && Math.Abs(ly) < 14)
-#endif
         {
             // out along the side he went in least (a step into its side: back along x; never slid round it)
             if (14 - Math.Abs(lx) <= 14 - Math.Abs(ly)) link.X = s.X + (lx < 0 ? -14 : 14);
@@ -405,40 +239,16 @@ internal sealed class EventActorType : ModSpriteType
     public override void Draw(Sprite s)
     {
         var st = s.Data<State>();
-#if TRIFORGE_ENGINE
-        if (st.Look is < 0 or > 0xF2 || st.Hidden) return;
-        if(st.Walk?.Day?.Sleeping==true && !MapEventRunner.Instance.Holding)
-            VillageTrip.Draw(s.X,s.Y,ModHooks.Frame);
-        if(MapEventRunner.Instance.DrawResident(s,st.Facing,st.Z+s.Z))return;
-#else
         if (st.Look < 0 || st.Hidden) return;
-#endif
         var pictures = Game.Sprites[(SpriteId)st.Look].Pictures;
         List<SpriteFrame> frames;
         try { frames = pictures.Walking((Facing)st.Facing); }
         catch { return; }
         if (frames.Count == 0) return;
-#if TRIFORGE_ENGINE
-        DrawPose(st, Pose(st, frames), s.X, s.Y, s.Z);
-    }
-
-    internal static SpriteFrame Pose(State st, List<SpriteFrame> frames)
-    {
-        int step = st.Walking || st.JumpT > 0 ? st.Step / 8 : st.Stepping ? st.Step / 16 : 0;
-        return frames[(step & int.MaxValue) % frames.Count];
-    }
-
-    internal static void DrawPose(State st, SpriteFrame f, int x, int y, int z = 0)
-    {
-        // a text box open: drawn as the game's sprites are, under the box (in front of Link it would cover the box)
-        if (Game.Memory.main_module_index == 0x0e) f.Draw(x, y, z + st.Z, f.Mirrored);
-        else f.DrawStanding(x, y, foot: st.Priority switch { (int)EventPriority.Below => -64, (int)EventPriority.Above => 96, _ => 16 }, z: st.Z, flipX: f.Mirrored);
-#else
         var f = frames[st.Walking || st.JumpT > 0 ? st.Step / 8 % frames.Count : st.Stepping ? st.Step / 16 % frames.Count : 0];   // its steps, slower standing (RPG Maker's stepping)
         // a text box open: drawn as the game's sprites are, under the box (in front of Link it would cover the box)
         if (Game.Memory.main_module_index == 0x0e) f.Draw(s.X, s.Y, s.Z + st.Z, f.Mirrored);
         else f.DrawStanding(s.X, s.Y, foot: st.Priority switch { (int)EventPriority.Below => -64, (int)EventPriority.Above => 96, _ => 16 }, z: st.Z, flipX: f.Mirrored);
-#endif
     }
 }
 

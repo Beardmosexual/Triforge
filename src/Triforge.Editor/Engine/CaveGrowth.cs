@@ -34,8 +34,7 @@ internal static class CaveGrowth
         // Leave even a currently closed mid-wall open for later extension.
         Keep(27,0,10,13);Keep(26,50,12,14);Keep(0,27,13,10);Keep(51,27,13,10);
         if(level.Ways.ContainsKey(cell))Keep(36,9,16,21);
-        bool scripted=room.Trial!=null || room.Vault!=null || room.ToolChest!=null || room.Passage!=null ||
-            room.Ward!=null || level.Boss==cell || level.Quest?.Runes.ContainsKey(cell)==true;
+        bool scripted=false;
         if(scripted)Keep(16,16,32,32);
         foreach(var o in shape.Objects[0])
         {

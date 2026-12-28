@@ -8,19 +8,17 @@ namespace Triforge.Editor.Views;
 
 public sealed partial class MainWindow
 {
-    internal sealed record WorldRequest(int Biome,int Seed,bool Village,bool Cave,bool Dungeon,int Enemies,bool Boss,bool Residents)
+    internal sealed record WorldRequest(int Biome,int Seed,bool Village,bool Cave,bool Dungeon,int Enemies,bool Residents)
     {
-        internal bool Rogue {get;init;}
-        internal bool Any=>Village || Cave || Dungeon || Enemies>0 || Boss;
+        internal bool Any=>Village || Cave || Dungeon || Enemies>0;
         internal bool Interiors=>Village || Cave || Dungeon;
-        internal bool Flag(int i)=>i switch {0=>Village,1=>Cave,2=>Dungeon,3=>Enemies>0,_=>Boss};
+        internal bool Flag(int i)=>i switch {0=>Village,1=>Cave,2=>Dungeon,3=>Enemies>0,_=>false};
     }
 
     internal sealed partial class ContinentWindow
     {
         internal readonly CheckBox Populate=new(){Content="Populate world"};
-        internal readonly CheckBox RogueWorld=new(){Content="Roguelike enemy variants"};
-        internal readonly CheckBox Residents=new(){Content="Villagers and shops",IsChecked=true};
+        internal readonly CheckBox Residents=new(){Content="Villagers and shops",IsChecked=false};
         internal static readonly int[] Kinds=[9,8,2,3,4,5,6,7,10,11,12,13,14,15];
         private int _offset;
         private int Slot=>_offset+Math.Max(0,Biomes.SelectedIndex);
@@ -28,15 +26,12 @@ public sealed partial class MainWindow
         private Action _loadBiome;
         internal readonly ComboBox Biomes=new(){ItemsSource=Kinds.Take(8).Select(Continent.Biome).ToArray(),
             SelectedIndex=0,HorizontalAlignment=HorizontalAlignment.Stretch};
-        internal readonly Slider[] Rates=new Slider[5];
+        internal readonly Slider[] Rates=new Slider[4];
         internal WorldRequest[] Requests;
         private readonly TextBlock _selection=new(){FontSize=12,TextWrapping=TextWrapping.Wrap};
         private bool _loadingRates;
-        // Columns are village, cave, dungeon, outdoor enemies and miniboss.
-        private static int[][] Defaults()=>[
-            [65,15,10,40,12],[40,35,15,60,25],[10,75,38,70,40],[30,55,25,50,30],
-            [15,35,40,70,38],[25,25,22,60,24],[15,50,45,70,45],[30,22,15,40,18],
-            [25,40,30,70,45],[10,80,45,70,55],[15,50,30,60,40],[30,25,75,80,60],[15,55,50,70,55],[8,72,46,70,55]];
+        // Columns are village, cave, dungeon, outdoor enemies.
+        private static int[][] Defaults()=>Kinds.Select(_=>new int[4]).ToArray();
         private int[][] _chances=Defaults();
 
         private Control PopulationOptions(Action update,Action replan)
@@ -46,12 +41,11 @@ public sealed partial class MainWindow
             var edit=new StackPanel{Spacing=5};
             stack.Children.Add(new TextBlock{Text="Population",Classes={"title"},FontSize=16});
             stack.Children.Add(Populate);
-            stack.Children.Add(PassagePanel(replan));
             stack.Children.Add(Note("Each map uses its main land biome. Switch previews to edit the other world."));
             stack.Children.Add(edit);
             edit.Children.Add(Biomes);edit.Children.Add(_selection);
-            string[] labels=["Villages","Caves","Dungeons","Enemy density","Minibosses"];
-            for(int j=0;j<5;j++)
+            string[] labels=["Villages","Caves","Dungeons","Enemy density"];
+            for(int j=0;j<4;j++)
             {
                 int index=j;
                 var label=Note("");
@@ -67,12 +61,7 @@ public sealed partial class MainWindow
                 };
                 Caption();edit.Children.Add(label);edit.Children.Add(s);
             }
-            edit.Children.Add(Residents);edit.Children.Add(RogueWorld);
-            var powersNote=Note("Includes dungeon patrols and waves. Boss powers follow the biome and campaign progress.");
-            edit.Children.Add(powersNote);
-            powersNote.IsVisible=RogueWorld.IsChecked==true;
-            RogueWorld.IsCheckedChanged+=(_,_)=>powersNote.IsVisible=RogueWorld.IsChecked==true;
-            RogueWorld.IsCheckedChanged+=(_,_)=>update();
+            edit.Children.Add(Residents);
             var all=new Button{Content="Copy to all",Name="AllWorldRates"};
             var reset=new Button{Content="Defaults",Name="DefaultWorldRates"};
             edit.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Spacing=7,Children={all,reset}});
@@ -81,7 +70,7 @@ public sealed partial class MainWindow
             {
                 if(Biomes.SelectedIndex<0)return;
                 _loadingRates=true;
-                for(int i=0;i<5;i++)Rates[i].Value=_chances[Slot][i];
+                for(int i=0;i<4;i++)Rates[i].Value=_chances[Slot][i];
                 _loadingRates=false;
                 edit.IsEnabled=Populate.IsChecked==true;
                 if(redraw)update();
@@ -109,7 +98,6 @@ public sealed partial class MainWindow
         {
             if(Busy || Shown==null)return;
             int n=RegionAt(map,point,Shown);
-            if(n>=0 && Locks.IsChecked==true)SelectCrossing(n);
             if(Requests==null)return;
             if(n>=0)Biomes.SelectedIndex=Array.IndexOf(Kinds,Requests[n].Biome)-_offset;
         }
@@ -118,7 +106,7 @@ public sealed partial class MainWindow
         private string PlannedSummary()=>
             $"{(Shown.Dark?"Dark":"Light")} plan   ·   {WorldCount(_displayed.Count(r=>r.Village),"village")}   ·   "+
             $"{WorldCount(_displayed.Count(r=>r.Cave),"cave")}   ·   {WorldCount(_displayed.Count(r=>r.Dungeon),"dungeon")}   ·   "+
-            $"{WorldCount(Requests.Select((r,i)=>PatrolBudget(r.Enemies,Shown.Wide(i),Shown.Tall(i))).Sum(),"enemy")}   ·   {WorldCount(Requests.Count(r=>r.Boss),"miniboss")}";
+            $"{WorldCount(Requests.Sum(r=>r.Enemies),"enemy")}";
 
         private void PreviewPopulation(Picture pic)
         {
@@ -134,12 +122,7 @@ public sealed partial class MainWindow
                 _loadBiome();
             }
             Requests=RequestsFor(land);
-            // Show requests inherited from the daylight plan without changing
-            // independent rolls or forcing a copy of a site that fails to fit.
             _displayed=Requests;
-            if(land.Dark && Twist.IsChecked==true && Requests!=null && RequestsFor(Plan) is {} day)
-                _displayed=Requests.Select((r,i)=>r with {Village=r.Village || day[i].Village,
-                    Cave=r.Cave || day[i].Cave,Dungeon=r.Dungeon || day[i].Dungeon}).ToArray();
             int selected=Kinds[Slot];
             int[] climates=Enumerable.Range(0,land.Hubs.Length).Select(land.ClimateOf).ToArray();
             int count=climates.Count(k=>k==selected);
@@ -159,7 +142,7 @@ public sealed partial class MainWindow
                 var roll=new Random(seed);
                 // Independent rolls keep previously chosen sites stable as another slider moves.
                 bool Pick(int column)=>roll.Next(100)<rates[column];
-                jobs[n]=new(kind,seed,Pick(0),Pick(1),Pick(2),(int)Math.Round(rates[3]/10d),Pick(4),Residents.IsChecked==true){Rogue=RogueWorld.IsChecked==true};
+                jobs[n]=new(kind,seed,Pick(0),Pick(1),Pick(2),(int)Math.Round(rates[3]/10d),Residents.IsChecked==true);
             }
             return jobs;
         }
@@ -181,7 +164,7 @@ public sealed partial class MainWindow
                 for(int i=1;i<height-1;i++){Dot(j,i,0xffd38b);Dot(width-1-j,i,0xffd38b);}
             }
             int x=6;
-            for(int k=0;k<5;k++)if(request.Flag(k))
+            for(int k=0;k<4;k++)if(request.Flag(k))
             {
                 for(int i=0;i<18;i++)for(int j=0;j<20;j++)
                 {

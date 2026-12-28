@@ -40,7 +40,7 @@ public sealed partial class MainWindow
 
     // Build against copies. A full room bank or an occupied threshold must
     // never leave a partial village, a dangling event or a cleared field.
-    private async Task<InteriorEdit> PlanHomes(ShapeWindow win,WorldHomes group=null,bool deferRescues=false)
+    private async Task<InteriorEdit> PlanHomes(ShapeWindow win,WorldHomes group=null)
     {
         if(_placesBroken || _bookBroken)throw new InvalidOperationException("Restore the project's room and event files first.");
         var source=_open;
@@ -96,7 +96,6 @@ public sealed partial class MainWindow
             if(h.Home!=0 && old==null && h.Floors>0)throw new InvalidOperationException("The linked ground floor is missing.");
             if(h.Floors==0)
             {
-                events.Events.RemoveAll(e=>e.Map==field && e.Villager?.Home==h.Home);
                 // Keep authored rooms. Only detach the matching field links.
                 events.Events.RemoveAll(e=>e.Map==field && e.Y==h.Front && (e.X==h.Door || e.X==h.Door+1) &&
                     e.Pages.Count==1 && e.Pages[0].Commands.Count==1 && e.Pages[0].Commands[0] is {Op:"transfer"} c &&
@@ -110,17 +109,7 @@ public sealed partial class MainWindow
             var dedication=h.Kind==3 && h.Home==0?win.TempleTheme:null;
             if(dedication!=null)kind=dedication.Name;
             string prefix=group==null?"":source.Name.Split(' ')[0]+" · ";
-            var twin=win.TwinFor(h.Stamp);
-            string epithet=(spot%4) switch {0=>"Hollow",1=>"Veiled",2=>"Moonlit",_=>"Ashen"};
-            string name=old?.Name??(twin==null?$"{prefix}{kind} {spot+1:00}":$"{epithet} {twin.Name}");
-            int housing=h.Kind==1?3:0;
-            if(h.Kind==0 && old==null)
-            {
-                int use=win.Housing.SelectedIndex;
-                if(group!=null && use==0)use=3;
-                housing=use switch {1=>1,2=>2,3 when cottages==0=>1,3 when cottages==1=>2,_=>0};
-                cottages++;
-            }
+            string name=old?.Name??$"{prefix}{kind} {spot+1:00}";
             int[] ids=Enumerable.Range(0,h.Floors).Select(n=>(Floor(place,n).Bank<<8)|spot).ToArray();
             links[h.Stamp]=ids[0];
             for(int floor=0;floor<h.Floors;floor++)
@@ -131,22 +120,11 @@ public sealed partial class MainWindow
                 int sample=spot+win.HomeVariation;
                 int surface=win.HomeFloor.SelectedIndex;
                 bool fresh=line==null;
-                if(fresh && twin!=null && floor<twin.Floors)
-                {
-                    int from=twin.Levels[floor];
-                    win.LinkedFloors.Add((from,id));
-                    sample+=17+(from&31);
-                    choice=h.Kind==1 && floor==0?5:((sample+floor)%4) switch {0=>3,1=>5,2=>6,_=>7};
-                    surface=3+(sample+floor)%3;
-                    var original=RoomShape.Decode(Convert.FromHexString(rooms.Room(from).Data),0,out _);
-                    if((original.FloorByte&15)==HomeFloors[surface-1].Code)surface=3+(surface-2)%3;
-                }
                 HomePassages passages=null;
                 RoomShape Layout(int n,byte material)
                 {
                     int plan=win.HouseLayout.SelectedIndex;
                     var result=FurnishHome(h.Kind,h.Finish,n,floor,material,choice,surface,plan!=1);
-                    if(floor==0 && housing is 1 or 2)ClearCottage(result);
                     passages=PartitionHome(result,h.Kind,h.Finish,n,floor,plan,win.RoomAccess.SelectedIndex);
                     return result;
                 }
@@ -157,16 +135,12 @@ public sealed partial class MainWindow
                     int look=InteriorLook(h.Kind,spot,floor);
                     header=NewHeader(_props.Header(look));
                     shape=Layout(sample,_ro.Get(look).FloorByte);
-                    line=new BookRoom{Id=id,Place=place.Id,Floor=floor,Cottage=floor==0 && h.Kind==0 && housing==0?4:floor==0?housing:0,
-                        Music=(int)HomeSong(h.Kind,twin!=null || win.NightField || dedication?.Warped==true),Name=floor==0?name:$"{name} · {floor+1}F"};
+                    line=new BookRoom{Id=id,Place=place.Id,Floor=floor,Name=floor==0?name:$"{name} {floor+1}F"};
                     rooms.Rooms.Add(line);
                     if(dedication!=null)
                     {
                         line.Relief=new RoomRelief(dedication.Motif,[18+64*5,26+64*5,36+64*5,44+64*5],dedication.Warped);
-                        rooms.SetOverlay(id,dedication.Sky);
                     }
-                    if(twin!=null)rooms.SetOverlay(id,new FieldOverlay(choice==6?AtmosphereKind.Embers:
-                        choice==5?AtmosphereKind.Spores:AtmosphereKind.Stardust,18,5,48));
                 }
                 else
                 {
@@ -233,16 +207,10 @@ public sealed partial class MainWindow
         foreach(var h in win.HomeLots.Where(l=>l.Populate && l.Floors>0))
         {
             int id=links[h.Stamp];
-            if(rooms.Room(id).Cottage is 1 or 2)continue;
             await PopulateHouse(win,events,rooms.Room(id),h,field);
             if(_open!=source || Position!=revision || _painting || Shapes!=null)
                 throw new InvalidOperationException("The field changed while checking walking routes. Preview the village again.");
             if(!touched.Contains(id))touched.Add(id);
-        }
-        if(!deferRescues)
-        {
-            await SettleCaptives(rooms,events,null,touched);
-            WriteVillageLife(events,rooms,source.Id,_book.Events.Where(e=>e.Villager!=null).Select(e=>e.Id).ToHashSet());
         }
         if(_open!=source || Position!=revision || _painting || Shapes!=null)
             throw new InvalidOperationException("The field changed while checking homes. Preview the village again.");

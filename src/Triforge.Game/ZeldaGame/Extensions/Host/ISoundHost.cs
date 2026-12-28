@@ -9,8 +9,6 @@ public interface ISoundHost
     /// next. Audio lock held. The original game has no buses: nothing.
     /// </summary>
     void ProcessBuses(int samples, int sampleRate);
-    /// <summary>Map an authored track to an equivalent original area or entrance for Deluxe packs. -1 keeps the native mapping.</summary>
-    int MusicLocation(int track) => -1;
     /// <summary>
     /// The recording of the player's music pack (its number, <paramref name="isThere"/> telling the ones it has) to play for a
     /// track. The original game: the track's own number.

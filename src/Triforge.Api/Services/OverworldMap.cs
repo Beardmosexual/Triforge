@@ -379,7 +379,6 @@ public sealed partial class OverworldMap
         if (world != null)
         {
             // A world's tiles are kept by y * 256 + x (its areas may be larger than the 64 x 64 buffer).
-            FieldTerrain.Revisit(world);
             foreach (var (k, tile) in world.Tiles[area & 0x3f])
             {
                 int x = k & 0xff, y = k >> 8;

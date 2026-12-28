@@ -96,29 +96,8 @@ public sealed partial class DungeonRegistry : IReadOnlyList<Dungeon>
             d.Visited[room] = (sbyte)dung_cur_floor;
     }
 
-    // The big key can be the only change after a vault is opened. Compare with
-    // the actual slot, not ToFileData(), which also runs for in-memory states.
-    private Dictionary<string, int[]> _savedInventory;
-    internal void ForgetSavedInventory() => _savedInventory = null;
-
-    internal bool HasUnsavedInventory(int file)
-    {
-        if (s_all.Count == 0 || ModLoader.CoreFileData.File != file)
-            return false;
-        _savedInventory ??= ModLoader.CoreFileData.GetOf<Dictionary<string, int[]>>(file, "Dungeons") ?? new();
-        foreach (var d in s_all)
-        {
-            bool found = _savedInventory.TryGetValue(d.FullId, out var saved) && saved is { Length: 2 };
-            if (d.Keys != (found ? saved[0] : 0) ||
-                DungeonStore.Items.GetValueOrDefault(d.Number) != (found ? saved[1] : 0))
-                return true;
-        }
-        return false;
-    }
-
     internal void FromFileData()
     {
-        ForgetSavedInventory();
         DungeonStore.Keys.Clear();
         DungeonStore.Items.Clear();
         foreach (var d in s_all)

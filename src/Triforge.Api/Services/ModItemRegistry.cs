@@ -129,10 +129,9 @@ public sealed partial class ModItemRegistry
     // Use with its magic and cooldown; the use stays "held" until its button goes up.
     private void TryUse(ModItemType item, Buttons button)
     {
-        if (s_cooldown > 0 || Relics.Wearable(item))
+        if (s_cooldown > 0)
             return;
-        // Only an aimed puzzle cast is fuelled by the road itself.
-        int cost = Relics.Focused(item) ? 0 : Math.Max(0, item.MagicCost);
+        int cost = Math.Max(0, item.MagicCost);
         if (cost > 0)
         {
             if (PlayerCharacter.Instance.Magic < cost)
@@ -211,10 +210,6 @@ public sealed partial class ModItemRegistry
     /// <summary>Link has the mod's item (the game file played).</summary>
     public bool Has(ModItemType type) => type != null && OwnedIds.Contains(type.FullId);
 
-    // Keep ownership and the serialized item ids stable, including on older
-    // game files. Every Y-menu index must refer to the same filtered sequence.
-    internal IEnumerable<ModItemType> Tools => Owned.Where(t => !Relics.Wearable(t));
-
     /// <summary>Gives Link the item (it appears in the menu; nothing else happens: show a text or play a sound yourself).</summary>
     public void Give(ModItemType type)
     {
@@ -225,8 +220,7 @@ public sealed partial class ModItemRegistry
             return;
         ids.Add(type.FullId);
         Data.Set("ModItems.Owned", ids);
-        if (Relics.Wearable(type)) Relics.GearChanged();
-        else if (Equipped == null && !Hud_HasGameItem())
+        if (Equipped == null && !Hud_HasGameItem())
             Equip(type);
         RefreshHud();
     }
@@ -240,7 +234,6 @@ public sealed partial class ModItemRegistry
         if (Equipped == type)
             Data.Remove("ModItems.Equipped");
         Data.Set("ModItems.Owned", ids);
-        if (Relics.Wearable(type)) Relics.GearChanged();
         RefreshHud();
     }
 
@@ -250,7 +243,7 @@ public sealed partial class ModItemRegistry
         get
         {
             string id = Data.Get<string>("ModItems.Equipped");
-            return id != null && s_byId.TryGetValue(id, out var t) && Has(t) && !Relics.Wearable(t) ? t : null;
+            return id != null && s_byId.TryGetValue(id, out var t) && Has(t) ? t : null;
         }
     }
 
@@ -258,7 +251,7 @@ public sealed partial class ModItemRegistry
     public void Equip(ModItemType type)
     {
         if (type == null) Data.Remove("ModItems.Equipped");
-        else if (Has(type) && !Relics.Wearable(type)) Data.Set("ModItems.Equipped", type.FullId);
+        else if (Has(type)) Data.Set("ModItems.Equipped", type.FullId);
         RefreshHud();
     }
 
@@ -307,19 +300,19 @@ public sealed partial class ModItemRegistry
 
     private sealed class Host : IModItemHost
     {
-        public int OwnedCount => Instance.Tools.Count();
-        public string Name(int i) => Instance.Tools.ElementAtOrDefault(i)?.Name ?? "";
+        public int OwnedCount => Instance.OwnedIds.Count(id => Instance.s_byId.ContainsKey(id));
+        public string Name(int i) => Instance.Owned.ElementAtOrDefault(i)?.Name ?? "";
 
         public int Equipped
         {
             get
             {
                 var e = Instance.Equipped;
-                return e == null ? -1 : Instance.Tools.ToList().IndexOf(e);
+                return e == null ? -1 : Instance.Owned.ToList().IndexOf(e);
             }
             set
             {
-                var owned = Instance.Tools.ToList();
+                var owned = Instance.Owned;
                 if (value >= 0 && value < owned.Count) Instance.Data.Set("ModItems.Equipped", owned[value].FullId);
                 else Instance.Data.Remove("ModItems.Equipped");
             }
@@ -327,7 +320,7 @@ public sealed partial class ModItemRegistry
 
         public void DrawIcon(int i, int x, int y)
         {
-            var t = Instance.Tools.ElementAtOrDefault(i);
+            var t = Instance.Owned.ElementAtOrDefault(i);
             if (t?.Icon != null)
                 GraphicsRegistry.Instance.DrawHud(t.Icon, 0, x, y);
         }
@@ -360,7 +353,6 @@ public sealed partial class ModItemRegistry
                 GraphicsRegistry.Instance.DrawHud(i == page ? s_markOn : s_markOff, 0, left + i * step, y - 3);
             if (lr)
                 GraphicsRegistry.Instance.DrawHud(s_r, 0, left + pages * step - 3 + 4, y - s_r.Height / 2);
-            if (page > 0) Relics.DrawDetails(Instance.Equipped, y);
         }
 
         // A page's mark: a 7 x 7 diamond outlined in black.

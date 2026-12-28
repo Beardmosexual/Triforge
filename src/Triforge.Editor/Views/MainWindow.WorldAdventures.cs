@@ -49,13 +49,13 @@ public sealed partial class MainWindow
     // The same entrance footprint and floor checks as Draw dungeon. Prefer a
     // full facade beside the road, then a portal if the coast is too narrow.
     private async Task<bool> PlantAdventure(MapNode node,PixelPoint hub,HashSet<PixelPoint> roads,
-        int folder,WorldRequest request,bool cave,LightDungeon original=null)
+        int folder,WorldRequest request,bool cave)
     {
         int bank=FreeRoomBanks(_places,_book).FirstOrDefault(-1);
         var looks=Looks(cave?BookKind.Cave:BookKind.Dungeon);
         if(bank<0 || looks.Count==0)return false;
         bool night=_decor.WorldPairs?.Any(p=>p.Dark==node.Id)==true;
-        int seed=request.Seed+(cave?257:511)+(original?.Id??0);
+        int seed=request.Seed+(cave?257:511);
         var marks=_decor.Depth[DepthKey];
         bool Street(int x,int y)=>roads.Contains(new(x,y)) || marks.GetValueOrDefault(y<<16|x)?.Terrain=="auto:path";
         int Distance(PixelPoint a,PixelPoint b)=>Math.Abs(a.X-b.X)+Math.Abs(a.Y-b.Y);
@@ -76,7 +76,7 @@ public sealed partial class MainWindow
         }
         foreach(bool arch in new[]{true,false})
         {
-            site=GateSite(node,arch,hub,campaign:original!=null && !arch,cave:cave);
+            site=GateSite(node,arch,hub,cave:cave);
             int Score(PixelPoint p)
             {
                 int d=roads.Count==0?Distance(p,hub):roads.Min(r=>Distance(r,new(p.X,p.Y+site.ReturnGap)));
@@ -98,33 +98,12 @@ public sealed partial class MainWindow
         int themeLook=theme.LookIndex(looks);
         if(themeLook>=0)look=looks[themeLook].Room;
         var patrols=DungeonPatrols();
-        var regulars=new DungeonDraft.AmbientPatrol(seed,cave,patrols);
-        if(night)
-        {
-            var spectral=patrols.Select(g=>new DungeonDraft.Patrol(g.Sheet,g.Types.Where(t=>cave?
-                (SpriteId)t is SpriteId.Keese or SpriteId.Rope:
-                (SpriteId)t is SpriteId.GreenStalfos or SpriteId.Stalfos).ToArray())).Where(g=>g.Types.Length>0).ToList();
-            if(spectral.Count>0)patrols=spectral;
-        }
-        if(cave)patrols=patrols.Select(g=>new DungeonDraft.Patrol(g.Sheet,g.Types.Where(t=>
-            (SpriteId)t is SpriteId.Keese or SpriteId.Rat or SpriteId.Rope).ToArray())).Where(g=>g.Types.Length>0).ToList();
-        patrols=theme.Foes(patrols);
         for(int attempt=0;attempt<3;attempt++)
         {
             int roll=seed+attempt*1031;
-            var draft=original==null?new DungeonDraft(0x77,[],[1]):NightDraft(original,roll);
-            if(original==null)draft.Generate(roll,(cave?3:5)+roll%3,55,35);
-            if(night && draft.Distances().OrderByDescending(t=>t.Value).ThenBy(t=>t.Key)
-                .FirstOrDefault(t=>t.Key!=draft.Start && draft.Role(t.Key)==DungeonDraft.Purpose.Auto) is {Value:>0} post)
-                draft.Roles[post.Key]=DungeonDraft.Purpose.Guard;
-            // In a three-room night cave the guard takes one room and a
-            // themed hazard can consume the last possible chest. Preserve
-            // the guard and let the ordinary path checker test the treasure.
-            if(cave && night && draft.Rooms.Count==3 && !draft.Roles.ContainsValue(DungeonDraft.Purpose.Treasure))
-                foreach(int cell in draft.Rooms)
-                    if(cell!=draft.Start && draft.Role(cell)==DungeonDraft.Purpose.Auto)
-                        draft.Roles[cell]=DungeonDraft.Purpose.Treasure;
-            var options=new DungeonDraft.Settings(roll,attempt==2?15:58,night?84:cave?32:45,night?60:30,0,attempt==2?0:theme.Style);
+            var draft=new DungeonDraft(0x77,[],[1]);
+            draft.Generate(roll,(cave?3:5)+roll%3,55,35);
+            var options=new DungeonDraft.Settings(roll,attempt==2?15:58,0,0,0,attempt==2?0:theme.Style);
             var floor=_ro.Get(look).FloorByte;
             var header=NewHeader(_props.Header(look));
             var rooms=cave?CaveDraft.Carve(draft,options,floor,header,patrols,MiddlePlace,new()):
@@ -136,16 +115,10 @@ public sealed partial class MainWindow
             objects.Add(RoomObjectBytes.Make(3,0x2f,27,56));
             objects.Add(RoomObjectBytes.Make(3,0x2f,35,56));
             var level=new DungeonWindow.Level(0,bank,draft,rooms);
-            if(!cave || attempt<2)DungeonWindow.PopulateTrials(level,roll,1,patrols,!cave,-1,options.Enemies,options.Treasure,theme);
             if(!cave)
             {
                 DungeonArchitecture.Dress(level,roll,options.Style,options.Decor);
-                if(DungeonKeys.Apply([level],0,roll).Error!=null)continue;
-                DungeonItems.Populate([level],0,0,options,patrols);
             }
-            theme.Dress(level,cave,options.Decor);
-            if(!cave)GuardianSeal.Plan([level]);
-            if(!cave)ChamberDetails.Furnish(level,options,theme);
             var routes=DungeonWindow.PlanRoutes([level],site,door).ToList();
             bool valid=true;
             foreach(var (cell,initial) in rooms.ToArray())
@@ -161,20 +134,14 @@ public sealed partial class MainWindow
                 }
                 var stops=routes.Where(r=>r.Map==EventBook.MapKey(true,id)).Select(r=>(r.X,r.Y))
                     .Concat(routes.Where(r=>r.Type==2 && r.To==id).Select(r=>(r.TX,r.TY)));
-                if(picture?.ByTheGame!=true || draft.CheckPaths(cell,room,picture.Attributes,false,stops,regulars)!=null)
+                if(picture?.ByTheGame!=true || draft.CheckPaths(cell,room,picture.Attributes,false,stops)!=null)
                 {valid=false;break;}
             }
             if(!valid)continue;
             int first=level.Id(draft.Start);
-            string name=NewName(original==null?node.Name+(cave?" cave":" dungeon"):
-                (cave?"Sunken ":"Hollow ")+original.Name,_places.Places.Select(p=>p.Name));
-            var overlay=theme.Sky;
+            string name=NewName(node.Name+(cave?" cave":" dungeon"),_places.Places.Select(p=>p.Name));
+            FieldOverlay overlay=null;
             WriteAdventure(name,folder,null,0,[level],cave,overlay,site,routes,first,null,theme);
-            if(night)foreach(int cell in rooms.Keys)
-            {
-                int id=level.Id(cell);
-                if(original!=null)LinkRooms(node.Id,(original.Id&~255)|(cell^15),id);
-            }
             if(site.Arch)
             {
                 int width=Width(door);

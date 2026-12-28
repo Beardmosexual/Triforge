@@ -25,7 +25,7 @@ public sealed partial class MainWindow
 
     // Flood only terrain walkable on foot. A gate needs a clear apron and
     // room to return outside its own touch cells. Never clear a stamp to fit.
-    internal DungeonSite GateSite(MapNode map,bool arch,PixelPoint? route=null,bool campaign=false,HashSet<int> existingDoors=null,int[,] underlay=null,bool cave=false)
+    internal DungeonSite GateSite(MapNode map,bool arch,PixelPoint? route=null,HashSet<int> existingDoors=null,int[,] underlay=null,bool cave=false)
     {
         bool field=map.Kind==MapKind.Field;
         arch&=field;
@@ -82,50 +82,21 @@ public sealed partial class MainWindow
             // A level plateau or a full-width ramp has four floor quadrants.
             // Exclude narrow ledges, crossings with separate paths, the actual
             // trunks, and liftables even when their baked floor is ordinary grass.
-            bool slope=campaign && m is {Rise:>=1 and <=3,Surface:0} && m.Tile==t && t>=BookMap.OwnBase;
             if(m!=null && (m.WaterArt || m.Surface>0 || m.Cascade!=null || m.Design!=null ||
-               !slope && (m.Ramp || m.Rise>0)))continue;
-            if(campaign && (_project.UpperSolid?.Contains(t)==true || m?.Crossing!=null ||
-                m?.Stamp!=null && m.Foot>0 || m?.Terrain is "wild:tree" or "wild:plant" &&
-                (m.Tile!=m.Under || m.Plant is 4 or 9 or 26 or 27)))continue;
+               (m.Ramp || m.Rise>0)))continue;
             // While creating a new region we can clear generated plants
             // beneath a facade. Connectivity still uses the actual ground.
             if(route!=null && arch && !blocked.Contains(p) && WorldScenery(m) &&
                 types!=null && m.Under-BookMap.OwnBase<types.Length && types[m.Under-BookMap.OwnBase]==0)
                 free[y,x]=true;
-            if(!flat && !slope || _project.UpperSolid?.Contains(upper[y,x])==true)continue;
+            if(!flat || _project.UpperSolid?.Contains(upper[y,x])==true)continue;
             walk[y,x]=true;
             free[y,x]|=!blocked.Contains(p) && upper[y,x]<0 && m?.Stamp==null && m?.Crossing==null &&
-                (m==null || m.Terrain is null or "wild:soil" or "auto:path" or "auto:grass" ||
-                    slope && !m.Ramp && m.Terrain=="auto:hill");
+                (m==null || m.Terrain is null or "wild:soil" or "auto:path" or "auto:grass");
         }
         foreach(var e in local)
             if((uint)e.X<w && (uint)e.Y<h && e.Pages.Any(p=>p.Priority==EventPriority.Same || p.Trigger==EventTrigger.Touch))
                 walk[e.Y,e.X]=false;
-        if(campaign)
-            // An action chest occupies its own tile (excluded above), not
-            // the neighbouring start or path. Keep the full placement margin
-            // in blocked, and the proximity halo around touch-trigger portals.
-            foreach(var e in local.Where(e=>e.Pages.Any(p=>p.Sprite>=0 &&
-                !(p.Sprite==(int)SpriteId.PurpleChest && p.Trigger==EventTrigger.Action && !p.GameBehavior && !p.Stepping && p.FixedFacing) &&
-                (p.Priority==EventPriority.Same || p.Trigger==EventTrigger.Touch))))
-                for(int y=Math.Max(e.Y-1,0);y<=Math.Min(e.Y+1,h-1);y++)
-                for(int x=Math.Max(e.X-1,0);x<=Math.Min(e.X+1,w-1);x++)walk[y,x]=false;
-        // The gap before an existing hookshot post has no event of its
-        // own. Keep all road approaches and both banks clear of new gates.
-        if(campaign || arch)
-        foreach(var e in local.Where(e=>e.RoadGate is {Valid:true}))
-        {
-            var t=e.RoadGate;
-            for(int j=0;j<=t.Gap+1;j++)
-            {
-                int x=e.X-j*t.DX,y=e.Y-j*t.DY;
-                if((uint)x>=w || (uint)y>=h)continue;
-                blocked.Add(new(x,y));free[y,x]=false;
-                if(rock!=null)rock[y,x]=0;
-                if(campaign && j<=t.Gap)walk[y,x]=false;
-            }
-        }
         int[,] group=new int[h,w];int best=0,max=0,index=0;
         for(int y=0;y<h;y++)for(int x=0;x<w;x++)
         {
@@ -176,8 +147,7 @@ public sealed partial class MainWindow
             for(int i=arch?-2:-1;i<=(arch?3:1);i++)
                 // A portal changes only its own cell. Harmless flowers and
                 // grass around it may remain, provided the entire apron is clear.
-                if(campaign && (i!=0 || j!=0) ? !walk[y+j,x+i] || blocked.Contains(new(x+i,y+j))
-                    : !free[y+j,x+i]){clear=false;break;}
+                if(!free[y+j,x+i]){clear=false;break;}
             if(!clear)continue;
             // Never bury a trail under the compact arch, either.
             if(arch && !FitsFront(site,new(x,y),4))continue;

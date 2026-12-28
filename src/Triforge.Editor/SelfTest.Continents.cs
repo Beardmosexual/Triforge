@@ -14,8 +14,6 @@ internal static partial class SelfTest
 {
     private static void ContinentTest(MainWindow w,string folder,string assets,Action<string> log)
     {
-        if(Environment.GetCommandLineArgs().Contains("--worldcampaign")){WorldCampaignTest(w,folder,assets,log);return;}
-        if(Environment.GetCommandLineArgs().Contains("--adventure")){AdventureTest(w,folder,assets,log);return;}
         void Check(bool ok,string message){log((ok?"PASS ":"FAIL ")+message);if(!ok)throw new Exception(message);}
         void Pause()=>Pump(Task.Delay(90));
         void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -23,6 +21,9 @@ internal static partial class SelfTest
         var launch=w.OpenContinent();Pause();
         var d=w.WorldDialog;d.Extent.SelectedIndex=0;
         d.Seed.Value=42173;Pause();
+        Check(d.Pair.IsChecked!=true && d.Night==null && d.Populate.IsChecked!=true && d.Requests==null &&
+            d.Rates.All(r=>r.Value==0) && d.Residents.IsChecked!=true && d.WalkEdges.IsChecked!=true,
+            "World defaults to geography and roads only");
         var a=d.Plan;
         var png=a.Overview();
         d.Seed.Value=52301;
@@ -68,6 +69,11 @@ internal static partial class SelfTest
         var maps=w.World.Maps.Skip(1).ToArray();
         Check(maps.Length==a.Hubs.Length && maps.All(m=>m.Folder==maps[0].Folder) && maps.Select(m=>m.Tileset).Distinct().Count()==maps.Length,"One new folder with editable fields and independent sheets");
         Check(w.World.Start.Map==maps[a.Home].Id && w.OpenNode.Id==maps[a.Home].Id,"Start and editor open in central clearing");
+        Check(maps.All(m=>m.Overlay==null && m.Music==0 && m.Weather==0 && w.OppositeField(m.Id)==0) &&
+            w.BookModel.Events.Where(e=>maps.Any(m=>EventBook.FieldKey(m.Id)==e.Map)).All(e=>
+                e.Pages.Count==1 && e.Pages[0].Commands.Count==1 && e.Pages[0].Commands[0].Op=="transfer" &&
+                e.Pages[0].Commands[0].Arg(0)==3 && !e.Pages[0].GameBehavior),
+            "No automatic portals, enemies, room entrances, atmosphere or music");
         var newEvents=w.BookModel.Events.Where(e=>e.Name.StartsWith("Road · ")).ToList();
         Check(newEvents.Count==4*a.Links.Count,"Two lanes, both ways on every road");
         foreach(var link in a.Links)foreach(bool from in new[]{true,false})for(int k=0;k<=1;k++)
@@ -142,24 +148,6 @@ internal static partial class SelfTest
         Check(border.All(e=>reload.BookModel.Events.Any(v=>v.Id==e.Id && v.Map==e.Map && v.X==e.X && v.Y==e.Y)),"Planting a village preserves road transfers");
         Pump(reload.UndoStep(true));Pause();
         Check(reload.BookModel.ToJson()==events && reload.DecorModel.ToJson()==depth && reload.TestWorldJson()==after,"Undo village independently of world");
-        var population=reload.ShapePaint("Populate enemies");Pause();
-        var field=reload.Shapes;
-        field.PowerMode.SelectedIndex=5;field.EnemyCount.Value=4;Pause();
-        var placements=field.Population.ToArray();
-        Check(placements.Length>0 && placements.All(e=>e.Encounter.Rank==4 &&
-            !string.IsNullOrWhiteSpace(e.Encounter.BossName) && !string.IsNullOrWhiteSpace(e.Encounter.Habitat)) &&
-            placements.Select(e=>e.Encounter.BossName).Distinct().Count()==placements.Length,
-            "Named minibosses read the saved continent's local habitats");
-        Check(placements.All(e=>border.All(b=>Math.Max(Math.Abs(e.X-b.X),Math.Abs(e.Y-b.Y))>2) &&
-            !a.Road.Contains(new(e.X+a.Origin(a.Home).X,e.Y+a.Origin(a.Home).Y))),
-            "Default population avoids roads and border triggers");
-        Click(field.ApplyButton);Pump(population);Pause();
-        Check(border.All(e=>reload.BookModel.Events.Any(s=>s.Id==e.Id && s.Map==e.Map && s.X==e.X && s.Y==e.Y)) &&
-            reload.BookModel.Events.Count(e=>e.Encounter?.Rank==4)==placements.Length,
-            "Applying minibosses leaves every route in place");
-        Pump(reload.UndoStep(true));Pause();
-        Check(reload.BookModel.ToJson()==events && reload.DecorModel.ToJson()==depth && reload.TestWorldJson()==after,
-            "Undo population independently of the generated world");
         var older=reload.MakeDarkFields(maps.Select(m=>m.Id).ToArray());
         Pump(older);Pause();
         Check(older.Result==maps.Length,"Retrofit every field in a generated legacy folder");
@@ -175,12 +163,9 @@ internal static partial class SelfTest
         int firstId=reload.World.NextMapId;
         Pump(reload.NewMapWindow(0));Pause();
         var nw=reload.MapWindowShown;
-        Snap(nw,Path.Combine(folder,"new-map.png"));
+        Check(nw.GetVisualDescendants().OfType<CheckBox>().Any(b=>b.Content?.ToString()?.Contains("Dark World")==true && b.IsChecked!=true),"New map keeps portals off");
         Click(nw.GetVisualDescendants().OfType<Button>().Single(t=>t.Content?.ToString()=="Create"));
-        for(int i=0;i<90 && reload.OppositeField(firstId)==0;i++)Pause();
-        Pause();
-        Check(reload.World.Map(firstId)!=null && reload.World.Map(reload.OppositeField(firstId))!=null,"New map dialog automatically creates an editable twin");
-        Check(reload.OpenNode.Id==firstId,"New map dialog keeps the original in view");
+        Pause();Check(reload.OpenNode.Id==firstId && reload.OppositeField(firstId)==0,"New map creates a single field by default");
         reload.Close();
         log("OK continents");
     }

@@ -14,8 +14,10 @@ Start with a disposable project field on the visible, unlocked lower layer. Keep
 
 - The editor starts in MainWindow.Workflows.cs. PaintPanel, BrushSamples and ShapePaint handle selection, thumbnails and on-map previews. BlendSheet stores additional generated art in project-local tilesets.
 - Generator, FieldRoutes, Continent, Village and Dungeons contain the generator entry points. TunnelMouth handles the arch artwork. FieldCrossings handles passage traversal at runtime.
-- Generated campaigns also use runtime actor, save, inventory, environment and event hooks. Review these independently of the editor UI. The game project should retain its original behavior when these features are inactive.
-- The API assembly defines TRIFORGE_ENGINE. ApiCheck compiles the original public-mod paths without that symbol. The generated event implementations in Runtime/MapEvents/Generated use engine internals and are outside that public-mod check.
+- By default, World creates regions and two-way roads. Check the preview with population off. Each biome starts at zero. Enable population and raise a rate to request buildings with linked interiors or native enemies. Villagers and shops require a separate choice. Open borders, a second world with paired portals, and changing the starting map are independent options.
+- Clearing existing scenery and connecting interiors in Structures and Village require explicit selection. Dungeon and cave sliders start with no enemies or treasure. Dungeon doors start open. Manually assigning a room purpose can add a guard or chest.
+- Test in a fresh project. An earlier experimental build used extra event, save and room data for campaigns and combat. This branch does not migrate those experimental projects.
+- Runtime support covers custom map layers, crossings, animated terrain, optional atmosphere, regional navigation and home doors. Standard event commands implement ordinary enemies, residents and shops. ApiCheck compiles the public mod paths without TRIFORGE_ENGINE. It does not exercise the engine-only rendering and collision paths.
 
 ## Reproduce the native checks
 

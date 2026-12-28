@@ -177,8 +177,7 @@ public sealed partial class ModWorldRegistry
             if((height&511)!=0 && dy>=height-10 && dy<height && (joypad1H_last&12)==4 &&
                 OpenBorders.Leave(current,Facing.Down,dx,dy))return;
         }
-        if (s_current != null && submodule_index == 0)
-            WorldAtlas.Walk(s_current, link_x_coord + 8, link_y_coord + 14);
+
         var warps = s_current != null ? s_current.Warps : s_gameWarps;
         if (warps.Count == 0)
             return;
@@ -212,8 +211,6 @@ public sealed partial class ModWorldRegistry
 
     internal void Load()
     {
-        WorldAtlas.Reset();
-        Relics.Clear();
         string id = ModLoader.CoreFileData.Get<string>("World");
         s_current = id == null ? null : s_worlds.FirstOrDefault(w => w.FullId == id);
         s_pending = null;
@@ -228,8 +225,6 @@ public sealed partial class ModWorldRegistry
 
     internal void NewFile()
     {
-        WorldAtlas.Reset();
-        Relics.Clear();
         s_current = null;
         s_pending = null;
         foreach (var w in s_worlds)
@@ -355,8 +350,7 @@ public sealed partial class ModWorldRegistry
         public void OpenMap()
         {
             if (!ModScreens.Instance.IsOpen)
-                ModScreens.Instance.Open((ModScreen)WorldAtlas.Open(Instance.s_current, link_x_coord + 8, link_y_coord + 14)
-                    ?? new WorldMapScreen(Instance.s_current));
+                ModScreens.Instance.Open(new WorldMapScreen(Instance.s_current));
         }
 
         public int? PeekArrivalFacing() => Instance.s_arrivalFacing;
@@ -384,7 +378,6 @@ public sealed partial class ModWorldRegistry
         public bool PlayFlute()
         {
             var w = Instance.s_current;
-            if (w!=null && w.FluteSpots.Count==0 && Triforge.Modding.Hearth.PlayFlute(w))return true;
             if (w == null || w.FluteSpots.Count == 0) return false;
             w.ChooseFluteSpot();
             return true;

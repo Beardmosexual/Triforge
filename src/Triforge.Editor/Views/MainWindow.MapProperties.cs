@@ -349,9 +349,8 @@ public sealed partial class MainWindow
             {
                 var music=w.Page("Music");
                 var choices=new List<(int,string)>{(0,"Use the entrance music")};
-                choices.AddRange(Triforge.Modding.LocationMusic.Indoor.Select(t=>((int)t,Events.Words(t.ToString()))));
+                choices.AddRange(Triforge.Modding.RoomBook.Indoor.Select(t=>((int)t,Events.Words(t.ToString()))));
                 music.Children.Add(EventWindow.Row("Room theme",w.Choice(choices,custom.Music,value=>custom.Music=value)));
-                music.Children.Add(EventWindow.Note("An active guardian takes over the room theme during its fight. Your music pack can replace these tracks."));
             }
             else if (entrances.Count > 0)
             {
