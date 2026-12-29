@@ -9,7 +9,7 @@ public enum Biome
 
 What kind of land an overworld area is ([Area.Biome](Area)): what lives there, what grows there. The Dark World's areas are the same lands as their Light World ones, darkened ([Area.IsDarkWorld](Area)).
 
-**Reached with** `Game.World.Biome`, `Game.Events.Sprites.Loading[...].Area.Biome`, `Game.Events.Sprites.Loading[...].Area.OriginalBiome`
+**Reached with** `Game.World.Biome`, `Game.Loot.Rolled[...].Area.Biome`, `Game.Loot.Rolled[...].Area.OriginalBiome`
 
 | Value | Number | What it is |
 |---|---|---|

@@ -73,6 +73,8 @@ public sealed partial class ActorQuery
         if (type < 0 || type > 0xf2)
             throw new ArgumentOutOfRangeException(nameof(type));
         int k = G.Sprite_SpawnDynamically(0, (byte)type, out _);
+        if (k >= 0)
+            RoomPictures.Set(k, -1);   // (sprite 0 did not make it: not drawn as that one is)
         if (k < 0)
         {
             k = ModSpriteRunner.Instance.SpawnGame(type, x, y);

@@ -50,6 +50,8 @@ internal sealed class ModItemRules : IItemRules
     public byte[] PrizeMasks { get; set; }
     public byte[] SecretItems { get; set; }
     public Func<int, int> SecretGives;
+    public bool NoPrize(int sprite) => Triforge.Api.LootRunner.Any && Triforge.Api.LootRunner.ReplacesPrize(sprite);
+    public bool NoSecret(int kind) => Triforge.Api.LootRunner.Any && Triforge.Api.LootRunner.ReplacesSecret(kind);
     public int SecretSprite(int code) => SecretGives?.Invoke(code) ?? -1;
     public byte[] BushSecrets { get; set; }
     public int SecretOutdoorMask { get; set; } = 8;
@@ -59,10 +61,11 @@ internal sealed class ModItemRules : IItemRules
     public int BeamFrom = -1;        // the first sword with a beam (1-4, 0 none), -1: the game's
     public bool BeamAnyHealth;       // the beam whatever Link's hearts
     public bool SwordBeam(int sword, bool healthy, bool game) =>
-        BeamFrom < 0 && !BeamAnyHealth ? game
-        : sword is >= 1 and <= 4 && (healthy || BeamAnyHealth) && (BeamFrom < 0 ? sword >= 2 : BeamFrom > 0 && sword >= BeamFrom);
+        Triforge.Api.PerkRunner.BeamFrom > 0 && sword is >= 1 and <= 4 && sword >= Triforge.Api.PerkRunner.BeamFrom || (BeamFrom < 0 && !BeamAnyHealth ? game
+        : sword is >= 1 and <= 4 && (healthy || BeamAnyHealth) && (BeamFrom < 0 ? sword >= 2 : BeamFrom > 0 && sword >= BeamFrom));
     public bool SwordWhileSwimming { get; set; }
     public bool DashWithoutBoots { get; set; }
+    bool IItemRules.DashWithoutBoots => DashWithoutBoots || Triforge.Api.PerkRunner.NoBoots;
     public bool BonksNeedBoots { get; set; }
     public bool MedallionsWithoutSword { get; set; }
     public bool TabletsWithHammer { get; set; }
@@ -168,12 +171,18 @@ internal sealed class ModEnemyRules : IEnemyRules
     public int MoldormEyes { get; set; } = 2;
     public bool VitreousEyesEmpty { get; set; }
     public byte[] FlyingTiles { get; set; }
+    public Func<int, bool> SpriteFlies;
+    public bool Flies(int k) => SpriteFlies?.Invoke(k) == true;
+    public Func<int, int, bool, bool, byte, byte> SpriteResists;
+    public byte Resisted(int k, int damageClass, bool hammer, bool thrown, byte damage) => SpriteResists?.Invoke(k, damageClass, hammer, thrown, damage) ?? damage;
     public Func<int, bool> SpriteWades;
-    public bool Wades(int k) => SpriteWades?.Invoke(k) == true;
+    public bool Wades(int k) => SpriteWades?.Invoke(k) == true
+        || ArrghusOnGround && Triforge.ZeldaGame.Ram.sprite_type[k] == 0x8c;   // (able to stand on the ground, he keeps his own room's water)
     public Func<int, int> SpritePalettesFrom;
     public int PalettesFrom(int palette) => SpritePalettesFrom?.Invoke(palette) ?? -1;
     public int TrinexxShellRow { get; set; } = 4;
     public int KholdstareShellRow { get; set; } = -1;
+    public bool ShellTakenOff(int k) => Triforge.Api.RoomRegistry.Instance.TakeShellOff(k);
     public Func<int, Triforge.Snes.Ppu.AreaBank> SpriteOwnBank;
     public Triforge.Snes.Ppu.AreaBank OwnBank(int k) => SpriteOwnBank?.Invoke(k);
     public Func<int, ushort[][]> SpriteColors;
@@ -181,6 +190,8 @@ internal sealed class ModEnemyRules : IEnemyRules
     public ushort[][] ColorsOf(int k) => SpriteColors?.Invoke(k);
     public Func<int, byte, byte> SpriteDamage;
     public byte DamageTo(int k, byte damage) => SpriteDamage?.Invoke(k, damage) ?? damage;
+    public Func<int, (int X, int Y)?> SpriteAims;
+    public (int X, int Y)? AimOf(int k) => SpriteAims?.Invoke(k);
     // the objects' API's behaviors (Triforge.Api)
     public Func<int, bool> SpriteBehavior;
     public bool RunsOwnBehavior(int k) => SpriteBehavior?.Invoke(k) == true;
@@ -212,6 +223,8 @@ internal sealed class ModEnemyRules : IEnemyRules
     public void KeepOnceSetUp(int k, int type) => _kept[k] = type;
     public readonly bool[] Unguarded = new bool[ExtSpriteSlots.Most], PulledFromAfar = new bool[ExtSpriteSlots.Most], Untouchable = new bool[ExtSpriteSlots.Most];   // by slot
     public bool IsUnguarded(int k) => k < Unguarded.Length && Unguarded[k];
+    public Func<int, bool> SpriteHeld;
+    public bool IsHeld(int k) => SpriteHeld?.Invoke(k) == true;
     public bool IsUntouchable(int k) => k < Untouchable.Length && Untouchable[k];
     // (a lever back up, its room left for a moment, is Link's to pull again)
     public bool IsPulledFromAfar(int k) => k < PulledFromAfar.Length && (PulledFromAfar[k] &= ZeldaGame.Ram.sprite_graphics[k] != 0);
@@ -220,7 +233,8 @@ internal sealed class ModEnemyRules : IEnemyRules
     public bool IsRemoved(int k) => BossMoved?.Invoke(k) == true || SpriteRemoved?.Invoke(k) == true;
     public Action<int, int, bool, bool> SpriteHit;
     public void OnSpriteHit(int k, int damageClass, bool hammer, bool thrown) => SpriteHit?.Invoke(k, damageClass, hammer, thrown);
-    public bool AllHeld { get; set; }
+    private bool _allHeld;
+    public bool AllHeld { get => _allHeld || Triforge.Api.PerkRunner.IsChoosing; set => _allHeld = value; }
     public readonly int[] LostFrames = new int[ExtSpriteSlots.Most];   // by slot: for how long the sprite has lost sight of Link
     public bool LosesLink(int k) => k < LostFrames.Length && LostFrames[k] > 0 && LostFrames[k]-- > 0;
     /// <summary>Two slots' sprites exchanged: what is kept here by slot too.</summary>
@@ -245,7 +259,12 @@ internal sealed class ModPlayerHost : IPlayerHost
     public int MovePose = -1;
     int IPlayerHost.LinkPose => MovePose >= 0 ? MovePose : LinkPose;
     public Func<bool> LinkMoved;
-    public bool RunMove() => LinkMoved?.Invoke() == true;
+    /// <summary>An effect holds him this frame: neither the game nor a move carries him.</summary>
+    public Func<bool> LinkHeld;
+    public bool RunMove() => LinkHeld?.Invoke() == true || LinkMoved?.Invoke() == true;
+    public int LinkPace { get; set; } = 100;
+    public int SpinPace { get; set; }
+    public Func<ushort, ushort> LinkTint { get; set; }
     public bool LinkInAir { get; set; }
     public Func<byte, byte> LinkDamage;
     public byte? DamageToLink(byte damage) => LinkDamage?.Invoke(damage);
@@ -263,6 +282,8 @@ internal sealed class ModWorldRules : IWorldRules
 {
     public bool DarkRoomsLit { get; set; }
     public bool InvisibleFloorsShown { get; set; }
+    public Func<int, bool> ChestsHidden;
+    public bool HidesChests(int room) => ChestsHidden?.Invoke(room) == true;
     public Func<int, int, int, bool> GameSpriteHidden;
     public bool HidesGameSprite(int area, int x, int y) => GameSpriteHidden?.Invoke(area, x, y) == true;
     public Func<int, IReadOnlyList<(int X, int Y, byte Type)>> ExtraAreaSprites;
@@ -531,6 +552,7 @@ internal sealed class ModSoundHost : ISoundHost
     public bool MusicOff { get; set; }
     public bool FanfaresAreShort { get; set; }
     public EffectTables Effects { get; set; }
+    public byte EffectSent(int channel, byte value) => Triforge.Api.EventHub.Instance.Sound.Sent(channel, value);
     public Func<int, IEnumerable<int>> Recordings;
     public int RecordingFor(int track, Func<int, bool> isThere)
     {

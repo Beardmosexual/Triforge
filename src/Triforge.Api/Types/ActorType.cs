@@ -81,9 +81,17 @@ public abstract class ActorType
 }
 
 /// <summary>The type of actors with health (sprites): adds the events of their hurts and deaths.</summary>
-public abstract partial class CreatureType : ActorType
+public abstract partial class CreatureType : ActorType, ICreatureKind
 {
     private Box? _body;
+    private List<Trait> _traits;
+
+    /// <summary>
+    /// The traits every one of this type has, whatever put it in the world, for those that come from then on; what it shoots or throws has none of them.
+    /// <code>Game.Enemies[EnemyId.Octorok].Traits.Add(Game.Traits.Flying);</code>
+    /// </summary>
+    public IList<Trait> Traits => _traits ??= new();
+    internal bool HasTraits => _traits is { Count: > 0 };
 
     /// <summary>
     /// The body for touching of every sprite of this type, of any size: a box from the sprite's place, as <see cref="Sprite.Body"/>

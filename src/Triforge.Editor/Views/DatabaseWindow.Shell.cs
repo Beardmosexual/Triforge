@@ -194,6 +194,7 @@ public sealed partial class DatabaseWindow
         foreach (var c in _advancedOnly) c.IsVisible = on;
         if (!on && kCategories.FirstOrDefault(c => c.Name == _cat)?.Section == "Advanced") ShowCategory("Enemies");
         else if (_main.Content != null && _cat.Length > 0) { _textsEditor?.Reshow(); ShowCategory(_cat); }
+        else if (_main.Content != null) SearchChanged();   // (the search's page: what it finds in words, or with their numbers)
     }
 
     private static Category CategoryOf(string name) => kCategories.FirstOrDefault(c => c.Name == name);

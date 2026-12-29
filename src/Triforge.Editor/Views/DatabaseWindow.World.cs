@@ -847,16 +847,17 @@ public sealed partial class DatabaseWindow
 
         int theme = _props.Get("kOverworldAuxTileThemeIndexes", area);
         var wrap = new WrapPanel();
-        int sheetNo = 0;
         foreach (int pack in PlaceSheets(theme, area >= 0x40).Distinct())
         {
             var s = _sheets.Scenery.FirstOrDefault(x => x.Index == pack);
             if (s == null) continue;
             var pic = new Controls.PixelCanvas { Zoom = 1, ShowGrid = false, IsHitTestVisible = false, HorizontalAlignment = HorizontalAlignment.Center };
             pic.Show(s.Indexes, 128, s.Height, Greys(8));
-            var b = new Button { Content = new StackPanel { Spacing = 4, Children = { pic, new TextBlock { Text = _advanced ? s.Name : $"Sheet {++sheetNo}", FontSize = 12.5, HorizontalAlignment = HorizontalAlignment.Center } } }, Margin = new Thickness(0, 0, 6, 6) };
+            var words = new TextBlock { Text = s.Title, FontSize = 12.5, Width = 128, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center };
+            var b = new Button { Content = new StackPanel { Spacing = 4, Children = { pic, words } }, Margin = new Thickness(0, 0, 6, 6), VerticalContentAlignment = VerticalAlignment.Top };
+            if (_advanced) ((StackPanel)b.Content).Children.Add(new TextBlock { Text = s.Number, Foreground = Ui.Muted, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center });
             ToolTip.SetTip(b, "Paint it in the Pixel Studio");
-            b.Click += (_, _) => { _sheet = s; _work = s.Indexes.ToArray(); _part = PartAt(0, 0); OpenStudio(new SheetDoc(this)); };
+            b.Click += (_, _) => PaintSheet(s);
             wrap.Children.Add(b);
         }
         page.Children.Add(DetailCard("Its sheets", "the scenery's graphics its tiles are drawn from: a click paints one in the Pixel Studio (a change shows in every area that loads it)", wrap));

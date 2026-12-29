@@ -34,8 +34,9 @@ public static class GameFolders
     /// <summary>The debug profile is played (a mod maker's run, not the launcher's).</summary>
     public static bool IsDebugProfile { get; private set; }
 
-    /// <summary>The profile's saves: sram.dat, the save states, the game files' options and achievements, the mods' data.</summary>
-    public static string Saves => Path.Combine(Profile, "saves");
+    /// <summary>The profile's saves: sram.dat, the save states, the game files' options and achievements, the mods' data
+    /// (a hack's in a folder of its own there: <see cref="CodeRevision.OwnSaves"/>).</summary>
+    public static string Saves => Path.Combine(Profile, "saves", GameCode.Revision.OwnSaves ?? "");
 
     /// <summary>The profile's mods (the debug profile's: the game's own Mods\).</summary>
     public static string Mods => Path.Combine(IsDebugProfile ? Game : Profile, "Mods");

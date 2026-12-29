@@ -232,12 +232,15 @@ public sealed class EventWindow : Window
     /// A list of values (each in words), the one now chosen (a value not in the list: shown as its own); a choice calls
     /// <paramref name="set"/>, then makes the window again when <paramref name="rebuild"/>.
     /// </summary>
+    // Keep test selection independent of localized display labels.
+    internal readonly System.Runtime.CompilerServices.ConditionalWeakTable<ComboBox,int[]> TestChoiceIds=new();
     public ComboBox Choice(IEnumerable<(int Value, string Name)> values, int now, Action<int> set, bool rebuild = false)
     {
         var list = values.ToList();
         int i = list.FindIndex(v => v.Value == now);
         if (i < 0) { list.Insert(0, (now, $"{now} (0x{now:X2})")); i = 0; }
         var box = new ComboBox { ItemsSource = list.Select(v => v.Name).ToList(), SelectedIndex = i, HorizontalAlignment = HorizontalAlignment.Stretch, MaxDropDownHeight = 440, FontSize = 13 };
+        if(MainWindow.SelfTesting)TestChoiceIds.Add(box,list.Select(v=>v.Value).ToArray());
         box.SelectionChanged += (_, _) =>
         {
             if (_building || box.SelectedIndex < 0 || list[box.SelectedIndex].Value == now) return;

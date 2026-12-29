@@ -130,7 +130,7 @@ public static class RoomTemplates
     }
 
     // dark ceiling over a rectangle (its width and height multiples of 4): the big pieces, 16 x 16 at most each
-    private static void Ceiling(List<RoomObject> l, int x, int y, int w, int h)
+    internal static void Ceiling(List<RoomObject> l, int x, int y, int w, int h)
     {
         for (int cy = 0; cy < h; cy += 16)
             for (int cx = 0; cx < w; cx += 16)
@@ -141,7 +141,7 @@ public static class RoomTemplates
     }
 
     // a walled rectangle: its corners' places (left, top, right, bottom), the walls between them (as the game's frames)
-    private static void Box(List<RoomObject> l, int left, int top, int right, int bottom)
+    internal static void Box(List<RoomObject> l, int left, int top, int right, int bottom)
     {
         Wall(l, 0x01, left + 4, top, right - left - 4, true);
         Wall(l, 0x02, left + 4, bottom, right - left - 4, true);

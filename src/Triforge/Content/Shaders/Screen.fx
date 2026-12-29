@@ -510,6 +510,13 @@ float MaskAt(float2 uv)
     return Mask((floor(uv * SourceSize) + 0.5) / SourceSize).r;
 }
 
+// What the Super Nintendo pixel under uv is (the light map's alpha: 1 the texts and the HUD, less a character), no blending:
+// blended, the corners of the HUD's hearts and frames would take the effects of the picture around them.
+float LayerAt(float2 uv)
+{
+    return Mask((floor(uv * SourceSize) + 0.5) / SourceSize).a;
+}
+
 // Slope of the water surface at a world position (x, y), about -1 .. 1.
 float2 WaveSlope(float2 wp, float t)
 {
@@ -966,7 +973,7 @@ float4 LightsPSFull(VertexShaderOutput input)
     float2 uv = input.TextureCoordinates;
     float3 c = BaseColor(uv);
     float4 L = tex2D(EnhSampler, uv);
-    if (L.a > 0.5 || PastSpotlight(c))
+    if (LayerAt(uv) > 0.5 || PastSpotlight(c))
         return float4(c, 1.0);
     if (DarkRoom > 0.5)
     {
@@ -1054,7 +1061,7 @@ float4 AtmospherePSFull(VertexShaderOutput input)
     float2 uv = input.TextureCoordinates;
     float3 c = BaseColor(uv);
     float4 L = tex2D(EnhSampler, uv);
-    if (L.a > 0.5 || PastSpotlight(c))
+    if (LayerAt(uv) > 0.5 || PastSpotlight(c))
         return float4(c, 1.0);
     float2 wp = uv * SourceSize + WorldOrigin;
     float t = Time;
@@ -1250,7 +1257,7 @@ float4 GradePSFull(VertexShaderOutput input)
 {
     float2 uv = input.TextureCoordinates;
     float3 c = BaseColor(uv);
-    float layerA = tex2D(EnhSampler, uv).a;
+    float layerA = LayerAt(uv);
     if (layerA > 0.5 || PastSpotlight(c))
         return float4(c, 1.0);
     float scenery = layerA > 0.2 ? 0.0 : 1.0;   // not a character: the seasons change it
@@ -1363,7 +1370,7 @@ float4 UnderPS(VertexShaderOutput input) : COLOR
     float2 uv = input.TextureCoordinates;
     float3 c = BaseColor(uv);
     float4 over = tex2D(UnderSampler, uv) * UnderAmount;
-    if (tex2D(EnhSampler, uv).a > 0.5 || PastSpotlight(c))
+    if (LayerAt(uv) > 0.5 || PastSpotlight(c))
         over = float4(0.0, 0.0, 0.0, 0.0);
     return PassColor(saturate(c * (1.0 - over.a) + over.rgb), uv);
 }

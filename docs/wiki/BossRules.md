@@ -15,7 +15,7 @@ The game's boss fights as a mod moves the bosses (the randomizers' boss shuffle,
 
 | Member | What it does |
 |---|---|
-| `bool ArrghusOnGround { get; set; }` | Arrghus stands on the ground (the game: he needs his room's water, else he dies at once). |
+| `bool ArrghusOnGround { get; set; }` | Arrghus stands on the ground (the game: anything but water is a wall for him). He goes through water all the same: his own room is full of it. |
 | `Func<RoomId, bool> BlindAtOnce { get; set; }` | The rooms where Blind fights as soon as Link comes in (null: the game's, the maiden first). |
 | `Func<RoomId, bool> BossesWade { get; set; }` | The rooms where the bosses (and the parts they send: Moldorm's tail, Lanmolas' rocks...) go through water as on the floor (the game: water stops them, Arrghus aside; the Swamp Palace's arena is all water); null: the game's. |
 | `RoomId? HeartAtLinkRoom { get; set; }` | With [BossRules.HeartInMiddle](BossRules): the room where it falls in Link's place instead (a room whose middle may be a pit); null: none. |

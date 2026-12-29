@@ -137,6 +137,8 @@
 @keyframes m-up { from { transform: translateY(60px); opacity: 0; } }
 .android .dlg h2 { font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; } .android .dlg p { font-size: 14.5px; line-height: 1.5; }
 .android .dlg .btns { gap: 8px; } .android .dlg .btns .btn { flex: 1 1 0; }
+.android .dlg .btns:has(> :nth-child(3)) { flex-flow: column-reverse; } .android .dlg .btns:has(> :nth-child(3)) .btn { flex: none; }
+.android .umods { max-height: 40vh; } .android .umod .hd { flex-direction: column; } .android .dlg .umod p { font-size: 14px; }
 /* a long text (the licenses): only the text scrolls, its title and its button always there */
 .android .dlg:has(> .ltext) { display: flex; flex-direction: column; overflow: hidden; } .android .dlg > .ltext { flex: 0 1 auto; min-height: 60px; max-height: none; } .android .dlg:has(> .ltext) > :not(.ltext) { flex: none; }
 .m-sheet .dlg { padding-top: 10px; } .m-sheet .grab { width: 44px; height: 4px; margin: 0 auto 14px; background: var(--bar); }

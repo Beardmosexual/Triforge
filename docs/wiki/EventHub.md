@@ -30,6 +30,7 @@ Except [InputEvents.Read](EventHub.InputEvents) (before the frame, so the button
 | `EventHub.MenuEvents Menus { get; }` | The game's menus over the play: the item menu. |
 | `EventHub.PlayerEvents Player { get; }` | The hero. |
 | `EventHub.ProgramEvents Program { get; }` | The program: started, closing. |
+| `EventHub.SoundEvents Sound { get; }` | The game's sounds ([Game.Sound](Game)). |
 | `EventHub.SpriteEvents Sprites { get; }` | Enemies, people and objects (the game's sprites and the mods' ones). |
 | `EventHub.StoryEvents Story { get; }` | The main story ([Game.Story](Game)): a game character or boss moved it on. |
 | `EventHub.TextEvents Text { get; }` | Text boxes. |
@@ -38,4 +39,4 @@ Except [InputEvents.Read](EventHub.InputEvents) (before the frame, so the button
 | `EventHub.WeatherEvents Weather { get; }` | The world's weather ([Game.Weather](Game)). |
 | `EventHub.WorldEvents World { get; }` | Where Link is. |
 
-**Types used here:** [EventHub.BossEvents](EventHub.BossEvents), [EventHub.FileSelectEvents](EventHub.FileSelectEvents), [EventHub.FrameEvents](EventHub.FrameEvents), [EventHub.GameEvents](EventHub.GameEvents), [EventHub.InputEvents](EventHub.InputEvents), [EventHub.MenuEvents](EventHub.MenuEvents), [EventHub.PlayerEvents](EventHub.PlayerEvents), [EventHub.ProgramEvents](EventHub.ProgramEvents), [EventHub.SpriteEvents](EventHub.SpriteEvents), [EventHub.StoryEvents](EventHub.StoryEvents), [EventHub.TextEvents](EventHub.TextEvents), [EventHub.TimeEvents](EventHub.TimeEvents), [EventHub.TitleEvents](EventHub.TitleEvents), [EventHub.WeatherEvents](EventHub.WeatherEvents), [EventHub.WorldEvents](EventHub.WorldEvents)
+**Types used here:** [EventHub.BossEvents](EventHub.BossEvents), [EventHub.FileSelectEvents](EventHub.FileSelectEvents), [EventHub.FrameEvents](EventHub.FrameEvents), [EventHub.GameEvents](EventHub.GameEvents), [EventHub.InputEvents](EventHub.InputEvents), [EventHub.MenuEvents](EventHub.MenuEvents), [EventHub.PlayerEvents](EventHub.PlayerEvents), [EventHub.ProgramEvents](EventHub.ProgramEvents), [EventHub.SoundEvents](EventHub.SoundEvents), [EventHub.SpriteEvents](EventHub.SpriteEvents), [EventHub.StoryEvents](EventHub.StoryEvents), [EventHub.TextEvents](EventHub.TextEvents), [EventHub.TimeEvents](EventHub.TimeEvents), [EventHub.TitleEvents](EventHub.TitleEvents), [EventHub.WeatherEvents](EventHub.WeatherEvents), [EventHub.WorldEvents](EventHub.WorldEvents)

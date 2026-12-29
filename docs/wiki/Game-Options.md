@@ -75,6 +75,7 @@ How the game plays. Each game file has its own choices.
 | Four bombs at once | Off, On | Off | Up to four bombs on screen at the same time (the original game allows two). |
 | Big wallet | Off, On | Off | The wallet holds ten times more rupees; the counter shows the extra digit. |
 | Cancel the bird's flight | Off, On | Off | While choosing where the bird flies, X cancels the trip and leaves Link where he was. |
+| Automatic translation | Off, On | Off | Once Link has the Book of Mudora, A reads the ancient Hylian texts, whatever item he has equipped: the Master Sword's pedestal, the stone at the Desert Palace and the tablets of Ether and Bombos. It works just as if he used the book: the palace opens, and the tablets still ask for the Master Sword. The book stays in the item menu and works as before. |
 
 ### The world
 
@@ -283,6 +284,7 @@ The keys and buttons themselves are described in [Controls](Controls).
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
+| Find the button layout | Open | - | Asks for two buttons of your controller, by their place, and sets **Swap A/B and X/Y** for it. The game asks it by itself at the first press of a controller it does not know: see [Controls](Controls#a-and-b-the-wrong-way-round). |
 | Swap A/B and X/Y | Off, On | Off | A and B change places on your controller, and so do X and Y. For a controller on which they are the wrong way round, as they can be on a Nintendo or a Super Nintendo style one: see [Controls](Controls#a-and-b-the-wrong-way-round). |
 | Stick moves Link | Off, On | On | A controller's left stick moves Link as the cross does. Off: only the cross moves him. |
 | Stick dead zone | 10%, 20%, 30%, 40%, 50% | 30% | How far a stick must be pushed before it counts. |

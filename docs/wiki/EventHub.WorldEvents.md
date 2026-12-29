@@ -22,15 +22,22 @@ Where Link is.
 | `GameEvent<DungeonArgs> DungeonEntered { get; }` | Link came into a dungeon (its first room shown). |
 | `GameEvent<DungeonArgs> DungeonLeft { get; }` | Link left a dungeon (out of its door, warped, a game over, Save and Quit). |
 | `GameEvent<EntranceArgs> EntranceEntering { get; }` | Raised at once when Link is about to go in through an overworld door: set [EntranceArgs.Message](EntranceArgs) (a game or mod text) to keep the door shut and show that text, once, as the game does when Link may not take someone in; or [EntranceArgs.WarpTo](EntranceArgs) elsewhere. |
+| `GameEvent<ScoreArgs> FightScored { get; }` | A fight that was scored is over ([Scoring](Scoring)), any mod's: its results. |
 | `GameEvent<DigArgs> GroundDug { get; }` | Raised at once when Link's shovel turns the earth over (a stone or a floor: nothing): where. |
 | `GameEvent<MapOpeningArgs> MapOpening { get; }` | Raised at once when the player presses X for the map outdoors, before the game's map (or a mod world's own map screen) opens: set [MapOpeningArgs.Cancel](MapOpeningArgs) to keep it from opening and show something else instead (a mod's screen, another map...). |
 | `GameEvent<RoomArgs> RoomChanged { get; }` | The room Link is in is another one: raised with [WorldEvents.RoomEntered](EventHub.WorldEvents), and when he walks from a part to another of rooms joined into one ([RoomRegistry.SetBigRoom](RoomRegistry)), which are one room to enter. |
 | `GameEvent<RoomArgs> RoomDrawn { get; }` | A room has just been drawn, before the game works out where Link can walk from its tiles ([Room.SetDrawnTile](Room)). |
 | `GameEvent<RoomArgs> RoomEntered { get; }` | Link entered a room of a building or dungeon. |
+| `GameEvent<RoomPlayArgs> RoomLost { get; }` | A room with room types is lost. |
 | `GameEvent<RoomArgs> RoomReady { get; }` | The room Link entered is ready to play (the way through a door or an entrance over): the time to put sprites in it (one put during RoomEntered on a door's way is cleared with the old room's). |
+| `GameEvent<RoomPlayArgs> RoomStarted { get; }` | A room with room types starts ([RoomPlay](RoomPlay)), any mod's. |
+| `GameEvent<RoomPlayArgs> RoomWon { get; }` | A room with room types is won. |
 | `GameEvent<SignArgs> SignReading { get; }` | Raised at once when Link reads a sign outdoors, before its text shows: set [SignArgs.Message](SignArgs) to have another read (an area has one message for all its signs; a large one tells which quarter Link is in). |
 | `GameEvent<StartingPointArgs> StartingPointLoading { get; }` | A starting point is loaded (a death, a save and quit, the spawn menu): which one. |
 | `GameEvent<TerrainArgs> TerrainBroken { get; }` | Raised at once when something of the ground is broken: Link cuts grass or a bush, lifts a bush or a rock, breaks or lifts a pot, or a mod's attack breaks them ([WorldRegistry.Break](WorldRegistry)). To gather something there, for instance. |
+| `GameEvent<WaveArgs> WaveCleared { get; }` | A wave of a fight is beaten. |
+| `GameEvent<WaveArgs> WavesCleared { get; }` | The last wave of a fight is beaten. |
+| `GameEvent<WaveArgs> WaveStarted { get; }` | A wave of a fight starts ([WaveSet](WaveSet)), any mod's. |
 | `GameEvent<WhirlpoolArgs> WhirlpoolEntering { get; }` | Raised at once when a whirlpool is about to swallow Link: set [WhirlpoolArgs.Cancel](WhirlpoolArgs) to keep it from taking him (it asks again once he has left it and come back); [GameMap.TakeWhirlpool](GameMap) then takes him where the mod wants. |
 
-**Types used here:** [AreaArgs](AreaArgs), [ChestArgs](ChestArgs), [DigArgs](DigArgs), [DoorArgs](DoorArgs), [DungeonArgs](DungeonArgs), [EntranceArgs](EntranceArgs), [GameEvent&lt;T&gt;](GameEvent-T), [MapOpeningArgs](MapOpeningArgs), [RoomArgs](RoomArgs), [SignArgs](SignArgs), [StartingPointArgs](StartingPointArgs), [TerrainArgs](TerrainArgs), [WhirlpoolArgs](WhirlpoolArgs)
+**Types used here:** [AreaArgs](AreaArgs), [ChestArgs](ChestArgs), [DigArgs](DigArgs), [DoorArgs](DoorArgs), [DungeonArgs](DungeonArgs), [EntranceArgs](EntranceArgs), [GameEvent&lt;T&gt;](GameEvent-T), [MapOpeningArgs](MapOpeningArgs), [RoomArgs](RoomArgs), [RoomPlayArgs](RoomPlayArgs), [ScoreArgs](ScoreArgs), [SignArgs](SignArgs), [StartingPointArgs](StartingPointArgs), [TerrainArgs](TerrainArgs), [WaveArgs](WaveArgs), [WhirlpoolArgs](WhirlpoolArgs)

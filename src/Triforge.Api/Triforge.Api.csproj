@@ -10,12 +10,14 @@
        game frame, the log), Host/ (the answers to the game: GameHost's parts), Screens/ (the mods' screens). -->
   <PropertyGroup>
     <!-- its XML comments beside the library: the API's reference (tools/ApiReference) and Visual Studio's help -->
+    <!-- Engine integration is unavailable to public mods, including ApiCheck. -->
+    <DefineConstants>$(DefineConstants);TRIFORGE_ENGINE</DefineConstants>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <!-- The modding API's version (ModApi.Version), the library's own: a mod's library records the one it was built
          with, and the game refuses a mod built for another major version or a newer minor one. Major: a change that
          can break mods. Minor: additions only. Its changes: docs/API-CHANGELOG.md. -->
-    <ModApiVersion>14.19</ModApiVersion>
+    <ModApiVersion>14.32</ModApiVersion>
     <AssemblyVersion>$(ModApiVersion).0.0</AssemblyVersion>
   </PropertyGroup>
   <ItemGroup>

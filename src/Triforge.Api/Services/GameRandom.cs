@@ -25,6 +25,7 @@ public sealed class GameRandom
     internal static readonly GameRandom Instance = new();
 
     private GameRandom() => Seed = 0;
+    internal GameRandom(long seed) => Seed = seed;
 
     private ulong _state;
     private long _seed;

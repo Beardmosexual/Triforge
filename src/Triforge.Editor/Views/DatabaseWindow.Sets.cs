@@ -107,7 +107,7 @@ public sealed partial class DatabaseWindow
                 {
                     bool has = s[slot] == sheet;
                     all &= has;
-                    _setRight.Children.Add(new TextBlock { FontSize = 13, Text = $"{(has ? "✓" : "✗")}  slot {slot + 1}: sprite sheet 0x{sheet:X2}" + (has ? "" : $" (here: {(s[slot] == 0 ? "the one before" : $"0x{s[slot]:X2}")})") });
+                    _setRight.Children.Add(new TextBlock { FontSize = 13, TextWrapping = TextWrapping.Wrap, Text = $"{(has ? "✓" : "✗")}  slot {slot + 1}: {SheetWords(sheet)}" + (has ? "" : $" (here: {(s[slot] == 0 ? "the one before" : SheetWords(s[slot]))})") });
                 }
                 var good = Enumerable.Range(0, SpriteSetsModel.Count).Where(i => _needs.All(n => _sets.Sets[i][n.Slot] == n.Sheet)).ToList();
                 _setRight.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13, Margin = new Thickness(0, 6, 0, 0), Text = good.Count == 0 ? "No set has all it needs." : "Sets with all it needs: " + string.Join(", ", good.Select(i => $"0x{i:X2}")) + "." });
@@ -119,6 +119,8 @@ public sealed partial class DatabaseWindow
             }
         }
     }
+
+    private static string SheetWords(int sheet) => $"{SheetNames.Of(Api.SheetKind.Sprite, sheet).Name}, 0x{sheet:X2}";
 
     private static uint[] Greys(int n) => Enumerable.Range(0, n).Select(i => i == 0 ? 0u : 0xFF000000u | (uint)(255 * i / (n - 1)) * 0x010101u).ToArray();
 

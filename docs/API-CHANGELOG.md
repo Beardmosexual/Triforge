@@ -2,6 +2,153 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.32
+
+- **Loot tables.** `ModContext.AddLootTable` (`LootTable`, `Game.Loot`): what may drop, how often, and from where (`LootSource`). Things (`LootThing`) are the game's items, a mod's,
+  creatures, perks or a mod's own; rarities (`LootRarity`), luck, tables in tables. See [Loot tables](wiki/Loot-Tables.md).
+- **Weapons of a mod's own.** `ModContext.AddWeapon` (`ModWeapon`, `Game.Weapons`): a picture and strokes (`WeaponStroke`: slash, thrust, slam, spin, lash, or any path), one after another,
+  charged and dashing ones, on a button or in the item menu (`WeaponItem`). `DamageArgs.OwnWeapon` and `Swing`. See [Weapons of your own](wiki/Weapons-of-Your-Own.md).
+- **Quests.** `ModContext.AddQuest` (`Quest`, `QuestStep`, `QuestGoal`, `QuestPlace`, `Game.Quests`): goals that count by themselves, shown on the HUD and the map, with a page for them.
+  See [Quests](wiki/Quests.md). `ModWeapon.Equip`, `Companion.Join` and `Quest.Start` called while a mod loads are for every game file, once.
+- **Companions.** `ModContext.AddCompanion` (`Companion`, `Game.Companions`): they follow Link through doors, fight, take orders and can be helped up. Classes, also a mod's own
+  (`ModContext.AddCompanionClass`, `CompanionClass`), attacks (`CompanionAttack`), tactics, scripts, and what they know about an enemy (`EnemyGuide`). Enemies choose between them and Link.
+  `LinkLook`: Link's pictures in other colors. See [Companions](wiki/Companions.md).
+- **Random floors.** `ModContext.AddRandomFloor` (`RandomFloor`, `FloorRoom`, `FloorShape`, `RandomFloorPlan`, `Game.Floors`): floors that differ each time, of rooms the mod makes, in many shapes,
+  with doors, keys, open halls and a map. `RandomFloor.Dungeon` has a floor's own keys, map and compass. See [Random floors](wiki/Random-Floors.md).
+- **Mods working together.** `ModContext.Offer`, `OfferEvent` and `Ask`; `Game.Mods.Get`, `TryCall`, `OfferedBy`, `IsRunning`, `Event` and `Change`; `ModBridge`.
+  See [Mods working together](wiki/Mods-Working-Together.md).
+- **Bigger cutscenes.** `Cutscene.Together`, `Meanwhile`, `Ask`, `Skippable`, `Safe`, `Bars`, `Fade`, `Caption`, `Emote`, `Jump`, `At`, `AtBeat`, `Over`, and `SceneActor`: Link, people,
+  companions, enemies or a mod's own as actors. `Game.Cutscenes.SkipButton`, `Skip`. See [Story and cutscenes](wiki/Story-and-Cutscenes.md).
+- **Tiled.** `TiledTileset.Load`, `Image`, `ImageOf`, `AnimationOf`, `TileAt`, `ShapesOf`, `BehaviorOf` with the shapes drawn on a tile; `TiledLayer.Opacity`, `Tint`, `OffsetX`, `OffsetY`,
+  `CellAt`; `TiledObject.IsEllipse`, `Contains`. They work outside a running game too. See [Tiled and Aseprite](wiki/Tiled-and-Aseprite.md).
+- `Game.Events.Input.Player`: buttons a mod presses in the player's place, before a replay or a bug report keeps them.
+- `Behaviors` and squads stand still while a menu or a text is open.
+- `Sprite.IsShot` is false for what a trap of the room makes, such as Stalfos that drop.
+- Helmasaur King keeps his place in another room, and may have more health than his own.
+- A room's type starts once Link is through the door, not in it.
+- `Game.World.ModWorlds.Warp` and `Game.World.EnterEntrance` out of a dungeon keep its small keys, and its room as Link leaves it.
+
+## 14.31
+
+- **A mod for the original game only.** `Mod.OriginalGameOnly` (`originalGameOnly` in mod.json): with `true` the mod stays off when a hack
+  (Parallel Worlds) is played; the launcher and the log say so. See [How a mod works](wiki/How-a-Mod-Works.md).
+- **The card of an achievement is at the right now**, under the HUD, and smaller. `UiPainter.UnderAchievement(y, left, right)`: the height of what a
+  mod draws between these two, lower while the card is over it; `UnderAchievement(y)` stays for what is in the middle.
+- In Parallel Worlds `Dungeon.Map` has no floors: its dungeons have no map. Its shovel is an item of its own, with the flute: `Game.Items.Shovel`.
+- **Pictures that stay still with motion smoothing.** `Game.Graphics.DrawBackdropStill`: a backdrop that keeps its place on the screen in the
+  pictures between two of the game's frames too (land far below, a sky). `DrawWindowInFront`: a window in the room onto such a picture.
+- Sprites that work anywhere: a Geldman, Leever, Blob, Wizzrobe and StalfosKnight have their own graphics too, and a pot Link lifts near a
+  foe keeps the place's.
+
+## 14.30
+
+- **Perks.** `ModContext.AddPerk` (`Perk`): something that makes Link better, made of parts (`PerkPart`) any mod can change, add or remove, also while he has it. Ready parts:
+  `NumberPart`, `BlastPart`, `OrbitPart`, `StatusPart`, `HealPart`, `DecoyPart`, `DashPart`, `BeamPart`, `CatchPart`; others are a mod's own code. `ModContext.AddPerkSet` (`PerkSet`): the
+  perks of a run and the choice of cards, with a look and rules of the mod's own. Kept in save states, and in the game file if wanted. See [Perks](wiki/Perks.md).
+- **Numbers perks change** (`PerkNumber`, `Game.Perks`): damage, luck, push, speed, magic, reach... `ModContext.AddPerkNumber`: a mod's own.
+- `DamageArgs.Sword`: which kind of sword blow it is (`SwordBlow`). `DamageArgs.Perk`, `PerkPart`, `Cuts` and `IsLucky`.
+
+## 14.29
+
+- **Health bars.** `ModContext.AddHealthBars` (`HealthBars`): for all enemies, only bosses, the one attacked, or a rule of the mod's own (`BarsFor`); over the enemy or in a list at
+  a side of the screen, which Move the HUD moves (`BarsPlace`); with the parts the mod picks (`BarPart`: name, health, elements, effects, crown, banner, or its own). `AddOptions`
+  gives the choice to the player, `Draw` draws them another way. See [Fight screens](wiki/Fight-Screens.md).
+- `ModContext.AddDamageNumbers` (`DamageNumbers`) and `AddWaveCounter` (`WaveCounter`). `FightIcons`: small pictures. `Sprite.MaxHealth`, `Trait.Element`, `Trait.Icon`,
+  `Element.Icon`, `StatusEffect.Icon`, `StatusEffect.IsGood`.
+- **Results.** `ResultsScreen`: a `ScoreCard` on a page, with more lines and buttons. `Scoring.ResultsAfter` and `Scoring.Results`: it opens by itself. `ScoreCard.BestBefore`.
+- **A page for a shop.** `ShopPage`, `Game.Shops.OpenPage`; `ShopOffer.Picture`, `Description`, `Stock`.
+- **Depth.** `PictureStyle.FootY`: where a picture stands, whatever its height and size; `PictureStyle.Stands`: among the game's sprites too.
+- **Events of a mod's own.** `new GameEvent<T>("MyMod.Something")`, `Raise`, which also raises the game's events.
+- `ItemGivingArgs.Source`, `PickingUpArgs.Room` and `Area` can be set. `Game.Graphics.SpritePalettes.ColorsSet`: the colors a mod has set, read back.
+- `Sprite.Maker` and `IsShot` are right for shots put there with `SpriteType.Spawn` or by a trait.
+
+## 14.28
+
+- **Fight scores.** `ModContext.AddScoring` (`Scoring`, `Game.Scorings`): what Link does in a fight is counted (`FightTally`: time, hits taken, hearts lost, attacks and how many landed,
+  combos, shots blocked, enemies beaten, weapons used, and a mod's own counts), rules (`ScoreRule`, ready ones or a mod's own) turn it into points, and the points into a grade.
+  For waves (`WaveSet.Scoring`), a room (`Room.Scoring`) or any other fight (`Scoring.Start`). `ScoreCard`: the results; `Scoring.Best`: the best in the game file.
+  Kept in save states. See [Fight scores](wiki/Fight-Scores.md).
+- `Game.Events.World.FightScored`. `"scorings"` in the data files, and `"scoring"` in `waves` and `rooms`.
+- Types of rooms work in every room of a big room, not only the first one: each room starts when Link walks into it, and moves its own doors only.
+- An enemy beaten while an effect holds it falls at once.
+- `Behaviors.Shoot`, `ShootAhead` and `Fighter.Shoot` aim at the middle of the target's body: arrows flew over Link.
+- `BigRoomRules.LocksOpenBothSides` also holds for a lock opened at once (`BigRoomDoor.Unlock`).
+- In a picture zoomed out, actors with a look, a trait or a size of their own that stand far from the view are drawn where they are.
+
+## 14.26
+
+- **Joined rooms with other enemies.** `BigRoomRules.OwnPictures` (in `RoomByRoom` too) and `OwnColors`: the sprites of each room of a big room are drawn with their own room's pictures,
+  and in its colors. `Sprite.PicturesFrom`: one sprite drawn as in any room. Kept in save states. See [Joined rooms](wiki/Joined-Rooms.md).
+- `Room.PutObjectsBack()`: its pushed blocks and torches as its definition has them.
+- **Sounds before they are heard.** `Game.Events.Sound.EffectPlaying`: change or cancel each sound effect that is about to play. `Game.Sound.CancelEffect`: take back one asked for in this frame.
+
+## 14.25
+
+- **Fights in waves.** `ModContext.AddWaves` (`WaveSet`, `Game.Waves`): waves listed (`Wave.With(kind, count, traits)`), or picked by a `WaveBudget` that grows; where they appear
+  (`WavePlaces.Anywhere`, `Around`, `At`, `By`), rest, most at once, time limit, a behavior for all. `WaveRun`: the fight going on. In any room or area. See
+  [Waves and room types](wiki/Waves-and-Room-Types.md).
+- **Types of rooms.** `RoomType`, given to rooms with `Room.Types`, as many as wanted, each with settings there. Ready ones in `Game.RoomTypes`: `Clear`, `Waves`, `Survive`, `TimeLimit`,
+  `NoHits`, `TorchesInOrder`, `FallingFloor`; a mod's own by `ModContext.AddRoomType`. `Once`, `WhenLost`. `RoomPlay`: the room as it is played (`Win`, `Lose`, `ShutDoors`,
+  `ShowChests`, `DropFloor`, `MendFloor`...). Kept in save states, as the waves are.
+- `Game.Events.World`: `WaveStarted`, `WaveCleared`, `WavesCleared`, `RoomStarted`, `RoomWon`, `RoomLost`.
+- `"waves"`, `"roomTypes"` and `"rooms"` in the data files.
+
+## 14.24
+
+- **Effects.** `StatusEffect`: something on a creature or on Link for a while, which hurts (`Every`, `Damage`), slows (`Speed`), holds (`Holds`), makes one easier to hurt (`Harm`),
+  colors, and runs the mod's code. Ready ones in `Game.Statuses`: `Burning`, `Frozen`, `Slowed`, `Shocked`, `Poisoned`; a mod's own by `ModContext.AddStatus`.
+  `Creature.Statuses` (`StatusSet`) gives, takes away and asks. Kept in save states. See [Elements and effects](wiki/Elements-and-Effects.md).
+- **Who gives them.** Link's weapons (`Game.Statuses.OnWeapon`, `OnSword`, `OnHammer`, `OnThrown`), traits (`Trait.Inflict`). `Game.Statuses.Giving`: change or cancel one about to come.
+- **Elements.** `Element`, `Game.Elements` (`Fire`, `Ice`, `Lightning`, `Poison`, `Magic`), `ModContext.AddElement`; `Trait.Against` takes an element or an effect too.
+- The ready traits `Fire` and `Ice` now set Link on fire and slow him, and take nothing from all of their own element.
+- `DamageArgs.Status`: the effect that hurts. `"statuses"` in the data files; `inflicts` in `traits`, and elements and effects in their `against`.
+
+## 14.23
+
+- **Enemy traits.** `Trait`: something added to a creature that changes what it is, as many at once as wanted: numbers (`Health`, `Speed`, `Damage`, `Scale`), flying (`Hover`),
+  what it shoots, what hurts it (`Against`, `AgainstSword`...), its colors (`Color`, `Trait.Tint`), and its own code (`Updated`, `Damaging`, `HurtingLink`, `Died`...).
+  Ready ones in `Game.Traits`: `Flying`, `Huge`, `Tiny`, `Elite`, `Fire`, `Ice`, `Magic`; a mod's own by `ModContext.AddTrait`. On one sprite (`Sprite.Traits`), a type
+  (`CreatureType.Traits`) or a variant (`SpriteVariant.Traits`). Kept in save states. See [Enemy traits](wiki/Enemy-Traits.md).
+- **Breeds.** `ModContext.AddBreed` (`Breed`, `Game.Breeds`): a kind of creature made of a type and traits, with a name, a behavior and a look of its own. `ICreatureKind`: a type or a breed.
+- `Sprite.Title` (a name to show), `Sprite.Breed`, `Sprite.Abilities`; `Fighter.Has(trait)`, and `Fighter.Abilities` counts what traits give and take.
+- `"traits"` and `"breeds"` in the data files, `traits` in `types` and `spawns`; a spawn may be a breed.
+
+## 14.22
+
+- **64 pots, blocks and torches in a room**, instead of 16. No new call: `RoomDefinition.Objects`, `Blocks` and `Torches` take them, in a new room, a changed one or a part of a big room.
+  Before, the 17th wrote over other memory of the game. The game's own rooms (16 at most) are as they were. The GD Editor takes as many.
+- **Other players' controllers.** `ModContext.AddPlayer(2 to 4)` (`PlayerController`): a second controller read apart from Link's, with its buttons, sticks and triggers (`Held`, `Pressed`,
+  `Direction`, `LeftStick`...), `Connected` / `Disconnected`, `IsUsed` (they join when the mod says so), `TakesTheOnlyOne`, `SwapWith`, `Vibrate`. Kept in replays and bug reports.
+  See [Other players on this computer](wiki/Other-Players.md).
+- A benchmark made from a replay keeps the mouse too (`Game.Mouse`).
+
+## 14.21
+
+- **Maps drawn in Tiled.** `ModContext.LoadTiledMap` (`TiledMap`): a map as it was saved (`.tmx`, `.tmj`), put in a room (`PutInRoom`), outdoors (`PutOutdoors`) or made a world of
+  its own (`MakeWorld`): its layers, what its tiles do, its animated tiles, its creatures. `TiledPlace`: `Spawned`, `LinkEntered`, `LinkLeft`, `PlaceOf`, `Remove`. All that is in the
+  file can be read (`Layers`, `Objects`, `Tilesets`, `TiledProperties`). `"maps"` in the data files. See [Tiled and Aseprite](wiki/Tiled-and-Aseprite.md).
+- **Drawings of Aseprite.** `ModContext.LoadAseprite` (`AsepriteFile`): frames with their times, tags, layers, slices; `Look(tag)` (`AsepriteLook`) plays them on any creature, in four
+  directions if they are drawn. `LoadImage` takes them too, and `"look"` in the data files (`tag`, `layers`).
+- Both are read again when the file is saved while the game runs (`Changed`).
+- A saved state loaded in a place where the engine puts a mod's creatures (`AddSprite`, a data file's `spawns`) had them twice: those of the state, and new ones.
+- `spawns` in a room are put once the room is ready: on the way through a door they were cleared with the old room's. A file's `enemies` are read first, wherever they stand in it.
+
+## 14.20
+
+- **The rooms of a big room, each by itself.** `Game.World.BigRoom` (`BigRoom`: `Parts`, `LinksPart`, `PartAt`, `this[RoomId]`): every room of the big room Link is in, wherever
+  he stands in it, to read and change while he plays (`BigRoomPart`). See [Joined rooms](wiki/Joined-Rooms.md).
+  - Its tiles: `Tile`, `SetTile` (`RoomTile`), `SetTileBehavior`: shown at once, as many as wanted.
+  - What Link did there: `PushedBlocks`, `PutBlocksBack`, `HasFallenFloor`, `MendFloor`, `AreStarsTurned`, `WasVisited`.
+  - Where it leads: `HoleDestination`, `StairDestination`, `SetStairDestination`.
+  - Its doors: `Doors` (`BigRoomDoor`: `IsOpen`, `HasLock`, `Unlock`, `OtherSide`), `AreShuttersDown`, `OpenShutters`, `ShutShutters`.
+  - Its sprites: `Sprites`, `IsCleared`, `IsAsleep`, `ResetSprites`, `IsBeaten`, `SetBeaten`.
+  - Any other byte that each room has its own value of: `part[address]`, `BigRoomPart.Keeps(address)`.
+- **Rules for a big room.** `SetBigRoom(room, w, h, openSeams, rules)` (`BigRoomRules`): blocks and floors go back, enemies wait and return, only a room's own enemies count for its
+  doors, a lock opens on both sides; `RoomByRoom`: all of them. Without rules it is as before.
+- `Sprite.HomePart` (the room it belongs to, to set too), `ListPlace`, `TakeGameSlot` (the contrary of `LeaveGameSlot`); `Game.Actors.FreeGameSlots`.
+- A Mini-Moldorm in a big room's part takes one of the game's own places, which its code needs: it was taken away.
+- All that is drawn in a big room goes by the order of the room Link is in: with rooms of both orders side by side, sprites could show over or under one another wrongly.
+
 ## 14.19
 
 - **Creatures that find their way.** `Behaviors.Hunt(speed)`, `Sprite.WalkTo` and `SteerTo` (`WalkState`), `Sprite.FindWay`, `Game.World.FindWay` (`Way`),
@@ -16,6 +163,8 @@ One section per version of the modding API (`ModApi.Version`). A major version m
 - A creature made in the place of one of the same kind that went away in the same frame is taken as a new one: what a mod set as it was made (health, look, behavior) was lost.
 - What a guard sends ahead of him to look for Link (invisible, of the blue soldier's own type) keeps to the game's code whatever behavior that kind is given,
   and is no longer among `Game.Actors.Enemies`.
+- Since Triforge 1.0.8, `Game.World.Rooms.ShowObjectFrom` works again: since 11.0 it left the shells of Kholdstare and Trinexx with the tiles of the room they were put in. In a room a mod made or changed,
+  Trinexx's shell is taken away when it breaks: the game moves it 256 pixels up, where such a room may go on.
 - `RunOriginal(move: false)` now keeps the parts of a pixel of a sprite's place too: a slow walk in a behavior went too fast one way and stood still the other.
 
 ## 14.18

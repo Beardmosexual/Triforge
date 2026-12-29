@@ -82,6 +82,27 @@ Game.Events.World.RoomEntered.Subscribe(e =>
 
 While a cutscene runs, the player's buttons are ignored, except to read texts (`Game.Cutscenes.IsRunning`).
 
+### Several at once, and to the music
+
+`SceneActor` is anyone who can act: `SceneActor.Link`, a person, a companion, an enemy, or something of your own (`SceneActor.Own`).
+
+```csharp
+var anna = context.AddCompanion("anna", "Anna");
+var bert = context.AddCompanion("bert", "Bert");
+new Cutscene()
+     .Bars().Skippable().Safe()
+     .Together(a => a.Walk(anna, 1200, 900), b => b.Walk(bert, 1260, 900).Face(bert, anna))
+     .Music(MusicTrack.Kakariko, beatsPerMinute: 120)
+     .AtBeat(8).Jump(anna)
+     .Ask("Shall we dance?", ("Yes", yes => yes.Emote(anna, SceneEmote.Heart)), ("No", no => no.Caption("Another time, then.")))
+     .Start();
+```
+
+- `Together` waits for the longest part, `Meanwhile` lets a part run beside what follows.
+- `At(frame)` and `AtBeat(beat)` wait for a moment. After `Release`, an actor goes his own way again.
+- `Skippable`: the player holds a button (`Game.Cutscenes.SkipButton`) to skip. All that is left is done at once, up to the next question.
+- `Safe`: nothing hurts Link while it runs. `Over(frames, part => ...)` runs your own code from 0 to 1.
+
 ## The camera
 
 ```csharp

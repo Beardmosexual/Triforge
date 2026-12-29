@@ -195,7 +195,7 @@ internal static class WeighedSettings
     }
 
     public static string MadeWith(Engine.Play.BenchmarkRecording made, string id) =>
-        made == null ? null : With(made.Sections[0].Parts[0].Setup, id);
+        made == null ? null : With(made.Setup, id);
 
     private static string With(Engine.Play.ReplaySetup setup, string id) => setup?.Same?.Mods?.FirstOrDefault(m => m.Id == id)?.Version ?? "";
 

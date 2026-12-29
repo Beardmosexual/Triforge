@@ -70,6 +70,7 @@ const I = {
   texts: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4V5Z"/></svg>',
   music: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>',
   down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5m6-6.5L4.5 12l6.5 6.5"/></svg>',
   power: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>',
   log: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M14 3H6v18h12V7l-4-4ZM9 12h6M9 16h6"/></svg>',
   trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 7h16M10 7V4h4v3m-8 0 1 13h10l1-13"/></svg>',
@@ -168,12 +169,17 @@ const plural = (n, one, more = one + 's') => T(`${count(n)} ${n === 1 ? one : mo
 const time = frames => { const min = Math.floor(Math.max(0, frames) / 3600); return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}`; };
 const size = b => T(b < 1048576 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1048576).toFixed(1)} MB`);
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+// "16 Dec", "16 Dec 2026"; the year first and the day last where it is said so
+const dayMonth = (t, year) => {
+  const month = T(MONTHS[t.getMonth()]), day = t.getDate();
+  return /^(zh|ja)\b/i.test(document.documentElement.lang) ? `${year ? year + '年' : ''}${month}${day}日` : `${day} ${month}${year ? ' ' + year : ''}`;
+};
 function when(iso) {
   const t = new Date(iso), now = new Date();
   const hm = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
   const day = d => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   const diff = (day(now) - day(t)) / 86400000;
-  return diff === 0 ? T(`today ${hm}`) : diff === 1 ? T(`yesterday ${hm}`) : `${t.getDate()} ${T(MONTHS[t.getMonth()])} ${hm}`;
+  return diff === 0 ? T(`today ${hm}`) : diff === 1 ? T(`yesterday ${hm}`) : `${dayMonth(t)} ${hm}`;
 }
 // a profile's colors, always the same for its id
 const BANDS = [['#4A2340', '#7A3A5E'], ['#5A2E36', '#8A4A4E'], ['#3A2A44', '#6A4A6A'], ['#2F3A30', '#55664A'], ['#4A3320', '#7A5A2A']];
@@ -197,9 +203,16 @@ function cmpVersion(a, b) {
   for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0);
   return 0;
 }
-// a mod made for another version of Triforge: the game will not load it
-const NOT_FOR = 'Not for this version of Triforge';
-const notFor = (cls = '') => `<span class="chip warn ${cls}">${NOT_FOR}</span>`;
+// a mod this Triforge does not load, and what it takes (`wants`: a newer Triforge, or its author's update)
+const wantsText = m => m.wants === 'author' ? 'Needs an update from its author' : 'Needs a newer Triforge';
+const notFor = m => `<span class="chip warn">${wantsText(m)}</span>`;
+const willNotLoad = (m, name) => m.wants === 'author' ? T(`${name} will not load: it needs an update from its author.`) : T(`${name} will not load: it needs a newer Triforge.`);
+// (a profile's: Play says what can be done)
+const badMods = bad => !bad.length ? '' : `<div class="notice warn" role="status">${esc(bad.length === 1 ? willNotLoad(bad[0], bad[0].name) : T(`${bad.length} mods will not load with this version of Triforge.`))} ${bad.length === 1 ? 'Press Play to choose what to do, or turn it off.' : 'Press Play to choose what to do, or turn them off.'}</div>`;
+// (a mod's own page; `newer`: a version of it that loads is offered there)
+const badMod = (m, newer) => m.loads !== false ? '' : `<div class="notice warn" role="status">${esc(newer ? T(`${m.name} ${m.version || ''} will not load with this version of Triforge.`) : willNotLoad(m, `${m.name} ${m.version || ''}`.trim()))}</div>`;
+// a mod made for the original game, in a profile that plays a hack: the game keeps it off
+const offWith = m => m.offWith ? `<span class="chip">${T(`Off with ${esc(m.offWith)}: this mod is made for the original game.`)}</span>` : '';
 const ORIGINS = { catalogue: 'From the catalogue', included: 'Comes with Triforge', hand: 'Added by you' };
 
 // ------------------------------------------------------------------ the profiles' clips (the player's own game)
@@ -289,7 +302,8 @@ function refocus(key) {
   try { el = document.querySelector(key); } catch (e) { }
   if (el && typeof el.focus === 'function') el.focus({ preventScroll: true });
 }
-function ask({ title, text = '', html = '', buttons = ['OK'], main = -1, danger = false, wide = false }) {
+// (`away`: the answer when it is closed without a button; the first button's unless told)
+function ask({ title, text = '', html = '', buttons = ['OK'], main = -1, danger = false, wide = false, away = 0 }) {
   return new Promise(resolve => {
     const bg = document.createElement('div');
     bg.className = 'dlg-bg';
@@ -298,11 +312,11 @@ function ask({ title, text = '', html = '', buttons = ['OK'], main = -1, danger 
     let release = () => {};
     const done = n => { bg.remove(); document.removeEventListener('keydown', key, true); release(); resolve(n); };
     const key = e => {
-      if (e.key === 'Escape') { e.stopPropagation(); done(0); }
+      if (e.key === 'Escape') { e.stopPropagation(); done(away); }
       // Enter on a button presses that button; elsewhere it is the main answer
       if (e.key === 'Enter' && main >= 0 && !['TEXTAREA', 'BUTTON', 'SELECT'].includes(e.target.tagName)) { e.preventDefault(); const b = bg.querySelector(`[data-b="${main}"]`); if (!b || !b.disabled) done(main); }
     };
-    bg.addEventListener('mousedown', e => { if (e.target === bg) done(0); });
+    bg.addEventListener('mousedown', e => { if (e.target === bg) done(away); });
     bg.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) done(+b.dataset.b); });
     document.addEventListener('keydown', key, true);
     document.body.appendChild(bg);
@@ -368,6 +382,13 @@ async function run(what, args, okText) {
 // The player's own copy of the game, chosen for each profile: a ROM already read, another file, or one dropped on the
 // dialog. Resolves true once the profile has it.
 let romDlg = null;
+const isRom = f => /\.(sfc|smc)$/i.test(f.name), isPatch = f => /\.(ips|ups|zip)$/i.test(f.name);
+// the files dropped to be played: a ROM, a patch, or both together (the ROM first: the patch is put on it)
+const romFiles = files => {
+  const given = [files.find(isRom), files.find(isPatch)].filter(f => f);
+  return (given.length ? given : files.slice(0, 1)).filter(f => f.size <= 8 * 1024 * 1024);
+};
+const hacksText = () => (S.data?.hacks || []).length ? `<br>Or a patch of the USA version, .ips, .ups or .zip · ${esc(S.data.hacks.join(', '))}` : '';
 const romAsk = () => onPhone() ? 'Your ROM, a file on this phone' : 'Drop your ROM here';
 function romDialog(p) {
   return new Promise(resolve => {
@@ -377,7 +398,7 @@ function romDialog(p) {
     bg.innerHTML = `<div class="dlg romdlg"><h2>${p ? 'Your copy of the game' : 'Add game data'}</h2>
       <p>${p ? `Triforge plays <b>A Link to the Past</b> from your own copy of it. Choose the game data of “${esc(p.name)}”.` : 'Triforge makes the game data from your own ROM of <b>A Link to the Past</b>.'}</p>
       ${known.length ? `<div class="list">${known.map(r => `<button data-r="${esc(r.sha1)}" class="${p.rom && p.rom.sha1 === r.sha1 ? 'on' : ''}"><span>${esc(r.name)}</span><span class="muted">${esc(r.label)}</span></button>`).join('')}</div><div class="or">or another ROM</div>` : ''}
-      <div class="romdrop"><div class="ic">${I.data}</div><div><b>${romAsk()}</b><div class="muted">.sfc or .smc · ${esc(versionsText())}</div></div><button class="btn gold" data-pick="1">Choose the file…</button></div>
+      <div class="romdrop"><div class="ic">${I.data}</div><div><b>${romAsk()}</b><div class="muted">.sfc or .smc · ${esc(versionsText())}${hacksText()}</div></div><button class="btn gold" data-pick="1">Choose the file…</button></div>
       <div class="rombusy"><div class="t" aria-live="polite">Reading your ROM…</div><span class="bar"><i style="width:0%"></i></span></div>
       <div class="romerr" role="alert"></div>
       <div class="btns"><button class="btn" data-cancel="1">Cancel</button></div></div>`;
@@ -389,7 +410,7 @@ function romDialog(p) {
     const key = e => { if (e.key === 'Escape' && !busy) { e.stopPropagation(); done(false); } };
     const setBusy = (b, f = 0) => { busy = b; dlg.classList.toggle('busy', b); bar.style.width = Math.round(f * 100) + '%'; };
     const fail = msg => { setBusy(false); const er = dlg.querySelector('.romerr'); er.textContent = msg; er.classList.add('on'); };
-    const apply = async (what, args) => {
+    const apply = async (what, args, last = true) => {
       dlg.querySelector('.romerr').classList.remove('on');
       setBusy(true);
       try {
@@ -397,16 +418,18 @@ function romDialog(p) {
         setBusy(true, 1);
         setState(r.state || r);
         if (r.sha1) toast(r.existed ? `Already there: ${r.name}` : `✓ Added: ${r.name}`);
-        done(true);
+        if (last) done(true);
+        return true;
       } catch (e) { fail(e.message); }
     };
     romDlg = {
       progress: f => { if (busy) bar.style.width = Math.round(f * 100) + '%'; },
       async drop(files) {
         if (busy) return;
-        const f = files.find(x => /\.(sfc|smc)$/i.test(x.name)) || files[0];
-        if (!f || f.size > 8 * 1024 * 1024) { fail('This file is not a ROM of A Link to the Past.'); return; }
-        apply('rom.drop', { data: b64(new Uint8Array(await f.arrayBuffer())) });
+        const given = romFiles(files);
+        if (!given.length) { fail('This file is not a ROM of A Link to the Past.'); return; }
+        for (const f of given)
+          if (!await apply('rom.drop', { data: b64(new Uint8Array(await f.arrayBuffer())) }, f === given[given.length - 1])) return;
       },
     };
     bg.addEventListener('click', async e => {
@@ -600,7 +623,7 @@ function toolData(tool) {
 }
 
 // ---- the Game data page: every game data made from the player's ROMs
-const LANGS = { us: 'English', en: 'English (Europe)', ja: 'Japanese', fr: 'French', 'fr-c': 'French (Canada)', de: 'German', es: 'Spanish', it: 'Italian', nl: 'Dutch', sv: 'Swedish', pt: 'Portuguese', pl: 'Polish' };
+const LANGS = { us: 'English', pw: 'English', en: 'English (Europe)', ja: 'Japanese', fr: 'French', 'fr-c': 'French (Canada)', de: 'German', es: 'Spanish', it: 'Italian', nl: 'Dutch', sv: 'Swedish', ru: 'Russian', pt: 'Portuguese', pl: 'Polish' };
 const langName = code => LANGS[String(code || '').toLowerCase()] || (code ? String(code).toUpperCase() : '—');
 function dataPage() {
   const roms = S.data.roms;
@@ -629,14 +652,14 @@ function onbCard() {
   const logo = `<img class="onb-logo" src="${LOGO}" alt="Triforge">`;
   if (o.phase === 'pick')
     return `<div class="onb-card">${logo}<h1>${firstRun() ? 'Welcome' : 'Add game data'}</h1><p class="muted">${firstRun() ? 'To play, choose your copy of <b>A Link to the Past</b>.' : 'Choose another copy of <b>A Link to the Past</b>.'}</p>
-      <div class="onb-drop"><div class="big">${romAsk()}</div><div class="muted" style="font-size:12.5px">.sfc or .smc · ${esc(versionsText())}</div>
+      <div class="onb-drop"><div class="big">${romAsk()}</div><div class="muted" style="font-size:12.5px">.sfc or .smc · ${esc(versionsText())}${hacksText()}</div>
         <button class="btn gold" data-act="onbPick">Choose the file…</button></div>
       <div class="romerr ${o.error ? 'on' : ''}" role="alert">${esc(o.error || '')}</div>
       ${firstRun() ? '' : '<div class="btns"><button class="btn" data-act="onbCancel">Cancel</button></div>'}</div>`;
   const i = ONB_STEPS.findIndex(s => s[0] === o.step);
   const steps = ONB_STEPS.map(([k, t], n) => `<div class="${n < i ? 'done' : n === i ? 'now' : ''}" data-s="${k}"><span class="dot">${n < i ? '✓' : ''}</span>${t}</div>`).join('');
   return `<div class="onb-card">
-      <div class="onb-found">${flag(o.language)}<div><div style="font-weight:700">A Link to the Past · ${esc(o.label || '…')}</div><div class="muted" style="font-size:12px">Recognised</div></div></div>
+      <div class="onb-found">${flag(o.language)}<div><div style="font-weight:700">${(S.data?.hacks || []).includes(o.label) ? '' : 'A Link to the Past · '}${esc(o.label || '…')}</div><div class="muted" style="font-size:12px">Recognised</div></div></div>
       <div class="onb-name"><label for="onbname">Name</label><input type="text" id="onbname" maxlength="60" value="${esc(o.name || '')}"></div>
       <div class="onb-steps">${steps}</div><span class="bar onb-bar" role="progressbar" aria-label="Making the game data" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((o.f || 0) * 100)}"><i style="width:${Math.round((o.f || 0) * 100)}%"></i></span></div>`;
 }
@@ -659,7 +682,9 @@ function onbProgress(f, step) {
   });
 }
 
-async function onbStart(args) {
+const bareProfile = () => { const p = (S.page === 'profile' && profileById(S.profile)) || selected(); return p && !p.rom ? p.id : ''; };   // the one shown, else the selected one, while it has no game yet
+// `profile`: the one that will play it (none: added only, each profile chooses beside its Play button)
+async function onbStart(args, profile = bareProfile()) {
   if (S.onb && S.onb.phase === 'busy') return;
   S.onb = { phase: 'busy', f: 0, step: 'rom' };
   render();
@@ -670,7 +695,7 @@ async function onbStart(args) {
   } catch (e) { S.onb = { phase: 'pick', error: e.message }; render(); return; }
   let r;   // (the name stays the one typed while the data is made)
   try {
-    r = await Bridge.call(args.file ? 'rom.add' : 'rom.drop', Object.assign({ profile: S.data.selected || '' }, args));
+    r = await Bridge.call(args.file ? 'rom.add' : 'rom.drop', Object.assign({ profile }, args));
   } catch (e) { S.onb = { phase: 'pick', error: e.message }; render(); return; }
   const name = (document.getElementById('onbname')?.value || '').trim();
   let state = r.state;
@@ -690,13 +715,14 @@ async function onbStart(args) {
   document.body.classList.add('showdata');
   setTimeout(() => document.body.classList.remove('showdata'), 4000);
   takeFiles();   // (one opened with Triforge before there was any game data)
+  return true;
 }
 Bridge.on((evt, data) => { if (evt === 'rom.progress') onbProgress(data.f, data.step); });
 Bridge.on((evt, data) => { if (evt === 'state' && data && data.profiles) { S.keepScroll = true; setState(data); } });   // (a title filmed behind the page)
 
 // ------------------------------------------------------------------ the state and the pages
 const S = { data: null, lang: { code: 'en', own: false, choices: [], words: [] }, page: 'home', profile: null, ptab: 'overview', menuOpen: false, news: null, newsOpen: {}, update: null,
-  catalog: null, catBusy: false, catSearch: '', catTag: '', catSort: 'new', modFrom: 'mods',
+  catalog: null, catBusy: false, catSearch: '', catTag: '', catSort: 'new', modFrom: 'mods', trail: [],
   ach: null, achFor: null, achSource: null, achShow: 'all',
   mods: null, modId: null, mod: null, modTab: 'overview', modFilter: 'all', modSearch: '', pmodSearch: '', dataMenu: false, moreOpen: false, onb: null,
   opt: null, optFor: null, optTab: null, optSel: null, optBusy: false, optError: null, optSaved: false };
@@ -711,34 +737,65 @@ function setState(data) { if (data && data.profiles) { S.data = data; render(); 
 async function refresh() { setState(await Bridge.call('state')); }
 // back to the launcher: what a tool may have changed meanwhile (a game data saved as a new one) shown
 window.addEventListener('focus', () => { if (S.data && !document.querySelector('.dlg-bg')) S.keepScroll = true, refresh().catch(() => {}); });
-function go(page, profile) {
+// `back`: the page as it was left (goBack); without `kept`, a page of the menu: no way back
+function go(page, profile, { back = null, kept = !!back } = {}) {
   if (onPhone()) { phGo(page, profile); return; }
-  if (page !== S.page || (profile && profile !== S.profile)) S.ptab = 'overview';
+  closeList();
+  if (!kept) S.trail = [];
+  if (page !== S.page || (profile && profile !== S.profile)) S.ptab = back?.ptab || 'overview';
   // mods looked for from a profile: the install starts with that profile ticked
   if (S.page === 'profile' && ['mods', 'browse'].includes(page)) S.forProfile = S.profile; else if (!['mods', 'browse', 'mod'].includes(page)) S.forProfile = null;
   S.page = page;
   if (profile) S.profile = profile;
   S.menuOpen = false;
-  location.hash = page === 'profile' ? `profile/${S.profile}` : page === 'mod' ? `${S.modFrom === 'browse' ? 'cmod' : 'mod'}/${encodeURIComponent(S.modId)}` : page;
+  place(page === 'profile' ? `profile/${S.profile}${S.ptab !== 'overview' ? '/' + S.ptab : ''}` : page === 'mod' ? `${S.modFrom === 'browse' ? 'cmod' : 'mod'}/${encodeURIComponent(S.modId)}` : page);
   if (page === 'mods') loadMods();
   if (page === 'mod') loadMod(S.modId);
   if (page === 'browse') loadCatalog();
   render();
   const main = document.querySelector('.main');
-  if (main) { main.scrollTo(0, 0); if (!document.querySelector('.dlg-bg')) main.focus({ preventScroll: true }); }
+  if (main) { main.scrollTo(0, back?.y || 0); if (!document.querySelector('.dlg-bg')) main.focus({ preventScroll: true }); }
+  if (back?.focus) refocus(back.focus);
   say(document.querySelector('.main h1')?.textContent || '');
 }
+// (the page's name in its address, with no step of the browser's own history: the way back is ours)
+const place = name => { try { history.replaceState(null, '', '#' + name); } catch (e) { location.hash = name; } };
+
+// ---- the way back: from a page opened in another (a mod from its list, a list from a profile), that one as it was left
+const PAGE_NAMES = { home: 'Home', profiles: 'Profiles', mods: 'My mods', browse: 'Browse', tools: 'Tools', data: 'Game data', settings: 'Settings' };
+function enter(page, profile, also) {
+  if (page !== S.page || (profile && profile !== S.profile))
+    S.trail = [...S.trail, { page: S.page, profile: S.profile, ptab: S.ptab, modId: S.modId, modFrom: S.modFrom, modTab: S.modTab,
+      y: document.querySelector('.main')?.scrollTop || 0, focus: focusKey(document.activeElement) }].slice(-12);
+  Object.assign(S, also);
+  go(page, profile, { kept: true });
+}
+function wayBack() {
+  const b = S.trail[S.trail.length - 1];
+  if (b && (b.page !== 'profile' || profileById(b.profile))) return b;
+  return S.page === 'mod' ? { page: S.modFrom === 'browse' ? 'browse' : 'mods' } : S.page === 'profile' ? { page: 'profiles' } : null;
+}
+function goBack() {
+  const b = !onPhone() && !firstRun() && wayBack();
+  if (!b) return false;
+  S.trail.pop();
+  if (b.page === 'mod') { S.modId = b.modId; S.modFrom = b.modFrom; S.modTab = b.modTab; }
+  go(b.page, b.profile, { back: b });
+  return true;
+}
+const backButton = () => { const b = wayBack(); return b ? `<div class="goback"><button data-act="back">${I.back}<span>Back to ${b.page === 'profile' ? esc(profileById(b.profile).name) : PAGE_NAMES[b.page]}</span></button></div>` : ''; };
 
 // (each profile's game files and their copies are in its own page: no page lists them all again)
 const MENU = [['home', 'Home', I.home], ['profiles', 'Profiles', I.profiles], ['mods', 'My mods', I.mods], ['browse', 'Browse', I.browse], ['tools', 'Tools', I.tools],
   ['data', 'Game data', I.data]];
 
 function render() {
+  if (barHeld) { renderAfter = true; return; }
   const app = document.getElementById('app');
   const scroll = document.querySelector('.main')?.scrollTop || 0;
   // the control that has the keyboard keeps it when the page is drawn again
   const focused = document.querySelector('.dlg-bg:not(.onb-over)') ? null : focusKey(document.activeElement);
-  const menuKey = S.page === 'profile' ? 'profiles' : S.page === 'mod' ? (S.modFrom === 'browse' ? 'browse' : 'mods') : S.page;
+  const menuKey = S.page === 'profile' ? 'profiles' : S.page === 'mod' ? (wayBack().page === 'profile' ? 'profiles' : wayBack().page) : S.page;
   const locked = firstRun() ? 'disabled' : '';
   const phone = onPhone();
   const item = ([k, l, ic]) => `<button data-go="${k}" class="${!locked && menuKey === k ? 'on' : ''}" ${!locked && menuKey === k ? 'aria-current="page"' : ''} ${locked}>${ic}<span>${l}</span></button>`;
@@ -790,7 +847,7 @@ function continueLine(p, withGame = true) {
   const f = lastFile(p);
   const game = withGame && S.data.roms.length > 1 ? ` · ${esc(p.rom.name)}` : '';
   if (!f) return 'No game file yet: a new adventure starts.' + game;
-  return `Last game: file ${f.slot} “<b>${esc(fileName(f))}</b>”` + (playedAt(p) ? `, ${when(playedAt(p))}` : '') + game;
+  return `Last game: file ${f.slot} <b>${esc(fileName(f))}</b>` + (playedAt(p) ? `, ${when(playedAt(p))}` : '') + game;
 }
 
 // ---- home
@@ -801,19 +858,98 @@ function continueLine(p, withGame = true) {
 const updateLine = (notes = false) => S.update ? `<div class="upd" role="status"><span>${S.update.better ? 'A Triforge made for this computer is available.' : `Triforge ${esc(S.update.version)} is available.`}${S.data.launcher.system === 'flatpak' ? '<small>Your software center (Discover, GNOME Software…) installs it: look for updates there.</small>' : ''}${notes && S.update.notes ? `<small>${esc(S.update.notes)}</small>` : ''}</span><button class="btn sm" data-act="url" data-u="${esc(S.update.url)}">See what is new</button>${S.canUpdate ? '<button class="btn sm gold" data-act="updateNow">Update</button>' : ''}</div>` : '';
 
 // Triforge updated from here: downloaded, put in place, then the launcher starts again by itself (a phone asks first)
-async function updateNow() {
+// (`next`: what needed it - a mod of the catalogue, {id, version}, or a file given, {token} - which the new version goes on with)
+let nextName = '';
+const updating = () => nextName ? T('Downloading…') + ' ' + T(`${nextName} is installed next.`) : 'Downloading…';
+async function updateNow(next = {}) {
   const v = S.update.version;
   if (S.data.playing) return ask({ title: 'Close the game first', text: 'Triforge cannot be updated while a game runs.' });
   progressDlg = progressDialog(`Updating to Triforge ${v}`);
-  progressDlg.set(0, 'Downloading…');
+  nextName = next.name || '';
+  progressDlg.set(0, updating());
   let problem = null, closes = false;
-  try { closes = await Bridge.call('update.install'); }
+  try { closes = await Bridge.call('update.install', next); }
   catch (e) { problem = e.message; }
   if (closes) return;   // (the window is closing: what it says stays)
   progressDlg.close(); progressDlg = null;
   if (problem && await ask({ title: 'Triforge was not updated', text: problem, buttons: ['Close', 'Open the download page'], main: 1 }) === 1)
     run('open.url', { url: S.update.url });
 }
+// Something needs a newer Triforge than this one: it is offered with the way this copy gets it, never gone past. `other`: one more
+// button, true when it is the one pressed.
+async function askTriforge({ title, text, next, other }) {
+  if (!S.update || S.update.better) {   // (the news read at the start may be old, or never came)
+    try { const n = await Bridge.call('news', {}); S.update = (n && n.update) || null; S.canUpdate = !!(n && n.canUpdate); } catch (e) { /* said below */ }
+  }
+  const u = S.update && !S.update.better ? S.update : null, flatpak = S.data.launcher.system === 'flatpak';
+  const how = !u ? 'No newer Triforge was found. Check your internet connection, or try again later.'
+    : T(`Triforge ${u.version} is available.`) + ' ' + T(S.canUpdate ? 'Your profiles, game files and mods stay as they are.'
+      : flatpak ? 'Your software center (Discover, GNOME Software…) installs it: look for updates there.' : 'Get it from its download page.');
+  const go = !u || flatpak ? null : S.canUpdate ? 'Update Triforge' : 'Open the download page';
+  const buttons = other || go ? ['Cancel', other, go].filter(Boolean) : ['OK'];
+  const n = buttons[await ask({ title, text: `${T(text)}\n\n${T(how)}`, buttons, main: buttons.length - 1, wide: buttons.length > 2 })];
+  if (n === go && go) { if (S.canUpdate) await updateNow(next); else run('open.url', { url: u.url }); }
+  return !!other && n === other;
+}
+// A mod this Triforge does not load is not installed: why, and what to do about it (`wants`: a newer Triforge, or its author's update).
+const cannotInstall = (name, v, next) => v.wants === 'author'
+  ? ask({ title: 'This mod cannot be installed', main: 0, text: `${T(`${name} ${v.version} uses modding API ${String(v.api).split('.')[0]}, which this Triforge no longer supports.`)}\n\n${T('It needs an update from its author.')}` })
+  : askTriforge({ title: 'Update Triforge to install this mod', text: `${name} ${v.version} was made for a newer Triforge than yours (${S.data.launcher.version}).`, next });
+// Triforge was updated for a mod: its installation goes on, once
+async function goOn() {
+  let n = null;
+  try { n = await Bridge.call('update.next'); } catch (e) { return; }
+  if (!n) return;
+  if (n.offer) return afterAdd(n.offer);
+  await ACTS.install({ dataset: { id: n.id, v: n.version } });
+}
+
+// What is asked before a profile is played: the mods the game will not load, then those with an update. False: not played; else what "play" is told.
+const modCard = (m, note) => `<div class="umod">${m.icon ? `<img class="px" src="${esc(m.icon)}" alt="">` : '<div class="noic"></div>'}<div class="tx"><div class="hd"><b>${esc(m.name)}</b><span class="num">${esc(m.version || '')}${m.to ? ` → <em>${esc(m.to)}</em>` : ''}${m.size ? ' · ' + size(m.size) : ''}</span></div>${note}</div></div>`;
+async function beforePlay(p) {
+  let b;
+  S.starting = true;
+  try { b = await Bridge.call('play.before', { profile: p.id }); } catch (e) { return {}; }   // (never what stops a game)
+  finally { S.starting = false; }
+  if (!b) return {};
+  let without = false;
+  if (b.stuck.length) {
+    const one = b.stuck.length === 1, newer = b.stuck.some(m => m.wants === 'triforge');
+    const cards = b.stuck.map(m => modCard(m, `<p>${m.wants === 'triforge' ? 'Made for a newer Triforge than yours.' : 'It needs an update from its author.'}</p>`)).join('');
+    const title = one ? `${b.stuck[0].name} will not load` : 'Some mods will not load', off = one ? 'Play with it off' : 'Play with them off';
+    if (newer && !S.update) { try { const n = await Bridge.call('news', {}); S.update = (n && n.update) || null; S.canUpdate = !!(n && n.canUpdate); } catch (e) { /* offline */ } }
+    const update = newer && S.update && !S.update.better && S.canUpdate;
+    const n = await ask({ title, wide: true, buttons: ['Cancel', off, update && 'Update Triforge'].filter(Boolean), main: update ? 2 : 1, html: `<div class="umods">${cards}</div>` });
+    if (n === 2) { await updateNow(); return false; }
+    if (n !== 1) return false;
+    without = true;
+  }
+  const list = b.updates;
+  if (list.length) {
+    const n = await ask({ title: list.length === 1 ? 'One of your mods has an update' : T(`${list.length} of your mods have updates`), wide: true, main: 2, away: null, buttons: ['Skip these versions', 'Play without updating', 'Update and play'],
+      html: `<div class="umods" tabindex="0" role="group" aria-label="What is new">${list.map(m => modCard(m, `${m.wants ? '<p class="warn">Will not load until it is updated.</p>' : ''}${m.versions.length === 1 ? `<p>${notesText(newOnly(m.versions[0]))}</p>` : m.versions.map(v => `<p><b>${esc(v.version)}</b> ${notesText(newOnly(v))}</p>`).join('')}`)).join('')}</div>
+        <p class="after">Playing online? Everyone needs the same versions of each mod.</p>` });
+    if (n === null) return false;
+    if (n === 0) await Bridge.call('mod.skip', { profile: p.id, mods: list.map(m => ({ id: m.id, version: m.to })) }).catch(() => { });
+    if (n === 2) {
+      progressDlg = progressDialog('Updating the mods');
+      const r = await run('mod.updateAll', { profile: p.id, mods: list.map(m => m.folder) });
+      progressDlg.close(); progressDlg = null;
+      if (!r) return false;
+      setState(r.state);
+      if (r.result.problems.length && await ask({ title: r.result.done.length ? 'Updated, with problems' : 'The mods could not be updated', text: r.result.problems.join('\n'), buttons: ['Cancel', 'Play anyway'], main: 1 }) !== 1) return false;
+    }
+    if (list.some(m => m.wants)) without = true;   // (played with one of them still not loading)
+  }
+  return without ? { without } : {};
+}
+// (many authors tell their older versions again after the new one, "1.2: … 1.1: …" or "New in 1.1: …": only what is said of that one)
+function newOnly(v) {
+  const t = v.changes.trim().replace(/^v?\d+\.\d+(\.\d+)?( \([^)]*\))?: +/, ''), older = t.search(/\s(New in )?\d+\.\d+(\.\d+)?( \([^)]*\))?: /);
+  const said = (older > 0 ? t.slice(0, older) : t).trim();
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
+
 // at the start: a version just installed is said; a new one is offered, once
 async function tellUpdate() {
   const L = S.data && S.data.launcher;
@@ -870,7 +1006,7 @@ function newsMore(n) {
 // the home page's greeting, by the hour (a version made to be tried says so instead)
 function greeting() { const h = new Date().getHours(), trial = S.data.launcher.trial; return trial ? 'Trial version ' + esc(trial) : h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening'; }
 
-const newsDate = d => { const t = new Date(d + 'T12:00:00'); return isNaN(t) ? (d || '') : `${t.getDate()} ${T(MONTHS[t.getMonth()])} ${t.getFullYear()}`; };
+const newsDate = d => { const t = new Date(d + 'T12:00:00'); return isNaN(t) ? (d || '') : dayMonth(t, t.getFullYear()); };
 
 // ---- profiles
 function profiles() {
@@ -904,6 +1040,8 @@ const FLAGS = {
   de: '<rect width="30" height="20" fill="#ffce00"/><rect width="30" height="13.3" fill="#dd0000"/><rect width="30" height="6.7" fill="#000"/>',
   'fr-c': '<rect width="30" height="20" fill="#fff"/><rect width="7.5" height="20" fill="#d52b1e"/><rect x="22.5" width="7.5" height="20" fill="#d52b1e"/><path d="M15 4.5 16.4 8l2.6-1-1 4h-6l-1-4 2.6 1z" fill="#d52b1e"/>',
 };
+// a hack's: the two worlds, one over the other
+FLAGS.pw = '<rect width="30" height="20" fill="#2b4ea8"/><path d="M30 0v20H0z" fill="#dfeaf7"/><path d="M15 3.5 22 15.5H8z" fill="#8f7ad6"/>';
 const flag = lang => `<svg class="flag" viewBox="0 0 30 20" aria-hidden="true">${FLAGS[lang] || FLAGS.us}</svg>`;
 
 // the game data a profile plays: its own, the last one chosen; a list to change it
@@ -965,7 +1103,7 @@ function modsTab(p) {
   const bad = p.mods.filter(m => !m.off && m.loads === false);
   const rows = list.map(m => `<div class="pf-mrow ${m.off ? 'off' : ''}">${m.icon ? `<img class="ic px" src="${esc(m.icon)}" alt="">` : '<div class="ic noic"></div>'}
       <div style="min-width:0"><div class="nm">${esc(m.name)}${m.author ? ` <span class="au">by ${esc(m.author)}</span>` : ''}</div>${m.description ? `<div class="ds">${esc(m.description)}</div>` : ''}
-        ${m.loads === false || m.kept ? `<div class="fl">${m.loads === false ? notFor() : ''}${m.kept ? `<span class="chip" title="No update is offered for it. Install its last version from its page to follow updates again.">Kept at ${esc(m.version || '')}</span>` : ''}</div>` : ''}</div>
+        ${m.loads === false || m.kept || m.offWith ? `<div class="fl">${m.loads === false ? notFor(m) : ''}${offWith(m)}${m.kept ? `<span class="chip" title="No update is offered for it. Install its last version from its page to follow updates again.">Kept at ${esc(m.version || '')}</span>` : ''}</div>` : ''}</div>
       <div class="ver num">${esc(m.version || '—')}${m.update ? `<span class="up">Update available: ${esc(m.update)}</span><button class="link under" data-act="modNews" data-m="${esc(m.folder)}">What is new</button>` : ''}</div>
       <button class="tgl ${m.off ? '' : 'on'}" role="switch" aria-checked="${!m.off}" aria-label="${esc(m.name)}" data-act="mod.toggle" data-m="${esc(m.folder)}" data-tip="${m.off ? 'Turn on' : 'Turn off (it stays in the profile)'}"></button>
       <div class="acts2">${m.update ? `<button class="btn sm gold" data-act="mod.update" data-m="${esc(m.folder)}">Update</button>` : ''}
@@ -974,7 +1112,7 @@ function modsTab(p) {
   const empty = p.mods.length ? '<p class="muted" style="padding:10px 4px">None by that name.</p>'
     : `<div class="panel estate"><b>No mod in this profile.</b><p class="muted">It plays the original game, as it was. Find mods in Browse, or install one you already have from My mods.</p>
         <div class="es-b"><button class="btn gold" data-go="browse">Browse mods</button><button class="btn" data-go="mods">My mods</button></div></div>`;
-  const warn = bad.length ? `<div class="notice warn" role="status">${bad.length === 1 ? `${esc(bad[0].name)} was made for another version of Triforge and will not load.` : `${bad.length} mods were made for another version of Triforge and will not load.`} Look for an update, or turn ${bad.length === 1 ? 'it' : 'them'} off.</div>` : '';
+  const warn = badMods(bad);
   return `<div class="pf-mtools"><input type="text" id="pmodsearch" aria-label="Search this profile's mods" placeholder="Search this profile's mods…" value="${esc(S.pmodSearch || '')}"><span style="flex:1"></span>
       ${updates ? `<button class="btn" data-act="modsUpdateAll">Update all (${updates})</button>` : ''}<button class="btn" data-go="browse">Browse</button><button class="btn gold" data-go="mods">+ Add mods</button></div>
     ${warn}<div class="pf-mlist">${rows || empty}</div>`;
@@ -995,9 +1133,8 @@ function profile(p) {
       <button data-act="folder">${folderWords()}</button><button data-act="steam">Play it from Steam…</button><hr><button class="red" data-act="delete">Delete this profile…</button></div>` : '';
   const body = tab === 'options' ? `<div class="popts">${optionsOf(p)}</div>` : tab === 'achievements' ? `<div class="popts">${achievementsOf(p)}</div>`
     : tab === 'mods' ? `<div class="popts">${modsTab(p)}</div>` : overview(p);
-  return `<section class="screen prof"><div class="phero">${p.cover ? clipCanvas(p, 'herobg') : `<div class="bgband" style="${band(p)}"></div>`}<div class="shade"></div>
-      <div class="pin"><div class="crumb"><button class="link" data-go="home">Home</button><span>›</span><button class="link" data-go="profiles">Profiles</button><span>›</span><span>${esc(p.name)}</span></div>
-        <h1><span>${esc(p.name)}</span><button class="ib" data-act="rename" data-tip="Rename">${I.pen}</button></h1>
+  return `<section class="screen prof">${backButton()}<div class="phero">${p.cover ? clipCanvas(p, 'herobg') : `<div class="bgband" style="${band(p)}"></div>`}<div class="shade"></div>
+      <div class="pin"><h1><span>${esc(p.name)}</span><button class="ib" data-act="rename" data-tip="Rename">${I.pen}</button></h1>
         <div class="stats">${chips.map(s => `<span class="chip dark">${esc(s)}</span>`).join('')}</div></div></div>
     <div class="pf-bar">${dataSelect(p)}${playButton(p)}<div class="cont">${continueLine(p, false)}</div><span style="flex:1"></span>
       <button class="btn" data-act="backup.make">Back up</button><div class="pf-more"><button class="btn" data-act="moreMenu" aria-haspopup="true" aria-expanded="${!!S.moreOpen}">More ${I.down}</button>${more}</div></div>
@@ -1078,7 +1215,7 @@ function myMods() {
     const prof = m.profiles.length
       ? m.profiles.map(p => `<span class="chip ${p.update ? 'gold' : p.off ? '' : 'teal'}" title="${esc(p.name)}: ${esc(p.version || '')}${p.off ? ' (off)' : ''}${p.update ? `, update available: ${esc(p.update)}` : ''}${p.kept ? ', kept at this version' : ''}">${esc(p.name)}${p.update ? ' · update' : p.off ? ' · off' : ''}</span>`).join('')
       : '<span class="muted" style="font-size:12px">In no profile</span>';
-    const marks = [m.loads === false ? notFor() : '', m.newer ? `<span class="chip gold">Update available: ${esc(m.newer)}</span>` : '',
+    const marks = [m.loads === false ? notFor(m) : '', m.newer ? `<span class="chip gold">Update available: ${esc(m.newer)}</span>` : '',
       m.origin ? `<span class="chip">${ORIGINS[m.origin] || ''}</span>` : !m.inLibrary ? '<span class="chip">Built here</span>' : ''].join('');
     return `<div class="mrow2 panel" data-act="openMod" data-id="${esc(m.id)}">${m.icon ? `<img class="px" src="${esc(m.icon)}" alt="">` : '<div class="noic"></div>'}
       <div class="mi"><div class="nm"><button class="nmb" data-act="openMod" data-id="${esc(m.id)}">${esc(m.name)}</button> <span class="muted ver">${esc(m.version || '')}</span></div><div class="au">${m.author ? 'by ' + esc(m.author) : ''}</div>
@@ -1106,9 +1243,8 @@ function modNews(m, newer) {
 // a mod's page: the library's or a profile's mod, or one the catalogue lists (its pictures then asked one by one)
 function modPage() {
   const m = S.mod;
-  const back = S.modFrom === 'browse' ? ['browse', 'Browse'] : ['mods', 'My mods'];
-  if (!m) return `<section class="screen"><div class="loading" role="status">Reading the mod…</div></section>`;
-  if (m.error) return `<section class="screen soon"><h1>This mod</h1><p class="muted">${esc(m.error)}</p><p style="margin-top:14px"><button class="btn" data-go="${back[0]}">Back to ${back[1]}</button></p></section>`;
+  if (!m) return `<section class="screen mpage">${backButton()}<div class="loading" role="status">Reading the mod…</div></section>`;
+  if (m.error) return `<section class="screen soon">${backButton()}<h1>This mod</h1><p class="muted">${esc(m.error)}</p></section>`;
   const tags = (m.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('');
   const needs = m.needs && m.needs.length ? m.needs.map(n => `${esc(n.name)}${n.min ? ' ' + esc(n.min) + ' or newer' : ''}${n.inLibrary ? '' : n.inCatalogue ? ' <span class="muted">(installed with it)</span>' : ' <span class="accent">(not in the catalogue)</span>'}`).join(', ') : 'No other mod';
   const web = u => `<button class="link under" data-act="url" data-u="${esc(u)}">${esc(u.replace(/^https?:\/\//, '').replace(/\/$/, ''))}</button>`;
@@ -1127,21 +1263,20 @@ function modPage() {
   const tab = m.builtHere ? 'overview' : ['versions'].includes(S.modTab) ? S.modTab : 'overview';
   const news = tab === 'overview' ? modNews(m, newer) : '';
   const vrows = (m.versions || []).map(v => `<div class="vrow"><div class="vh"><b>${esc(v.version)}</b>${v.date ? `<span class="muted">${esc(newsDate(v.date))}</span>` : ''}${v.size ? `<span class="muted">${size(v.size)}</span>` : ''}
-        ${v.loads === false ? notFor() : ''}${v.inLibrary ? '<span class="chip teal">In your library</span>' : ''}${!v.inCatalogue ? '<span class="chip">Not in the catalogue</span>' : ''}
+        ${v.loads === false ? notFor(v) : ''}${v.inLibrary ? '<span class="chip teal">In your library</span>' : ''}${!v.inCatalogue ? '<span class="chip">Not in the catalogue</span>' : ''}
         <span style="flex:1"></span>${v.inLibrary || v.inCatalogue ? `<button class="btn sm" data-act="install" data-id="${esc(m.id)}" data-v="${esc(v.version)}">Install ${esc(v.version)}…</button>` : ''}</div>
       ${v.changes ? `<div class="changes selectable" tabindex="0" role="group" aria-label="What is new in ${esc(v.version)}">${notesText(v.changes)}</div>` : ''}</div>`).join('');
   let body;
   if (m.builtHere) body = `<p class="muted">This mod was built on this computer: it has no package, so there is nothing more to show.</p>`;
   else if (tab === 'versions') body = vrows ? `<p class="muted" style="font-size:13px;margin-bottom:12px">Installing an older version keeps a profile at that version: useful to join a multiplayer game that plays it.</p><div class="vlist">${vrows}</div>` : '<p class="muted">No notes about its versions.</p>';
-  else body = `${m.loads === false ? `<div class="notice warn" role="status">${esc(m.name)} ${esc(m.version || '')} was made for another version of Triforge and will not load.${newer ? '' : ' Look for another version in the Versions tab.'}</div>` : ''}
+  else body = `${badMod(m, newer)}
       ${news ? `<div class="panel mnews" tabindex="0" role="group" aria-label="What is new"><h4 aria-level="2">What is new</h4>${news}</div>` : ''}
       ${m.description ? `<p class="desc selectable">${esc(m.description)}</p>` : ''}
       ${m.screenshots.length ? `<div class="gal">${m.screenshots.map((s, i) => `<button class="shot" data-act="zoom" data-i="${i}" aria-label="Picture ${i + 1}, bigger"><img src="${s}" alt=""></button>`).join('')}</div>` : m.remote && m.remote.screenshots ? '<div class="gal" id="rgal"></div>' : '<p class="muted" style="font-size:13px">No pictures.</p>'}`;
   const canInstall = m.inLibrary || m.inCatalogue;
   const label = !m.inLibrary ? 'Install…' : newer ? `Install ${newer}…` : 'Install…';
-  return `<section class="screen mpage"><div class="top">${m.banner ? `<img class="b px" id="mbanner" src="${m.banner}" alt="">` : `<div class="b nob" id="mbanner"></div>`}<div class="shade"></div>
-      <div class="id">${m.icon ? `<img class="icon px" src="${m.icon}" alt="">` : m.remote && m.remote.icon ? '<img class="icon px" id="micon" alt="" hidden>' : ''}<div class="txt"><div class="crumb"><button class="link" data-go="${back[0]}">${back[1]}</button><span>›</span><span>${esc(m.name)}</span></div>
-        <h1>${esc(m.name)}</h1><div class="by">${m.author ? 'by ' + esc(m.author) + ' · ' : ''}${esc(m.version || '')}${m.inLibrary && m.origin ? ' · ' + ORIGINS[m.origin] : !m.inLibrary && m.inCatalogue ? ' · From the catalogue' : ''}</div><div class="tags">${tags}</div></div>
+  return `<section class="screen mpage">${backButton()}<div class="top">${m.banner ? `<img class="b px" id="mbanner" src="${m.banner}" alt="">` : `<div class="b nob" id="mbanner"></div>`}<div class="shade"></div>
+      <div class="id">${m.icon ? `<img class="icon px" src="${m.icon}" alt="">` : m.remote && m.remote.icon ? '<img class="icon px" id="micon" alt="" hidden>' : ''}<div class="txt"><h1>${esc(m.name)}</h1><div class="by">${m.author ? 'by ' + esc(m.author) + ' · ' : ''}${esc(m.version || '')}${m.inLibrary && m.origin ? ' · ' + ORIGINS[m.origin] : !m.inLibrary && m.inCatalogue ? ' · From the catalogue' : ''}</div><div class="tags">${tags}</div></div>
         <div class="acts">${canInstall ? `<button class="btn gold" data-act="install" data-id="${esc(m.id)}">${label}</button>` : ''}</div></div></div>
     <div class="cols"><div><div class="ptabbar" role="tablist" style="margin:0 0 18px"><button role="tab" aria-selected="${tab === 'overview'}" data-act="modTab" data-t="overview" class="${tab === 'overview' ? 'on' : ''}">Overview</button><button role="tab" aria-selected="${tab === 'versions'}" data-act="modTab" data-t="versions" class="${tab === 'versions' ? 'on' : ''}">Versions${(m.versions || []).length > 1 ? ` <span class="count">${m.versions.length}</span>` : ''}</button></div><div role="tabpanel">${body}</div></div>${about}</div></section>`;
 }
@@ -1216,7 +1351,8 @@ const catSorted = (C, list) => {
   const by = catOrder(C);
   return [...list].sort((a, b) => (by === 'down' ? (b.downloads || 0) - (a.downloads || 0) : by === 'new' ? (b.date || '').localeCompare(a.date || '') : 0) || a.name.localeCompare(b.name));
 };
-const CAT_STATES = { installed: ['teal', 'Installed'], update: ['gold', 'Update available'], incompatible: ['warn', NOT_FOR] };
+const CAT_STATES = { installed: ['teal', 'Installed'], update: ['gold', 'Update available'] };
+const catState = m => m.state === 'incompatible' ? ['warn', wantsText(m)] : CAT_STATES[m.state];
 function browsePage() {
   const C = S.catalog;
   const head = (tools = '') => `<div class="head"><div><h1>Browse</h1><p class="muted" style="font-size:13.5px;margin-top:4px">Mods published by their authors. A mod is a program: install mods from people you trust.</p></div>
@@ -1242,7 +1378,7 @@ function browsePage() {
   const q = S.catSearch.trim().toLowerCase();
   const list = C.mods.filter(m => (!tag || kindsOf(m).includes(tag)) && (!q || (m.name + ' ' + (m.author || '') + ' ' + (m.tags || []).join(' ') + ' ' + (m.description || '')).toLowerCase().includes(q)));
   const cards = catSorted(C, list).map(m => {
-    const st = CAT_STATES[m.state];
+    const st = catState(m);
     return `<div class="bcard panel" role="button" tabindex="0" data-act="openCat" data-id="${esc(m.id)}">${m.icon ? `<img class="bic px" src="${esc(m.icon)}" alt="">` : '<div class="bic noic"></div>'}
       <div class="bt"><div class="nm">${esc(m.name)}</div><div class="au">${m.author ? 'by ' + esc(m.author) : ''}</div></div>
       <div class="ds">${esc(m.description || '')}</div>
@@ -1339,7 +1475,7 @@ const systemCalm = window.matchMedia ? window.matchMedia('(prefers-reduced-motio
 // the language spoken, by its own name; those there are, English first
 const languages = () => [{ code: 'en', name: 'English' }, ...S.lang.choices];
 const languageName = () => languages().find(l => l.code === S.lang.code)?.name || 'English';
-function speak(l) { S.lang = l; Lang.speak(l.words.length ? l : null); }
+function speak(l) { S.lang = l; Lang.speak(l.words.length ? l : null); if (l.words.some(w => /[\u0400-\u04ff]/.test(w[1]))) cyrillicTitles(); }
 async function setLanguage(what, args) { const l = await run(what, args); if (l) { speak(l); S.keepScroll = true; render(); } }
 function applyLauncher() { document.body.classList.toggle('calm', systemCalm.matches || !!(S.data && S.data.launcher && S.data.launcher.reduceMotion)); }
 if (systemCalm.addEventListener) systemCalm.addEventListener('change', applyLauncher);
@@ -1348,6 +1484,66 @@ if (systemCalm.addEventListener) systemCalm.addEventListener('change', applyLaun
 const TAB_NAMES = { 'TOUCH': 'Touch screen', 'VIDEO': 'Video', 'HD EFFECTS': 'HD effects', 'AUDIO': 'Audio', 'CONTROLS': 'Controls', 'SYSTEM': 'System', 'GAME FILE': 'New games' };
 const TAB_ORDER = ['TOUCH', 'VIDEO', 'HD EFFECTS', 'AUDIO', 'CONTROLS', 'SYSTEM', 'GAME FILE'];
 const isToggle = s => s.choices.length === 2 && s.choices[0] === 'Off' && s.choices[1] === 'On';
+const optionOf = key => S.opt.tabs.find(t => t.tab === S.optTab).settings.find(s => s.key === key);
+const optionHelp = (s, choice) => (s.choiceHelp && s.choiceHelp[choice]) || s.help;
+// what changes an option: two choices side by side, a scale's bar and its cursor, else the choice in use on a button that opens the list
+const optControl = s => s.choices.length === 2
+  ? `<div class="seg2" role="group" aria-label="${esc(s.label)}">${[0, 1].map(v => `<button class="${s.current === v ? 'on' : ''}" aria-pressed="${s.current === v}" data-sv="${v}" data-k="${esc(s.key)}" ${s.current !== v ? 'data-act="optToggle"' : ''}>${esc(s.choices[v])}</button>`).join('')}</div>`
+  : s.bar ? `<div class="obar"><input type="range" min="0" max="${s.choices.length - 1}" step="1" value="${s.current}" data-bar="${esc(s.key)}" data-names="${esc(s.choices.join('|'))}" aria-label="${esc(s.label)}" aria-valuetext="${esc(s.choices[s.current])}" style="--f:${s.current / (s.choices.length - 1) * 100}%"><output>${esc(s.choices[s.current])}</output></div>`
+  : `<button class="olistb" data-act="optList" data-k="${esc(s.key)}" aria-haspopup="listbox" aria-expanded="false" aria-label="${esc(s.label)}: ${esc(s.choices[s.current])}"><span>${esc(s.choices[s.current])}</span>${I.down}</button>`;
+
+// ---- a list that opens under what it changes, the choice in use marked and in sight: the arrows go through it, Enter or a click
+// takes, Escape or a click beside leaves. `look`: called with each choice gone over (-1: none was taken)
+let listOpen = null;
+function closeList(taken) {
+  if (!listOpen) return false;
+  const l = listOpen;
+  listOpen = null;
+  l.box.remove(); l.back.remove();
+  document.querySelector(l.key)?.setAttribute('aria-expanded', 'false');
+  if (taken === undefined) { l.look?.(-1); refocus(l.key); }
+  return true;
+}
+function openList(button, { label, choices, current, original = -1, look, take }) {
+  closeList();
+  const key = focusKey(button), box = document.createElement('div'), back = document.createElement('div'), r = button.getBoundingClientRect();
+  back.className = 'listback';
+  box.className = 'menu olistbox';
+  box.setAttribute('role', 'listbox'); box.setAttribute('aria-label', label);
+  box.innerHTML = choices.map((c, i) => `<button role="option" aria-selected="${i === current}" class="${i === current ? 'on' : ''}" data-i="${i}"><span>${esc(c)}</span>${i === original ? '<small>Original game</small>' : ''}</button>`).join('');
+  document.body.append(back, box);
+  listOpen = { box, back, key, look };
+  button.setAttribute('aria-expanded', 'true');
+  // under the button, or over it when there is too little room there; whole in the window, the menu's bar left in sight
+  const edge = 10, need = box.scrollHeight + 4, under = innerHeight - r.bottom - 14, over = r.top - 64, up = under < Math.min(need, 280) && over > under;
+  const h = Math.min(need, up ? over : under, 460);
+  const w = Math.max(r.width, 240);
+  Object.assign(box.style, { left: Math.max(edge, Math.min(r.left, innerWidth - w - edge)) + 'px', width: w + 'px', maxHeight: h + 'px', ...(up ? { top: 'auto', bottom: innerHeight - r.top + 4 + 'px' } : { top: r.bottom + 4 + 'px' }) });
+  const all = [...box.children], at = () => all.indexOf(document.activeElement);
+  const show = i => { all[i].focus({ preventScroll: true }); all[i].scrollIntoView({ block: 'nearest' }); };
+  const chosen = i => { closeList(true); take(i); refocus(key); };
+  box.addEventListener('focusin', e => { const b = e.target.closest('[data-i]'); if (b) look?.(+b.dataset.i); });
+  box.addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (b) chosen(+b.dataset.i); });
+  back.addEventListener('pointerdown', e => { e.preventDefault(); closeList(); });
+  back.addEventListener('wheel', e => { e.preventDefault(); box.scrollTop += e.deltaY; }, { passive: false });
+  let typed = '', last = 0;
+  box.addEventListener('keydown', e => {
+    const i = at(), n = all.length, page = Math.max(1, Math.floor(box.clientHeight / all[0].offsetHeight) - 1);
+    const to = { ArrowDown: (i + 1) % n, ArrowUp: (i + n - 1) % n, Home: 0, End: n - 1, PageDown: Math.min(n - 1, i + page), PageUp: Math.max(0, i - page) }[e.key];
+    if (to !== undefined) show(to);
+    else if (e.key === 'Escape' || e.key === 'Tab') closeList();
+    else if (e.key.length === 1 && e.key !== ' ' && !e.ctrlKey && !e.altKey && !e.metaKey) {   // (the first letters or figures of a choice)
+      typed = e.timeStamp - last < 900 ? typed + e.key.toLowerCase() : e.key.toLowerCase();
+      last = e.timeStamp;
+      const found = all.findIndex(b => b.firstChild.textContent.toLowerCase().startsWith(typed));
+      if (found >= 0) show(found);
+    } else return;
+    e.preventDefault(); e.stopPropagation();
+  });
+  all[current].scrollIntoView({ block: 'center' });
+  all[current].focus({ preventScroll: true });
+}
+window.addEventListener('resize', () => closeList());
 
 async function loadOptions(id) {
   S.optFor = id; S.opt = null; S.optError = null; S.optBusy = true;
@@ -1364,7 +1560,8 @@ let optQueue = [], optTimer = 0, optWriting = null;
 function withWaiting(opt, id) {
   for (const c of optQueue) if (c.id === id) {
     const s = opt?.tabs.find(t => t.tab === c.tab)?.settings.find(x => x.key === c.key);
-    if (s) s.current = c.choice;
+    const at = s ? s.choices.indexOf(c.name) : -1;
+    if (at >= 0) s.current = at;
   }
   return opt;
 }
@@ -1378,7 +1575,7 @@ async function writeWaiting() {
     const id = optQueue[0].id, changes = optQueue.filter(c => c.id === id);
     optQueue = optQueue.filter(c => c.id !== id);
     try {
-      const fresh = await Bridge.call('options.write', { profile: id, changes: changes.map(c => `${c.tab}/${c.key}=${c.choice}`) });
+      const fresh = await Bridge.call('options.write', { profile: id, changes: changes.map(c => `${c.tab}/${c.key}=${c.key === 'WindowSize' ? c.name : c.choice}`) });   // (the screen's sizes: by their name, their list may change)
       if (S.optFor === id && fresh) { S.opt = withWaiting(fresh, id); S.optSaved = !optQueue.length; }
     } catch (e) { toast(e.message, true); loadOptions(id); continue; }
     if (optionsShown()) { S.keepScroll = true; render(); }
@@ -1392,7 +1589,7 @@ function choose(tab, key, choice) {
   S.optSel = key;
   const id = S.optFor;
   optQueue = optQueue.filter(c => c.id !== id || c.tab !== tab || c.key !== key);
-  optQueue.push({ id, tab, key, choice });
+  optQueue.push({ id, tab, key, choice, name: s.choices[choice] });
   S.keepScroll = true; render();
   clearTimeout(optTimer);
   optTimer = setTimeout(writeOptions, 150);
@@ -1411,19 +1608,14 @@ function optionsOf(p) {
   if (!tabs.find(t => t.tab === S.optTab)) S.optTab = tabs[0].tab;
   const tab = tabs.find(t => t.tab === S.optTab);
   let sel = tab.settings.find(s => s.key === S.optSel) || tab.settings[0];
-  const helpOf = s => (s.choiceHelp && s.choiceHelp[s.current]) || s.help;
   let rows = '', group = null;
   for (const s of tab.settings) {
     if (s.group !== group) { group = s.group; if (group) rows += `<div class="ogroup">${esc(group)}</div>`; }
     if (s.cards) { rows += optCards(s); continue; }
     const changed = s.original >= 0 && s.current !== s.original;
-    const ctl = isToggle(s)
-      ? `<div class="seg2" role="group" aria-label="${esc(s.label)}">${[0, 1].map(v => `<button class="${s.current === v ? 'on' : ''}" aria-pressed="${s.current === v}" data-sv="${v}" data-k="${esc(s.key)}" ${s.current !== v ? 'data-act="optToggle"' : ''}>${esc(s.choices[v] || (v ? 'On' : 'Off'))}</button>`).join('')}</div>`
-      : `<div class="stepper" role="group" aria-label="${esc(s.label)}"><button data-act="optStep" data-k="${esc(s.key)}" data-d="-1" aria-label="${esc(s.label)}: previous choice" ${s.current <= 0 ? 'disabled' : ''}>◂</button>
-          <span aria-live="polite">${esc(s.choices[s.current])}</span><button data-act="optStep" data-k="${esc(s.key)}" data-d="1" aria-label="${esc(s.label)}: next choice" ${s.current >= s.choices.length - 1 ? 'disabled' : ''}>▸</button></div>`;
-    rows += `<div class="orow ${sel.key === s.key ? 'sel' : ''}" data-act="optSel" data-k="${esc(s.key)}"><span>${esc(s.label)}${changed ? '<i class="dot" title="Not the original game\'s"></i>' : ''}${s.restart ? '<i class="rs">next start</i>' : ''}</span>${ctl}</div>`;
+    rows += `<div class="orow ${sel.key === s.key ? 'sel' : ''}" data-act="optSel" data-k="${esc(s.key)}"><span>${esc(s.label)}${changed ? '<i class="dot" title="Not the original game\'s"></i>' : ''}${s.restart ? '<i class="rs">next start</i>' : ''}</span>${optControl(s)}</div>`;
   }
-  const side = `<div class="panel ohelp"><h2>${esc(sel.label)}</h2><p>${txt(helpOf(sel))}</p>
+  const side = `<div class="panel ohelp"><h2>${esc(sel.label)}</h2><p id="opthelp">${txt(optionHelp(sel, sel.current))}</p>
       ${sel.restart ? '<p class="accent" style="font-size:12px">Takes effect when the game restarts.</p>' : ''}
       ${sel.original >= 0 ? `<p class="muted" style="font-size:12px">Original game: ${esc(sel.choices[sel.original])}</p>` : ''}
       ${S.optTab === 'GAME FILE' ? '<p class="muted" style="font-size:12px;margin-top:10px">For new game files.</p>' : ''}</div>`;
@@ -1481,7 +1673,7 @@ const ACTS = {
     if (await ask({ title: `What is new in ${m.name}`, text: list.length ? '' : 'Its author wrote nothing about it.', wide: true, main: 1, buttons: ['Close', `Update to ${m.update}`],
       html: list.length ? `<div class="vnews" tabindex="0" role="group" aria-label="What is new">${newsList(list)}</div>` : '' }) === 1) ACTS['mod.update'](el);
   },
-  openCat(el) { S.modId = el.dataset.id; S.modTab = 'overview'; S.modFrom = 'browse'; go('mod'); },
+  openCat(el) { enter('mod', null, { modId: el.dataset.id, modTab: 'overview', modFrom: 'browse' }); },
   async toolOpen(el) {
     if (!S.data.roms.length) return ask({ title: 'No game data yet', text: 'Add your ROM of A Link to the Past first (Game data).' });
     const tool = TOOLS.find(t => t[0] === el.dataset.tool);
@@ -1520,7 +1712,8 @@ const ACTS = {
   achSource(el) { S.achSource = el.dataset.s || null; render(); },
   achShow(el) { S.achShow = el.dataset.f; render(); },
   async cover(el) { S.keepScroll = true; setState(await run('cover', { profile: S.profile, scene: el.dataset.s })); },
-  openMod(el) { S.modId = el.dataset.id; S.modTab = 'overview'; S.modFrom = 'mods'; go('mod'); },
+  openMod(el) { enter('mod', null, { modId: el.dataset.id, modTab: 'overview', modFrom: 'mods' }); },
+  back() { goBack(); },
   modTab(el) { S.modTab = el.dataset.t; render(); },
   modFilter(el) { S.modFilter = el.dataset.f; render(); },
   url(el) { run('open.url', { url: el.dataset.u }); },
@@ -1556,15 +1749,18 @@ const ACTS = {
     const version = asked || (d.latest && (!d.inLibrary || cmpVersion(d.latest, d.version) > 0) ? d.latest : d.version) || '';
     const row = (d.versions || []).find(v => cmpVersion(v.version, version) === 0);
     const newest = (d.versions || [])[0];
+    if (row && row.wants) return cannotInstall(name, row, { id, version: asked, name });
+    // its newest version needs a newer Triforge, an older one does not: the player chooses
+    if (!asked && row && !row.inLibrary && newest.wants === 'triforge' && await askTriforge({ title: T(`${name} ${newest.version} needs a newer Triforge`), other: `Install ${version} instead`, next: { id, name },
+      text: `You have Triforge ${S.data.launcher.version}. ${name} ${version} is the last one made for it.` }) !== true) return;
     // an older version asked by its number: the profiles keep it (no update offered)
     const keep = !!asked && !!newest && cmpVersion(asked, newest.version) < 0;
-    if (row && row.loads === false && await ask({ title: `${name} ${version} will not load`, buttons: ['Cancel', 'Install anyway'],
-      text: `${name} ${version} was made for another version of Triforge and will not load.` }) !== 1) return;
     if (d.inCatalogue && row && row.inCatalogue) {
       let plan;
       try { plan = await Bridge.call('catalog.plan', { id, version }); } catch (e) { return ask({ title: 'That did not work', text: e.message }); }
       if (plan) {
         const others = plan.downloads.filter(x => !x.self);
+        if (plan.newer.length) return askTriforge({ title: 'Update Triforge to install this mod', text: `${name} needs ${plan.newer.join(', ')}, made for a newer Triforge than yours (${S.data.launcher.version}).`, next: { id, version: asked, name } });
         if (plan.missing.length && await ask({ title: `${name} needs mods the catalogue does not have`, buttons: ['Cancel', 'Continue'], main: 1,
           text: `${plan.missing.join(', ')}\nWithout them ${name} may not work. If you have their .tfmod files, add them from My mods.` }) !== 1) return;
         if (others.length && await ask({ title: `${name} needs ${others.length === 1 ? 'another mod' : `${others.length} other mods`}`, buttons: ['Cancel', 'Install all'], main: 1,
@@ -1616,7 +1812,7 @@ const ACTS = {
       text: 'The profiles that have it keep it.' });
     if (n !== 1) return;
     if (await run('library.remove', { id: m.id }) === undefined) return;
-    await refresh(); if (m.inCatalogue && S.modFrom === 'browse') go('browse'); else go('mods'); toast(`${m.name} removed from the library`);
+    await refresh(); goBack(); toast(`${m.name} removed from the library`);
   },
   async ['mod.update'](el) {
     S.keepScroll = true;
@@ -1625,12 +1821,17 @@ const ACTS = {
     progressDlg.close(); progressDlg = null;
     if (d) setState(d); else refresh().catch(() => {});
   },
-  ptab(el) { S.ptab = el.dataset.t; S.optSel = null; location.hash = `profile/${S.profile}${S.ptab !== 'overview' ? '/' + S.ptab : ''}`; render(); toTabs(true); refocus(`button[data-act="ptab"][data-t="${S.ptab}"]`); },
+  ptab(el) { S.ptab = el.dataset.t; S.optSel = null; place(`profile/${S.profile}${S.ptab !== 'overview' ? '/' + S.ptab : ''}`); render(); toTabs(true); refocus(`button[data-act="ptab"][data-t="${S.ptab}"]`); },
   optTab(el) { S.optTab = el.dataset.t; S.optSel = null; render(); },
   optSel(el) { if (S.optSel !== el.dataset.k) { S.optSel = el.dataset.k; S.keepScroll = true; render(); } },
-  optToggle(el) { const s = S.opt.tabs.find(t => t.tab === S.optTab).settings.find(x => x.key === el.dataset.k); choose(S.optTab, s.key, s.current ? 0 : 1); },
+  optToggle(el) { const s = optionOf(el.dataset.k); choose(S.optTab, s.key, s.current ? 0 : 1); },
   optCard(el) { S.optSel = el.dataset.k; choose(S.optTab, el.dataset.k, +el.dataset.v); },
-  optStep(el) { const s = S.opt.tabs.find(t => t.tab === S.optTab).settings.find(x => x.key === el.dataset.k); choose(S.optTab, s.key, Math.max(0, Math.min(s.choices.length - 1, s.current + +el.dataset.d))); },
+  optList(el) {
+    const key = el.dataset.k, s = optionOf(key), tab = S.optTab;
+    if (S.optSel !== key) { ACTS.optSel(el); el = document.querySelector(`.olistb[data-k="${CSS.escape(key)}"]`); }   // (its help beside)
+    openList(el, { label: s.label, choices: s.choices, current: s.current, original: s.original,
+      look: i => { const p = document.getElementById('opthelp'); if (p) p.innerHTML = txt(optionHelp(s, i < 0 ? s.current : i)); }, take: i => choose(tab, key, i) });
+  },
   async optReset() {
     const tab = S.opt.tabs.find(t => t.tab === S.optTab);
     const n = await ask({ title: `${TAB_NAMES[tab.tab] || tab.tab}: back to the original game's?`, text: 'Every option of this page goes back to the original game\'s.', buttons: ['Cancel', 'Reset'], main: 1 });
@@ -1638,7 +1839,7 @@ const ACTS = {
   },
   async play(el) {
     let p = profileById(el.dataset.p);
-    if (!p) return;
+    if (!p || S.starting) return;   // (pressed twice)
     const roms = S.data.roms;
     if (!roms.length) {
       if (!(await romDialog(p))) return;
@@ -1651,13 +1852,13 @@ const ACTS = {
         setState(st);
       }
     }
-    // the mods the game will not load: said before it starts, the player decides
     p = profileById(el.dataset.p) || p;
-    const bad = onMods(p).filter(m => m.loads === false);
-    if (bad.length && await ask({ title: bad.length === 1 ? 'A mod will not load' : 'Some mods will not load', buttons: ['Cancel', 'Play anyway'], main: 1,
-      text: bad.map(m => `${m.name} was made for another version of Triforge and will not load.`).join('\n') + '\n\nLook for an update among the profile\'s mods.' }) !== 1) return;
     if (S.data.launcher.profilesShared && !(await freeToPlay(p))) return;
-    setState(await run('play', { profile: el.dataset.p }));
+    // its mods the game will not load, and those with an update: the player decides
+    const how = await beforePlay(p);
+    if (!how) return;
+    S.starting = true;
+    try { setState(await run('play', { profile: el.dataset.p, ...how })); } finally { S.starting = false; }
   },
   pick() { S.menuOpen = !S.menuOpen; render(); },
   async choose(el) { S.menuOpen = false; setState(await run('select', { profile: el.dataset.p })); },
@@ -1789,7 +1990,7 @@ document.addEventListener('click', e => {
   if (open && !(a && ['dataMenu', 'moreMenu', 'dataChoose'].includes(a.dataset.act))) { S.dataMenu = S.moreOpen = false; S.keepScroll = true; render(); }
   if (a && !a.disabled && !a.hasAttribute('disabled')) { e.stopPropagation(); (onPhone() && PHONE_ACTS[a.dataset.act] || ACTS[a.dataset.act])?.(a); return; }
   const g = e.target.closest('[data-go]');
-  if (g && !g.disabled) { go(g.dataset.go, g.dataset.p); return; }
+  if (g && !g.disabled) { (g.closest('.nav') ? go : enter)(g.dataset.go, g.dataset.p); return; }
   if (S.menuOpen) { S.menuOpen = false; render(); }
 });
 
@@ -1801,8 +2002,36 @@ document.addEventListener('keydown', e => {
     const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
     if (next) { e.preventDefault(); next.focus(); next.click(); }
   }
-  if (e.key === 'Escape' && (S.menuOpen || S.dataMenu || S.moreOpen) && !document.querySelector('.dlg-bg')) { S.menuOpen = S.dataMenu = S.moreOpen = false; S.keepScroll = true; render(); }
+  if (document.querySelector('.dlg-bg') || e.defaultPrevented) return;
+  if (e.key === 'Escape' && (S.menuOpen || S.dataMenu || S.moreOpen)) { S.menuOpen = S.dataMenu = S.moreOpen = false; S.keepScroll = true; render(); return; }
+  if (e.key === 'Escape' && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'range') { t.blur(); return; }
+  if (e.key === 'Escape' || e.altKey && e.key === 'ArrowLeft') { if (goBack()) e.preventDefault(); }
 });
+// the mouse's own back button
+for (const what of ['mousedown', 'mouseup', 'auxclick']) window.addEventListener(what, e => {
+  if (e.button !== 3 && e.button !== 4) return;
+  e.preventDefault();
+  if (what === 'mouseup' && e.button === 3 && !document.querySelector('.dlg-bg') && !closeList()) goBack();
+}, true);
+
+// a bar dragged: its value goes with the cursor and is kept when it is let go; the page waits to be drawn again
+let barHeld = false, renderAfter = false;
+const showBar = r => { const v = r.dataset.names.split('|')[+r.value]; r.style.setProperty('--f', r.value / r.max * 100 + '%'); r.setAttribute('aria-valuetext', v); r.nextElementSibling.textContent = v; };
+document.addEventListener('pointerdown', e => { if (e.target.matches?.('input[type=range]')) barHeld = true; }, true);
+for (const what of ['pointerup', 'pointercancel']) window.addEventListener(what, () => setTimeout(() => {
+  if (!barHeld) return;
+  barHeld = false;
+  if (renderAfter) { renderAfter = false; S.keepScroll = true; render(); }
+}), true);
+document.addEventListener('input', e => { if (e.target.dataset?.bar) showBar(e.target); });
+document.addEventListener('change', e => { if (e.target.dataset?.bar) choose(S.optTab, e.target.dataset.bar, +e.target.value); });
+document.addEventListener('wheel', e => {
+  const r = e.target.closest?.('.obar')?.querySelector('input');
+  if (!r || document.activeElement !== r) return;   // (the page scrolls over the others)
+  e.preventDefault();
+  const v = Math.max(0, Math.min(+r.max, +r.value + (e.deltaY < 0 ? 1 : -1)));
+  if (v !== +r.value) { r.value = v; choose(S.optTab, r.dataset.bar, v); }
+}, { passive: false });
 
 // an option reached by the keys or the controller is the one explained beside, as one clicked
 document.addEventListener('focusin', e => {
@@ -1854,6 +2083,13 @@ document.addEventListener('input', e => {
   });
   document.addEventListener('pointerup', () => { drag = null; });
   document.addEventListener('dblclick', e => { if (e.target.closest('#titlebar') && !e.target.closest('.wc')) Bridge.call('window.maximize'); });
+  // the whole screen and back, by the keys of any program
+  document.addEventListener('keydown', e => {
+    if (onPhone() || e.repeat || !(e.key === 'F11' || e.key === 'Enter' && e.altKey)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    Bridge.call('window.maximize');
+  }, true);
 })();
 
 // ------------------------------------------------------------------ .tfmod files dropped on the window
@@ -1862,6 +2098,11 @@ document.addEventListener('input', e => {
 async function afterAdd(r) {
   const all = { added: [...(r.added || [])], problems: [...(r.problems || [])] };
   for (const a of r.asked || []) {
+    if (a.wants) {   // (this game does not load it: never added; kept for the newer Triforge when the player gets it)
+      await cannotInstall(a.name, a, { token: a.token, name: a.name });
+      Bridge.call('library.confirm', { token: a.token, yes: false }).catch(() => { });
+      continue;
+    }
     const n = await ask({ title: `Add ${a.name} ${a.version}?`, buttons: ['Cancel', 'Add it'],
       text: 'This mod does not come from the catalogue. A mod is a program: only add mods from people you trust.' });
     try {
@@ -1883,9 +2124,13 @@ document.addEventListener('drop', async e => {
   document.body.classList.remove('dropping');
   if (romDlg) { romDlg.drop([...(e.dataTransfer?.files || [])]); return; }
   if (firstRun() || S.onbOpen) {
-    const f = [...(e.dataTransfer?.files || [])].find(x => /\.(sfc|smc)$/i.test(x.name));
-    if (!f || f.size > 8 * 1024 * 1024) { S.onb = { phase: 'pick', error: 'This file is not a ROM of A Link to the Past.' }; render(); return; }
-    onbStart({ data: b64(new Uint8Array(await f.arrayBuffer())) });
+    const given = romFiles([...(e.dataTransfer?.files || [])]);
+    if (!given.length) { S.onb = { phase: 'pick', error: 'This file is not a ROM of A Link to the Past.' }; render(); return; }
+    const profile = bareProfile();
+    for (const f of given) {
+      if (f !== given[0]) S.onbOpen = true;
+      if (!await onbStart({ data: b64(new Uint8Array(await f.arrayBuffer())) }, profile)) return;
+    }
     return;
   }
   const isMod = f => f.name.toLowerCase().endsWith('.tfmod');
@@ -2051,7 +2296,7 @@ function copyText(text) {
   return done;
 }
 Bridge.on((evt, data) => { if (evt === 'profiles.progress' && progressDlg) progressDlg.set(data.f, ''); });
-Bridge.on((evt, data) => { if (evt === 'update.progress' && progressDlg) progressDlg.set(data.f, data.done ? 'Putting it in place… Triforge opens again by itself.' : 'Downloading…'); });
+Bridge.on((evt, data) => { if (evt === 'update.progress' && progressDlg) progressDlg.set(data.f, data.done ? 'Putting it in place… Triforge opens again by itself.' : updating()); });
 // a download going on: its dialog told how far it is; the catalogue read behind the page: the lists that show it again
 Bridge.on((evt, data) => {
   if (evt === 'download' && progressDlg) progressDlg.set(data.f, `${data.name} ${data.version}` + (data.count > 1 ? ` · ${data.index} of ${data.count}` : ''));
@@ -2085,6 +2330,18 @@ async function loadAssets() {
       document.fonts.add(await face.load());
     } catch (e) { /* the page still works with the system's font */ }
   }));
+}
+
+// The titles' font has no Cyrillic letters: those of the nearest one take their place in it, asked for once a language needs them.
+let cyrillicAsked = false;
+async function cyrillicTitles() {
+  if (cyrillicAsked || !(window.external && typeof window.external.sendMessage === 'function')) return;
+  cyrillicAsked = true;
+  try {
+    const font = await Bridge.call('asset', { name: 'fonts/Vollkorn-Bold.ttf' });
+    const face = new FontFace('Fraunces', fromBase64(font.base64).buffer, { weight: '100 1000', unicodeRange: 'U+0400-04FF' });
+    document.fonts.add(await face.load());
+  } catch (e) { cyrillicAsked = false; }
 }
 
 // Every picture of a part of the page decoded and every clip able to play, or a few seconds at most.
@@ -2139,7 +2396,7 @@ function ready(root) {
   if (rest > 0) await new Promise(r => setTimeout(r, rest));
   const sp = document.getElementById('splash');
   sp.classList.add('gone');
-  setTimeout(async () => { sp.remove(); await tellCrash(); await tellUpdate(); takeFiles(); }, 700);
+  setTimeout(async () => { sp.remove(); await tellCrash(); await tellUpdate(); await goOn(); takeFiles(); }, 700);
   setTimeout(() => Bridge.call('rendered', { page: S.page, profiles: data ? data.profiles.length : -1, cards: document.querySelectorAll('.pcard').length,
     font: document.fonts.check('14px Nunito') && document.fonts.check('20px Fraunces'), logo: !!document.querySelector('.nlogo')?.naturalWidth,
     icons: [...document.querySelectorAll('.row-ic img')].filter(i => i.naturalWidth > 0).length }), 1500);

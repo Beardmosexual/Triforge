@@ -75,7 +75,14 @@ internal sealed class BenchmarkScreen : UiScreen
         if (_run.Readying)
         {
             p.Background();
-            p.TextCentered(EngineTexts.BenchReady, p.Width / 2f, (p.Height - p.LineHeight(UiTextSize.Large)) / 2, UiTheme.Gold, UiTextSize.Large);
+            float ty = (p.Height - p.LineHeight(UiTextSize.Large)) / 2;
+            p.TextCentered(EngineTexts.BenchReady, p.Width / 2f, ty, UiTheme.Gold, UiTextSize.Large);
+            if (_run.Progress > 0)
+            {
+                var far = new Rectangle((int)(p.Width / 2f - 160 * S), (int)(ty + p.LineHeight(UiTextSize.Large) + 16 * S), (int)(320 * S), (int)(6 * S));
+                p.Fill(far, UiTheme.Row);
+                p.Fill(new Rectangle(far.X, far.Y, (int)(far.Width * _run.Progress), far.Height), UiTheme.Gold);
+            }
             return;
         }
         if (_run.Finished)

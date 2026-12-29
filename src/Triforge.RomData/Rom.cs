@@ -21,11 +21,20 @@ public sealed class Rom
     /// <summary>The ROM's size, without a copier's header.</summary>
     public int Length => _rom.Length;
 
+    /// <summary>The ROM a hack's patch was put on (<see cref="Patched"/>); null for a ROM as it is.</summary>
+    public Rom Base { get; private init; }
+
+    /// <summary>A hack of the game: <paramref name="original"/> with its patch (IPS) put on it, in memory.</summary>
+    public static Rom Patched(Rom original, byte[] ips) => new(Ips.Apply(original._rom, ips)) { Base = original };
+
+    /// <summary>Its bytes, without a copier's header.</summary>
+    public byte[] ToArray() => (byte[])_rom.Clone();
+
     public Rom(byte[] file)
     {
         byte[] rom = file;
-        // Remove the SMC header?
-        if ((rom.Length & 0xfffff) == 0x200)
+        // Remove the SMC header? (a ROM is whole 32 KB banks: a translation may be larger than 1 MB, 1.5 MB)
+        if ((rom.Length & 0x7fff) == 0x200)
             rom = rom.AsSpan(0x200).ToArray();
         string hash = Convert.ToHexString(SHA1.HashData(rom));
         RomVersion version = RomVersions.Find(hash);

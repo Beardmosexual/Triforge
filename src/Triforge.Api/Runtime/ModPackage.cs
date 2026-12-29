@@ -35,6 +35,8 @@ internal sealed class ModManifest
     public string[] Dependencies { get; set; } = Array.Empty<string>();
     /// <summary>The kinds of files it opens (".aplttp"), as its code gives them.</summary>
     public string[] Opens { get; set; }
+    /// <summary>True: off with a hack; false: it runs there too; null: not said (as its code gives it).</summary>
+    public bool? OriginalGameOnly { get; set; }
     /// <summary>Its library (the file with its Mod class); null: a pack with no code.</summary>
     public string Entry { get; set; }
     // for the players and the catalog
@@ -392,6 +394,10 @@ internal static class ModPackages
         foreach (string k in opens.Where(k => k.Length < 2 || k[0] != '.' || !k.Skip(1).All(char.IsAsciiLetterOrDigit)))
             r.Errors.Add($"a kind of file it opens, '{k}': write its ending (\".json\")");
 
+        bool? originalOnly = null;
+        try { originalOnly = mod.OriginalGameOnly; }
+        catch (Exception ex) { r.Errors.Add(ex.Message); }
+
         var info = PackageInfo.Read(assetsDir);
         if (tags is { Length: > 0 }) info.Tags = tags;
         if (!string.IsNullOrWhiteSpace(license)) info.License = license;
@@ -407,6 +413,7 @@ internal static class ModPackages
             Api = api == null ? null : $"{api.Major}.{api.Minor}",
             Dependencies = deps.Select(d => d.Trim()).ToArray(),
             Opens = opens.Length == 0 ? null : opens,
+            OriginalGameOnly = originalOnly,
             Entry = Path.GetFileName(entry.Assembly.Location),
             Tags = (info.Tags ?? Array.Empty<string>()).Select(t => t.Trim().ToLowerInvariant()).Where(t => t.Length > 0).Distinct().ToArray(),
             License = NullIfEmpty(info.License?.Trim()),
@@ -488,6 +495,9 @@ internal static class ModPackages
             CheckPicture(r, assetsDir, "icon.png", square: true);
             CheckPicture(r, assetsDir, "banner.png", square: false);
         }
+        // (one with states of the game: graphics and sounds of the original, wherever the mod keeps it)
+        foreach (string rel in files.Where(f => f.Key.EndsWith(Engine.Play.BenchmarkRecording.Extension, StringComparison.OrdinalIgnoreCase) && Engine.Play.ReplayFile.HasStates(File.ReadAllBytes(f.Value))).Select(f => f.Key).ToList())
+            r.Errors.Add($"{rel} holds moments of the original game, encrypted but there: it cannot be given. Take it out, and record it from a new game (Options, System, Benchmark, Record one from here)");
         foreach (var bad in files.Keys.Where(k => !SafePath(k)))
             r.Errors.Add($"a file name the package cannot hold: {bad}");
 

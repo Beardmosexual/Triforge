@@ -101,6 +101,6 @@ internal static class People
 
     /// <summary>A receipt id's words as the game names it.</summary>
     public static string GameItemName(int item) => Enum.IsDefined(typeof(Triforge.Api.ReceiptId), item)
-        ? System.Text.RegularExpressions.Regex.Replace(((Triforge.Api.ReceiptId)item).ToString(), "(?<=[a-z])(?=[A-Z0-9])", " ").Replace(" Of ", " of ").Replace(" With ", " with ").Replace(" And ", " and ")
+        ? Events.Owned(System.Text.RegularExpressions.Regex.Replace(((Triforge.Api.ReceiptId)item).ToString(), "(?<=[a-z])(?=[A-Z0-9])", " ").Replace(" Of ", " of ").Replace(" With ", " with ").Replace(" And ", " and "))
         : $"item {item}";
 }

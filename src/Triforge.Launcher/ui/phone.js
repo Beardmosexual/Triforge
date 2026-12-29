@@ -226,9 +226,9 @@ function phPicture(p) {
 function phProfileMods(p) {
   const updates = p.mods.filter(m => m.update).length, bad = p.mods.filter(m => !m.off && m.loads === false);
   const rows = p.mods.map(m => `<div class="m-line mod ${m.off ? 'off' : ''}" data-act="modMore" data-m="${esc(m.folder)}">${m.icon ? `<img class="ic px" src="${esc(m.icon)}" alt="">` : '<span class="ic noic"></span>'}
-      <span class="tx" role="button" tabindex="0"><b>${esc(m.name)}</b><small>${esc(m.version || '')}${m.author ? ` · ${esc(m.author)}` : ''}</small>${m.loads === false ? notFor() : m.update ? `<span class="chip gold">Update: ${esc(m.update)}</span>` : m.kept ? '<span class="chip">Kept at this version</span>' : ''}</span>
+      <span class="tx" role="button" tabindex="0"><b>${esc(m.name)}</b><small>${esc(m.version || '')}${m.author ? ` · ${esc(m.author)}` : ''}</small>${m.loads === false ? notFor(m) : m.offWith ? offWith(m) : m.update ? `<span class="chip gold">Update: ${esc(m.update)}</span>` : m.kept ? '<span class="chip">Kept at this version</span>' : ''}</span>
       <button class="tgl ${m.off ? '' : 'on'}" role="switch" aria-checked="${!m.off}" aria-label="${esc(m.name)}" data-act="mod.toggle" data-m="${esc(m.folder)}"></button></div>`).join('');
-  const warn = bad.length ? `<div class="notice warn" role="status">${bad.length === 1 ? `${esc(bad[0].name)} was made for another version of Triforge and will not load.` : `${bad.length} mods were made for another version of Triforge and will not load.`}</div>` : '';
+  const warn = badMods(bad);
   return phPage('Mods', p.mods.length ? `${warn}${updates ? `<button class="btn gold wide" data-act="modsUpdateAll">Update ${updates === 1 ? esc(p.mods.find(m => m.update).name) : `all (${updates})`}</button>` : ''}<div class="m-lines">${rows}</div>
       <button class="btn wide" data-act="findMods">${PI.plus} Add mods</button>`
     : `<div class="m-none"><h2>No mod in this profile</h2><p class="muted">It plays the original game, as it was.</p><button class="btn gold" data-act="findMods">Add mods</button></div>`, { sub: phOf(p) });
@@ -291,8 +291,7 @@ function phOptions(p) {
 }
 // a setting's sheet: what it does, then its choices (a scale of percents: a slider, that applies when it is let go)
 async function phSetting(s) {
-  const scale = s.choices.length > 5 && s.choices.every(c => /^\d+ ?%$/.test(c));
-  const own = s.choiceHelp || {}, notes = [s.restart ? 'Takes effect when the game restarts.' : null, scale && s.original >= 0 ? `Original game: ${s.choices[s.original]}.` : null].filter(Boolean);
+  const scale = s.bar, own = s.choiceHelp || {}, notes = [s.restart ? 'Takes effect when the game restarts.' : null, scale && s.original >= 0 ? `Original game: ${s.choices[s.original]}.` : null].filter(Boolean);
   const text = [s.help, ...notes].filter(Boolean).join('\n');
   if (scale) {
     await phSheet({ title: s.label, text, html: `<div class="m-scale"><output>${esc(s.choices[s.current])}</output><input type="range" min="0" max="${s.choices.length - 1}" step="1" value="${s.current}" aria-label="${esc(s.label)}"></div>`,
@@ -320,7 +319,7 @@ function phMods() {
   const hasUpdate = m => !!m.newer || m.profiles.some(p => p.update), updates = S.mods.filter(hasUpdate).length, only = S.modFilter === 'updates' && updates;
   const q = S.modSearch.trim().toLowerCase();
   const list = S.mods.filter(m => (!only || hasUpdate(m)) && (!q || (m.name + ' ' + (m.author || '') + ' ' + (m.tags || []).join(' ') + ' ' + (m.description || '')).toLowerCase().includes(q)));
-  const rows = list.map(m => phModRow(m, 'openMod', [m.loads === false ? notFor() : '', hasUpdate(m) ? `<span class="chip gold">Update${m.newer ? `: ${esc(m.newer)}` : ' available'}</span>` : '',
+  const rows = list.map(m => phModRow(m, 'openMod', [m.loads === false ? notFor(m) : '', hasUpdate(m) ? `<span class="chip gold">Update${m.newer ? `: ${esc(m.newer)}` : ' available'}</span>` : '',
     m.profiles.length ? `<span class="chip">In ${m.profiles.length > 2 ? plural(m.profiles.length, 'profile') : m.profiles.map(p => esc(p.name)).join(', ')}</span>` : '<span class="chip">In no profile</span>'].join(''))).join('');
   return phPage(title, `${cases}${S.mods.length > 6 ? `<input type="text" id="modsearch" aria-label="Search my mods" placeholder="Search my mods…" value="${esc(S.modSearch)}">` : ''}
     ${updates ? phLines(phLine({ act: 'onlyUpdates', icon: PI.again, title: only ? 'Show all the mods' : plural(updates, 'update') + ' available', next: only ? '' : PI.next, cls: only ? 'quiet' : '' })) : ''}
@@ -336,7 +335,7 @@ function phBrowse() {
   if (!C.mods.length) return none('No mod in the catalogue yet', 'Mods appear here when their authors publish them.');
   const kinds = catKinds(C), tag = kinds.includes(S.catTag) ? S.catTag : '', q = S.catSearch.trim().toLowerCase();
   const list = C.mods.filter(m => (!tag || kindsOf(m).includes(tag)) && (!q || (m.name + ' ' + (m.author || '') + ' ' + (m.tags || []).join(' ') + ' ' + (m.description || '')).toLowerCase().includes(q)));
-  const rows = catSorted(C, list).map(m => { const st = CAT_STATES[m.state]; return phModRow(m, 'openCat', st ? `<span class="chip ${st[0]}">${st[1]}</span>` : ''); }).join('');
+  const rows = catSorted(C, list).map(m => { const st = catState(m); return phModRow(m, 'openCat', st ? `<span class="chip ${st[0]}">${st[1]}</span>` : ''); }).join('');
   return phPage(title, `${cases}${C.offline ? `<div class="notice" role="status">${C.problem ? esc(C.problem) : 'The catalogue could not be reached: this is the list as it was last read.'}</div>` : ''}
     <div class="m-find"><input type="text" id="catsearch" aria-label="Search the catalogue" placeholder="Search…" value="${esc(S.catSearch)}">
       ${kinds.length ? `<button class="btn ${tag ? 'gold' : ''}" data-act="catKind" aria-label="Kind of mod: ${esc(tag || 'all')}">${PI.filter}<span>${esc(tag || 'All')}</span></button>` : ''}</div>
@@ -360,7 +359,7 @@ function phMod() {
     <div class="m-id">${m.icon ? `<img class="ic px" src="${m.icon}" alt="">` : m.remote && m.remote.icon ? '<img class="ic px" id="micon" alt="" hidden>' : ''}<div><b>${esc(m.name)}</b><small>${m.author ? `by ${esc(m.author)}` : ''}</small>
       <div class="tags">${(m.tags || []).map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div></div></div>
     ${m.inLibrary || m.inCatalogue ? `<button class="btn gold wide" data-act="install" data-id="${esc(m.id)}">${newer ? `Install ${esc(newer)}…` : 'Install…'}</button>` : ''}
-    ${m.loads === false ? `<div class="notice warn" role="status">This mod was made for another version of Triforge and will not load.${newer ? '' : ' Another version may be in its versions, below.'}</div>` : ''}
+    ${badMod(m, newer)}
     ${news ? `<button class="m-news" data-act="versions"><b>What is new</b>${news}</button>` : ''}
     ${m.description ? `<p class="desc selectable">${esc(m.description)}</p>` : ''}${shots}
     ${versions && !m.builtHere ? phLines(phLine({ act: 'versions', icon: PI.copies, title: 'Versions', sub: versions === 1 ? 'What is new in it' : T(`${versions}, with what is new in each`) })) : ''}
@@ -373,7 +372,7 @@ function phVersions() {
   const m = S.mod;
   if (!m || m.error) return phMod();
   const rows = (m.versions || []).map(v => `<div class="m-ver"><div class="vh"><b>${esc(v.version)}</b><small>${[v.date ? esc(newsDate(v.date)) : null, v.size ? size(v.size) : null].filter(Boolean).join(' · ')}</small></div>
-      ${v.loads === false || v.inLibrary ? `<div class="fl">${v.loads === false ? notFor() : ''}${v.inLibrary ? '<span class="chip teal">On this phone</span>' : ''}</div>` : ''}
+      ${v.loads === false || v.inLibrary ? `<div class="fl">${v.loads === false ? notFor(v) : ''}${v.inLibrary ? '<span class="chip teal">On this phone</span>' : ''}</div>` : ''}
       ${v.changes ? `<div class="changes selectable">${notesText(v.changes)}</div>` : ''}
       ${v.inLibrary || v.inCatalogue ? `<button class="btn" data-act="install" data-id="${esc(m.id)}" data-v="${esc(v.version)}">Install ${esc(v.version)}…</button>` : ''}</div>`).join('');
   return phPage('Versions', `<p class="muted m-say">Installing an older version keeps a profile at that version: useful to join a multiplayer game that plays it.</p>${rows}`, { sub: esc(m.name) });

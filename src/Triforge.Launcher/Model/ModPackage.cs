@@ -205,4 +205,15 @@ public static class GameApi
 
     /// <summary>The same, for the game beside the launcher.</summary>
     public static bool? Loads(string mod) => Loads(mod, Version);
+
+    /// <summary>
+    /// What it takes for a mod that does not load: "triforge", a newer Triforge (the mod uses what this one does not have yet);
+    /// "author", its author's update (its API is one this Triforge no longer has: a newer Triforge changes nothing). Null: it
+    /// loads, or it is not known.
+    /// </summary>
+    public static string Wants(string mod, Version game) =>
+        Loads(mod, game) != false ? null : Versions.Parse(mod) is { } m && (m.Major, m.Minor).CompareTo((game.Major, game.Minor)) > 0 ? "triforge" : "author";
+
+    /// <summary>The same, for the game beside the launcher.</summary>
+    public static string Wants(string mod) => Wants(mod, Version);
 }

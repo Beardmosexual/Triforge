@@ -22,7 +22,7 @@ SECTIONS = [
             ("The launcher", ["Profiles", "Game-Data", "Installing-Mods", "Saves-and-Backups", "Achievements"]),
             ("The game", ["Game-Options", "Controls", "Running-a-Benchmark"]),
             ("Playing together", ["Playing-Online", "Dedicated-Server"]),
-            ("Help", ["Troubleshooting", "FAQ"]),
+            ("Help", ["Troubleshooting", "Translating", "FAQ"]),
         ],
     },
     {
@@ -38,7 +38,8 @@ SECTIONS = [
         "lead": "Change the game in C#: guides, then the reference of every type and member of the API.",
         "groups": [
             ("Start", ["Getting-Started", "Your-First-Mod", "How-a-Mod-Works"]),
-            ("Guides", ["Events", "Actors", "Writing-Behaviors", "New-Enemies-and-Bosses", "Texts", "Graphics",
+            ("Guides", ["Events", "Actors", "Writing-Behaviors", "New-Enemies-and-Bosses", "Enemies-That-Think",
+                        "Moves-for-Link", "Texts", "Graphics", "Shaders",
                         "Sound", "The-World", "Items-and-the-Game-File", "Story-and-Cutscenes",
                         "Events-with-Commands", "Screens-and-Menus", "Data-Files", "Multiplayer", "A-Complete-Game",
                         "Debug-Tools", "Bug-Reports-and-Replays", "Benchmarks"]),

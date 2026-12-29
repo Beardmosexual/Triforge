@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using static Triforge.ZeldaGame.Ram;
 using static Triforge.ZeldaGame.ZeldaRtl;
@@ -460,7 +461,7 @@ public static partial class PlayerOam
 
     public static void CalculateSwordHitBox()
     {
-        if (link_sword_type == 0 || link_sword_type == 0xff) return;
+        if ((link_sword_type == 0 || link_sword_type == 0xff) && !ParallelWorlds.On) return;   // (07:9E67)
         if (link_sword_type >= 2 && button_b_frames < 9)
         {
             int i = button_b_frames + ((link_direction_facing >> 1) * 9);
@@ -495,9 +496,73 @@ public static partial class PlayerOam
         return next - from;
     }
 
+    // port: one piece of Link in a pose, from his place; where its tiles (upper left, upper right, lower left, lower right) are in
+    // his sheet, or, not of his body, in RAM; -1: not there.
+    private static int s_pose = -1;   // (the pose asked for by PiecesOf)
+    internal readonly record struct Piece(int X, int Y, int Size, bool IsBody, int[] Tiles, int Palette, bool FlipX, bool FlipY);
+
+    /// <summary>Port: the pieces the game draws him with in a pose, back to front, without his shadow. The game is as it was after.</summary>
+    internal static List<Piece> PiecesOf(int pose, int step, int facing, byte sword, byte shield)
+    {
+        const int at = 96;
+        var pieces = new List<Piece>();
+        var g = Ram.g_ram;
+        var kept = (byte[])g.Clone();
+        try
+        {
+            for (int e = 0; e < 128; e++)
+                g[OAM_BASE + e * 4 + 1] = 0xf0;
+            Ram.enhanced_features0 &= ~Features.kFeatures0_WidescreenVisualFixes;
+            s_pose = pose << 8 | step;
+            (link_sword_type, link_shield_type, link_direction_facing) = (sword, shield, (byte)facing);
+            (link_x_coord, link_y_coord, link_z_coord) = ((ushort)(BG2HOFS_copy2 + at), (ushort)(BG2VOFS_copy2 + at), 0);
+            submodule_index = 0;
+            link_player_handler_state = link_picking_throw_state = link_item_in_hand = link_position_mode = link_state_bits = 0;
+            link_auxiliary_state = link_visibility_status = link_cape_mode = countdown_for_blink = is_standing_in_doorway = 0;
+            link_force_hold_sword_up = link_electrocute_on_touch = draw_water_ripples_or_grass = 0;
+            player_near_pit_state = 0;
+            palette_swap_flag = 0;
+            (button_mask_b_y, button_b_frames) = ((byte)(pose is 2 or 3 or 15 or 36 or 39 ? 0x80 : 0), (byte)step);
+            LinkOam_MainBody();
+            // which tiles the picture chip would get for them (Nmi: the word address, how many tiles, from where)
+            int body = link_dma_graphics_index >> 1, up = Misc.kLinkDmaSources1[body], low = Misc.kLinkDmaSources2[body];
+            int swordAt = Misc.kLinkDmaSources4[link_dma_var3 >> 1], shieldAt = link_dma_var4 == 0x8b ? 0xe099 : Misc.kLinkDmaSources5[link_dma_var4 >> 1];
+            int otherAt = Misc.kLinkDmaSources6[link_dma_var5], otherLow = otherAt + Misc.kLinkDmaSources7[(link_dma_var5 & 0xf8) >> 3];
+            var tiles = new Dictionary<int, (bool Body, int From)>();
+            void Put(int tile, int count, bool own, int from)
+            {
+                for (int i = 0; i < count; i++)
+                    tiles[tile + i] = (own, (own ? from - 0x8000 : from) + i * 32);
+            }
+            Put(0x00, 2, true, up); Put(0x10, 2, true, up + 0x200);
+            Put(0x02, 2, true, low); Put(0x12, 2, true, low + 0x200);
+            Put(0x04, 1, true, Misc.kLinkDmaSources3[link_dma_var1 >> 1]); Put(0x14, 1, true, Misc.kLinkDmaSources3[link_dma_var2 >> 1]);
+            Put(0x05, 2, false, swordAt); Put(0x15, 2, false, swordAt + 0x180);
+            Put(0x07, 2, false, shieldAt); Put(0x17, 2, false, shieldAt + 0xc0);
+            Put(0x09, 2, false, otherAt); Put(0x19, 2, false, otherLow);
+            for (int e = 127; e >= 0; e--)
+            {
+                int o = OAM_BASE + e * 4, ch = g[o + 2] | (g[o + 3] & 1) << 8, flags = g[o + 3];
+                if (g[o + 1] == 0xf0 || !tiles.TryGetValue(ch, out var first))
+                    continue;
+                int size = (g[0xa20 + e] & 2) != 0 ? 16 : 8;
+                int Of(int tile) => tiles.TryGetValue(tile, out var t) ? t.From : -1;
+                pieces.Add(new Piece(g[o] - at, (sbyte)(g[o + 1] - at), size, first.Body, size == 8 ? new[] { first.From, -1, -1, -1 } : new[] { first.From, Of(ch + 1), Of(ch + 16), Of(ch + 17) },
+                    flags >> 1 & 7, (flags & 0x40) != 0, (flags & 0x80) != 0));
+            }
+        }
+        finally
+        {
+            s_pose = -1;
+            Array.Copy(kept, g, g.Length);
+        }
+        return pieces;
+    }
+
     public static void LinkOam_Main()
     {
         OamOwners.Begin();   // port: the OAM entries Link writes are his (motion smoothing)
+        LinkTinted.Begin();   // port: a mod's effect on his colors
         FarObjects.Begin(link_x_coord, link_y_coord);   // port
         OamOverflow.Begin(0);   // port
         try { LinkOam_MainBody(); }
@@ -507,6 +572,7 @@ public static partial class PlayerOam
             FarObjects.End();    // port
         }
         OamOwners.End(0);    // port
+        LinkTinted.End();    // port
     }
 
     // The high bits of an entry of Link's (its x is written already), as the game gives them. Port (widescreen): most of
@@ -529,7 +595,7 @@ public static partial class PlayerOam
 
     private static void LinkOam_MainBody()
     {
-        if (GameHost.Player.LinkHidden || ExtCamera.Active && ExtCamera.LinkOffView)
+        if (s_pose < 0 && (GameHost.Player.LinkHidden || ExtCamera.Active && ExtCamera.LinkOffView))
             return;   // port: a mod draws Link, or leads the camera away from him (his OAM y would wrap)
         ushort y_coord_backup = link_y_coord;
 
@@ -558,7 +624,7 @@ public static partial class PlayerOam
 
         byte yt, rt = 0;
 
-        if (GameHost.Player.LinkPose is >= 0 and var pose)   // port (modding, Game.Link.Pose)
+        if ((s_pose >= 0 ? s_pose : GameHost.Player.LinkPose) is >= 0 and var pose)   // port (modding, Game.Link.Pose)
         {
             yt = (byte)(pose >> 8); rt = (byte)pose;
             link_direction_facing_mirror = link_direction_facing;

@@ -36,7 +36,7 @@ public sealed class ModContext
     {
         Mod = mod;
         Folder = folder;
-        Settings = new ModSettings(Path.Combine(folder, "settings.json"));
+        Settings = new ModSettings(Path.Combine(folder, "settings.json"), mod.Id);
         FileData = new ModFileData(mod.Id);
         Logger = new ModLogger(mod);
         (ServerPart, Server) = ServerHub.Of(mod);
@@ -72,6 +72,12 @@ public sealed class ModContext
     /// <summary>Loads a PNG of the mod's folder, cut in frames of frameWidth x frameHeight (0 = whole picture).</summary>
     public ModImage LoadImage(string relativePath, int frameWidth = 0, int frameHeight = 0) =>
         ModImage.Load(PathOf(relativePath), frameWidth, frameHeight);
+
+    /// <summary>Reads a drawing of Aseprite in the mod's folder: its layers, its frames with their times, its tags as animations (<see cref="AsepriteFile"/>).</summary>
+    public AsepriteFile LoadAseprite(string relativePath) => AsepriteFile.Load(PathOf(relativePath));
+
+    /// <summary>Reads a map of Tiled in the mod's folder, to put into a room or an overworld or to make a world of (<see cref="TiledMap"/>).</summary>
+    public TiledMap LoadTiledMap(string relativePath) => TiledMap.Load(PathOf(relativePath), Mod.Id);
 
     /// <summary>
     /// Adds a shader of the mod to the game's picture, in place of one of its steps, before it or after it. When several mods take the
@@ -121,8 +127,8 @@ public sealed class ModContext
     }
 
     /// <summary>
-    /// Gives the player a benchmark to run (Options, System, Benchmark): a .tfbench file of the mod's folder, made in the benchmark
-    /// editor from a replay. Those of its <c>Benchmarks</c> folder are found by themselves; this adds one from elsewhere, or with a
+    /// Gives the player a benchmark to run (Options, System, Benchmark): a .tfbench file of the mod's folder, recorded from a
+    /// new game (one made from a replay is for its maker only). Those of its <c>Benchmarks</c> folder are found by themselves; this adds one from elsewhere, or with a
     /// <paramref name="help"/> of its own shown beside the list.
     /// </summary>
     public Benchmark AddBenchmark(string relativePath, string help = null)
@@ -244,6 +250,21 @@ public sealed class ModContext
     }
 
     /// <summary>
+    /// The controller of a second player (or a third, or a fourth), read by itself: a companion, a rival, a helper's cursor
+    /// (<see cref="PlayerController"/>). While the mod has it, it no longer moves Link. Nobody asks: every controller is Link's, as
+    /// ever.
+    /// <code>
+    /// var second = ctx.AddPlayer();
+    /// Game.Events.Frame.Starting.Subscribe(_ =>
+    /// {
+    ///     if (second.IsPressed(Buttons.A)) Game.Sound.PlayEffect(SoundEffect.Chime);
+    /// });
+    /// </code>
+    /// </summary>
+    /// <param name="player">2, 3 or 4 (Link is the first player).</param>
+    public PlayerController AddPlayer(int player = 2) => PlayerControllers.Add(new PlayerController(player));
+
+    /// <summary>
     /// A move of the mod's own for Link: a jump, a roll, a climb (<see cref="LinkMove"/>). The mod says when it starts, how he moves
     /// and in which pose; the game keeps him out of walls, and pits, water and enemies take him as ever.
     /// <code>
@@ -261,6 +282,281 @@ public sealed class ModContext
         if (!Mod.IsValidId(id))
             throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
         return LinkMoves.Add(new LinkMove(Mod, id));
+    }
+
+    /// <summary>
+    /// A trait of the mod's own, to put on any creature (<see cref="Trait"/>): give it its numbers, its colors and what it does.
+    /// <code>
+    /// var ghostly = ctx.AddTrait("ghostly");
+    /// (ghostly.Name, ghostly.Speed, ghostly.Hover) = ("Ghostly", 1.3, 6);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public Trait AddTrait(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return TraitRegistry.Instance.Add(Mod, id);
+    }
+
+    /// <summary>
+    /// An effect of the mod's own, to put on creatures and on Link (<see cref="StatusEffect"/>): say how long it lasts and what it does.
+    /// <code>
+    /// var rooted = ctx.AddStatus("rooted");
+    /// (rooted.Name, rooted.Duration, rooted.Holds) = ("Rooted", 90, true);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public StatusEffect AddStatus(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return StatusRegistry.Instance.Add(Mod, id);
+    }
+
+    /// <summary>
+    /// An element of the mod's own (<see cref="Element"/>): say which weapons are of it, and give it to effects.
+    /// <code>
+    /// var wind = ctx.AddElement("wind");
+    /// wind.Weapons.Add(Weapon.Boomerang);
+    /// Game.Traits.Flying.Against(wind, 2);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in data files: letters, digits and '_', never changed once the mod is out.</param>
+    public Element AddElement(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return ElementRegistry.Instance.Add(Mod, id);
+    }
+
+    /// <summary>
+    /// A kind of creature of the mod's own, made of another and of traits (<see cref="Breed"/>).
+    /// <code>var terror = ctx.AddBreed("terror", Game.Enemies[EnemyId.Octorok], Game.Traits.Huge, Game.Traits.Fire);</code>
+    /// </summary>
+    /// <param name="id">Its name in save states and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public Breed AddBreed(string id, CreatureType type, params Trait[] traits)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(traits);
+        return BreedRegistry.Instance.Add(new Breed(Mod, id, type, traits));
+    }
+
+    /// <summary>
+    /// A fight in waves (<see cref="WaveSet"/>): add its waves, then start it, or give it to a room (<see cref="RoomTypeRegistry.Waves"/>).
+    /// <code>
+    /// var pit = ctx.AddWaves("pit");
+    /// pit.Add().With(Game.Enemies[EnemyId.Octorok], 4);
+    /// pit.Add().With(Game.Enemies[EnemyId.Octorok], 2, Game.Traits.Elite);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public WaveSet AddWaves(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return WaveRegistry.Instance.Add(Mod, id);
+    }
+
+    /// <summary>
+    /// A perk of the mod's own (<see cref="Perk"/>): give it the parts that do something, then put it in a set (<see cref="AddPerkSet"/>).
+    /// <code>
+    /// var sharp = ctx.AddPerk("sharp", "Sharper sword");
+    /// sharp.Texts.Add("Your blows take a tenth more.");
+    /// sharp.Parts.Add(PerkPart.Times(Game.Perks.Damage, n =&gt; 1 + 0.1 * n));
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public Perk AddPerk(string id, string name = null) => PerkRegistry.Instance.Add(Mod, Checked(id), name);
+
+    /// <summary>
+    /// The perks of a run (<see cref="PerkSet"/>): which there are, which Link has, and the choice of cards.
+    /// <code>
+    /// var gifts = ctx.AddPerkSet("gifts", "Gifts");
+    /// gifts.Perks.Add(ctx.AddPerk("sharp", "Sharper sword"));
+    /// gifts.Start();
+    /// gifts.Offer();
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public PerkSet AddPerkSet(string id, string name = null) => PerkRegistry.Instance.AddSet(this, Checked(id), name);
+
+    /// <summary>A number of the mod's that perks may change (<see cref="PerkNumber"/>): prices, the size of its bombs...</summary>
+    /// <param name="id">Its name: letters, digits and '_'.</param>
+    /// <param name="start">What it is without perks.</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public PerkNumber AddPerkNumber(string id, double start = 1, string name = null) => PerkRegistry.Instance.Add(Mod, Checked(id), name, start);
+
+    /// <summary>
+    /// A table of what may come out of enemies, pots, chests, waves... by chance (<see cref="LootTable"/>).
+    /// <code>
+    /// var loot = ctx.AddLootTable("pots");
+    /// loot.Nothing = 4;
+    /// loot.Add(SpriteId.Heart);
+    /// loot.On(LootSource.Pot, replaces: true);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public LootTable AddLootTable(string id, string name = null) => LootRegistry.Instance.Add(Mod, Checked(id), name);
+
+    /// <summary>
+    /// A weapon of the mod's own for Link (<see cref="ModWeapon"/>): give it a picture and its strokes, then put it in his hands.
+    /// <code>
+    /// var axe = ctx.AddWeapon("axe", "Axe");
+    /// axe.Strokes.Add(WeaponStroke.Slash(degrees: 200));
+    /// axe.Strokes.Add(WeaponStroke.Slam());
+    /// axe.Equip();
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public ModWeapon AddWeapon(string id, string name = null) => WeaponRegistry.Instance.Add(Mod, Checked(id), name);
+
+    /// <summary>
+    /// A quest of the mod's own (<see cref="Quest"/>): steps with goals, and what Link gets for it.
+    /// <code>
+    /// var quest = ctx.AddQuest("hunt", "The great hunt");
+    /// quest.Step("Beat ten enemies", QuestGoal.Beat(null, 10, ""));
+    /// quest.Reward(LootThing.Item(ReceiptId.OneHundredRupees));
+    /// quest.Offered = true;                       // the player takes it on in the log
+    /// ctx.AddMenu("Quests", () => new QuestLog());
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its title; null: its id.</param>
+    public Quest AddQuest(string id, string name = null) => QuestRegistry.Instance.Add(Mod, Checked(id), name);
+
+    /// <summary>
+    /// Someone who goes with Link (<see cref="Companion"/>): he follows him through doors, fights beside him, does as he is told and can be helped up.
+    /// <code>
+    /// var guard = ctx.AddCompanion("guard", "Bram");
+    /// guard.Attacks.Add(CompanionAttack.Strike());
+    /// guard.Join();
+    /// </code>
+    /// </summary>
+    /// <param name="id">His name in game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">His name to show; null: his id.</param>
+    public Companion AddCompanion(string id, string name = null) => CompanionRegistry.Instance.Add(Mod, Checked(id), name);
+
+    /// <summary>
+    /// A class for companions of your own (<see cref="CompanionClass"/>): its health, attacks, tactics, pull and behaviour, and numbers of your own.
+    /// Other mods find it as "YourMod.id" in <see cref="CompanionRegistry.Classes"/>.
+    /// </summary>
+    /// <param name="id">Its name for other mods.</param>
+    /// <param name="made">What it is: <c>new CompanionClass { … }</c>, or <c>CompanionClass.Tank with { … }</c>.</param>
+    public CompanionClass AddCompanionClass(string id, CompanionClass made) => CompanionRegistry.Instance.Classes.Add(Mod, Checked(id), made);
+
+    /// <summary>
+    /// Lets the other mods use an object of this one: all its public methods and properties, by their names (<see cref="GameMods.Get{T}"/>).
+    /// They need no reference to this mod, and do without when it is not there.
+    /// <code>
+    /// public sealed class TowerForOthers      // given with ctx.Offer(new TowerForOthers());
+    /// {
+    ///     public int FloorNow => 3;
+    ///     public void AddGift(string name, Action take) { }
+    /// }
+    /// </code>
+    /// </summary>
+    public void Offer(object it)
+    {
+        ArgumentNullException.ThrowIfNull(it);
+        foreach (var m in it.GetType().GetMethods())
+            if (m.DeclaringType != typeof(object) && m.GetBaseDefinition().DeclaringType != typeof(object) && !m.IsStatic && !m.ContainsGenericParameters)
+                ModOffers.Add(Mod, m.Name, it, m, again: false);
+    }
+
+    /// <summary>
+    /// Lets the other mods use one function of this one by its name. Offered again, the new one takes its place.
+    /// <code>ctx.Offer("FloorNow", () => ctx.FileData.Get("floor", 1));</code>
+    /// </summary>
+    public void Offer(string name, Delegate function)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(function);
+        ModOffers.Add(Mod, name, function, function.GetType().GetMethod("Invoke"), again: true);
+    }
+
+    /// <summary>
+    /// An event of this mod's that the others find by its name, "ModId.Name" (<see cref="GameMods.Event{T}"/>): raise it when it happens.
+    /// <code>
+    /// var cleared = ctx.OfferEvent&lt;int&gt;("FloorCleared");
+    /// cleared.Raise(3);      // floor 3 is cleared
+    /// </code>
+    /// </summary>
+    public GameEvent<T> OfferEvent<T>(string name) { ArgumentException.ThrowIfNullOrEmpty(name); return ModOffers.Event<T>($"{Mod.Id}.{name}"); }
+
+    /// <summary>
+    /// A value of this mod's as the others want it: each of those that change it (<see cref="GameMods.Change{T}"/>) is given it in turn.
+    /// <code>int price = ctx.Ask("Price", 100);</code>
+    /// </summary>
+    /// <param name="name">Its name; the others know it as "ModId.Name".</param>
+    /// <param name="value">What it is when nobody changes it.</param>
+    public T Ask<T>(string name, T value) { ArgumentException.ThrowIfNullOrEmpty(name); return ModOffers.Value<T>($"{Mod.Id}.{name}").Of(value); }
+
+    /// <summary>Floors that are different each time, put together of the mod's rooms by its rules (<see cref="RandomFloor"/>).</summary>
+    /// <param name="id">Its name in game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="topLeft">The first of the new rooms it uses (<see cref="RoomRegistry.NewId"/>).</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public RandomFloor AddRandomFloor(string id, RoomId topLeft, string name = null) => RandomFloorRegistry.Instance.Add(Mod, Checked(id), name, topLeft);
+
+    /// <summary>
+    /// Health bars for enemies, over them or in a list on the HUD (<see cref="HealthBars"/>): say for whom, where, and what is shown with the health.
+    /// <code>
+    /// var bars = ctx.AddHealthBars("enemies");
+    /// bars.Show = BarsFor.All;
+    /// bars.Parts.Add(BarPart.Elements());
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in the player's settings: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name as the player reads it where the HUD is moved; null: the mod's.</param>
+    public HealthBars AddHealthBars(string id, string name = null) => new(this, Checked(id), name);
+
+    /// <summary>Numbers that jump up where someone is hurt (<see cref="DamageNumbers"/>): say for whom.</summary>
+    public DamageNumbers AddDamageNumbers() => new(Mod);
+
+    /// <summary>The wave and who is left, on the HUD while waves run (<see cref="WaveCounter"/>).</summary>
+    /// <param name="id">Its name in the player's settings: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name as the player reads it where the HUD is moved; null: the mod's.</param>
+    public WaveCounter AddWaveCounter(string id = "waves", string name = null) => new(Mod, Checked(id), name);
+
+    private static string Checked(string id) => Mod.IsValidId(id) ? id : throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+
+    /// <summary>
+    /// A way to score fights (<see cref="Scoring"/>): give it its rules, then give it to waves (<see cref="WaveSet.Scoring"/>) or a room (<see cref="Room.Scoring"/>), or
+    /// start it by hand. With no rule, the usual ones count: time, hits taken, accuracy, combo, weapons used.
+    /// <code>
+    /// var arena = ctx.AddScoring("arena");
+    /// arena.Rules.Add(ScoreRule.Time(par: 45));
+    /// arena.Rules.Add(ScoreRule.Hits(points: 3000));
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states, game files and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public Scoring AddScoring(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return ScoringRegistry.Instance.Add(Mod, id);
+    }
+
+    /// <summary>
+    /// A kind of room of the mod's own (<see cref="RoomType"/>): when it is won or lost, and what happens in it. Any room may have it, with settings of its own.
+    /// <code>
+    /// var untouched = ctx.AddRoomType("untouched");
+    /// untouched.Name = "Not a scratch";
+    /// untouched.LostWhen = part => part.Hits > part.Get("hits", 0);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and data files: letters, digits and '_', never changed once the mod is out.</param>
+    public RoomType AddRoomType(string id)
+    {
+        if (!Mod.IsValidId(id))
+            throw new ArgumentException($"invalid id '{id}' (letters, digits and '_', starting with a letter)", nameof(id));
+        return RoomTypeRegistry.Instance.Add(Mod, id);
     }
 
     /// <summary>
@@ -378,7 +674,7 @@ public abstract class ModValues
     public T Get<T>(string key, T fallback = default)
     {
         if (!Values.TryGetValue(key, out var e))
-            return fallback;
+            return VersionDefault(key) is T of ? of : fallback;
         try { return e.Deserialize<T>(Json); }
         catch (JsonException) { return fallback; }
     }
@@ -404,6 +700,9 @@ public abstract class ModValues
     }
 
     private protected abstract void Changed();
+
+    // the value a key without one has in the game version played (null: the fallback asked for)
+    private protected virtual object VersionDefault(string key) => null;
 
     private protected void Read(string path)
     {
@@ -431,8 +730,9 @@ public abstract class ModValues
 /// <summary>A mod's settings, in its folder (settings.json); written at once when changed.</summary>
 public sealed class ModSettings : ModValues
 {
-    private readonly string _path;
-    internal ModSettings(string path) { _path = path; Read(path); }
+    private readonly string _path, _modId;
+    internal ModSettings(string path, string modId) { _path = path; _modId = modId; Read(path); }
+    private protected override object VersionDefault(string key) => ModsPerVersion.Default(Triforge.ZeldaGame.GameCode.Revision.Name, _modId, key);
 
     private static HashSet<ModSettings> s_held;   // changed since (Hold)
 

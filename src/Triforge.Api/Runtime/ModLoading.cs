@@ -7,8 +7,8 @@ using Triforge.Api;
 
 namespace Triforge.Modding;
 
-/// <summary>Where a mod is in the loading (Done: through the current phase, waiting for the next one).</summary>
-internal enum ModLoadState { Waiting, Loading, Ready, Failed, Done }
+/// <summary>Where a mod is in the loading (Done: through the current phase, waiting for the next one; Off: not for the version played).</summary>
+internal enum ModLoadState { Waiting, Loading, Ready, Failed, Done, Off }
 
 /// <summary>A mod's line on the loading screen (Warnings / Errors: what it logged or caused while loading).</summary>
 internal sealed record ModLoadLine(string Id, string Name, string Version, ModLoadState State, string Step, int Warnings, int Errors);
@@ -101,7 +101,7 @@ internal static class ModLoading
         }
     }
 
-    internal static void AddMod(Mod mod, string folder, string problem)
+    internal static void AddMod(Mod mod, string folder, string problem, bool off = false)
     {
         // A mod lacking what it must give may throw from its properties: the folder's name stands for it then.
         static string Read(Func<string> get) { try { return get(); } catch (Exception) { return null; } }
@@ -112,12 +112,14 @@ internal static class ModLoading
             Id = string.IsNullOrWhiteSpace(id) ? System.IO.Path.GetFileName(folder) : id,
             Name = Read(() => mod?.Name) ?? "",
             Version = Read(() => mod?.Version?.ToString()) ?? "",
-            State = problem.Length != 0 ? ModLoadState.Failed : ModLoadState.Waiting,
+            State = off ? ModLoadState.Off : problem.Length != 0 ? ModLoadState.Failed : ModLoadState.Waiting,
             Step = problem.Length != 0 ? problem : "Waiting",
         };
         lock (s_lock)
             s_lines.Add(line);
-        if (problem.Length != 0)
+        if (off)
+            ModLog.Write(line.Id, problem);
+        else if (problem.Length != 0)
             ModLog.Write(line.Id, ModLogLevel.Error, $"cannot run: {problem}");
     }
 

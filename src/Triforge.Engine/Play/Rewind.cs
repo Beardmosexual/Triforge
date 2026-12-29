@@ -84,7 +84,7 @@ public static class Rewind
                     s_moments.RemoveAt(s_moments.Count - 1);
                     s_shown = 0;
                 }
-                Replay.Controls = 0;
+                (Replay.Controls, Replay.Others) = (0, null);
                 return last.Buttons & kDirections;   // (Link walks as he did, no button is pressed again)
             }
             ZeldaRtl.EndForeignGame();

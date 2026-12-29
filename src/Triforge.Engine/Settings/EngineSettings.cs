@@ -188,6 +188,8 @@ public sealed class ControlSettings
     public bool InBackground { get; set; }
     /// <summary>A and B change places on the controllers, X and Y too (one with a Nintendo's letters).</summary>
     public bool SwapButtons { get; set; }
+    /// <summary>The player was asked where the controller's buttons are, or chose it in the options.</summary>
+    public bool LayoutAsked { get; set; }
     /// <summary>1 the SNES's speed, 2 twice as fast.</summary>
     public int GameSpeed { get; set; } = 1;
     public bool TurboKey { get; set; } = true;
@@ -272,6 +274,8 @@ public sealed class GameFileOptions
     public bool BugFixes { get; set; }
     public bool GameChangingBugFixes { get; set; }
     public bool CancelBirdTravel { get; set; }
+    /// <summary>Once Link has the Book of Mudora, A reads the ancient texts without the book on Y.</summary>
+    public bool AutomaticTranslation { get; set; }
     /// <summary>The world map shows only the places Link has been to (Host/Rendering/WorldMapArt).</summary>
     public bool MapFog { get; set; }
     /// <summary>The achievements of the game file (Achievements/AchievementBook): unlocked as it is played.</summary>

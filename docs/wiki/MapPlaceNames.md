@@ -14,7 +14,8 @@ The places' names on the world map (Effects: Place names): where each name is (w
 | Member | What it does |
 |---|---|
 | `static (int, int, string)[][] Now { get; }` | The names shown. |
-| `static (int, int, string)[][] Own { get; set; }` | The game data's own names (null: Triforge's). |
+| `static (int, int, string)[][] Own { get; set; }` | The game data's own names (null: the usual ones). |
+| `static (int, int, string)[][] Usual { get; }` | The names of the game played: Triforge's, or Parallel Worlds' own, as its places are other ones. |
 
 **Fields**
 

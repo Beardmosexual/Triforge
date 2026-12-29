@@ -187,7 +187,7 @@ internal sealed class PanelPainter
         var box = new Rectangle(r.X, r.Y, r.Height, r.Height);
         p.Fill(box, UiTheme.Value);
         p.Frame(box, UiTheme.Gold, Math.Max(1, (int)(2 * S)));
-        var onY = Icon("Y", () => ModItemRegistry.Instance.Equipped?.Icon ?? Bag.EquippedBottle?.Icon ?? Bag.Equipped?.Icon);
+        var onY = Icon("Y", () => ModItemRegistry.Instance.Equipped?.Icon ?? Bag.EquippedBottle?.Icon ?? Bag.Equipped?.Icon ?? (Hud.ShovelOnY ? Bag.HudItemIcon(Ram.hud_cur_item) : null));
         p.Image(onY, 0, Within(box, 7 * S));
 
         // the hearts: two rows of ten, or of as many as it takes

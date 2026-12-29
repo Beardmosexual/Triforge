@@ -387,6 +387,9 @@ internal static partial class UiScreens
 
     private static readonly List<HudDrawing> s_hud = new();
 
+    /// <summary>The pieces of the HUD are not drawn, the fixed drawings are (a mod's scene).</summary>
+    internal static bool HudAway { get; set; }
+
     /// <summary>The layer running other screens beside these (the mods'), set at start.</summary>
     public static IUiHost Host { get; set; } = new StandaloneUiHost();
 
@@ -423,6 +426,8 @@ internal static partial class UiScreens
         p.Begin();
         foreach (var d in draws)
         {
+            if (HudAway && d.Piece != null)
+                continue;
             Apart(p, d.Draw);
             p.Alpha = 1f;
             Diagnostics.ModTimes.Enter(d.Draw);

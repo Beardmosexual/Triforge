@@ -14,7 +14,9 @@ internal static class ButtonItems
     private static readonly (int Button, string Letter)[] kButtons = { (2, "L"), (3, "R"), (1, "X") };
 
     private const int Size = 20, Step = Size + 2;
-    private const int Left = 38, Top = 44;   // under the box of Y, its picture right under the other
+    // under the box of Y, its picture right under the other (in Parallel Worlds that box is at the right)
+    private static int Left => Hud.StatusIsHigh ? 206 : 38;
+    private static int Top => Hud.StatusIsHigh ? 47 : 44;
 
     private static ModImage s_box;
     private static readonly ModImage[] s_letters = new ModImage[kButtons.Length];

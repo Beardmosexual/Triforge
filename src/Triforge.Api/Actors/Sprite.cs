@@ -104,6 +104,9 @@ public abstract partial class Sprite : Creature
     public override int Floor { get => sprite_floor[Slot]; set => sprite_floor[Slot] = (byte)value; }
     /// <summary>Its health in hit points, 0-255. Setting 0 does not kill it by itself: see <see cref="Kill"/> and <see cref="Damage"/>.</summary>
     public override int Health { get => sprite_health[Slot]; set => sprite_health[Slot] = (byte)Math.Clamp(value, 0, 255); }
+
+    /// <summary>The most health it has had since it came: what its <see cref="Health"/> is a part of. 255 at most, as its health.</summary>
+    public int MaxHealth => Exists ? HealthRunner.MostOf(Slot) : 0;
     /// <inheritdoc/>
     public override int VelocityX { get => (sbyte)sprite_x_vel[Slot]; set => sprite_x_vel[Slot] = (byte)Math.Clamp(value, -128, 127); }
     /// <inheritdoc/>

@@ -64,13 +64,22 @@ public sealed partial class MainWindow
     {
         if (_openPicture == null) return;
         var mp = _roomView ?? _openPicture;
+        // In layer isolation show the underlying objects for precise editing.
+        var visible = mp.Picture;
+        if (_open?.Kind == MapKind.Room && _roomView == null && (!InRoomObjects || _roomLayer < 0))
+        {
+            var relief=_places?.Room(_open.Id)?.Relief;
+            var front=Triforge.Api.HomeExit.Find(_open.Id,_book.Events,_places);
+            if(relief?.Growth is {Length:>0} || relief?.Home!=null || front!=null)
+                visible=CaveGrowth.Preview(visible,CaveGrowth.Retain(relief,_ro.Get(_open.Id)),front:front);
+        }
         if (!InRoomObjects || mp.Main == null)
         {
-            _map.Bitmap = Bitmaps.From(mp.Picture);
+            _map.Bitmap = Bitmaps.From(visible);
             _map.Overlay = _open?.Kind == MapKind.Area ? AreaOverlay : null;
             return;
         }
-        _map.Bitmap = Bitmaps.From(_roomLayer < 0 ? mp.Picture : Faded(mp, _roomLayer == 1));
+        _map.Bitmap = Bitmaps.From(_roomLayer < 0 ? visible : Faded(mp, _roomLayer == 1));
         _map.Overlay = _viewCollision ? Bitmaps.From(CollisionPicture(mp.Attributes, _roomLayer == 1)) : null;
     }
 

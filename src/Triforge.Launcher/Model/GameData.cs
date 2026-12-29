@@ -38,6 +38,10 @@ public static class GameData
         public string Base { get; set; }
         public DateTime Added { get; set; }
 
+        /// <summary>A hack's own folder in a profile's saves (its game files are not the game's); null: the game itself.</summary>
+        internal string OwnSaves => Hack?.OwnSaves;
+        internal RomVersion Hack => RomVersions.Hacks.FirstOrDefault(v => v.Language == Language);
+
         internal string Folder => Path.Combine(RomsFolder, Sha1);
         internal string DataPath => Path.Combine(Folder, GameDataBuilder.FileName);
         internal string RomPath => Path.Combine(Folder, "rom.sfc");
@@ -50,8 +54,8 @@ public static class GameData
         internal void Save() => File.WriteAllText(Path.Combine(Folder, "rom.json"), JsonSerializer.Serialize(this, Profile.Json));
     }
 
-    /// <summary>The name a data gets at first: its version's.</summary>
-    public static string DefaultName(string label) => $"A Link to the Past ({label})";
+    /// <summary>The name a data gets at first: its version's, a hack's own.</summary>
+    public static string DefaultName(string label) => RomVersions.Hacks.FirstOrDefault(v => v.Label == label)?.Hack ?? $"A Link to the Past ({label})";
 
     public static string RomsFolder => Path.Combine(ProfileStore.LauncherFolder, "roms");
 
@@ -177,7 +181,7 @@ public static class GameData
     {
         var info = SharedGame.Read(file);
         var b = All().FirstOrDefault(x => !x.Edited && string.Equals(x.Sha1, info.Rom, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidDataException($"This game is played with A Link to the Past ({(string.IsNullOrEmpty(info.RomLabel) ? "another version" : info.RomLabel)}). Add that ROM first (Game data), then this game.");
+            ?? throw new InvalidDataException($"This game is played with {DefaultName(string.IsNullOrEmpty(info.RomLabel) ? "another version" : info.RomLabel)}. Add that ROM first (Game data), then this game.");
         string data = DataOf(b) ?? throw new InvalidDataException("The game data of your ROM could not be made.");
         lock (s_lock)
         {
@@ -298,8 +302,9 @@ public static class GameData
     {
         lock (s_lock)
         {
+            file = RomOf(file);
             string sha = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(
-                (file.Length & 0xfffff) == 0x200 ? file.AsSpan(0x200) : file.AsSpan()));
+                (file.Length & 0x7fff) == 0x200 ? file.AsSpan(0x200) : file.AsSpan()));
             existed = Find(sha) != null;
             return Make(file, progress);
         }
@@ -311,9 +316,58 @@ public static class GameData
     /// </summary>
     public static (string Name, string Label, string Language) Recognise(byte[] file)
     {
+        file = RomOf(file);
         var v = VersionOf(file);
         string sha = new Rom(file).Sha1;
         return (Find(sha)?.Shown ?? DefaultName(v.Label), v.Label, v.Language);
+    }
+
+    /// <summary>The kinds of files a hack is given as: its patch, or the .zip it was downloaded in.</summary>
+    public static readonly string[] PatchExtensions = { ".ips", ".zip" };
+
+    private const int kLargestPatch = 0x800000;
+
+    // The ROM a file stands for: itself; or a hack's patch (alone or in the .zip it was downloaded in) put on the
+    // player's own USA ROM, added before. InvalidDataException with what to tell the player.
+    private static byte[] RomOf(byte[] file)
+    {
+        var patches = Ips.Is(file) ? new List<byte[]> { file } : file.AsSpan().StartsWith("PK\x3\x4"u8) ? PatchesIn(file) : null;
+        if (patches == null)
+            return file;
+        if (Find(RomVersions.UsaSha1) is not { Edited: false } usa || !File.Exists(usa.RomPath))
+            throw new InvalidDataException("This is a patch: it changes the USA version of A Link to the Past. Add your USA ROM first, then this file.");
+        var original = new Rom(File.ReadAllBytes(usa.RomPath));
+        foreach (byte[] patch in patches)
+        {
+            Rom hack;
+            try { hack = Rom.Patched(original, patch); }
+            catch (InvalidDataException) { continue; }
+            if (hack.Version is { Hack: not null, Supported: true })
+                return hack.ToArray();
+        }
+        throw new InvalidDataException($"This patch is not one Triforge knows, or it is damaged. It plays {Listed(Hacks)}.");
+    }
+
+    private static List<byte[]> PatchesIn(byte[] file)
+    {
+        var found = new List<byte[]>();
+        try
+        {
+            using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(file));
+            foreach (var e in zip.Entries.Where(e => e.Name.EndsWith(".ips", StringComparison.OrdinalIgnoreCase)).Take(8))
+            {
+                if (e.Length > kLargestPatch)
+                    continue;
+                using var from = e.Open();
+                byte[] patch = new byte[e.Length];   // (never more than it said)
+                from.ReadExactly(patch);
+                found.Add(patch);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException) { throw new InvalidDataException("This .zip could not be read: it may be damaged. Download it again."); }
+        if (found.Count == 0)
+            throw new InvalidDataException("There is no patch (.ips) in this .zip. If your ROM is in it, take it out first.");
+        return found;
     }
 
     private static RomVersion VersionOf(byte[] file)
@@ -352,17 +406,15 @@ public static class GameData
 
     /// <summary>The versions Triforge plays (their labels), as RomVersions knows them.</summary>
     public static string[] Playable =>
-        Triforge.RomData.RomVersions.All.Where(v => v.Supported).Select(v => v.Label).Distinct().ToArray();
+        RomVersions.All.Where(v => v.Supported && v.Hack == null).Select(v => v.Label).Distinct().ToArray();
+
+    /// <summary>The hacks Triforge plays (their labels): added as a patch of the USA's ROM.</summary>
+    public static string[] Hacks => RomVersions.Hacks.Select(v => v.Label).Distinct().ToArray();
 
     /// <summary>The playable versions in words: "USA, France or Japan 1.0".</summary>
-    private static string PlayableText
-    {
-        get
-        {
-            var p = Playable;
-            return p.Length == 1 ? p[0] : string.Join(", ", p[..^1]) + " or " + p[^1];
-        }
-    }
+    private static string PlayableText => Listed(Playable);
+
+    private static string Listed(string[] p) => p.Length == 1 ? p[0] : string.Join(", ", p[..^1]) + " or " + p[^1];
 
     private static Entry Make(byte[] file, Action<double, string> progress)
     {

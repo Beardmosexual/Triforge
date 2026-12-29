@@ -25,6 +25,10 @@ internal static class RoomTiles
     private static bool Fills => main_module_index == 7 && submodule_index is 0x06 or 0x07 or 0x0e or 0x11 or 0x12 or 0x13 or 0x15
         && overworld_map_state is > 0 and < kLoaded;
 
+    /// <summary>The room come to is seen before the game's table is whole: its tiles say what they are, its pots do not (the game
+    /// writes them there last, a second later).</summary>
+    public static bool Filling => s_slides && overworld_map_state < kLoaded || Fills;
+
     /// <summary>Before a room's picture is made (after <see cref="WaterLevel.Update"/>); true when it begins to slide.</summary>
     public static bool Update()
     {
@@ -62,7 +66,7 @@ internal static class RoomTiles
         int t = (wy & 0x1f8) << 3 | (wx & 0x1f8) >> 3;
         if (InRoomLeft(wx, wy))
             return s_kept[table + t];
-        if (s_slides && overworld_map_state < kLoaded || Fills)
+        if (Filling)
             return Get_attributes_for_tile((table == 0 ? Get_dung_bg2(t) : Get_dung_bg1(t)) & 0x3ff);
         if (DungBigRoom.TryAttr(wx, wy, table, out byte big))
             return big;
