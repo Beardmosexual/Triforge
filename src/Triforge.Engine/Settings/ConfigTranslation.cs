@@ -80,6 +80,7 @@ public static class ConfigTranslation
             ("Features", "SkipIntroOnKeypress", B(y.SkipIntro)),
             ("Graphics", "DimFlashes", B(y.DimFlashes)),
             ("Graphics", "LinkHairColor", y.LinkHairColor ?? ""),
+            ("Graphics", "LinkClothes", y.LinkClothes ?? ""),
         };
         if (!string.IsNullOrEmpty(y.Language))
             l.Add(("General", "Language", y.Language));

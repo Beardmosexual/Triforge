@@ -72,7 +72,7 @@ public static class Assets
             g_asset_offsets[i] = (int)offset;
             offset += size;
         }
-        LinkHair.RememberOriginal();   // port: Link's own hair, before other graphics may replace his palettes
+        LinkColors.RememberOriginal();   // port: Link's own colors, before other graphics may replace his palettes
     }
 
     /// <summary>

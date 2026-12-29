@@ -352,7 +352,7 @@ internal sealed class PanelPainter
 
     private readonly Dictionary<(Messaging.PanelMark, bool), Ppu.ExtImage> _marks = new();
     private uint[] _head;
-    private (int Mail, int Hair) _headOf = (-1, 0);
+    private (int Mail, int Hair, int[] Clothes) _headOf = (-1, 0, null);
 
     // The game's marks and Link's head, each at its place (a place on the world's picture: where it shows).
     private void Marks(UiPainter p, bool dark, (float X, float Y)? link, Func<float, float, Vector2> place)
@@ -370,7 +370,7 @@ internal sealed class PanelPainter
         GameMap.Instance.PaintPanel(p, (x, y) => place(x / 16f, y / 16f));
         if (link is not var (lx, ly))
             return;
-        var now = (LinkHeads.Mail, Config.Instance.LinkHairColor);
+        var now = (LinkHeads.Mail, Config.Instance.LinkHairColor, Config.Instance.LinkClothes);
         if (_headOf != now)
             (_headOf, _head) = (now, LinkHeads.Head(LinkHeads.Shown[0], now.Mail, now.LinkHairColor));
         p.Pixels(16, 16, _head, Around(place(lx, ly), 16));

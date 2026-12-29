@@ -241,6 +241,20 @@ internal static class EngineTexts
     public static readonly EngineText HairHelp = Add("hair.help", "Only the colors the Super Nintendo can show.", "the hair color picker");
     public static readonly EngineText HairOtherLook = Add("hair.otherlook", "Link's graphics in use have their own colors: his hair keeps them.", "the hair color picker");
 
+    // the colors of Link's clothes (the options' Link's clothes)
+    public static readonly EngineText ClothesTitle = Add("clothes.title", "Link's clothes", "the colors of his clothes: the title");
+    public static readonly EngineText ClothesGreenMail = Add("clothes.green", "Green mail", "the colors of Link's clothes: his first tunic");
+    public static readonly EngineText ClothesBlueMail = Add("clothes.blue", "Blue mail", "the colors of Link's clothes: his second tunic");
+    public static readonly EngineText ClothesRedMail = Add("clothes.red", "Red mail", "the colors of Link's clothes: his third tunic");
+    public static readonly EngineText ClothesTunic = Add("clothes.tunic", "Tunic", "the colors of Link's clothes");
+    public static readonly EngineText ClothesCap = Add("clothes.cap", "Cap", "the colors of Link's clothes");
+    public static readonly EngineText ClothesSleeves = Add("clothes.sleeves", "Sleeves", "the colors of Link's clothes");
+    public static readonly EngineText ClothesPowerGlove = Add("clothes.powerglove", "Power Glove", "the colors of Link's clothes: the item");
+    public static readonly EngineText ClothesTitansMitt = Add("clothes.titansmitt", "Titan's Mitt", "the colors of Link's clothes: the item");
+    public static readonly EngineText ClothesAllOriginal = Add("clothes.original", "All original", "the colors of Link's clothes: a button, puts all the game's colors back");
+    public static readonly EngineText ClothesDone = Add("clothes.done", "Done", "the colors of Link's clothes: the button that closes them");
+    public static readonly EngineText ClothesOtherLook = Add("clothes.otherlook", "Link's graphics in use have their own colors: his clothes keep them.", "the colors of Link's clothes");
+
     // the pause menu
     public static readonly EngineText PauseContinue = Add("pause.continue", "Continue", "the pause menu");
     public static readonly EngineText PauseOptions = Add("pause.options", "Options", "the pause menu");

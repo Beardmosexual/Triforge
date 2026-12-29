@@ -138,7 +138,7 @@ internal static class GameSettings
         ("VIDEO", "", new[] { "Quality" }),
         ("VIDEO", "The screen", new[] { "Fullscreen", "WindowSize", "Orientation", "SecondScreen", "HudOnPanel", "FillScreen", "RenderLines", "FpsLimit", "MotionSmoothing", "VSync" }),
         ("VIDEO", "How much you see", new[] { "ExtendedAspectRatio", "ExtendY", "WideCamera", "ConsoleEnemies" }),
-        ("VIDEO", "The picture", new[] { "Filter", "ScreenEffect", "Brightness", "LinkHairColor" }),
+        ("VIDEO", "The picture", new[] { "Filter", "ScreenEffect", "Brightness", "LinkHairColor", "LinkClothes" }),
         ("VIDEO", "The HUD and the menus", new[] { "HudSize", "LargeNumbers", "HudAtEdges", "HudLayout", "MenuTextSize" }),
         ("VIDEO", "Counters", new[] { "ShowPlayTime", "ShowFps", "ShowUps" }),
         ("HD EFFECTS", "The map", new[] { "WorldMap", "MapNames", "EnhancedMode7" }),
@@ -452,6 +452,7 @@ internal static class GameSettings
             Help = "Put each part of the game's display where you want it: the hearts, the magic, the item, the counters, the keys, and what your mods add. With the controller, the keyboard, the mouse or a finger.",
         },
         HairColor(),
+        LinkClothes(),
         Counter("ShowFps", "Show FPS",
             () => G.Display.ShowFps, v => G.Display.ShowFps = v,
             "Frames per second of the display. How many pictures your screen shows each second."),
@@ -739,21 +740,37 @@ internal static class GameSettings
             Get = () => string.IsNullOrEmpty(G.System.LinkHairColor) ? 0 : 1,
             Set = v => { if (v == 0) G.System.LinkHairColor = ""; },
             Original = 0,
-            Swatch = () => Config.Instance?.LinkHairColor is int c && c >= 0 ? c : LinkHair.Original(LinkHeads.Mail),
+            Swatch = () => Config.Instance?.LinkHairColor is int c && c >= 0 ? c : LinkColors.OriginalHair(LinkHeads.Mail),
         };
         s.Run = () =>
         {
             int mail = LinkHeads.Mail;
-            string help = LinkHair.IsGameLook(mail) ? EngineTexts.HairHelp : EngineTexts.HairOtherLook;
+            string help = LinkColors.IsGameHair(mail) ? EngineTexts.HairHelp : EngineTexts.HairOtherLook;
             UiScreens.Open(new ColorPickerScreen(EngineTexts.HairTitle, help, Config.Instance?.LinkHairColor ?? -1,
-                LinkHair.Original(mail), kHairColors, c =>
+                LinkColors.OriginalHair(mail), kHairColors, c =>
                 {
-                    G.System.LinkHairColor = c < 0 ? "" : Hex(c);
+                    G.System.LinkHairColor = c < 0 ? "" : LinkColors.Hex(c);
                     ApplyChanged();
                 }, (p, box, c) => DrawHeads(p, box, mail, c)));
         };
         return s;
     }
+
+    // Link's clothes: the game's own colors, or some picked (their screen, then the color picker).
+    private static Setting LinkClothes() => new()
+    {
+        Tab = "VIDEO", Key = "LinkClothes", Label = "Link's clothes", Choices = new[] { "Original", "Custom" },
+        Help = "The colors of Link's tunic, cap and sleeves, for each of the three mails, and of his two gloves. Picked among the colors the Super Nintendo can show; the darker shade follows by itself. Link drawn from other graphics keeps his own colors.",
+        Get = () => string.IsNullOrEmpty(G.System.LinkClothes) ? 0 : 1,
+        Set = v => { if (v == 0) G.System.LinkClothes = ""; },
+        Original = 0,
+        Swatch = () => LinkColors.Chosen(LinkPart.Tunic, LinkHeads.Mail) is >= 0 and var c ? c : LinkColors.Original(LinkPart.Tunic, LinkHeads.Mail),
+        Run = () => UiScreens.Open(new LinkClothesScreen(clothes =>
+        {
+            G.System.LinkClothes = LinkColors.Write(clothes);
+            ApplyChanged();
+        })),
+    };
 
     // Ready hair colors (BGR555): blond, light brown, brown, black, grey, white, red, orange, green, blue, purple.
     private static readonly int[] kHairColors =
@@ -763,13 +780,6 @@ internal static class GameSettings
     };
 
     private static int Bgr(int r, int g, int b) => r | g << 5 | b << 10;
-
-    // #RRGGBB of a BGR555 color, each channel as the screen shows it (read back as the same 5 bits)
-    private static string Hex(int c)
-    {
-        uint rgba = LinkHeads.Rgba(c);
-        return $"#{rgba & 0xff:X2}{rgba >> 8 & 0xff:X2}{rgba >> 16 & 0xff:X2}";
-    }
 
     // The preview: Link's heads (down, side) with that hair, as big as the box allows in whole pixels.
     private static void DrawHeads(UiPainter p, Microsoft.Xna.Framework.Rectangle box, int mail, int hair)
