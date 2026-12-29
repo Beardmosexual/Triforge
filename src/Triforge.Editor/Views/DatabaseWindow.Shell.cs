@@ -275,6 +275,7 @@ public sealed partial class DatabaseWindow
 
     // ---------------------------------------------------------------- characters: cards and the one chosen
 
+    private readonly Dictionary<SpriteEntry, (TextBlock Health, Panel Art)> _enemyCards = new();
     private readonly WrapPanel _cards = new();
     private readonly ContentControl _detail = new();
     private string _cardsTitle;
@@ -283,9 +284,11 @@ public sealed partial class DatabaseWindow
     {
         _tab = "Sprites";
         _cardsTitle = title;
+        _enemyCards.Clear();
         _cards.Children.Clear();
         var all = list;
         list = list.Where(x => InWorld(x, _worldFilter)).ToList();
+        if (title == "Enemies") list = list.OrderByDescending(s => s.Variant).ToList();
         foreach (var s in list) _cards.Children.Add(Card(s));
         var head = new StackPanel
         {
@@ -300,7 +303,7 @@ public sealed partial class DatabaseWindow
         var kinds = all.Where(x => x.Variant == 0 && x.Kind is Triforge.Api.ActorKind.Enemy or Triforge.Api.ActorKind.Boss or Triforge.Api.ActorKind.Npc or Triforge.Api.ActorKind.Hazard).ToList();
         if (title != "Search" && kinds.Count > 0)
         {
-            var newOne = new Button { Content = "New...", VerticalAlignment = VerticalAlignment.Bottom };
+            var newOne = new Button { Content = title == "Enemies" ? "New in Enemy Studio" : "New...", VerticalAlignment = VerticalAlignment.Bottom };
             ToolTip.SetTip(newOne, "A new one of your own: choose how it behaves (one of the game's), then give it its name, numbers, colours and pictures");
             var pickList = new ListBox { Height = 380, Width = 300 };
             foreach (var k in kinds) pickList.Items.Add(new ListBoxItem { Content = k.Name, Tag = k, Padding = new Thickness(8, 3) });
@@ -333,10 +336,17 @@ public sealed partial class DatabaseWindow
     private Control Card(SpriteEntry s)
     {
         var pic = new Panel { Width = 48, Height = 48, HorizontalAlignment = HorizontalAlignment.Center };
-        SpritePicture(s.Id, pic, 48);
+        bool variant = s.Kind == ActorKind.Enemy && s.Variant > 0;
+        if (!variant) SpritePicture(s.Id, pic, 48);
         var text = new StackPanel { Spacing = 1, HorizontalAlignment = HorizontalAlignment.Center };
         text.Children.Add(new TextBlock { Text = s.Name, FontWeight = FontWeight.Bold, FontSize = 12.5, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, MaxWidth = 88, MaxHeight = 36 });
-        text.Children.Add(new TextBlock { Text = HealthWords(s, true) + (s.Variant > 0 ? " · own" : ""), Foreground = s.Variant > 0 ? Ui.Gold : Ui.Muted, FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center });
+        var hp = new TextBlock { Text = HealthWords(s, true) + (s.Variant > 0 ? " · own" : ""), Foreground = s.Variant > 0 ? Ui.Gold : Ui.Muted, FontSize = 11.5, HorizontalAlignment = HorizontalAlignment.Center };
+        text.Children.Add(hp);
+        if (variant)
+        {
+            _enemyCards[s] = (hp, pic);
+            _ = EnemyThumbnail(s, pic);
+        }
         if (_advanced) text.Children.Add(new TextBlock { Text = $"0x{s.Id:X2}", Foreground = Ui.Muted, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center });
         var dot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(4), Background = Ui.Gold, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 6, 6, 0), IsVisible = s.Changed };
         ToolTip.SetTip(dot, "Changed in this game data");
@@ -359,6 +369,7 @@ public sealed partial class DatabaseWindow
         People.Names[0x1000 + v.Variant] = v.Name;
         Checkpoint();
         if (_cat.Length > 0) ShowCategory(_cat);
+        if (v.Kind == ActorKind.Enemy) _detailTab = "Enemy Studio";
         _ = ChooseSprite(v);
     }
 
@@ -371,6 +382,7 @@ public sealed partial class DatabaseWindow
         People.Names[0x1000 + v.Variant] = v.Name;
         Checkpoint();
         if (_cat.Length > 0) ShowCategory(_cat);
+        if (v.Kind == ActorKind.Enemy) _detailTab = "Enemy Studio";
         _ = ChooseSprite(v);
     }
     internal SpriteEntry TestNewFrom(SpriteEntry from) { NewFrom(from); return _sprites.Variants.Last(); }
@@ -400,6 +412,7 @@ public sealed partial class DatabaseWindow
     /// <summary>A sprite chosen: its card framed, its page at the right (its pictures, its own look, its numbers).</summary>
     public async Task ChooseSprite(SpriteEntry s)
     {
+        if (s != _spr && s.Variant > 0 && s.Kind == ActorKind.Enemy) _detailTab = "Enemy Studio";
         await OpenSprite(s);
         if (_spr != s || _tab != "Sprites") return;   // (another page asked for meanwhile: its parts are not taken from it)
         await OpenLook(s);
@@ -430,6 +443,14 @@ public sealed partial class DatabaseWindow
         // Duplicate: a sprite of the game data's own, made from this one (its behavior and pictures; its own numbers)
         var dup = new Button { Content = "Duplicate" };
         ToolTip.SetTip(dup, "A new one made from it: its own name, hit points, strength, speed, size, drops and colours, put on the maps from the Place panel");
+        bool enemy = s.Kind == ActorKind.Enemy;
+        bool customEnemy = enemy && s.Variant > 0;
+        if (customEnemy && _enemyCards.TryGetValue(s, out var card)) _ = EnemyThumbnail(s, card.Art);
+        if (enemy)
+        {
+            dup.Name = "OpenEnemyStudio";
+            ToolTip.SetTip(dup, "Open a separate copy in Enemy Studio. The original stays unchanged.");
+        }
         dup.Click += (_, _) => DuplicateSprite(s);
         var remove = new Button { Content = "Remove" };
         ToolTip.SetTip(remove, "Take this one away (where it is put on the maps: its type's own)");
@@ -447,13 +468,13 @@ public sealed partial class DatabaseWindow
             Children =
             {
                 name,
-                new TextBlock { Text = $"{KindWord(s.Kind)} · {HealthWords(s, false)}", Foreground = Ui.Muted, FontSize = 14 },
+                new TextBlock { Text = enemy && !customEnemy ? $"Enemy · {HealthWords(s, false)} · Duplicate to open Enemy Studio" : $"{KindWord(s.Kind)} · {HealthWords(s, false)}", Foreground = Ui.Muted, FontSize = 14 },
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0), Children = { paint, back, dup, remove } },
             },
         });
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 14, 0, 10) };
         bool person = s.Variant == 0 && (People.Says.ContainsKey(s.Id) || People.Gives.ContainsKey(s.Id));
-        var tabNames = s.Variant > 0 ? new[] { "Look", "Stats", "Drops" } : person ? new[] { "Look", "Says", "Stats", "Drops", "Where" } : new[] { "Look", "Stats", "Drops", "Where" };
+        var tabNames = customEnemy ? new[] { "Enemy Studio", "Look", "Stats", "Drops" } : s.Variant > 0 ? new[] { "Look", "Stats", "Drops" } : person ? new[] { "Look", "Says", "Stats", "Drops", "Where" } : new[] { "Look", "Stats", "Drops", "Where" };
         if (!tabNames.Contains(_detailTab)) _detailTab = "Look";
         foreach (var t in tabNames)
         {
@@ -462,7 +483,13 @@ public sealed partial class DatabaseWindow
             tabs.Children.Add(b);
         }
         var page = new StackPanel { Spacing = 12 };
-        if (_detailTab == "Stats") page.Children.Add(StatsPage(s));
+        if (_detailTab == "Enemy Studio")
+        {
+            _previewTimer.Stop();
+            head.IsVisible = false;
+            page.Children.Add(EnemyStudioPage(s, Detach(dup), Detach(remove)));
+        }
+        else if (_detailTab == "Stats") page.Children.Add(StatsPage(s));
         else if (_detailTab == "Drops") page.Children.Add(DropsPage(s));
         else if (_detailTab == "Where") page.Children.Add(WherePage(s));
         else if (_detailTab == "Says") page.Children.Add(SaysPage(s));
