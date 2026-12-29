@@ -14,6 +14,7 @@ namespace Triforge.Editor.Views;
 public sealed partial class MainWindow
 {
     private readonly Border _inspectDock = new() { Name = "MapInspector", Width = 350, IsVisible = false, Background = Ui.Island };
+    private readonly DockPanel _inspectFrame = new();
     private readonly DockPanel _inspectorBody = new() { Background = Ui.Island };
     private readonly ToggleButton _selectionTab = new() { Content = "Selection", Classes = { "pill" } };
     private readonly ToggleButton _detailsTab = new() { Content = "Map details", Classes = { "pill" } };
@@ -39,7 +40,10 @@ public sealed partial class MainWindow
         var header = new StackPanel { Margin = new Thickness(10, 6, 10, 8), Spacing = 5, Children = { head, name, tabs } };
         _inspectorBody.Children.Add(Docked(header, Dock.Top));
         _inspectorBody.Children.Add(new Border { Background = Ui.Island, Child = _inspectScroll });
-        _inspectDock.Child = _inspectorBody;
+        ResizeHandle(_inspectorGrip, _inspectDock, () => !ToolsOnRight, ResizeInspector, 0);
+        _inspectFrame.Children.Add(_inspectorGrip);
+        _inspectFrame.Children.Add(_inspectorBody);
+        _inspectDock.Child = _inspectFrame;
         SizeChanged += (_, _) => LayoutInspector();
         return _inspectDock;
     }
@@ -47,7 +51,7 @@ public sealed partial class MainWindow
     private void LayoutInspector()
     {
         _floatInspector.IsVisible = _hideInspector.IsVisible = _inspector == null;
-        _inspectDock.Width = _paintBar.Bounds.Width < 1100 ? 320 : 350;
+        LimitDock();
     }
 
     private void HideInspector(bool dismissed)
@@ -105,6 +109,7 @@ public sealed partial class MainWindow
         _inspectScroll.Offset = default;
         if (!_inspectorDismissed && !InspectorVisible) OpenInspector(SideTab.Edit);
         else ShowTab(SideTab.Edit);
+        _practiceChanged?.Invoke();
     }
 
     private static Button ContextAction((string, bool) icon, string caption, string tip, Action run)

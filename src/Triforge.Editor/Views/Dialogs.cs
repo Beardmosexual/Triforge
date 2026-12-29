@@ -16,6 +16,12 @@ public static class Dialogs
     internal static async Task<bool> DiscardPreview(Window owner,string subject) =>
         await AskCore(owner,"Discard preview?",subject+" will be lost. Your applied edits will stay on the map.",false,"Discard preview","Keep editing")==0;
 
+    internal static Task<int> SwitchPreview(Window owner, string destination, bool canApply) =>
+        canApply ? AskCore(owner, "Switch to " + destination + "?", "You have an unapplied preview. Applied edits will stay on the map.",
+            false, "Apply & switch", "Discard & switch", "Keep editing") :
+        AskCore(owner, "Switch to " + destination + "?", "This preview cannot be applied yet. Keep editing to review it or discard just the preview.",
+            false, "Discard & switch", "Keep editing");
+
     private static async Task<int> AskCore(Window owner,string title,string text,bool firstDefault,params string[] buttons)
     {
         int chosen = -1;

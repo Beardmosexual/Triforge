@@ -33,7 +33,11 @@ public sealed partial class MainWindow
         _editorTab.Click+=(_,_)=>ShowEditor();
         OverviewTab.Click+=(_,_)=>ShowOverview();
         Closed+=(_,_)=>_overview?.Stop();
-        var row=new DockPanel{Children={Docked(tabs,Dock.Left),tools}};
+        var guide = Ui.IconButton(("M2 4 Q7 2 12 5 Q17 2 22 4 V20 Q17 18 12 21 Q7 18 2 20 Z M12 5V21",true),
+            "Guide", "Open the editor guide for this page (Ctrl+F1)", () => OpenGuide());
+        guide.Margin = new Thickness(0,4,8,4);
+        guide.Padding = new Thickness(8,4);
+        var row=new DockPanel{Children={Docked(guide,Dock.Right),Docked(tabs,Dock.Left),tools}};
         return new DockPanel{Background=Ui.Head,Children={Docked(title,Dock.Top),Docked(row,Dock.Top),_pages}};
     }
     internal void ShowOverview()
@@ -55,7 +59,7 @@ public sealed partial class MainWindow
     internal void ShowEditor()
     {
         CloseStory();
-        if(_overview!=null){_overview.Stop();_pages.Children.Remove(_overview);_overview=null;_tourTargets["menu"].IsEnabled=true;}
+        if(_overview!=null){_overview.Stop();_pages.Children.Remove(_overview);_overview=null;_tourTargets["menu"].IsEnabled=!PaintingOnMap;}
         _pages.Children[0].IsVisible=true;
         _mapTools.IsVisible=true;
         _editorTab.IsChecked=true;OverviewTab.IsChecked=false;

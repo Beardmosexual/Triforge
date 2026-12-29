@@ -43,6 +43,7 @@ public sealed partial class MainWindow
         var before = _map.TranslatePoint(keep, _mapScroll) ?? default;
         _map.Scale = now;
         _zoomText.Text = ZoomText(z);
+        ShowZoomButtons();
         if (_open?.Kind == MapKind.Area) PadForBeside(_showBeside && BesideParts().Count > 0);   // (the strips' room first: it moves the map)
         _mapScroll.UpdateLayout();
         var after = _map.TranslatePoint(new Point(keep.X / old * now, keep.Y / old * now), _mapScroll) ?? default;

@@ -122,7 +122,7 @@ public sealed partial class MainWindow
         internal readonly ComboBox Material=new() { HorizontalAlignment=HorizontalAlignment.Stretch, MaxDropDownHeight=360 };
         internal readonly ComboBox Shape=new() { ItemsSource=new[]{"Freehand","Rectangle","Ellipse"}, SelectedIndex=0, HorizontalAlignment=HorizontalAlignment.Stretch };
         internal readonly Slider _size=new() { Minimum=1, Maximum=15, Value=5, TickFrequency=1, IsSnapToTickEnabled=true };
-        private readonly Slider _density=new() { Minimum=10, Maximum=100, Value=70, TickFrequency=5, IsSnapToTickEnabled=true };
+        internal readonly Slider _density=new() { Minimum=10, Maximum=100, Value=70, TickFrequency=5, IsSnapToTickEnabled=true };
         internal readonly CheckBox Refine=new() { Content="Refine existing terrain" };
         private bool Polishing=>Style=="Polish field";
         private bool Refining => Polishing || AutoTerrain && Refine.IsChecked==true;

@@ -198,9 +198,11 @@ public sealed partial class MainWindow
         var game = Top("_Game",
             Item("Test play", () => _ = TestPlay(), "F9"));
         var help = Top("_Help",
+            Item("Editor guide...", () => OpenGuide(), "Ctrl+F1"),
             Item("Keys...", ShowKeys, "F1"),
             Item("Guided edit...", StartFirstSteps),
-            Item("Guided tour", StartTour));
+            Item("Guided tour", StartTour),
+            Item("Reset workspace layout", ResetWorkspace));
         var menu = new Menu { Items = { file, edit, view, mode, map, tools, game, help }, VerticalAlignment = VerticalAlignment.Center };
         _tourTargets["menu"] = menu;
 
@@ -277,12 +279,10 @@ public sealed partial class MainWindow
         }
         _tourTargets["layers"] = _layerButtons[EditLayer.Lower].Parent as Control;
 
-        var zooms = new List<Control>();
         foreach (int z in new[] { 1, 2, 3, 4 })
         {
             var b = Toggle(new TextBlock { Text = z + "×", FontWeight = FontWeight.SemiBold }, $"Zoom {z}× (Ctrl+{z})", () => SetScale(z));
             _zoomButtons[z] = b;
-            zooms.Add(b);
         }
 
         var tools = new List<Control>();
@@ -329,13 +329,12 @@ public sealed partial class MainWindow
             {
                 Group(_saveButton, _undoButton, _redoButton),
                 Group(_layerButtons[EditLayer.Lower], _layerButtons[EditLayer.Upper], _layerButtons[EditLayer.Events]),
-                Group(zooms.ToArray()),
-                Group(tools.Append(_gridButton).ToArray()),
+                Group(tools.ToArray()),
                 Group(database, resources),
             },
         };
         _tourTargets["layers"] = left.Children[1];
-        _tourTargets["tools"] = left.Children[3];
+        _tourTargets["tools"] = left.Children[2];
         Avalonia.Automation.AutomationProperties.SetName(_saveButton, "Save project (Ctrl+S)");
         Avalonia.Automation.AutomationProperties.SetName(_undoButton, "Undo (Ctrl+Z)");
         Avalonia.Automation.AutomationProperties.SetName(_redoButton, "Redo (Ctrl+Y)");
@@ -372,7 +371,7 @@ public sealed partial class MainWindow
             var row = new DockPanel { Children = { Docked(find, Dock.Right), header } };
             maps.Children.Insert(0, Docked(row, Dock.Top));
         }
-        var grid = new Grid { RowDefinitions = new RowDefinitions("3*,Auto,2*"), Width = 300, Background = Ui.Island };
+        var grid = new Grid { RowDefinitions = new RowDefinitions("3*,Auto,2*"), Background = Ui.Island };
         grid.Children.Add(palette);
         var split = new GridSplitter { Height = 5, Background = Ui.Bg, ResizeDirection = GridResizeDirection.Rows };
         Grid.SetRow(split, 1);
@@ -534,7 +533,7 @@ public sealed partial class MainWindow
     {
         if (_inspector != null || !_inspectDock.IsVisible) return;
         _inspectDock.IsVisible = false;
-        _inspectDock.Child = null;
+        _inspectFrame.Children.Remove(_inspectorBody);
         LayoutInspector();
         var win = _inspector = new Window
         {
@@ -555,7 +554,7 @@ public sealed partial class MainWindow
         win.Closed += (_, _) =>
         {
             root.Children.Remove(_inspectorBody);
-            _inspectDock.Child = _inspectorBody;
+            _inspectFrame.Children.Add(_inspectorBody);
             _inspector = null;
             _inspectorDismissed = true;
             LayoutInspector();

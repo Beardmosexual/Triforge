@@ -257,15 +257,20 @@ public sealed partial class MainWindow
                 if(canvas.Bounds.Width>0)CanvasMap.Scale=Math.Min(4,Math.Min((canvas.Bounds.Width-22)/_original.Width,(canvas.Bounds.Height-22)/_original.Height));
             }
             canvas.SizeChanged+=(_,_)=>{if(fit)Fit();};
+            var dock = new Button();
+            void DockSettings()
+            {
+                dock.Content = _w._dockRight ? "Dock left" : "Dock right";
+                DockPanel.SetDock(left,_w._dockRight ? Dock.Right : Dock.Left);
+            }
+            dock.Click += (_,_) => { _w.SetToolSide(!_w._dockRight); DockSettings(); };
+            DockSettings();
             var bar=new DockPanel{Margin=new Thickness(12,9),Children={
-                Docked(Row(ActionButton("A / B",()=>{
-                    _w.ChangeLayout(!_w._canvasFirst);
-                    DockPanel.SetDock(left,_w._canvasFirst?Dock.Right:Dock.Left);
-                }),Compare,ShowSlopes,grid,ActionButton("−",()=>{fit=false;CanvasMap.Scale/=1.25;}),
+                Docked(Row(dock,Compare,ShowSlopes,grid,ActionButton("−",()=>{fit=false;CanvasMap.Scale/=1.25;}),
                     ActionButton("Fit",Fit),ActionButton("+",()=>{fit=false;CanvasMap.Scale*=1.25;})),Dock.Right),_live}};
             var legend=_routeLegend;
             legend.Margin=new Thickness(14,8);
-            var view=new DockPanel{Background=Ui.Bg,Children={Docked(left,_w._canvasFirst?Dock.Right:Dock.Left),Docked(bar,Dock.Top),Docked(legend,Dock.Bottom),
+            var view=new DockPanel{Background=Ui.Bg,Children={left,Docked(bar,Dock.Top),Docked(legend,Dock.Bottom),
                 new Border{Background=Ui.MapBack,Child=canvas}}};
             Defaults();
             return view;

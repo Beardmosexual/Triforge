@@ -209,6 +209,7 @@ public sealed partial class MainWindow
         d.Children.Add(Docked(tour, Dock.Bottom));
         d.Children.Add(new ScrollViewer { Content = list });
         _keysWindow = new Window { Title = "Keys", Width = 600, Height = 680, MinWidth = 420, MinHeight = 360, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, Content = d };
+        tour.IsVisible = Shapes == null && !GeneratorsOpen && _overview == null && _storyView == null;
         tour.Click += (_, _) => { _keysWindow.Close(); StartTour(); };
         TitleChrome.Dialog(_keysWindow);
         _keysWindow.KeyDown += (_, e) => { if (e.Key is Key.Escape or Key.F1) { _keysWindow.Close(); e.Handled = true; } };

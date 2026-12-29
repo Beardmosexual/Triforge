@@ -18,6 +18,7 @@ public sealed partial class MainWindow
     private bool PaintingOnMap => Shapes is { Inline:true } || _committingPaint;
     internal Task PaintCommit = Task.CompletedTask;
     private string _lastMaterial = "Dirt path";
+    private (int Shape, double Size, double Density, bool? Direct)? _lastBrush;
 
     private void StartPaint(string style=null, ShapeWindow previous=null,bool build=false)
     {
@@ -31,6 +32,13 @@ public sealed partial class MainWindow
         if (Shapes!=null || _painting || _picking || !CanPaint || EventsOn || _after || _mirrorView || _typesView) return;
         var draft = Shapes = new ShapeWindow(this,inline:true,build:build,generator:style is "Wilderness" or "Polish field"?style:null);
         draft.ConfigurePaint(style ?? _lastMaterial, previous);
+        if (style == null && draft.BrushKey == _lastMaterial && _lastBrush is {} brush)
+        {
+            if (draft.Shape.IsEnabled) draft.Shape.SelectedIndex = brush.Shape;
+            draft._size.Value = brush.Size;
+            draft._density.Value = brush.Density;
+            if (draft._instant.IsVisible) draft._instant.IsChecked = brush.Direct;
+        }
         _paintBar.Children[0].IsVisible=false;
         _paintBar.Children.Add(draft.PaintBar);
         _map.PaintDraft=draft.CanvasMap;
@@ -73,7 +81,11 @@ public sealed partial class MainWindow
     {
         if (_committingPaint || _preparingPaint || Shapes is not { Inline:true } draft) return;
         draft.ClearBuildingPreview();
-        if(!draft.AreaGenerator && !draft.BuildWorkspace)_lastMaterial=draft.BrushKey;
+        if (!draft.AreaGenerator && !draft.BuildWorkspace)
+        {
+            _lastMaterial = draft.BrushKey;
+            _lastBrush = (draft.Shape.SelectedIndex, draft._size.Value, draft._density.Value, draft._instant.IsChecked);
+        }
         Shapes=null;
         _map.PaintDraft=null;
         (draft.CanvasMap.Overlay as IDisposable)?.Dispose();
@@ -95,7 +107,7 @@ public sealed partial class MainWindow
     private void PaintKey(KeyEventArgs e)
     {
         if (Shapes is not {Inline:true} draft || _committingPaint || _preparingPaint) return;
-        if(e.Key==Key.Tab && _canvasFirst){_collapsed=!_collapsed;ArrangeWorkspace();}
+        if(e.Key==Key.Tab && _inspectorToggle.IsVisible && !Typing(e.Source)){_collapsed=!_collapsed;ArrangeWorkspace();}
         else if(e.Key==Key.Escape && Typing(e.Source)) _map.Focus();   // (out of the field; the draft stays)
         else if(e.Key==Key.Escape) _=AskCancelDraft();
         else if(e.Key==Key.Z && e.KeyModifiers.AsCtrl()==KeyModifiers.Control) draft.UndoPaint();
@@ -159,6 +171,7 @@ public sealed partial class MainWindow
         internal Control PaintBar;
         private readonly List<ToggleButton> _modes=new();
         private Button _closePaint, _redoPaint, _savePaint, _undoPaint;
+        internal readonly StackPanel CompactActions = new() { Orientation = Orientation.Horizontal, Spacing = 5, IsVisible = false };
         internal Button CancelPreviewButton=>_closePaint;
         private readonly TextBlock _commitHint=new(){FontSize=12,Foreground=Ui.Cream,TextWrapping=TextWrapping.Wrap};
         private readonly TextBlock _paintingWith=Head("");
@@ -245,7 +258,7 @@ public sealed partial class MainWindow
                 button.IsChecked=BrushKey==name;
                 _tints[name](BrushKey==name);
             }
-            _paintingWith.Text=Finishing || Cleaning?_symbols[Style].Label:AreaGenerator || BuildWorkspace?Style:(Instant?"Direct  /  ":"Draft  /  ")+BrushLabel;
+            _paintingWith.Text=(Instant?"Direct  /  ":"Draft  /  ")+(Finishing || Cleaning?_symbols[Style].Label:AreaGenerator || BuildWorkspace?Style:BrushLabel);
             ToolTip.SetTip(_paintingWith,MapHint);
             _closePaint.Content=Instant?"Done":"Cancel";
             _commitHint.Text=Instant?"Release to apply. Undo reverses a stroke. Save writes to your project.":
@@ -359,9 +372,17 @@ public sealed partial class MainWindow
             bar.Children.Add(_redoPaint);
             _savePaint=Ui.IconButton(Ui.Save,"Save","Save the map (Ctrl+S)",()=>_=_w.SaveAsk());
             bar.Children.Add(_savePaint);
-            bar.Children.Add(ActionButton("−",()=>_w.StepZoom(-1)));
-            bar.Children.Add(ActionButton("+",()=>_w.StepZoom(1)));
-            bar.Children.Add(Ui.IconButton(Ui.Grid,"Grid","Toggle grid",()=>_w.SetGrid(!_w._gridChosen)));
+            // Keep the review actions within reach when the panel is tucked away.
+            var finish = ActionButton("Cancel",()=>_=_w.AskCancelDraft());
+            finish.Bind(ContentProperty,cancel.GetObservable(ContentProperty));
+            var apply = ActionButton("Apply",()=>_w.ApplyPaint(false));
+            apply.Name = "CompactApply";
+            apply.Classes.Add("gold");
+            apply.Bind(IsEnabledProperty,ApplyButton.GetObservable(IsEnabledProperty));
+            apply.Bind(IsVisibleProperty,ApplyButton.GetObservable(IsVisibleProperty));
+            CompactActions.Children.Add(finish);
+            CompactActions.Children.Add(apply);
+            bar.Children.Add(CompactActions);
             PaintBar=new Border {Background=Ui.Island,Child=bar};
             _closePaint=cancel;
             tools.Children.Remove(_drawTitle);
@@ -410,7 +431,7 @@ public sealed partial class MainWindow
             var footer=new StackPanel{Spacing=5,Children={_instant,_commitHint,new ScrollViewer{Content=_count,MaxHeight=96,
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled},Row(cancel,ApplyButton)}};
             footer.Margin=new Thickness(0,8,0,0);
-            return new Border { Width=304,Padding=new Thickness(10),Background=Ui.Island,Child=new DockPanel {
+            return new Border { Padding=new Thickness(10),Background=Ui.Island,Child=new DockPanel {
                 Children={ Docked(footer,Dock.Bottom), new ScrollViewer { Content=tools,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled } }
             }};
         }

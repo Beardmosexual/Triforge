@@ -171,12 +171,14 @@ public sealed partial class MainWindow : Window
         AddLinkLayer(mapArea);
 
         var body = new DockPanel();
-        body.Children.Add(Docked(_paintHost = new Panel { Children = { LeftColumn() } }, Dock.Left));
+        _paintHost = new Panel { Children = { LeftColumn() } };
+        body.Children.Add(CreateToolDock());
         body.Children.Add(Docked(BuildInspector(), Dock.Right));
         body.Children.Add(mapArea);
 
-        var root = new DockPanel { Background = Ui.Bg };
-        root.Children.Add(Docked(_paintBar = new Panel { Children={ ToolStrip() } }, Dock.Top));
+        var root = _workspaceRoot = new DockPanel { Background = Ui.Bg };
+        _paintBar = new Panel { Children = { ToolStrip() } };
+        root.Children.Add(Docked(WorkspaceCommands(), Dock.Top));
         root.Children.Add(Docked(StatusBar(), Dock.Bottom));
         root.Children.Add(Docked(_shelf,Dock.Bottom));
         root.Children.Add(body);
@@ -994,13 +996,29 @@ public sealed partial class MainWindow : Window
     private void OnKey(object sender, KeyEventArgs e)
     {
         if (_storyDraft != null) return;
+        if (!TourShown && e.Key == Key.F1 && e.KeyModifiers.AsCtrl() == KeyModifiers.Control)
+        {
+            OpenGuide();
+            e.Handled = true;
+            return;
+        }
         if(_overview!=null || _storyView != null)
         {
             if(e.Key==Key.Escape)ShowEditor();
             else if(e.Key==Key.S && e.KeyModifiers.AsCtrl()==KeyModifiers.Control){_=SaveAsk();e.Handled=true;}
             return;
         }
-        if(GeneratorsOpen && Shapes==null && e.Key==Key.Escape){ HideGenerators(); e.Handled=true; return; }
+        if ((GeneratorsOpen || PaintingOnMap) && !TourShown && Shapes?.Studio != true && !Typing(e.Source))
+        {
+            if (WorkspaceKey(e)) { e.Handled = true; return; }
+        }
+        if(GeneratorsOpen && Shapes==null)
+        {
+            if (e.Key == Key.Escape) { HideGenerators(); e.Handled = true; }
+            else if (e.Key == Key.S && e.KeyModifiers.AsCtrl() == KeyModifiers.Control) { _ = SaveAsk(); e.Handled = true; }
+            else if (e.Key == Key.T && e.KeyModifiers == KeyModifiers.None && !Typing(e.Source)) { SwitchWorkspace(1); e.Handled = true; }
+            return;
+        }
         if(PaintingOnMap) { PaintKey(e); return; }
         if(Shapes?.Studio==true)
         {

@@ -13,10 +13,12 @@ public sealed partial class MainWindow
     private Action _endPractice, _practiceChanged;
 
     // Observe the normal journal. The guide never adds, replays or discards edits.
-    internal void StartFirstSteps()
+    internal void StartFirstSteps() => StartPractice("Paint");
+
+    internal void StartPractice(string lesson)
     {
         _endPractice?.Invoke();
-        if (_paintBar.Parent is not DockPanel root) return;
+        var root = _workspaceRoot;
         var hint = new TextBlock { Name = "FirstEditHint", TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Cream };
         var skip = new Button { Content = "End guide", Classes = { "flat" }, Padding = new Thickness(8, 4) };
         var row = new DockPanel { Children = { Docked(skip, Dock.Right), hint } };
@@ -25,7 +27,7 @@ public sealed partial class MainWindow
         long baseline = Position;
         var startMap = _open;
         Step change = null;
-        bool undone = false;
+        bool undone = false, reviewed = false;
         var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         void Stop()
         {
@@ -40,11 +42,46 @@ public sealed partial class MainWindow
                 startMap = _open;
                 baseline = Position;
                 change = null;
-                undone = false;
+                reviewed = undone = false;
+            }
+            skip.Content = "End guide";
+            if (lesson == "Stamp")
+            {
+                if (Shapes != null || GeneratorsOpen) return "1 / 3   Choose Stamp. Keep any work you want when switching.";
+                if (_tool != PaintTool.Select || !InspectorVisible) return "2 / 3   Press S for Inspect. Click one tile on the map to see its actions.";
+                if (_inspectCell == null) return "3 / 3   Click one tile. The inspector shows actions for just that spot.";
+                skip.Content = "Finish";
+                return "Inspected! F4 hides the inspector. Choose a palette tile and B to draw when you are ready.";
             }
             if (!TerrainTools) return "Enable Paint and Generate workflows in Tools to practice painting.";
             if (!CanGuideEdit) return "Open one of your outdoor maps or choose New map > Outside to practice. Your existing maps stay available.";
-            skip.Content = "End guide";
+            if (lesson is "Build" or "Generate")
+            {
+                bool build = lesson == "Build";
+                if (Position > baseline)
+                {
+                    skip.Content = "Finish";
+                    return "A map edit was applied. Use Stamp and Ctrl+Z to undo that edit, or keep it and save with Ctrl+S.";
+                }
+                if (reviewed && Shapes == null)
+                {
+                    skip.Content = "Finish";
+                    return "Preview closed. The map is unchanged. Next time choose Apply when you want to keep it.";
+                }
+                bool active = build ? Shapes?.BuildWorkspace == true : Shapes?.Style == "Wilderness";
+                if (!active)
+                {
+                    if (!build && GeneratorsOpen && Shapes == null) return "2 / 4   Choose Wilderness to generate inside a shape.";
+                    return "1 / 4   Choose " + lesson + " on this outside map. Keep any work you want when switching.";
+                }
+                if (Shapes.ApplyButton.IsEnabled)
+                {
+                    reviewed = true;
+                    return "4 / 4   Inspect the preview. Choose Cancel and discard this practice preview to leave the map alone.";
+                }
+                return build ? "Choose Buildings, then House. Click a clear patch of ground away from water and doors." :
+                    "3 / 4   Choose Rectangle and drag across an open patch. Release to preview a small landscape.";
+            }
             if (GeneratorsOpen) return "Press Esc to return to Stamp for this exercise.";
             if (Shapes != null)
             {
