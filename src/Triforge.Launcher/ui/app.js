@@ -2320,7 +2320,7 @@ Bridge.on((evt, data) => { if (evt === 'state') setState(data); });
 // a profile asked for at the start (Steam, a shortcut) that cannot be played: why
 Bridge.on((evt, data) => { if (evt === 'notice') ask({ title: 'The game did not start', text: data, main: 0 }); });
 // the game stopped on an error (now, or while the launcher was closed): its report, to be sent
-Bridge.on(evt => { if (evt === 'game.over') { optionsAgain(); tellCrash(); } });
+Bridge.on(evt => { if (evt === 'game.over') { optionsAgain(); tellCrash().then(replayAsked); } });
 // (the options may have been changed in the game: read again, else the page showed the old ones)
 function optionsAgain() {
   if (S.optFor && optionsShown()) loadOptions(S.optFor); else S.optFor = null;
@@ -2334,6 +2334,29 @@ async function tellCrash() {
     html: `<textarea class="crash-t" readonly aria-label="The report" rows="9">${esc(c.text)}</textarea>` });
   if (n === 1) run('folder', { profile: c.profile });
   if (n === 2) toast(copyText(c.text) ? '✓ Report copied' : 'It could not be copied: the file is in the folder of the profile.');
+}
+// the game left a replay to be opened with the mods it was made with: what each takes is shown, and nothing is done before a yes
+async function replayAsked() {
+  let r = null;
+  try { r = await Bridge.call('replay.next'); } catch (e) { }
+  if (!r) return;
+  const no = r.mods.filter(m => m.from === 'none'), down = r.mods.filter(m => m.from === 'catalogue');
+  const why = m => m.why === 'triforge' ? 'Made for a newer Triforge than yours.' : m.why === 'author' ? 'It needs an update from its author.'
+    : r.offline ? 'The mod browser could not be reached. Check your internet connection.' : 'This version is not in the mod browser. Ask whoever sent the replay for its .tfmod, and add it on the My mods page.';
+  const takes = m => m.from === 'none' ? `<p class="warn">${txt(why(m))}</p>` : `<p>${txt(m.from === 'catalogue' ? 'From the mod browser.' : m.from === 'library' ? 'Already on this computer.' : m.off ? 'You have it, turned off. It is on for this replay.' : 'You have it.')}${
+    m.mine && m.mine !== m.version ? ' ' + txt(`Yours is ${m.mine}.`) : ''}</p>`;
+  const one = no.length === 1;
+  const go = no.length ? (one ? 'Open without it' : 'Open without them') : down.length ? 'Download and open' : 'Open the replay';
+  const n = await ask({ title: 'Open the replay with its own mods?', wide: true, buttons: ['Cancel', go], main: 1,
+    text: r.mods.length ? '' : 'This replay was made without mods.',
+    html: `${r.mods.length ? `<div class="umods" tabindex="0" role="group" aria-label="${txt('Its mods')}">${r.mods.map(m => modCard(m, takes(m))).join('')}</div>` : ''}<p class="after">${txt('They are only used for this replay.')} ${txt(`Your profile “${r.profile}” keeps its own mods and game files.`)}</p>` });
+  if (n !== 1) { Bridge.call('replay.leave').catch(() => { }); return; }
+  progressDlg = progressDialog('Getting the replay ready');
+  let done = null, problem = null;
+  try { done = await Bridge.call('replay.open'); } catch (e) { problem = e.message; }
+  progressDlg.close(); progressDlg = null;
+  if (done) setState(done.state);
+  if (problem || done.problems.length) ask({ title: 'The replay was not opened', text: problem || done.problems.join('\n') });
 }
 function copyText(text) {
   const t = document.createElement('textarea');
@@ -2447,7 +2470,7 @@ function ready(root) {
   if (rest > 0) await new Promise(r => setTimeout(r, rest));
   const sp = document.getElementById('splash');
   sp.classList.add('gone');
-  setTimeout(async () => { sp.remove(); await tellCrash(); await tellUpdate(); await goOn(); takeFiles(); }, 700);
+  setTimeout(async () => { sp.remove(); await tellCrash(); await replayAsked(); await tellUpdate(); await goOn(); takeFiles(); }, 700);
   setTimeout(() => Bridge.call('rendered', { page: S.page, profiles: data ? data.profiles.length : -1, cards: document.querySelectorAll('.pcard').length,
     font: document.fonts.check('14px Nunito') && document.fonts.check('20px Fraunces'), logo: !!document.querySelector('.nlogo')?.naturalWidth,
     icons: [...document.querySelectorAll('.row-ic img')].filter(i => i.naturalWidth > 0).length }), 1500);

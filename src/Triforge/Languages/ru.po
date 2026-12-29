@@ -2368,6 +2368,78 @@ msgid "It could not be copied: the file is in the folder of the profile."
 msgstr "Не удалось скопировать: файл лежит в папке профиля."
 
 #. the launcher
+msgid "The mod browser could not be reached. Check your internet connection."
+msgstr ""
+
+#. the launcher
+msgid "This version is not in the mod browser. Ask whoever sent the replay for its .tfmod, and add it on the My mods page."
+msgstr ""
+
+#. the launcher
+msgid "From the mod browser."
+msgstr ""
+
+#. the launcher
+msgid "Already on this computer."
+msgstr ""
+
+#. the launcher
+msgid "You have it, turned off. It is on for this replay."
+msgstr ""
+
+#. the launcher
+msgid "You have it."
+msgstr ""
+
+#. the launcher
+msgid "Yours is {0}."
+msgstr ""
+
+#. the launcher
+msgid "Open without it"
+msgstr ""
+
+#. the launcher
+msgid "Open without them"
+msgstr ""
+
+#. the launcher
+msgid "Download and open"
+msgstr ""
+
+#. the launcher
+msgid "Open the replay"
+msgstr ""
+
+#. the launcher
+msgid "Open the replay with its own mods?"
+msgstr ""
+
+#. the launcher
+msgid "This replay was made without mods."
+msgstr ""
+
+#. the launcher
+msgid "Its mods"
+msgstr ""
+
+#. the launcher
+msgid "They are only used for this replay."
+msgstr ""
+
+#. the launcher
+msgid "Your profile “{0}” keeps its own mods and game files."
+msgstr ""
+
+#. the launcher
+msgid "Getting the replay ready"
+msgstr ""
+
+#. the launcher
+msgid "The replay was not opened"
+msgstr ""
+
+#. the launcher
 msgid "Putting it in place… Triforge opens again by itself."
 msgstr "Установка… Triforge снова откроется сам."
 
@@ -3022,6 +3094,14 @@ msgstr "Этот лаунчер не может установить такую 
 #. the launcher
 msgid "The new version could not be put in place: another program may be using Triforge's files."
 msgstr "Новую версию не удалось установить: возможно, файлы Triforge занимает другая программа."
+
+#. the launcher
+msgid "This replay is no longer waiting."
+msgstr ""
+
+#. the launcher
+msgid "{0} {1} could not be installed."
+msgstr ""
 
 #. the launcher
 msgid "Your A Link to the Past ROM"
@@ -7858,6 +7938,10 @@ msgstr "Канада"
 #. a version of the game
 msgid "Parallel Worlds"
 msgstr "Parallel Worlds"
+
+#. a version of the game
+msgid "Parallel Remodel"
+msgstr ""
 
 #. the buttons (options, Controls, Change buttons)
 msgid "Choose a line, then press the new key or button. An input another button had moves to it."

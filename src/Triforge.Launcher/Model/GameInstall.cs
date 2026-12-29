@@ -146,9 +146,9 @@ public static class GameInstall
 
     /// <summary>
     /// Starts the game with that profile, after a copy of its game files (Backups). The game running, or null with
-    /// the reason it could not start.
+    /// the reason it could not start. <paramref name="replay"/>: only that replay is played (ReplayWithMods), its profile is nobody's.
     /// </summary>
-    public static IGameRun Play(Profile profile, out string problem, bool launcherAfter = false)
+    public static IGameRun Play(Profile profile, out string problem, bool launcherAfter = false, string replay = null)
     {
         problem = null;
         if (Folder == null)
@@ -164,7 +164,7 @@ public static class GameInstall
         }
         try
         {
-            if (LauncherSettings.Current.CopyBeforeGame)
+            if (LauncherSettings.Current.CopyBeforeGame && replay == null)
                 Backups.Make(profile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // no copy: the game still starts
@@ -174,7 +174,9 @@ public static class GameInstall
             var args = new List<string> { "--profile", profile.Folder, "--assets", data };
             if (Languages.Current is { } language)
                 args.AddRange(new[] { "--language", language.File });
-            if (ProfileStore.IsShared)
+            if (replay != null)
+                args.AddRange(new[] { "--bug-log", replay, "--only-replay" });
+            else if (ProfileStore.IsShared)
             {
                 args.AddRange(new[] { "--shared-profile", LauncherSettings.ThisComputer() });
                 SharedProfile.Begins(profile.Folder, LauncherSettings.ThisComputer());
