@@ -947,11 +947,30 @@ public static partial class Overworld
             BG2VOFS_copy2 += 2;
             link_y_coord += 2;
         }
+        SetCameraForScroll();
         Sprite_OverworldReloadAll_justLoad();
         num_memorized_tiles = 0;
         if (!GameHost.StoryAnswer(GameHost.kStoryRain, GameHost.Story.WorldStep() < 2) && submodule_index != 18)
             Overworld_SetFixedColAndScroll();
         Overworld_StartScrollTransition();
+    }
+
+    /// <summary>
+    /// Port: the scroll to the next area ends only with the camera exactly on its target, and loads the new map on every second
+    /// step: it counts on a camera that stands at the edge Link leaves by. From a place the game never lets him walk to (the
+    /// Mirror to the Dark World option) it may stand beside it, no whole number of steps away: the scroll would go on for ever.
+    /// It is put at the edge then, and only then.
+    /// </summary>
+    private static void SetCameraForScroll()
+    {
+        int y = overworld_screen_transition, d = kOverworld_Func6B_Tab1[y];
+        ushort target = BitConverter.ToUInt16(g_ram, 0x610 + y * 2); // up_down_scroll_target[y]
+        if ((((y < 2 ? BG2VOFS_copy2 : BG2HOFS_copy2) - target) & 7) == 0)
+            return;
+        if (y < 2)
+            BG2VOFS_copy2 = (ushort)(target - d * 28);
+        else
+            BG2HOFS_copy2 = (ushort)(target - d * 32);
     }
 
     public static void Overworld_StartScrollTransition()
