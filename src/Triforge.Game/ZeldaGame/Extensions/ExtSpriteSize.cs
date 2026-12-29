@@ -16,12 +16,12 @@ public static class ExtSpriteSize
     {
         if (hb.r10_spr_xhi == 0x80)
             return;   // no box (below the ground)
-        int x = (short)(hb.r4_spr_xlo | hb.r10_spr_xhi << 8), y = (short)(hb.r5_spr_ylo | hb.r11_spr_yhi << 8);
+        int x = hb.r4_spr_xlo | hb.r10_spr_xhi << 8, y = hb.r5_spr_ylo | hb.r11_spr_yhi << 8;
         int footX = Sprite.Sprite_GetX(k) + 8, footY = Sprite.Sprite_GetY(k) + 16 - sprite_z[k];
         int w = System.Math.Clamp(hb.r6_spr_xsize * scale / 1000, 1, kMaxSide);
         int h = System.Math.Clamp(hb.r7_spr_ysize * scale / 1000, 1, kMaxSide);
-        x = footX + (x - footX) * scale / 1000;
-        y = footY + (y - footY) * scale / 1000;
+        x = footX + (short)(x - footX) * scale / 1000;   // (short: the box may lie over the edge of the 16 bits its place has)
+        y = footY + (short)(y - footY) * scale / 1000;
         hb.r4_spr_xlo = (byte)x;
         hb.r10_spr_xhi = (byte)(x >> 8);
         hb.r5_spr_ylo = (byte)y;
