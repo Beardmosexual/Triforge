@@ -23,6 +23,8 @@ public sealed class EventBook
 
     /// <summary>The file format's version, written in the file (1).</summary>
     public int Version { get; set; } = 1;
+    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal List<Triforge.ZeldaGame.DoorGroup> DoorGroups { get; set; }
     /// <summary>The switches' names (switch n is Switches[n - 1]).</summary>
     public List<string> Switches { get; set; } = new();
     /// <summary>The variables' names (variable n is Variables[n - 1]).</summary>
@@ -56,7 +58,7 @@ public sealed class EventBook
     }
 
     /// <summary>Nothing in it: no event, no common event, no gate, no switch or variable named. An empty book is not written (<see cref="WriteBeside"/>).</summary>
-    public bool IsEmpty => Events.Count == 0 && Common.Count == 0 && (Gates == null || Gates.Count == 0) && System.Linq.Enumerable.All(Switches, string.IsNullOrWhiteSpace) && System.Linq.Enumerable.All(Variables, string.IsNullOrWhiteSpace);
+    public bool IsEmpty => DoorGroups is not { Count: > 0 } && Events.Count == 0 && Common.Count == 0 && (Gates == null || Gates.Count == 0) && System.Linq.Enumerable.All(Switches, string.IsNullOrWhiteSpace) && System.Linq.Enumerable.All(Variables, string.IsNullOrWhiteSpace);
 
     private static readonly JsonSerializerOptions kJson = new()
     {

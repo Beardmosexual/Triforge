@@ -1,0 +1,96 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Triforge.Api;
+using Triforge.Editor.Engine;
+using Triforge.ZeldaGame;
+using Canvas = Avalonia.Controls.Canvas;
+
+namespace Triforge.Editor.Views;
+
+public sealed partial class MainWindow
+{
+    private List<DoorGroup> GroupsFor(int room) =>
+        _book.DoorGroups?.Where(g => g?.Room == room && g.Valid).ToList() ?? new();
+
+    private static int InputKey(PuzzlePin p) => p.X / 8 + p.Y / 8 * 64 + (p.Layer == 2 ? 4096 : 0) + (p.Kind == "Switch" ? 8192 : 0);
+
+    private static bool IsInput(PuzzlePin p) => p.Kind is "Torch" or "Switch";
+    private static bool IsGate(RoomShape shape, PuzzlePin p) => p.Kind == "Shutter" &&
+        shape.Doors[p.Layer][p.Index].DoorType is RoomDoorType.Shutter or RoomDoorType.Shutters;
+    private static bool Targets(RoomShape shape, PuzzlePin p, DoorGroup group)
+    {
+        if (!IsGate(shape, p)) return false;
+        var d = shape.Doors[p.Layer][p.Index];
+        return (int)d.Side == group.Side && d.Position == group.Position;
+    }
+
+    private void ChangeGroup(MapNode room, DoorGroup old, DoorGroup next)
+    {
+        var step = Begin(next == null ? "Remove door group" : "Connect door group", new[] { "book" }, room, session: false);
+        var groups = _book.DoorGroups ??= new();
+        if (old != null) groups.Remove(old);
+        if (next != null) groups.Add(next);
+        if (groups.Count == 0) _book.DoorGroups = null;
+        End(step);
+        ShowStory(_storyId, true);
+    }
+
+    private async Task OpenGroupRoom(MapNode room)
+    {
+        ShowEditor();
+        if (_open != room) { HideGenerators(); Select(room); await Open(room); }
+        ShowInTree(room);
+    }
+
+    private void GroupGraph(MapNode room, RoomShape shape, List<PuzzlePin> pins, List<DoorGroup> groups,
+        ContentControl graph, StackPanel info, Action<DoorGroup> edit, Action back)
+    {
+        var nodes = new List<ScriptEvent>();
+        var edges = new List<(int From, int To, string Label)>();
+        var captions = new Dictionary<int, string>();
+        var owner = new Dictionary<int, DoorGroup>();
+        int Add(DoorGroup g, string kind, string name, string detail)
+        {
+            int id = nodes.Count + 1;
+            captions[id] = kind; owner[id] = g;
+            nodes.Add(new ScriptEvent { Id = id, Name = name, Map = detail });
+            return id;
+        }
+        foreach (var g in groups)
+        {
+            int gate = Add(g, "Trigger group", g.Name, $"{g.Required} of {g.Inputs.Length} active");
+            foreach (int key in g.Inputs)
+            {
+                var p = pins.FirstOrDefault(p => IsInput(p) && InputKey(p) == key);
+                edges.Add((Add(g, "Input", p?.Detail ?? "Missing input", p?.Where ?? "Reconnect on map"), gate, "Counts"));
+            }
+            var door = pins.FirstOrDefault(p => Targets(shape, p, g));
+            edges.Add((gate, Add(g, "Independent door", door?.Detail ?? "Missing shutter", door?.Where ?? "Reconnect on map"), "Opens"));
+        }
+        void Inspect(int id)
+        {
+            var g = owner[id];
+            info.Children.Clear();
+            void B(string title, Action act, string name)
+            {
+                var b = new Button { Content = title, Name = name };
+                b.Click += (_, _) => act(); info.Children.Add(b);
+            }
+            B("Room rules", back, "GroupBack");
+            B("New independent group", () => edit(null), "GroupNew");
+            void Note(string s, IBrush ink) => info.Children.Add(new TextBlock { Text = s, TextWrapping = TextWrapping.Wrap, Foreground = ink });
+            Note(g.Name, Ui.Gold);
+            Note($"Opens while {g.Required} of {g.Inputs.Length} selected inputs are active. Each door checks its own group.", Ui.Cream);
+            foreach (var n in nodes.Where(n => owner[n.Id] == g && captions[n.Id] != "Trigger group"))
+                Note(n.Name + " / " + n.Map, n.Name.StartsWith("Missing") ? Ui.Bad : Ui.Muted);
+            B("Edit on map", () => edit(g), "GroupEdit");
+            B("Open room", () => _ = OpenGroupRoom(room), "GroupLocate");
+            B("Remove group", () => ChangeGroup(room, g, null), "GroupRemove");
+            foreach (var other in groups.Where(x => x != g)) B(other.Name, () => Inspect(nodes.First(n => owner[n.Id] == other).Id), "OtherGroup" + groups.IndexOf(other));
+        }
+        graph.Content = StoryCanvas(nodes, edges, 1, Inspect, id => edit(owner[id]), captions, doorGroups: true);
+        Inspect(1);
+    }
+}

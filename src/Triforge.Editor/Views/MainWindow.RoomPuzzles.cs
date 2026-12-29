@@ -55,7 +55,7 @@ public sealed partial class MainWindow
         var rooms = Maps.SelectMany(m => All(m).Prepend(m)).Where(m => m.Kind == MapKind.Room && _ro.Has(m.Id))
             .DistinctBy(m => m.Id).ToList();
         var headers = rooms.ToDictionary(m => m.Id, m => _props.Header(m.Id));
-        bool Tagged(MapNode m) => headers[m.Id][5] != 0 || headers[m.Id][6] != 0;
+        bool Tagged(MapNode m) => headers[m.Id][5] != 0 || headers[m.Id][6] != 0 || GroupsFor(m.Id).Count > 0;
         var rail = new StackPanel { Spacing = 7 };
         var list = new StackPanel { Spacing = 3 };
         var info = new StackPanel { Margin = new Thickness(13), Spacing = 10 };
@@ -87,7 +87,7 @@ public sealed partial class MainWindow
             if (_open != room) { HideGenerators(); Select(room); await Open(room); }
             ShowInTree(room);
         }
-        void SelectRoom(MapNode room, int slot)
+        void SelectRoom(MapNode room, int slot, bool autoGroups = true)
         {
             _puzzleRoom = room.Id;
             _puzzleSlot = slot;
@@ -96,14 +96,18 @@ public sealed partial class MainWindow
             var original = h[5 + slot];
             info.Children.Clear();
             heading.Text = $"{room.Id:X3}   {room.Name}";
-            var pins=PuzzlePins(room.Id,shape);
-            void Wire(PuzzlePin start)=>_ = PuzzleMap(room,shape,h,pins,graph,info,()=>SelectRoom(room,slot),start);
-            info.Children.Add(Btn("Connect on map",()=>Wire(null),"PuzzleConnect"));
+            var pins = PuzzlePins(room.Id, shape);
+            void Wire(PuzzlePin start) => _ = PuzzleMap(room, shape, h, pins, graph, info, () => SelectRoom(room, slot, false), start);
+            info.Children.Add(Btn("Connect on map", () => Wire(null), "PuzzleConnect"));
+            var groups = GroupsFor(room.Id);
+            void GroupMap(Triforge.ZeldaGame.DoorGroup edit) => _ = PuzzleMap(room, shape, h, pins, graph, info, () => SelectRoom(room, slot), null, true, edit);
+            info.Children.Add(Btn("New independent group", () => GroupMap(null), "NewDoorGroup"));
+            if (groups.Count > 0) info.Children.Add(Btn($"Group graph ({groups.Count})", () => GroupGraph(room, shape, pins, groups, graph, info, GroupMap, () => SelectRoom(room, slot, false)), "GroupGraph"));
             info.Children.Add(Note("Room rules", Ui.Gold, 17));
             for (int i = 0; i < 2; i++)
             {
                 int index = i;
-                var b = Btn($"{i + 1}   {PuzzleName(h[5 + i])}", () => SelectRoom(room, index));
+                var b = Btn($"{i + 1}   {PuzzleName(h[5 + i])}", () => SelectRoom(room, index, false));
                 if (i == slot) b.Classes.Add("gold");
                 info.Children.Add(b);
             }
@@ -140,7 +144,7 @@ public sealed partial class MainWindow
                 var scope = scoped ? new[] { "Current quadrant", "NW", "NE", "SW", "SE", "West", "East", "North", "South", "Current quadrant" }[t % 10] : "Whole room";
                 bool known = scoped || t == 39 || t != 0 && PuzzleRecipes.Contains(t);
                 bool shutters = t is 51 or 22 or 23 or >= 1 and <= 19;
-                int chests = pins.Count(p=>p.Kind=="Chest");
+                int chests = pins.Count(p => p.Kind == "Chest");
                 var doors = shape.Doors.SelectMany(d => d).Where(d => d.DoorType is RoomDoorType.Shutters or RoomDoorType.Shutter
                     or RoomDoorType.ShutterTrapUpRight or RoomDoorType.ShutterTrapDownLeft).ToList();
                 string rule = t switch { 51 or 62 => "4 or more lit", 22 => "While held", 23 => "Once per press", >= 11 and <= 19 or 60 => "Block moved", 10 or 50 => "Room cleared", 39 => "Switch pressed", >= 1 and <= 9 or >= 41 and <= 49 => "Area cleared", _ => PuzzleName(t) };
@@ -176,17 +180,17 @@ public sealed partial class MainWindow
                         if (points.Count < (torch ? 4 : 1)) Warn($"Found {points.Count} placements. Check the room for missing inputs.");
                         if (torch && points.Count > 4) Warn($"All {points.Count} torches can count, including extras.");
                     }
-                    else if(plate && pins.Any(p=>p.Kind=="Switch"))
+                    else if (plate && pins.Any(p => p.Kind == "Switch"))
                     {
-                        int number=0;
-                        foreach(var p in pins.Where(p=>p.Kind=="Switch"))
-                            edges.Add((Node($"Switch {++number}",p.Detail,p.Where),gate,"Checks"));
+                        int number = 0;
+                        foreach (var p in pins.Where(p => p.Kind == "Switch"))
+                            edges.Add((Node($"Switch {++number}", p.Detail, p.Where), gate, "Checks"));
                     }
                     else edges.Add((Node("Room input", plate ? "Floor switch" : "Enemies", "Game detection"), gate, "Checks"));
-                    var effects=pins.Where(p=>p.Kind==(shutters?"Shutter":"Chest")).ToList();
-                    for(int i=0;i<effects.Count;i++)
-                        edges.Add((gate,Node($"Effect {i+1}",effects[i].Detail,effects[i].Where),"Controls"));
-                    if(effects.Count==0)edges.Add((gate,Node("Room effect",shutters?"Shutters":"Reveal chest","No placement found"),"Controls"));
+                    var effects = pins.Where(p => p.Kind == (shutters ? "Shutter" : "Chest") && !groups.Any(g => Targets(shape, p, g))).ToList();
+                    for (int i = 0; i < effects.Count; i++)
+                        edges.Add((gate, Node($"Effect {i + 1}", effects[i].Detail, effects[i].Where), "Controls"));
+                    if (effects.Count == 0) edges.Add((gate, Node("Room effect", shutters ? "Shutters" : "Reveal chest", "No placement found"), "Controls"));
                     if (!shutters && chests == 0) Warn("No small chest found. Place one before using this rule.");
                     if (!shutters && h[6 - slot] is 39 or >= 41 and <= 50 or 60 or 62) Warn("Both slots can reveal chests.");
                     if (shutters && doors.Count == 0) Warn("No shutter entries found. Check the room doors.");
@@ -257,7 +261,9 @@ public sealed partial class MainWindow
             }
             picker.SelectionChanged += (_, _) => Preview();
             Preview();
-            if(_wireOpening)Wire(_startPin);
+            if (_wireOpening) Wire(_startPin);
+            else if (autoGroups && groups.Count > 0)
+                GroupGraph(room, shape, pins, groups, graph, info, GroupMap, () => SelectRoom(room, slot, false));
         }
         void Browse(MapNode room) => SelectRoom(room, headers[room.Id][5] == 0 && headers[room.Id][6] != 0 ? 1 : 0);
         void Filter()
@@ -267,7 +273,7 @@ public sealed partial class MainWindow
             {
                 var rules = headers[room.Id].Skip(5).Take(2).Where(v => v != 0).Select(v => $"{v} {PuzzleName(v)}").ToArray();
                 string title = $"{room.Id:X3}  {room.Name}";
-                string summary = string.Join(" / ", rules);
+                string summary = string.Join(" / ", rules.Concat(GroupsFor(room.Id).Select(g => g.Name)));
                 if (!(title + " " + summary).Contains(search.Text?.Trim() ?? "", StringComparison.OrdinalIgnoreCase)) continue;
                 var b = Btn(title, () => Browse(room));
                 b.HorizontalAlignment = HorizontalAlignment.Stretch;

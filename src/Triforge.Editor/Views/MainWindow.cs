@@ -292,6 +292,8 @@ public sealed partial class MainWindow : Window
             bool puzzleStart = Environment.GetCommandLineArgs().Contains("--room-puzzles");
             await Open(_npcStudio || puzzleStart ? first : StoryMap(entry?.Map) ?? first);
             string connect = Environment.GetCommandLineArgs().FirstOrDefault(x => x.StartsWith("--connect-room="));
+            if (puzzleStart && Environment.GetCommandLineArgs().Contains("--door-groups") && _book.DoorGroups?.FirstOrDefault() is {} example)
+                _puzzleRoom=example.Room;
             if (puzzleStart && connect != null && StoryMap("room:" + connect.Split('=').Last()) is {} room && _ro.Has(room.Id))
                 ConnectFromRoom(room, null);
             else ShowStory(entry?.Id ?? 0, puzzleStart);

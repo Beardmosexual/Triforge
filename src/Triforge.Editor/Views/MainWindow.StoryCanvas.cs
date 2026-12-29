@@ -14,9 +14,9 @@ public sealed partial class MainWindow
         label.StartsWith("Route /") || label.StartsWith("Place /") ? RouteInk : Ui.Ok;
 
     private Control StoryCanvas(List<ScriptEvent> nodes, List<(int From, int To, string Label)> edges,
-        int selected, Action<int> select, Action<int> edit, Dictionary<int,string> captions = null)
+        int selected, Action<int> select, Action<int> edit, Dictionary<int,string> captions = null, bool doorGroups = false)
     {
-        var view = new StoryGraph(nodes, edges, selected, select, edit, captions) { Name = "StoryGraphView" };
+        var view = new StoryGraph(nodes, edges, selected, select, edit, captions, doorGroups) { Name = "StoryGraphView" };
         var tools = new WrapPanel { Margin = new Thickness(6) };
         void Tool(object title, Action action)
         {
@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         Tool("−", () => view.Zoom(0.8));
         Tool("+", () => view.Zoom(1.25));
         Tool(Ui.WithText(Ui.Fit, "Fit", 15), view.Fit);
-        tools.Children.Add(new TextBlock { Text = captions != null ? "Click to inspect  /  Double-click to open room" : "Drag to pan · Wheel to zoom · Double-click to edit",
+        tools.Children.Add(new TextBlock { Text = doorGroups ? "Click to inspect  /  Double-click to edit on map" : captions != null ? "Click to inspect  /  Double-click to open room" : "Drag to pan · Wheel to zoom · Double-click to edit",
             Margin = new Thickness(6), Foreground = Ui.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
         Grid.SetRow(tools, 1);
         return new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { view, tools } };
@@ -51,7 +51,7 @@ public sealed partial class MainWindow
         private Point? _drag;
 
         public StoryGraph(List<ScriptEvent> nodes, List<(int From, int To, string Label)> edges,
-            int selected, Action<int> select, Action<int> edit, Dictionary<int,string> captions = null)
+            int selected, Action<int> select, Action<int> edit, Dictionary<int,string> captions = null, bool doorGroups = false)
         {
             _captions = captions;
             _nodes = nodes;
@@ -78,6 +78,16 @@ public sealed partial class MainWindow
                     _boxes[id] = new Rect(level * 292, row * 138, 182, 78);
                     rows[level] = row + 1;
                     foreach (int dest in outgoing[id]) todo.Enqueue((dest, level + 1));
+                }
+            }
+            // Inputs are ordered by group. Keep each group's wires in its own band.
+            if (doorGroups)
+            {
+                foreach (var gate in nodes.Where(n => incoming.Contains(n.Id) && outgoing.Contains(n.Id)))
+                {
+                    double y = _edges.Where(e => e.To == gate.Id).Average(e => _boxes[e.From].Y);
+                    _boxes[gate.Id] = new Rect(292, y, 182, 78);
+                    foreach (int dest in outgoing[gate.Id]) _boxes[dest] = new Rect(584, y, 182, 78);
                 }
             }
             // Pack unconnected hooks beside tall dependency chains.

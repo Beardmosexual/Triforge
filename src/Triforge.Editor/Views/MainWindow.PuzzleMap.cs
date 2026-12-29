@@ -4,6 +4,7 @@ using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Avalonia.Media;
 using Triforge.Api;
+using DoorGroup = Triforge.ZeldaGame.DoorGroup;
 using Canvas = Avalonia.Controls.Canvas;
 using Triforge.Editor.Controls;
 using Triforge.Editor.Engine;
@@ -80,7 +81,7 @@ public sealed partial class MainWindow
     };
 
     private async Task PuzzleMap(MapNode room, RoomShape shape, byte[] header, List<PuzzlePin> pins,
-        ContentControl graph, StackPanel info, Action back, PuzzlePin start)
+        ContentControl graph, StackPanel info, Action back, PuzzlePin start, bool custom = false, DoorGroup edit = null)
     {
         var loading = new TextBlock { Text = "Drawing room...", Margin = new Thickness(16) };
         graph.Content = loading;
@@ -115,9 +116,85 @@ public sealed partial class MainWindow
             var badges = new Dictionary<PuzzlePin, Button>();
             var marks = new Dictionary<PuzzlePin, Button>();
             var numbers = new Dictionary<PuzzlePin, string>();
+            var selected = new HashSet<PuzzlePin>();
+            if (edit != null)
+            {
+                foreach (var p in pins.Where(p => IsInput(p) && edit.Inputs.Contains(InputKey(p)))) selected.Add(p);
+                output = pins.FirstOrDefault(p => Targets(shape, p, edit));
+            }
+            else if (input != null && IsInput(input)) selected.Add(input);
+            var title = new TextBox { Name = "GroupName", Text = edit?.Name ?? $"Group {GroupsFor(room.Id).Count + 1}" };
+            int count = edit?.Required ?? 0;
+            bool all = edit == null || edit.Required == edit.Inputs.Length;
+            void DrawGroup()
+            {
+                void Note(string s, IBrush color) => controls.Children.Add(new TextBlock { Text = s, Foreground = color, TextWrapping = TextWrapping.Wrap });
+                Note("Independent shutter", Ui.Gold);
+                controls.Children.Add(title);
+                Note("Select torches or floor switches, then one shutter. Click an input again to remove it.", Ui.Cream);
+                foreach (var (p, b) in marks)
+                {
+                    bool active = selected.Contains(p) || p == output;
+                    bool allowed = IsInput(p) || IsGate(shape, p);
+                    var ink = p.Output ? Ui.Gold : Ui.Ok;
+                    b.IsEnabled = badges[p].IsEnabled = allowed;
+                    b.Opacity = badges[p].Opacity = allowed ? 1 : 0.28;
+                    b.Background = Brushes.Transparent; b.BorderBrush = ink;
+                    badges[p].Background = active ? ink : Ui.Island;
+                    badges[p].Foreground = active ? Ui.MapBack : ink;
+                    b.BorderThickness = new Thickness(active ? 3 : 1);
+                    if (output != null && selected.Contains(p))
+                        paths.Children.Add(new Avalonia.Controls.Shapes.Line { StartPoint = new Point(p.X + 8, p.Y + 8), EndPoint = new Point(output.X + 8, output.Y + 8), Stroke = Ui.Ok, StrokeThickness = 2 });
+                }
+                Note("Inputs / " + (selected.Count == 0 ? "None" : string.Join(", ", selected.Select(p => numbers[p]))), Ui.Ok);
+                Note("Door / " + (output == null ? "None" : numbers[output] + " " + output.Detail), Ui.Gold);
+                int n = selected.Count;
+                if (n > 0)
+                {
+                    count = all ? n : Math.Clamp(count, 1, n);
+                    var threshold = new ComboBox
+                    {
+                        Name = "GroupCount",
+                        HorizontalAlignment = HorizontalAlignment.Stretch,
+                        ItemsSource = Enumerable.Range(1, n).Select(i => i == n ? $"All {n} active" : i == 1 ? "Any one active" : $"At least {i} of {n} active").ToArray(),
+                        SelectedIndex = count - 1
+                    };
+                    threshold.SelectionChanged += (_, _) => { if (threshold.SelectedIndex >= 0) { count = threshold.SelectedIndex + 1; all = count == n; } };
+                    controls.Children.Add(threshold);
+                }
+                Note("The shutter closes when the condition stops, once the doorway is clear. This group overrides room rules for this door.", Ui.Muted);
+                var issue = new TextBlock { Foreground = Ui.Bad, TextWrapping = TextWrapping.Wrap };
+                controls.Children.Add(issue);
+                var save = ButtonFor("Save group and view graph", "SaveGroup", () =>
+                {
+                    if (output == null || n == 0) return;
+                    string name = title.Text?.Trim();
+                    var others = GroupsFor(room.Id).Where(g => g != edit).ToList();
+                    if (string.IsNullOrWhiteSpace(name) || name.Length > 40 || others.Any(g => string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase)))
+                    { issue.Text = "Choose a unique name of 1 to 40 characters."; return; }
+                    if (others.Any(g => Targets(shape, output, g))) { issue.Text = "Another group already owns this shutter."; return; }
+                    if (!_ro.Get(room.Id).SameAs(shape) || edit != null && !GroupsFor(room.Id).Contains(edit)) { issue.Text = "Room changed. Reopen the map."; return; }
+                    var d = shape.Doors[output.Layer][output.Index];
+                    var group = new DoorGroup { Room = room.Id, Side = (int)d.Side, Position = d.Position, Name = name, Required = count, Inputs = selected.Select(InputKey).Order().ToArray() };
+                    if (!group.Valid || pins.Count(p => Targets(shape, p, group)) != 1 || group.Inputs.Any(k => pins.Count(p => IsInput(p) && InputKey(p) == k) != 1))
+                    { issue.Text = "Resolve overlapping inputs or doors first."; return; }
+                    ChangeGroup(room, edit, group);
+                });
+                save.Classes.Add("gold");
+                save.IsEnabled = n > 0 && output != null;
+                controls.Children.Add(save);
+                if (!pins.Any(p => IsGate(shape, p))) Note("Place a regular shutter first.", Ui.Bad);
+                foreach (var p in pins.Where(p => IsInput(p) || IsGate(shape, p)))
+                    controls.Children.Add(ButtonFor($"{numbers[p]}   {p.Detail} / {p.Where}", "Choose" + numbers[p], () => Pick(p)));
+            }
             void Pick(PuzzlePin pin)
             {
-                if (pin.Output) output = pin; else input = pin;
+                if (custom)
+                {
+                    if (IsGate(shape, pin)) output = pin;
+                    else if (IsInput(pin) && !selected.Add(pin)) selected.Remove(pin);
+                }
+                else if (pin.Output) output = pin; else input = pin;
                 Draw();
             }
             foreach (var group in pins.GroupBy(p => p.Kind))
@@ -150,6 +227,14 @@ public sealed partial class MainWindow
                 controls.Children.Clear();
                 void Note(string text, IBrush color, double size = 13) => controls.Children.Add(new TextBlock
                 { Text = text, Foreground = color, FontSize = size, TextWrapping = TextWrapping.Wrap });
+                if (custom) { DrawGroup(); return; }
+                controls.Children.Add(ButtonFor("New independent group", "StartGroup", () =>
+                {
+                    custom = true;
+                    if (input != null && IsInput(input)) selected.Add(input);
+                    if (output != null && !IsGate(shape, output)) output = null;
+                    Draw();
+                }));
                 Note("Connect on map", Ui.Gold, 18);
                 Note("Choose a trigger and an effect in either order. You can also use the list below.", Ui.Cream);
                 foreach (var (p, b) in marks)
@@ -188,6 +273,11 @@ public sealed partial class MainWindow
                         var mode = new CheckBox { Content = "Toggle on each press", IsChecked = toggle, Name = "WireToggle" };
                         mode.IsCheckedChanged += (_, _) => { toggle = mode.IsChecked == true; Draw(); };
                         controls.Children.Add(mode);
+                    }
+                    if (output.Kind == "Shutter" && GroupsFor(room.Id).Any(g => Targets(shape, output, g)))
+                    {
+                        Note("This shutter is controlled by an independent group. Use the group graph to edit it.", Ui.Gold);
+                        return;
                     }
                     byte tag = PinRule(input.Kind, output.Kind, toggle);
                     Note(PuzzleName(tag), Ui.Gold, 16);

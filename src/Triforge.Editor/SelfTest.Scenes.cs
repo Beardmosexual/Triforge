@@ -7,6 +7,7 @@ using Triforge.Editor.Engine;
 using Triforge.Editor.Views;
 using Triforge.Modding;
 using Triforge.ZeldaGame;
+using Dungeon=Triforge.ZeldaGame.Dungeon;
 using static Triforge.ZeldaGame.Ram;
 
 namespace Triforge.Editor;
@@ -223,6 +224,91 @@ internal static partial class SelfTest
         string practicePath=Path.Combine(folder,"practice.dat");
         demoFile.Save(practicePath);
         Check("Practice room starts unlinked",new MapProperties(new GameDataFile(practicePath)).Header(puzzleId).SequenceEqual(unlinked));
+        // Run the native room loader, torch handlers and dungeon frames in the game's preview room.
+        var groupFile=new GameDataFile(practicePath);
+        var groupRooms=new RoomObjects(groupFile);
+        var groupShape=groupRooms.Get(puzzleId);
+        var leftDoor=groupShape.Doors.SelectMany(l=>l).First(d=>d.DoorType==RoomDoorType.Shutters || d.DoorType==RoomDoorType.Shutter);
+        Log("Room doors "+string.Join(", ",groupShape.Doors.SelectMany(l=>l).Select(d=>$"{d.Side}/{d.Position}/{d.DoorType}")));
+        var wall=groupShape.Doors.First(l=>l.Any(d=>d.Position==2 && d.DoorType==RoomDoorType.Normal));
+        int index2=wall.FindIndex(d=>d.Position==2 && d.DoorType==RoomDoorType.Normal);
+        var rightDoor=new RoomDoor(wall[index2].Side,2,RoomDoorType.Shutters);
+        wall[index2]=rightDoor;
+        if(!groupRooms.Set(puzzleId,groupShape))throw new InvalidOperationException("test room capacity");
+        groupRooms.WriteTo(groupFile);
+        groupFile.Save(Path.Combine(folder,"groups.dat"));
+        DoorGroup Make(string title, RoomDoor door, int firstLight, int need)=>new()
+        {
+            Name=title,Room=puzzleId,Side=(int)door.Side,Position=door.Position,Required=need,
+            Inputs=new[]{firstLight,firstLight+2}.Select(i=>(groupShape.Torches[i]&0x1fff)>>1).ToArray()
+        };
+        var groupsBook=EventBook.FromJson(originalBook);
+        groupsBook.DoorGroups=[Make("North pair",leftDoor,0,2),Make("West alternatives",rightDoor,1,1)];
+        File.WriteAllText(Path.Combine(folder,"groups.json"),groupsBook.ToJson());
+        var pair=EventBook.FromJson(groupsBook.ToJson()).DoorGroups;
+        Check("Two independent door groups round trip",pair.Count==2 && pair[0].Required==2 && pair[1].Required==1);
+        Pump(GameEngine.Room(puzzleId,unlinked,groupShape));
+        var gameTest=GameEngine.Run(()=>
+        {
+            foreach(var g in pair)g.Room=dungeon_room_index;
+            Dungeon.SetPuzzleDoors(pair);
+            try
+            {
+                var result=new List<(string,bool)>();
+                int a=Dungeon.GroupSlot(pair[0]),b=Dungeon.GroupSlot(pair[1]);
+                if(a<0||b<0||a==b)throw new Exception($"Missing separate door slots {a} {b}, room {dungeon_room_index:X} / "+string.Join(",",Enumerable.Range(0,8).Select(i=>$"{Get_dung_door_tilemap_address(i):X}/{Get_door_type_and_slot(i):X}")));
+                void Frames(){for(int i=0;i<12;i++)ZeldaRtl.RunFrame(0);}
+                string Tiles(int j,bool attrs)
+                {
+                    int p=(Get_dung_door_tilemap_address(j)&0x1fff)>>1;
+                    // Native closing writes the four solid cells in the doorway. The
+                    // approach corridor retains its traversal attributes.
+                    if(attrs)return string.Join(",",new[]{65,66,129,130}.Select(i=>Get_dung_bg2_attr_table(p+i)));
+                    return string.Join(",",Enumerable.Range(0,24).Select(i=>Get_dung_bg2(p+i%4+64*(i/4))));
+                }
+                void Light(int i){byte_7E0333=(byte)(0xc0+i);Misc.Dungeon_LightTorch();Frames();}
+                void State(string name,bool x,bool y)=>result.Add(($"{name} / {Dungeon.GroupDoorOpen(a)} {Dungeon.GroupDoorOpen(b)} module {main_module_index}/{submodule_index}",Dungeon.GroupDoorOpen(a)==x && Dungeon.GroupDoorOpen(b)==y));
+                Frames();
+                State("Both shut",false,false);
+                string tileA=Tiles(a,false),attrA=Tiles(a,true),tileB=Tiles(b,false),attrB=Tiles(b,true);
+                Light(0);State("Half north",false,false);
+                Light(2);State("Only north",true,false);
+                result.Add(("North graphics and collision change alone",tileA!=Tiles(a,false)&&attrA!=Tiles(a,true)&&tileB==Tiles(b,false)&&attrB==Tiles(b,true)));
+                Light(1);State("Both active",true,true);
+                result.Add(("West graphics and collision change",tileB!=Tiles(b,false)&&attrB!=Tiles(b,true)));
+                byte_7E0333=0xc0;Dungeon.Dungeon_ExtinguishTorch();Frames();
+                State("Only west",false,true);
+                result.Add(("First door graphics restored",tileA==Tiles(a,false)));
+                result.Add(($"First doorway locks again / {Tiles(a,true)} / {attrA}",attrA==Tiles(a,true) && Get_dung_bg2_attr_table((Get_dung_door_tilemap_address(a)>>1)+65)>=0xf0));
+                const int plate=12+12*64;
+                link_x_coord=(ushort)((link_x_coord&0xfe00)+12*8+1);
+                link_y_coord=(ushort)((link_y_coord&0xfe00)+12*8-14);
+                link_is_on_lower_level=0;
+                foreach(int k in new[]{0,1,64,65})Set_dung_bg2_attr_table(plate+k,0x23);
+                pair[0].Inputs=[8192+plate,pair[0].Inputs[1]];
+                result.Add(("Held floor switch and lit torch",Dungeon.GroupActive(pair[0])));
+                link_is_on_lower_level=1;
+                result.Add(("Switch ignores other floor",!Dungeon.GroupActive(pair[0])));
+                link_is_on_lower_level=0;
+                link_x_coord+=32;
+                result.Add(("Release floor switch",!Dungeon.GroupActive(pair[0])));
+                return result;
+            }
+            finally{Dungeon.SetPuzzleDoors(null);}
+        });
+        Pump(gameTest);
+        foreach(var (label,pass) in gameTest.Result)Check(label,pass);
+        Pump(GameEngine.Room(0x55,null,null));
+        Pump(GameEngine.Room(puzzleId,unlinked,groupShape));
+        var reloadGame=GameEngine.Run(()=>{
+            Dungeon.SetPuzzleDoors(pair);
+            try{
+                for(int i=0;i<20;i++)ZeldaRtl.RunFrame(0);
+                return pair.All(g=>Dungeon.GroupSlot(g)>=0 && !Dungeon.GroupDoorOpen(Dungeon.GroupSlot(g)));
+            }finally{Dungeon.SetPuzzleDoors(null);}
+        });
+        Pump(reloadGame);
+        Check("Leave and return with unlit inputs resets both doors",reloadGame.Result);
         Check("Empty slot fixture",w2.SetPuzzle(w2.Find(MapKind.Room,puzzleId),offset-5,51,0));
         w2.ShowStory(0,true);
         Pump(Task.Delay(200));
@@ -261,6 +347,51 @@ internal static partial class SelfTest
         Pump(run);
         foreach (var (what, good, detail) in run.Result) Check(what, good, detail);
         Check("the game data alone (no project) not converted: no scene event", main.TestScenesMade == 0 && !File.Exists(WorldBook.PathBeside(main.DataPath)), main.TestScenesMade.ToString());
+        var practiceDir=Path.Combine(folder,"roms","DOORS");
+        Directory.CreateDirectory(practiceDir);
+        string gamePath=Path.Combine(practiceDir,"zelda3_assets.dat");
+        File.Copy(Path.Combine(folder,"groups.dat"),gamePath,true);
+        foreach(string file in new[]{"rom.json","zelda3_world.json","zelda3_events.json"})
+            File.Copy(Path.Combine(real,file),Path.Combine(practiceDir,file),true);
+        var ui=new MainWindow(new GameDataChoice("Door groups","DOORS",gamePath)){Width=1400,Height=860};
+        ui.Show();Pump(ui.Ready);Pump(Task.Delay(250));
+        ui._puzzleRoom=puzzleId;
+        ui.ShowStory(0,true);Pump(Task.Delay(250));
+        T GroupField<T>(string key) where T:Control
+        {
+            for(int i=0;i<120;i++)
+            {
+                if(ui.GetVisualDescendants().OfType<T>().FirstOrDefault(x=>x.Name==key) is {} c)return c;
+                Pump(Task.Delay(25));
+            }
+            throw new Exception("Missing control "+key);
+        }
+        void Tap(string key)
+        {
+            var b=GroupField<Button>(key);
+            if(!b.IsEnabled)throw new Exception("Disabled "+key);
+            b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Pump(Task.Delay(150));
+        }
+        Tap("NewDoorGroup");Tap("WireT1");Tap("WireT3");Tap("WireD1");
+        GroupField<TextBox>("GroupName").Text="North pair";
+        Tap("SaveGroup");
+        Check("First group authored on map",ui.BookModel.DoorGroups?.Single().Required==2);
+        Tap("GroupNew");Tap("WireD2");Tap("WireT2");Tap("WireT4");
+        GroupField<ComboBox>("GroupCount").SelectedIndex=0;
+        GroupField<TextBox>("GroupName").Text="West alternatives";
+        Pump(Task.Delay(200));Snap(ui,Path.Combine(folder,"group-map.png"));
+        Tap("SaveGroup");
+        Check("Two groups without native slots",ui.BookModel.DoorGroups.Count==2 && ui.BookModel.DoorGroups[1].Required==1 &&
+            ui.PropsModel.Header(puzzleId).SequenceEqual(unlinked));
+        Snap(ui,Path.Combine(folder,"group-graph.png"));
+        Tap("GroupEdit");Tap("WireD2");Tap("SaveGroup");
+        Check("Reject duplicate shutter",ui.BookModel.DoorGroups.Count==2 && ui.GetVisualDescendants().OfType<TextBlock>().Any(x=>x.Text?.Contains("already owns")==true));
+        Tap("WireBack");Tap("GroupRemove");
+        Check("Remove one independent group",ui.BookModel.DoorGroups.Count==1);
+        Pump(ui.UndoStep(true));Check("Undo restores both groups",ui.BookModel.DoorGroups.Count==2);
+        Check("Save independent groups",ui.Save()&& EventBook.Beside(gamePath).DoorGroups.Count==2);
+        ui.Close();
         Log($"scenes: {ok} OK, {failed} FAILED");
     }
 
