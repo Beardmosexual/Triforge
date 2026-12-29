@@ -31,6 +31,18 @@ internal static class GameAchievements
         new("turtle", "Turtle Rock", 12, true, 0xa4, "Trinexx"),
     };
 
+    // Those that say something else than what happens in Parallel Worlds: the normal game's story, dungeons, bosses and places.
+    private static readonly HashSet<string> kNormalStory = new()
+    {
+        "princess", "master_sword", "agahnim", "tempered", "face_ganon", "pendants", "crystals", "agahnim_flawless", "ganon_flawless",
+        "lost_woods", "death_mountain", "desert", "lake_hylia", "zora", "pyramid", "net_gain", "spotless_courage", "spotless_crystal",
+        "quick_rescue", "in_a_flash", "purist", "purple_chest",
+    };
+
+    /// <summary>The achievement is about what Parallel Worlds has too (the items, the collections, the end of the game).</summary>
+    public static bool HoldsInParallelWorlds(string id) =>
+        id[(id.IndexOf('.') + 1)..] is var own && !kNormalStory.Contains(own) && !Array.Exists(kDungeons, d => own == d.Id || own == d.Id + "_flawless");
+
     private static bool HasPrize(Dungeon d) =>
         ((d.Crystal ? link_has_crystals : link_which_pendants) & ZeldaRtl.kDungeonCrystalPendantBit[d.Palace]) != 0;
 

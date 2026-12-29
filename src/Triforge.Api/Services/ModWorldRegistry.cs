@@ -142,8 +142,8 @@ public sealed partial class ModWorldRegistry
     {
         get
         {
-            var baseX = GameData.Instance.Tables.Get<ushort>("kOverworld_OffsetBaseX");
-            var baseY = GameData.Instance.Tables.Get<ushort>("kOverworld_OffsetBaseY");
+            var baseX = Triforge.ZeldaGame.OwLayout.GameOffsetsX;
+            var baseY = Triforge.ZeldaGame.OwLayout.GameOffsetsY;
             for (int k = 0; k < ExitCount; k++)
             {
                 int area = A.GetAssetU8(A.kExitData_ScreenIndex_idx, k);

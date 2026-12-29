@@ -279,8 +279,10 @@ public static partial class Sprite
     };
     private static readonly byte[] kSprite_Func1_Tab = { 15, 15, 24, 15, 15, 19, 15, 15 };
     private static readonly byte[] kSprite_Func1_Tab2 = { 6, 6, 6, 12, 6, 6, 6, 15 };
-    private static readonly byte[] kSprite_Func14_Damage = { 1, 2, 3, 4, 2, 3, 4, 5, 1, 1, 2, 3 };
-    private static readonly byte[] kEnemyDamages = {
+    private static byte[] kSprite_Func14_Damage => VersionTables.Bytes("kSprite_Func14_Damage", kSprite_Func14_Damage_Own);
+    private static readonly byte[] kSprite_Func14_Damage_Own = { 1, 2, 3, 4, 2, 3, 4, 5, 1, 1, 2, 3 };
+    private static byte[] kEnemyDamages => VersionTables.Bytes("kEnemyDamages", kEnemyDamages_Own);
+    private static readonly byte[] kEnemyDamages_Own = {
         0, 1, 32, 255, 252, 251, 0, 0, 0, 2, 64, 4, 0, 0, 0, 0,
         0, 4, 64, 2, 3, 0, 0, 0, 0, 8, 64, 4, 0, 0, 0, 0,
         0, 16, 64, 8, 0, 0, 0, 0, 0, 16, 64, 8, 0, 0, 0, 0,
@@ -326,7 +328,8 @@ public static partial class Sprite
         0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0,
     };
-    public static readonly byte[] kSpriteInit_BumpDamage = {
+    public static byte[] kSpriteInit_BumpDamage => VersionTables.Bytes("kSpriteInit_BumpDamage", kSpriteInit_BumpDamage_Own);
+    private static readonly byte[] kSpriteInit_BumpDamage_Own = {
         0x83, 0x83, 0x81, 2, 2, 2, 2, 2, 1, 0x13, 1, 1, 1, 1, 8, 1,
         1, 8, 5, 3, 0x40, 4, 0, 2, 3, 0x85, 0, 1, 0, 0x40, 0, 0,
         6, 0, 5, 3, 1, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0,
@@ -344,7 +347,8 @@ public static partial class Sprite
         0, 0, 0, 0x10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0,
     };
-    public static readonly byte[] kSpriteInit_Flags3 = {
+    public static byte[] kSpriteInit_Flags3 => VersionTables.Bytes("kSpriteInit_Flags3", kSpriteInit_Flags3_Own);
+    private static readonly byte[] kSpriteInit_Flags3_Own = {
         0x19, 0xb, 0x1b, 0x4b, 0x41, 0x41, 0x41, 0x4d, 0x1d, 1, 0x1d, 0x19, 0x8d, 0x1b, 9, 0x9d,
         0x3d, 1, 9, 0x11, 0x40, 1, 0x4d, 0x19, 7, 0x1d, 0x59, 0x80, 0x4d, 0x40, 1, 0x49,
         0x1b, 0x41, 3, 0x13, 0x15, 0x41, 0x18, 0x1b, 0x41, 0x47, 0xf, 0x49, 0x4b, 0x4d, 0x41, 0x47,
@@ -498,7 +502,8 @@ public static partial class Sprite
     public static readonly byte[] kAbsorptionSfx = { 0xb, 0xa, 0xa, 0xa, 0xb, 0xb, 0xb, 0xb, 0xb, 0xb, 0xb, 0xb, 0x2f, 0x2f, 0xb };
     private static readonly byte[] kBombsAbsorption = { 1, 4, 8 };
     public static readonly byte[] kAbsorbBigKey = { 0x40, 0x20 };
-    private static readonly byte[] kOverworldAreaSprcollSizes = {
+    private static byte[] kOverworldAreaSprcollSizes => VersionTables.Bytes("kOverworldAreaSprcollSizes", kOverworldAreaSprcollSizes_Own);
+    private static readonly byte[] kOverworldAreaSprcollSizes_Own = {
         4, 4, 2, 4, 4, 4, 4, 2, 4, 4, 4, 4, 4, 4, 4, 4,
         2, 2, 2, 2, 2, 2, 2, 2, 4, 4, 2, 4, 4, 2, 4, 4,
         4, 4, 2, 4, 4, 2, 4, 4, 2, 2, 2, 2, 2, 2, 2, 2,
@@ -782,6 +787,7 @@ public static partial class Sprite
             drag_player_x = drag_player_y = 0;
         Oam_ResetRegionBases();
         OamOwners.Clear();   // port: which object writes each OAM entry (motion smoothing; nothing when not asked)
+        if (ParallelWorlds.On) ParallelWorlds.EachFrame();   // 24:8000
         Garnish_ExecuteUpperSlots();
         Follower_Main_stub();
         byte_7E0FB2 = flag_is_sprite_to_pick_up;
@@ -1245,7 +1251,8 @@ public static partial class Sprite
         4, 4, 4, 4, 4, 4, 0xc4, 0xc4, 0x44, 4, 4, 4, 0x44, 0x44, 0x84, 0x84,
         4, 0x44, 4, 0x44, 4, 0x44, 4, 0x44, 0x44, 4, 0xc4, 0x84, 4, 0x44, 0x84, 0xc4,
     };
-    private static readonly byte[] kSpawnSecretItems = {
+    private static byte[] kSpawnSecretItems => VersionTables.Bytes("kSpawnSecretItems", kSpawnSecretItems_Own);
+    private static readonly byte[] kSpawnSecretItems_Own = {
         0xd9, 0x3e, 0x79, 0xd9, 0xdc, 0xd8, 0xda, 0xe4, 0xe1, 0xdc, 0xd8, 0xdf, 0xe0, 0xb, 0x42, 0xd3,
         0x41, 0xd4, 0xd9, 0xe3, 0xd8, 0,
     };
@@ -1482,7 +1489,7 @@ public static partial class Sprite
         {
             sprite_state[k] = 0;
             flag_is_link_immobilized = 0;
-            if (player_near_pit_state != 2 && Sprite_CheckIfBossScreenIsClear(k))
+            if (player_near_pit_state != 2 && (Sprite_CheckIfBossScreenIsClear(k) || ParallelWorlds.On && (byte)dungeon_room_index == 0xa4))   // (09:EE2B)
             {
                 if (sprite_type[k] >= 0xd6) music_control = 0x13;
                 else if (sprite_type[k] == 0x7a) PrepareDungeonExitFromBossFight();
@@ -2141,7 +2148,7 @@ public static partial class Sprite
         {
             SpriteHitBox hitbox = default;
             Link_SetupHitBox(ref hitbox);
-            if (sprite_type[k] >= 0xd8 && sprite_type[k] <= 0xe6 && (Features.enhanced_features0 & Features.kFeatures0_CollectItemsWithSword) != 0)
+            if (sprite_type[k] >= 0xd8 && sprite_type[k] <= 0xe6 && ((Features.enhanced_features0 & Features.kFeatures0_CollectItemsWithSword) != 0 || ParallelWorlds.On))   // (21:FD20)
                 Link_UpdateHitBoxWithSword(ref hitbox);
             Sprite_SetupHitBox(k, ref hitbox);
             carry = CheckIfHitBoxesOverlap(ref hitbox);
@@ -2372,11 +2379,15 @@ public static partial class Sprite
         ReadOnlySpan<byte> kTab1 = [
             4, 4, 3, 3, 3, 2, 2, 2, 12, 12, 13, 13, 13, 14, 14, 14,
             4, 4, 5, 5, 5, 6, 6, 6, 12, 12, 11, 11, 11, 10, 10, 10,
+            // port: past the table (up and left, both speeds 32 or more: a Chain Chomp's jump at Link), what the console reads
+            // there, the first bytes of its own code (1D:F614)
+            0x8b, 0x4b, 0xab, 0xa5, 0x00, 0x0a, 0x2a, 0x85, 0x08, 0xa5, 0x01, 0x0a, 0x2a, 0x0a, 0x05, 0x08, 0x29, 0x03, 0x0a, 0x0a, 0x0a,
+            0x85, 0x0a, 0xa5, 0x01,
         ];
         int s = ((y >> 7) + (x >> 7) * 2) * 8;
         if (Sign8(x)) x = (byte)(-(sbyte)x);
         if (Sign8(y)) y = (byte)(-(sbyte)y);
-        if (x >= y) return kTab0[(y >> 2) + s];
+        if (x >= y) return (y >> 2) + s is var i && i < kTab0.Length ? kTab0[i] : kTab1[i - kTab0.Length];   // (the tables lie one after the other)
         else return kTab1[(x >> 2) + s];
     }
 
@@ -2620,7 +2631,7 @@ public static partial class Sprite
         if ((ushort)(info.y + 0x10) < 0x100)
         {
             Ram.g_ram[oamAddr + 1] = (byte)info.y;
-            Ram.g_ram[oamAddr + 2] = kSprite_PrepAndDrawSingleLarge_Tab2[SingleLargeTab1(sprite_type[k]) + sprite_graphics[k]];
+            Ram.g_ram[oamAddr + 2] = ParallelWorlds.PictureInArea80(k) ?? kSprite_PrepAndDrawSingleLarge_Tab2[SingleLargeTab1(sprite_type[k]) + sprite_graphics[k]];
             Ram.g_ram[oamAddr + 3] = info.flags;
         }
         if (Oam.OffView(info.x)) Ram.g_ram[oamAddr + 1] = 0xf0;   // port: wide view, see Oam.OffView
@@ -3075,7 +3086,8 @@ public static partial class Sprite
                     if (sprite_hit_timer[k] == 0)
                         Ancilla_CheckDamageToSprite_preset(k, 6);
                 } else {
-                    Ancilla_CheckDamageToSprite_preset(k, 4);
+                    if (!ParallelWorlds.On || sprite_type[k] != 0x88) Ancilla_CheckDamageToSprite_preset(k, 4);
+                    else if (sprite_hit_timer[k] == 0) Ancilla_CheckDamageToSprite_preset(k, 6);   // 21:FC20
                 }
                 if (sprite_hit_timer[k] != 0) { sprite_hit_timer[k] = 153; sprite_F[k] = 0; }
             }
@@ -3308,7 +3320,7 @@ public static partial class Sprite
         if (link_is_on_lower_level != sprite_floor[k] || (link_incapacitated_timer | link_auxiliary_state) != 0 || Sign8(sprite_hit_timer[k])) return;
         SpriteHitBox hb = default;
         Sprite_DoHitBoxesFast(k, ref hb);
-        if ((link_position_mode & 0x10) != 0 || player_oam_y_offset == 0x80) { Sprite_AttemptDamageToLinkWithCollisionCheck(k); return; }
+        if ((link_position_mode & 0x10) != 0 && !ParallelWorlds.On || player_oam_y_offset == 0x80) { Sprite_AttemptDamageToLinkWithCollisionCheck(k); return; }
         Player_SetupActionHitBox(ref hb);
         if (Sign8(button_b_frames) || GameHost.Enemies.IsUnguarded(k) || !CheckIfHitBoxesOverlap(ref hb))   // port: IsUnguarded, no shield to parry with
         {
@@ -3686,16 +3698,18 @@ public static partial class Sprite
         }
         Sprite_CorrectOamEntries(k, 3, 0);
     }
-    public static void Sprite_CalculateSwordDamage(int k)
+    public static void Sprite_CalculateSwordDamage(int k, byte netClass)
     {
         if ((sprite_flags3[k] & 0x40) != 0) return;
         sprite_unk1[k] = link_is_running;
         byte a = (byte)(link_sword_type - 1);
         if (a == 3 && sprite_type[k] == 0x88 && GameFaults.Corrected(GameFaults.MothulaFearsGoldenSword)) a = 2;   // port: as the tempered sword (mods)
-        if (link_is_running == 0) a |= (byte)(Sign8(button_b_frames) ? 4 : Sign8((byte)(button_b_frames - 9)) ? 0 : 8);
+        if (ParallelWorlds.On && link_sword_type is 0 or 0xff) a = 0x20;   // 21:FDA0: nothing, past the table
+        else if (link_is_running == 0) a |= (byte)(Sign8(button_b_frames) ? 4 : Sign8((byte)(button_b_frames - 9)) ? 0 : 8);
         // port: with no sword (0, or 0xFF given to the smiths) a is past the table: the C reads the bytes after it;
         // only reached with no sword (the hammer, which sets its own class just below, a dash): 0 there, no crash
         damage_type_determiner = a < kSprite_Func14_Damage.Length ? kSprite_Func14_Damage[a] : (byte)0;
+        if (ParallelWorlds.On && link_position_mode == 0x10) damage_type_determiner = netClass;   // 21:FD90: the net's hit, by how far up or down Link stands
         if ((link_item_in_hand & 10) != 0) damage_type_determiner = 3;
         link_sword_delay_timer = 4; set_when_damaging_enemies = 16;
         ByHand = true;
@@ -3719,8 +3733,8 @@ public static partial class Sprite
         if ((sprite_flags3[k] & 0x40) != 0 || sprite_type[k] >= 0xD8) return;
         // port: a mod's sprite type may be hurt as another (Game.Sprites[..].HurtLike), or its own way (.WeaponRows)
         int hurt = GameHost.Enemies.HurtLike(sprite_type[k]);
-        int di = damage_type_determiner * 8 | GameHost.Enemies.WeaponRow(hurt, damage_type_determiner, Get_enemy_damage_data(hurt * 16 | damage_type_determiner));
-        byte dmg = GameHost.Items.WeaponDamage(di, kEnemyDamages[di]);   // port: the game data's own damages (the editor's database)
+        int di = damage_type_determiner * 8 | GameHost.Enemies.WeaponRow(hurt, damage_type_determiner, ParallelWorlds.DamageColumn(sprite_type[k]) ?? Get_enemy_damage_data(hurt * 16 | damage_type_determiner));
+        byte dmg = GameHost.Items.WeaponDamage(di, ParallelWorlds.On && di == 0x4a ? ParallelWorlds.SilverArrowDamage() : di < kEnemyDamages.Length ? kEnemyDamages[di] : ParallelWorlds.On ? VersionTables.Bytes("kPw_DamagesPast", kEnemyDamages)[di & 0x7f] : (byte)0);   // port: the game data's own damages (the editor's database)
         // port: Game.ItemFunctions: a stun (251 and up) by the boomerang (class 0) or the hookshot (7) taken away does nothing
         if (dmg >= 251 && (damage_type_determiner == 0 && (GameHost.Items.Stuns & 1) == 0 || damage_type_determiner == 7 && (GameHost.Items.Stuns & 2) == 0))
             dmg = 0;
@@ -3823,7 +3837,9 @@ public static partial class Sprite
     public static void SpriteExplode_SpawnEA(int k)
     {
         tmp_counter = sprite_type[k];
-        int j = Sprite_SpawnDynamicallyEx(k, 0xea, out SpriteSpawnInfo info, 14);
+        if (ParallelWorlds.On)
+            dung_savegame_state_bits |= 0x8000;   // (09:EE50: a blue rupee instead, and the dungeon is done)
+        int j = Sprite_SpawnDynamicallyEx(k, (byte)(ParallelWorlds.On ? 0xda : 0xea), out SpriteSpawnInfo info, 14);
         if (j < 0) return;
         Sprite_SetSpawnedCoordinates(j, ref info); sprite_z_vel[j] = 32; sprite_floor[j] = link_is_on_lower_level;
         sprite_A[j] = (byte)((j == 9) ? 2 : 6); Sprite_SetY(j, info.r2_y + 3);
@@ -4059,7 +4075,7 @@ public static partial class Sprite
         {
             ProjectSpeedRet pt = Sprite_ProjectSpeedTowardsLink(k, (byte)(Sign8((byte)(button_b_frames - 9)) ? 0x50 : 0x40));
             sprite_x_recoil[k] = (byte)(-(sbyte)pt.x); sprite_y_recoil[k] = (byte)(-(sbyte)pt.y);
-            Sprite_CalculateSwordDamage(k);
+            Sprite_CalculateSwordDamage(k, (byte)pt.y);
         }
     }
     // --- Shadow / Drawing / Garnish helpers ---

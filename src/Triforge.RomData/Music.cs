@@ -456,6 +456,31 @@ internal static class Music
     /// <summary>The banks the asset tool extracts and compiles, in its order.</summary>
     public static readonly string[] Songs = { "intro", "indoor", "ending" };
 
+    /// <summary>A bank as the ROM has it: blocks of length, address and bytes, a length of 0 at the end (what the sound driver's upload reads).</summary>
+    public static byte[] RawBank(Rom rom, RomLayout L, string song)
+    {
+        int ea = song switch { "intro" => L.SoundBankIntro, "indoor" => L.SoundBankIndoor, "ending" => L.SoundBankEnding, _ => throw new ArgumentException(song) };
+        var r = new List<byte>();
+        byte Next()
+        {
+            byte b = rom.GetByte(ea++);
+            if ((ea & 0xffff) < 0x8000)
+                ea += 0x8000;
+            r.Add(b);
+            return b;
+        }
+        for (int blocks = 0; blocks < 256; blocks++)
+        {
+            int n = Next() | Next() << 8;
+            Next(); Next();
+            if (n == 0)
+                return r.ToArray();
+            while (n-- > 0)
+                Next();
+        }
+        throw new InvalidDataException("sound bank");
+    }
+
     public static Extracted Extract(Rom rom, RomLayout L, string song)
     {
         var x = new Extractor();

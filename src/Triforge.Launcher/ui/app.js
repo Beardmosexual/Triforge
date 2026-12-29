@@ -200,6 +200,8 @@ function cmpVersion(a, b) {
 // a mod made for another version of Triforge: the game will not load it
 const NOT_FOR = 'Not for this version of Triforge';
 const notFor = (cls = '') => `<span class="chip warn ${cls}">${NOT_FOR}</span>`;
+// a mod made for the original game, in a profile that plays a hack: the game keeps it off
+const offWith = m => m.offWith ? `<span class="chip">Made for the original game: off with ${esc(m.offWith)}</span>` : '';
 const ORIGINS = { catalogue: 'From the catalogue', included: 'Comes with Triforge', hand: 'Added by you' };
 
 // ------------------------------------------------------------------ the profiles' clips (the player's own game)
@@ -368,6 +370,10 @@ async function run(what, args, okText) {
 // The player's own copy of the game, chosen for each profile: a ROM already read, another file, or one dropped on the
 // dialog. Resolves true once the profile has it.
 let romDlg = null;
+const isRom = f => /\.(sfc|smc)$/i.test(f.name), isPatch = f => /\.(ips|zip)$/i.test(f.name);
+// the files dropped to be played: a ROM, a patch, or both together (the ROM first: the patch is put on it)
+const romFiles = files => [files.find(isRom), files.find(isPatch)].filter(f => f && f.size <= 8 * 1024 * 1024);
+const hacksText = () => (S.data?.hacks || []).length ? `<br>Or a patch of the USA version, .ips or .zip · ${esc(S.data.hacks.join(', '))}` : '';
 const romAsk = () => onPhone() ? 'Your ROM, a file on this phone' : 'Drop your ROM here';
 function romDialog(p) {
   return new Promise(resolve => {
@@ -377,7 +383,7 @@ function romDialog(p) {
     bg.innerHTML = `<div class="dlg romdlg"><h2>${p ? 'Your copy of the game' : 'Add game data'}</h2>
       <p>${p ? `Triforge plays <b>A Link to the Past</b> from your own copy of it. Choose the game data of “${esc(p.name)}”.` : 'Triforge makes the game data from your own ROM of <b>A Link to the Past</b>.'}</p>
       ${known.length ? `<div class="list">${known.map(r => `<button data-r="${esc(r.sha1)}" class="${p.rom && p.rom.sha1 === r.sha1 ? 'on' : ''}"><span>${esc(r.name)}</span><span class="muted">${esc(r.label)}</span></button>`).join('')}</div><div class="or">or another ROM</div>` : ''}
-      <div class="romdrop"><div class="ic">${I.data}</div><div><b>${romAsk()}</b><div class="muted">.sfc or .smc · ${esc(versionsText())}</div></div><button class="btn gold" data-pick="1">Choose the file…</button></div>
+      <div class="romdrop"><div class="ic">${I.data}</div><div><b>${romAsk()}</b><div class="muted">.sfc or .smc · ${esc(versionsText())}${hacksText()}</div></div><button class="btn gold" data-pick="1">Choose the file…</button></div>
       <div class="rombusy"><div class="t" aria-live="polite">Reading your ROM…</div><span class="bar"><i style="width:0%"></i></span></div>
       <div class="romerr" role="alert"></div>
       <div class="btns"><button class="btn" data-cancel="1">Cancel</button></div></div>`;
@@ -389,7 +395,7 @@ function romDialog(p) {
     const key = e => { if (e.key === 'Escape' && !busy) { e.stopPropagation(); done(false); } };
     const setBusy = (b, f = 0) => { busy = b; dlg.classList.toggle('busy', b); bar.style.width = Math.round(f * 100) + '%'; };
     const fail = msg => { setBusy(false); const er = dlg.querySelector('.romerr'); er.textContent = msg; er.classList.add('on'); };
-    const apply = async (what, args) => {
+    const apply = async (what, args, last = true) => {
       dlg.querySelector('.romerr').classList.remove('on');
       setBusy(true);
       try {
@@ -397,16 +403,18 @@ function romDialog(p) {
         setBusy(true, 1);
         setState(r.state || r);
         if (r.sha1) toast(r.existed ? `Already there: ${r.name}` : `✓ Added: ${r.name}`);
-        done(true);
+        if (last) done(true);
+        return true;
       } catch (e) { fail(e.message); }
     };
     romDlg = {
       progress: f => { if (busy) bar.style.width = Math.round(f * 100) + '%'; },
       async drop(files) {
         if (busy) return;
-        const f = files.find(x => /\.(sfc|smc)$/i.test(x.name)) || files[0];
-        if (!f || f.size > 8 * 1024 * 1024) { fail('This file is not a ROM of A Link to the Past.'); return; }
-        apply('rom.drop', { data: b64(new Uint8Array(await f.arrayBuffer())) });
+        const given = romFiles(files);
+        if (!given.length) { fail('This file is not a ROM of A Link to the Past.'); return; }
+        for (const f of given)
+          if (!await apply('rom.drop', { data: b64(new Uint8Array(await f.arrayBuffer())) }, f === given[given.length - 1])) return;
       },
     };
     bg.addEventListener('click', async e => {
@@ -600,7 +608,7 @@ function toolData(tool) {
 }
 
 // ---- the Game data page: every game data made from the player's ROMs
-const LANGS = { us: 'English', en: 'English (Europe)', ja: 'Japanese', fr: 'French', 'fr-c': 'French (Canada)', de: 'German', es: 'Spanish', it: 'Italian', nl: 'Dutch', sv: 'Swedish', ru: 'Russian', pt: 'Portuguese', pl: 'Polish' };
+const LANGS = { us: 'English', pw: 'English', en: 'English (Europe)', ja: 'Japanese', fr: 'French', 'fr-c': 'French (Canada)', de: 'German', es: 'Spanish', it: 'Italian', nl: 'Dutch', sv: 'Swedish', ru: 'Russian', pt: 'Portuguese', pl: 'Polish' };
 const langName = code => LANGS[String(code || '').toLowerCase()] || (code ? String(code).toUpperCase() : '—');
 function dataPage() {
   const roms = S.data.roms;
@@ -629,14 +637,14 @@ function onbCard() {
   const logo = `<img class="onb-logo" src="${LOGO}" alt="Triforge">`;
   if (o.phase === 'pick')
     return `<div class="onb-card">${logo}<h1>${firstRun() ? 'Welcome' : 'Add game data'}</h1><p class="muted">${firstRun() ? 'To play, choose your copy of <b>A Link to the Past</b>.' : 'Choose another copy of <b>A Link to the Past</b>.'}</p>
-      <div class="onb-drop"><div class="big">${romAsk()}</div><div class="muted" style="font-size:12.5px">.sfc or .smc · ${esc(versionsText())}</div>
+      <div class="onb-drop"><div class="big">${romAsk()}</div><div class="muted" style="font-size:12.5px">.sfc or .smc · ${esc(versionsText())}${hacksText()}</div>
         <button class="btn gold" data-act="onbPick">Choose the file…</button></div>
       <div class="romerr ${o.error ? 'on' : ''}" role="alert">${esc(o.error || '')}</div>
       ${firstRun() ? '' : '<div class="btns"><button class="btn" data-act="onbCancel">Cancel</button></div>'}</div>`;
   const i = ONB_STEPS.findIndex(s => s[0] === o.step);
   const steps = ONB_STEPS.map(([k, t], n) => `<div class="${n < i ? 'done' : n === i ? 'now' : ''}" data-s="${k}"><span class="dot">${n < i ? '✓' : ''}</span>${t}</div>`).join('');
   return `<div class="onb-card">
-      <div class="onb-found">${flag(o.language)}<div><div style="font-weight:700">A Link to the Past · ${esc(o.label || '…')}</div><div class="muted" style="font-size:12px">Recognised</div></div></div>
+      <div class="onb-found">${flag(o.language)}<div><div style="font-weight:700">${(S.data?.hacks || []).includes(o.label) ? '' : 'A Link to the Past · '}${esc(o.label || '…')}</div><div class="muted" style="font-size:12px">Recognised</div></div></div>
       <div class="onb-name"><label for="onbname">Name</label><input type="text" id="onbname" maxlength="60" value="${esc(o.name || '')}"></div>
       <div class="onb-steps">${steps}</div><span class="bar onb-bar" role="progressbar" aria-label="Making the game data" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round((o.f || 0) * 100)}"><i style="width:${Math.round((o.f || 0) * 100)}%"></i></span></div>`;
 }
@@ -690,6 +698,7 @@ async function onbStart(args) {
   document.body.classList.add('showdata');
   setTimeout(() => document.body.classList.remove('showdata'), 4000);
   takeFiles();   // (one opened with Triforge before there was any game data)
+  return true;
 }
 Bridge.on((evt, data) => { if (evt === 'rom.progress') onbProgress(data.f, data.step); });
 Bridge.on((evt, data) => { if (evt === 'state' && data && data.profiles) { S.keepScroll = true; setState(data); } });   // (a title filmed behind the page)
@@ -904,6 +913,8 @@ const FLAGS = {
   de: '<rect width="30" height="20" fill="#ffce00"/><rect width="30" height="13.3" fill="#dd0000"/><rect width="30" height="6.7" fill="#000"/>',
   'fr-c': '<rect width="30" height="20" fill="#fff"/><rect width="7.5" height="20" fill="#d52b1e"/><rect x="22.5" width="7.5" height="20" fill="#d52b1e"/><path d="M15 4.5 16.4 8l2.6-1-1 4h-6l-1-4 2.6 1z" fill="#d52b1e"/>',
 };
+// a hack's: the two worlds, one over the other
+FLAGS.pw = '<rect width="30" height="20" fill="#2b4ea8"/><path d="M30 0v20H0z" fill="#dfeaf7"/><path d="M15 3.5 22 15.5H8z" fill="#8f7ad6"/>';
 const flag = lang => `<svg class="flag" viewBox="0 0 30 20" aria-hidden="true">${FLAGS[lang] || FLAGS.us}</svg>`;
 
 // the game data a profile plays: its own, the last one chosen; a list to change it
@@ -965,7 +976,7 @@ function modsTab(p) {
   const bad = p.mods.filter(m => !m.off && m.loads === false);
   const rows = list.map(m => `<div class="pf-mrow ${m.off ? 'off' : ''}">${m.icon ? `<img class="ic px" src="${esc(m.icon)}" alt="">` : '<div class="ic noic"></div>'}
       <div style="min-width:0"><div class="nm">${esc(m.name)}${m.author ? ` <span class="au">by ${esc(m.author)}</span>` : ''}</div>${m.description ? `<div class="ds">${esc(m.description)}</div>` : ''}
-        ${m.loads === false || m.kept ? `<div class="fl">${m.loads === false ? notFor() : ''}${m.kept ? `<span class="chip" title="No update is offered for it. Install its last version from its page to follow updates again.">Kept at ${esc(m.version || '')}</span>` : ''}</div>` : ''}</div>
+        ${m.loads === false || m.kept || m.offWith ? `<div class="fl">${m.loads === false ? notFor() : ''}${offWith(m)}${m.kept ? `<span class="chip" title="No update is offered for it. Install its last version from its page to follow updates again.">Kept at ${esc(m.version || '')}</span>` : ''}</div>` : ''}</div>
       <div class="ver num">${esc(m.version || '—')}${m.update ? `<span class="up">Update available: ${esc(m.update)}</span><button class="link under" data-act="modNews" data-m="${esc(m.folder)}">What is new</button>` : ''}</div>
       <button class="tgl ${m.off ? '' : 'on'}" role="switch" aria-checked="${!m.off}" aria-label="${esc(m.name)}" data-act="mod.toggle" data-m="${esc(m.folder)}" data-tip="${m.off ? 'Turn on' : 'Turn off (it stays in the profile)'}"></button>
       <div class="acts2">${m.update ? `<button class="btn sm gold" data-act="mod.update" data-m="${esc(m.folder)}">Update</button>` : ''}
@@ -1890,9 +1901,12 @@ document.addEventListener('drop', async e => {
   document.body.classList.remove('dropping');
   if (romDlg) { romDlg.drop([...(e.dataTransfer?.files || [])]); return; }
   if (firstRun() || S.onbOpen) {
-    const f = [...(e.dataTransfer?.files || [])].find(x => /\.(sfc|smc)$/i.test(x.name));
-    if (!f || f.size > 8 * 1024 * 1024) { S.onb = { phase: 'pick', error: 'This file is not a ROM of A Link to the Past.' }; render(); return; }
-    onbStart({ data: b64(new Uint8Array(await f.arrayBuffer())) });
+    const given = romFiles([...(e.dataTransfer?.files || [])]);
+    if (!given.length) { S.onb = { phase: 'pick', error: 'This file is not a ROM of A Link to the Past.' }; render(); return; }
+    for (const f of given) {
+      if (f !== given[0]) S.onbOpen = true;
+      if (!await onbStart({ data: b64(new Uint8Array(await f.arrayBuffer())) })) return;
+    }
     return;
   }
   const isMod = f => f.name.toLowerCase().endsWith('.tfmod');

@@ -366,6 +366,11 @@ public static partial class Dungeon
     {
         if ((dung_savegame_state_bits & 0x8000) == 0)
             return;
+        if (ParallelWorlds.On && ParallelWorlds.PrizeByMessage())
+        {
+            Set_dung_hdr_tag(k, 0);
+            return;
+        }
         if (PrizeHere() && !PrizeTaken())
         {
             byte_7E04C2 = 128;

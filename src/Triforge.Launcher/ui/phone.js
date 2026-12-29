@@ -226,7 +226,7 @@ function phPicture(p) {
 function phProfileMods(p) {
   const updates = p.mods.filter(m => m.update).length, bad = p.mods.filter(m => !m.off && m.loads === false);
   const rows = p.mods.map(m => `<div class="m-line mod ${m.off ? 'off' : ''}" data-act="modMore" data-m="${esc(m.folder)}">${m.icon ? `<img class="ic px" src="${esc(m.icon)}" alt="">` : '<span class="ic noic"></span>'}
-      <span class="tx" role="button" tabindex="0"><b>${esc(m.name)}</b><small>${esc(m.version || '')}${m.author ? ` · ${esc(m.author)}` : ''}</small>${m.loads === false ? notFor() : m.update ? `<span class="chip gold">Update: ${esc(m.update)}</span>` : m.kept ? '<span class="chip">Kept at this version</span>' : ''}</span>
+      <span class="tx" role="button" tabindex="0"><b>${esc(m.name)}</b><small>${esc(m.version || '')}${m.author ? ` · ${esc(m.author)}` : ''}</small>${m.loads === false ? notFor() : m.offWith ? offWith(m) : m.update ? `<span class="chip gold">Update: ${esc(m.update)}</span>` : m.kept ? '<span class="chip">Kept at this version</span>' : ''}</span>
       <button class="tgl ${m.off ? '' : 'on'}" role="switch" aria-checked="${!m.off}" aria-label="${esc(m.name)}" data-act="mod.toggle" data-m="${esc(m.folder)}"></button></div>`).join('');
   const warn = bad.length ? `<div class="notice warn" role="status">${bad.length === 1 ? `${esc(bad[0].name)} was made for another version of Triforge and will not load.` : `${bad.length} mods were made for another version of Triforge and will not load.`}</div>` : '';
   return phPage('Mods', p.mods.length ? `${warn}${updates ? `<button class="btn gold wide" data-act="modsUpdateAll">Update ${updates === 1 ? esc(p.mods.find(m => m.update).name) : `all (${updates})`}</button>` : ''}<div class="m-lines">${rows}</div>

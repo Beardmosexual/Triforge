@@ -178,7 +178,7 @@ public static partial class Dungeon
     }
     public static byte HandleItemTileAction_Dungeon(ushort x, ushort y)
     {
-        if ((link_item_in_hand & 2) == 0)
+        if ((link_item_in_hand & 2) == 0 && !(ParallelWorlds.On && (value_computed_for_player_oam & 0x27) != 0))   // 21:FC70: its sword breaks pots
         {
             if ((enhanced_features0 & Features.kFeatures0_BreakPotsWithSword) == 0 ||
                 button_b_frames == 0 ||
@@ -202,6 +202,8 @@ public static partial class Dungeon
             }
             else if ((tile2 & 0xf0f0) == 0x1010)
             {
+                if (ParallelWorlds.On && link_player_handler_state == Player.kPlayerState_StartDash && link_direction_facing == 2)
+                    link_y_coord -= 2;   // 21:FCC0
                 // Pot
                 dung_misc_objs_index = (ushort)(slot * 2);
                 RevealPotItem(pos, Get_dung_object_tilemap_pos(slot));
@@ -459,7 +461,7 @@ public static partial class Dungeon
                     if ((chest_room & 0x8000) != 0)
                     {
                         // Big chest - needs big key
-                        if (!HasBigKey())
+                        if (!(ParallelWorlds.On ? ParallelWorlds.HasChestKey : HasBigKey()))
                         {
                             dialogue_message_index = 0x7a;
                             Misc.Main_ShowTextMessage();

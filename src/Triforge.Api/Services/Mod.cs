@@ -68,6 +68,12 @@ public abstract class Mod
     /// </summary>
     public virtual string[] Opens => Array.Empty<string>();
 
+    /// <summary>
+    /// True: the mod is made for the original game and stays off with a hack (Parallel Worlds), where its items, places or story
+    /// are others; the launcher and the log say so. False: it runs with a hack too. Null, not said: it runs.
+    /// </summary>
+    public virtual bool? OriginalGameOnly => null;
+
     /// <summary>The mod's context (folder, log, settings, registration), set before <see cref="Load"/>.</summary>
     public ModContext Context { get; internal set; }
 

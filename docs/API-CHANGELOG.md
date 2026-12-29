@@ -9,12 +9,12 @@ One section per version of the modding API (`ModApi.Version`). A major version m
 - **Weapons of a mod's own.** `ModContext.AddWeapon` (`ModWeapon`, `Game.Weapons`): a picture and strokes (`WeaponStroke`: slash, thrust, slam, spin, lash, or any path), one after another,
   charged and dashing ones, on a button or in the item menu (`WeaponItem`). `DamageArgs.OwnWeapon` and `Swing`. See [Weapons of your own](wiki/Weapons-of-Your-Own.md).
 - **Quests.** `ModContext.AddQuest` (`Quest`, `QuestStep`, `QuestGoal`, `QuestPlace`, `Game.Quests`): goals that count by themselves, shown on the HUD and the map, with a page for them.
-  See [Quests](wiki/Quests.md).
+  See [Quests](wiki/Quests.md). `ModWeapon.Equip`, `Companion.Join` and `Quest.Start` called while a mod loads are for every game file, once.
 - **Companions.** `ModContext.AddCompanion` (`Companion`, `Game.Companions`): they follow Link through doors, fight, take orders and can be helped up. Classes, also a mod's own
   (`ModContext.AddCompanionClass`, `CompanionClass`), attacks (`CompanionAttack`), tactics, scripts, and what they know about an enemy (`EnemyGuide`). Enemies choose between them and Link.
   `LinkLook`: Link's pictures in other colors. See [Companions](wiki/Companions.md).
 - **Random floors.** `ModContext.AddRandomFloor` (`RandomFloor`, `FloorRoom`, `FloorShape`, `RandomFloorPlan`, `Game.Floors`): floors that differ each time, of rooms the mod makes, in many shapes,
-  with doors, keys, open halls and a map. See [Random floors](wiki/Random-Floors.md).
+  with doors, keys, open halls and a map. `RandomFloor.Dungeon` has a floor's own keys, map and compass. See [Random floors](wiki/Random-Floors.md).
 - **Mods working together.** `ModContext.Offer`, `OfferEvent` and `Ask`; `Game.Mods.Get`, `TryCall`, `OfferedBy`, `IsRunning`, `Event` and `Change`; `ModBridge`.
   See [Mods working together](wiki/Mods-Working-Together.md).
 - **Bigger cutscenes.** `Cutscene.Together`, `Meanwhile`, `Ask`, `Skippable`, `Safe`, `Bars`, `Fade`, `Caption`, `Emote`, `Jump`, `At`, `AtBeat`, `Over`, and `SceneActor`: Link, people,
@@ -26,6 +26,19 @@ One section per version of the modding API (`ModApi.Version`). A major version m
 - `Sprite.IsShot` is false for what a trap of the room makes, such as Stalfos that drop.
 - Helmasaur King keeps his place in another room, and may have more health than his own.
 - A room's type starts once Link is through the door, not in it.
+- `Game.World.ModWorlds.Warp` and `Game.World.EnterEntrance` out of a dungeon keep its small keys, and its room as Link leaves it.
+
+## 14.31
+
+- **A mod for the original game only.** `Mod.OriginalGameOnly` (`originalGameOnly` in mod.json): with `true` the mod stays off when a hack
+  (Parallel Worlds) is played; the launcher and the log say so. See [How a mod works](wiki/How-a-Mod-Works.md).
+- **The card of an achievement is at the right now**, under the HUD, and smaller. `UiPainter.UnderAchievement(y, left, right)`: the height of what a
+  mod draws between these two, lower while the card is over it; `UnderAchievement(y)` stays for what is in the middle.
+- In Parallel Worlds `Dungeon.Map` has no floors: its dungeons have no map. Its shovel is an item of its own, with the flute: `Game.Items.Shovel`.
+- **Pictures that stay still with motion smoothing.** `Game.Graphics.DrawBackdropStill`: a backdrop that keeps its place on the screen in the
+  pictures between two of the game's frames too (land far below, a sky). `DrawWindowInFront`: a window in the room onto such a picture.
+- Sprites that work anywhere: a Geldman, Leever, Blob, Wizzrobe and StalfosKnight have their own graphics too, and a pot Link lifts near a
+  foe keeps the place's.
 
 ## 14.30
 

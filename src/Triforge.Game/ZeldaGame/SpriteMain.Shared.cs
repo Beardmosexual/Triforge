@@ -72,7 +72,8 @@ public static partial class SpriteMain
     private static readonly byte[] kWishPond_X = { 0, 4, 8, 12, 16, 20, 24, 0 };
     private static readonly byte[] kWishPond_Y = { 0, 8, 16, 24, 32, 40, 4, 36 };
 
-    public static readonly byte[] kWishPond2_OamFlags = {
+    public static byte[] kWishPond2_OamFlags => VersionTables.Bytes("kWishPond2_OamFlags", kWishPond2_OamFlags_Own);
+    private static readonly byte[] kWishPond2_OamFlags_Own = {
         5, 0xff, 5, 5, 5, 5, 5, 1, 2, 1, 1, 1, 2, 2, 2, 4,
         4,    4, 1, 1, 2, 1, 1, 1, 2, 1, 2, 1, 4, 4, 2, 1,
         6,    1, 2, 1, 2, 2, 1, 2, 2, 4, 1, 1, 4, 2, 1, 4,
@@ -1714,6 +1715,8 @@ public static partial class SpriteMain
         if (((k ^ frame_counter) & 3) != 0)
             return;
         int j = GarnishAlloc();
+        if (j < 0)
+            return;   // all taken: no trail, as the console (09b033); the C writes before the garnish arrays
         garnish_type[j] = 8;
         garnish_active = 8;
         garnish_countdown[j] = 11;
@@ -1974,7 +1977,7 @@ public static partial class SpriteMain
     // C: sprite_main.c:6730
     public static void MagicShopAssistant_SpawnPowder(int k)  // 85f539
     {
-        if ((flag_overworld_area_did_change == 0 && !GameHost.World.PowderAnyTime) || link_item_mushroom == 2)   // port: PowderAnyTime
+        if ((flag_overworld_area_did_change == 0 && !GameHost.World.PowderAnyTime) || (ParallelWorlds.On ? (sbyte)(link_item_mushroom - 1) >= 0 : link_item_mushroom == 2))   // port: PowderAnyTime
             return;
         if ((Get_save_dung_info(0x109) & 0x80) != 0) {
             int j = Sprite_SpawnDynamically(k, 0xe9, out SpriteSpawnInfo info);
@@ -2333,7 +2336,7 @@ public static partial class SpriteMain
             if (gives)
             {
                 item_receipt_method = 0;
-                Player.Link_ReceiveItem(2, 0);
+                Player.Link_ReceiveItem((byte)(ParallelWorlds.On ? 1 : 2), 0);   // (06:B554)
                 link_rupees_goal -= 10;
             }
             Sprite_ShowMessageUnconditional(0xdb);
@@ -2451,7 +2454,7 @@ public static partial class SpriteMain
             sprite_ai_state[k] = 0;
             sprite_ai_state[sprite_E[k]] = 0;
             item_receipt_method = 0;
-            Player.Link_ReceiveItem(2, 0);
+            Player.Link_ReceiveItem((byte)(ParallelWorlds.On ? 1 : 2), 0);
             if (GameHost.Story.GameWritesEvent(GameHost.kEvSmithyGaveSword))   // port: story event (mods)
                 sram_progress_indicator_3 &= unchecked((byte)~0x80);
             break;
@@ -2806,7 +2809,8 @@ public static partial class SpriteMain
         0x6e, 0x6f, 0x7e, 0x7f, 0x63, 0x7c, 0x73, 0x7c, 0xb, 0x7c, 0x1b, 0x7c, 0xec, 0xf9, 0xfc, 0xf9,
         0xea, 0xeb, 0xfa, 0xfb,
     };
-    static readonly byte[] kPikit_DrawGrabbedItem_Flags = {0x24, 0x24, 0x28, 0x29, 0x2f};
+    static byte[] kPikit_DrawGrabbedItem_Flags => VersionTables.Bytes("kPikit_DrawGrabbedItem_Flags", kPikit_DrawGrabbedItem_Flags_Own);
+    private static readonly byte[] kPikit_DrawGrabbedItem_Flags_Own = {0x24, 0x24, 0x28, 0x29, 0x2f};
 
     static void PlayerBee_HoneInOnTarget(int j, int k) {  // 8dd631
         if (sprite_type[j] != 0x88 && (sprite_flags[j] & 2) != 0)

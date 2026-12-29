@@ -44,7 +44,8 @@ public static partial class Misc
         0x34, 0x35, 0x31, 0x33, 2, 0x32, 0x36, 0x37, 0x2c, 6, 0xc, 0x38,
     };
 
-    public static readonly ushort[] kMemoryLocationToGiveItemTo = {
+    public static ushort[] kMemoryLocationToGiveItemTo => VersionTables.Words("kMemoryLocationToGiveItemTo", kMemoryLocationToGiveItemTo_Own);
+    private static readonly ushort[] kMemoryLocationToGiveItemTo_Own = {
         0xf359, 0xf359, 0xf359, 0xf359, 0xf35a, 0xf35a, 0xf35a, 0xf345,
         0xf346, 0xf34b, 0xf342, 0xf340, 0xf341, 0xf344, 0xf35c, 0xf347,
         0xf348, 0xf349, 0xf34a, 0xf34c, 0xf34c, 0xf350, 0xf35c, 0xf36b,
@@ -477,6 +478,7 @@ public static partial class Misc
         sprite_gfx_subset_0 = 70; sprite_gfx_subset_1 = 70;
         sprite_gfx_subset_2 = 70; sprite_gfx_subset_3 = 70;
         word_7E02CD = 0x200; virq_trigger = VersionTables.Bytes("kVirqTrigger_Game", kVirqTrigger_Game)[0];   // (a PAL version's own line)
+        if (ParallelWorlds.On) ParallelWorlds.StartClock();
         if (GameHost.Story.StartsOutdoors())
         {
             // port: a GD Editor project starts on its own map: out as the Dark World's files start (Module08 at an exit)
@@ -812,7 +814,7 @@ public static partial class Misc
                 sound_effect_1 = (byte)(0x15 | Link_CalculateSfxPan());
             }
         }
-        else if (j == 0x29) { if (link_item_mushroom != 2) { g_ram[memLoc] = 1; Hud.Hud_RefreshIcon(); } }
+        else if (j == 0x29) { if (link_item_mushroom != 2 || ParallelWorlds.On) { g_ram[memLoc] = 1; Hud.Hud_RefreshIcon(); } }
         else if (j == 0x24 || (item_receipt_method != 2 && (j == 0x27 || j == 0x28 || j == 0x31)))
         {
             t = j == 0x24 ? (byte)1 : j == 0x28 ? (byte)3 : j == 0x31 ? (byte)10 : (byte)1; g_ram[memLoc] += t; if (g_ram[memLoc] > 99) g_ram[memLoc] = 99; Hud.Hud_RefreshIcon();
@@ -820,7 +822,7 @@ public static partial class Misc
                 Set_link_keys_earned_per_dungeon(0, link_num_keys);   // port: a universal key found outside the dungeons kept
         }
         else if (j == 0x17) { g_ram[memLoc] = (byte)((g_ram[memLoc] + 1) & 3); sound_effect_2 = (byte)(0x2d | Link_CalculateSfxPan()); }
-        else if (j == 1) { Overworld.SetSongList(); }
+        else if (j == ParallelWorlds.MasterSword) { Overworld.SetSongList(); }
         else { ItemReceipt_GiveBottledItem((byte)j); }
 
         byte gfx = kReceiveItemGfx[j];
@@ -833,7 +835,7 @@ public static partial class Misc
         ancilla_arr1[ancilla] = 0;
         // port: GameFaults.CeremonyFollowsSword: the light, the music and the woods' mist are the pedestal's, whatever it gives
         bool ceremony = GameFaults.Corrected(GameFaults.CeremonyFollowsSword)
-            ? player_is_indoors == 0 && (byte)overworld_screen_index == 0x80 && (byte)overlay_index == 0x97 : j == 1;
+            ? player_is_indoors == 0 && (byte)overworld_screen_index == 0x80 && (byte)overlay_index == 0x97 : j == ParallelWorlds.MasterSword;
         if (ceremony && item_receipt_method != 2)
         {
             ancilla_timer[ancilla] = 160; submodule_index = 43;
@@ -855,7 +857,7 @@ public static partial class Misc
         }
         else
         {
-            if (ancilla_step[ancilla] == 0 && j == 1) sound_effect_1 = (byte)(Link_CalculateSfxPan() | 0x2c);
+            if (ancilla_step[ancilla] == 0 && j == ParallelWorlds.MasterSword) sound_effect_1 = (byte)(Link_CalculateSfxPan() | 0x2c);
             else if (prize) music_control = (byte)(Link_CalculateSfxPan() | 0x13);
             else if (j != 0x3e && j != 0x17) sound_effect_2 = (byte)(Link_CalculateSfxPan() | 0xf);
             int method = item_receipt_method == 3 ? 0 : item_receipt_method;

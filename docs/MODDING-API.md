@@ -201,6 +201,7 @@ public abstract class Mod
     public virtual string Website => "";
     public Version ApiVersion { get; }   // read from the mod's library (the API it was built with): refused if major differs or minor is newer
     public virtual string[] Dependencies => [];   // "Id" or "Id>=1.2", loaded first; missing, older, broken or circular stops this mod
+    public virtual bool? OriginalGameOnly => null;   // 14.31: true: off with a hack (Parallel Worlds), launcher and log say so; false or null: runs
     public ModContext Context { get; }            // set before Load
     public abstract void Load(ModContext context);          // initialization: events, sprites, items, rooms, worlds...
     public virtual void LoadContent(ModContext context) { } // content: pictures, sounds, data files
@@ -1447,6 +1448,8 @@ Game.Graphics
     // behind every layer of the game, where it shows its backdrop color (later drawn = in front):
     void DrawBackdrop(ModImage, int frame, int x, int y, bool flipX = false, bool flipY = false);   // screen position
     void DrawBackdropWorld(ModImage, int frame, int x, int y);
+    void DrawBackdropStill(ModImage, int frame, int x, int y);   // 14.31: keeps its place on the screen between two frames too (motion smoothing)
+    void DrawWindowInFront(ModImage, int srcX, int srcY, int width, int height, int x, int y);   // 14.31: a window in the room onto a still picture
     void DrawBackdropTiled(ModImage, int frame, int offsetX, int offsetY);   // fills the view (parallax: -CameraX / 2)
     void HideGameLayers(bool background /*BG2*/, bool foreground /*BG1*/);   // this frame; tiles still collide
 }

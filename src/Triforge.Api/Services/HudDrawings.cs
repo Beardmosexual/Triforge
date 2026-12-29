@@ -84,6 +84,7 @@ public sealed partial class HudDrawings
     /// </summary>
     public static (int X, int Y, int Width, int Height) PartArea(HudPart part) => part switch
     {
+        _ when Hud.StatusIsHigh => Hud.PieceTiles((HudPiece)part),   // (Parallel Worlds)
         HudPart.MagicMeter => (2, 0, 3, 6),
         HudPart.ItemBox => (5, 0, 3, 4),
         HudPart.Rupees => (8, 0, 3, 2),
@@ -205,6 +206,12 @@ public sealed partial class HudDrawings
     // the tiles of a counter's number, or of the word over the hearts
     private static (int X, int Y, int Width, int Height) Number(HudPart part) => part switch
     {
+        _ when Hud.StatusIsHigh => part switch   // (Parallel Worlds: the bombs and arrows are counted in the item's box; no word over the hearts)
+        {
+            HudPart.Rupees => (4, 22, 4, 2), HudPart.Keys => (4, 20, 1, 2),
+            HudPart.Bombs when Ram.hud_cur_item == 4 => (26, 3, 2, 1), HudPart.Arrows when Ram.hud_cur_item == 1 => (26, 3, 2, 1),
+            _ => (0, 0, 0, 0),
+        },
         HudPart.Rupees => (Hud.NumberColumn(0), 1, Hud.NumberColumn(1) - Hud.NumberColumn(0) - 1, 1),
         HudPart.Bombs => (Hud.NumberColumn(1), 1, 2, 1),
         HudPart.Arrows => (Hud.NumberColumn(2), 1, 2, 1),
@@ -218,10 +225,11 @@ public sealed partial class HudDrawings
 
     private void Layout(ushort[] t)
     {
-        static bool In(int x, int y) => x >= 0 && x < 32 && y >= 0 && (y < 5 || y == 5 && x < 5);
+        bool high = Hud.StatusIsHigh;
+        bool In(int x, int y) => x >= 0 && x < 32 && y >= 0 && (y < (high ? t.Length / 32 : 5) || y == 5 && x < 5);
         if (_away)
         {
-            for (int i = 0; i < 6 * 32; i++)
+            for (int i = 0; i < t.Length; i++)
                 if (In(i % 32, i / 32))
                     t[i] = 0x207f;
             return;
@@ -230,16 +238,23 @@ public sealed partial class HudDrawings
         {
             var (x0, y0, w, h) = Number(part);
             for (int x = x0; x < x0 + w; x++)
-                if (h > 0) t[y0 * 32 + x] = 0x207f;
+                for (int y = y0; y < y0 + h; y++)
+                    t[y * 32 + x] = 0x207f;
         }
         if (_magic != MagicMeterColor.Green)   // (the palette of the meter's four tiles)
-            for (int y = 1; y <= 4; y++)
-                t[y * 32 + 3] = (ushort)(t[y * 32 + 3] & (_magic switch { MagicMeterColor.Blue => 0xefff, MagicMeterColor.Red => 0xe7ff, MagicMeterColor.Yellow => 0xebff, _ => 0xe3ff }));
+            for (int i = 0; i < (high ? 16 : 4); i++)
+            {
+                int at = high ? (2 + i / 8) * 32 + 4 + i % 8 : (1 + i) * 32 + 3;
+                if (high)
+                    t[at] = (ushort)(t[at] & ~0x1c00 | (_magic switch { MagicMeterColor.Blue => 3, MagicMeterColor.Red => 1, MagicMeterColor.Yellow => 2, _ => 0 }) << 10);
+                else
+                    t[at] = (ushort)(t[at] & (_magic switch { MagicMeterColor.Blue => 0xefff, MagicMeterColor.Red => 0xe7ff, MagicMeterColor.Yellow => 0xebff, _ => 0xe3ff }));
+            }
         if (_hearts != HeartColor.Red)   // (the hearts' tiles, whole, half and empty)
-            for (int i = 32; i < 4 * 32; i++)
-                if (i % 32 >= 18 && (t[i] & 0x3ff) is >= 0xa0 and <= 0xa4)
+            for (int i = high ? 0 : 32; i < (high ? 2 : 4) * 32; i++)
+                if ((high ? i % 32 < 18 : i % 32 >= 18) && (t[i] & 0x3ff) is >= 0xa0 and <= 0xa4)
                     t[i] = (ushort)(t[i] & ~0x1c00 | (_hearts switch { HeartColor.Blue => 3, HeartColor.Green => 7, _ => 2 }) << 10);
-        if (_arrows != HudArrows.ByBow)
+        if (_arrows != HudArrows.ByBow && !high)   // (that display has no picture of them)
             (t[Hud.ArrowsPictureColumn], t[Hud.ArrowsPictureColumn + 1]) = _arrows switch
             {
                 HudArrows.Silver => ((ushort)0x2486, (ushort)0x2487), HudArrows.Wooden => ((ushort)0x20a7, (ushort)0x20a9), _ => ((ushort)0x207f, (ushort)0x207f),

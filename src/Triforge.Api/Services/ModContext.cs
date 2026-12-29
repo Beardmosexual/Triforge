@@ -36,7 +36,7 @@ public sealed class ModContext
     {
         Mod = mod;
         Folder = folder;
-        Settings = new ModSettings(Path.Combine(folder, "settings.json"));
+        Settings = new ModSettings(Path.Combine(folder, "settings.json"), mod.Id);
         FileData = new ModFileData(mod.Id);
         Logger = new ModLogger(mod);
         (ServerPart, Server) = ServerHub.Of(mod);
@@ -674,7 +674,7 @@ public abstract class ModValues
     public T Get<T>(string key, T fallback = default)
     {
         if (!Values.TryGetValue(key, out var e))
-            return fallback;
+            return VersionDefault(key) is T of ? of : fallback;
         try { return e.Deserialize<T>(Json); }
         catch (JsonException) { return fallback; }
     }
@@ -700,6 +700,9 @@ public abstract class ModValues
     }
 
     private protected abstract void Changed();
+
+    // the value a key without one has in the game version played (null: the fallback asked for)
+    private protected virtual object VersionDefault(string key) => null;
 
     private protected void Read(string path)
     {
@@ -727,8 +730,9 @@ public abstract class ModValues
 /// <summary>A mod's settings, in its folder (settings.json); written at once when changed.</summary>
 public sealed class ModSettings : ModValues
 {
-    private readonly string _path;
-    internal ModSettings(string path) { _path = path; Read(path); }
+    private readonly string _path, _modId;
+    internal ModSettings(string path, string modId) { _path = path; _modId = modId; Read(path); }
+    private protected override object VersionDefault(string key) => ModsPerVersion.Default(Triforge.ZeldaGame.GameCode.Revision.Name, _modId, key);
 
     private static HashSet<ModSettings> s_held;   // changed since (Hold)
 

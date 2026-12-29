@@ -6,6 +6,7 @@ using System.Reflection;
 using System.Runtime.Loader;
 
 using Triforge.Api;
+using Triforge.ZeldaGame;
 
 namespace Triforge.Modding;
 
@@ -21,6 +22,8 @@ internal sealed class ModEntry
     internal bool Began;
     /// <summary>Why it is not running (empty when loaded).</summary>
     public string Problem { get; internal set; } = "";
+    /// <summary>Not running because it is made for the original game and a hack is played: no error (<see cref="Problem"/> says it).</summary>
+    public bool StaysOff { get; internal set; }
     internal ModContext Context;
     internal Assembly Assembly;
 }
@@ -112,6 +115,15 @@ internal static class ModLoader
                 e.Problem = ModApi.WhyNot(api);
             else if (e.Assembly != null && ModApi.ReachesBeneath(e.Assembly) is { Count: > 0 } beneath)
                 ModLog.Write("loader", ModLogLevel.Warning, $"{e.Mod.Id} references {string.Join(", ", beneath)}, the game's own code under the API: it may stop working at any version");
+            if (e.Problem.Length != 0 || !GameCode.Revision.IsHack)
+                continue;
+            if (Safe(() => e.Mod.OriginalGameOnly, out var only) is { } onlyError)
+                e.Problem = onlyError;
+            else if (ModsPerVersion.OriginalOnly(e.Mod.Id, only))
+            {
+                e.StaysOff = true;
+                e.Problem = $"made for the original game: off with {GameCode.Revision.Label}";
+            }
         }
 
         // Dependency order (a mod after the ones it needs, "Id" or "Id>=1.2"); a missing, too old or broken dependency
@@ -149,7 +161,10 @@ internal static class ModLoader
                 if (dep.Minimum != null && Safe(() => d.Mod.Version, out has) == null && !dep.Accepts(has) && e.Problem.Length == 0)
                     e.Problem = $"needs {dep.Id} {dep.Minimum} or newer, the one here is {has}";
                 else if (d.Problem.Length != 0 && e.Problem.Length == 0)
-                    e.Problem = $"needs the mod '{dep.Id}', which cannot run";
+                {
+                    e.StaysOff = d.StaysOff;
+                    e.Problem = d.StaysOff ? $"needs the mod '{dep.Id}', off with {GameCode.Revision.Label}" : $"needs the mod '{dep.Id}', which cannot run";
+                }
             }
             ordered.Add(e);
         }
@@ -159,7 +174,7 @@ internal static class ModLoader
         s_entries.Clear();
         s_entries.AddRange(ordered);
         foreach (var e in s_entries)
-            ModLoading.AddMod(e.Mod, e.Folder, e.Problem);   // a mod that cannot run: an error under its id
+            ModLoading.AddMod(e.Mod, e.Folder, e.Problem, e.StaysOff);   // a mod that cannot run: an error under its id
         var running = s_entries.Where(e => e.Problem.Length == 0).ToList();
         // The bar: the three phases of the mods that can run (looking for and checking them is quick).
         ModLoading.SetTotal(running.Count * 3);

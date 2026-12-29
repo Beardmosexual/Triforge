@@ -3092,6 +3092,8 @@ namespace Triforge.Snes
             public bool Front;                     // in front of the game's own sprites where both overlap
             public bool Shadow;                    // the game's own shadow of a sprite, drawn as a picture (the HD shadows add none there)
             public bool World;                     // among backObjs: placed in the world, it goes with the ground between two frames
+            public bool Still;                     // among backObjs: stays where it is on the screen between two frames (stillX, stillY)
+            public bool Window;                    // among extObjs: goes with the ground between two frames, what is seen in it stays still
             public int[] FrontRects;               // in front of them only in these rectangles (x0, y0, x1, y1 each, as X, Y)
             public string Of;                      // on the HUD: what it is a part of there (IHostServices.HudPicturePlace); null: nothing told
             public bool OnlyTold;                  // among hudPieces, not drawn: the program draws it (hudSheet)
@@ -3308,6 +3310,9 @@ namespace Triforge.Snes
 
         /// <summary>Front to back. Filled by the mod layer during a game frame, emptied before the next one.</summary>
         public readonly System.Collections.Generic.List<ExtObj> backObjs = new();
+        /// <summary>What the wide camera's own movement between two frames moves the picture being drawn by: taken back for a
+        /// <see cref="ExtObj.Still"/> one.</summary>
+        public int stillX, stillY;
         private ushort[] extBackColor;   // color | 0x8000, 0 = the game's backdrop
         private bool extBackLine;
 
@@ -3320,10 +3325,10 @@ namespace Triforge.Snes
             for (int n = 0; n < span.Length; n++)
             {
                 ref var o = ref span[n];
-                int row = line - o.Y;
+                int row = line - o.Y - (o.Still ? stillY : 0);
                 if ((uint)row >= (uint)o.Height || o.Image == null)
                     continue;
-                int x0 = o.X - viewShiftX;
+                int x0 = o.X - viewShiftX + (o.Still ? stillX : 0);
                 int src = (o.SrcY + (o.VFlip ? o.Height - 1 - row : row)) * o.Image.Width + o.SrcX;
                 int c0 = Math.Max(0, -(x0 + roomSide)), c1 = Math.Min(o.Width, roomWidth - roomSide - x0);
                 for (int c = c0; c < c1; c++)

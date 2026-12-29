@@ -434,6 +434,12 @@ public static partial class Dungeon
         palette_sp0l = dpi.pal1;
         palette_sp5l = dpi.pal2;
         palette_sp6l = dpi.pal3;
+        if (VersionTables.Bytes("kRoomSpritePalettes", null) is { } own && hdrIdx * 3 + 2 < own.Length)
+        {   // port: a hack whose rooms each name their sprites' colours (Parallel Worlds), not by the header's palette
+            palette_sp0l = own[hdrIdx * 3];
+            palette_sp5l = own[hdrIdx * 3 + 1];
+            palette_sp6l = own[hdrIdx * 3 + 2];
+        }
         if (GameHost.Enemies.PalettesFrom(hdrIdx) is int sp and >= 0 && sp < kDungPalinfos.Length)
         {   // port: a mod's room whose sprites take another palette's colors (a boss moved: its own room's)
             palette_sp0l = kDungPalinfos[sp].pal1;

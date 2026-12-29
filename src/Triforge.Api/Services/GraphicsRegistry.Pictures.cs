@@ -94,6 +94,24 @@ public sealed partial class GraphicsRegistry
     }
 
     /// <summary>
+    /// A window in front of everything, as <see cref="DrawScreenInFront"/>: a part of a picture (width x height pixels from srcX,
+    /// srcY) at a position on the screen. In the pictures the game's motion smoothing adds between two frames the window goes with
+    /// the ground, and what is seen in it stays still as a <see cref="DrawBackdropStill"/> does: give the picture some 48 pixels
+    /// more on each side of the part, for that.
+    /// </summary>
+    public void DrawWindowInFront(ModImage image, int srcX, int srcY, int width, int height, int x, int y)
+    {
+        if (image == null)
+            return;
+        if (width < 1 || height < 1 || srcX < 0 || srcY < 0 || srcX + width > image.Width || srcY + height > image.Height)
+            throw new ArgumentOutOfRangeException(nameof(width), "the part of the picture is not inside of it");
+        s_queue.Add((int.MaxValue - 1, s_queue.Count, new Ppu.ExtObj
+        {
+            Image = image.Pixels, SrcX = srcX, SrcY = srcY, Width = width, Height = height, X = x, Y = y, Priority = 3, Front = true, Window = true,
+        }));
+    }
+
+    /// <summary>
     /// Same as <see cref="DrawWorld(ModImage, int, int, int, int, bool, bool, bool)"/>, in front of the game's own sprites (Link included) where both
     /// overlap, as a post Link stands behind; among the mods' pictures the order by their foot stays.
     /// </summary>
@@ -199,7 +217,15 @@ public sealed partial class GraphicsRegistry
     public void DrawBackdrop(ModImage image, int frame, int x, int y, bool flipX = false, bool flipY = false) =>
         Behind(image, frame, x, y, flipX, flipY, world: false);
 
-    private void Behind(ModImage image, int frame, int x, int y, bool flipX, bool flipY, bool world)
+    /// <summary>
+    /// Same as <see cref="DrawBackdrop"/>, and it stays at its place on the screen in the pictures the game's motion smoothing adds
+    /// between two frames too, while the room and the wide camera move over it: what is very far away (the land under a tower,
+    /// a sky). <see cref="DrawBackdrop"/> moves with the wide camera in them and trembles by a pixel or two.
+    /// </summary>
+    public void DrawBackdropStill(ModImage image, int frame, int x, int y, bool flipX = false, bool flipY = false) =>
+        Behind(image, frame, x, y, flipX, flipY, world: false, still: true);
+
+    private void Behind(ModImage image, int frame, int x, int y, bool flipX, bool flipY, bool world, bool still = false)
     {
         if (image == null)
             return;
@@ -207,7 +233,7 @@ public sealed partial class GraphicsRegistry
         s_back.Add(new Ppu.ExtObj
         {
             Image = image.Pixels, SrcX = sx, SrcY = sy, Width = image.FrameWidth, Height = image.FrameHeight,
-            X = x, Y = y, HFlip = flipX, VFlip = flipY, World = world,
+            X = x, Y = y, HFlip = flipX, VFlip = flipY, World = world, Still = still,
         });
     }
 
