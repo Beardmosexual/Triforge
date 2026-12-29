@@ -11,6 +11,12 @@ One kind of event that tells only that it happened (a person talked to, the cont
 
 **Reached with** `Game.Benchmarks.Ended`, `Game.Controls.Changed`, `Game.Replay.Ended`
 
+**Constructors**
+
+| Member | What it does |
+|---|---|
+| `GameEvent(string name)` | An event of a mod's own, for other mods to subscribe to (the game's are in `Game.Events`): the mod keeps it where they reach it and raises it. `name`: Shown in the log when a handler fails: "MyMod.FloorCleared". |
+
 **Properties**
 
 | Member | What it does |
@@ -21,6 +27,7 @@ One kind of event that tells only that it happened (a person talked to, the cont
 
 | Member | What it does |
 |---|---|
+| `void Raise()` | Tells every handler, now (as [GameEvent.Raise](GameEvent-T)). |
 | `IDisposable Subscribe(Action handler)` | Calls `handler` each time the event happens. Returns a token that unsubscribes. |
 | `IDisposable Subscribe(Action handler, HandlerOrder order)` | The same, before or after the other mods' handlers. |
 | `void Unsubscribe(Action handler)` | Stops calling `handler` (as disposing its token does). |

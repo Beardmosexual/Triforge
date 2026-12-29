@@ -85,6 +85,7 @@ Game.Enemies[EnemyId.Octorok].Spawned.Subscribe(e => e.Actor.Properties.Set(enra
 | `Version` | major.minor.patch. A fix is published with a new version: the game replaces an installed mod when the version differs. |
 | `ApiVersion` | The API the mod was built for. A mod built for another major version of the API is refused, and the loading screen says so. |
 | `Dependencies` | The mods it needs, loaded before it: `"OtherMod"`, or `"OtherMod>=1.2"`. If one is missing or too old, the mod is not loaded and the loading screen says why. |
+| `OriginalGameOnly` | `true`: the mod is made for the original game and stays off with a hack ([Parallel Worlds](Supported-Game-Versions)), where the items, places and story are others. The launcher and the log say so in one line; with the original game nothing changes. `false`: it runs with a hack too. Not said: it runs, unless it is an older package Triforge knows to be for the original game. |
 
 ```csharp
 public override string Website => "https://example.org/my-mod";

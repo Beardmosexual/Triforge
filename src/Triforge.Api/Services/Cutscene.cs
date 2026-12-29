@@ -17,7 +17,7 @@ namespace Triforge.Api;
 /// </code>
 /// One cutscene runs at a time; starting one while another runs queues it after.
 /// </summary>
-public sealed class Cutscene
+public sealed partial class Cutscene
 {
     /// <summary>A new cutscene, empty: add its steps, then play it.</summary>
     public Cutscene() { }
@@ -30,6 +30,9 @@ public sealed class Cutscene
         public Func<int, bool> Update;   // frame of the step (0 first) -> done
         public Buttons Held;
         public bool PassButtons;          // the player's own buttons (to read a text)
+        public Action Skip;               // what is left of it, done at once
+        public bool Stops;                // a scene skipped goes on from here
+        public Action Cut;                // stopped in the middle (its boxes closed, its people let go)
     }
 
     /// <summary>Link walks to world point (x, y) (his top left), the game's way; he stops if he cannot go on.</summary>
@@ -37,7 +40,7 @@ public sealed class Cutscene
     {
         _steps.Add(() =>
         {
-            var st = new Step();
+            var st = new Step { Skip = () => (PlayerCharacter.Instance.X, PlayerCharacter.Instance.Y) = (x, y) };
             int stuck = 0, lastX = -1, lastY = -1;
             st.Update = f =>
             {
@@ -67,6 +70,11 @@ public sealed class Cutscene
             // From where Link is once he can walk (the step may start while he still comes in through a door).
             Step inner = null;
             var st = new Step();
+            st.Skip = () =>
+            {
+                if (inner != null) inner.Skip();
+                else (PlayerCharacter.Instance.X, PlayerCharacter.Instance.Y) = (PlayerCharacter.Instance.X + dx, PlayerCharacter.Instance.Y + dy);
+            };
             st.Update = f =>
             {
                 if (inner == null)
@@ -140,10 +148,12 @@ public sealed class Cutscene
     {
         _steps.Add(() =>
         {
+            SceneStage.Watched = null;
             GameCamera.Instance.PanTo(x, y, speed);
             int lastX = -1, lastY = -1, still = 0;
             return new Step
             {
+                Skip = () => GameCamera.Instance.PanTo(x, y, 16),
                 Update = f =>
                 {
                     // Done once the camera's point is there and the view stopped following it (it may stop
@@ -163,7 +173,7 @@ public sealed class Cutscene
         _steps.Add(() =>
         {
             GameCamera.Instance.ZoomTo(zoom, frames);
-            return new Step { Update = f => f >= frames };
+            return new Step { Update = f => f >= frames, Skip = () => GameCamera.Instance.ZoomTo(zoom, 1) };
         });
         return this;
     }
@@ -180,8 +190,9 @@ public sealed class Cutscene
             frames += Math.Max(1, shot.Frames);
         _steps.Add(() =>
         {
+            SceneStage.Watched = null;
             GameCamera.Instance.Play(shots);
-            return new Step { Update = f => GameCamera.Instance.Arrived || f > frames + 60 * 10 };
+            return new Step { Update = f => GameCamera.Instance.Arrived || f > frames + 60 * 10, Skip = () => { if (shots.Length != 0) GameCamera.Instance.Play(shots[^1] with { Frames = 1 }); } };
         });
         return this;
     }
@@ -191,8 +202,9 @@ public sealed class Cutscene
     {
         _steps.Add(() =>
         {
+            SceneStage.Watched = null;
             GameCamera.Instance.Follow(speed);
-            return new Step { Update = f => !GameCamera.Instance.IsLed || f > 60 * 30 };
+            return new Step { Update = f => !GameCamera.Instance.IsLed || f > 60 * 30, Skip = () => GameCamera.Instance.Follow(16) };
         });
         return this;
     }
@@ -200,7 +212,7 @@ public sealed class Cutscene
     /// <summary>Runs an action of the mod (spawn a sprite, play a sound, give an item...).</summary>
     public Cutscene Do(Action action)
     {
-        _steps.Add(() => new Step { Update = f => { action(); return true; } });
+        _steps.Add(() => new Step { Update = f => { action(); return true; }, Skip = action });
         return this;
     }
 
@@ -214,20 +226,53 @@ public sealed class Cutscene
     /// <summary>Runs the cutscene from its first step (after the one running, if any); it can be run again later.</summary>
     public void Start()
     {
-        _index = -1;
-        _step = null;
+        Rewind();
         GameCutscenes.Instance.Queue(this);
     }
 
     // ---- Running ----
 
-    private int _index = -1, _frame;
+    private int _index = -1, _frame, _clock;
     private Step _step;
+    private Cutscene _root;                              // (a part of a scene: the scene)
+    private readonly List<Cutscene> _side = new();       // parts that go on beside its steps
+
+    private Cutscene Root => _root ?? this;
+
+    private void Rewind()
+    {
+        TakeOut();
+        (_index, _step, _clock) = (-1, null, 0);
+        _side.Clear();
+        _cast.Clear();
+    }
+
+    private readonly List<SceneActor> _cast = new();     // those it has moved
+
+    private void Has(SceneActor who)
+    {
+        if (!Root._cast.Exists(a => a.Is(who)))
+            Root._cast.Add(who);
+    }
 
     // One frame of the cutscene, after the game's frame: false once it is over.
     internal bool Advance()
     {
-        while (true)
+        if (_root == null)
+            foreach (var who in _cast)
+                who.Hold();
+        bool on = Steps();
+        foreach (var part in _side.ToArray())
+            if (!part.Advance())
+                _side.Remove(part);
+        if (_root == null)
+            _clock++;
+        return on || _side.Count != 0;
+    }
+
+    private bool Steps()
+    {
+        while (_index < _steps.Count)
         {
             if (_step == null)
             {
@@ -241,8 +286,61 @@ public sealed class Cutscene
                 return true;
             _step = null;   // the next step starts in this same frame (actions, a walk's first buttons)
         }
+        return false;
     }
 
-    internal Buttons Held => _step?.Held ?? 0;
-    internal bool PassButtons => _step?.PassButtons ?? false;
+    // All that is left of it at once, up to a step that has to be played: true when it stands there now.
+    internal bool Jump()
+    {
+        _step?.Cut?.Invoke();
+        foreach (var part in _side.ToArray())
+            part.Jump();
+        _side.Clear();
+        var step = _step;
+        while (true)
+        {
+            if (step != null)
+            {
+                if (step.Stops && _root == null)
+                {
+                    if (step != _step)
+                        (_step, _frame) = (step, 0);
+                    return true;
+                }
+                step.Skip?.Invoke();
+            }
+            _step = null;
+            if (_index >= _steps.Count || ++_index >= _steps.Count)
+                break;
+            step = _steps[_index]();
+        }
+        foreach (var part in _side.ToArray())   // (those it had just begun)
+            part.Jump();
+        _side.Clear();
+        return false;
+    }
+
+    internal void Cut()
+    {
+        _step?.Cut?.Invoke();
+        foreach (var part in _side)
+            part.Cut();
+        _side.Clear();
+    }
+
+    internal Buttons Held
+    {
+        get
+        {
+            var held = _step?.Held ?? 0;
+            foreach (var part in _side)
+                held |= part.Held;
+            return held;
+        }
+    }
+
+    /// <summary>It stands at a step that has to be played.</summary>
+    internal bool IsStopped => _step?.Stops ?? false;
+
+    internal bool PassButtons => (_step?.PassButtons ?? false) || _side.Exists(p => p.PassButtons);
 }

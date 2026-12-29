@@ -13,7 +13,7 @@ A member of a [Fighter.Squad](Fighter): what a strategy knows of it, and how it 
 
 | Member | What it does |
 |---|---|
-| `Abilities Abilities { get; }` | What its kind can do ([CreatureType.Abilities](CreatureType)). |
+| `Abilities Abilities { get; }` | What it can do: its kind, with its traits ([Sprite.Abilities](Sprite)). |
 | `int AlertLeft { get; }` | Frames left before it gives up on what it knew. |
 | `Fighter CalledBy { get; }` | The one whose call it heard; null: it saw for itself. |
 | `bool CanSeeTarget { get; }` | No wall is between it and its target. |
@@ -37,15 +37,16 @@ A member of a [Fighter.Squad](Fighter): what a strategy knows of it, and how it 
 | `(int, int) Ahead(int shotSpeed, double skill = 1)` | Where to aim for a shot of that speed (1/16 pixel a frame) to meet its target; `skill`: 1 right there, 0 where it is now. |
 | `(int, int) Among()` | Its own number among the members at the same strategy against the same target (0 first, by slot), and how many they are. |
 | `void Call(int range)` | It calls the members within `range` pixels: they know of the target too. |
-| `bool Can(Abilities what)` | Its kind can do all of these. |
+| `bool Can(Abilities what)` | It can do all of these. |
 | `T Data<T>()` | A strategy's own data on it: made the first time, gone when it takes up another. |
 | `void Face()` | Faces its target. |
 | `WalkState GoTo(IPlaced other, int speed)` | Goes to another thing. |
 | `WalkState GoTo(int x, int y, int speed, int keepOut = 0)` | Goes to a place by a way around the walls, for this frame. `keepOut`: it goes around its target too, no nearer than that many pixels. |
+| `bool Has(Trait trait)` | It has this trait: `me => me.Has(Game.Traits.Elite)`. |
 | `bool Is(params EnemyId[] kinds)` | It is of one of these kinds. |
 | `void Leave()` | It is done with its strategy: it thinks again at its next frame, and rests from this one ([Tactic.Rest](Tactic)). |
 | `bool Sees(IPlaced other)` | It sees something: within the squad's [Squad.Sight](Squad), no wall between, and before it (on the alert, or right beside it: any way). |
 | `Sprite Shoot(Shot projectile, int speed, double skill = 1, Action<Sprite> onReady = null)` | Shoots something at its target, ahead of it as well as it judges ([Fighter.Ahead](Fighter)). Null when there is no room for one more sprite. |
 | `void Stand()` | Stays where it is, facing its target. |
 
-**Types used here:** [Abilities](Abilities), [ActorType](ActorType), [EnemyId](EnemyId), [IPlaced](IPlaced), [Shot](Shot), [Sprite](Sprite), [Squad](Squad), [Tactic](Tactic), [WalkState](WalkState)
+**Types used here:** [Abilities](Abilities), [ActorType](ActorType), [EnemyId](EnemyId), [IPlaced](IPlaced), [Shot](Shot), [Sprite](Sprite), [Squad](Squad), [Tactic](Tactic), [Trait](Trait), [WalkState](WalkState)

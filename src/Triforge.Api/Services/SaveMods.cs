@@ -40,7 +40,9 @@ internal static class SaveMods
         if (saved == null)
             return null;
         var now = Running();
-        var missing = saved.Where(s => !now.Any(n => string.Equals(n.Id, s.Id, StringComparison.OrdinalIgnoreCase))).ToList();
+        // (a mod that stays off with this version is not missed: it has no part in the file)
+        var missing = saved.Where(s => !now.Any(n => string.Equals(n.Id, s.Id, StringComparison.OrdinalIgnoreCase))
+            && !ModLoader.Entries.Any(e => e.StaysOff && string.Equals(e.Mod.Id, s.Id, StringComparison.OrdinalIgnoreCase))).ToList();
         var changed = saved.Select(s => (s, n: now.FirstOrDefault(n => string.Equals(n.Id, s.Id, StringComparison.OrdinalIgnoreCase))))
             .Where(p => p.n != null && p.n.Version != p.s.Version).Select(p => (p.s, p.n.Version)).ToList();
         var added = now.Where(n => !saved.Any(s => string.Equals(n.Id, s.Id, StringComparison.OrdinalIgnoreCase))).ToList();

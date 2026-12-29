@@ -260,6 +260,12 @@ name, author, owner, description, license, website, tags and picture addresses f
   waiting. `rom.add`, `rom.recognise` and `data.addShared` only take a file the player picked in the system's dialog
   during this session, of a sensible size and extension; a dropped file is refused past 200 MB.
 
+## A hack given as a patch
+
+Parallel Worlds is added like a ROM: its `.ips`, or the `.zip` it is downloaded in, put on the USA ROM the player added
+before (`GameData`), or its ROM already patched. The result is known by its SHA-1, any other is refused with what to do.
+A profile can play both games: `Profile` counts the saves of the game it plays, the copies (`Backups`) hold them all.
+
 ## The controller
 
 `ui/pad.js` (computers; a phone gives its page a controller as keys, `Assets.Page(phone: true)` leaves it out): the cross or the

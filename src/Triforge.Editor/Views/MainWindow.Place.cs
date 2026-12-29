@@ -58,6 +58,20 @@ public sealed partial class MainWindow
         bool area = OpenPaints, field = _open.Kind == MapKind.Field;
 
         bool events = _layer == EditLayer.Events;
+        if (TerrainTools && !events && (area || room))
+        {
+            if (room) _paletteHost.Children.Add(ShapeButton());
+            if(room)
+            {
+                var furnish=new Button {Content="Furnish room…",HorizontalAlignment=HorizontalAlignment.Stretch,
+                    HorizontalContentAlignment=HorizontalAlignment.Center,Margin=new Thickness(4,0,4,4)};
+                furnish.Click+=(_,_)=>_ = ShapePaint("Furnish room");
+                _paletteHost.Children.Add(furnish);
+                if(HasHomeLinks(_open.Id))_paletteHost.Children.Add(HomeNavigation(_open.Id));
+            }
+        }
+        if (TerrainTools && area && !events) _paletteHost.Children.Add(BrushControls());
+        if (TerrainTools && room && !events) _paletteHost.Children.Add(RoomBrushControls());
         // the things used lately (this layer's, this kind of map's)
         var recent = _recent.Where(r => r.Room == room && (r.Key.StartsWith("o:") || r.Key.StartsWith("p:")) != events && Matches(r.Name, find)).Take(5).ToList();
         if (recent.Count > 0)
@@ -515,6 +529,16 @@ public sealed partial class MainWindow
 
     private void MapPressed(PixelPoint c, bool right)
     {
+        if(GeneratorsOpen)return;
+        if(PaintingOnMap)
+        {
+            if(Shapes is {Inline:true} draft)
+            {
+                draft.CanvasMap.BeginDraft(c,right);
+                _map.InvalidateVisual();
+            }
+            return;
+        }
         if (_open == null) return;
         // the right button in a layer of tiles: what is under the mouse taken (RPG Maker's way; a drag: a block of tiles)
         if (right) { if (!EventsOn) PickAt(c); return; }
@@ -548,6 +572,7 @@ public sealed partial class MainWindow
             _ = Put(_placing, c);
             return;
         }
+        if (room && ActiveGroup != null) { StartGroup(c); return; }
         if (room) { _routed = 'r'; RoomPressed(c, false); return; }
         _routed = 't';
         if (!CanPaint) return;
@@ -568,10 +593,7 @@ public sealed partial class MainWindow
         {
             case PaintTool.Pencil:
                 // Shift: a straight line from the pencil's last place
-                if ((keys & KeyModifiers.Shift) != 0 && _lastStamp is { } last && last.Map == _open.Id)
-                    foreach (var p in LineCells(last.Cell, c)) Stamp(p);
-                else Stamp(c);
-                _lastStamp = (_open.Id, c);
+                PencilStart(c, (keys & KeyModifiers.Shift) != 0);
                 break;
             case PaintTool.Rectangle:
             case PaintTool.Ellipse: ShowRectangle(Span(c, c)); break;
@@ -589,16 +611,27 @@ public sealed partial class MainWindow
         _strokeBefore = (int[,])Painted.Clone();
         ClearTerrainStroke();
         ClearSurfaceStroke();
+        StartDepth();
         _rectShown = null;
     }
 
     private void MapDragged(PixelPoint c)
     {
+        if(PaintingOnMap)
+        {
+            if(Shapes is {Inline:true} draft)
+            {
+                draft.CanvasMap.DragDraft(c);
+                _map.InvalidateVisual();
+            }
+            return;
+        }
         switch (_routed)
         {
             case 'b' or 'm' or 'h': SelectDragged(c); return;
             case 'x': EraseGather(c); return;
             case 'e': EventDragged(EventCell(c)); return;
+            case 'j': DragGroup(c); return;
             case 'r': RoomDragged(c); return;
             case 't': break;
             default: return;
@@ -606,7 +639,7 @@ public sealed partial class MainWindow
         if (_picking) { _map.Chosen = Span(_strokeStart, c); return; }
         if (!_painting) return;
         // the pencil and the eraser leave no hole when the mouse goes fast
-        if (_tool == PaintTool.Pencil) { foreach (var p in LineCells(_dragLast, c)) Stamp(p); _lastStamp = (_open.Id, c); }
+        if (_tool == PaintTool.Pencil) PencilTo(c);
         else if (_tool == PaintTool.Terrain) { foreach (var p in LineCells(_dragLast, c)) GrowTerrain(p); }
         else if (_tool == PaintTool.Surface) { foreach(var p in LineCells(_dragLast,c)) GrowSurface(p); }
         else if (_tool == PaintTool.Eraser) EraseTiles(LineCells(_dragLast, c));
@@ -616,6 +649,22 @@ public sealed partial class MainWindow
 
     private void MapReleased(PixelPoint c)
     {
+        if(PaintingOnMap)
+        {
+            if(Shapes is {Inline:true} draft)
+            {
+                draft.CanvasMap.EndDraft(c);
+                if(draft.VisitRoom>0 && Find(Maps,MapKind.Room,draft.VisitRoom) is {} room)
+                {
+                    LeavePaint();
+                    _=Open(room);
+                    return;
+                }
+                _map.InvalidateVisual();
+                if(draft.Instant) ApplyPaint(true);
+            }
+            return;
+        }
         char routed = _routed;
         _routed = '\0';
         switch (routed)
@@ -623,6 +672,7 @@ public sealed partial class MainWindow
             case 'b' or 'm' or 'h': _routed = routed; SelectReleased(c); _routed = '\0'; return;
             case 'x': EraseRelease(); return;
             case 'e': EventReleased(EventCell(c)); return;
+            case 'j': EndGroup(c); return;
             case 'r': RoomReleased(c); return;
             case 't': break;
             default: return;
@@ -656,6 +706,7 @@ public sealed partial class MainWindow
         if (_tool == PaintTool.Surface && c != _dragLast)
             foreach(var p in LineCells(_dragLast,c)) GrowSurface(p);
         _painting = false;
+        _terrain = null;
         _map.Chosen = null;
         try { EndStroke(); }
         finally { ClearTerrainStroke(); ClearSurfaceStroke(); }

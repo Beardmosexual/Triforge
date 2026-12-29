@@ -174,6 +174,7 @@ public sealed class TriforgeEngine : Game
             case "hud": Presentation.Ui.UiScreens.Open(new Presentation.Ui.HudLayoutScreen()); break;
             case "options": Presentation.Ui.UiScreens.Open(new Presentation.Ui.OptionsScreen()); break;
             case "buttons": Presentation.Ui.UiScreens.Open(new Presentation.Ui.ButtonsScreen()); break;
+            case "layout": Presentation.Ui.PadLayoutScreen.Show(); break;
         }
         _saves.Load();
         _panel?.Started();
@@ -293,6 +294,8 @@ public sealed class TriforgeEngine : Game
         ReplayPlayer.Update(IsActive || scriptedKeys);
         if (!_testRun.Active && !HiddenRun.Active || LaunchArgs.Has("TF_BUGTELL"))   // (a run nobody sees would wait for its answer for ever)
             ReportBug.TellOnce();
+        if (!_testRun.Active && !HiddenRun.Active && !ReplayPlayer.Active || LaunchArgs.Has("TF_PADASK"))
+            Presentation.Ui.PadLayoutScreen.AskOnce();
         if (_speedAt <= _runner.FrameCount)   // (--TF_SPEEDTEST=FRAME: the speed test from that frame of the game)
         {
             _speedAt = null;

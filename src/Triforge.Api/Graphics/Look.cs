@@ -67,10 +67,14 @@ public class Look : ILook
             int n = count == 0 ? 0 : frame_counter / Math.Max(1, FrameTime) % count;
             frame = Frames != null ? Frames[n] : n;
         }
-        int x = actor.X + OffsetX, y = actor.Y + OffsetY;
+        DrawFrame(actor, priority, frame, OffsetX, OffsetY, MirrorWhenFacingLeft && actor.Facing == Facing.Left);
+    }
+
+    private protected void DrawFrame(Actor actor, int priority, int frame, int x, int y, bool mirrored)
+    {
         if (Shadow && actor.Z > 0)
             GraphicsRegistry.Instance.DrawWorld(Shadow_, 0, actor.X + 2, actor.Y + 10, priority);
-        GraphicsRegistry.Instance.DrawWorld(Image, frame, x, y - actor.Z, priority, MirrorWhenFacingLeft && actor.Facing == Facing.Left);
+        GraphicsRegistry.Instance.DrawWorld(Image, frame, actor.X + x, actor.Y + y - actor.Z, priority, mirrored);
     }
 
     // the game's small shadow, as the mods' sprites draw it
@@ -200,7 +204,7 @@ internal static class LookRunner
         if (s_installed)
             return;
         s_installed = true;
-        ModHost.Enemies.LookWatches = k => ActorTable.At(k) is { } a && (a.ActiveLook != null || a.IsScaled);
+        ModHost.Enemies.LookWatches = k => ActorTable.At(k) is { } a && (a.ActiveLook != null || a.IsScaled || TraitRunner.Colors(k));
         ModHost.Enemies.LookDrawn = SpriteDrawn;
         ModHost.Items.AncillaBeforeDraw = AncillaDrawing;
         ModHost.Items.AncillaAfterDraw = AncillaDrawn;
@@ -219,11 +223,11 @@ internal static class LookRunner
         if (a == null)
             return;
         var look = a.ActiveLook;
-        bool scaled = a.IsScaled;
-        if (look == null && !scaled)
+        bool scaled = a.IsScaled, painted = TraitRunner.Colors(k) && a.State is (SpriteState)6 or (SpriteState)9 or (SpriteState)10 or (SpriteState)11;   // (not its flames, its splash)
+        if (look == null && !scaled && !painted)
             return;
         int st = (int)a.State;
-        if (st is not (6 or 9 or 10 or 11) && look != null && !scaled)
+        if (st is not (6 or 9 or 10 or 11) && look != null && !scaled && !painted)
             return;
         if (look != null && st is not (6 or 9 or 10 or 11))
             look = null;   // falling, drowning, burning: the game's picture (at its size)
@@ -234,6 +238,8 @@ internal static class LookRunner
         (Bank, Colors) = (Triforge.ZeldaGame.Sprite.BankOf(k), ModHost.Enemies.ColorsOf(k));
         Draw(a, look, priority);
         (Bank, Colors) = (null, null);
+        if (painted)
+            TraitRunner.Paint(k, mark);
         if (scaled)
             ScaleDrawn(a, mark);
     }
@@ -243,7 +249,8 @@ internal static class LookRunner
     {
         if (ActorTable.At(k) is not { } a)
             return false;
-        if (!a.IsScaled)
+        bool painted = TraitRunner.Colors(k);
+        if (!a.IsScaled && !painted)
             return a.ActiveLook != null;
         int mark = GraphicsRegistry.Instance.QueueMark;
         if (a.ActiveLook is { } look)
@@ -253,13 +260,16 @@ internal static class LookRunner
             try { type.Draw(s); }
             catch (Exception ex) { ModLog.Error(type.Mod, $"{type.FullId}.Draw", ex); }
         }
-        ScaleDrawn(a, mark);
+        if (painted)
+            TraitRunner.Paint(k, mark);
+        if (a.IsScaled)
+            ScaleDrawn(a, mark);
         return true;
     }
 
     // What was drawn of an actor since mark, at its size around its feet (the bottom middle of its 16 x 16 body).
     private static void ScaleDrawn(Actor a, int mark) =>
-        GraphicsRegistry.Instance.ScaleSince(mark, a.ActiveScale, a.X + 8 - BG2HOFS_copy2, a.Y + 16 - BG2VOFS_copy2);
+        GraphicsRegistry.Instance.ScaleSince(mark, a.ActiveScale, a.X + 8 - Triforge.ZeldaGame.FarObjects.ViewX, a.Y + 16 - Triforge.ZeldaGame.FarObjects.ViewY);
 
     private static void AncillaDrawing(int k)
     {
@@ -316,7 +326,7 @@ internal static class LookRunner
                 priority = g_ram[at + 3] >> 4 & 3;
             int ext = g_ram[0xa20 + (i >> 2)];
             int x = g_ram[at] | (ext & 1) << 8, y = g_ram[at + 1];
-            Pieces.Add(new Piece(Triforge.ZeldaGame.Oam.ShownX(i >> 2, x), y >= 0xe0 ? y - 256 : y, g_ram[at + 2] | (g_ram[at + 3] & 1) << 8, g_ram[at + 3], (ext & 2) != 0 ? 16 : 8));
+            Pieces.Add(new Piece(Triforge.ZeldaGame.Oam.ShownX(i >> 2, x) + Triforge.ZeldaGame.FarObjects.Off.X, (y >= 0xe0 ? y - 256 : y) + Triforge.ZeldaGame.FarObjects.Off.Y, g_ram[at + 2] | (g_ram[at + 3] & 1) << 8, g_ram[at + 3], (ext & 2) != 0 ? 16 : 8));
             g_ram[at + 1] = 0xf0;
         }
         return priority < 0 ? 2 : priority;

@@ -100,8 +100,8 @@ public sealed partial class RoomRegistry
     {
         CheckId(room);
         ArgumentNullException.ThrowIfNull(definition);
-        if (definition.Blocks.Count + definition.Torches.Count > 16)
-            throw new ArgumentException("A room has room for 16 blocks and torches together (the game's per-room object slots)");
+        if (definition.Blocks.Count + definition.Torches.Count > ObjectSlots.Max)
+            throw new ArgumentException($"A room holds {ObjectSlots.Max} blocks, torches and pots together");
         GameTables();
         s_rooms[room] = definition.Clone();
         SetFrame(room, definition);
@@ -144,6 +144,7 @@ public sealed partial class RoomRegistry
         Ram.Set_save_dung_info(room, 0);
         RoomStore.ExtDoors.Remove(room);
         if (RoomStore.ExtPots != null) RoomStore.SetExt(RoomStore.ExtPots, room, 0);
+        RoomStore.MorePots.Remove(room);
         RoomStore.ExtChestsOpen.Remove(room);
         Ram.sprite_where_in_room[room] = 0;
         RoomStore.ForgetObjects(room);
@@ -422,11 +423,12 @@ public sealed partial class RoomRegistry
         else
             SpawnModSprites(room);
         EventHub.Instance.World.RoomReady.Raise(new RoomArgs(WorldRegistry.Instance.Rooms[RoomStore.PlayedAs(room)]));
+        ModHooks.SpritesAreBack = false;
     }
 
     private void SpawnModSprites(int room)
     {
-        if (!s_rooms.TryGetValue(room, out var d) || d.ModSprites.Count == 0)
+        if (ModHooks.SpritesAreBack || !s_rooms.TryGetValue(room, out var d) || d.ModSprites.Count == 0)
             return;
         foreach (var s in d.ModSprites)
             ModSpriteRunner.Instance.Spawn(s.Type, WorldX(room, s.X), WorldY(room, s.Y));
@@ -460,6 +462,7 @@ public sealed partial class RoomRegistry
                 if (!IsNewRoomId(topLeftRoom + dx + dy * 16))
                     throw new ArgumentOutOfRangeException(nameof(topLeftRoom), $"Room {topLeftRoom + dx + dy * 16:x} is not a new room id");
         DungBigRoom.Define(topLeftRoom, widthRooms, heightRooms, openSeams);
+        DungBigRoom.SetRules(topLeftRoom, DungBigRoom.Rules.None);
         BossesAway.Start(anywhere: false);   // (the boss of a part Link did not come in by)
         for (int dy = 0; dy < heightRooms; dy++)
             for (int dx = 0; dx < widthRooms; dx++)
@@ -475,6 +478,16 @@ public sealed partial class RoomRegistry
             Rebuild();
         DungBigRoom.AllocExtSlot ??= ModSpriteRunner.Instance.AllocGameSlot;
         DungBigRoom.AttributesLoaded ??= TileRegistry.Instance.ApplyRoomAttributes;
+    }
+
+    /// <summary>
+    /// <see cref="SetBigRoom(RoomId, int, int, bool)"/>, its rooms doing by themselves what <paramref name="rules"/> say as Link walks from one to
+    /// another (<see cref="BigRoomRules.RoomByRoom"/>: each as if it were loaded by itself).
+    /// </summary>
+    public void SetBigRoom(RoomId topLeftRoom, int widthRooms, int heightRooms, bool openSeams, BigRoomRules rules)
+    {
+        SetBigRoom((int)topLeftRoom, widthRooms, heightRooms, openSeams);
+        DungBigRoom.SetRules((int)topLeftRoom, (DungBigRoom.Rules)rules);
     }
 
     /// <summary>The big room a room is part of (its top left room and size in rooms), null when none.</summary>

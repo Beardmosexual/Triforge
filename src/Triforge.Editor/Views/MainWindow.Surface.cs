@@ -20,7 +20,7 @@ public sealed partial class MainWindow
     private uint[][] _regionPalette;
     internal readonly ComboBox SurfacePicker = new() { ItemsSource=RegionMaterial.Names, SelectedIndex=0, MinWidth=150, IsVisible=false, Margin=new Thickness(10,2,10,8), HorizontalAlignment=Avalonia.Layout.HorizontalAlignment.Stretch };
     private bool RegionSurface => SurfacePicker.SelectedIndex > 0;
-    private int RegionMaterialCode => SurfacePicker.SelectedIndex == 7 ? 0 : SurfacePicker.SelectedIndex + 31;
+    private int RegionMaterialCode => RegionMaterial.Codes[SurfacePicker.SelectedIndex];
 
     private void SurfacePickerChanged()
     {
@@ -68,9 +68,13 @@ public sealed partial class MainWindow
         for(int i=0;i<_surfaceRecipes.Count;i++) _surfaceIds.TryAdd(_surfaceRecipes[i],i);
         try
         {
-            var sources = RegionSurface ? new[]{_surfaceGround,52,171,198} : new[]{_surfaceGround,_surfaceMaterial};
+            var sources = (RegionSurface ? new[]{_surfaceGround,52,171,198} : new[]{_surfaceGround,_surfaceMaterial})
+                .Select(t=>(Look:_surfaceLook,Tile:t));
+            if(RegionSurface && (RegionMaterial.BiomeCode(_surfaceMaterial) || _surfaceRecipes.Any(r=>r.Algorithm==3)))
+                sources=sources.Concat(BiomeMaterial.Sources);
+            var selected=sources.Distinct().ToArray();
             var loaded = GameEngine.RunFirst(() => (
-                sources.Distinct().ToDictionary(t=>(_surfaceLook,t),t=>SurfaceRecipe.LocalTile(_surfaceLook,t)),
+                selected.ToDictionary(t=>(t.Look,t.Tile),t=>SurfaceRecipe.LocalTile(t.Look,t.Tile)),
                 RegionSurface ? SurfaceRecipe.LocalPalette(_surfaceLook) : null
             )).GetAwaiter().GetResult();
             _surfacePixels=loaded.Item1;_regionPalette=loaded.Item2;
@@ -99,7 +103,7 @@ public sealed partial class MainWindow
                 var r = _surfaceRecipes[i];
                 if(r.Look==_surfaceLook && r.Ground==_surfaceGround)
                 {
-                    if(RegionSurface && r.Algorithm==2)_regionOwners[(x,y)]=r.Material;
+                    if(RegionSurface && r.Algorithm is 2 or 3)_regionOwners[(x,y)]=r.Material;
                     if(!RegionSurface && r.Algorithm==1 && r.Material==_surfaceMaterial)_surfaceCells.Add((x,y));
                 }
             }
@@ -161,8 +165,9 @@ public sealed partial class MainWindow
             }
             bool uniform=around.All(v=>v==center);
             if(uniform && center==0){output.Add((p.X,p.Y,_surfaceGround));continue;}
-            int variant=RegionMaterial.Fleck(p.X,p.Y,13)%6;
-            var r=new SurfaceRecipe(_surfaceLook,_surfaceGround,center,uniform?0:fixedEdges,0,2,
+            bool biome=around.Any(RegionMaterial.BiomeCode);
+            int variant=RegionMaterial.Fleck(p.X,p.Y,13)%(biome?256:6);
+            var r=new SurfaceRecipe(_surfaceLook,_surfaceGround,center,uniform?0:fixedEdges,0,biome?3:2,
                 string.Join(",",around),uniform?0:p.X,uniform?0:p.Y,variant);
             if(!_surfaceIds.TryGetValue(r,out int id))
             {

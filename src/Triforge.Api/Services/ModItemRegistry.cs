@@ -286,7 +286,7 @@ public sealed partial class ModItemRegistry
         // The HUD buffer goes to the BG3 tilemap from its third row (word_7E0219 = 0x6040): the item box (row 1
         // of the buffer) is on row 3.
         int y = (3 * 8 - (short)BG3VOFS_copy2) & 0xff;
-        GraphicsRegistry.Instance.DrawHud(item.Icon, 0, 5 * 8, y);
+        GraphicsRegistry.Instance.DrawHud(item.Icon, 0, Hud.ItemBoxColumn * 8, y);
     }
 
     internal bool HudShown()

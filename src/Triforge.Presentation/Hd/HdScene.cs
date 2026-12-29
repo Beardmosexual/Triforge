@@ -303,7 +303,8 @@ internal static class HdScene
         // area that looks like them too; and the grove of the Master Sword among them (none once it is taken)
         LostWoods = Outdoors && ((byte)overlay_index is 0x9d or 0x9e || area == 0x80 && dungeon_room_index == 0x180);
         // As OverworldOverlay_HandleRain decides it (the story's rain rule: mods may turn it off or on).
-        Raining = Outdoors && (area == 0x70 || GameHost.StoryAnswer(GameHost.kStoryRain, GameHost.Story.WorldStep() < 2)) && (Get_save_ow_event_info(0x70) & 0x20) == 0
+        // (Parallel Worlds moves its other world's snow by the same rule: no drops into it)
+        Raining = Outdoors && (ParallelWorlds.On ? ParallelWorlds.Rains() && !DarkWorld : area == 0x70 || GameHost.StoryAnswer(GameHost.kStoryRain, GameHost.Story.WorldStep() < 2)) && (Get_save_ow_event_info(0x70) & 0x20) == 0
             && !(SkyFx.HideGameRain && GameRainHidden());   // a mod's rain instead (the HD atmosphere's: its own drops)
         Frame = frame;
         StormNight = Ambience && Indoors && cur_palace_index_x2 == 0xff && lights

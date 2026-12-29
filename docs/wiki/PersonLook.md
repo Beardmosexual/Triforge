@@ -9,6 +9,8 @@ public sealed class PersonLook
 
 A person's look of one's own ([ActorQuery.Spawn](ActorQuery)): a picture whose frames are laid out in rows, one row a facing - down, up, left, right - each with its walking frames (one row only: he shows his front whatever his facing). Drawn standing on his 16 x 16 body's place, his feet at its bottom.
 
+**Reached with** `Game.Companions.Fell[...].Look`
+
 **Constructors**
 
 | Member | What it does |

@@ -53,8 +53,8 @@ public sealed partial class ExitRegistry
         if ((int)area < 0 || (int)area > 0x7f)
             throw new ArgumentOutOfRangeException(nameof(area));
         int a = (int)area & 0x3f;
-        var baseX = GameData.Instance.Tables.Get<ushort>("kOverworld_OffsetBaseX");
-        var baseY = GameData.Instance.Tables.Get<ushort>("kOverworld_OffsetBaseY");
+        var baseX = Triforge.ZeldaGame.OwLayout.GameOffsetsX;
+        var baseY = Triforge.ZeldaGame.OwLayout.GameOffsetsY;
         int size = ModWorldRegistry.Instance.IsLarge(a) ? 1024 : 512;
         return this[AddAt((int)area, baseX[a], baseY[a], size, size, tileX, tileY)];
     }

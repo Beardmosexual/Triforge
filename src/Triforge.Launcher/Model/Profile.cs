@@ -21,7 +21,10 @@ public sealed class Profile
     [JsonIgnore] public string InfoPath => Path.Combine(Folder, FileName);
     [JsonIgnore] public string ModsFolder => Path.Combine(Folder, "Mods");
     [JsonIgnore] public string OffFolder => Path.Combine(Folder, "Mods.off");
-    [JsonIgnore] public string SavesFolder => Path.Combine(Folder, "saves");
+    /// <summary>All its saves (what the copies hold): the game's, and in a folder of its own each hack's.</summary>
+    [JsonIgnore] public string AllSavesFolder => Path.Combine(Folder, "saves");
+    /// <summary>The saves of the game it plays now (a hack's are apart: GameData.Entry.OwnSaves).</summary>
+    [JsonIgnore] public string SavesFolder => Path.Combine(AllSavesFolder, GameData.Of(this)?.OwnSaves ?? "");
 
     public string Name { get; set; }
     /// <summary>The player's own notes about it.</summary>
@@ -234,6 +237,8 @@ public sealed class InstalledMod
     public string Api { get; init; }
     /// <summary>The kinds of files it opens (mod.json's opens).</summary>
     public string[] Opens { get; init; } = Array.Empty<string>();
+    /// <summary>Made for the original game: the game keeps it off with a hack (mod.json's originalGameOnly, else a list).</summary>
+    public bool OriginalOnly { get; init; }
     public string Folder { get; init; }
     /// <summary>Turned off: in the profile's Mods.off\, not loaded.</summary>
     public bool Off { get; init; }
@@ -251,6 +256,7 @@ public sealed class InstalledMod
         public string Description { get; set; }
         public string Api { get; set; }
         public string[] Opens { get; set; }
+        public bool? OriginalGameOnly { get; set; }
     }
 
     public static IReadOnlyList<InstalledMod> In(string modsFolder, bool off)
@@ -279,7 +285,7 @@ public sealed class InstalledMod
             catch (IOException) { }
             list.Add(new InstalledMod
             {
-                Id = m?.Id ?? name, Name = m?.Name ?? name, Version = m?.Version, Author = m?.Author, Description = m?.Description, Api = m?.Api, Opens = m?.Opens ?? Array.Empty<string>(), Folder = dir, Off = off, Bytes = bytes,
+                Id = m?.Id ?? name, Name = m?.Name ?? name, Version = m?.Version, Author = m?.Author, Description = m?.Description, Api = m?.Api, Opens = m?.Opens ?? Array.Empty<string>(), OriginalOnly = ModsPerVersion.OriginalOnly(m?.Id ?? name, m?.OriginalGameOnly), Folder = dir, Off = off, Bytes = bytes,
             });
         }
         return list;

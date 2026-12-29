@@ -40,6 +40,42 @@ public static partial class Game
     /// <summary>The kinds of creatures that hate each other: they hurt one another, and those with a mind of their own go for each other.</summary>
     public static Feuds Feuds => Feuds.Instance;
 
+    /// <summary>The traits a creature may have: flying, huge, of fire... and the mods' own.</summary>
+    public static TraitRegistry Traits => TraitRegistry.Instance;
+
+    /// <summary>The effects that may be on a creature or on Link: burning, frozen, poisoned... and the mods' own.</summary>
+    public static StatusRegistry Statuses => StatusRegistry.Instance;
+
+    /// <summary>What weapons and effects are made of: fire, ice, lightning... and the mods' own.</summary>
+    public static ElementRegistry Elements => ElementRegistry.Instance;
+
+    /// <summary>The creatures the mods made of a type and traits.</summary>
+    public static BreedRegistry Breeds => BreedRegistry.Instance;
+
+    /// <summary>The fights in waves the mods made, and those going on.</summary>
+    public static WaveRegistry Waves => WaveRegistry.Instance;
+
+    /// <summary>What Link may take on his way that makes him better: the mods' perks, their sets, and the numbers they change.</summary>
+    public static PerkRegistry Perks => PerkRegistry.Instance;
+
+    /// <summary>What comes out of enemies, pots, chests and more, by the mods' loot tables, and what lies on the ground of it.</summary>
+    public static LootRegistry Loot => LootRegistry.Instance;
+    /// <summary>The mods' own weapons for Link: which there are, and which is on which button.</summary>
+    public static WeaponRegistry Weapons => WeaponRegistry.Instance;
+    /// <summary>The mods' quests: which there are, how they stand, and how they are shown.</summary>
+    public static QuestRegistry Quests => QuestRegistry.Instance;
+    /// <summary>Those who go with Link: who he is, what he does, what he is told (<see cref="Companion"/>).</summary>
+    public static CompanionRegistry Companions => CompanionRegistry.Instance;
+
+    /// <summary>The floors that are different each time (<see cref="RandomFloor"/>).</summary>
+    public static RandomFloorRegistry Floors => RandomFloorRegistry.Instance;
+
+    /// <summary>The ways to score a fight the mods made, and the fights being scored.</summary>
+    public static ScoringRegistry Scorings => ScoringRegistry.Instance;
+
+    /// <summary>The kinds of rooms there are: survive, waves, a floor that falls away... and the mods' own.</summary>
+    public static RoomTypeRegistry RoomTypes => RoomTypeRegistry.Instance;
+
     /// <summary>The game's rules a mod may turn around: the worlds', without a sword, the bosses', the enemies' numbers.</summary>
     public static GameRules Rules => GameRules.Instance;
 

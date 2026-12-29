@@ -243,6 +243,7 @@ public sealed partial class MainWindow
 
     private void AnimTick(object sender, EventArgs e)
     {
+        TickShores();
         if (_animDirty) BuildAnim();
         _animAt = (_animAt + 1) % 3;
         var f = _animFrames;

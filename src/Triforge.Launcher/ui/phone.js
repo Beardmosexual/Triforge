@@ -226,7 +226,7 @@ function phPicture(p) {
 function phProfileMods(p) {
   const updates = p.mods.filter(m => m.update).length, bad = p.mods.filter(m => !m.off && m.loads === false);
   const rows = p.mods.map(m => `<div class="m-line mod ${m.off ? 'off' : ''}" data-act="modMore" data-m="${esc(m.folder)}">${m.icon ? `<img class="ic px" src="${esc(m.icon)}" alt="">` : '<span class="ic noic"></span>'}
-      <span class="tx" role="button" tabindex="0"><b>${esc(m.name)}</b><small>${esc(m.version || '')}${m.author ? ` · ${esc(m.author)}` : ''}</small>${m.loads === false ? notFor(m) : m.update ? `<span class="chip gold">Update: ${esc(m.update)}</span>` : m.kept ? '<span class="chip">Kept at this version</span>' : ''}</span>
+      <span class="tx" role="button" tabindex="0"><b>${esc(m.name)}</b><small>${esc(m.version || '')}${m.author ? ` · ${esc(m.author)}` : ''}</small>${m.loads === false ? notFor(m) : m.offWith ? offWith(m) : m.update ? `<span class="chip gold">Update: ${esc(m.update)}</span>` : m.kept ? '<span class="chip">Kept at this version</span>' : ''}</span>
       <button class="tgl ${m.off ? '' : 'on'}" role="switch" aria-checked="${!m.off}" aria-label="${esc(m.name)}" data-act="mod.toggle" data-m="${esc(m.folder)}"></button></div>`).join('');
   const warn = badMods(bad);
   return phPage('Mods', p.mods.length ? `${warn}${updates ? `<button class="btn gold wide" data-act="modsUpdateAll">Update ${updates === 1 ? esc(p.mods.find(m => m.update).name) : `all (${updates})`}</button>` : ''}<div class="m-lines">${rows}</div>
@@ -291,8 +291,7 @@ function phOptions(p) {
 }
 // a setting's sheet: what it does, then its choices (a scale of percents: a slider, that applies when it is let go)
 async function phSetting(s) {
-  const scale = s.choices.length > 5 && s.choices.every(c => /^\d+ ?%$/.test(c));
-  const own = s.choiceHelp || {}, notes = [s.restart ? 'Takes effect when the game restarts.' : null, scale && s.original >= 0 ? `Original game: ${s.choices[s.original]}.` : null].filter(Boolean);
+  const scale = s.bar, own = s.choiceHelp || {}, notes = [s.restart ? 'Takes effect when the game restarts.' : null, scale && s.original >= 0 ? `Original game: ${s.choices[s.original]}.` : null].filter(Boolean);
   const text = [s.help, ...notes].filter(Boolean).join('\n');
   if (scale) {
     await phSheet({ title: s.label, text, html: `<div class="m-scale"><output>${esc(s.choices[s.current])}</output><input type="range" min="0" max="${s.choices.length - 1}" step="1" value="${s.current}" aria-label="${esc(s.label)}"></div>`,

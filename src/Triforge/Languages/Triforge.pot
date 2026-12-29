@@ -180,6 +180,10 @@ msgid "{0} {1} will not load with this version of Triforge."
 msgstr ""
 
 #. the launcher
+msgid "Made for the original game: off with {0}"
+msgstr ""
+
+#. the launcher
 msgid "From the catalogue"
 msgstr ""
 
@@ -221,6 +225,10 @@ msgstr ""
 
 #. the launcher
 msgid "That did not work"
+msgstr ""
+
+#. the launcher
+msgid "Or a patch of the USA version, .ips or .zip"
 msgstr ""
 
 #. the launcher
@@ -1895,7 +1903,7 @@ msgstr ""
 msgid "Play it in this profile? (It can be chosen in any profile, as its game data.)"
 msgstr ""
 
-#. the launcher
+#. the launcher; the question where the controller's buttons are
 msgid "Not now"
 msgstr ""
 
@@ -2788,6 +2796,22 @@ msgid "The game data of your ROM could not be made."
 msgstr ""
 
 #. the launcher
+msgid "This is a patch: it changes the USA version of A Link to the Past. Add your USA ROM first, then this file."
+msgstr ""
+
+#. the launcher
+msgid "This patch is not one Triforge knows, or it is damaged. It plays {0}."
+msgstr ""
+
+#. the launcher
+msgid "This .zip could not be read: it may be damaged. Download it again."
+msgstr ""
+
+#. the launcher
+msgid "There is no patch (.ips) in this .zip. If your ROM is in it, take it out first."
+msgstr ""
+
+#. the launcher
 msgid "This file is empty: it holds no game."
 msgstr ""
 
@@ -2984,7 +3008,7 @@ msgid "Your A Link to the Past ROM"
 msgstr ""
 
 #. the launcher
-msgid "SNES ROM"
+msgid "SNES ROM, or a patch"
 msgstr ""
 
 #. the launcher
@@ -4471,6 +4495,10 @@ msgstr ""
 msgid "Works only with the Real world or the Parchment map."
 msgstr ""
 
+#. the options' help: a line for what Parallel Worlds does by itself
+msgid "This game always does it."
+msgstr ""
+
 #. the options' help: Wide camera
 msgid "Works only with a wide or taller screen."
 msgstr ""
@@ -4619,6 +4647,10 @@ msgstr ""
 msgid "Floor, big bomb"
 msgstr ""
 
+#. a piece of the HUD, its name: Parallel Worlds writes there where Link is (options, Video, Move the HUD)
+msgid "Name of the place"
+msgstr ""
+
 #. a piece of the HUD, its name: the mods' cards at the right (options, Video, Move the HUD)
 msgid "Messages of what is found"
 msgstr ""
@@ -4701,6 +4733,34 @@ msgstr ""
 
 #. the buttons (options, Controls, Change buttons)
 msgid "{0}: {1}. {2} gets {3} instead."
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "Your controller's buttons"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "A, B, X and Y are not at the same places on every controller. Two presses, and the game knows where yours are."
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "Press the button on the right"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "Now the one at the bottom"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "That was another one. Press the button on the right"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "Done! This is where the game's buttons are"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "It can be done later in the options, Controls: Find the button layout."
 msgstr ""
 
 #. the buttons (options, Controls, Change buttons)
@@ -6423,6 +6483,14 @@ msgstr ""
 msgid "How much faster the game runs while the turbo key is held. Two four or eight times the normal speed. The sound plays faster too like a fast forward."
 msgstr ""
 
+#. the options, tab CONTROLS, "Find the button layout"
+msgid "Find the button layout"
+msgstr ""
+
+#. the options, tab CONTROLS, "Find the button layout"
+msgid "Asks for two buttons of your controller, by their place, and sets Swap A/B and X/Y for it. For when A and B, or X and Y, are not where the game says, or after a change of controller."
+msgstr ""
+
 #. the options, tab CONTROLS, "Swap A/B and X/Y"
 msgid "Swap A/B and X/Y"
 msgstr ""
@@ -7545,6 +7613,10 @@ msgstr ""
 
 #. a version of the game
 msgid "Canada"
+msgstr ""
+
+#. a version of the game
+msgid "Parallel Worlds"
 msgstr ""
 
 #. the buttons (options, Controls, Change buttons)

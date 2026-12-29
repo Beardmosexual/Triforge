@@ -217,3 +217,12 @@ the one in video memory.
   Lost Woods until the Master Sword is taken (their canopy is never drawn) and on the Skull Woods, rain over the swamp
   (`WorldMapArt.HasWoodsFog`, `HasSwampRain`; `WorldMap.fx`, `AreaWeather`). It drifts on the Real world map and is still on the
   Parchment. A mod with its own weather on the map can ask `HasWoodsFog`, to leave its own fog out.
+
+### Parallel Worlds
+
+The hack has its own map, so none of the mends above are used on it. `Extensions/PwBorders.cs` has its walls, the pairs of areas that
+keep the game's transition (`AreApart`: they look too different) and the mended tiles, each with the original's checksum. Mended
+tiles beside ground Link can reach keep what blocks him. Where the next area begins with ground that stops
+Link and the hack's transition carries him over it, that transition runs (`OpenWorld.IsShut`), the view put back at the area's edge while
+the screen is dark. A few small cuts are left (rows of trees, a line of sand and grass).
+

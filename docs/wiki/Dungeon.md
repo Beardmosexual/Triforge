@@ -9,7 +9,7 @@ public sealed class Dungeon
 
 One of the game's dungeons: its name, its prize, and what the game file holds of it (small keys, big key, map, compass), to read and change.
 
-**Reached with** `Game.World.CurrentDungeon`, `Game.Events.Bosses.Defeated[...].Dungeon`, `Game.Events.World.DungeonEntered[...].Dungeon`
+**Reached with** `Game.World.CurrentDungeon`, `Game.Loot.Rolled[...].Dungeon`, `Game.Events.Bosses.Defeated[...].Dungeon`
 
 **Properties**
 

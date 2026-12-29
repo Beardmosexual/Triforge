@@ -11,7 +11,11 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [AncillaId](AncillaId) | 67 | Every ancilla type of the game (0x01-0x43: what Link's items and the scenes put in the world) by name. |
 | [AreaId](AreaId) | 140 | The game's overworld areas (overworld_area_index): the Light World 0x00-0x3F, the Dark World 0x40-0x7F (the same places, 0x40 further), the special areas from 0x80. Each is a screen of an 8 x 8 grid (0x00 at the top left, 0x07 the top right, 0x08 the next row...). A large area (2 x 2 screens) is its top left screen: the game's area number for all of it; its other screens are named after it with NE, SW, SE (they matter for a screen's own map, not as an area). Mods' worlds number their own areas ([ModWorld](ModWorld)): those are plain numbers. |
 | [BackgroundSheetId](BackgroundSheetId) | 115 | The game's scenery sheets (`Game.Graphics.BackgroundSheets[BackgroundSheetId.KakarikoArea1]`), named after the places that load them: a dungeon or a kind of rooms, an overworld area and those around it, or every place of a world (`Common`). |
+| [BarsFor](BarsFor) | 5 | Which sprites are shown ([HealthBars.Show](HealthBars), [DamageNumbers.Show](DamageNumbers)). |
+| [BarSide](BarSide) | 4 | Where a part of a health bar stands ([BarPart.Side](BarPart)). |
+| [BarsPlace](BarsPlace) | 5 | Where health bars are ([HealthBars.Place](HealthBars)). |
 | [BenchmarkPicture](BenchmarkPicture) | 4 | The picture a benchmark is played with. |
+| [BigRoomRules](BigRoomRules) | 10 | What each room of a big room does by itself as Link walks from one to another ([RoomRegistry.SetBigRoom](RoomRegistry)): what the game does as it loads a room anew, which a big room, loaded once, does not. |
 | [Biome](Biome) | 10 | What kind of land an overworld area is ([Area.Biome](Area)): what lives there, what grows there. The Dark World's areas are the same lands as their Light World ones, darkened ([Area.IsDarkWorld](Area)). |
 | [BodyPose](BodyPose) | 35 | The poses the game draws Link's body in ([PlayerCharacter.Pose](PlayerCharacter)), each with its own number of steps ([PlayerCharacter.StepsOf](PlayerCharacter)). His sword, his shield and his shadow come with those that have them. |
 | [BossId](BossId) | 18 | The game's sprite types of kind Boss (the same values as [SpriteId](SpriteId)). |
@@ -21,6 +25,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [CreditsScene](CreditsScene) | 16 | The scenes of the credits, in the game's order ([StoryCredits](StoryCredits)). |
 | [CreditsStyle](CreditsStyle) | 4 | The credits' letters: three colors of small letters (one line) and the big letters (two lines). |
 | [DungeonId](DungeonId) | 15 | The game's dungeons, by the game's number (its palace index): [DungeonRegistry](DungeonRegistry). A mod's dungeon has its own ([ModDungeon.DungeonId](ModDungeon), 0x20 on). |
+| [EnemyDoing](EnemyDoing) | 4 | What an enemy is about, as far as those who fight it care. |
 | [EnemyId](EnemyId) | 82 | The game's sprite types of kind Enemy (the same values as [SpriteId](SpriteId)). |
 | [EntranceId](EntranceId) | 133 | The game's entrances (0x00-0x84): the doors, caves and holes of the overworld that lead into rooms, and where Link arrives. [EntranceRegistry](EntranceRegistry) holds them; a mod's entrances come after them, by number ([EntranceRegistry.AddLike](EntranceRegistry) gives it). Several entrances of a cave or a dungeon lead to its different rooms (West, East...); a "drop" is a hole Link falls through. |
 | [Equipment](Equipment) | 7 | Link's equipment (not on Y): `Game.Items[Equipment.Sword]`. |
@@ -30,6 +35,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [Facing](Facing) | 4 | Four ways to face, as the game counts them. |
 | [FightDraw](FightDraw) | 13 | Whose fight draws a number ([WorldRules.FightDraws](WorldRules)). |
 | [FileField](FileField) | 51 | The fields of the game file that have a name ([GameFile](GameFile): `Game.File[FileField.Bombs]`, `Game.File.Words[FileField.Rupees]`). The API's objects cover them (`Game.Link`, `Game.Items`, `Game.Story`): these are for reading or writing the file itself. |
+| [FloorPart](FloorPart) | 5 | Where on a floor a [FloorRoom](FloorRoom) may be. |
 | [Follower](Follower) | 12 | Who follows Link ([PlayerCharacter.Follower](PlayerCharacter)), as the game numbers them. |
 | [GameFaults](GameFaults) | 27 | Faults and oddities of the original game that a mod may put right ([WorldRules.Corrected](WorldRules)), named after what the game does. All of them are there while no mod does. |
 | [GameModule](GameModule) | 26 | The game's main modules (main_module_index): what the game is doing as a whole. Dungeon and Overworld are play indoors and outdoors (OverworldSpecial: the areas off the main map), PreDungeon and PreOverworld their loading; Interface is play held by a text box, the item menu or a map; SpotlightClose and SpotlightOpen are the closing and opening circle of a doorway; HoleToDungeon is the fall from the overworld into a room; Attract is the title's story and demo; SpawnSelect asks where to start after loading a game file. |
@@ -50,6 +56,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [LinkMoveEnd](LinkMoveEnd) | 6 | How a [LinkMove](LinkMove) ended. |
 | [LinkOver](LinkOver) | 4 | What a [LinkMove](LinkMove) goes over instead of being stopped or taken by it ([LinkMove.Over](LinkMove)). |
 | [LinkState](LinkState) | 26 | The game's player states (what Link is doing), for Game.Link.State. |
+| [LootSource](LootSource) | 12 | What loot comes out of. |
 | [MagicMeterColor](MagicMeterColor) | 5 | What fills the magic meter: the game's green, or another of the HUD's colors ([HudDrawings.MagicColor](HudDrawings)). |
 | [MailColor](MailColor) | 3 | The color of Link's mail (his tunic): the game's levels 0-2. |
 | [MapIcon](MapIcon) | 8 | The icons of the world map's marks. |
@@ -66,6 +73,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [OverworldTile](OverworldTile) | 4 | A few of the game's overworld map16 tiles by name (the ones mods use most; the game has thousands with no names: give the number for the others). With [OverworldMap.SetTile](OverworldMap), or cast to int. |
 | [PaletteId](PaletteId) | 15 | The game's palettes ([PaletteRegistry](PaletteRegistry): `Game.Graphics.Palettes[PaletteId.MainSprites]`). |
 | [ParamKind](ParamKind) | 26 | What a command's number is: how the editor offers it, how a line shows it. Most name a thing of the game by its number (Item, Sprite, Sound, Area, Room, Message...). The others: Number, a plain number; SwitchValue, off, on or the other way (0-2); SelfSwitch, A to D (0-3); Receipt, an item as Link receives it; Common, a common event's id; Frames, a time in frames (60 a second); Target, whom it is about (below 0 this event, 0 Link, else an event's id); YesNo, 0 or 1; Event, an event's id; Field, a map of the game data's own; OwnItem, an item of the project's own. |
+| [PerkMoment](PerkMoment) | 5 | When a part of a perk does its thing ([BlastPart.At](BlastPart) and the others). |
 | [PersonId](PersonId) | 11 | The game's people a mod can put anywhere ([ActorQuery.Spawn](ActorQuery)), with their own looks and steps. |
 | [PersonMove](PersonMove) | 3 | What a person does by himself. |
 | [PickupId](PickupId) | 20 | The game's sprite types of kind Pickup (the same values as [SpriteId](SpriteId)). |
@@ -76,6 +84,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [PrizeKind](PrizeKind) | 2 | What a dungeon gives once its boss is beaten. |
 | [ProjectileId](ProjectileId) | 11 | The game's sprite types of kind Projectile (the same values as [SpriteId](SpriteId)). |
 | [PropId](PropId) | 31 | The game's sprite types of kind Prop (the same values as [SpriteId](SpriteId)). |
+| [QuestState](QuestState) | 4 | How a quest stands ([Quest.State](Quest)). |
 | [ReceiptId](ReceiptId) | 76 | The items the game gives Link, held up over his head with their text (a chest's, a person's, a prize's): the game's receipt ids (0x00-0x4B), as [ItemGivingArgs.Item](ItemGivingArgs), [PlayerCharacter.Receive](PlayerCharacter) and a room's chests take them. |
 | [RoomBackground](RoomBackground) | 8 | How a room's lower layer (BG2) is drawn: its header's ([RoomDefinition.Background](RoomDefinition)). |
 | [RoomCollision](RoomCollision) | 5 | Which layers Link walks on in a room: its header's ([RoomDefinition.Collision](RoomDefinition)). |
@@ -83,13 +92,16 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [RoomEffect](RoomEffect) | 8 | A room's effect: its header's ([RoomDefinition.Effect](RoomDefinition)). |
 | [RoomId](RoomId) | 296 | The game's rooms (0x000-0x127): the rooms of its dungeons, houses and caves. [RoomRegistry](RoomRegistry) holds them (`Game.World.Rooms[RoomId.LinksHouse]`). A dungeon's rooms are named by their dungeon, their floor on the game's dungeon map and what they hold (its boss, its big chest, a chest's content), else their place on the floor's map; a house's or a cave's room has the name of the entrance that leads to it ([EntranceId](EntranceId); several places can share one room). A mod's own rooms come after the game's ([RoomRegistry.NewId](RoomRegistry) gives their ids). |
 | [RoomLayout](RoomLayout) | 8 | How a room's 512 x 512 pixels are cut into parts, each seen alone with walls around it ([RoomDefinition.Layout](RoomDefinition)). |
+| [RoomLoss](RoomLoss) | 2 | What a room does once it is lost ([RoomTypeList.WhenLost](RoomTypeList)). |
 | [RoomObjectFamily](RoomObjectFamily) | 3 | The three families of a room's objects, each with its own ids. |
 | [RoomObjectId](RoomObjectId) | 145 | The game's room objects by name: stretchable objects (walls, floors, rails...). Made with `new RoomObject(id, x, y)`. Names that occur more than once are numbered in the order of their ids. |
+| [RoomPlayState](RoomPlayState) | 4 | Where a room with room types is. |
 | [RoomQuarters](RoomQuarters) | 6 | Quarters of a room: a room is two by two, each about a screen large. |
 | [RoomSecretKind](RoomSecretKind) | 27 | What hides under a pot (or a bush-like object) of a room. The items are the game's for each code: a game data or a mod may change what a code gives ([ItemFunctions](ItemFunctions)). |
 | [RoomSingleObject](RoomSingleObject) | 48 | The game's room objects by name: single pieces. Made with `new RoomObject(id, x, y)`. Names that occur more than once are numbered in the order of their ids. |
 | [RoomSpecialObject](RoomSpecialObject) | 63 | The game's room objects by name: special objects (chests, pots, stairs, switches...). Made with `new RoomObject(id, x, y)`. Names that occur more than once are numbered in the order of their ids. |
 | [RoomTag](RoomTag) | 64 | A room's tag (its header's two routines, [RoomDefinition.Tag1](RoomDefinition) and [RoomDefinition.Tag2](RoomDefinition)): what opens its shutters, gives its chest, moves its water... NW, NE, SW, SE, W, E, N, S: the room's quarter or half the condition watches. Holes0 to Holes8: a floor switch pressed swaps the room's floor for another of its overlays (holes open or close). |
+| [SceneEmote](SceneEmote) | 8 | A sign that pops up over somebody's head in a scene ([Cutscene.Emote](Cutscene)). |
 | [Season](Season) | 4 | The four seasons, in their order. |
 | [SecretKind](SecretKind) | 5 | What an overworld secret is: one of the specials named here (the game's codes 0x80 on), or an item drop (the game's codes 0x01-0x7F, as `(SecretKind)code`). |
 | [ShaderPlace](ShaderPlace) | 3 | Where a mod's shader goes by its [ShaderStep](ShaderStep). |
@@ -108,14 +120,17 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [StoryNpc](StoryNpc) | 5 | The game's characters of the main story a mod may take away (or give to its own sprite). |
 | [StoryProgress](StoryProgress) | 4 | The story's step in the game file ([GameStory.Progress](GameStory), [GameStory.WorldStep](GameStory)). |
 | [StoryRule](StoryRule) | 10 | A question the game asks of its main story. Each rule has the game's own answer (given with it); a mod may answer it otherwise with [GameStory.SetRule](GameStory). |
+| [SwordBlow](SwordBlow) | 5 | How Link's sword struck ([DamageArgs.Sword](DamageArgs)). |
 | [Terrain](Terrain) | 6 | What is broken (Game.Events.World.TerrainBroken, [WorldRegistry.Break](WorldRegistry)). |
 | [TileBehavior](TileBehavior) | 9 | How the game treats a tile (its tile attribute): Link, enemies and shots all follow it. |
+| [TiledLayerKind](TiledLayerKind) | 3 | What a layer of a Tiled map holds. |
 | [TileLayer](TileLayer) | 4 | The game's layer a mod's tile picture goes on (see [TileRegistry.SetPicture](TileRegistry)). |
 | [TransportEventKind](TransportEventKind) | 3 | What happened on a transport: a connection opened or closed, a frame of bytes arrived. |
 | [TrapKind](TrapKind) | 27 | What one of the game's traps does ([Trap](Trap)). Its enemies, balls and tiles are sprites like any other. |
 | [UiTextSize](UiTextSize) | 4 | Size of text: the help and details, the lists, the titles. |
 | [WalkState](WalkState) | 3 | How a sprite that finds its way gets on ([Sprite.WalkTo](Sprite)). |
 | [WallSides](WallSides) | 6 | The sides where a sprite ran into a wall this frame (the game's sprite_wallcoll). |
+| [WaveState](WaveState) | 4 | Where a fight in waves is. |
 | [Weapon](Weapon) | 12 | The game's weapons, as their damage classes: what each does to an enemy depends on the enemy (the game's table), e.g. a boomerang stuns most enemies, fire burns some, an arrow kills others at once. |
 | [WeatherKind](WeatherKind) | 7 | The weathers: what the sky does where it is. |
 | [WorldKind](WorldKind) | 3 | Which world the player is in. |

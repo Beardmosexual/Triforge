@@ -10,7 +10,7 @@ namespace Triforge.Launcher.Shell;
 /// The tests' check of what the profiles' buttons do, with no window (--TF_SELFTEST=&lt;log&gt;, on a test copy given by
 /// --GAME): a ROM refused or read (--TF_ROM), new, rename, notes, duplicate, turn a mod off and on, remove it, backups (make, bring back), game files
 /// exported and imported, a profile shared and imported, delete; the news, the catalogue and the mods' protections
-/// (SelfTestCatalog; --TF_TFMOD2: a newer version of --TF_TFMOD's mod, for the updates); the profiles' folder chosen on a cloud
+/// (--TF_PATCH: a hack's patch, put on --TF_ROM's; SelfTestCatalog; --TF_TFMOD2: a newer version of --TF_TFMOD's mod, for the updates); the profiles' folder chosen on a cloud
 /// drive (SelfTestFolder). Each step logged OK or FAIL.
 /// </summary>
 internal static class SelfTest
@@ -32,6 +32,9 @@ internal static class SelfTest
             try { GameData.Add(File.ReadAllBytes(Path.Combine(GameInstall.Folder, "Triforge.deps.json")), null); }
             catch (InvalidDataException) { refused = true; }
             Check("a file that is not a ROM: refused", refused);
+            string patchFile = LaunchArgs.Get("TF_PATCH");
+            if (!string.IsNullOrEmpty(patchFile) && GameData.All().Count == 0)
+                Check("a patch with no USA ROM yet: " + Refused(File.ReadAllBytes(patchFile)), Refused(File.ReadAllBytes(patchFile))?.Contains("USA ROM first") == true);
             string romFile = LaunchArgs.Get("TF_ROM");
             if (!string.IsNullOrEmpty(romFile))
             {
@@ -44,6 +47,8 @@ internal static class SelfTest
                 Check("the ROM listed", GameData.Find(e.Sha1) != null);
                 Check("the USA data: its tables beside it (its name screen's bank)", File.Exists(Path.Combine(e.Folder, Triforge.RomData.GameDataBuilder.TablesFileName)));
             }
+            if (!string.IsNullOrEmpty(patchFile))
+                Hack(Check, File.ReadAllBytes(patchFile));
             // another version's ROM (--TF_ROM2, the France one): added beside the first, its tables beside its data
             string rom2 = LaunchArgs.Get("TF_ROM2");
             if (!string.IsNullOrEmpty(rom2))
@@ -256,5 +261,65 @@ internal static class SelfTest
         log.AppendLine(fails == 0 ? "ALL OK" : $"{fails} FAILED");
         File.WriteAllText(logPath, log.ToString());
         return fails == 0 ? 0 : 1;
+    }
+
+    // What a file is refused for, null: it is not.
+    private static string Refused(byte[] file)
+    {
+        try { GameData.Recognise(file); return null; }
+        catch (InvalidDataException ex) { return ex.Message; }
+    }
+
+    // A hack given as its patch (alone or in its .zip): made from the USA ROM added, its saves apart from the game's.
+    private static void Hack(Action<string, bool> check, byte[] patch)
+    {
+        var usa = GameData.Find(Triforge.RomData.RomVersions.UsaSha1);
+        byte[] before = File.ReadAllBytes(usa.DataPath);
+        var (name, label, _) = GameData.Recognise(patch);
+        var e = GameData.Add(patch, null);
+        check($"a patch added: {name}, {label}", e.Shown == name && e.Hack != null && e.Label == label && File.Exists(e.DataPath) && File.Exists(Path.Combine(e.Folder, Triforge.RomData.GameDataBuilder.TablesFileName)));
+        check("the USA's data as it was", File.ReadAllBytes(usa.DataPath).AsSpan().SequenceEqual(before));
+        byte[] made = File.ReadAllBytes(e.RomPath), data = File.ReadAllBytes(e.DataPath);
+        var same = GameData.Add(made, null, out bool existed);
+        check("the ROM already patched: the same game", existed && same.Sha1 == e.Sha1 && File.ReadAllBytes(same.DataPath).AsSpan().SequenceEqual(data));
+        check("not among the versions of the game", !GameData.Playable.Contains(label) && GameData.Hacks.Contains(label));
+        byte[] otherPatch = [.. "PATCH"u8, 0, 0x80, 0, 0, 1, 33, .. "EOF"u8];
+        check("another patch: " + Refused(otherPatch), Refused(otherPatch)?.Contains(label) == true);
+        check("a patch cut short: " + Refused(otherPatch[..9]), Refused(otherPatch[..9])?.Contains("damaged") == true);
+        byte[] broken = (byte[])made.Clone();
+        broken[0x1234] ^= 1;
+        check("a changed ROM: " + Refused(broken), Refused(broken)?.Contains("not one Triforge knows") == true);
+        byte[] Zip(string entry)
+        {
+            var m = new MemoryStream();
+            using (var z = new System.IO.Compression.ZipArchive(m, System.IO.Compression.ZipArchiveMode.Create, true))
+            using (var s = z.CreateEntry(entry).Open())
+                s.Write(otherPatch);
+            return m.ToArray();
+        }
+        check("a .zip with no patch: " + Refused(Zip("readme.txt")), Refused(Zip("readme.txt"))?.Contains("no patch") == true);
+        check("a .zip with another patch", Refused(Zip("x.IPS"))?.Contains(label) == true);
+        check("a .zip cut short: " + Refused(Zip("x.ips")[..40]), Refused(Zip("x.ips")[..40])?.Contains("damaged") == true);
+
+        // one profile playing both: each its own game files
+        var p = ProfileStore.Create(ProfileStore.FreeName("Self test hack"));
+        p.Rom = usa.Sha1;
+        string game = p.SavesFolder;
+        p.Rom = e.Sha1;
+        string hack = p.SavesFolder;
+        check($"its saves apart from the game's: {Path.GetRelativePath(p.Folder, hack)}", game == p.AllSavesFolder && hack != game && hack.StartsWith(game, StringComparison.Ordinal));
+        Directory.CreateDirectory(hack);
+        File.WriteAllText(Path.Combine(hack, "sram.dat"), "hack");
+        var copy = Backups.Make(p);
+        File.Delete(Path.Combine(hack, "sram.dat"));
+        using (var from = File.OpenRead(copy.Path))
+            Backups.Restore(p, from);
+        check("a copy holds the hack's game files", File.ReadAllText(Path.Combine(hack, "sram.dat")) == "hack" && !File.Exists(Path.Combine(game, "sram.dat")));
+        var changed = GameData.CreateFrom(e.Sha1, "Self test hack changed");
+        p.Rom = changed.Sha1;
+        check("changed in the editor: still the hack, its saves too", changed.Hack != null && p.SavesFolder == hack);
+        GameData.Remove(changed.Sha1);
+        ProfileStore.Delete(p);
+        ProfileStore.Reload();
     }
 }

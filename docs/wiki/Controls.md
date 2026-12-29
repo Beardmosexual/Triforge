@@ -25,7 +25,11 @@ The controller column is for a controller the system recognises (Xbox, PlayStati
 
 ### A and B the wrong way round
 
-A Nintendo Switch controller, and many made like the Super Nintendo's, tell their buttons by the letters written on them, and these letters are not at the same places as on an Xbox controller: A and B come out the wrong way round, and so do X and Y. Turn on **Swap A/B and X/Y** in the options, tab CONTROLS, group **Controller**. It changes the game, the menus and everything else at once, and the buttons drawn on the screen follow.
+A Nintendo Switch controller, and many made like the Super Nintendo's, tell their buttons by the letters written on them, and these letters are not at the same places as on an Xbox controller: A and B come out the wrong way round, and so do X and Y. An Android console with a Nintendo's letters does the same.
+
+The game asks where they are at the first press of a controller whose name does not say it: press the button on the right, then the one at the bottom, as the picture shows. It is asked once; `Start` or **Not now** leaves the buttons as they are. To answer again, or after a change of controller: the options, tab CONTROLS, group **Controller**, **Find the button layout**. A PlayStation controller and, on a computer, an Xbox one are never asked about.
+
+The same can be set by hand: turn on **Swap A/B and X/Y** in the options, tab CONTROLS, group **Controller**. It changes the game, the menus and everything else at once, and the buttons drawn on the screen follow.
 
 Some of these controllers have several modes, chosen when they are switched on (8BitDo: Start + X for Windows, Start + A for a Mac, Start + Y for the Switch): in the Windows and Mac modes nothing has to be swapped.
 

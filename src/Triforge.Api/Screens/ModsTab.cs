@@ -25,12 +25,12 @@ internal static class ModsTab
             var entry = m;
             var own = all.FindAll(e => e.Mod == entry.Mod);
             string help = $"{ModPageScreen.Lead(m.Mod.Description).Lead}\nVersion {m.Mod.Version} by {m.Mod.Author}."
-                        + (m.Problem.Length != 0 ? $"\nCannot run: {m.Problem}." : "");
+                        + (m.Problem.Length != 0 ? m.StaysOff ? $"\nNot running: {m.Problem}." : $"\nCannot run: {m.Problem}." : "");
             lines.Add(new Setting
             {
                 Label = m.Mod.Name, Help = help, Tab = "MODS", HelpNote = () => "\n" + Presentation.Ui.EngineTexts.OptionsModsLauncher.Text,
                 IconFile = File.Exists(Path.Combine(m.Folder, "package", "icon.png")) ? Path.Combine(m.Folder, "package", "icon.png") : "",
-                Choices = new[] { m.Problem.Length != 0 ? "ERROR" : "OPEN" }, Get = () => 0, Set = v => { },
+                Choices = new[] { m.StaysOff ? "OFF" : m.Problem.Length != 0 ? "ERROR" : "OPEN" }, Get = () => 0, Set = v => { },
                 Run = () => Presentation.Ui.UiScreens.Open(new ModPageScreen(entry, own)),
             });
         }

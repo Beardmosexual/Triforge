@@ -334,7 +334,7 @@ public sealed class Display
     public void UpdateTitle(bool autoTest)
     {
         _titlePerf = PerfCounter.InTitle;
-        string title = "The Legend of Zelda: A Link to the Past" + (autoTest ? " [AUTOTEST]" : "");
+        string title = GameCode.Revision.Game + (autoTest ? " [AUTOTEST]" : "");
         if (_titlePerf)
             title += " - " + PerfCounter.Text(PerfCounter.TitleMode);
         if (_window.Title != title)

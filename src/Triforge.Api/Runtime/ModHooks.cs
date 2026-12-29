@@ -20,7 +20,7 @@ internal static partial class ModHooks
     private static readonly InputArgs s_input = new();
     private static readonly List<(int Item, ItemSource Source)> s_items = new();
     private static ItemSource? s_givingSource;   // where the item the game is giving comes from (ItemGiving, then ItemReceived)
-    private static readonly Dictionary<int, (int cls, bool hammer, bool thrown)> s_hitClass = new();   // the last hit of each sprite slot (ModHost.Enemies.SpriteHit)
+    private static readonly Dictionary<int, (int cls, bool hammer, bool thrown, SwordBlow? sword)> s_hitClass = new();   // the last hit of each sprite slot (ModHost.Enemies.SpriteHit)
 
     // State seen at the end of the previous frame.
     private static bool s_started;
@@ -41,6 +41,17 @@ internal static partial class ModHooks
 
     /// <summary>A frame of the game is being played: what the mods do now comes from it (host).</summary>
     public static bool InFrame { get; set; }
+
+    /// <summary>The frame's buttons as the mods press them in the player's place: before a replay keeps them.</summary>
+    public static int PlayerButtons(int inputs)
+    {
+        var e = Game.Events.Input.Player;
+        if (!Started || !e.HasHandlers)
+            return inputs;
+        var args = new PlayerInputArgs((Buttons)(inputs & 0xfff));
+        e.Raise(args);
+        return inputs & ~0xfff | (int)args.Held & 0xfff;
+    }
 
     /// <summary>The mods' frame count (Game.Events' FrameArgs), kept in the states held in memory.</summary>
     internal static long Frame => s_frame;
@@ -83,6 +94,16 @@ internal static partial class ModHooks
         if (!withMods)
         {
             ModSpriteRunner.Instance.Clear();
+            TraitRunner.PutBack(null);
+            StatusRunner.PutBackLink(null);
+            WaveRunner.PutBack(null);
+            RoomPlayRunner.PutBack(null);
+            ScoreRunner.PutBack(null);
+            HealthRunner.PutBack(null);
+            ShopRunner.PutBack(null);
+            PerkRunner.PutBack(null);
+            WeaponRunner.PutBack(null);
+            LootRunner.PutBack(null);
             LinkMoves.PutBack(null);
             int file = srm_var1 >> 1;   // the state's game file: its data as last saved
             if (file >= 1 && file <= 3)
@@ -95,6 +116,12 @@ internal static partial class ModHooks
             LinkWornGear.Instance.FileStarted();
             GameRandom.Instance.FileStarted();
             BottleHolds.Instance.FromFileData();
+            PerkRunner.FromFileData();
+            WeaponRunner.FromFileData();
+            QuestRunner.FromFileData();
+            FloorRunner.FromFileData();
+            CompanionRunner.FromFileData();
+            LootRunner.FromFileData();
             RoomStore.EntranceHi = 0;
         }
         TextRegistry.Instance.Clear();
@@ -118,6 +145,12 @@ internal static partial class ModHooks
         System.Array.Clear(ModHost.Enemies.PulledFromAfar);
         System.Array.Clear(ModHost.Enemies.Untouchable);
     }
+
+    /// <summary>
+    /// A state was loaded and Link's place is entered again: its sprites came back with the state, the mods' too, so what puts some
+    /// as he comes in puts none. Until AreaEntered or RoomReady was told.
+    /// </summary>
+    internal static bool SpritesAreBack { get; set; }
 
     /// <summary>Called once the mods are loaded.</summary>
     public static void Start()
@@ -153,23 +186,41 @@ internal static partial class ModHooks
         ModHost.Events.Bonk = () => EventHub.Instance.Player.Bonked.Raise(new FrameArgs(s_frame));
         ModHost.Player.LinkDamage = dmg =>
         {
-            if (!EventHub.Instance.Player.Damaging.HasHandlers)
+            if (!EventHub.Instance.Player.Damaging.HasHandlers && !TraitRunner.Any && !PerkRunner.Any)
                 return dmg;
             var a = new DamageArgs { Amount = dmg, Attacker = s_linkHitBy.frame >= s_frame - 1 ? ActorTable.At(s_linkHitBy.slot) : null };
             s_linkHitBy = (-1, -10);
+            TraitRunner.HurtingLink(a);
+            StatusRunner.Damaging(Game.Link, a);
+            PerkRunner.Hurting(a);
             EventHub.Instance.Player.Damaging.Raise(a);
+            PerkRunner.Hurt(a);
+            if (!a.Cancel)
+                TraitRunner.Inflict(a.Attacker, Game.Link);
             return a.Cancel ? (byte)0 : (byte)System.Math.Clamp(a.Amount, 0, 0xa0);
         };
         ModHost.Enemies.SpriteDamage = (k, dmg) =>
         {
-            if (!EventHub.Instance.Sprites.Damaging.HasHandlers || dmg == 0)
+            if (!EventHub.Instance.Sprites.Damaging.HasHandlers && TraitRunner.At(k) == null && !PerkRunner.Any && !WeaponRunner.Any || dmg == 0)
                 return dmg;
-            var hit = s_hitClass.Remove(k, out var h) ? h : (cls: -1, hammer: false, thrown: false);
-            var a = new DamageArgs { Sprite = ActorTable.At(k), Amount = dmg, DamageClass = hit.cls, ByHammer = hit.hammer && !hit.thrown, ByThrown = hit.thrown };
+            var hit = s_hitClass.Remove(k, out var h) ? h : (cls: -1, hammer: false, thrown: false, sword: null);
+            var a = new DamageArgs { Sprite = ActorTable.At(k), Amount = dmg, DamageClass = hit.cls, ByHammer = hit.hammer && !hit.thrown, ByThrown = hit.thrown, Sword = hit.sword };
+            a.Status = hit.cls < 0 ? StatusRunner.HurtingNow(k) : null;
+            TraitRunner.Damaging(a.Sprite, a);
+            StatusRunner.Damaging(a.Sprite, a);
+            WeaponRunner.Striking(a);
+            PerkRunner.Striking(a);
             EventHub.Instance.Sprites.Damaging.Raise(a);
+            PerkRunner.Struck(a);
             return a.Cancel ? (byte)0 : (byte)System.Math.Clamp(a.Amount, 0, 250);
         };
-        ModHost.Enemies.SpriteHit = (k, cls, hammer, thrown) => s_hitClass[k] = (cls, hammer, thrown);
+        ModHost.Enemies.SpriteHit = (k, cls, hammer, thrown) =>
+        {
+            s_hitClass[k] = (cls, hammer, thrown, cls is < 1 or > 5 || hammer || thrown ? null : !ZeldaGame.Sprite.ByHand ? SwordBlow.Beam :
+                link_is_running != 0 ? SwordBlow.Dash : button_b_frames >= 0x80 ? SwordBlow.Spin : button_b_frames >= 9 ? SwordBlow.Held : SwordBlow.Cut);
+            ScoreRunner.Hit(k, cls, hammer, thrown);
+            FightDrawing.Attacked(k);
+        };
         ModHost.Events.StateSaved = ModStates.Save;
         ModHost.Story.StoryEvent = GameStory.Instance.OnEvent;   // story events reach Game.Events.Story; the game writes unless taken over
         ModHost.Enemies.RespawnModSprite = (id, x, y) =>
@@ -204,6 +255,12 @@ internal static partial class ModHooks
             GameMap.Instance.ToFileData();
             GameRandom.Instance.ToFileData();
             BottleHolds.Instance.ToFileData();
+            PerkRunner.ToFileData();
+            WeaponRunner.ToFileData();
+            QuestRunner.ToFileData();
+            CompanionRunner.ToFileData();
+            FloorRunner.ToFileData();
+            LootRunner.ToFileData();
             SaveMods.Record();   // which mods (and versions) this file was saved with
             foreach (var d in ModLoader.FileStores)
                 d.Save(file);
@@ -365,13 +422,17 @@ internal static partial class ModHooks
             {
                 ChestGiven(source, item);
                 if (ModItemRegistry.RewardFor(source, item) is { } reward) return ModItemRegistry.HoldUp(reward);
+                if (LootRunner.FromChest(source, item) is { } loot) return loot;
                 if (ModHost.ItemFlow.ItemPictures?.GetValueOrDefault(item) is { } own) PlayerCharacter.Instance.HoldPhoto(own);   // the game data's picture of it
                 return item;
             }
             var a = new ItemGivingArgs { Item = (ReceiptId)item, Original = (ReceiptId)item, Source = source, ModItem = ModItemRegistry.RewardFor(source, item) };
             EventHub.Instance.Player.ItemGiving.Raise(a);
-            ChestGiven(source, (byte)System.Math.Clamp((int)a.Item, 0, 0x4b));
+            s_givingSource = a.Source;
+            ChestGiven(a.Source, (byte)System.Math.Clamp((int)a.Item, 0, 0x4b));
             if (a.ModItem != null) return ModItemRegistry.HoldUp(a.ModItem);
+            // (only what is still the game's own: not what a mod put there)
+            if (a.Item == a.Original && !a.GivesNothing && a.Picture == null && a.PicturePhoto == null && LootRunner.FromChest(a.Source, item) is { } found) return found;
             if (a.GivesNothing && a.Picture != null) return ModItemRegistry.HoldUp(a.Picture, a.PictureFrame);
             if (a.PicturePhoto != null) PlayerCharacter.Instance.HoldPhoto(a.PicturePhoto);                         // 3.7: held up in the item's place
             else if (a.Picture != null) PlayerCharacter.Instance.HoldPicture(a.Picture, a.PictureFrame, a.PictureHd);
@@ -390,8 +451,11 @@ internal static partial class ModHooks
         LinkMoves.BeforeFrame();
         RawPrevious = HeldButtons;
         HeldButtons = (Buttons)(inputs & 0xfff);
+        inputs=RegionScroll.Step(inputs);
+        FieldTerrain.TrackRoutes();
         ModControls.BeforeFrame();
         GameMouse.Instance.BeforeFrame();
+        PlayerControllers.BeforeFrame();
         if (EventHub.Instance.Input.Read.HasHandlers)
         {
             s_input.Frame = s_frame;
@@ -402,9 +466,14 @@ internal static partial class ModHooks
         }
         inputs = ItemUsing(inputs);
         inputs = GameCutscenes.Instance.Inputs(inputs);
+        inputs = PerkRunner.Inputs(inputs);
+        inputs = WeaponRunner.Inputs(inputs);
+        inputs = CompanionRunner.Inputs(inputs);
         s_prevButtons = (Buttons)(inputs & 0xfff);
         LightRegistry.Instance.NewFrame();
         EventHub.Instance.Frame.Starting.Raise(new FrameArgs(s_frame));
+        inputs = PlayerControllers.WithoutJoining(inputs);
+        s_prevButtons = (Buttons)(inputs & 0xfff);
         LinkBonusHealth.Instance.Apply();
         LinkWornGear.Instance.BeforeFrame();
         LinkLimits.Instance.BeforeFrame();
@@ -434,6 +503,7 @@ internal static partial class ModHooks
             Snapshot();
             ResyncSprites();
             s_area = s_room = -1;
+            SpritesAreBack = true;
             EventHub.Instance.Game.StateLoaded.Raise(f);
         }
         TitleAfterFrame(module, f);
@@ -461,6 +531,13 @@ internal static partial class ModHooks
                 LinkWornGear.Instance.FileStarted();
                 GameRandom.Instance.FileStarted();
                 BottleHolds.Instance.FromFileData();
+                PerkRunner.FromFileData();
+                WeaponRunner.FromFileData();
+                QuestRunner.FromFileData();
+                FloorRunner.FromFileData();
+                CompanionRunner.FromFileData();
+                LootRunner.FromFileData();
+                SpritesAreBack = false;
                 EventHub.Instance.Game.FileStarted.Raise(f);
             }
             else if (module == 0x00 && s_module != 0x00)
@@ -508,6 +585,7 @@ internal static partial class ModHooks
                 if (s_world == null)
                     GameMap.Instance.Explore((AreaId)s_area);   // (the engine counts it too, after this frame: AreaEntered's mods find it counted)
                 EventHub.Instance.World.AreaEntered.Raise(new AreaArgs(WorldRegistry.Instance.Areas[(AreaId)s_area], s_world) { WalkedOn = walked });
+                SpritesAreBack = false;
             }
             else if (indoors && module == 0x07 && s_indoors && dungeon_room_index != s_room && DungBigRoom.SameBigRoom(s_room, dungeon_room_index))
             {
@@ -585,6 +663,7 @@ internal static partial class ModHooks
                 if (st == 6 && prev != 6 || KilledThisFrame(k))
                     EventHub.Instance.Sprites.Died.Raise(new SpriteArgs(was));
             }
+            HealthRunner.See(k, prev == 0 || replaced);
             s_spriteState[k] = sprite_state[k];
             s_spriteType[k] = sprite_type[k];
             s_spriteHealth[k] = sprite_health[k];
@@ -612,13 +691,28 @@ internal static partial class ModHooks
         ButtonItems.Draw();
         ItemLine.Draw();
         GameEffects.Instance.AfterFrame();
+        LiveFiles.AfterFrame();
+        TiledPlace.AfterFrame();
         TileRegistry.Instance.AfterFrame();
         RoomRegistry.Instance.AfterFrame();   // a room's mods' sprites, once it is ready
         ModWorldRegistry.Instance.AfterFrame();
         GameCutscenes.Instance.AfterFrame();
         ExtZoom.Advance();
+        TraitRunner.AfterFrame();
+        ShopRunner.AfterFrame();
+        PerkRunner.AfterFrame();
+        WeaponRunner.AfterFrame();
+        LootRunner.AfterFrame();
+        QuestRunner.AfterFrame();
+        CompanionRunner.AfterFrame();
+        FloorRunner.AfterFrame();
+        ScoreRunner.AfterFrame();   // (before the waves: the blow that ends a fight counts)
+        WaveRunner.AfterFrame();
+        RoomPlayRunner.AfterFrame();
         EventHub.Instance.Frame.Ended.Raise(f);
         SaveMods.DrawSigns();   // the file select: a warning sign before files saved with other mods
+        FieldTerrain.TrackRoutes();
+        RegionScroll.EndFrame();
         MapEventRunner.Instance.AfterFrame();   // the game data's events with commands
         WorldBook.AfterFrame();                 // the game data's own maps: their music and weather
         TextRegistry.Instance.AfterFrame();
@@ -632,6 +726,7 @@ internal static partial class ModHooks
     internal static void SlotsSwapped(int a, int b)
     {
         FitSlots();
+        HealthRunner.Swap(a, b);
         (s_spriteState[a], s_spriteState[b]) = (s_spriteState[b], s_spriteState[a]);
         (s_spriteHealth[a], s_spriteHealth[b]) = (s_spriteHealth[b], s_spriteHealth[a]);
         (s_spriteType[a], s_spriteType[b]) = (s_spriteType[b], s_spriteType[a]);

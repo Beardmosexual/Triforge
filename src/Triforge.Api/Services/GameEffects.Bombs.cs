@@ -61,7 +61,8 @@ public sealed partial class GameEffects
             return false;
         if (ancilla_item_to_link[k] != 0)
             return look.HideBlast;
-        GraphicsRegistry.Instance.DrawShadow(x + 8 + BG2HOFS_copy2, y + z + 14 + BG2VOFS_copy2);
+        (x, y) = (x + Triforge.ZeldaGame.FarObjects.Off.X, y + Triforge.ZeldaGame.FarObjects.Off.Y);   // (far from the view, in a picture zoomed out)
+        GraphicsRegistry.Instance.DrawShadow(x + 8 + Triforge.ZeldaGame.FarObjects.ViewX, y + z + 14 + Triforge.ZeldaGame.FarObjects.ViewY);
         GraphicsRegistry.Instance.DrawScreen(look.Image, look.Frame, x, y, z > 0 ? 3 : 2, false, false, flash);
         return true;
     }
