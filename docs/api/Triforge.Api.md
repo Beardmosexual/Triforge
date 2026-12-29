@@ -15923,12 +15923,17 @@ One thing a [Puzzle](#puzzle) asks for: a torch lit, a plate held down, a block 
 |---|---|
 | `override string ToString()` | What it is, and whether it counts. |
 | `static PuzzleInput AnyBlockOn(int toX, int toY)` | Any of the room's blocks rests on the tile. |
+| `static PuzzleInput AnyBlockOn(int toX, int toY, int layer)` | The same in a room with two levels, one over the other: on `layer` alone (0 the upper one, 1 the lower one). |
 | `static PuzzleInput BlockMoved(int x, int y)` | The block that stands there as the room has it was moved, wherever to. |
+| `static PuzzleInput BlockMoved(int x, int y, int layer)` | The same in a room with two levels, one over the other: the block on `layer` (0 the upper one, 1 the lower one). |
 | `static PuzzleInput BlockOn(int x, int y, int toX, int toY)` | The block that stands there as the room has it rests on the tile (`toX`, `toY`). |
+| `static PuzzleInput BlockOn(int x, int y, int toX, int toY, int layer)` | The same in a room with two levels, one over the other: the block on `layer` (0 the upper one, 1 the lower one). It stays on its level. |
 | `static PuzzleInput EnemiesBeaten()` | The room's enemies are beaten. |
 | `static PuzzleInput IsSpotOn(Spot spot)` | A spot of a mod is on. |
-| `static PuzzleInput Plate(int x, int y)` | Something is on the game's floor plate there: Link, a block. |
+| `static PuzzleInput Plate(int x, int y)` | Something is on the game's floor plate there: Link, a block. With a plate on each of two levels at that place, either counts. |
+| `static PuzzleInput Plate(int x, int y, int layer)` | The same in a room with two levels, one over the other: the plate on `layer` alone (0 the upper one, 1 the lower one). |
 | `static PuzzleInput Torch(int x, int y, bool burns = true)` | The torch there burns, or with `burns` false is out. |
+| `static PuzzleInput Torch(int x, int y, bool burns, int layer)` | The same in a room with two levels, one over the other: the torch on `layer` (0 the upper one, 1 the lower one). |
 | `static PuzzleInput When(string what, Func<bool> isSo)` | Anything else: `isSo` answers, each frame while Link is in the room. |
 
 <a id="puzzleregistry"></a>
@@ -16790,13 +16795,13 @@ How a room's lower layer (BG2) is drawn: its header's ([RoomDefinition.Backgroun
 public struct RoomBlock : IEquatable<RoomBlock>
 ```
 
-A pushable block of a room, at tile (x, y) (8-pixel tiles, 0-63; a block is 2 x 2 tiles), on the upper layer or not. Pushed into a pit it falls to the room under the hole (RoomDefinition.HoleDestination) and stays there. `X`: Its place, x (8-pixel tiles, 0-63). `Y`: Its place, y. `IsUpper`: On the upper layer.
+A pushable block of a room, at tile (x, y) (8-pixel tiles, 0-63; a block is 2 x 2 tiles), on the upper layer or not. Pushed into a pit it falls to the room under the hole (RoomDefinition.HoleDestination) and stays there. `X`: Its place, x (8-pixel tiles, 0-63). `Y`: Its place, y; 64 more (64-127) on the lower one of a room's two levels. `IsUpper`: On the upper layer.
 
 **Constructors**
 
 | | |
 |---|---|
-| `RoomBlock(int X, int Y, bool IsUpper = false)` | A pushable block of a room, at tile (x, y) (8-pixel tiles, 0-63; a block is 2 x 2 tiles), on the upper layer or not. Pushed into a pit it falls to the room under the hole (RoomDefinition.HoleDestination) and stays there. `X`: Its place, x (8-pixel tiles, 0-63). `Y`: Its place, y. `IsUpper`: On the upper layer. |
+| `RoomBlock(int X, int Y, bool IsUpper = false)` | A pushable block of a room, at tile (x, y) (8-pixel tiles, 0-63; a block is 2 x 2 tiles), on the upper layer or not. Pushed into a pit it falls to the room under the hole (RoomDefinition.HoleDestination) and stays there. `X`: Its place, x (8-pixel tiles, 0-63). `Y`: Its place, y; 64 more (64-127) on the lower one of a room's two levels. `IsUpper`: On the upper layer. |
 
 **Properties**
 
@@ -16805,7 +16810,7 @@ A pushable block of a room, at tile (x, y) (8-pixel tiles, 0-63; a block is 2 x 
 | `bool IsUpper { get; init; }` | On the upper layer. |
 | `TileLook Look { get; init; }` | The look it has, at rest, pushed and in its new place: any room's or area's graphics and colors (null: the room's). |
 | `int X { get; init; }` | Its place, x (8-pixel tiles, 0-63). |
-| `int Y { get; init; }` | Its place, y. |
+| `int Y { get; init; }` | Its place, y; 64 more (64-127) on the lower one of a room's two levels. |
 
 **Methods**
 
@@ -17803,8 +17808,7 @@ A floor plate of the room, the game's own ([RoomRegistry.Plates](#roomregistry))
 |---|---|
 | `bool IsDown { get; }` | Something is on it. |
 | `TileBehavior Kind { get; }` | What it is to the game. |
-| `int Layer { get; }` | The floor it is on: 0 the upper one, 1 the lower one. |
-| `SpotCause Under { get; }` | What is on it now: Link, a block (one of Somaria's too), or nothing. |
+| `SpotCause Under { get; }` | What is on it now, on its own level: Link, a block (one of Somaria's too), or nothing. |
 
 <a id="roomplay"></a>
 ## RoomPlay
@@ -17955,6 +17959,7 @@ The dungeon rooms: read any of the game's, change them, and add new ones. The ga
 |---|---|
 | `void ClearObjectsFrom()` | Every [RoomRegistry.ShowObjectFrom](#roomregistry) undone (the game's tile data back). |
 | `void Enter(RoomId room, int tileX, int tileY)` | Link taken into a room onto a tile (16 pixels, his feet), now (indoors: at once; outdoors: through the iris). |
+| `RoomThing FindThing(string id)` | The block, torch, plate or door with this [RoomThing.Id](#roomthing), if it is in the room Link is in; null: it isn't. An id that says no level means the thing on the upper one, or, with none there, the one below: ids kept from before 14.39 are still found. |
 | `IEnumerator<Room> GetEnumerator()` | The game's rooms. |
 | `bool IsNewRoomId(RoomId room)` | True for an id a mod can use for a new room (0x128-0x17F, 0x200-0xFFF, 0x1100-0x7FFF). |
 | `RoomId NewId(int bank, int column = 0, int row = 0)` | The id of a room of a mod's own: rooms come in banks of 256, each a grid 16 rooms wide and 16 high, and a mod takes a bank (2-15 or 17-127) for its rooms, the same at every run (the game file keeps what Link did in a room by its id). The room right of one is `id + 1`, the room below `id + 16`. Throws when the id is not free for mods ([RoomRegistry.IsNewRoomId](#roomregistry)). |
@@ -18303,8 +18308,9 @@ One of the things of the room Link is in, told apart from the others of its kind
 |---|---|
 | `int HomeX { get; }` | The tile of the room it is on as the room has it (8 pixels a tile, 0-63), x. |
 | `int HomeY { get; }` | The tile it is on as the room has it, y. |
-| `string Id { get; }` | Its id, for good: its kind, its room and its place there ("block 12:20,30"). |
+| `string Id { get; }` | Its id, for good: its kind, its room and its place there ("block 12:20,30"), on the lower level with ",1" after it ("plate 12:20,30,1"). [RoomRegistry.FindThing](#roomregistry) finds it again. |
 | `bool IsHere { get; }` | It is in the room Link is in now. |
+| `int Layer { get; }` | The level it is on in a room with two, one over the other: 0 the upper one, 1 the lower one (as [IPlaced.Floor](#iplaced)). |
 | `RoomId Room { get; }` | The room it belongs to. |
 | `virtual int X { get; }` | Where it is now, x (world pixels, its top left). |
 | `virtual int Y { get; }` | Where it is now, y. |

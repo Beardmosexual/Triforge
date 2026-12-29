@@ -30,4 +30,4 @@ A block of the room that can be pushed ([RoomRegistry.Blocks](RoomRegistry)).
 |---|---|
 | `bool RestsOn(int x, int y)` | It rests over that place (world pixels). |
 
-**From [RoomThing](RoomThing):** `Equals()`, `GetHashCode()`, `HomeX`, `HomeY`, `Id`, `IsHere`, `Room`, `ToString()`, `X`, `Y`
+**From [RoomThing](RoomThing):** `Equals()`, `GetHashCode()`, `HomeX`, `HomeY`, `Id`, `IsHere`, `Layer`, `Room`, `ToString()`, `X`, `Y`

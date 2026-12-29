@@ -210,8 +210,8 @@ public sealed class Room : IPlace
         static bool Holds(RoomObject o) => o.SpecialId is { } id && (int)id is 0x19 or 0x31;
         // what it is made of without them: the ground under them
         var bare = source.Clone();
-        bare.Blocks.RemoveAll(b => In(b.X, b.Y));
-        bare.Torches.RemoveAll(t => In(t.X, t.Y));
+        bare.Blocks.RemoveAll(b => In(b.X, b.Y & 63));
+        bare.Torches.RemoveAll(t => In(t.X, t.Y & 63));
         var chests = new List<(int Layer, RoomObject Chest, RoomChest What)>();
         int n = 0;
         for (int layer = 0; layer < source.Objects.Length; layer++)
@@ -227,9 +227,9 @@ public sealed class Room : IPlace
         {
             if (d.Chests.Count + chests.Count > 6)
                 throw new InvalidOperationException($"{this} would have {d.Chests.Count + chests.Count} chests: the game keeps 6 of a room");
-            foreach (var b in source.Blocks.Where(b => In(b.X, b.Y)))
+            foreach (var b in source.Blocks.Where(b => In(b.X, b.Y & 63)))
                 d.Blocks.Add(new RoomBlock(b.X - x + toX, b.Y - y + toY, b.IsUpper) { Look = b.Look ?? look });
-            foreach (var t in source.Torches.Where(t => In(t.X, t.Y)))
+            foreach (var t in source.Torches.Where(t => In(t.X, t.Y & 63)))
                 d.Torches.Add(new RoomTorch(t.X - x + toX, t.Y - y + toY, t.IsLit, t.IsUpper) { Look = t.Look ?? look });
             foreach (var (layer, chest, what) in chests)
             {

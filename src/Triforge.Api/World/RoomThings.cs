@@ -12,7 +12,8 @@ namespace Triforge.Api;
 /// </summary>
 public abstract class RoomThing
 {
-    private protected RoomThing(int room, int homeX, int homeY) => (RoomNumber, HomeX, HomeY) = (room, homeX, homeY);
+    // (tile: 0-8191, of the lower level from 4096)
+    private protected RoomThing(int room, int tile) => (RoomNumber, HomeX, HomeY, Layer) = (room, tile & 63, tile >> 6 & 63, tile >> 12 & 1);
     internal int RoomNumber { get; }
 
     /// <summary>The room it belongs to.</summary>
@@ -21,9 +22,16 @@ public abstract class RoomThing
     public int HomeX { get; }
     /// <summary>The tile it is on as the room has it, y.</summary>
     public int HomeY { get; }
+    /// <summary>The level it is on in a room with two, one over the other: 0 the upper one, 1 the lower one (as <see cref="IPlaced.Floor"/>).</summary>
+    public int Layer { get; }
     private protected abstract string Word { get; }
-    /// <summary>Its id, for good: its kind, its room and its place there ("block 12:20,30").</summary>
-    public string Id => $"{Word} {RoomNumber:x}:{HomeX},{HomeY}";
+    /// <summary>
+    /// Its id, for good: its kind, its room and its place there ("block 12:20,30"), on the lower level with ",1" after it ("plate 12:20,30,1").
+    /// <see cref="RoomRegistry.FindThing"/> finds it again.
+    /// </summary>
+    public string Id => Layer == 0 ? PlaceId : $"{PlaceId},{Layer}";
+    // (before 14.39 the id said no level)
+    internal string PlaceId => $"{Word} {RoomNumber:x}:{HomeX},{HomeY}";
     /// <summary>Where it is now, x (world pixels, its top left).</summary>
     public virtual int X => RoomRegistry.Instance.WorldX(RoomNumber, HomeX * 8);
     /// <summary>Where it is now, y.</summary>
@@ -44,7 +52,7 @@ public abstract class RoomThing
 public sealed class RoomBlockNow : RoomThing
 {
     private readonly int _slot, _source;
-    internal RoomBlockNow(int room, int tile, int slot, int source) : base(room, tile % 64, tile / 64) => (_slot, _source) = (slot, source);
+    internal RoomBlockNow(int room, int tile, int slot, int source) : base(room, tile) => (_slot, _source) = (slot, source);
     private protected override string Word => "block";
     // (one that came through a hole belongs to the room over this one)
     private int Slot => RoomThings.IsBlock(_slot) && Get_dung_object_pos_in_objdata(_slot) == _source ? _slot : -1;
@@ -61,7 +69,7 @@ public sealed class RoomBlockNow : RoomThing
     /// <summary>It fell into a hole.</summary>
     public bool Fell => Slot >= 0 && BlowRunner.IsInHole(_slot);
     /// <summary>It isn't where the room has it.</summary>
-    public bool HasMoved => Slot >= 0 && (Fell || IsMoving || (Get_dung_object_tilemap_pos(_slot) & 0x1fff) >> 1 != HomeY * 64 + HomeX);
+    public bool HasMoved => Slot >= 0 && (Fell || IsMoving || (Get_dung_object_tilemap_pos(_slot) & 0x3fff) >> 1 != (Layer * 64 + HomeY) * 64 + HomeX);
     /// <summary>It rests over that place (world pixels).</summary>
     public bool RestsOn(int x, int y) => Slot >= 0 && !IsMoving && !Fell && new Box(X, Y, 16, 16).Contains(x, y);
 }
@@ -70,7 +78,7 @@ public sealed class RoomBlockNow : RoomThing
 public sealed class RoomTorchNow : RoomThing
 {
     private readonly int _torch;
-    internal RoomTorchNow(int room, int tile, int torch) : base(room, tile % 64, tile / 64) => _torch = torch;
+    internal RoomTorchNow(int room, int tile, int torch) : base(room, tile) => _torch = torch;
     private protected override string Word => "torch";
     /// <summary>It burns.</summary>
     public bool Burns => IsHere && GroundTools.TorchAt(_torch, out _, out _, out bool burns) && burns;
@@ -83,13 +91,11 @@ public sealed class RoomTorchNow : RoomThing
 /// <summary>A floor plate of the room, the game's own (<see cref="RoomRegistry.Plates"/>).</summary>
 public sealed class RoomPlateNow : RoomThing
 {
-    internal RoomPlateNow(int room, int tile, int layer, TileBehavior kind) : base(room, tile % 64, tile / 64) => (Layer, Kind) = (layer, kind);
+    internal RoomPlateNow(int room, int tile, TileBehavior kind) : base(room, tile) => Kind = kind;
     private protected override string Word => "plate";
-    /// <summary>The floor it is on: 0 the upper one, 1 the lower one.</summary>
-    public int Layer { get; }
     /// <summary>What it is to the game.</summary>
     public TileBehavior Kind { get; }
-    /// <summary>What is on it now: Link, a block (one of Somaria's too), or nothing.</summary>
+    /// <summary>What is on it now, on its own level: Link, a block (one of Somaria's too), or nothing.</summary>
     public SpotCause Under => IsHere ? SpotRunner.Heavy(new Box(X, Y, 16, 16), Layer) : SpotCause.None;
     /// <summary>Something is on it.</summary>
     public bool IsDown => Under != SpotCause.None;
@@ -98,7 +104,7 @@ public sealed class RoomPlateNow : RoomThing
 /// <summary>A door of the room (<see cref="RoomRegistry.Doors"/>).</summary>
 public sealed class RoomDoorNow : RoomThing
 {
-    internal RoomDoorNow(int room, int tile, int index) : base(room, tile % 64, tile / 64) => Index = index;
+    internal RoomDoorNow(int room, int tile, int index) : base(room, tile) => Index = index;
     private protected override string Word => "door";
     /// <summary>Its place in the room's list of doors.</summary>
     public int Index { get; }
@@ -197,7 +203,7 @@ internal static class RoomThings
     {
         int source = Get_dung_object_pos_in_objdata(k);
         var (room, tile) = Triforge.ZeldaGame.Dungeon.BlockHome(source);
-        return new RoomBlockNow(room, (tile & 0x1fff) >> 1, k, source);
+        return new RoomBlockNow(room, (tile & 0x3fff) >> 1, k, source);
     }
 
     public static IEnumerable<RoomBlockNow> Blocks()
@@ -212,22 +218,22 @@ internal static class RoomThings
         int start = dung_index_of_torches_start >> 1;
         for (int t = 0; Ready && t < ObjectSlots.End - start; t++)
             if ((Get_dung_object_tilemap_pos(start + t) & 0x3fff) is var at and not 0)
-                yield return new RoomTorchNow(dungeon_room_index, (at & 0x1fff) >> 1, t);
+                yield return new RoomTorchNow(dungeon_room_index, at >> 1, t);
     }
 
     public static IEnumerable<RoomPlateNow> Plates()
     {
         for (int at = 0; Ready && at < 0x2000 - 65; at++)
         {
-            int kind = Get_dung_bg2_attr_table(at);
-            if (kind is not (0x23 or 0x24 or 0x3a) || (at & 63) == 63 || Get_dung_bg2_attr_table(at + 1) != kind || Get_dung_bg2_attr_table(at + 64) != kind || Get_dung_bg2_attr_table(at + 65) != kind)
+            int kind = ObjectSlots.FloorAt(at);
+            if (kind is not (0x23 or 0x24 or 0x3a) || (at & 63) == 63 || ObjectSlots.FloorAt(at + 1) != kind || ObjectSlots.FloorAt(at + 64) != kind || ObjectSlots.FloorAt(at + 65) != kind)
                 continue;
             // (its top left: none of the same kind before it, but every second one of a row of them)
             int left = 0, up = 0;
-            while ((at - left & 63) != 0 && Get_dung_bg2_attr_table(at - left - 1) == kind) left++;
-            while (at - (up + 1) * 64 >= (at & 0x1000) && Get_dung_bg2_attr_table(at - (up + 1) * 64) == kind) up++;
+            while ((at - left & 63) != 0 && ObjectSlots.FloorAt(at - left - 1) == kind) left++;
+            while (at - (up + 1) * 64 >= (at & 0x1000) && ObjectSlots.FloorAt(at - (up + 1) * 64) == kind) up++;
             if ((left & 1) == 0 && (up & 1) == 0)
-                yield return new RoomPlateNow(dungeon_room_index, at & 0xfff, at >> 12, (TileBehavior)kind);
+                yield return new RoomPlateNow(dungeon_room_index, at, (TileBehavior)kind);
         }
     }
 
@@ -273,4 +279,13 @@ public sealed partial class RoomRegistry
     /// </code>
     /// </summary>
     public IReadOnlyList<RoomDoorNow> Doors => RoomThings.Doors().ToList();
+    /// <summary>
+    /// The block, torch, plate or door with this <see cref="RoomThing.Id"/>, if it is in the room Link is in; null: it isn't. An id that says no level means the thing on
+    /// the upper one, or, with none there, the one below: ids kept from before 14.39 are still found.
+    /// </summary>
+    public RoomThing FindThing(string id)
+    {
+        var all = RoomThings.Blocks().Concat<RoomThing>(RoomThings.Torches()).Concat(RoomThings.Plates()).Concat(RoomThings.Doors()).ToList();
+        return all.Find(t => t.Id == id) ?? all.Find(t => t.PlaceId == id);
+    }
 }

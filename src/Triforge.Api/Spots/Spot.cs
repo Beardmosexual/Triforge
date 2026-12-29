@@ -184,7 +184,18 @@ public sealed class Spot : IPlaced
     /// <summary>The name it shares with others; null: none.</summary>
     public string GroupName { get; }
     /// <summary>On which floor of the room (0 the upper one); null: on both.</summary>
-    public int? OnFloor { get; set; }
+    public int? OnFloor
+    {
+        get => _onFloor;
+        set
+        {
+            string was = Key;
+            _onFloor = value;
+            if (!Here && Key != was)
+                SpotRegistry.Instance.Recall(this);
+        }
+    }
+    private int? _onFloor;
     /// <summary>Anything of the mod's own.</summary>
     public object Tag { get; set; }
 
@@ -228,7 +239,7 @@ public sealed class Spot : IPlaced
     /// <summary>Gone for good.</summary>
     public void Remove() => SpotRegistry.Instance.Remove(this);
 
-    internal string Key => $"{Kind.FullId}@{(Room is { } r ? $"room {(int)r:x}" : $"{World?.Id ?? (DarkWorld ? "dark" : "light")}")},{HomeX},{HomeY}";
+    internal string Key => $"{Kind.FullId}@{(Room is { } r ? $"room {(int)r:x}" : $"{World?.Id ?? (DarkWorld ? "dark" : "light")}")},{HomeX},{HomeY}{(OnFloor == 1 ? ",1" : "")}";
     /// <summary>Its kind and place, for a log.</summary>
     public override string ToString() => $"{Kind.Name} at {PlaceX},{PlaceY}{(Room is { } r ? $" of {r}" : "")}";
 }
@@ -310,6 +321,17 @@ public sealed class SpotRegistry : IEnumerable<Spot>
         if (s.IsOn)
             OrderOf(s.GroupName)?.Add(s);
         return s;
+    }
+
+    // It is another one than its place alone said: what the game file knows of that one.
+    internal void Recall(Spot s)
+    {
+        bool on = s.Kind.Remembers == SpotMemory.File && SpotRunner.Remembered(s);
+        if (on == s.IsOn || !All.Contains(s))
+            return;
+        s.IsOn = on;
+        if (on) OrderOf(s.GroupName)?.Add(s);
+        else OrderOf(s.GroupName)?.Remove(s);
     }
 
     internal void Remove(Spot s)
