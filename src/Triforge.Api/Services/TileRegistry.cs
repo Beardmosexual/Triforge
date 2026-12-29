@@ -335,8 +335,11 @@ public sealed partial class TileRegistry
         return m;
     }
 
+    internal byte OutdoorTile(ModWorld world, int x, int y, byte fallback) =>
+        s_outdoors.TryGetValue((world, x >> 3, y >> 3), out byte b) ? b : fallback;
+
     private byte OutdoorsAttr(int x, int y, byte attr) =>
-        FieldTerrain.CrossingAttr(x,y,s_outdoors.TryGetValue((ModWorldRegistry.Instance.Current, x >> 3, y >> 3), out byte b) ? b : attr);
+        FieldTerrain.CrossingAttr(x,y,OutdoorTile(ModWorldRegistry.Instance.Current,x,y,attr));
 
     private int s_pendingRoom = -1;
 

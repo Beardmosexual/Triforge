@@ -227,7 +227,7 @@ public sealed partial class MainWindow
             var cancel=ActionButton("Cancel",()=>{ if(Inline)_=_w.AskCancelDraft();else Close(); }); cancel.IsCancel=!Inline;
             var biomeTools=BiomeTools();
             var tools=new StackPanel { Spacing=5, Margin=new Thickness(0,0,12,0), Children={
-                title,subtitle,Head("Paint with"),Material,ResetFloor,BlendScope,EraseKind,BankStyle,DarkCollection,biomeTools,RegionPicker,HillTool,FallTool,CrossTool,AutoBridge,StructureTools(),FurnitureTools(),_note,_drawTitle,Shape,_dimensions,_size,_amount,_density,ShowSlopes,
+                title,subtitle,Head("Paint with"),Material,ResetFloor,BlendScope,EraseKind,BankStyle,DarkCollection,biomeTools,RegionPicker,HillTool,TerraceHeight,FallTool,CrossTool,AutoBridge,StructureTools(),FurnitureTools(),_note,_drawTitle,Shape,_dimensions,_size,_amount,_density,ShowSlopes,
                 _protect,Blends,Refine,Strays,Thin,(_sketchRow=Row(undo,clear,reroll)),_help,_count } };
             if(inline) PaintPanel=BuildPaintPanel(tools,cancel);
             else
@@ -245,6 +245,7 @@ public sealed partial class MainWindow
             CanvasMap.CellPressed+=(p,r)=>{ if(Polishing)return; ShowEdited(); _dragging=true; if(Building)_lotId=Guid.NewGuid().ToString("N"); if(Generating && _whole.IsChecked==true)_drawnArea.IsChecked=true; _regionErase=r; _subtract=r && !BlendingRegions && !Hills && !Building && !Furnishing; _before=new(_mask); _anchor=_last=p; _generation++; ApplyButton.IsEnabled=false; Stroke(p); };
             CanvasMap.CellDragged+=p=>{ if (_dragging) Stroke(p); };
             CanvasMap.CellReleased+=p=>{ if(!_dragging)return; Stroke(p); _dragging=false; if(Furnishing)RecordFurniture();else if(Building)CommitStructure();else if(Hills)CommitHills();else if(BlendingRegions)CommitRegions();else _undo.Push(_before); var overlay=CanvasMap.Overlay; CanvasMap.Overlay=null; (overlay as IDisposable)?.Dispose(); Refresh(); };
+            TerraceHeight.SelectedIndex=2;
             HillTool.SelectionChanged+=(_,_)=>Settings();
             FallTool.SelectionChanged+=(_,_)=>{Settings();Refresh();};
             ShowSlopes.IsCheckedChanged+=(_,_)=>Refresh();

@@ -20,6 +20,7 @@ public sealed partial class MainWindow
         private bool Cascades=>AutoFalls.IsChecked==true;
         private readonly TextBlock _replacementNote=Muted("");
         private readonly Slider _hillAmount=new(){Minimum=1,Maximum=100,Value=55,Height=34,MinHeight=0};
+        internal readonly ComboBox WildHeight=Options(Enumerable.Range(1,MaxHill).Select(n=>$"Maximum hill level · {n}").ToArray());
         private readonly TextBlock _hillAmountLabel=Muted("");
         private int[,] _workingGround,_workingTop;
         private Dictionary<int,DecorBook.Mark> _workingMarks;
@@ -49,6 +50,9 @@ public sealed partial class MainWindow
             rows.Children.Add(SkyOptions());
             if(!Studio)
             {
+                WildHeight.SelectedIndex=2;
+                rows.Children.Add(WildHeight);
+                WildHeight.SelectionChanged+=(_,_)=>Change();
                 _hillAmountLabel.Width=110;
                 _hillAmountLabel.VerticalAlignment=VerticalAlignment.Center;
                 rows.Children.Add(new DockPanel{Children={Docked(_hillAmountLabel,Dock.Left),_hillAmount}});
@@ -75,7 +79,7 @@ public sealed partial class MainWindow
             SpanSaved.IsEnabled=AutoLinks.IsEnabled && AutoLinks.IsChecked==true;
             AutoFalls.IsEnabled=Locks.GetValueOrDefault("Water")?.IsChecked!=true;
             _hillAmountLabel.Text=$"Hills  {(int)_hillAmount.Value}%";
-            _hillAmountLabel.IsVisible=_hillAmount.IsVisible=HillsEnabled;
+            _hillAmountLabel.IsVisible=_hillAmount.IsVisible=WildHeight.IsVisible=HillsEnabled;
             _replacementNote.Text=locked?"Unlock preview sections to change replacement options.":
                 (ResetHeights?(HillsEnabled?"Rebuild hills. ":"Flatten hills. "):"Keep saved heights. ")+
                 (ResetTerrain?"Replace paths, water and growth.":"Keep saved paths and water.");

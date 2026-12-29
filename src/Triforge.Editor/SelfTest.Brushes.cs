@@ -40,7 +40,7 @@ internal static partial class SelfTest
             var top=(int[,])w.OpenUpper.Clone();
             var old=w.DecorModel.ToJson();
             var act=w.ShapePaint();Pause();var d=w.Shapes;
-            d.Material.SelectedItem="Hills & ramps";d.HillTool.SelectedIndex=3;d.Shape.SelectedIndex=1;
+            d.Material.SelectedItem="Hills & ramps";d.HillTool.SelectedIndex=MainWindow.OpenRamp;d.Shape.SelectedIndex=1;
             var timer=System.Diagnostics.Stopwatch.StartNew();
             Drag(d.CanvasMap,93,53,96,62);Pump(d.Pending);
             log($"Conversion: {d.Output.Count} changes, {d.Extra.Count} new tiles in {timer.ElapsedMilliseconds}ms");
@@ -272,6 +272,7 @@ internal static partial class SelfTest
             if(Environment.GetCommandLineArgs().Contains("--speed")) { SpeedTest(w,folder,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--generator")) { GeneratorTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--crossings")) { CrossingTest(w,folder,assets,log);return; }
+            if(Environment.GetCommandLineArgs().Contains("--sevenhills")) { SevenHillTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--hills")) { HillTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--regions")) { RegionTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--wilderness")) { WildernessTest(w,folder,assets,log);return; }
