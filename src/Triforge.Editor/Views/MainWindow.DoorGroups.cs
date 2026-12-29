@@ -60,7 +60,7 @@ public sealed partial class MainWindow
         }
         foreach (var g in groups)
         {
-            int gate = Add(g, "Trigger group", g.Name, $"{g.Required} of {g.Inputs.Length} active");
+            int gate = Add(g, "Trigger group", g.Name, $"Needs {g.Required} of {g.Inputs.Length}");
             foreach (int key in g.Inputs)
             {
                 var p = pins.FirstOrDefault(p => IsInput(p) && InputKey(p) == key);
@@ -86,9 +86,12 @@ public sealed partial class MainWindow
             string condition = g.Inputs.Length == 1 ? "One active input" : $"Activating {g.Required} of {g.Inputs.Length} inputs";
             Note($"{condition} {effect}. " + (g.CompletionId == Guid.Empty ? "The condition must stay active." : "The solution is remembered per save file."), Ui.Cream);
             if (g.KeyType != 0) Note("Solve first, then use the matching key.", Ui.Gold);
+            if (g.Inputs.Any(k => (k & 8192) != 0))
+                Note(g.WeightedPlates ? "Link or a block can hold a switch." : "Only Link can hold a switch.", Ui.Muted);
+            B("Edit on map", () => edit(g), "GroupEdit");
+            info.Children.Add(PuzzleInspector(room, shape, g));
             foreach (var n in nodes.Where(n => owner[n.Id] == g && captions[n.Id] != "Trigger group"))
                 Note(n.Name + " / " + n.Map, n.Name.StartsWith("Missing") ? Ui.Bad : Ui.Muted);
-            B("Edit on map", () => edit(g), "GroupEdit");
             B("Open room", () => _ = OpenGroupRoom(room), "GroupLocate");
             B("Remove group", () => ChangeGroup(room, g, null), "GroupRemove");
             foreach (var other in groups.Where(x => x != g)) B(other.Name, () => Inspect(nodes.First(n => owner[n.Id] == other).Id), "OtherGroup" + groups.IndexOf(other));

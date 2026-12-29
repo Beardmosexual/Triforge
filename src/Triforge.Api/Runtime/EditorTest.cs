@@ -96,6 +96,7 @@ internal static class EditorTest
 
     private static void Frame()
     {
+        if (s_ready && s_frame % 12 == 0) PuzzleMonitor.Publish(GameFolders.Profile);
         if (s_spriteLog == -2) s_spriteLog = int.TryParse(Triforge.LaunchArgs.Get("TF_TESTSPRITES"), out int every) && every > 0 ? every : -1;
         if (s_spriteLog > 0 && s_ready && s_frame % s_spriteLog == 0)
             Log($"testhere: camera at frame {s_frame}: Link {Game.Link.X},{Game.Link.Y} bg2 {BitConverter.ToUInt16(g_ram, 0xE2)},{BitConverter.ToUInt16(g_ram, 0xE8)} bounds y {BitConverter.ToUInt16(g_ram, 0x600)}-{BitConverter.ToUInt16(g_ram, 0x602)} x {BitConverter.ToUInt16(g_ram, 0x604)}-{BitConverter.ToUInt16(g_ram, 0x606)} scroll {BitConverter.ToUInt16(g_ram, 0x618)},{BitConverter.ToUInt16(g_ram, 0x61A)},{BitConverter.ToUInt16(g_ram, 0x61C)},{BitConverter.ToUInt16(g_ram, 0x61E)} targets {BitConverter.ToUInt16(g_ram, 0x610)},{BitConverter.ToUInt16(g_ram, 0x612)},{BitConverter.ToUInt16(g_ram, 0x614)},{BitConverter.ToUInt16(g_ram, 0x616)}");

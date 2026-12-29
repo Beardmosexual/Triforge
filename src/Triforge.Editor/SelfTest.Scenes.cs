@@ -293,6 +293,11 @@ internal static partial class SelfTest
                 Light(0);State("Half north",false,false);
                 Light(2);State("Only north",true,false);
                 result.Add(("North graphics and collision change alone",tileA!=Tiles(a,false)&&attrA!=Tiles(a,true)&&tileB==Tiles(b,false)&&attrB==Tiles(b,true)));
+                PuzzleMonitor.Publish(folder);
+                var reading=System.Text.Json.JsonSerializer.Deserialize<PuzzleMonitor>(File.ReadAllText(Path.Combine(folder,PuzzleMonitor.FileName)));
+                var first=reading.Groups.Single(x=>x.Id==pair[0].PuzzleId);
+                result.Add(("Live monitor reports only the solved shutter", first.Solved && first.Active==2 && first.Door=="Open" &&
+                    !reading.Groups.Single(x=>x.Id==pair[1].PuzzleId).Solved && MainWindow.DescribePuzzle(first,reading.Last).Contains("Solved")));
                 Light(1);State("Both active",true,true);
                 result.Add(("West graphics and collision change",tileB!=Tiles(b,false)&&attrB!=Tiles(b,true)));
                 byte_7E0333=0xc0;Dungeon.Dungeon_ExtinguishTorch();Frames();
@@ -304,20 +309,35 @@ internal static partial class SelfTest
                 link_y_coord=(ushort)((link_y_coord&0xfe00)+12*8-14);
                 link_is_on_lower_level=0;
                 foreach(int k in new[]{0,1,64,65})Set_dung_bg2_attr_table(plate+k,0x23);
+                var tile=Game.World.Rooms.Plates.Single(t=>t.HomeX==12&&t.HomeY==12&&t.Layer==0);
+                void Stand(int layer)
+                {
+                    link_x_coord=(ushort)(tile.X+1);link_y_coord=(ushort)(tile.Y-14);
+                    link_z_coord=link_auxiliary_state=0;
+                    link_is_on_lower_level=(byte)layer;
+                }
+                Stand(0);
                 pair[0].Inputs=[8192+plate,pair[0].Inputs[1]];
                 BindGroups(pair);
                 for(int j=0; j<32 && !PuzzleForReady(); j++){ ZeldaRtl.RunFrame(0); TickPuzzle(); }
                 TickPuzzle(7);
-                result.Add(("Held floor switch and lit torch",PuzzleFor(pair[0]).IsSolved));
+                Stand(0);TickPuzzle(7);
+                string InputsNow()=>string.Join(" / ",PuzzleFor(pair[0]).Inputs.Select(i=>i.ToString()));
+                result.Add(($"Held floor switch and lit torch / {InputsNow()} / {tile.Under}",PuzzleFor(pair[0]).IsSolved));
                 foreach(int k in new[]{0,1,64,65})Set_dung_bg2_attr_table(4096+plate+k,0x23);
                 link_is_on_lower_level=1;
                 TickPuzzle();
                 result.Add(("Switch ignores other floor",!PuzzleFor(pair[0]).IsSolved));
+                var lower=Game.World.Rooms.Plates.Single(t=>t.HomeX==12&&t.HomeY==12&&t.Layer==1);
+                result.Add(("Separate floor identities, original ID still resolves",tile.Id!=lower.Id &&
+                    lower.Id==tile.Id+",1" && Game.World.Rooms.FindThing(tile.Id)?.Layer==0 && Game.World.Rooms.FindThing(lower.Id)?.Layer==1));
+                pair[0].WeightedPlates=true;
                 pair[0].Inputs[0] += 4096;
                 BindGroups(pair);
                 for(int j=0; j<32 && !PuzzleForReady(); j++){ ZeldaRtl.RunFrame(0); TickPuzzle(); }
                 TickPuzzle(7);
-                result.Add(("Same coordinate on lower floor works independently",PuzzleFor(pair[0]).IsSolved));
+                Stand(1);TickPuzzle(7);
+                result.Add(($"Same coordinate on lower floor works independently / {InputsNow()} / {lower.Under}",PuzzleFor(pair[0]).IsSolved));
                 link_is_on_lower_level=0;
                 link_x_coord+=32;
                 TickPuzzle();
@@ -386,9 +406,19 @@ internal static partial class SelfTest
                 Set_pushedblocks_x_lo(move,192);Set_pushedblocks_y_lo(move,176);
                 Set_pushedblocks_subpixel(move,0);Set_pushedblocks_target(move,15);
                 Set_pushedblock_facing(move,6);push_block_direction=6;
+                foreach(int i in new[]{0,1,64,65})
+                    foreach(int floor in new[]{0,4096})Set_dung_bg2_attr_table(blockCell+2+i+floor,0x23);
+                var weight = new Puzzle("weight-test",(RoomId)dungeon_room_index){Stays=false,Sound=null};
+                weight.Inputs.Add(PuzzleInput.Plate(26,22,0));
+                Game.World.Puzzles.Add(weight);
                 ObjectSlots.SetState(k,1);
                 for(int t=0;t<28;t++){dung_misc_objs_index=0;Dungeon.Dungeon_PushBlock_Handler();TickPuzzle();}
                 checks.Add(("Completed native block push enables selected lock",PuzzleFor(g).IsSolved && Game.World.Puzzles.Find(g.CompletionId.ToString("N"))==PuzzleFor(g)));
+                var covered=Game.World.Rooms.Plates.Where(b=>b.HomeX==26&&b.HomeY==22).ToArray();
+                checks.Add(($"Pushed block holds only its own floor plate / {string.Join(",",covered.Select(b=>b.Under))}",
+                    covered.Length==2 && covered.Any(b=>b.Layer==0&&b.Under==SpotCause.Block) &&
+                    covered.Any(b=>b.Layer==1&&!b.IsDown) && weight.IsSolved));
+                Game.World.Puzzles.Remove(weight);
                 data.Save(1);
                 checks.Add(("Existing completion key spelling",data.Get($"Puzzle:{g.CompletionId:N}",false)));
                 data.Open(2,true);BindGroups([g]);
@@ -494,6 +524,8 @@ internal static partial class SelfTest
         Tap("SaveGroup");
         Check("Two groups without native slots",ui.BookModel.DoorGroups.Count==2 && ui.BookModel.DoorGroups[1].Required==1 &&
             ui.PropsModel.Header(puzzleId).SequenceEqual(unlinked));
+        Check("Live inspection and safe test launch visible", GroupField<Button>("TestGroup").IsVisible &&
+            GroupField<TextBlock>("PuzzleReading").Text?.Contains("temporary copy")==true);
         Snap(ui,Path.Combine(folder,"group-graph.png"));
         Tap("GroupEdit");Tap("WireD2");Tap("SaveGroup");
         Check("Reject duplicate shutter",ui.BookModel.DoorGroups.Count==2 && ui.GetVisualDescendants().OfType<TextBlock>().Any(x=>x.Text?.Contains("already owns")==true));

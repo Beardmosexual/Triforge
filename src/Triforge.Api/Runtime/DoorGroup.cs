@@ -16,6 +16,8 @@ public sealed class DoorGroup
     public int Required { get; set; }
     // A stable identity survives renaming. Empty means momentary.
     public Guid CompletionId { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string PuzzleId => CompletionId == Guid.Empty ? $"gd:{Room}:{Side}:{Position}" : CompletionId.ToString("N");
     public bool WeightedPlates { get; set; }
     public int KeyType { get; set; }
     public int[] Inputs { get; set; }

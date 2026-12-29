@@ -27,6 +27,7 @@ public sealed partial class MainWindow
     private bool _testMaking;
     private System.Threading.Timer _testWatch;
     private readonly StringBuilder _testErrors = new();
+    private MapNode _testRoom;
     private PixelPoint? _testAt;     // the tile asked for the test going on (the self tests' TestHere)
     private bool _testFromStart;     // the test going on plays the game from its start (Test play)
     private Button _testButton;
@@ -50,6 +51,7 @@ public sealed partial class MainWindow
     /// <summary>Where Link starts a temporary test: the map open's tile (16 pixels) asked, under the mouse, or its middle.</summary>
     internal (bool Room, int Map, int X, int Y) TestTarget()
     {
+        if (_testRoom != null && _testAt is { } start) return (true, _testRoom.Id, start.X, start.Y);
         bool room = _open.Kind == MapKind.Room;
         PixelPoint? c = _testAt ?? (_lastHover is { } h ? EventCell(h) : _evCell ?? (room && _roomCell is { } rc ? new PixelPoint(rc.X / 2, rc.Y / 2) : null));
         int w = _openPicture.Picture.Width / 16, ht = _openPicture.Picture.Height / 16;
@@ -116,14 +118,15 @@ public sealed partial class MainWindow
     internal Task<bool> TestHere(PixelPoint? at = null) => _open == null || _openPicture == null ? Task.FromResult(false) : RunTest(at, false);
 
     // the copy made in the background, then the game started
-    private async Task<bool> RunTest(PixelPoint? at, bool fromStart)
+    private async Task<bool> RunTest(PixelPoint? at, bool fromStart, MapNode testRoom = null)
     {
         if (_testMaking) return false;
         string exe = Path.Combine(GameFolder, OperatingSystem.IsWindows() ? "Triforge.exe" : "Triforge");
         if (!File.Exists(exe)) { _state.Text = "Test play plays the game beside the editor: it is not there."; return false; }
+        _testRoom = testRoom;
         _testAt = at;
         _testFromStart = fromStart;
-        if (!fromStart)
+        if (!fromStart && testRoom == null)
         {
             var (room, map, x, y) = TestTarget();
             if (WallAt(room, x, y) is { } why) { _state.Text = why; return false; }
@@ -136,7 +139,7 @@ public sealed partial class MainWindow
             await PrepareTestAsync(TestRoot);
         }
         catch (Exception e) { _state.Text = "The test could not be made: " + e.Message; return false; }
-        finally { _testMaking = false; }
+        finally { _testMaking = false; _testRoom = null; }
         var psi = new ProcessStartInfo(exe) { WorkingDirectory = GameFolder, UseShellExecute = false, RedirectStandardError = true };
         foreach (var a in TestArguments) psi.ArgumentList.Add(a);
         if (TestStart != null) { TestStart(psi); return true; }
@@ -240,6 +243,7 @@ public sealed partial class MainWindow
             if (Directory.Exists(Path.Combine(profile, d))) Directory.Delete(Path.Combine(profile, d), true);
         Directory.CreateDirectory(profile);
         File.Delete(Path.Combine(profile, "testhere.log"));
+        File.Delete(Path.Combine(profile, Triforge.Api.PuzzleMonitor.FileName));
     }
 
     // the changes written into the copy (the editor's models: on the window's thread), the game's arguments
@@ -257,7 +261,7 @@ public sealed partial class MainWindow
         var (room, map, x, y) = TestTarget();
         string at = $"{(room ? "r" : _open?.Kind == MapKind.Field ? "m" : "a")}:{map:X}:{x}:{y}:{Math.Clamp(_spriteStep, 0, 2)}{(room && MapCatalog.IsDarkWorldRoom(map) ? ":d" : "")}";
         TestArguments = new() { "--profile", profile, "--assets", data, "--TF_TESTHERE=" + at, "--TF_NOTOASTS=1" };
-        if (_open?.Name is { Length: > 0 } name) TestArguments.Add("--TF_TESTNAME=" + name);
+        if ((_testRoom ?? _open)?.Name is { Length: > 0 } name) TestArguments.Add("--TF_TESTNAME=" + name);
         return at;
     }
 

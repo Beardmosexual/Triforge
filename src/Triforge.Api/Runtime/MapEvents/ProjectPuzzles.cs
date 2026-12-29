@@ -48,7 +48,7 @@ internal sealed partial class MapEventRunner
         foreach (var g in candidates)
         {
             var target = doors.FirstOrDefault(d => MatchesDoor(g, d));
-            var id = g.CompletionId == Guid.Empty ? $"gd:{g.Room}:{g.Side}:{g.Position}" : g.CompletionId.ToString("N");
+            var id = g.PuzzleId;
             if (target == null || candidates.Count(o => o.Side == g.Side && o.Position == g.Position) != 1 ||
                 (g.CompletionId != Guid.Empty && groups.Count(o => o?.CompletionId == g.CompletionId) != 1) ||
                 Game.World.Puzzles.Find(id) != null ||
