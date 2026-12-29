@@ -147,8 +147,7 @@ public static partial class Nmi
             Audio.ApuWrite(1, Ram.sound_effect_ambient);
             Ram.sound_effect_ambient = 0;
         }
-        Audio.ApuWrite(2, Ram.sound_effect_1);
-        Audio.ApuWrite(3, Ram.sound_effect_2);
+        Audio.SendEffects(Ram.sound_effect_1, Ram.sound_effect_2);
         Ram.sound_effect_1 = 0;
         Ram.sound_effect_2 = 0;
     }

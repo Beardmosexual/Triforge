@@ -23,9 +23,12 @@ One thing sold by a shop opened anywhere ([GameShops.Open](GameShops)): one of t
 |---|---|
 | `Action Bought { get; init; }` | What is done once it is paid (with neither item: what is sold). |
 | `Func<bool> CanBuy { get; init; }` | It can be bought now (null: always); false: the shopkeeper says so ([GameShops.SoldOutText](GameShops)). |
+| `string Description { get; init; }` | On a shop's page: what it is, beside its picture. |
 | `ReceiptId? Item { get; }` | The game's item sold, or null. |
 | `ModItemType ModItem { get; }` | The mod's item sold, or null. |
 | `string Name { get; }` | Its name in the shop's question. |
+| `ModImage Picture { get; init; }` | On a shop's page ([GameShops.OpenPage](GameShops)): its picture, any size; null: the item's own, where there is one. |
 | `int Price { get; }` | Its price, rupees. |
+| `int? Stock { get; init; }` | On a shop's page: how many there are, each time the page opens; null: no end of them. |
 
-**Types used here:** [ModItemType](ModItemType), [ReceiptId](ReceiptId)
+**Types used here:** [ModImage](ModImage), [ModItemType](ModItemType), [ReceiptId](ReceiptId)

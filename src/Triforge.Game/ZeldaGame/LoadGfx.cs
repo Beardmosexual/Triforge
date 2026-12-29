@@ -836,9 +836,7 @@ public static partial class LoadGfx
     // only with an entrance), shown at once (aux and main buffers)
     internal static void ReloadSpriteAuxPalettes()
     {
-        Palette_Load_Sp0L();
-        Palette_Load_Sp5L();
-        Palette_Load_Sp6L();
+        LoadSpriteAuxPalettes();
         foreach (int dst in new[] { palette_swap_flag != 0 ? kPal_sp7l : kPal_sp0l, kPal_sp5l, kPal_sp6l })
         {
             int at = (dst + overworld_palette_aux_or_main) >> 1;
@@ -846,6 +844,14 @@ public static partial class LoadGfx
                 main_palette_buffer[at + i] = aux_palette_buffer[at + i];
         }
         flag_update_cgram_in_nmi++;
+    }
+
+    /// <summary>Port: the three of them into the wanted colors alone.</summary>
+    internal static void LoadSpriteAuxPalettes()
+    {
+        Palette_Load_Sp0L();
+        Palette_Load_Sp5L();
+        Palette_Load_Sp6L();
     }
 
     public static void Palette_Load_Sp5L()
@@ -1221,6 +1227,13 @@ public static partial class LoadGfx
             Decomp_bg(g_ram, 0x7200, aux_bg_subset_3);
         }
         Gfx_LoadSpritesInner(0x7800);
+    }
+
+    /// <summary>Port: the sheets of sprite_graphics_index's set, as the video memory takes them, at 0x10000 of the memory (<see cref="RoomPictures"/>).</summary>
+    internal static void LoadSpriteSheets()
+    {
+        Gfx_LoadSpritesInner(0x7800);
+        LoadNewSpriteGFXSet();
     }
 
     private static void Gfx_LoadSpritesInner(int dstRamOfs)

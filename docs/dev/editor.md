@@ -392,7 +392,7 @@ yellow; the chosen one gold).
   stairs tile), named by their piece, and its holes (its pits), each "leads to" a room of the place; stairs given a room
   whose stairs lead nowhere yet get the way back. Test here into a room made enters it by an entrance of its dungeon (a
   house's or cave's: like Link's house's).
-- **The floor plan** (Tab, or the top bar's Floor plan; Controls/FloorPlan.cs, Views/MainWindow.Plan.cs): the open
+- **The floor plan** (Tab, or the top bar's Floor plan; Controls/RandomFloorPlan.cs, Views/MainWindow.Plan.cs): the open
   room's dungeon floor whole - its rooms at their places on the game's grid, each drawn by the game, the doors between
   rooms that touch drawn over the walls they cross, the stairs and holes to other floors as badges (▲ 2F, ▼ B1: a click
   shows that floor), the floors' buttons; a click on a room opens it; Tab or Esc back to the room. A room on no

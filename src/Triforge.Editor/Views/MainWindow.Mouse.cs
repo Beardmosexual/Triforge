@@ -120,6 +120,8 @@ public sealed partial class MainWindow
     /// <summary>The hint over the map's top right: what the tool does where the mouse is, or what is chosen.</summary>
     private void UpdateHint()
     {
+        if(GeneratorsOpen){_eventInfo.Text="Generate   •   Choose a tool or press Esc to return to Stamp";return;}
+        if(Shapes is {Inline:true} draft){ _eventInfo.Text=draft.MapHint; return; }
         ShowBrushStatus();
         if (_eventInfo.Parent is not Control chip) return;
         string under = ThingName(_hoverCell);
@@ -153,7 +155,10 @@ public sealed partial class MainWindow
                 PaintTool.Pencil when _templateBrush != null && InRoomObjects => $"{TemplateName(_templateBrush.Value)}: click a part of the room to put it there",
                 PaintTool.Pencil when _doorBrush && InRoomObjects => "Door: click near a wall - it goes to the nearest of the game's places there",
                 _ when what != null => $"Click: put {what} · Esc: stop",
+                _ when InRoomObjects && ActiveGroup != null => "Drag to repeat " + ActiveGroup.Name + " · T: fill a shape",
                 _ when InRoomObjects => "Choose a piece at the left, then click the room",
+                _ when EdgeMode => "Drag to grow a 3 × 3 terrain patch · R: rectangle",
+                _ when Spaced => "Drag: repeat whole brushes · J: build brush · Shift+click: line",
                 _ => "Click and drag: paint · Shift+click: a straight line",
             };
             if (!EventsOn) text += " · right click: take what is under";
@@ -168,9 +173,16 @@ public sealed partial class MainWindow
     private void UpdateGhost()
     {
         _map.Ghost = null;
+        if(PaintingOnMap)return;
         if (_open == null || _openPicture == null) return;
         if (InRoomObjects)
         {
+            if (ActiveGroup is { } group && _tool == PaintTool.Pencil)
+            {
+                _map.Ghost = _groupGhost;
+                _map.GhostRect = new Rect(0,0,group.Width*8,group.Height*8);
+                return;
+            }
             if (_tool == PaintTool.Pencil && _placing == null && _brushPiece is { } p)
             {
                 var pic = new Picture(p.W * 8, p.H * 8);
@@ -332,6 +344,7 @@ public sealed partial class MainWindow
 
     private void MapContext(PixelPoint c, Point at)
     {
+        if(PaintingOnMap)return;
         if (_open == null) return;
         var items = ContextItems(c);
         LastMenu = items.OfType<MenuItem>().Select(i => (string)i.Header).ToList();
@@ -405,6 +418,7 @@ public sealed partial class MainWindow
 
     private void MapDoubleClicked(PixelPoint c)
     {
+        if(PaintingOnMap)return;
         if (_open == null) return;
         var ec = EventCell(c);
         if (EventsOn)

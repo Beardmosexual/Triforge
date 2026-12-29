@@ -11,7 +11,7 @@ look at the game.
   "types": {
     "Octorok": {
       "health": 12,
-      "touchDamage": 2,
+      "contactDamage": 2,
       "look": { "image": "Content/slime.png", "frameWidth": 16, "frameHeight": 16, "frameTime": 10, "mirror": true },
       "behavior": { "chase": { "speed": 16 } }
     }
@@ -36,13 +36,23 @@ look at the game.
 
 | Section | What it does |
 |---|---|
-| `types` | Changes a type that exists: a sprite of the game (by its name), an ancilla, or a mod's own. `health`, `touchDamage`, `body` (`[x, y, width, height]`), `look`, `behavior`. |
+| `types` | Changes a type that exists: a sprite of the game (by its name), an ancilla, or a mod's own. `health`, `contactDamage`, `body` (`[x, y, width, height]`), `look`, `behavior`, and `traits` for every one of it. |
+| `traits` | Traits of this mod, to put on creatures: numbers, a tint, what hurts them. See [Enemy traits](Enemy-Traits). |
+| `statuses` | Effects of this mod, such as burning or frozen: how long, how much, a tint. See [Elements and effects](Elements-and-Effects). |
+| `scorings` | How fights are scored: rules and grades. See [Fight scores](Fight-Scores). |
+| `waves` | Fights in waves: enemies listed wave by wave, a budget, where they appear. See [Waves and room types](Waves-and-Room-Types). |
+| `roomTypes` | Kinds of rooms made of others, with settings. See [Waves and room types](Waves-and-Room-Types). |
+| `rooms` | Which types a room has. See [Waves and room types](Waves-and-Room-Types). |
+| `breeds` | Creatures made of a `type` and `traits`, with a `name`, a `behavior` and a `look` if wanted. |
 | `enemies` | New enemies of this mod, made from the file. Give a `look`: the type draws nothing itself. With no `behavior` it stays in place. |
-| `spawns` | Puts a type in a room or an area, by their names, each time Link comes in (`x`, `y` in the place's pixels). |
+| `spawns` | Puts a type or a breed in a room or an area, by their names, each time Link comes in (`x`, `y` in the place's pixels), with more `traits` if wanted. |
+| `maps` | Maps of Tiled: `file`, then `room` or `area` with `x`, `y` in the place's pixels. See [Tiled and Aseprite](Tiled-and-Aseprite). |
 | `texts` | The messages of the text box, by name ([MessageId](MessageId)). |
 | `engineTexts` | The engine's own texts, by key. |
 | `palettes` | Colors of a palette, by name ([PaletteId](PaletteId)) then by color number. |
 | `sheets` | A graphics sheet replaced by a picture and its colors (`"sprite Moldorm"`, `"background KakarikoArea1"`: [SpriteSheetId](SpriteSheetId), [BackgroundSheetId](BackgroundSheetId)). |
+
+A `look`'s picture may be a drawing of Aseprite: `{ "image": "Content/slime.aseprite", "tag": "hop" }`, with `layers` (a list of names) to pick what is shown.
 
 ## Behaviors, in a file
 

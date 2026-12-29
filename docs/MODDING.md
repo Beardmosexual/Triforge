@@ -685,5 +685,5 @@ lui-même (`ctx.AddMenu`) : A ouvre l'écran choisi, B revient aux options.
 - Un monde est une grille de 8 x 8 cellules de 512 pixels : pour plus grand, plusieurs mondes se joignent par leurs
   bords ; une zone prend n'importe quel rectangle de cellules.
 - Une salle fait 512 x 512 pixels : une grande salle en joint plusieurs, jouées comme une seule.
-- Dans une salle : 16 pots, blocs et torches au plus, ensemble.
-- La seconde manette n'est pas lue.
+- Dans une salle : 64 pots, blocs et torches au plus, ensemble.
+- Quatre manettes au plus : celle de Link et celles de trois autres joueurs (`ModContext.AddPlayer`).

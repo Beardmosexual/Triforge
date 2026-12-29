@@ -9,6 +9,8 @@ public enum SoundEffect
 
 The game's sound effects ([GameSound.PlayEffect](GameSound), [GameSound.ReplaceEffect](GameSound), [SoundBus.SetEffect](SoundBus)). The sound driver has two channels with their own effects: the value holds the channel (0x100 channel 1, the game's sound_effect_1: Link, his items, the menus; 0x200 channel 2, sound_effect_2: the sprites, the doors, the pick-ups) and the effect id (0x01-0x3F). A few effects are the same sound with several uses (the low-health beep also confirms a choice).
 
+**Reached with** `Game.Events.Sound.EffectPlaying[...].Effect`
+
 | Value | Number | What it is |
 |---|---|---|
 | `SwordSwing1` | 257 | The fighter's sword's swing. |

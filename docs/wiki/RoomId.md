@@ -9,7 +9,7 @@ public enum RoomId
 
 The game's rooms (0x000-0x127): the rooms of its dungeons, houses and caves. [RoomRegistry](RoomRegistry) holds them (`Game.World.Rooms[RoomId.LinksHouse]`). A dungeon's rooms are named by their dungeon, their floor on the game's dungeon map and what they hold (its boss, its big chest, a chest's content), else their place on the floor's map; a house's or a cave's room has the name of the entrance that leads to it ([EntranceId](EntranceId); several places can share one room). A mod's own rooms come after the game's ([RoomRegistry.NewId](RoomRegistry) gives their ids).
 
-**Reached with** `Game.World.Rooms.FirstFreeRoom`, `Game.World.Rooms.LastRoom`, `Game.Events.Bosses.Defeated[...].Room.Id`
+**Reached with** `Game.World.BigRoom.TopLeftRoom`, `Game.World.Rooms.FirstFreeRoom`, `Game.World.Rooms.LastRoom`
 
 | Value | Number | What it is |
 |---|---|---|

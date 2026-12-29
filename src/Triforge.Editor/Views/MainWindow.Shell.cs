@@ -161,12 +161,18 @@ public sealed partial class MainWindow
             Check("Eraser", () => SetTool(PaintTool.Eraser), () => _tool == PaintTool.Eraser, "E"),
             S(),
             Item("Upper layer: the brush's tiles stop Link / Link passes under (★)", ToggleUpperSolid));
+        var drawDungeon=Item("Draw dungeon…",StartDungeonSketch);
+        var drawCave=Item("Generate cave…",StartCaveSketch);
         var map = Top("Ma_p",
             Item("Go to a map...", OpenBrowser, "Ctrl+O"),
             Item("Map properties...", () => _ = EditProperties(), "Ctrl+P"),
             Item("Map details (rooms beside, shape, room left)...", () => OpenInspector(SideTab.Map), "M"),
             S(),
             Item("New map...", () => _ = NewMapWindow(FolderOfChoice())),
+            drawDungeon,
+            Item("Build dungeon facades…", () => _ = UpgradeFacades()),
+            Item("Build cave entrances…", () => _ = UpgradeFacades(true)),
+            drawCave,
             Item("New folder", () => NewFolder(FolderOfChoice())),
             Item("Shift map...", () => _ = ShiftMapAsk()),
             S(),
@@ -175,7 +181,11 @@ public sealed partial class MainWindow
             Item("The map on the left", () => GoNeighbour(2), "Ctrl+Left"),
             Item("The map on the right", () => GoNeighbour(3), "Ctrl+Right"),
             Item("Back to the map before", () => _ = TravelBack(), "Alt+Left"));
+        TerrainTools = SelfTesting || TerrainPreference.Read(TerrainFolder);
+        map.SubmenuOpened+=(_,_)=>drawDungeon.IsVisible=drawCave.IsVisible=TerrainTools;
         var tools = Top("_Tools",
+            Check("Paint and Generate workflows", ToggleTerrainTools, () => TerrainTools),
+            S(),
             Item("Database...", () => _ = EditDatabase(), "F8"),
             Item("Resources...", () => _ = OpenResources()),
             Item("Game texts...", () => _ = EditTexts(), "Ctrl+M"),
@@ -282,7 +292,7 @@ public sealed partial class MainWindow
             (PaintTool.Rectangle, Ui.Rectangle, "Rectangle (R): drag to fill a rectangle"),
             (PaintTool.Ellipse, Ui.Ellipse, "Ellipse (O): drag to fill an ellipse"),
             (PaintTool.Fill, Ui.Fill, "Fill (G): the tiles alike that touch the one clicked"),
-            (PaintTool.Terrain, Ui.Terrain, "Terrain brush: sample 3 x 3 or 5 x 3 (inward corners), drag to grow connected borders"),
+            (PaintTool.Terrain, Ui.Terrain, "Terrain brush: sample 3 × 3 or 5 × 3, drag to grow connected borders"),
             (PaintTool.Surface, Ui.Blend, "Blend surfaces: choose a local material in the palette, then drag to paint connected blends"),
             (PaintTool.Eraser, Ui.Eraser, "Eraser (E): the ground put back (the upper layer: nothing left); in a room, the pieces deleted"),
         })
@@ -405,6 +415,7 @@ public sealed partial class MainWindow
     public void SetLayer(EditLayer l)
     {
         if (l == EditLayer.Upper && _open != null && !UpperAllowed) { _state.Text = "This map has no upper layer."; ShowLayerButtons(); return; }
+        ActiveGroup = null;
         _layer = l;
         _map.RightPicks = l != EditLayer.Events;
         _placing = null;

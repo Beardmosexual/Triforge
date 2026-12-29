@@ -84,6 +84,8 @@ public class PixelGrid : Control
     public PixelPoint? Hover => _hover;
 
     /// <summary>The brush shown see-through under the mouse: its picture and its place from the cell's top left (picture pixels).</summary>
+    internal bool HidePlacedGhost { get; set; }
+    private PixelPoint? _lastPlaced;
     public IImage Ghost { get; set; }
     public Rect GhostRect { get; set; }
     /// <summary>The arrow's choice being drawn or made (cells): dashed.</summary>
@@ -112,6 +114,9 @@ public class PixelGrid : Control
     private IReadOnlyList<Point> _handles;
 
     /// <summary>A picture drawn over the map's (the same size: a room's collisions), see-through.</summary>
+    // A live terrain draft already contains the ground and canopy. Keep the real
+    // bitmap untouched so cancelling never has to reconstruct a layer.
+    internal PixelGrid PaintDraft { get; set; }
     public IImage Overlay { get => _overlay; set { _overlay = value; InvalidateVisual(); } }
     private IImage _overlay;
 
@@ -231,6 +236,11 @@ public class PixelGrid : Control
             foreach (var p in _solidMarks) ctx.DrawRectangle(red, edge, new Rect(p.X * q + q - m - 1, p.Y * q + 1, m, m), 1, 1);
         }
         if (_overlay != null) ctx.DrawImage(_overlay, new Rect(_overlay.Size), new Rect(size));
+        if (PaintDraft?.Bitmap is { } painted)
+        {
+            ctx.DrawImage(painted, new Rect(painted.Size), new Rect(size));
+            if (PaintDraft.Overlay is { } mask) ctx.DrawImage(mask, new Rect(mask.Size), new Rect(size));
+        }
         double c = _cell * _zoom;
         if (_grid)
         {
@@ -363,6 +373,7 @@ public class PixelGrid : Control
         }
         if (_hover is { } h && !_pressed && !_panning)
         {
+            if (HidePlacedGhost && _lastPlaced==h)return;
             if (Ghost != null)
             {
                 // the brush itself, see-through, where it will go
@@ -373,7 +384,10 @@ public class PixelGrid : Control
                 return;
             }
             var r = new Rect((h.X + HoverOffset.X) * c, (h.Y + HoverOffset.Y) * c, _hoverSize.Width * c, _hoverSize.Height * c).Deflate(0.5);
-            ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(40, 255, 255, 255)), new Pen(new SolidColorBrush(Color.FromArgb(220, 255, 230, 80)), 1), r);
+            var tint = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
+            var outline = new Pen(new SolidColorBrush(Color.FromArgb(220, 255, 230, 80)), 1);
+            if (PaintDraft != null && _hoverSize.Width > 1) ctx.DrawEllipse(tint, outline, r);
+            else ctx.DrawRectangle(tint, outline, r);
         }
     }
 
@@ -418,6 +432,7 @@ public class PixelGrid : Control
     private void Moved(PixelPoint? c)
     {
         if (c == _hover) { InvalidateVisual(); return; }
+        _lastPlaced=null;
         _hover = c;
         HoverChanged?.Invoke(c);
         if (_pressed && c is { } d) CellDragged?.Invoke(d);
@@ -527,6 +542,7 @@ public class PixelGrid : Control
         if (_swallow) { if (!anyDown) _swallow = false; return; }
         if (!_pressed) return;
         _pressed = false;
+        _lastPlaced=c??_hover;
         CellReleased?.Invoke(c ?? _hover ?? new PixelPoint(0, 0));
         InvalidateVisual();
     }
@@ -535,9 +551,13 @@ public class PixelGrid : Control
     public Point PointOf(PixelPoint c) => new((c.X + 0.5) * _cell * _zoom, (c.Y + 0.5) * _cell * _zoom);
 
     // ---- the test's hand: the same as the mouse
+    internal void BeginDraft(PixelPoint cell, bool right) => CellPressed?.Invoke(cell, right);
+    internal void DragDraft(PixelPoint cell) => CellDragged?.Invoke(cell);
+    internal void EndDraft(PixelPoint cell) => CellReleased?.Invoke(cell);
+
     public void TestPress(PixelPoint c, bool right) { Modifiers = KeyModifiers.None; _pressed = true; _hover = c; CellPressed?.Invoke(c, right); }
     public void TestDrag(PixelPoint c) { _hover = c; CellDragged?.Invoke(c); }
-    public void TestRelease(PixelPoint c) { _pressed = false; CellReleased?.Invoke(c); }
+    public void TestRelease(PixelPoint c) { _pressed = false; _lastPlaced=c; CellReleased?.Invoke(c); }
 
     // the test's whole mouse: a button (pressed and released apart), the keys held, a move, the wheel, a double click
     public void TestButton(MouseButton b, PixelPoint c, KeyModifiers keys = KeyModifiers.None)

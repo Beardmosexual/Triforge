@@ -94,7 +94,7 @@ Link, the player's character ([Game.Link](Game)): where he is (world pixels, on 
 | `bool Wear(Equipment e, int level)` | Wears that sword / shield / armor level (1.. the best owned; armor 0..), a lesser one by choice: the game plays with it, the story's checks and the save keep the best owned ([ItemRegistry.BestOwned](ItemRegistry)). False: not owned, or not now (no game played). [ItemRegistry.Level](ItemRegistry) is the one worn. |
 | `static int StepsOf(BodyPose pose)` | How many steps a pose has. |
 
-**From [Creature](Creature):** `Damage()`, `Damaged`, `Died`, `Health`, `Kill()`
+**From [Creature](Creature):** `Damage()`, `Damaged`, `Died`, `Health`, `Kill()`, `Statuses`
 
 **From [Actor](Actor):** `ActiveBehavior`, `ActiveLook`, `ActiveScale`, `Behavior`, `BreakTerrain()`, `Center`, `DistanceTo()`, `Exists`, `FaceMovement()`, `Facing`, `FacingToward()`, `Floor`, `HitBox`, `IsAlive`, `Kind`, `Look`, `Move()`, `Name`, `Properties`, `Removed`, `RunOriginal()`, `Scale`, `SetVelocityAwayFrom()`, `SetVelocityToward()`, `ShownAt`, `Step()`, `ToString()`, `Touches()`, `TouchesWall()`, `Type`, `VelocityX`, `VelocityY`, `VelocityZ`, `X`, `Y`, `Z`
 

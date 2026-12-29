@@ -350,7 +350,8 @@ public static partial class SpriteMain
     private static readonly sbyte[] kSpriteRope_Yvel = { 0, 0, 8, -8, 0, 0, 16, -16 };
     private static readonly sbyte[] kSpriteRope_Tab0 = { 2, 3, 1, 0 };
     private static readonly byte[] kSpawnBee_InitDelay = { 64, 64, 255, 255 };
-    private static readonly sbyte[] kSpawnBee_InitVel_C = { 15, 5, -5, -15, 20, 10, -10, -20 };
+    private static readonly sbyte[] kSpawnBee_InitVel_C = { 15, 5, -5, -15, 20, 10, -10, -20 };
+
     private static sbyte[] kSpawnBee_InitVel => VersionTables.SBytes("kSpawnBee_InitVel", kSpawnBee_InitVel_C);   // (a version's own: tools/RomData/code_operands.txt)
 
     // kLargeShadow_Dmd is defined in Part3 (Ganon draw section)
@@ -1228,8 +1229,8 @@ public static partial class SpriteMain
             cur_sprite_x = (ushort)(moldorm_x_hi[j] << 8 | moldorm_x_lo[j]);
             cur_sprite_y = (ushort)(moldorm_y_hi[j] << 8 | moldorm_y_lo[j]);
 
-            if ((ushort)(link_x_coord - cur_sprite_x + 8) < 16 &&
-                (ushort)(link_y_coord - cur_sprite_y + 16) < 16 &&
+            if ((ushort)(SpriteAim.LinkX - cur_sprite_x + 8) < 16 &&
+                (ushort)(SpriteAim.LinkY - cur_sprite_y + 16) < 16 &&
                 !sign8(sprite_ai_state[k]) &&
                 (countdown_for_blink | link_disable_sprite_damage | submodule_index | flag_unk1) == 0) {
                 link_auxiliary_state = 1;
@@ -1441,6 +1442,15 @@ public static partial class SpriteMain
             return;
         if ((sprite_flags3[k] & 0x10) != 0)
             SpriteDraw_Shadow_custom(k, ref info, kSoldier_DrawShadow[sprite_D[k]]);
+    }
+
+    /// <summary>port: Where the trooper's ball is, from his place (its top left corner, 16 x 16), as <see cref="SpriteDraw_BNCFlail"/> draws it.</summary>
+    public static (int X, int Y) ChainBallTrooper_Ball(int k)
+    {
+        int at = sprite_A[k] | sprite_B[k] << 8, across = at + 0x80 & 0x1ff;
+        byte far = sprite_ai_state[k] < 2 ? (byte)0 : kFlailTrooperWeapon_Tab0[sprite_delay_aux2[k] & 31];
+        int x = ChainBallMult(kSinusLookupTable[at & 0xff], far), y = ChainBallMult(kSinusLookupTable[across & 0xff], far);
+        return (((at & 0x100) != 0 ? -x : x) - 4 + kFlailTrooperWeapon_Tab1[sprite_D[k]], ((across & 0x100) != 0 ? -y : y) - 4 + kFlailTrooperWeapon_Tab2[sprite_D[k]]);
     }
 
     // C: sprite_main.c:3962
@@ -2142,7 +2152,8 @@ public static partial class SpriteMain
     };
     private static readonly sbyte[] kFluteAardvark_Delay_C = {
         -1, -1, -1, 16, 2, 12, 6, 8, 10, 4, 14, 2, 10, 6, 6, 10, 2, 14,  2,
-    };
+    };
+
     private static sbyte[] kFluteAardvark_Delay => VersionTables.SBytes("kFluteAardvark_Delay", kFluteAardvark_Delay_C);   // (a version's own: tools/RomData/code_operands.txt)
     private static void Sprite_FluteKid_Stumpy(int k)  // 86b040
     {

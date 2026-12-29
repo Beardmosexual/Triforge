@@ -66,6 +66,8 @@ Game.Events.Frame.Ended.Subscribe(e =>
 | `Opacity` | 1 as it is, 0.5 half seen, 0 not at all. |
 | `Adds` | Its colors are added to what is under it, as light: a flame, a spark, magic. |
 | `Angle`, `Scale`, `ScaleX`, `ScaleY` | Turned and resized around its middle, or around `PivotX`, `PivotY` (pixels from its top left corner). |
+| `FootY` | Where it stands, in pixels under the place it is drawn at. What stands lower is in front. For a thing in the air: the ground under it. |
+| `Stands` | It stands among Link and the enemies too, not only among the pictures of mods. |
 | `Tint` | Its colors multiplied by this one: one white picture gives sparks of every color. |
 | `Priority`, `InFront`, `FlipX`, `FlipY`, `Flash` | As for the other ways of drawing. |
 

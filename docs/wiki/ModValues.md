@@ -9,7 +9,7 @@ public abstract class ModValues
 
 Named values (anything System.Text.Json can write: numbers, strings, lists, simple classes - their public properties and their public fields).
 
-**Its kinds** [ModFileData](ModFileData), [ModSettings](ModSettings)
+**Its kinds** [ModFileData](ModFileData), [ModSettings](ModSettings), [RoomValues](RoomValues)
 
 **Methods**
 

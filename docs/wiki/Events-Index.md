@@ -48,6 +48,18 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `SectionStarted` | [BenchmarkSectionArgs](BenchmarkSectionArgs) | A section begins: the game was just put at its start. |
 | `Started` | [Benchmark](Benchmark) | One begins; the game is not in its first section yet. |
 
+## `Game.Companions`
+
+[CompanionRegistry](CompanionRegistry)
+
+| Event | It gives | When |
+|---|---|---|
+| `Fell` | [Companion](Companion) | One went down. |
+| `Joined` | [Companion](Companion) | One joined Link. |
+| `Left` | [Companion](Companion) | One left him. |
+| `Revived` | [Companion](Companion) | One got up again. |
+| `Told` | [Companion](Companion) | One was told something. |
+
 ## `Game.Controls`
 
 [GameControls](GameControls)
@@ -110,6 +122,7 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 
 | Event | It gives | When |
 |---|---|---|
+| `Player` | [PlayerInputArgs](PlayerInputArgs) | The player's buttons of the coming frame, before a replay or a bug report keeps them: what a handler puts in [PlayerInputArgs.Held](PlayerInputArgs) counts as pressed by the player. For a mod that plays by itself (an AI, a demo). Not raised while a replay plays: it has the buttons already. In [InputEvents.Read](EventHub.InputEvents), a mod changes the buttons again each time a replay is played. |
 | `Read` | [InputArgs](InputArgs) | Buttons held for the coming frame; a handler may change [InputArgs.Held](InputArgs). |
 
 ## `Game.Events.Menus`
@@ -158,6 +171,14 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `Quitting` | [FrameArgs](FrameArgs) | The game is closing (the player quit): the last moment to write what the mod keeps. The game file is not saved by this (the game's own save points do it). |
 | `Resumed` | [FrameArgs](FrameArgs) | The game runs again after [ProgramEvents.Paused](EventHub.ProgramEvents). |
 | `WhilePaused` | [FrameArgs](FrameArgs) | While the game is paused ([ProgramEvents.Paused](EventHub.ProgramEvents)), each time the program goes round: for what goes on all the same, as what comes by the network (the players' session is read then too). The game's own state must not be changed. |
+
+## `Game.Events.Sound`
+
+[EventHub.SoundEvents](EventHub.SoundEvents)
+
+| Event | It gives | When |
+|---|---|---|
+| `EffectPlaying` | [EffectPlayingArgs](EffectPlayingArgs) | A sound effect of the game is about to be heard, whoever asked for it: handlers may have another in its place, move it to a side, or keep it away ([EffectPlayingArgs.Cancel](EffectPlayingArgs)). What the game does stays the same. Not for the files mods play themselves. `Game.Events.Sound.EffectPlaying.Subscribe(e => { if (e.Effect == SoundEffect.LowHealthBeep) e.Cancel = true; });` |
 
 ## `Game.Events.Sprites`
 
@@ -235,16 +256,32 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `DungeonEntered` | [DungeonArgs](DungeonArgs) | Link came into a dungeon (its first room shown). |
 | `DungeonLeft` | [DungeonArgs](DungeonArgs) | Link left a dungeon (out of its door, warped, a game over, Save and Quit). |
 | `EntranceEntering` | [EntranceArgs](EntranceArgs) | Raised at once when Link is about to go in through an overworld door: set [EntranceArgs.Message](EntranceArgs) (a game or mod text) to keep the door shut and show that text, once, as the game does when Link may not take someone in; or [EntranceArgs.WarpTo](EntranceArgs) elsewhere. |
+| `FightScored` | [ScoreArgs](ScoreArgs) | A fight that was scored is over ([Scoring](Scoring)), any mod's: its results. |
 | `GroundDug` | [DigArgs](DigArgs) | Raised at once when Link's shovel turns the earth over (a stone or a floor: nothing): where. |
 | `MapOpening` | [MapOpeningArgs](MapOpeningArgs) | Raised at once when the player presses X for the map outdoors, before the game's map (or a mod world's own map screen) opens: set [MapOpeningArgs.Cancel](MapOpeningArgs) to keep it from opening and show something else instead (a mod's screen, another map...). |
 | `RoomChanged` | [RoomArgs](RoomArgs) | The room Link is in is another one: raised with [WorldEvents.RoomEntered](EventHub.WorldEvents), and when he walks from a part to another of rooms joined into one ([RoomRegistry.SetBigRoom](RoomRegistry)), which are one room to enter. |
 | `RoomDrawn` | [RoomArgs](RoomArgs) | A room has just been drawn, before the game works out where Link can walk from its tiles ([Room.SetDrawnTile](Room)). |
 | `RoomEntered` | [RoomArgs](RoomArgs) | Link entered a room of a building or dungeon. |
+| `RoomLost` | [RoomPlayArgs](RoomPlayArgs) | A room with room types is lost. |
 | `RoomReady` | [RoomArgs](RoomArgs) | The room Link entered is ready to play (the way through a door or an entrance over): the time to put sprites in it (one put during RoomEntered on a door's way is cleared with the old room's). |
+| `RoomStarted` | [RoomPlayArgs](RoomPlayArgs) | A room with room types starts ([RoomPlay](RoomPlay)), any mod's. |
+| `RoomWon` | [RoomPlayArgs](RoomPlayArgs) | A room with room types is won. |
 | `SignReading` | [SignArgs](SignArgs) | Raised at once when Link reads a sign outdoors, before its text shows: set [SignArgs.Message](SignArgs) to have another read (an area has one message for all its signs; a large one tells which quarter Link is in). |
 | `StartingPointLoading` | [StartingPointArgs](StartingPointArgs) | A starting point is loaded (a death, a save and quit, the spawn menu): which one. |
 | `TerrainBroken` | [TerrainArgs](TerrainArgs) | Raised at once when something of the ground is broken: Link cuts grass or a bush, lifts a bush or a rock, breaks or lifts a pot, or a mod's attack breaks them ([WorldRegistry.Break](WorldRegistry)). To gather something there, for instance. |
+| `WaveCleared` | [WaveArgs](WaveArgs) | A wave of a fight is beaten. |
+| `WaveStarted` | [WaveArgs](WaveArgs) | A wave of a fight starts ([WaveSet](WaveSet)), any mod's. |
+| `WavesCleared` | [WaveArgs](WaveArgs) | The last wave of a fight is beaten. |
 | `WhirlpoolEntering` | [WhirlpoolArgs](WhirlpoolArgs) | Raised at once when a whirlpool is about to swallow Link: set [WhirlpoolArgs.Cancel](WhirlpoolArgs) to keep it from taking him (it asks again once he has left it and come back); [GameMap.TakeWhirlpool](GameMap) then takes him where the mod wants. |
+
+## `Game.Floors.Current.Floor`
+
+[RandomFloor](RandomFloor)
+
+| Event | It gives | When |
+|---|---|---|
+| `Made` | [RandomFloorPlan](RandomFloorPlan) | A floor was made and is there now. |
+| `RoomEntered` | [FloorCell](FloorCell) | Link came into one of its rooms. [FloorCell.WasEntered](FloorCell) tells if he was there before. |
 
 ## `Game.Link.CurrentMove.Control`
 
@@ -264,6 +301,15 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `Removed` | [ActorEventArgs](ActorEventArgs) | One of this type is gone (its slot freed or taken by another). |
 | `Spawned` | [ActorEventArgs](ActorEventArgs) | One of this type appeared (the game has set it up: what is changed on it then holds). |
 
+## `Game.Loot`
+
+[LootRegistry](LootRegistry)
+
+| Event | It gives | When |
+|---|---|---|
+| `Rolled` | [LootRoll](LootRoll) | A table was drawn from, of any mod: what came may still be changed. |
+| `Taken` | [LootGot](LootGot) | Link got something of a table. |
+
 ## `Game.Net.Session`
 
 [NetSession](NetSession)
@@ -278,6 +324,15 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `RemoteAdded` | [RemoteActor](RemoteActor) | A remote actor came (on its first state). |
 | `RemoteRemoved` | [RemoteActor](RemoteActor) | A remote actor went (its player left, it was unshared, or no state for 3 s). |
 
+## `Game.Perks`
+
+[PerkRegistry](PerkRegistry)
+
+| Event | It gives | When |
+|---|---|---|
+| `Offering` | [PerkOfferArgs](PerkOfferArgs) | Cards are about to be offered, of any set: they may be changed, or the whole choice called off. |
+| `Taken` | [PerkArgs](PerkArgs) | Link got a perk, chosen or given. |
+
 ## `Game.Players`
 
 [GamePlayers](GamePlayers)
@@ -286,6 +341,17 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 |---|---|---|
 | `Joined` | [Player](Player) | A player came into the session. |
 | `Left` | [Player](Player) | A player left the session (their Link goes from the screens). |
+
+## `Game.Quests`
+
+[QuestRegistry](QuestRegistry)
+
+| Event | It gives | When |
+|---|---|---|
+| `Failed` | [Quest](Quest) | A quest failed. |
+| `Finished` | [Quest](Quest) | A quest is done. |
+| `Started` | [Quest](Quest) | A quest started. |
+| `StepDone` | [QuestStep](QuestStep) | A step is over. |
 
 ## `Game.Replay`
 
@@ -305,6 +371,22 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `Showing` | [MessageShowingArgs](MessageShowingArgs) | It is about to show (in play): change [MessageShowingArgs.Text](MessageShowingArgs) for this showing only, or skip it. |
 | `Shown` | [MessageShowingArgs](MessageShowingArgs) | Its box opened. |
 
+## `Game.Statuses`
+
+[StatusRegistry](StatusRegistry)
+
+| Event | It gives | When |
+|---|---|---|
+| `Giving` | [StatusArgs](StatusArgs) | Someone is about to get an effect, a sprite or Link: change how long, or cancel it. A ring against the cold: `Game.Statuses.Giving.Subscribe(e => e.Cancel \|= e.Who == Game.Link && e.Effect == Game.Statuses.Frozen);` |
+
+## AsepriteFile
+
+[AsepriteFile](AsepriteFile): each one of them has these events.
+
+| Event | It gives | When |
+|---|---|---|
+| `Changed` | [AsepriteFile](AsepriteFile) | The file was saved again, and read. |
+
 ## ModServer
 
 [ModServer](ModServer): each one of them has these events.
@@ -323,3 +405,30 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | Event | It gives | When |
 |---|---|---|
 | `Talked` |  | A facing him (Link next to him, turned to him, walking around): the mod's answer (a text...). |
+
+## PlayerController
+
+[PlayerController](PlayerController): each one of them has these events.
+
+| Event | It gives | When |
+|---|---|---|
+| `Connected` |  | They have got a controller. |
+| `Disconnected` |  | Their controller is gone. |
+
+## TiledMap
+
+[TiledMap](TiledMap): each one of them has these events.
+
+| Event | It gives | When |
+|---|---|---|
+| `Changed` | [TiledMap](TiledMap) | The map was saved again, and read; the places it is put in show it. |
+
+## TiledPlace
+
+[TiledPlace](TiledPlace): each one of them has these events.
+
+| Event | It gives | When |
+|---|---|---|
+| `LinkEntered` | [TiledObject](TiledObject) | Link came into the shape of one of its objects (his body's middle; a rectangle, an ellipse, a polygon or a tile, with a name or a class; not a creature's). |
+| `LinkLeft` | [TiledObject](TiledObject) | Link left the shape of one of its objects. |
+| `Spawned` | [TiledSpawnArgs](TiledSpawnArgs) | One of the map's creatures was put, as Link came in: change it, or take it away. |

@@ -28,6 +28,7 @@ public sealed partial class MainWindow
     internal sealed class Step
     {
         public string Label;
+        public bool RedrawTerrain;
         public string Origin;   // (the self test: where it began)
         public (MapKind Kind, int Id)? Where;
         public readonly HashSet<(MapKind, int)> Maps = new();
@@ -184,7 +185,7 @@ public sealed partial class MainWindow
         if (_open == null) return;
         if (_typesView) ShowTypes();
         // only the open area's tiles: already drawn
-        if (s.Before.Keys.All(p => p == $"tiles:{OpenKey}" || p.StartsWith("terrain:")) && OpenPaints && _openPicture != null) return;
+        if (!s.RedrawTerrain && s.Before.Keys.All(p => p == $"tiles:{OpenKey}" || p.StartsWith("terrain:") || p.StartsWith("depth:")) && OpenPaints && _openPicture != null) return;
         var offset = _mapScroll.Offset;
         _drawn.Remove((_open.Kind, _open.Id));
         var n = _open;
@@ -278,6 +279,7 @@ public sealed partial class MainWindow
         int id = colon < 0 || kind == "terrain" ? 0 : int.Parse(part[(colon + 1)..]);
         switch (kind)
         {
+            case "sky": return _project.Map(id)?.Overlay;
             case "tiles": return _work.TryGetValue(id, out var t) ? (int[,])t.Clone() : LoadTiles(id);
             case "upper": return (int[,])UpperOf(id).Clone();
             case "world": return WorldJson();
@@ -341,11 +343,16 @@ public sealed partial class MainWindow
 
     private async Task Put(string part, object v)
     {
+        if (part=="blends") { RestoreSheet((SheetState)v); return; }
+        if (part=="sketchMaps") { InvalidateSketch((int[])v); return; }
+        if (part=="continentSheets") { RestoreContinentSheets((Dictionary<int,string>)v); return; }
+        if (part.StartsWith("depth:")) { PutDepth(part[6..], (Dictionary<int,DecorBook.Mark>)v); return; }
         int colon = part.IndexOf(':');
         string kind = colon < 0 ? part : part[..colon];
         int id = colon < 0 || kind == "terrain" ? 0 : int.Parse(part[(colon + 1)..]);
         switch (kind)
         {
+            case "sky": _project.Map(id).Overlay=(FieldOverlay)v; return;
             case "tiles":
             {
                 var tiles = (int[,])((int[,])v).Clone();
@@ -399,7 +406,7 @@ public sealed partial class MainWindow
                 if (v != null && !_ro.Set(id, (RoomShape)v)) _state.Text = "The game's table of blocks or torches is full: the room's blocks and torches could not be put back.";
                 break;
             case "tables": _tables.Restore(v); break;
-            case "tileset": _tiles.Restore(v); break;
+            case "tileset": _tiles.Restore(v); _drawn.Clear(); break;
             case "decor": _decor = DecorBook.FromJson((string)v); BuildPalette(); break;
             case "terrain":
                 if (v is Dictionary<int, DecorBook.TerrainMark> marks) _decor.Terrain[part[(colon + 1)..]] = marks;

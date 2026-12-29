@@ -43,6 +43,13 @@ public sealed partial class EventHub
 
         /// <summary>Buttons held for the coming frame; a handler may change <see cref="InputArgs.Held"/>.</summary>
         public GameEvent<InputArgs> Read { get; } = new("Input.Read");
+
+        /// <summary>
+        /// The player's buttons of the coming frame, before a replay or a bug report keeps them: what a handler puts in <see cref="PlayerInputArgs.Held"/> counts as
+        /// pressed by the player. For a mod that plays by itself (an AI, a demo). Not raised while a replay plays: it has the buttons already.
+        /// In <see cref="Read"/>, a mod changes the buttons again each time a replay is played.
+        /// </summary>
+        public GameEvent<PlayerInputArgs> Player { get; } = new("Input.Player");
     }
 
     /// <summary>The game as a whole.</summary>
@@ -90,6 +97,20 @@ public sealed partial class EventHub
         /// in it (one put during RoomEntered on a door's way is cleared with the old room's).
         /// </summary>
         public GameEvent<RoomArgs> RoomReady { get; } = new("World.RoomReady");
+        /// <summary>A wave of a fight starts (<see cref="WaveSet"/>), any mod's.</summary>
+        public GameEvent<WaveArgs> WaveStarted { get; } = new("World.WaveStarted");
+        /// <summary>A wave of a fight is beaten.</summary>
+        public GameEvent<WaveArgs> WaveCleared { get; } = new("World.WaveCleared");
+        /// <summary>The last wave of a fight is beaten.</summary>
+        public GameEvent<WaveArgs> WavesCleared { get; } = new("World.WavesCleared");
+        /// <summary>A fight that was scored is over (<see cref="Scoring"/>), any mod's: its results.</summary>
+        public GameEvent<ScoreArgs> FightScored { get; } = new("World.FightScored");
+        /// <summary>A room with room types starts (<see cref="RoomPlay"/>), any mod's.</summary>
+        public GameEvent<RoomPlayArgs> RoomStarted { get; } = new("World.RoomStarted");
+        /// <summary>A room with room types is won.</summary>
+        public GameEvent<RoomPlayArgs> RoomWon { get; } = new("World.RoomWon");
+        /// <summary>A room with room types is lost.</summary>
+        public GameEvent<RoomPlayArgs> RoomLost { get; } = new("World.RoomLost");
         /// <summary>
         /// Raised at once when Link is about to go in through an overworld door: set
         /// <see cref="EntranceArgs.Message"/> (a game or mod text) to keep the door shut and show that text, once,
@@ -315,6 +336,17 @@ public sealed class InputArgs
     public Buttons Pressed => Held & ~Previous;
 }
 
+/// <summary>The player's buttons of the coming frame, for a mod to press in the player's place (<see cref="EventHub.InputEvents.Player"/>).</summary>
+public sealed class PlayerInputArgs
+{
+    internal PlayerInputArgs(Buttons byPlayer) => ByPlayer = Held = byPlayer;
+
+    /// <summary>What the player really holds.</summary>
+    public Buttons ByPlayer { get; }
+    /// <summary>What the game takes for it: set it to press or release buttons.</summary>
+    public Buttons Held { get; set; }
+}
+
 /// <summary>The game's main module before and now (<see cref="EventHub.GameEvents.ModuleChanged"/>).</summary>
 /// <param name="Previous">The module before.</param>
 /// <param name="Current">The module now.</param>
@@ -383,14 +415,52 @@ public sealed class DamageArgs
     /// <summary>The weapon that hit it (not the sword, the hammer nor a thrown thing: <see cref="BySword"/>, <see cref="ByHammer"/>, <see cref="ByThrown"/>), or null.</summary>
     public Weapon? Weapon => DamageClass is 0 or >= 6 ? (Weapon)DamageClass : null;
 
+    /// <summary>The effect whose own hurt this is (<see cref="StatusEffect.Every"/>: burning, poisoned...); null: none.</summary>
+    public StatusEffect Status { get; internal set; }
+
     /// <summary>The sword hit it (a slash, a beam, a spin).</summary>
     public bool BySword => DamageClass is >= 1 and <= 5 && !ByHammer && !ByThrown;
+
+    /// <summary>How the sword hit it: a cut, a spin, its beam...; null: something else did.</summary>
+    public SwordBlow? Sword { get; internal set; }
+
+    /// <summary>The perk of Link's whose own blow this is (<see cref="BlastPart"/>, <see cref="OrbitPart"/>...); null: none.</summary>
+    public HeldPerk Perk { get; internal set; }
+    /// <summary>The part of <see cref="Perk"/> that struck.</summary>
+    public PerkPart PerkPart { get; internal set; }
+    /// <summary>What a perk's blow is worth in cuts of Link's sword, before his perks' numbers: for a mod that counts health its own way. 0: no perk's.</summary>
+    public double Cuts { get; internal set; }
+    /// <summary>The mod's weapon whose blow this is (<see cref="ModContext.AddWeapon"/>); null: none.</summary>
+    public ModWeapon OwnWeapon { get; internal set; }
+    /// <summary>The stroke of <see cref="OwnWeapon"/> it was.</summary>
+    public WeaponSwing Swing { get; internal set; }
+    /// <summary>A lucky blow (<see cref="PerkRegistry.Luck"/>).</summary>
+    public bool IsLucky { get; internal set; }
+
+    // less than a point, from numbers that multiply (PerkRunner.Scale)
+    internal double Part;
+    internal bool Scaled;
 
     /// <summary>The hammer hit it.</summary>
     public bool ByHammer { get; internal set; }
 
     /// <summary>Something thrown hit it: a pot, a bush, a stone, a stunned enemy.</summary>
     public bool ByThrown { get; internal set; }
+}
+
+/// <summary>How Link's sword struck (<see cref="DamageArgs.Sword"/>).</summary>
+public enum SwordBlow
+{
+    /// <summary>A cut.</summary>
+    Cut,
+    /// <summary>The sword held out before him.</summary>
+    Held,
+    /// <summary>The spin.</summary>
+    Spin,
+    /// <summary>A dash with the sword.</summary>
+    Dash,
+    /// <summary>Its beam, or the light of a cane.</summary>
+    Beam,
 }
 
 /// <summary>An item Link received (<see cref="EventHub.PlayerEvents.ItemReceived"/>) and where it came from.</summary>
@@ -618,10 +688,13 @@ public sealed class PickingUpArgs
     /// dashed out of a torch.
     /// </summary>
     public SpriteId Type { get; internal set; }
-    /// <summary>The room Link is in (indoors), else null.</summary>
-    public Room Room { get; internal set; }
-    /// <summary>The overworld area Link is in (outdoors), else null.</summary>
-    public Area Area { get; internal set; }
+    /// <summary>
+    /// The room Link is in (indoors), else null. A mod whose room stands for another one may say so here, for the handlers after its own
+    /// (<see cref="HandlerOrder.First"/> puts it before the others).
+    /// </summary>
+    public Room Room { get; set; }
+    /// <summary>The overworld area Link is in (outdoors), else null. It can be set as the room can.</summary>
+    public Area Area { get; set; }
     /// <summary>An item to give over Link's head instead of the pick-up's effect; null (default): none.</summary>
     public ReceiptId? GiveItem { get; set; }
 }
@@ -635,8 +708,11 @@ public sealed class ItemGivingArgs
     public ReceiptId Item { get; set; }
     /// <summary>The item the game was giving.</summary>
     public ReceiptId Original { get; internal set; }
-    /// <summary>Where it comes from.</summary>
-    public ItemSource Source { get; internal set; }
+    /// <summary>
+    /// Where it comes from. A mod whose room or chest stands for another one may set it (<c>e.Source = e.Source with { Room = ... }</c>): the
+    /// handlers after its own are told that, and <see cref="EventHub.PlayerEvents.ItemReceived"/> and the open chests' events too.
+    /// </summary>
+    public ItemSource Source { get; set; }
     /// <summary>
     /// A mod's picture (16 x 16 frames) held up instead of the item's own look; the item is given as the game
     /// gives it (its effect, its text). Null: the game's look.

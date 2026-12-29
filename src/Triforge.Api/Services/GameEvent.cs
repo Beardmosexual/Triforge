@@ -37,7 +37,11 @@ public sealed class GameEvent<T>
     /// <summary>Name shown in the log when a handler fails ("Player.Damaged").</summary>
     public string Name { get; }
 
-    internal GameEvent(string name) { Name = name; }
+    /// <summary>
+    /// An event of a mod's own, for other mods to subscribe to (the game's are in <c>Game.Events</c>): the mod keeps it where they reach it and raises it.
+    /// </summary>
+    /// <param name="name">Shown in the log when a handler fails: "MyMod.FloorCleared".</param>
+    public GameEvent(string name) { ArgumentNullException.ThrowIfNull(name); Name = name; }
 
     /// <summary>True when at least one handler is subscribed (the game skips the work of an unused event).</summary>
     internal bool HasHandlers => _snapshot.Length != 0;
@@ -63,7 +67,11 @@ public sealed class GameEvent<T>
         _snapshot = _handlers.ToArray();
     }
 
-    internal void Raise(T args)
+    /// <summary>
+    /// Tells every handler, now. For an event of the mod's own, or one of the game's when the mod does itself what the event tells of (it moved Link
+    /// to a room in a way the game does not know). It only tells: the game does nothing by it.
+    /// </summary>
+    public void Raise(T args)
     {
         bool timed = ModTimes.On;   // (a benchmark measures the mods)
         foreach (var h in _snapshot)
@@ -118,7 +126,11 @@ public sealed class GameEvent
     /// <summary>Name shown in the log when a handler fails.</summary>
     public string Name { get; }
 
-    internal GameEvent(string name) { Name = name; }
+    /// <summary>
+    /// An event of a mod's own, for other mods to subscribe to (the game's are in <c>Game.Events</c>): the mod keeps it where they reach it and raises it.
+    /// </summary>
+    /// <param name="name">Shown in the log when a handler fails: "MyMod.FloorCleared".</param>
+    public GameEvent(string name) { ArgumentNullException.ThrowIfNull(name); Name = name; }
 
     internal bool HasHandlers => _snapshot.Length != 0;
 
@@ -143,7 +155,8 @@ public sealed class GameEvent
         _snapshot = _handlers.ToArray();
     }
 
-    internal void Raise()
+    /// <summary>Tells every handler, now (as <see cref="GameEvent{T}.Raise"/>).</summary>
+    public void Raise()
     {
         bool timed = ModTimes.On;   // (a benchmark measures the mods)
         foreach (var h in _snapshot)

@@ -9,6 +9,8 @@ public enum RoomBackground
 
 How a room's lower layer (BG2) is drawn: its header's ([RoomDefinition.Background](RoomDefinition)).
 
+**Reached with** `Game.Actors.Bosses[...].PicturesFrom.Definition.Background`
+
 | Value | Number | What it is |
 |---|---|---|
 | `Off` | 0 |  |

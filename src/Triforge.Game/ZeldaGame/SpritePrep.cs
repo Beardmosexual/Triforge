@@ -985,6 +985,7 @@ public static partial class SpritePrep
         sprite_y_lo[k] -= 9;
         for (int i = 7; i != 0; i--) {
             DungBigRoom.Spawned(i);   // port: a mod's big room
+            RoomPictures.Spawned(i, k);
             sprite_type[i] = 0x65;
             sprite_state[i] = 9;
             Sprite.SpritePrep_LoadProperties(i);

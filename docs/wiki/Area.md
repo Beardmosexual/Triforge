@@ -9,7 +9,7 @@ public sealed class Area : IPlace, IGameObject
 
 An overworld area (its top left one when it is large: four screens): its map16 tiles, the sprites placed on it. A change shows the next time the area loads. Positions are in 16 x 16 tiles from its top left (0-31, 0-63 large).
 
-**Reached with** `Game.Events.Sprites.Loading[...].Area`, `Game.Events.Sprites.PickingUp[...].Area`, `Game.Events.World.AreaEntered[...].Area`
+**Reached with** `Game.Loot.Rolled[...].Area`, `Game.Events.Sprites.Loading[...].Area`, `Game.Events.Sprites.PickingUp[...].Area`
 
 **Properties**
 

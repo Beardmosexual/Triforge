@@ -190,6 +190,13 @@ public sealed class Room : IPlace
         IsChanged = false;
     }
 
+    /// <summary>What kind of room it is, one type or several mixed (<c>Game.RoomTypes</c>, <see cref="ModContext.AddRoomType"/>); of rooms joined into one, the top left one's.</summary>
+    public RoomTypeList Types => _types ??= new();
+    private RoomTypeList _types;
+
+    /// <summary>How the room is scored, one with <see cref="Types"/>: counted from its start until it is won; null: it is not.</summary>
+    public Scoring Scoring { get; set; }
+
     /// <summary>The sprites the room starts with (a copy).</summary>
     public IReadOnlyList<RoomSprite> Sprites => Definition.Sprites;
 
@@ -250,6 +257,17 @@ public sealed class Room : IPlace
     /// blocks pushed, torches lit, visited for the map): for rooms a mod builds again (a floor made anew each visit).
     /// </summary>
     public void ForgetState() => RoomRegistry.Instance.ForgetState(Number);
+
+    /// <summary>
+    /// The blocks to push and the torches that its <see cref="Definition"/> gives it are where it has them again, one that fell to another room
+    /// too; the doors, chests and keys stay as they are. In a big room Link is in, the pushed blocks go back at once (<see cref="BigRoomPart.PutBlocksBack"/>);
+    /// else he finds it so when he next comes in. For a room that a mod made or gave blocks or torches of its own.
+    /// </summary>
+    public void PutObjectsBack()
+    {
+        if (ZeldaGame.DungBigRoom.IsPart(Number)) ZeldaGame.DungBigRoom.PutBlocksBack(Number, true);
+        ZeldaGame.RoomStore.ForgetObjects(Number);
+    }
 
     /// <summary>The big room (several rooms seen as one) it is part of: its top left room and size in rooms, or null.</summary>
     public (RoomId TopLeftRoom, int WidthRooms, int HeightRooms)? BigRoom => RoomRegistry.Instance.BigRoomOf(Number) is { } b ? ((RoomId)b.TopLeftRoom, b.WidthRooms, b.HeightRooms) : null;

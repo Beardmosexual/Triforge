@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using Triforge.Presentation;
 using Triforge.ZeldaGame;
 
@@ -14,6 +15,8 @@ namespace Triforge.Host.DevTools;
 /// TF_SHOT="SLOT (-1: title screen),FRAME;FRAME...,DIR" loads a state slot, saves the final picture (after every shader
 /// pass) as DIR/shot_FRAME.png at those game frames after the load, then quits;
 /// TF_HOLD="FROM-TO:BUTTONS;..." holds joypad buttons (<see cref="JoypadButtons"/> bits) during those frames;
+/// TF_PAD="PAD:FROM-TO:BUTTONS[,X,Y];..." plugs in controllers of its own (0-3), each connected during its frames, with those buttons
+/// held (XNA's names, "A+DPadLeft"; none) and the left stick there (Y up);
 /// TF_REPLAY=FILE plays a state file's recorded play instead of loading the slot;
 /// TF_FINGER="FRAME:X,Y;FROM-TO:X,Y>X2,Y2;..." touches the screen (window pixels): a tap at that frame, or a finger down
 /// there, sliding to the second place (with TF_TOUCH=density, a computer's run as on a phone of that density);
@@ -98,12 +101,31 @@ public sealed class TestRun
             var ft = r[0].Split('-');
             _keys.Add((uint.Parse(ft[0]), uint.Parse(ft[1]), Array.ConvertAll(r[1].Split(','), n => (Microsoft.Xna.Framework.Input.Keys)Presentation.Input.InputBinding.Parse(n, keyboard: true).Code)));
         }
+        ReadPads(frame);
         foreach (var h in (Triforge.LaunchArgs.Get("TF_HOLD") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
         {
             var r = h.Split(':');
             var ft = r[0].Split('-');
             _hold.Add((uint.Parse(ft[0]), uint.Parse(ft[1]), int.Parse(r[1])));
         }
+    }
+
+    private static void ReadPads(Func<uint> frame)
+    {
+        var pads = new List<(int Pad, uint From, uint To, GamePadState State)>();
+        foreach (var one in (Triforge.LaunchArgs.Get("TF_PAD") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var r = one.Split(':');
+            var ft = r[1].Split('-');
+            var held = r[2].Split(',');
+            float Number(int i) => held.Length > i ? float.Parse(held[i], System.Globalization.CultureInfo.InvariantCulture) : 0;
+            Buttons buttons = 0;
+            foreach (string name in held[0].Split('+', StringSplitOptions.RemoveEmptyEntries))
+                buttons |= Enum.Parse<Buttons>(name);
+            pads.Add((int.Parse(r[0]), uint.Parse(ft[0]), uint.Parse(ft[1]), new GamePadState(new Vector2(Number(1), Number(2)), Vector2.Zero, 0, 0, buttons)));
+        }
+        if (pads.Count != 0)
+            Presentation.Input.InputBindings.PadState = p => pads.FindLast(x => x.Pad == p && frame() >= x.From && frame() <= x.To).State;
     }
 
     private Texture2D _second;   // what a second screen would show

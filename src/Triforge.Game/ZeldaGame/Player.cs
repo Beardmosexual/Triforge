@@ -689,12 +689,12 @@ public static partial class Player
         Set_pushedblocks_y_hi(r14, (byte)(y >> 8));
         Set_pushedblocks_target(r14, 0);
         Set_pushedblocks_subpixel(r14, 0);
-        if (Get_dung_hdr_tag(0) != 38 && Get_dung_replacement_tile_state(idx >> 1) == 0)
+        if (Get_dung_hdr_tag(0) != 38 && ObjectSlots.State(idx >> 1) == 0)
         {
             if (!PushBlock_AttemptToPushTheBlock(0, x, y))
             {
                 Misc.Ancilla_Sfx2_Near(0x22);
-                Set_dung_replacement_tile_state(idx >> 1, 1);
+                ObjectSlots.SetState(idx >> 1, 1);
                 return false;
             }
         }
@@ -1889,7 +1889,7 @@ public static partial class Player
             return;
         }
         if (link_incapacitated_timer != 0) Link_HandleRecoilAndTimer(false);
-        else { link_direction = 0; Link_HandleVelocity(); Link_HandleCardinalCollision(); link_player_handler_state = kPlayerState_SpinAttacking; fallhole_var1 = 0; HandleIndoorCameraAndDoors(); }
+        else { link_direction = (byte)(GameHost.Player.SpinPace > 0 ? joypad1H_last & kJoypadH_AnyDir : 0); /* port: a mod lets him walk on */ Link_HandleVelocity(); Link_HandleCardinalCollision(); link_player_handler_state = kPlayerState_SpinAttacking; fallhole_var1 = 0; HandleIndoorCameraAndDoors(); }
         if (!sign8(--link_delay_timer_spin_attack)) return;
         step_counter_for_spin_attack++;
         if (step_counter_for_spin_attack == 2)
@@ -2291,7 +2291,11 @@ public static partial class Player
             // port: a mod's big room: the torch's own part becomes the current room (the powder's place)
             if (DungBigRoom.FocusOnAttr(link_x_coord + kLampTorchX[link_direction_facing >> 1 & 3], link_y_coord + kLampTorchY[link_direction_facing >> 1 & 3],
                                         byte_7E0333, link_is_on_lower_level != 0 ? 0x1000 : 0))
+            {
+                ObjectSlots.AimAtTorch(link_x_coord + kLampTorchX[link_direction_facing >> 1 & 3], link_y_coord + kLampTorchY[link_direction_facing >> 1 & 3],
+                                       byte_7E0333, link_is_on_lower_level != 0 ? 0x1000 : 0);
                 Misc.Dungeon_LightTorch();
+            }
             else
                 byte_7E0333 = 0;
             Ancilla.AncillaAdd_LampFlame(0x2f, 2);
@@ -3261,14 +3265,14 @@ public static partial class Player
         }
         if (dung_hdr_collision == 0 || dung_hdr_collision == 4 || link_is_on_lower_level == 0)
         {
-            if (tiledetect_var2 != 0 && link_num_orthogonal_directions == 0)
+            if ((tiledetect_var2 != 0 || ObjectSlots.Pushed != 0) && link_num_orthogonal_directions == 0)
             {
                 byte_7E02C2 = (byte)tiledetect_var2;
                 if (!sign8(--gravestone_push_timeout)) goto endif_pushblock_y;
-                ushort bits = tiledetect_var2;
-                for (int i = 15; i >= 0; i--, bits <<= 1)
+                ulong bits = tiledetect_var2 | ObjectSlots.Pushed;
+                for (int i = ObjectSlots.End - 1; i >= 0; i--)
                 {
-                    if ((bits & 0x8000) == 0) continue;
+                    if ((bits >> i & 1) == 0) continue;
                     byte idx = FindFreeMovingBlockSlot(i);
                     if (idx == 0xff) continue;
                     R14 = idx;
@@ -3444,14 +3448,14 @@ public static partial class Player
         }
         if (dung_hdr_collision == 0 || dung_hdr_collision == 4 || link_is_on_lower_level == 0)
         {
-            if (tiledetect_var2 != 0 && link_num_orthogonal_directions == 0)
+            if ((tiledetect_var2 != 0 || ObjectSlots.Pushed != 0) && link_num_orthogonal_directions == 0)
             {
                 byte_7E02C2 = (byte)tiledetect_var2;
                 if (!sign8(--gravestone_push_timeout)) goto endif_pushblock_x;
-                ushort bits = tiledetect_var2;
-                for (int i = 15; i >= 0; i--, bits <<= 1)
+                ulong bits = tiledetect_var2 | ObjectSlots.Pushed;
+                for (int i = ObjectSlots.End - 1; i >= 0; i--)
                 {
-                    if ((bits & 0x8000) == 0) continue;
+                    if ((bits >> i & 1) == 0) continue;
                     byte idx = FindFreeMovingBlockSlot(i);
                     if (idx == 0xff) continue;
                     R14 = idx;
@@ -4007,6 +4011,10 @@ public static partial class Player
             }
         }
         byte vel = (byte)(link_speed_modifier + kSpeedMod[r0]);
+        if (GameHost.Player.LinkPace is var pace && pace != 100 && vel < 128)   // port: a mod's effect on him
+            vel = (byte)Math.Clamp(vel * pace / 100, Math.Min((int)vel, 1), 127);
+        if (link_player_handler_state == kPlayerState_SpinAttacking && GameHost.Player.SpinPace is var spin and > 0 && vel < 128)   // port
+            vel = (byte)Math.Clamp(vel * spin / 100, 1, 127);
         if ((link_direction & 3) != 0) link_actual_vel_x = (byte)((link_direction & 2) != 0 ? -vel : vel);
         if ((link_direction & 0xC) != 0) link_actual_vel_y = (byte)((link_direction & 8) != 0 ? -vel : vel);
         link_actual_vel_z = 0xff; link_z_coord = 0xffff; link_subpixel_z = 0;

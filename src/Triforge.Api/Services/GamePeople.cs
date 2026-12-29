@@ -320,10 +320,32 @@ internal sealed partial class GamePeople
         return Math.Abs(dx) > Math.Abs(dy) ? (dx < 0 ? Facing.Left : Facing.Right) : (dy < 0 ? Facing.Up : Facing.Down);
     }
 
+    /// <summary>One of them, or a look of one's own, with his shadow: at the top left of his 16 x 16 body.</summary>
+    internal static void DrawPerson(PersonId kind, PersonLook own, Facing facing, bool walking, int step, int x, int y, int z, PictureStyle style = null)
+    {
+        void Put(ModImage image, int frame, int px, int py)
+        {
+            if (style == null) GraphicsRegistry.Instance.DrawWorld(image, frame, px, py, 2);
+            else GraphicsRegistry.Instance.DrawWorld(image, frame, px, py, style);
+        }
+        GraphicsRegistry.Instance.DrawShadow(x + 8, y + 14);
+        if (own != null)
+        {
+            int row = own.HasDirections ? facing switch { Facing.Up => 1, Facing.Left => 2, Facing.Right => 3, _ => 0 } : 0;
+            int f = walking ? step / 8 % own.FramesPerRow : 0;
+            Put(own.Image, row * own.FramesPerRow + f, x + (16 - own.FrameWidth) / 2, y + 16 - own.FrameHeight - z);
+            return;
+        }
+        var look = Instance.s_looks[kind];
+        int frame = look.Frames > 1 && (walking ? step / 8 % 2 == 1 : !look.Directional && step / 24 % 2 == 1) ? 1 : 0;
+        var (img, ox, oy) = Instance.Picture(kind, facing, frame);
+        Put(img, 0, x + ox, y + oy - z);
+    }
+
     /// <summary>A person's state (kept with save states).</summary>
     public sealed class State
     {
-        public int Number, Kind, Facing = (int)Api.Facing.Down, Move, HomeX, HomeY, ToX, ToY, Radius = 48, Timer, Step, OwnLook;
+        public int Number, Kind, Facing = (int)Api.Facing.Down, Move, HomeX, HomeY, ToX, ToY, Radius = 48, Timer, Step, OwnLook, Led, LedZ;
         public float Speed = 0.75f, Fx, Fy;
         public bool Walking, LookAtLink, Solid = true, Hop;
     }
@@ -343,6 +365,12 @@ internal sealed partial class GamePeople
         {
             var st = s.Data<State>();
             st.Step++;
+            if (st.Led > 0)   // (a scene has him)
+            {
+                st.Led--;
+                s.Z = st.LedZ;
+                return;
+            }
             if (st.Move == (int)PersonMove.Wander && !st.Walking && --st.Timer <= 0)
             {
                 // a few steps somewhere near home, then a rest
@@ -398,19 +426,7 @@ internal sealed partial class GamePeople
         public override void Draw(Sprite s)
         {
             var st = s.Data<State>();
-            if (PersonLook.Of(st.OwnLook) is { } own)
-            {
-                int row = own.HasDirections ? st.Facing switch { (int)Api.Facing.Up => 1, (int)Api.Facing.Left => 2, (int)Api.Facing.Right => 3, _ => 0 } : 0;
-                int f = st.Walking ? st.Step / 8 % own.FramesPerRow : 0;
-                s.DrawShadow();
-                GraphicsRegistry.Instance.DrawWorld(own.Image, row * own.FramesPerRow + f, s.X + (16 - own.FrameWidth) / 2, s.Y + 16 - own.FrameHeight - s.Z, 2);
-                return;
-            }
-            var look = Instance.s_looks[(PersonId)st.Kind];
-            int frame = look.Frames > 1 && (st.Walking ? st.Step / 8 % 2 == 1 : !look.Directional && st.Step / 24 % 2 == 1) ? 1 : 0;
-            var (img, ox, oy) = Instance.Picture((PersonId)st.Kind, (Facing)st.Facing, frame);
-            s.DrawShadow();
-            GraphicsRegistry.Instance.DrawWorld(img, 0, s.X + ox, s.Y + oy - s.Z, 2);
+            DrawPerson((PersonId)st.Kind, PersonLook.Of(st.OwnLook), (Facing)st.Facing, st.Walking || st.Led > 1, st.Step, s.X, s.Y, s.Z);
         }
     }
 }

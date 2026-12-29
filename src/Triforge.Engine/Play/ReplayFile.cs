@@ -27,6 +27,8 @@ public sealed record ReplayAbout(string Triforge = null, string Started = null, 
 /// <item>'S': the whole game at one moment, encrypted;</item>
 /// <item>'I': the frames played from it, and a hash of the game after every <see cref="HashEvery"/> of them;</item>
 /// <item>'C': the mods' own controls held at the frames of the 'I' before it (only when one was);</item>
+/// <item>'P': the mouse at those frames (only when a mod read it);</item>
+/// <item>'O': the other players' controllers at those frames (only when a mod read them);</item>
 /// <item>'L': lines of the bug log told meanwhile (packed text);</item>
 /// <item>'B': what makes it a benchmark (<see cref="BenchmarkRecording"/>), JSON.</item>
 /// </list>
@@ -120,7 +122,9 @@ public static class ReplayFile
         byte[] piece = Piece('I', o.ToArray());
         if (frames.Any(f => f.Controls != 0))
             piece = piece.Concat(Controls(frames)).ToArray();
-        return frames.Any(f => f.Pointer != default) ? piece.Concat(Pointers(frames)).ToArray() : piece;
+        if (frames.Any(f => f.Pointer != default))
+            piece = piece.Concat(Pointers(frames)).ToArray();
+        return frames.Any(f => f.Others != null) ? piece.Concat(Others(frames)).ToArray() : piece;
     }
 
     private static byte[] Pointers(IReadOnlyList<FrameInput> frames)
@@ -153,6 +157,28 @@ public static class ReplayFile
             w.Write7BitEncodedInt(run);
         }
         return Piece('C', o.ToArray());
+    }
+
+    // (a stick moves at almost every frame: what differs from the frame before, packed)
+    private static byte[] Others(IReadOnlyList<FrameInput> frames)
+    {
+        var o = new MemoryStream();
+        var w = new BinaryWriter(o);
+        w.Write(frames.Count);
+        OtherPlayers last = null;
+        foreach (var f in frames)
+        {
+            byte changed = 0;
+            for (int p = 2; p <= 4; p++)
+                if ((f.Others?[p] ?? 0) != (last?[p] ?? 0))
+                    changed |= (byte)(1 << p);
+            w.Write((byte)(changed | (f.Others != null ? 1 : 0)));
+            for (int p = 2; p <= 4; p++)
+                if ((changed >> p & 1) != 0)
+                    w.Write(f.Others?[p] ?? 0);
+            last = f.Others;
+        }
+        return Piece('O', Packed(o.ToArray()));
     }
 
     private static byte[] Piece(char kind, byte[] bytes)
@@ -263,6 +289,9 @@ public static class ReplayFile
                     case 'P':
                         ReadPointers(part ?? throw Damaged(), bytes);
                         break;
+                    case 'O':
+                        ReadOthers(part ?? throw Damaged(), Unpacked(bytes));
+                        break;
                     case 'B':
                         r.Benchmark = bytes;
                         break;
@@ -335,6 +364,25 @@ public static class ReplayFile
                 throw Damaged();
             for (; run > 0; run--, at++)
                 part.Frames[at] = part.Frames[at] with { Pointer = p };
+        }
+    }
+
+    private static void ReadOthers(ReplayPart part, byte[] bytes)
+    {
+        var r = new BinaryReader(new MemoryStream(bytes));
+        int count = r.ReadInt32(), at = part.Frames.Count - count;
+        if (count < 0 || at < 0)
+            throw Damaged();
+        var now = new ulong[5];
+        OtherPlayers last = null;
+        for (; at < part.Frames.Count; at++)
+        {
+            byte changed = r.ReadByte();
+            for (int p = 2; p <= 4; p++)
+                if ((changed >> p & 1) != 0)
+                    now[p] = r.ReadUInt64();
+            last = (changed & 1) == 0 ? null : (changed & ~1) == 0 && last != null ? last : new OtherPlayers(now[2], now[3], now[4]);
+            part.Frames[at] = part.Frames[at] with { Others = last };
         }
     }
 
