@@ -46,6 +46,8 @@ public static class RomVersions
         V("9325C22EB0A2A1F0017157C8B620BC3A605CEDE1", "redux", "English Redux - https://www.romhacking.net/hacks/2594/", "English Redux"),
         V("FA8ADFDBA2697C9A54D583A1284A22AC764C7637", "nl", "Dutch - https://www.romhacking.net/translations/1124/", "Dutch translation"),
         V("43CD3438469B2C3FE879EA2F410B3EF3CB3F1CA4", "sv", "Swedish - https://www.romhacking.net/translations/982/", "Swedish translation"),
+        // Simplified Chinese translation built on Japan 1.0; it keeps its own message encoding and expanded ROM data.
+        V("223FBCE950367D14D488C27EC06BA6ECBC232FBC", "zh", "A Link to the Past (Chinese, Japanese 1.0, 2 MiB)", "Chinese translation", RomLayout.ChineseJapanese),
         // not in the asset tool's list: the Chief-Net Russian translation of the USA version ([T+Rus]). The USA's code and
         // places; its own letters in the text's font, its own text and drawn words
         V("4A9ABC4A40A5B1B0D18E92D3976DE3AB54561E38", "ru", "Russian - Chief-Net", "Russian translation", RomLayout.Ru),

@@ -385,6 +385,7 @@ public static partial class Nmi
         int idx = Ram.nmi_subroutine_index;
         Ram.nmi_subroutine_index = 0;
         kNmiSubroutines[idx]();
+        ChineseRomUi.AfterNmi();
     }
 
     /// <summary>Port (the open world's area switch): the NMI's upload of a part of the sprites' tiles (nmi_update_tilemap_dst), done now.</summary>

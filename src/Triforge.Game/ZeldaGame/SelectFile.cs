@@ -331,7 +331,12 @@ public static partial class SelectFile
 
         Decomp_spr(Ram.g_ram, 0x14000, 0x5f);
         Do3To4High_AtOffset(0x5400, Ram.g_ram, 0x14000);
-        if (JapaneseText.On) { JapaneseText.LoadFileSelectGraphics_Font(); return; }   // Japan 1.0: 00:E557
+        if (JapaneseText.On)
+        {
+            JapaneseText.LoadFileSelectGraphics_Font();   // Japan 1.0: 00:E557
+            ChineseRomUi.AfterFileFont();
+            return;
+        }
 
         TransferFontToVRAM(secondHalf: false);
 

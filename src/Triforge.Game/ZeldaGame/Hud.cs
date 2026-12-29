@@ -1386,9 +1386,11 @@ public static partial class Hud
         int x = kNewStyleInventory != 0 ? 0 : 1;
         Hud_DrawBox(0, x, 21, 19, 29, 1);
 
-        bool aligned = GameCode.Has(CodeDifference.AbilityTextInFoursAligned);
+        // The Chinese ROM uses aligned rows, while its code follows Japan 1.0's four-word routine.
+        bool chineseAligned = ChineseRomUi.Active() && GameCode.Has(CodeDifference.AbilityTextInFours);
+        bool aligned = GameCode.Has(CodeDifference.AbilityTextInFoursAligned) || chineseAligned;
         bool fours = aligned || GameCode.Has(CodeDifference.AbilityTextInFours);
-        int column = aligned ? VersionTables.Byte("kHudAbilityText_Column", 4) : 3;   // (the four words' and the gloves')
+        int column = aligned ? VersionTables.Byte("kHudAbilityText_Column", chineseAligned ? (byte)3 : (byte)4) : 3;   // (the four words' and the gloves')
         if (fours)
         {
             Hud_DrawAbilityTextInFours(kHudAbilityText, aligned, column);
@@ -1495,6 +1497,7 @@ public static partial class Hud
 
     private static void Hud_DrawSelectedYButtonItem()
     {
+        ChineseRomUi.ClearItemDescription();
         if (PwMenu)
         {
             PwMenu_DrawSelected();
@@ -1520,6 +1523,7 @@ public static partial class Hud
 
         var (src_p, src_offset) = Hud_ItemName(item, btn_index);
         Hud_DrawNxN(dstBoxBase + HUDXY(22, 8), src_p, src_offset, 8, 2);
+        ChineseRomUi.SetItemDescription(item, 0);
     }
 
     // port: the name of an item as the menu shows it, eight tiles by two (apart from the C's function: Hud_ItemLine shows it too)
