@@ -71,6 +71,17 @@ public sealed partial class MainWindow
             }
         }
         if (TerrainTools && area && !events) _paletteHost.Children.Add(BrushControls());
+        if (room && !events)
+        {
+            var connect = new Button { Content = "Connect on map", Name = "ConnectRoomObjects",
+                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
+                Margin = new Thickness(4,0,4,4) };
+            connect.Click += (_,_) =>
+            {
+                if (InRoomObjects) ConnectFromRoom(_open, PinForItem(_open.Id,_ro.Get(_open.Id),_chosenItem));
+            };
+            _paletteHost.Children.Add(connect);
+        }
         if (TerrainTools && room && !events) _paletteHost.Children.Add(RoomBrushControls());
         // the things used lately (this layer's, this kind of map's)
         var recent = _recent.Where(r => r.Room == room && (r.Key.StartsWith("o:") || r.Key.StartsWith("p:")) != events && Matches(r.Name, find)).Take(5).ToList();

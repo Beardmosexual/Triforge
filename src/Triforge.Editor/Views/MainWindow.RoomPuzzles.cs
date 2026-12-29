@@ -96,6 +96,9 @@ public sealed partial class MainWindow
             var original = h[5 + slot];
             info.Children.Clear();
             heading.Text = $"{room.Id:X3}   {room.Name}";
+            var pins=PuzzlePins(room.Id,shape);
+            void Wire(PuzzlePin start)=>_ = PuzzleMap(room,shape,h,pins,graph,info,()=>SelectRoom(room,slot),start);
+            info.Children.Add(Btn("Connect on map",()=>Wire(null),"PuzzleConnect"));
             info.Children.Add(Note("Room rules", Ui.Gold, 17));
             for (int i = 0; i < 2; i++)
             {
@@ -137,7 +140,7 @@ public sealed partial class MainWindow
                 var scope = scoped ? new[] { "Current quadrant", "NW", "NE", "SW", "SE", "West", "East", "North", "South", "Current quadrant" }[t % 10] : "Whole room";
                 bool known = scoped || t == 39 || t != 0 && PuzzleRecipes.Contains(t);
                 bool shutters = t is 51 or 22 or 23 or >= 1 and <= 19;
-                int chests = shape.Objects.SelectMany(l => l).Count(o => RoomObjectBytes.IsChest(o));
+                int chests = pins.Count(p=>p.Kind=="Chest");
                 var doors = shape.Doors.SelectMany(d => d).Where(d => d.DoorType is RoomDoorType.Shutters or RoomDoorType.Shutter
                     or RoomDoorType.ShutterTrapUpRight or RoomDoorType.ShutterTrapDownLeft).ToList();
                 string rule = t switch { 51 or 62 => "4 or more lit", 22 => "While held", 23 => "Once per press", >= 11 and <= 19 or 60 => "Block moved", 10 or 50 => "Room cleared", 39 => "Switch pressed", >= 1 and <= 9 or >= 41 and <= 49 => "Area cleared", _ => PuzzleName(t) };
@@ -173,10 +176,18 @@ public sealed partial class MainWindow
                         if (points.Count < (torch ? 4 : 1)) Warn($"Found {points.Count} placements. Check the room for missing inputs.");
                         if (torch && points.Count > 4) Warn($"All {points.Count} torches can count, including extras.");
                     }
+                    else if(plate && pins.Any(p=>p.Kind=="Switch"))
+                    {
+                        int number=0;
+                        foreach(var p in pins.Where(p=>p.Kind=="Switch"))
+                            edges.Add((Node($"Switch {++number}",p.Detail,p.Where),gate,"Checks"));
+                    }
                     else edges.Add((Node("Room input", plate ? "Floor switch" : "Enemies", "Game detection"), gate, "Checks"));
-                    int target = Node("Room effect", shutters ? "Shutters" : "Reveal chest", shutters ? $"{doors.Count} shutter" + (doors.Count == 1 ? "" : "s") : $"{chests} chest" + (chests == 1 ? "" : "s"));
-                    edges.Add((gate, target, "Controls"));
-                    if (!shutters && chests == 0) Warn("No chest entries found. Place a chest before using this rule.");
+                    var effects=pins.Where(p=>p.Kind==(shutters?"Shutter":"Chest")).ToList();
+                    for(int i=0;i<effects.Count;i++)
+                        edges.Add((gate,Node($"Effect {i+1}",effects[i].Detail,effects[i].Where),"Controls"));
+                    if(effects.Count==0)edges.Add((gate,Node("Room effect",shutters?"Shutters":"Reveal chest","No placement found"),"Controls"));
+                    if (!shutters && chests == 0) Warn("No small chest found. Place one before using this rule.");
                     if (!shutters && h[6 - slot] is 39 or >= 41 and <= 50 or 60 or 62) Warn("Both slots can reveal chests.");
                     if (shutters && doors.Count == 0) Warn("No shutter entries found. Check the room doors.");
                     if (shutters && doors.Count > 0) detail.Children.Add(Note("Shutter sides / " + string.Join(", ", doors.Select(d => d.Side)), Ui.Muted));
@@ -246,6 +257,7 @@ public sealed partial class MainWindow
             }
             picker.SelectionChanged += (_, _) => Preview();
             Preview();
+            if(_wireOpening)Wire(_startPin);
         }
         void Browse(MapNode room) => SelectRoom(room, headers[room.Id][5] == 0 && headers[room.Id][6] != 0 ? 1 : 0);
         void Filter()

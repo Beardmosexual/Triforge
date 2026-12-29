@@ -181,6 +181,14 @@ public sealed partial class MainWindow
         head.Children.Add(Docked(del, Dock.Right));
         head.Children.Add(title);
         stack.Children.Add(head);
+        var sourceRoom=_open;
+        var pin=PinForItem(sourceRoom.Id,shape,item);
+        if(pin!=null)
+        {
+            var connect=new Button{Content="Connect on map",Name="RoomObjectConnect"};
+            connect.Click+=(_,_)=>ConnectFromRoom(sourceRoom,pin);
+            stack.Children.Add(connect);
+        }
         void Label(string t) => stack.Children.Add(new TextBlock { Text = t, Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap });
         switch (item.Kind)
         {

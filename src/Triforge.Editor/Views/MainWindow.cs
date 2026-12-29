@@ -291,7 +291,10 @@ public sealed partial class MainWindow : Window
             var entry = _npcStudio ? _book.Events.FirstOrDefault(e => NpcRole(e) == "Shopkeeper") : _book.Events.FirstOrDefault();
             bool puzzleStart = Environment.GetCommandLineArgs().Contains("--room-puzzles");
             await Open(_npcStudio || puzzleStart ? first : StoryMap(entry?.Map) ?? first);
-            ShowStory(entry?.Id ?? 0, puzzleStart);
+            string connect = Environment.GetCommandLineArgs().FirstOrDefault(x => x.StartsWith("--connect-room="));
+            if (puzzleStart && connect != null && StoryMap("room:" + connect.Split('=').Last()) is {} room && _ro.Has(room.Id))
+                ConnectFromRoom(room, null);
+            else ShowStory(entry?.Id ?? 0, puzzleStart);
             return;
         }
         if (!SelfTesting && Environment.GetCommandLineArgs().Contains("--world-overview") &&

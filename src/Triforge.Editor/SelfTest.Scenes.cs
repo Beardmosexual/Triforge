@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
+using Triforge.Editor.Controls;
 using Triforge.Api;
 using Triforge.Editor.Engine;
 using Triforge.Editor.Views;
@@ -105,6 +106,20 @@ internal static partial class SelfTest
         PressPuzzle("RoomPuzzles");
         int puzzleId=w2._puzzleRoom, offset=5+w2._puzzleSlot;
         var oldHeader=w2.PropsModel.Header(puzzleId);
+        var pinShape=new RoomShape();
+        pinShape.Objects[0].Add(RoomObjectBytes.Make(3,0x19,4,8));
+        pinShape.Objects[0].Add(RoomObjectBytes.Make(3,0x31,10,12));
+        pinShape.Objects[2].Add(RoomObjectBytes.Make(3,0x13,12,20));
+        pinShape.Blocks.Add(0x4004);
+        var pinList=w2.PuzzlePins(puzzleId,pinShape);
+        Check("Map filters big chest and locates switch and block layers",pinList.Count==3 &&
+            pinList.Any(p=>p.Kind=="Switch" && p.Layer==2 && p.X==96 && p.Y==160) &&
+            pinList.Any(p=>p.Kind=="Block" && p.Layer==2 && p.X==16) && pinList.Single(p=>p.Output).X==32);
+        Check("Check all seven native map links",MainWindow.PinRule("Torch","Shutter",false)==51 &&
+            MainWindow.PinRule("Torch","Chest",false)==62 && MainWindow.PinRule("Block","Shutter",false)==19 &&
+            MainWindow.PinRule("Block","Chest",false)==60 && MainWindow.PinRule("Switch","Chest",false)==39 &&
+            MainWindow.PinRule("Switch","Shutter",false)==22 && MainWindow.PinRule("Switch","Shutter",true)==23 &&
+            MainWindow.PinRule("Torch","Block",false)==0);
         Check("Puzzle browser reads existing tag",oldHeader[offset]!=0 && MapProperties.Same(propsBefore,w2.PropsModel.Snapshot()),$"{puzzleId:X3} tag {oldHeader[offset]}");
         var testLights=w2.GetVisualDescendants().OfType<CheckBox>().Where(x=>x.Name?.StartsWith("PuzzleTorch")==true).ToList();
         Check("Original torch inputs",testLights.Count>=4);
@@ -119,6 +134,37 @@ internal static partial class SelfTest
         }
         Pump(Task.Delay(100));
         Snap(w2,Path.Combine(folder,"room-puzzles.png"));
+        void ConnectPins()
+        {
+            PressPuzzle("PuzzleConnect");
+            for(int i=0;i<150 && !w2.GetVisualDescendants().Any(x=>x.Name=="WireBoard");i++)Pump(Task.Delay(20));
+            PressPuzzle("WireT1");PressPuzzle("WireD1");
+        }
+        ConnectPins();
+        Snap(w2,Path.Combine(folder,"map-connections.png"));
+        PressPuzzle("WireExisting");
+        Check("Inspect native link without changing data",OriginalHeaders(w2));
+        w2.ShowEditor();
+        Pump(w2.GoToMap(MapKind.Room,puzzleId));
+        w2.ShowTab(SideTab.Place);
+        w2.SetTool(PaintTool.Select);
+        w2.FitMap();
+        for(int i=0;i<100 && !w2.RoomItems.Any(it=>it.Kind==RoomItemKind.Torch);i++)Pump(Task.Delay(15));
+        var torchItem=w2.RoomItems.First(it=>it.Kind==RoomItemKind.Torch);
+        var point=new PixelPoint(torchItem.X/8,torchItem.Y/8);
+        w2.MapGrid.TestMove(point,Avalonia.Input.KeyModifiers.None);
+        w2.MapGrid.TestButton(Avalonia.Input.MouseButton.Left,point,Avalonia.Input.KeyModifiers.None);
+        w2.MapGrid.TestUp(point);
+        for(int i=0;i<30;i++)Pump(Task.Delay(15));
+        Snap(w2,Path.Combine(folder,"torch-inspector.png"));
+        Check("Select actual torch on map",w2.ChosenRoomItem?.Kind==RoomItemKind.Torch);
+        Check("Inspector offers map connection",Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(w2.EditPanel).OfType<Button>().Any(x=>x.Name=="RoomObjectConnect"));
+        var connectButton=w2.GetVisualDescendants().OfType<Button>().Single(x=>x.Name=="ConnectRoomObjects" && x.IsEffectivelyVisible);
+        connectButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        for(int i=0;i<150 && !w2.GetVisualDescendants().Any(x=>x.Name=="WireBoard");i++)Pump(Task.Delay(20));
+        PressPuzzle("WireD1");
+        Check("Room card preselects source",w2.GetVisualDescendants().Any(x=>x.Name=="WireExisting"));
+        PressPuzzle("WireExisting");
         void TryRecipe()
         {
             var picker=w2.GetVisualDescendants().OfType<ComboBox>().Single(x=>x.Name=="PuzzleRecipe");
@@ -137,16 +183,55 @@ internal static partial class SelfTest
         Check("Puzzle undo restores room and leaves events alone",OriginalHeaders(w2) && w2.BookModel.ToJson()==originalBook);
         Pump(w2.UndoStep(false));
         Check("Puzzle redo restores recipe",changedHeader.SequenceEqual(w2.PropsModel.Header(puzzleId)));
+        Check("Save edited room before connecting",w2.Save());
+        var changedWindow=new MainWindow(new GameDataChoice("A Link to the Past", "", w2.DataPath));
+        changedWindow.Show();
+        Pump(changedWindow.Ready);
+        Check("Reopen changed rule before linking",changedHeader.SequenceEqual(changedWindow.PropsModel.Header(puzzleId)));
+        changedWindow.Close();
+        ConnectPins();
+        PressPuzzle("WireBack");
+        Check("Cancel map connection",changedHeader.SequenceEqual(w2.PropsModel.Header(puzzleId)));
+        ConnectPins();
+        PressPuzzle("WireApply");
+        Check("Connect torch to shutter and return to graph",OriginalHeaders(w2) && w2.GetVisualDescendants().Any(x=>x.Name=="PuzzleSignal"));
+        Pump(w2.UndoStep(true));
+        Check("Undo map connection in one step",changedHeader.SequenceEqual(w2.PropsModel.Header(puzzleId)));
+        Pump(w2.UndoStep(false));
+        Check("Redo map link",OriginalHeaders(w2));
         Check("Save puzzle in disposable project",w2.Save());
         var reopenedPuzzle=new MainWindow(new GameDataChoice("A Link to the Past", "", w2.DataPath));
         reopenedPuzzle.Show();
         Pump(reopenedPuzzle.Ready);
-        Check("Reopened puzzle retains chosen slot",changedHeader.SequenceEqual(reopenedPuzzle.PropsModel.Header(puzzleId)));
+        Check("Reopened puzzle retains chosen slot",oldHeader.SequenceEqual(reopenedPuzzle.PropsModel.Header(puzzleId)));
+        reopenedPuzzle._puzzleRoom=puzzleId;
+        reopenedPuzzle.ShowStory(0,true);
+        Pump(Task.Delay(250));
+        Check("Reopened link projects to graph",reopenedPuzzle.GetVisualDescendants().Any(x=>x.Name=="PuzzleSignal"));
         reopenedPuzzle.Close();
+        Pump(w2.UndoStep(true));
         Pump(w2.UndoStep(true));
         Check("Restore all room headers after save",OriginalHeaders(w2) && w2.Save());
         var savedProps=new MapProperties(new GameDataFile(w2.DataPath));
         Check("All original headers restored on disk",headersBefore.Select((h,r)=>h.SequenceEqual(savedProps.Header(r))).All(x=>x));
+        var demoFile=new GameDataFile(w2.DataPath);
+        var demoProps=new MapProperties(demoFile);
+        var unlinked=oldHeader.ToArray();
+        unlinked[offset]=0;
+        demoProps.SetHeader(puzzleId,unlinked);
+        demoProps.WriteTo(demoFile);
+        string practicePath=Path.Combine(folder,"practice.dat");
+        demoFile.Save(practicePath);
+        Check("Practice room starts unlinked",new MapProperties(new GameDataFile(practicePath)).Header(puzzleId).SequenceEqual(unlinked));
+        Check("Empty slot fixture",w2.SetPuzzle(w2.Find(MapKind.Room,puzzleId),offset-5,51,0));
+        w2.ShowStory(0,true);
+        Pump(Task.Delay(200));
+        ConnectPins();
+        Snap(w2,Path.Combine(folder,"practice-link.png"));
+        PressPuzzle("WireApply");
+        Check("New link in empty slot",OriginalHeaders(w2));
+        Pump(w2.UndoStep(true));
+        Pump(w2.UndoStep(true));
         w2.ShowStory(crystal.Id);
         Check("scene calls refused without altering the book", !w2.LinkStory(uncle.Id, crystal.Id, 0) && !w2.LinkStory(crystal.Id, uncle.Id, 0) && originalBook == w2.BookModel.ToJson());
         w2.ShowEditor();
