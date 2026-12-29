@@ -37,6 +37,7 @@ public static class VersionTables
         Language = CodeRevision = "us";
         Read(Path.ChangeExtension(assetsFile, ".tables"));
         GameCode.Use(CodeRevision);
+        ChineseRomUi.Load(assetsFile, Language, s_tables);
     }
 
     private static void Read(string path)

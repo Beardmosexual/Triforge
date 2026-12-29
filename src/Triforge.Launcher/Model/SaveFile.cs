@@ -54,7 +54,8 @@ public sealed class SaveFile
             var (frames, place) = StatsOf(stats);
             files[k] = new SaveFile
             {
-                Slot = k + 1, MaxHearts = sram[at + 0x36C] >> 3, Hearts = sram[at + 0x36D] >> 3, Name = NameOf(sram, at),
+                Slot = k + 1, MaxHearts = sram[at + 0x36C] >> 3, Hearts = sram[at + 0x36D] >> 3,
+                Name = NameOf(sram, at, Path.Combine(savesFolder, "names.lang"), k + 1),
                 Pendants = System.Numerics.BitOperations.PopCount((uint)sram[at + 0x374] & 7),
                 Crystals = System.Numerics.BitOperations.PopCount((uint)sram[at + 0x37A] & 0x7f),
                 Frames = frames, Place = place, LastPlayed = File.Exists(stats) ? File.GetLastWriteTime(stats) : null,
@@ -73,6 +74,9 @@ public sealed class SaveFile
 
     private static string NameOf(byte[] s, int at)
     {
+        string tagged = ChineseLauncherSaveName.ReadTaggedName(s, at);
+        if (tagged != null)
+            return tagged;
         var sb = new StringBuilder();
         for (int i = 0; i < 6; i++)
         {
@@ -84,6 +88,9 @@ public sealed class SaveFile
         }
         return sb.ToString().TrimEnd();
     }
+
+    private static string NameOf(byte[] s, int at, string namesFile, int slot) =>
+        ChineseLauncherSaveName.ReadNameFromMetadata(namesFile, slot) ?? NameOf(s, at);
 
     // The time played (-1: not counted) and the place Link was last (null: none).
     private static (long Frames, string Place) StatsOf(string achievementsFile)

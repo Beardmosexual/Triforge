@@ -83,7 +83,7 @@ This is the license for Opus:
 
 Concentus 2.2.2 (Opus decoder, a C# port of libopus) - https://github.com/lostromb/concentus
 -------------------------------------------------------------------------------------------
-Copyright (c) by various holding parties, including (but not limited to): 
+Copyright (c) by various holding parties, including (but not limited to):
 Skype Limited, Xiph.Org Foundation, CSIRO, Microsoft Corporation,
 Jean-Marc Valin, Gregory Maxwell, Mark Borgerding, Timothy B. Terriberry,
 Logan Stromberg. All rights are reserved by their respective holders.
@@ -147,6 +147,10 @@ Windows Implementation Library (in Photino's library for 32-bit Windows) - MIT L
 Fraunces, Nunito, Inter, Vollkorn, Noto Sans SC and Noto Serif SC (fonts) - SIL Open Font License 1.1 - their licence files
   are beside the fonts (OFL-Fraunces.txt, OFL-Nunito.txt, Inter-OFL.txt, OFL-Vollkorn.txt, OFL-Noto.txt). HanText.ttf and
   HanTitle.ttf are made from Inter, Fraunces and the two Noto (tools/han_fonts.py)
+
+  Noto Sans CJK SC keyboard/label glyph subset in ChineseRomUi.cs - SIL Open Font License 1.1.
+    Source details: src/Triforge.Game/ZeldaGame/OFL-NotoSansCJK.txt.
+    Complete license text: src/Triforge/Content/Fonts/OFL-Noto.txt.
 
 
 Thunder recordings - Content/Sounds/thunder1-4.ogg

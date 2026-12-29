@@ -10,7 +10,7 @@ namespace Triforge.RomData;
 /// Makes zelda3_assets.dat from the player's ROM, as the asset tool does (restool.py --extract-from-rom: the
 /// extraction, then compile_resources.py's print_all and write_assets_to_file), in its order.
 /// </summary>
-public static class GameDataBuilder
+public static partial class GameDataBuilder
 {
     /// <summary>The name of the file the game reads.</summary>
     public const string FileName = "zelda3_assets.dat";
@@ -388,6 +388,12 @@ public static class GameDataBuilder
     /// </summary>
     private static void CompileOwnText(AssetFile assets, Rom rom, RomLayout L)
     {
+        if (rom.Version.Language == "zh")
+        {
+            CompileChineseText(assets, rom, L);
+            return;
+        }
+
         var t = L.OwnText;
         byte[] messages = rom.GetBytes(t.Messages, t.MessagesEnd - t.Messages);
         int count = messages.Count(b => b == 0xfb) + (L.MissingMessages?.Length ?? 0);
