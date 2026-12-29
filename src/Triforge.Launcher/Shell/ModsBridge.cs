@@ -649,6 +649,33 @@ internal static class ModsBridge
         return new { done, problems };
     }
 
+    /// <summary>A replay the game left, for the page: its mods, and what each takes. The catalogue is read when it could have one.</summary>
+    public static object OfReplay(ReplayWithMods.Waiting w)
+    {
+        var plan = ReplayWithMods.Plan(w);
+        if (plan.Any(m => m.Why == "unlisted"))
+        {
+            Catalog.Refresh(now: true);
+            plan = ReplayWithMods.Plan(w);
+        }
+        return new
+        {
+            name = w.Name, profile = w.Profile.Name, offline = Catalog.Offline,
+            mods = plan.Select(m => new
+            {
+                name = m.Name, version = m.Version, from = m.From.ToString().ToLowerInvariant(), size = m.Size, why = m.Why,
+                off = m.Mine?.Off == true, mine = m.Mine?.Version, icon = m.Mine?.Icon is { } icon ? DataOf(icon) : null,
+            }).ToArray(),
+        };
+    }
+
+    /// <summary>The player said yes: its profile made (ReplayWithMods.Make), each download told to the page.</summary>
+    public static (Profile Profile, string Replay, List<string> Problems) MakeReplay(Action<string, object> tell)
+    {
+        try { return ReplayWithMods.Make((m, index, count, f) => tell("download", new { id = m.Id, name = m.Name, version = m.Version, index, count, f })); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { throw new InvalidOperationException(ex.Message); }
+    }
+
     /// <summary>An address of the internet opened in the system's browser (http and https only).</summary>
     public static void OpenUrl(string url)
     {

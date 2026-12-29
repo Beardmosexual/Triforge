@@ -594,6 +594,20 @@ internal sealed class Bridge
             case "crash.next":
                 return CrashReports.Next() is { } crash ? new { profile = crash.Profile.Id, name = crash.Profile.Name, file = CrashReports.FileName, text = crash.Text } : null;
 
+            // a replay the game left to be opened with its own mods (ReplayWithMods): what each takes, or null
+            case "replay.next":
+                return ReplayWithMods.Next() is { } replay ? ModsBridge.OfReplay(replay) : null;
+            case "replay.open":
+            {
+                NotWhilePlaying();
+                var (p, file, problems) = ModsBridge.MakeReplay(Tell);
+                ReplayWithMods.Forget();
+                return problems.Count > 0 ? new { problems, state = State.Of(_playing, true) } : new { problems, state = Play(p, file) };
+            }
+            case "replay.leave":
+                ReplayWithMods.Forget();
+                return null;
+
             // ------------------------------------------------------------ a profile's game options (through the game)
             case "options.read":
                 return GameOptions.Read(ProfileOf(a));
@@ -882,16 +896,17 @@ internal sealed class Bridge
         return new { state = State.Of(_playing, true), sha1 = e.Sha1, existed, name = e.Shown };
     }
 
-    private object Play(Profile p)
+    private object Play(Profile p, string replay = null)
     {
         if (_game is { HasExited: false })
             throw new InvalidOperationException("The game is running already.");
         _played = true;
-        ProfileStore.Select(p);
+        if (replay == null)
+            ProfileStore.Select(p);
         string mode = GameSystem.Current.Name == "android" ? "stay" : LauncherSettings.Current.WhilePlaying;   // (a phone: the game covers it)
         bool comeBack = mode == "minimize";
         bool gameOpensIt = comeBack && GameSystem.Current.IsSteamDeck;   // hidden there: closed, and opened again by the game as it ends
-        var game = GameInstall.Play(p, out string problem, gameOpensIt);
+        var game = GameInstall.Play(p, out string problem, gameOpensIt, replay);
         if (game == null)
             throw new InvalidOperationException(problem);
         _game = game;
