@@ -224,6 +224,8 @@ internal sealed class Bridge
         switch (what)
         {
             // ------------------------------------------------------------ a profile's ROM (GameData)
+            case "files.go" or "files.done":
+                return PageFiles.Receive(what, a);
             case "rom.pick":
             {
                 return Chosen(_window.OpenFiles(Language.Say("Your A Link to the Past ROM"), false, (Language.Say("SNES ROM, or a patch"), new[] { "*.sfc", "*.smc", "*.ips", "*.ups", "*.zip" })));

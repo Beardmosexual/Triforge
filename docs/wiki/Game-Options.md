@@ -113,7 +113,8 @@ On Android only: the buttons drawn over the game. The launcher shows this tab as
 | Opacity | 10% to 100% | 40% | How much the buttons hide the game under them. |
 | Button size | 70% to 130% | 100% | How big the buttons are. |
 | Move the buttons | Open | - | Drag the cross and each group of buttons where your thumbs want them, once for landscape and once for portrait. **Reset** puts them all back. In the game only. |
-| Cross under the thumb | Off, On | Off | The cross comes under your thumb wherever it lands on the left of the screen, and follows it. |
+| Move Link with | Cross, Round stick | Cross | The Super Nintendo's cross, or a round stick you push toward where Link should go. Link walks in the game's eight directions with both. |
+| Cross under the thumb | Off, On | Off | The cross (or the stick) comes under your thumb wherever it lands on the left of the screen, and follows it. |
 | Vibration | Off, On | Off | A light tap under the finger for each button pressed. |
 | Fast-forward button | Off, On | Off | One more button: a press makes the game run faster, another brings it back to normal. **Turbo speed** (CONTROLS) sets how fast. |
 

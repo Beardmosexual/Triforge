@@ -409,8 +409,7 @@ internal static class HdScene
                 uint t = 0;
                 if (water)
                 {
-                    int attr = Indoors ? RoomTileAttr(wx, wy) : OwExtTilemap.TileAttr(wx, wy);
-                    t = attr == 0x08 ? 2u : attr == 0x09 ? 1u : 0u;
+                    t = (uint)System.Math.Max(0, Indoors ? RoomWater(wx, wy) : OwExtTilemap.WaterShown(wx, wy));
                 }
                 if (chests && IsChest(wx, wy))
                     t |= 0xff00;
@@ -432,8 +431,11 @@ internal static class HdScene
     private static int TileAt(float wx, float wy)
     {
         int tx = (int)System.Math.Floor(wx / 8) - TileLeft, ty = (int)System.Math.Floor(wy / 8) - TileTop;
-        return (uint)tx < (uint)TileColumns && (uint)ty < (uint)TileRows ? (int)Tiles[ty * TileColumns + tx] : 0;
+        int t = (uint)tx < (uint)TileColumns && (uint)ty < (uint)TileRows ? (int)Tiles[ty * TileColumns + tx] : 0;
+        return (t & 0xff) == OwExtTilemap.kNotWater ? t & ~0xff : t;   // (only the shaders tell a fall from the ground)
     }
+
+    private static int RoomWater(int wx, int wy) => RoomTileAttr(wx, wy) switch { 0x08 => 2, 0x09 => 1, _ => 0 };
 
     // Room tile attribute at a world position: water on either level counts (TileDetection_Execute's table).
     private static int RoomTileAttr(int wx, int wy)
@@ -762,8 +764,8 @@ internal static class HdScene
             return s_last;   // (the pixels of a tile are asked for one after the other)
         if (!s_waterPixels.TryGetValue(key, out var tile))
         {
-            int attr = !Indoors ? OwExtTilemap.TileAttr(wx, wy) : InThisRoom(wx, wy) ? RoomTileAttr(wx, wy) : -1;
-            s_waterPixels[key] = tile = (WaterPixels8x8(ppu, wx, wy, attr), attr == 0x08 ? 2 : attr == 0x09 ? 1 : 0);
+            int shown = !Indoors ? OwExtTilemap.WaterShown(wx, wy) : InThisRoom(wx, wy) ? RoomWater(wx, wy) : -1;
+            s_waterPixels[key] = tile = (WaterPixels8x8(ppu, wx, wy, shown), shown is 1 or 2 ? shown : 0);
         }
         s_lastTile = key;
         s_last = tile;
@@ -776,12 +778,14 @@ internal static class HdScene
 
     // A tile past the picture's edges, as HdPrep.fx reads those on it: a water tile is all water, another where it shows
     // the water's colors. Where nothing is known the water goes on.
-    private static ulong WaterPixels8x8(Ppu ppu, int wx, int wy, int attr)
+    private static ulong WaterPixels8x8(Ppu ppu, int wx, int wy, int shown)
     {
-        if (attr == -1)
+        if (shown == -1)
             return ulong.MaxValue;
+        if (shown == OwExtTilemap.kNotWater)
+            return 0;
         // (in a room, a tile at the water's edge holds the pool's rim too)
-        if (attr is 0x08 or 0x09 && !(Indoors && RoomEdge(wx, wy)))
+        if (shown != 0 && !(Indoors && RoomEdge(wx, wy)))
             return ulong.MaxValue;
         if (!ppu.TileColorsAt(Indoors && WaterOnBg1 ? 0 : 1, wx, wy, s_tileColors))
             return ulong.MaxValue;

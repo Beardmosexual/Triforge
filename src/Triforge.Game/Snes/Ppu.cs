@@ -2457,8 +2457,16 @@ namespace Triforge.Snes
             var o = LaidOverlay;
             byte[] mix = o.IsHalf ? brightnessMultHalf : brightnessMult;
             int dst = (y - 1) * (int)renderPitch + (extraLeftRight - extraLeftCur) * 4;
+            // Where the color window makes the picture black (round the circle of a door) nothing is laid: Misery Mire's rain
+            // brought the ground back there, in a strip under the circle (Vaskie, Village of Outcasts).
+            var colors = PpuWindowsCalc(5);
+            int black = clipMode switch { 0 => 0, 1 => ~colors.bits, 2 => colors.bits, _ => 0xff }, part = 0;
             for (int x = -extraLeftCur; x < 256 + extraRightCur; x++, dst += 4)
             {
+                while (part < colors.nr - 1 && x >= colors.edges[part + 1])
+                    part++;
+                if ((black & 1 << part) != 0)
+                    continue;
                 int i = x + roomSide;
                 ushort main = bgBuffers[0][i];
                 if ((kPlacedOverlayLayers >> (main >> 8 & 0xf) & 1) == 0)
@@ -2531,12 +2539,11 @@ namespace Triforge.Snes
                 // Preserve the same text/HUD mask as the scanline renderer for active field effects.
                 if (FieldEffect != null) bgBuffers[0][roomSide + x] = (ushort)(mainLayer << 8);
                 bool colorWindowState = GetWindowState(5, x);
-                if (clipMode == 3 ||
+                bool black = clipMode == 3 ||
                     (clipMode == 2 && colorWindowState) ||
-                    (clipMode == 1 && !colorWindowState))
-                {
+                    (clipMode == 1 && !colorWindowState);
+                if (black)
                     r = g = b = 0;
-                }
                 int secondLayer = 5;
                 bool mathEnabledFlag = mainLayer < 6 && LaidOverlay is not { ReplacesGame: true } && (mathEnabled & (1 << mainLayer)) != 0 && !(
                     preventMathMode == 3 ||
@@ -2574,7 +2581,7 @@ namespace Triforge.Snes
                     if (g < 0) g = 0;
                     if (b < 0) b = 0;
                 }
-                if (LaidOverlay is { } placed && (kPlacedOverlayLayers >> mainLayer & 1) != 0
+                if (!black && LaidOverlay is { } placed && (kPlacedOverlayLayers >> mainLayer & 1) != 0
                     && OverlayAt(placed, x, y, out uint over) is var weight and > 0)
                 {
                     r += (Mixed(r, over & 31) - r) * weight >> 8;

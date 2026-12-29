@@ -5070,15 +5070,16 @@ The fields of the game file that have a name ([GameFile](#gamefile): `Game.File[
 public sealed class FileGivenArgs
 ```
 
-A file the player gave the running game (`Game.Events.Program.FileGiven`).
+A file or a folder the player gave the running game (`Game.Events.Program.FileGiven`).
 
 **Properties**
 
 | | |
 |---|---|
-| `byte[] Bytes { get; }` | What it holds. |
+| `byte[] Bytes { get; }` | What it holds. Empty for a folder and for a file of more than 64 MB: [FileGivenArgs.File](#filegivenargs) reads those. |
+| `PlayerFile File { get; }` | The file or the folder, whatever its size: to be read or unpacked where it is. |
 | `bool Handled { get; set; }` | Set by the mod that takes it: the others leave it alone then. |
-| `string Kind { get; }` | Its ending, in small letters (".json"). |
+| `string Kind { get; }` | Its ending, in small letters (".json"); "" for a folder. |
 | `string Name { get; }` | Its name, with its ending. |
 
 <a id="fileselectscreen"></a>
@@ -5107,6 +5108,34 @@ The file select (Game.Ui.FileSelect): the three files, copy, erase. A mod draws 
 | `int FileHearts(int file)` | The heart containers of file `file` (1-3), or 0 when it is empty. |
 | `string FileName(int file)` | The player's name of file `file` (1-3), or null when it is empty. |
 | `void Replace(Action<UiPainter> draw)` | A screen of one's own drawn over the whole game view while the file select (and its copy, erase and name screens) is on; null: the game's again. |
+
+<a id="fileunpacking"></a>
+## FileUnpacking
+
+```csharp
+public sealed class FileUnpacking
+```
+
+Files being taken out of an archive or a folder of the player's ([PlayerFile.Unpack](#playerfile)).
+
+**Properties**
+
+| | |
+|---|---|
+| `int Count { get; }` | How many files were written. 0 without an error: the mod wanted none of them, and no folder was made. |
+| `string Error { get; }` | What went wrong, said for the player; null: nothing. |
+| `PlayerFile File { get; }` | What is unpacked. |
+| `string Folder { get; }` | The folder it goes in. |
+| `bool IsCancelled { get; }` | It was stopped by [FileUnpacking.Cancel](#fileunpacking): nothing is kept. |
+| `bool IsDone { get; }` | It is over, well or not. |
+| `IReadOnlyList<string> Names { get; }` | The names of all the files inside, taken or not, once it is over. |
+| `float Progress { get; }` | How far it is, from 0 to 1. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Cancel()` | Stops it. |
 
 <a id="filewords"></a>
 ## FileWords
@@ -12330,6 +12359,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void Offer(object it)` | Lets the other mods use an object of this one: all its public methods and properties, by their names ([GameMods.Get](#gamemods)). They need no reference to this mod, and do without when it is not there. `public sealed class TowerForOthers // given with ctx.Offer(new TowerForOthers()); { public int FloorNow => 3; public void AddGift(string name, Action take) { } }` |
 | `void Offer(string name, Delegate function)` | Lets the other mods use one function of this one by its name. Offered again, the new one takes its place. `ctx.Offer("FloorNow", () => ctx.FileData.Get("floor", 1));` |
 | `GameEvent<T> OfferEvent<T>(string name)` | An event of this mod's that the others find by its name, "ModId.Name" ([GameMods.Event](#gamemods)): raise it when it happens. `var cleared = ctx.OfferEvent<int>("FloorCleared"); cleared.Raise(3); // floor 3 is cleared` |
+| `bool OpenFolder(string relativePath = "")` | Shows a folder of the mod's in the window the player's system has for files (the Files app on a phone), for them to put files in it or take some; it is made when it is not there. False when the system has nothing to show it with: tell the player where it is ([ModContext.PathOf](#modcontext)). `relativePath`: The folder in the mod's own ("Packs"); "": the mod's own. |
 | `string PathOf(string relativePath)` | Full path of a file of the mod's folder. |
 | `void Progress(string step, int done = 0, int total = 0)` | What the mod is doing now, shown under its name on the loading screen ("Building the rooms", "Music"...) while it loads; `done` of `total` moves its part of the progress bar. |
 | `T RegisterItem<T>(T item)` | Registers a new item for Link's item menu; give it with [ModItemRegistry.Give](#moditemregistry). |
@@ -12641,9 +12671,11 @@ ctx.AddMenu("Settings", () => new ModMenu("My mod")
 | `ModMenu Button(string label, Action press, string help = null, Func<bool> enabled = null)` | A button: A / Enter / a click runs the action. |
 | `ModMenu Choice(string label, string[] choices, Func<int> get, Action<int> set, string help = null, Func<bool> enabled = null)` | One of several choices, taken in a list that opens under the line (A / Enter / a click). |
 | `ModMenu Choice<T>(string label, (T, string)[] choices, Func<T> get, Action<T> set, string help = null, Func<bool> enabled = null)` | One of several values, each shown by its name (an enum's members, a season or none...), taken in a list that opens under the line; a value that is none of them shows as the first. As `.Choice("Clock", new[] { (ClockKind.H24, "24 hours"), (ClockKind.H12, "12 hours") }, () => Clock, v => Clock = v)`. |
+| `void Close()` | Closes the page, open; the one it was opened from is there again. |
 | `ModMenu Entry(string label, Func<string> value = null, string help = null, Func<bool> enabled = null)` | A line to read, chosen like the others to show its `help` beside it, that does nothing (a list of things: a journal's pages, a collection): its label, and at its right `value` when given (read each time: "x3", "Day 4"). |
 | `ModMenu Header(string text)` | A section title. |
 | `ModMenu Image(ModImage image, int frame = 0, int height = 128)` | A frame of a picture of the mod, enlarged to fit (sharp pixels), up to `height` design pixels high. |
+| `ModMenu RemadeWhen(Func<object> value, Func<ModMenu> again)` | The page is made again, open, each time a value changes: for lines that come and go (a list of files, of players). The line chosen stays the one of the same name. `value`: Read at each frame while the page is open: a count, a version, a text. `again`: Makes the page. `var maps = new List<string>(); ModMenu List() => new ModMenu("My maps", $"{maps.Count}").RemadeWhen(() => maps.Count, List); context.AddMenu("My maps", List);` |
 | `ModMenu Screen(string label, Action open, string help = null, Func<bool> enabled = null)` | A line that opens one of the mod's own screens (`Game.Ui.Screens.Open`), closing it comes back here: a button with the arrow of a [ModMenu.Submenu](#modmenu). |
 | `ModMenu Slider(string label, int min, int max, Func<int> get, Action<int> set, int step = 1, string help = null, Func<int, string> format = null, Func<bool> enabled = null)` | A number from min to max: a bar whose cursor is dragged, or moved a `step` at a time by left / right. `format`: how the value reads ("50 %"). |
 | `ModMenu Submenu(string label, Func<ModMenu> open, string help = null, Func<bool> enabled = null)` | Opens another menu over this one (built when chosen); closing it comes back here. |
@@ -15003,6 +15035,32 @@ Read by the game's frames, it is kept in the replays and the bug reports as Link
 | `override string ToString()` | "Player 2". |
 | `void Vibrate(float strong, float weak)` | Makes their controller vibrate at a strength from 0 to 1 for each of its motors, until it is set again (0, 0: still). It is left alone where the player turned the vibrations off. |
 
+<a id="playerfile"></a>
+## PlayerFile
+
+```csharp
+public sealed class PlayerFile
+```
+
+A file or a folder the player chose ([PlayerFiles.Choose](#playerfiles)) or dropped on the window ([FileGivenArgs.File](#filegivenargs)), read where it is: it may weigh gigabytes. [PlayerFile.Unpack](#playerfile) takes what a mod wants out of an archive (.zip, .7z, .rar, .tar) or a folder, in the same way.
+
+**Properties**
+
+| | |
+|---|---|
+| `bool IsFolder { get; }` | A folder: its files are taken with [PlayerFile.Unpack](#playerfile). |
+| `string Kind { get; }` | Its ending, in small letters (".zip"); "" for a folder. |
+| `long Length { get; }` | How many bytes it holds (0 for a folder that was not looked into). |
+| `string Name { get; }` | Its name, with its ending. |
+
+**Methods**
+
+| | |
+|---|---|
+| `Stream Open()` | What it holds, to be read from any place in it. To be closed after use. Not for a folder. |
+| `FileUnpacking Unpack(string folder, Func<string, string> place, Action<FileUnpacking> done = null)` | Takes files out of it, an archive (.zip, .7z, .rar, .tar) or a folder, and writes them in a new folder of the mod's. It is done beside the game, which goes on; [FileUnpacking.Progress](#fileunpacking) tells how far it is. The folder appears once everything is in it: never a half. Hidden files are left out, and nothing is written outside the folder, whatever the names in the archive. `folder`: The folder made, that is not there yet (`context.PathOf("Packs/One")`). `place`: What to do with each file, given its name inside ("music/title.ogg"): the name to write it under in the folder, null to leave it. Called beside the game: it only looks at the name. `done`: Called by the game once it is over, also when it failed ([FileUnpacking.Error](#fileunpacking)). `Game.Ui.Files.Choose("Choose a pack", new[] { ".zip", ".7z", ".rar" }, file => file.Unpack(context.PathOf("Packs/New"), name => name.EndsWith(".ogg") ? name : null, end => context.Log(end.Error ?? $"{end.Count} files of {file.Name}")));` |
+| `static PlayerFile FromPath(string path)` | The file or the folder of that path, for one a mod finds in its own folder: an archive the player put there. |
+
 <a id="playerfiles"></a>
 ## PlayerFiles
 
@@ -15020,6 +15078,7 @@ Game.Ui.Files.Keep("my map.json", new byte[] { 0x7B, 0x7D }, name => context.Log
 | | |
 |---|---|
 | `void Choose(string title, IReadOnlyList<string> kinds, Action<string, byte[]> chosen)` | Asks the player for a file: `chosen` is given its name and its bytes, and is not called when they change their mind. `title`: What is asked for, at the top of the screen. `kinds`: The files shown, by their endings (".json"). `chosen`: What is done with it. |
+| `void Choose(string title, IReadOnlyList<string> kinds, Action<PlayerFile> chosen, IReadOnlyList<string> foldersWith = null)` | Asks the player for a file of any size, read where it is, or for a folder: `chosen` is given it, and is not called when they change their mind. `title`: What is asked for, at the top of the screen. `kinds`: The files shown, by their endings (".zip"). `chosen`: What is done with it ([PlayerFile.Unpack](#playerfile)). `foldersWith`: A folder that holds files of these kinds (".ogg") can be chosen too; null: only a file. |
 | `void Keep(string name, byte[] bytes, Action<string> kept = null)` | Asks the player where to keep a file, and writes it: `kept` is told the name it was given there (another one if that name was taken), and is not called when they change their mind. `name`: The name offered, with its ending; what a file's name cannot hold is taken out. `bytes`: What is written. `kept`: What is done then (null: nothing). |
 
 <a id="playerinputargs"></a>

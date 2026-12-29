@@ -70,7 +70,8 @@ PY
 # What it may use: the screen (X11: the launcher moves its own window), the sound, the controllers, the network (the
 # catalogue, playing together); of the player's files, those they choose in the system's dialog - and, for a desktop whose
 # dialog does not give them (a Steam Deck in Gaming Mode) and for the game's own screens, the memory cards to read, the
-# downloads to read and to write: a bug report is kept there (src/Triforge.Game/SharedFolders.cs).
+# downloads to read and to write: a bug report is kept there (src/Triforge.Game/SharedFolders.cs). /userdata/roms: where Batocera has the
+# player's games (no other system has that folder).
 cat > "$A/metadata" <<META
 [Application]
 name=$ID
@@ -79,7 +80,7 @@ sdk=org.gnome.Sdk/x86_64/51
 command=triforge
 META
 flatpak build-finish "$A" --share=network --share=ipc --socket=x11 --socket=pulseaudio --device=all \
-  --filesystem=xdg-download --filesystem=/run/media:ro > "$W/log" 2>&1 || { cat "$W/log"; exit 1; }
+  --filesystem=xdg-download --filesystem=/run/media:ro --filesystem=/userdata/roms:ro > "$W/log" 2>&1 || { cat "$W/log"; exit 1; }
 SIGN=(); FROM_SITE=()
 if [[ -n "$KEY" ]]; then
   mkdir -m 700 "$W/gpg"

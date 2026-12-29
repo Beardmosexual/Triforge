@@ -198,6 +198,7 @@ public sealed class ControlSettings
 }
 
 public enum TouchButtons { Auto, Always, Never }
+public enum TouchMoves { Cross, Stick }
 
 /// <summary>The buttons drawn over the game on a touch screen (a phone, a tablet).</summary>
 public sealed class TouchSettings
@@ -208,7 +209,9 @@ public sealed class TouchSettings
     public int Opacity { get; set; } = 40;
     /// <summary>In percent of the usual size: 70 to 130.</summary>
     public int Size { get; set; } = 100;
-    /// <summary>The cross goes under the thumb wherever it lands on the left of the screen.</summary>
+    /// <summary>What Link is moved with: the controller's cross, or a round stick.</summary>
+    public TouchMoves Moves { get; set; }
+    /// <summary>The cross (or the stick) goes under the thumb wherever it lands on the left of the screen.</summary>
     public bool FollowThumb { get; set; }
     public bool Vibration { get; set; }
     /// <summary>A button more: the game at the turbo speed.</summary>

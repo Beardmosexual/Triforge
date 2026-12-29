@@ -33,6 +33,12 @@ The same can be set by hand: turn on **Swap A/B and X/Y** in the options, tab CO
 
 Some of these controllers have several modes, chosen when they are switched on (8BitDo: Start + X for Windows, Start + A for a Mac, Start + Y for the Switch): in the Windows and Mac modes nothing has to be swapped.
 
+### The Steam Controller
+
+The Steam Controller of 2026 is read by the game itself, without Steam: by its cable, over Bluetooth or through its dongle. Its buttons, both sticks, both triggers and its vibration work. Its touchpads, its motion and the four buttons under it do not: for these, start the game from Steam, which then gives it the controller as you set it up there ([Playing it from Steam](Profiles#playing-it-from-steam-or-from-a-shortcut)).
+
+On Linux, your user must have the right to read it: installing Steam gives it, or your system's own package for Steam's devices (`steam-devices`).
+
 ## The engine's keys
 
 These keys belong to Triforge itself, not to a Super Nintendo button.

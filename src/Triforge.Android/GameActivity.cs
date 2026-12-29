@@ -167,7 +167,7 @@ public sealed class GameActivity : AndroidGameActivity
     }
 
     // The system's own screens to choose a file and to keep one (Game.Ui.Files): the answer comes in OnActivityResult.
-    private const int kChoose = 1, kKeep = 2;
+    private const int kChoose = 1, kKeep = 2, kFolder = 3;
     private Action<Android.Net.Uri> _answer;
 
     private void Files()
@@ -184,6 +184,42 @@ public sealed class GameActivity : AndroidGameActivity
             from.CopyTo(bytes);
             then(NameOf(uri) ?? "file", bytes.ToArray());
         }, () => then(null, null));
+        Presentation.Input.SystemFiles.ChooseWhole = (kinds, then) => Ask(new Intent(Intent.ActionOpenDocument).AddCategory(Intent.CategoryOpenable)!.SetType("*/*")!, kChoose, uri =>
+        {
+            if (uri == null)
+            {
+                then(null, 0, null);
+                return;
+            }
+            string name = NameOf(uri) ?? "file";
+            // (read in any order: a file of the device is; one that comes from elsewhere is brought here first)
+            string here = null;
+            if (!Seeks(uri))
+            {
+                here = System.IO.Path.Combine(CacheDir!.AbsolutePath, "chosen");
+                using var from = ContentResolver!.OpenInputStream(uri) ?? throw new System.IO.IOException("no stream");
+                using var to = System.IO.File.Create(here);
+                from.CopyTo(to);
+            }
+            System.IO.Stream Open() => here != null ? System.IO.File.OpenRead(here) : FileOf(uri);
+            long length;
+            using (var it = Open())
+                length = it.Length;
+            then(name, length, Open);
+        }, () => then(null, 0, null));
+        Presentation.Input.SystemFiles.ChooseFolder = then => Ask(new Intent(Intent.ActionOpenDocumentTree), kFolder, uri =>
+        {
+            if (uri == null)
+            {
+                then(null, null);
+                return;
+            }
+            var parts = new System.Collections.Generic.List<(string, long, Func<System.IO.Stream>)>();
+            string top = Android.Provider.DocumentsContract.GetTreeDocumentId(uri)!;
+            Inside(uri, top, "", 0, parts);
+            then(NameOf(Android.Provider.DocumentsContract.BuildDocumentUriUsingTree(uri, top)!) ?? "folder", parts);
+        }, () => then(null, null));
+        Presentation.Input.FolderWindow.Phone = ShowFolder;
         Presentation.Input.SystemFiles.Keep = (name, bytes, then) => Ask(new Intent(Intent.ActionCreateDocument).AddCategory(Intent.CategoryOpenable)!.SetType("application/octet-stream")!
             .PutExtra(Intent.ExtraTitle, name), kKeep, uri =>
         {
@@ -198,6 +234,57 @@ public sealed class GameActivity : AndroidGameActivity
         }, () => then(null));
     }
 
+    // A file of the device, as the system opens it for the game.
+    private System.IO.Stream FileOf(Android.Net.Uri uri)
+    {
+        using var it = ContentResolver!.OpenFileDescriptor(uri, "r") ?? throw new System.IO.IOException("not opened");
+        return new System.IO.FileStream(new Microsoft.Win32.SafeHandles.SafeFileHandle(it.DetachFd(), true), System.IO.FileAccess.Read);
+    }
+
+    private bool Seeks(Android.Net.Uri uri)
+    {
+        try
+        {
+            using var file = FileOf(uri);
+            return file.CanSeek && file.Length > 0;
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or NotSupportedException or ArgumentException or Java.Lang.Exception) { return false; }
+    }
+
+    // The files of a folder the player gave, with those of its folders.
+    private void Inside(Android.Net.Uri tree, string folder, string way, int depth, System.Collections.Generic.List<(string, long, Func<System.IO.Stream>)> parts)
+    {
+        using var c = ContentResolver!.Query(Android.Provider.DocumentsContract.BuildChildDocumentsUriUsingTree(tree, folder)!, new[]
+        {
+            Android.Provider.DocumentsContract.Document.ColumnDocumentId, Android.Provider.DocumentsContract.Document.ColumnDisplayName,
+            Android.Provider.DocumentsContract.Document.ColumnMimeType, Android.Provider.DocumentsContract.Document.ColumnSize,
+        }, null, null, null);
+        while (c != null && c.MoveToNext())
+        {
+            string id = c.GetString(0)!, name = way + (c.GetString(1) ?? "file");
+            if (c.GetString(2) != Android.Provider.DocumentsContract.Document.MimeTypeDir)
+                parts.Add((name, c.IsNull(3) ? -1 : c.GetLong(3), () => ContentResolver!.OpenInputStream(Android.Provider.DocumentsContract.BuildDocumentUriUsingTree(tree, id)!) ?? throw new System.IO.IOException("no stream")));
+            else if (depth < 8)
+                Inside(tree, id, name + "/", depth + 1, parts);
+        }
+    }
+
+    // The phone's Files app, on that folder (FilesProvider).
+    private bool ShowFolder(string folder)
+    {
+        if (FilesProvider.Of(System.IO.Path.Combine(TriforgeApp.Folder, "Profiles"), folder) is not { } uri)
+            return false;
+        RunOnUiThread(() =>
+        {
+            try { StartActivity(FilesProvider.Shows(uri)); }
+            catch (Exception ex) when (ex is ActivityNotFoundException or Java.Lang.SecurityException)
+            {
+                Android.Widget.Toast.MakeText(this, Language.Say("Open the Files app: Triforge is in its menu."), Android.Widget.ToastLength.Long)!.Show();
+            }
+        });
+        return true;
+    }
+
     private void Ask(Intent what, int request, Action<Android.Net.Uri> answer, Action failed) => RunOnUiThread(() =>
     {
         void Failed(string why)
@@ -210,7 +297,7 @@ public sealed class GameActivity : AndroidGameActivity
             try { answer(uri); }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or Java.Lang.Exception)
             {
-                RunOnUiThread(() => Failed(request == kChoose ? "This file could not be read." : "This file could not be written."));
+                RunOnUiThread(() => Failed(request != kKeep ? "This file could not be read." : "This file could not be written."));
             }
         });
         try { StartActivityForResult(what, request); }

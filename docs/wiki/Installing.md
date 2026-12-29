@@ -20,6 +20,7 @@ Download: [the latest release](https://github.com/Lejiww/Triforge/releases/lates
 | macOS, Apple silicon (M1 and later) | `Triforge-<version>-osx-arm64.tar.gz` | macOS 14 or later. |
 | macOS, Intel | `Triforge-<version>-osx-x64.tar.gz` | macOS 14 or later. |
 | Android 8 or later | `Triforge-<version>-android.apk` | A 64-bit phone or tablet. See [On Android](#on-android). |
+| Only for a Fire TV Cube, or another device whose Android is a 32-bit one | `Triforge-<version>-firetv-32bit.apk` | On trial and slow. **Not for phones.** See [On a Fire TV Cube](#on-a-fire-tv-cube). |
 
 No .NET runtime has to be installed on any system: the programs carry their own.
 
@@ -78,6 +79,24 @@ launcher's Settings, "While playing" keeps it open, or closes it for good.
 With the AppImage: put the file where it will stay, allow it to run (right-click, Properties, Permissions), open it, and
 right-click it to choose "Add to Steam".
 
+## On Batocera
+
+1. Take the `.AppImage` and put it in `/userdata/roms/ports`. Leave the `.flatpak` out of `roms/flatpak`: Batocera would try to play that
+   file itself.
+2. Open a terminal (F1, then Applications) and start it once, unpacked for the time you play:
+
+   ```sh
+   cd /userdata/roms/ports
+   chmod +x Triforge-<version>-linux-x64.AppImage
+   ./Triforge-<version>-linux-x64.AppImage --appimage-extract-and-run
+   ```
+
+3. For a line in the menu of Ports, put that last command in a file `Triforge.sh` in the same folder.
+
+Your profiles and saves are in `/userdata/system/.local/share/Triforge`, whatever the way Triforge is started: they stay when the console
+is turned off. Since 1.10.0; before it, they were in the unpacked folder. If you unpacked an older Triforge for good, copy `Profiles` and
+`LauncherData` from its `usr/lib/triforge` folder to that place before you replace it.
+
 ## On macOS
 
 1. Double-click the archive: it unpacks a `Triforge` folder.
@@ -101,7 +120,7 @@ The launcher's pages are in the bar at the foot of the screen: **Home** (your pr
 data** and **Settings**. Touch a profile to open it: its mods, its options, its game files and its backups each have
 their own page. The arrow at the top, or the phone's Back gesture, goes back.
 
-The game shows a controller on the screen: the cross, A B X Y, L and R, Select and Start. The button with three bars,
+The game shows a controller on the screen: the cross (or a round stick, as you prefer), A B X Y, L and R, Select and Start. The button with three bars,
 or the phone's Back gesture, opens the game's menu, whose last line goes back to the launcher. Connect a controller
 (Bluetooth or USB) and the buttons leave the screen.
 
@@ -113,7 +132,8 @@ The buttons are set in the options, under **Touch**, from the game's menu or the
 | Opacity | How much they hide the game: from 10% to 100%. |
 | Button size | From 70% to 130%. |
 | Move the buttons | Each group is dragged where your thumbs want it. **Reset** puts them all back. |
-| Cross under the thumb | The cross comes where the left thumb touches the screen. |
+| Move Link with | The cross, or a round stick. |
+| Cross under the thumb | The cross (or the stick) comes where the left thumb touches the screen. |
 | Vibration | A short one for each button pressed. |
 | Fast-forward button | One more button: a press speeds the game up, another brings it back. |
 
@@ -128,6 +148,16 @@ down its floors. On a console with a
 second screen, such as the AYN Thor, the Ayaneo Pocket DS or the Retroid Pocket Duo, all this fills the lower screen and the game keeps the
 upper one to itself. If it does not show there, set **Lower screen** to **Always**. **Show the HUD on** chooses which of the two has the hearts
 and the counters.
+
+### On a Fire TV Cube
+
+A Fire TV Cube's Android is a 32-bit one: the usual `.apk` does not install there. `Triforge-<version>-firetv-32bit.apk` is for it, and for
+the few other devices in the same case.
+
+- **Never take it for a phone or a tablet**: the usual `.apk` is much faster there.
+- It is on trial: it has not been tried on every device, and what it is made with is no longer looked after for 32-bit systems. It may stop at a later
+  version.
+- It is slow. In the profile's options, choose the **Fast** graphics; the HD effects are too much for it.
 
 What differs from a computer:
 
@@ -175,7 +205,7 @@ Your profiles, saves, mods, settings and game data are two folders, `Profiles` a
 | The Windows setup | Triforge's own folder: `%LOCALAPPDATA%\Programs\Triforge`, or the one you chose |
 | The Windows zip, the Linux archive | The `Triforge` folder you unpacked |
 | The Linux Flatpak | `~/.var/app/io.github.lejiww.triforge/data/Triforge` |
-| The Linux AppImage | `~/.local/share/Triforge` |
+| The Linux AppImage | `~/.local/share/Triforge` (on Batocera, `/userdata/system/.local/share/Triforge`) |
 | The macOS application | `~/Library/Application Support/Triforge` |
 | The Android app | The app itself; `Profiles` is in the Files app, under Triforge |
 

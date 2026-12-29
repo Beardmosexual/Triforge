@@ -69,6 +69,22 @@ public sealed class ModContext
     /// <summary>Full path of a file of the mod's folder.</summary>
     public string PathOf(string relativePath) => Path.Combine(Folder, relativePath);
 
+    /// <summary>
+    /// Shows a folder of the mod's in the window the player's system has for files (the Files app on a phone), for them to put files in
+    /// it or take some; it is made when it is not there. False when the system has nothing to show it with: tell the player where it
+    /// is (<see cref="PathOf"/>).
+    /// </summary>
+    /// <param name="relativePath">The folder in the mod's own ("Packs"); "": the mod's own.</param>
+    /// <exception cref="ArgumentException">It is not in the mod's folder.</exception>
+    public bool OpenFolder(string relativePath = "")
+    {
+        string own = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Folder)), folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(own, relativePath ?? "")));
+        if (folder != own && !folder.StartsWith(own + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            throw new ArgumentException($"{relativePath} is not in the mod's folder", nameof(relativePath));
+        Directory.CreateDirectory(folder);
+        return Presentation.Input.FolderWindow.Open(folder);
+    }
+
     /// <summary>Loads a PNG of the mod's folder, cut in frames of frameWidth x frameHeight (0 = whole picture).</summary>
     public ModImage LoadImage(string relativePath, int frameWidth = 0, int frameHeight = 0) =>
         ModImage.Load(PathOf(relativePath), frameWidth, frameHeight);

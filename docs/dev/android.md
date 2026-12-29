@@ -31,7 +31,7 @@ The release's apk is made by `tools/package-release.sh` (`<version> android` for
   ES's name for the extension of `tex2Dgrad`. A shader OpenGL ES refuses stops the picture: after changing a `.fx`,
   look at its effect in the emulator.
 - **Touch**: `Triforge.Presentation.Input.TouchPad`, a SNES controller drawn over the game, gone while a real one is
-  connected. The player's choices (`EngineSettings.Touch`: when it shows, opacity, size, places, cross under the thumb,
+  connected. The player's choices (`EngineSettings.Touch`: when it shows, opacity, size, places, cross or round stick, cross under the thumb,
   vibration, fast-forward) are the TOUCH tab of the options, on Android only (`GameSettings.kOnlyOnTouch`; what means
   nothing there is in `kNotOnTouch`). The places are moved in `TouchLayoutScreen`.
 - **Held upright** (`Upright`): the picture along the top, the pad along the foot, the panel between them. `GameActivity`
@@ -89,6 +89,19 @@ The release's apk is made by `tools/package-release.sh` (`<version> android` for
 - **Leaving**: a game has no window to close there. `TriforgeEngine.Ended` closes the screen once everything is saved.
 - Not there: the GD Editor, the server, the dev panel, the filmed title screens and the options' live pictures (both
   made by a second game run hidden).
+
+## The 32-bit app
+
+`Triforge-<version>-firetv-32bit.apk`, for a system that is 32-bit only (a Fire TV Cube, HIGHFLIII's, GitHub #88), beside the usual one and never in its place:
+
+- .NET's usual runtime (CoreCLR) does not exist for `android-arm`: this one app is on Mono, which .NET 11 refuses there unless
+  `_DisableCheckForUnsupportedMonoMobileRuntime` is set, a private property of the SDK. All of it is in `src/Directory.Build.props`, for that runtime
+  identifier alone: the usual app does not change. The day the SDK drops it, this file stops, and the release says so.
+- Without ahead-of-time code (Mono wants the libraries trimmed for it, which the mods forbid): the first seconds are slow, and the game after them. On a Fire TV Cube
+  HIGHFLIII measured 38 to 50 pictures a second with the Fast graphics; the rest is too heavy.
+- Its own file at each update: `AndroidGameSystem.UpdateFile` (the app put on a 64-bit device by mistake brings the usual one).
+- `package-release.sh ... android` makes the two, signed with the same key. Said everywhere the file is named: for a Fire TV Cube and the like, on trial, not for phones.
+- To try it here: an emulator of Android 11 for x86 with the Google APIs, which reads 32-bit ARM programs.
 
 ## Trying it
 

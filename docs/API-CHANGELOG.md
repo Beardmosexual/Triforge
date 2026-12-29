@@ -2,6 +2,18 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.33
+
+- **Big files and folders of the player.** `Game.Ui.Files.Choose(title, kinds, file => ..., foldersWith)`: a file of any size, or a folder, given as a `PlayerFile` that is read where it is
+  (`Open`, `Length`, `IsFolder`). On every system, phones too. The choice that gives the bytes is unchanged, for small files.
+- **Archives.** `PlayerFile.Unpack(folder, place, done)`: takes files out of a .zip, .7z, .rar or .tar, or out of a folder, beside the game; `FileUnpacking` tells how far it is (`Progress`),
+  what went wrong in words for the player (`Error`), and stops it (`Cancel`). The folder appears once it is whole, and nothing is written outside it. `PlayerFile.FromPath` for a file in the mod's own folder.
+- **Dropped on the window:** folders and files of more than 64 MB are given too. `FileGivenArgs.File` reads them; `Bytes` is empty for those.
+- `ModContext.OpenFolder`: shows a folder of the mod's in the window the system has for files.
+- `ModMenu.RemadeWhen`: a page whose lines come and go while it is open. `ModMenu.Close`.
+
+See [Data files](wiki/Data-Files.md).
+
 ## 14.32
 
 - **Loot tables.** `ModContext.AddLootTable` (`LootTable`, `Game.Loot`): what may drop, how often, and from where (`LootSource`). Things (`LootThing`) are the game's items, a mod's,

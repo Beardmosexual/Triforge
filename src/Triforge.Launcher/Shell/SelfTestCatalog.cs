@@ -139,6 +139,23 @@ internal static class SelfTestCatalog
             && !SharedFolders.Of(seen, "/run/media/me/card/roms").Memory && SharedFolders.Of(seen, "/run/media/me").Memory
             && (OperatingSystem.IsLinux() || SharedFolders.Keeps(AppContext.BaseDirectory)));
 
+        if (OperatingSystem.IsLinux())
+        {
+            string at = Directory.CreateTempSubdirectory("triforge-image").FullName;
+            string Unpacked(string name, bool hasFiles)
+            {
+                string game = Path.Combine(at, name, "usr/lib/triforge");
+                Directory.CreateDirectory(hasFiles ? Path.Combine(game, "Profiles") : game);
+                File.WriteAllText(Path.Combine(at, name, "AppRun"), "");
+                return game;
+            }
+            string once = Unpacked("appimage_extracted_0", true), good = Unpacked("squashfs-root", false), old = Unpacked("app", true), plain = Directory.CreateDirectory(Path.Combine(at, "Triforge")).FullName;
+            check("an AppImage unpacked by hand: the player's files are never in its folder, but where they are already in one unpacked for good",
+                PlayerFolder.For(once) != once && PlayerFolder.For(good) != good && PlayerFolder.For(old) == old && PlayerFolder.For(plain) == plain
+                && PlayerFolder.IsForOneRun(once) && !PlayerFolder.IsForOneRun(good));
+            Directory.Delete(at, true);
+        }
+
         var ok = Library.Outcome(0, "OK A-1.0.0.tfmod: installed A 1.0.0 into Mods/A\n");
         var refused = Library.Outcome(1, "OK A-1.0.0.tfmod: installed already\r\nERROR B-2.0.0.tfmod: made for a newer Triforge (API 15.0)\r\n");
         var crashed = Library.Outcome(-1073741819, "");

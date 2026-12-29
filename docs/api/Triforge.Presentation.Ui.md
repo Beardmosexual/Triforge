@@ -204,7 +204,7 @@ An HD screen of the engine: drawn at the window's size over the paused game.
 | `abstract void Draw(UiPainter p)` | Draws the screen, at the window's size. |
 | `virtual void OnClose()` | Called once when the screen closes. |
 | `virtual int ReserveRight(int windowWidth, int windowHeight)` | Window pixels it keeps on the right (a side panel): the game's picture fits in the rest. |
-| `abstract void Update(UiInput input)` | One frame of the screen: what the player did. |
+| `abstract void Update(UiInput input)` | One picture of the screen: what the player did. Called as often as the player's screen shows a picture, 60 times a second or 144: what moves by itself is counted with [UiScreen.Age](#uiscreen), never by the calls. |
 
 <a id="uitextsize"></a>
 ## UiTextSize

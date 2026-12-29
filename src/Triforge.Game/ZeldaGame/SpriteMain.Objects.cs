@@ -2853,6 +2853,15 @@ public static partial class SpriteMain
             oam = Oam.GetOamCurPtr();
             for (int i = 0; i < 4; i++, oam += 4)
             {
+                if (Oam.WideView)
+                {
+                    // port: the OAM's bytes only tell places of a 256 pixel picture. In a wide one the bar also hit Link 256 pixels beside
+                    // it, on a bare floor (gothman669): its balls' whole places.
+                    if ((uint)((short)info.x + sinval * (4 - i) / 4 + BG2HOFS_copy2 - link_x_coord + 12) < 24 &&
+                        (uint)((short)info.y + cosval * (4 - i) / 4 + BG2VOFS_copy2 - link_y_coord + 4) < 16)
+                        Sprite.Sprite_AttemptDamageToLinkPlusRecoil(k);
+                    continue;
+                }
                 if ((bytewise_extended_oam[(oam - Oam.oam_buf) >> 2] & 1) != 0)
                     continue;
                 if ((byte)(g_ram[oam + 0] + BG2HOFS_copy2 - link_x_coord + 12) < 24 &&

@@ -75,6 +75,32 @@ public sealed class ModMenu
     /// <summary>Made again when the player comes back to it from what it opened (null: it stays as it is).</summary>
     internal Func<ModMenu> Again { get; init; }
 
+    internal Func<object> Changing { get; private set; }
+    internal Func<ModMenu> Remade { get; private set; }
+    internal bool Closing { get; private set; }
+
+    /// <summary>
+    /// The page is made again, open, each time a value changes: for lines that come and go (a list of files, of players).
+    /// The line chosen stays the one of the same name.
+    /// </summary>
+    /// <param name="value">Read at each frame while the page is open: a count, a version, a text.</param>
+    /// <param name="again">Makes the page.</param>
+    /// <example><code>
+    /// var maps = new List&lt;string&gt;();
+    /// ModMenu List() => new ModMenu("My maps", $"{maps.Count}").RemadeWhen(() => maps.Count, List);
+    /// context.AddMenu("My maps", List);
+    /// </code></example>
+    public ModMenu RemadeWhen(Func<object> value, Func<ModMenu> again)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(again);
+        (Changing, Remade) = (value, again);
+        return this;
+    }
+
+    /// <summary>Closes the page, open; the one it was opened from is there again.</summary>
+    public void Close() => Closing = true;
+
     /// <summary>The sound goes on while this menu is open (the game's music, a track to hear); else it is silent.</summary>
     public bool KeepsSound { get; set; }
 

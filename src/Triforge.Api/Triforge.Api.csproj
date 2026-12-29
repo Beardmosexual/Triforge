@@ -17,11 +17,12 @@
     <!-- The modding API's version (ModApi.Version), the library's own: a mod's library records the one it was built
          with, and the game refuses a mod built for another major version or a newer minor one. Major: a change that
          can break mods. Minor: additions only. Its changes: docs/API-CHANGELOG.md. -->
-    <ModApiVersion>14.32</ModApiVersion>
+    <ModApiVersion>14.33</ModApiVersion>
     <AssemblyVersion>$(ModApiVersion).0.0</AssemblyVersion>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="LiteNetLib" Version="2.1.5" />
+    <PackageReference Include="SharpCompress" Version="1.0.0" />
     <ProjectReference Include="..\Triforge.Presentation\Triforge.Presentation.csproj" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" Version="3.8.*" />
   </ItemGroup>

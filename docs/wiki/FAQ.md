@@ -112,8 +112,9 @@ profile's page. See [Saves and backups](Saves-and-Backups).
 ### Are mods safe?
 
 A mod is a program that runs on your computer with the game. The launcher checks that
-a mod's files are the ones its author packed; it does not judge what the mod does. A mod being listed in the
-catalogue does not mean its code was reviewed. Install mods from authors you trust.
+a mod's files are the ones its author packed; it does not judge what the mod does. Since 28 December 2026,
+a mod enters the catalogue only once its source code, open on GitHub, was read and compared with its package. This is no
+promise that it has no fault: install mods from authors you trust.
 
 ### Does a mod work on every version of the game?
 

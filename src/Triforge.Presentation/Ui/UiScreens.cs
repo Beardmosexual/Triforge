@@ -94,7 +94,10 @@ public abstract class UiScreen
     /// <summary>Seconds since the screen opened.</summary>
     public double Age { get; internal set; }
 
-    /// <summary>One frame of the screen: what the player did.</summary>
+    /// <summary>
+    /// One picture of the screen: what the player did. Called as often as the player's screen shows a picture, 60 times a second or
+    /// 144: what moves by itself is counted with <see cref="Age"/>, never by the calls.
+    /// </summary>
     public abstract void Update(UiInput input);
 
     /// <summary>Draws the screen, at the window's size.</summary>
@@ -285,7 +288,7 @@ internal static partial class UiScreens
     }
 
     /// <summary>
-    /// One frame of the top screen (host, 60 times a second; the window having the focus or not). Scripted: the
+    /// One picture of the top screen (host, as often as the player's screen shows one; the window having the focus or not). Scripted: the
     /// game's buttons held by a test script (TF_HOLD bits: B 1, Y 2, Start 8, Up 16, Down 32, Left 64, Right 128,
     /// A 256, X 512, L 1024, R 2048), as the controller's.
     /// </summary>

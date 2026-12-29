@@ -196,8 +196,9 @@ The catalogue is the list of published mods that the launcher's **Browse** page 
   lists, and installs it. A file whose SHA-256 differs is not installed.
 - **Versions.** A published version is never replaced, and the older versions stay listed. Playing online needs
   exactly the same versions on every player's computer, so an older version can still be installed.
-- **What "listed" means.** A mod being listed does not mean its code was reviewed. A mod is a program that runs on
-  your computer: install mods from authors you trust.
+- **What "listed" means.** Since 28 December 2026, a mod or a new version is listed only once its source code, open on GitHub, was
+  read and compared with its package. This is no promise that it has no fault: a mod is a program that runs on your computer, so
+  install mods from authors you trust.
 - **Mods from elsewhere.** A `.tfmod` obtained outside the catalogue can still be added by hand
   ([Adding a .tfmod](#adding-a-tfmod)). The launcher then asks you to confirm a mod that is "not from the
   catalogue".

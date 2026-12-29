@@ -133,7 +133,18 @@ HQ2x / HQ3x / HQ4x (Maxim Stepin 2003, Cameron Zemek 2010, Jules Blok 2014) - GN
 Avalonia 12.1 (the GD Editor's windows) - MIT License - https://github.com/AvaloniaUI/Avalonia
 Photino.NET 4.0 (the launcher's window) - Apache License 2.0 - https://github.com/tryphotino/photino.NET
 LiteNetLib 2.1 (network play) - MIT License - https://github.com/RevenantX/LiteNetLib
+SharpCompress 1.0 (the player's .zip, .7z and .rar files) - MIT License - https://github.com/adamhathcock/sharpcompress
 SDL 2 (the game's window and controllers) - zlib License - https://github.com/libsdl-org/SDL
+SDL 3's driver of the Steam Controller (SDL_hidapi_steam_triton.c), altered: written again in C# in
+  src/Triforge.Presentation/Input/SteamPads.cs - Copyright (C) 1997-2026 Sam Lantinga <slouken@libsdl.org> - zlib License:
+    This software is provided 'as-is', without any express or implied warranty. In no event will the authors be held liable for
+    any damages arising from the use of this software.
+    Permission is granted to anyone to use this software for any purpose, including commercial applications, and to alter it and
+    redistribute it freely, subject to the following restrictions:
+    1. The origin of this software must not be misrepresented; you must not claim that you wrote the original software. If you
+       use this software in a product, an acknowledgment in the product documentation would be appreciated but is not required.
+    2. Altered source versions must be plainly marked as such, and must not be misrepresented as being the original software.
+    3. This notice may not be removed or altered from any source distribution.
 OpenAL Soft (the sound) - GNU LGPL 2 or later - a library of its own beside the programs (openal.dll, libopenal),
   which may be replaced by another build of it - its source: https://github.com/kcat/openal-soft
 libnotify 0.8.1 (in the Linux Flatpak only: Photino's library asks for it) - GNU LGPL 2.1 or later - a library of its

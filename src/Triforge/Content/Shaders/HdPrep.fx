@@ -61,7 +61,8 @@ float LayerAt(float2 p) { return floor(Capture(p).r * 255.0 + 0.5); }
 float LevelAt(float2 p) { return floor(Capture(p).g * 255.0 + 0.5); }
 float4 ObjAt(float2 p) { return tex2Dlod(ObjSampler, float4((p + float2(CaptureColumn, 0) + 0.5) / CaptureTexSize, 0, 0)); }
 
-// The world's 8 x 8 tiles around the picture (HdScene.Tiles): R = water (1/255 shallow, 2/255 deep), G = a chest.
+// The world's 8 x 8 tiles around the picture (HdScene.Tiles): R = water (1/255 shallow, 2/255 deep; 3/255 a waterfall or
+// the mountain's clouds, which have its colors: OwExtTilemap.WaterShown), G = a chest.
 Texture2D TileTexture;
 sampler2D TileSampler : register(s3) = sampler_state { Texture = <TileTexture>; };
 float2 TileOrigin;    // world tile of texel 0
@@ -381,7 +382,7 @@ bool WaterLayer(float2 p)
 bool CommonColor(float2 p);
 
 // The water tiles' pixels: R = 1 deep, 150/255 shallow, 0 not water; G = 0 (the shore steps' distance); B = 1 where the
-// shore's walk (ShoreStep) may go: not water yet, on the background, of a color seen often on the water. In a room, a
+// shore's walk (ShoreStep) may go: not water yet, on the background, of a color seen often on the water, and no waterfall. In a room, a
 // tile at the water's edge holds the pool's rim too: only its pixels of a water color are water (the rim stays the
 // game's).
 float4 WaterMaskPS(QuadOutput input) : COLOR
@@ -401,7 +402,7 @@ float4 WaterMaskPS(QuadOutput input) : COLOR
             water = 0;
     }
     float r = water == 2 ? 1.0 : water == 1 ? 150.0 / 255.0 : 0.0;
-    return float4(r, 0, r == 0 && common ? 1 : 0, 1);
+    return float4(r, 0, r == 0 && water != 3 && common ? 1 : 0, 1);
 }
 
 // The shore tiles' walk: a pixel not yet water, on the background, of a color seen often on the water (WaterColors,
@@ -530,7 +531,7 @@ float4 WaterBehindPS(QuadOutput input) : COLOR
     bool edge = Indoors > 0.5 && (TileAt(w - float2(8, 0)).r == 0 || TileAt(w + float2(8, 0)).r == 0
                                || TileAt(w - float2(0, 8)).r == 0 || TileAt(w + float2(0, 8)).r == 0);
     if (water != 0 && !edge)
-        return float4(0, water == 2 ? 1.0 : 150.0 / 255.0, 0, 1);
+        return float4(0, water == 2 ? 1.0 : water == 1 ? 150.0 / 255.0 : 0.0, 0, 1);
     float behind = 0;
     bool found = false;
     for (int d = 1; d <= BEHIND; d++)

@@ -19,6 +19,7 @@ namespace Triforge.Modding;
 internal sealed class ModMenuScreen : UiScreen
 {
     private ModMenu _menu;
+    private object _known;   // what the page was made with (ModMenu.RemadeWhen)
     private bool _left;   // something was opened over it
     private readonly Mod _mod;
     private int _sel = -1;
@@ -35,7 +36,31 @@ internal sealed class ModMenuScreen : UiScreen
     {
         _menu = menu;
         _mod = mod;
+        _known = Changing();
         _sel = Next(-1, 1);
+    }
+
+    private object Changing()
+    {
+        object now = null;
+        if (_menu.Changing != null)
+            Safe("RemadeWhen", () => now = _menu.Changing());
+        return now;
+    }
+
+    // The page again, as it is now: the line chosen is the one of the same name, or the one at its place.
+    private void Remake()
+    {
+        var before = _menu;
+        string line = _sel >= 0 ? _menu.Lines[_sel].Label : null;
+        Safe("RemadeWhen", () => _menu = _menu.Remade() ?? _menu);
+        _known = Changing();
+        if (_menu == before)
+            return;
+        int same = line == null ? -1 : _menu.Lines.ToList().FindIndex(l => l.Selectable && l.Label == line);
+        _sel = same >= 0 ? same : Math.Min(_sel, _menu.Lines.Count - 1);
+        if (!Usable(_sel))
+            _sel = Next(_sel, 1);
     }
 
     public override bool ShowsGame => false;
@@ -79,6 +104,13 @@ internal sealed class ModMenuScreen : UiScreen
         if (_left && _menu.Again != null)
             _menu = _menu.Again();
         _left = false;
+        if (_menu.Closing)
+        {
+            Close();
+            return;
+        }
+        if (!Equals(_known, Changing()))
+            Remake();
         if (_bars.Update(input) is var (at, notch) && Usable(at) && _menu.Lines[at] is { Kind: ModMenu.Kind.Slider } slider)
         {
             _sel = at;

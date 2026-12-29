@@ -65,6 +65,7 @@ def build(site: Site, playable: list[str]):
         <tr><td>macOS 14 or later, Apple silicon</td><td><code>Triforge-&lt;version&gt;-osx-arm64.tar.gz</code></td><td>Unpack it, drag Triforge to your Applications</td></tr>
         <tr><td>macOS 14 or later, Intel</td><td><code>Triforge-&lt;version&gt;-osx-x64.tar.gz</code></td><td>The same</td></tr>
         <tr><td>Android 8 or later</td><td><code>Triforge-&lt;version&gt;-android.apk</code></td><td>Open it on the phone or the tablet</td></tr>
+        <tr><td>Fire TV Cube only (32-bit), on trial</td><td><code>Triforge-&lt;version&gt;-firetv-32bit.apk</code></td><td>Slow, and never for a phone or a tablet</td></tr>
       </tbody>
     </table></div>
     <p>After that, the launcher offers each new version and puts it in place itself (from 1.0.1; a Flatpak is updated by hand for now).</p>

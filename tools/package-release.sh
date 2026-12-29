@@ -103,8 +103,10 @@ done
 if [ $ANDROID = 1 ]; then
   IFS=. read -r a b c <<< "$NUM"
   n=99; [[ "$V" == *-* ]] && { n=$(grep -o '[0-9]*$' <<< "$V"); n=$((10#${n:-0} % 99)); [[ "$V" == *-trial* ]] && n=$((n + 99)); }
+  # each one from nothing: over what the other left, the app is made and stops as it opens (29/12/2026)
   A=$OUT/stage/android
   mkdir -p "$A"
+  rm -rf src/Triforge.Android/obj src/Triforge.Android/bin
   dotnet publish src/Triforge.Android -c Release -o "$(cygpath -w "$A")" -v q -p:Version="$NUM" -p:InformationalVersion="$V" \
     -p:ApplicationDisplayVersion="$V" -p:ApplicationVersion=$((a * 1000000 + b * 10000 + c * 100 + n)) "-p:AndroidSdkDirectory=$(cygpath -w "$SDK")" \
     -p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$(cygpath -w "$KEYS/triforge.keystore")" -p:AndroidSigningKeyAlias=triforge \
@@ -112,7 +114,18 @@ if [ $ANDROID = 1 ]; then
     > "$OUT/publish.log" 2>&1 || { grep -E "error" "$OUT/publish.log" | sort -u | head; echo "Android: publish failed"; exit 1; }
   rm -f "$OUT/publish.log"
   mv "$A"/*-Signed.apk "$OUT/Triforge-$V-android.apk" || exit 1
-  "$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)/apksigner.bat" verify "$(cygpath -w "$OUT/Triforge-$V-android.apk")" || { echo "Android: the apk's signature is not right"; exit 1; }
+  # the same for 32-bit systems (a Fire TV Cube), on Mono and on trial: never the one for a phone (docs/dev/android.md, "The 32-bit app")
+  rm -rf src/Triforge.Android/obj src/Triforge.Android/bin
+  dotnet publish src/Triforge.Android -c Release -o "$(cygpath -w "$A")" -v q -m:1 -p:RuntimeIdentifiers=android-arm -p:RuntimeIdentifier=android-arm \
+    -p:Version="$NUM" -p:InformationalVersion="$V" -p:ApplicationDisplayVersion="$V" -p:ApplicationVersion=$((a * 1000000 + b * 10000 + c * 100 + n)) \
+    "-p:AndroidSdkDirectory=$(cygpath -w "$SDK")" -p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$(cygpath -w "$KEYS/triforge.keystore")" -p:AndroidSigningKeyAlias=triforge \
+    "-p:AndroidSigningStorePass=file:$(cygpath -w "$KEYS/password.txt")" "-p:AndroidSigningKeyPass=file:$(cygpath -w "$KEYS/password.txt")" \
+    > "$OUT/publish.log" 2>&1 || { grep -E "error" "$OUT/publish.log" | sort -u | head; echo "Android, 32 bits: publish failed"; exit 1; }
+  rm -f "$OUT/publish.log"
+  mv "$A"/*-Signed.apk "$OUT/Triforge-$V-firetv-32bit.apk" || exit 1
+  for f in android firetv-32bit; do
+    "$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)/apksigner.bat" verify "$(cygpath -w "$OUT/Triforge-$V-$f.apk")" || { echo "Android: the signature of $f.apk is not right"; exit 1; }
+  done
   rm -rf "${A:?}"
 fi
 

@@ -266,6 +266,10 @@ public static partial class Overworld
         }
     }
 
+    /// <summary>port: the animated tiles loaded are the clouds under Death Mountain, of either world, in the water's place (the rule of every
+    /// DecompressAnimatedOverworldTiles).</summary>
+    internal static bool CloudsForWater => (LookScreen & 0xbf) is 3 or 5 or 7;
+
     public static void OverworldLoadScreensPaletteSet()
     {
         int look = LookScreen;   // port: a mod's world (the screen's in the game)
@@ -2147,7 +2151,7 @@ public static partial class Overworld
             if (Overworld.MusicByRules)
             {
                 if (music_unk1 == 0xf1)
-                    music_control = OverworldSongByRules();
+                    music_control = SongAfterEdge();
             }
             else
             {

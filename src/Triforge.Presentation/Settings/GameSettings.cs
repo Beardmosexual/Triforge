@@ -97,7 +97,7 @@ internal static class GameSettings
     // What a phone or a tablet has not: a window, video modes, a keyboard's turbo key, the mod makers' tools (its touch
     // buttons, where a player has them, are the TOUCH tab's)
     private static readonly string[] kNotOnTouch = { "WindowSize", "Fullscreen", "VSync", "TurboKey", "ControllerInBackground", "DebugMode" };
-    private static readonly string[] kOnlyOnTouch = { "TouchButtons", "TouchOpacity", "TouchSize", "TouchLayout", "TouchFollow", "TouchVibration", "TouchFast", "Orientation", "SecondScreen", "HudOnPanel" };
+    private static readonly string[] kOnlyOnTouch = { "TouchButtons", "TouchOpacity", "TouchSize", "TouchLayout", "TouchMoves", "TouchFollow", "TouchVibration", "TouchFast", "Orientation", "SecondScreen", "HudOnPanel" };
 
     private static bool OnThisSystem(Setting s) => !(Input.TouchPad.Exists ? kNotOnTouch : kOnlyOnTouch).Contains(s.Key);
 
@@ -134,7 +134,7 @@ internal static class GameSettings
         (GameFileTab, "On the screen", new[] { "ShowMaxItemsInYellow", "CarriedObjectsOnTop", "DisableLowHealthBeep" }),
         (GameFileTab, "Bug fixes", new[] { "MiscBugFixes", "GameChangingBugFixes" }),
         ("TOUCH", "On the screen", new[] { "TouchButtons", "TouchOpacity", "TouchSize", "TouchLayout" }),
-        ("TOUCH", "Playing", new[] { "TouchFollow", "TouchVibration", "TouchFast" }),
+        ("TOUCH", "Playing", new[] { "TouchMoves", "TouchFollow", "TouchVibration", "TouchFast" }),
         ("VIDEO", "", new[] { "Quality" }),
         ("VIDEO", "The screen", new[] { "Fullscreen", "WindowSize", "Orientation", "SecondScreen", "HudOnPanel", "FillScreen", "RenderLines", "FpsLimit", "MotionSmoothing", "VSync" }),
         ("VIDEO", "How much you see", new[] { "ExtendedAspectRatio", "ExtendY", "WideCamera", "ConsoleEnemies" }),
@@ -480,6 +480,9 @@ internal static class GameSettings
             Run = () => UiScreens.Open(new TouchLayoutScreen()),
             Help = "Drag the cross and each group of buttons where your thumbs want them.",
         },
+        Pick("TOUCH", "TouchMoves", "Move Link with", new[] { "Cross", "Round stick" },
+            new[] { TouchMoves.Cross, TouchMoves.Stick }, () => G.Touch.Moves, v => G.Touch.Moves = v,
+            "The Super Nintendo's cross, or a round stick you push toward where Link should go. Link walks in the game's eight directions with both. With Cross under the thumb, the stick too comes wherever your thumb lands."),
         Toggle("TOUCH", "TouchFollow", "Cross under the thumb", () => G.Touch.FollowThumb, v => G.Touch.FollowThumb = v,
             "The cross comes under your thumb wherever it lands on the left of the screen, and follows it. Off, the cross stays in its place.", original: -1),
         Toggle("TOUCH", "TouchVibration", "Vibration", () => G.Touch.Vibration, v => G.Touch.Vibration = v,

@@ -133,6 +133,37 @@ public static class OwExtTilemap
     /// </summary>
     public static int TileAttr(int wx, int wy)
     {
+        int tile = SmallTile(wx, wy);
+        return tile < 0 ? -1 : Assets.GetAssetU8(Assets.kMap8DataToTileAttr_idx, tile);
+    }
+
+    /// <summary>
+    /// The water a picture shows at a world position: 2 deep, 1 shallow, 0 none, -1 when unknown, and <see cref="kNotWater"/> for what is
+    /// drawn with the water's colors and is no water. The behavior alone does not tell: a waterfall's tiles are walls to the game, or
+    /// shallow water where a way goes in behind it, and the clouds under Death Mountain are the water's own animated tiles.
+    /// </summary>
+    public static int WaterShown(int wx, int wy)
+    {
+        int tile = SmallTile(wx, wy);
+        if (tile < 0)
+            return -1;
+        if (IsFall(tile))
+            return kNotWater;
+        int water = Assets.GetAssetU8(Assets.kMap8DataToTileAttr_idx, tile) switch { 0x08 => 2, 0x09 => 1, _ => 0 };
+        return water != 0 && Overworld.CloudsForWater ? kNotWater : water;
+    }
+
+    /// <summary>What <see cref="WaterShown"/> gives for a waterfall and for the mountain's clouds.</summary>
+    public const int kNotWater = 3;
+
+    // The falls' 8x8 tiles: the way in behind one, its lip, its shadow, the falling water and the foam at its foot, its slanted sides.
+    // (The dark mountain draws its clouds with some of them.)
+    private static bool IsFall(int tile) =>
+        tile is 0x1c6 or 0x1c7 or >= 0x1ca and <= 0x1cd or 0x1e5 or 0x1e6 or >= 0x1f4 and <= 0x1f6;
+
+    // The 8x8 tile at a world position, -1 when unknown: as Overworld_GetTileAttributeAtLocation (the game's tile detection).
+    private static int SmallTile(int wx, int wy)
+    {
         int m16;
         if (OpenWorld.TryReadPicture(wx, wy, out ushort open))
             m16 = open;   // the open world: the whole world's map
@@ -151,9 +182,7 @@ public static class OwExtTilemap
             return -1;
         if (m16 * 8 >= Assets.GetAssetSize(Assets.kMap16ToMap8_idx))
             return -1;   // the area buffer holds something else while the area changes: nothing known there
-        // As Overworld_GetTileAttributeAtLocation (the game's tile detection): the 8x8 tile's behavior.
-        int m8 = Assets.GetAssetU16(Assets.kMap16ToMap8_idx, m16 * 4 + ((wy & 8) >> 2) + ((wx >> 3) & 1));
-        return Assets.GetAssetU8(Assets.kMap8DataToTileAttr_idx, m8 & 0x1ff);
+        return Assets.GetAssetU16(Assets.kMap16ToMap8_idx, m16 * 4 + ((wy & 8) >> 2) + ((wx >> 3) & 1)) & 0x1ff;
     }
 
     /// <summary>True while the extended tilemap knows the overworld map (outdoors, area loaded).</summary>

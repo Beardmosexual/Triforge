@@ -713,6 +713,16 @@ internal static class EngineTexts
     public static readonly EngineText FilesReadOnly = Add("files.readonly", "Triforge can read this folder, not write in it.", "the player's files: a folder where no file can be kept");
     public static readonly EngineText FilesNoTaker = Add("files.notaker", "No mod opens this file", "a file given to the game that no mod takes: the card's title");
     public static readonly EngineText FilesUnread = Add("files.unread", "This file could not be read", "a file given to the game: the card's title");
+    public static readonly EngineText FilesNoneWithFolder = Add("files.nonewithfolder", "No {0} file here. Open the folder that holds the files: it can be chosen too.", "the player's files ({0}: the kinds asked for)");
+    public static readonly EngineText FilesTakeFolder = Add("files.takefolder", "Use this folder", "the player's files: the row that chooses the folder open");
+    public static readonly EngineText FilesCount = Add("files.count", "{0} files", "the player's files: beside Use this folder ({0}: how many files it holds)");
+    public static readonly EngineText FilesAFile = Add("files.afile", "A file ({0})", "a phone: what to choose, a file or a folder ({0}: the kinds of files)");
+    public static readonly EngineText FilesAFolder = Add("files.afolder", "A folder", "a phone: what to choose, a file or a folder");
+    public static readonly EngineText FilesNoRoom = Add("files.noroom", "There is not enough room on this device: it needs {0}.", "a file being unpacked ({0}: a size)");
+    public static readonly EngineText FilesLocked = Add("files.locked", "This file has a password. Unpack it yourself, then choose its folder.", "a file being unpacked");
+    public static readonly EngineText FilesInParts = Add("files.inparts", "This file is one part of several. Unpack them yourself, then choose the folder.", "a file being unpacked");
+    public static readonly EngineText FilesDamaged = Add("files.damaged", "This file cannot be unpacked: it is damaged, or of another kind.", "a file being unpacked");
+    public static readonly EngineText FilesNotUnpacked = Add("files.notunpacked", "It could not be unpacked: {0}", "a file being unpacked ({0}: what the system says)");
     public static readonly EngineText HintAbove = Add("hints.above", "Folder above", "the keys' help");
     public static readonly EngineText HintPlaces = Add("hints.places", "Places", "the keys' help");
 

@@ -58,7 +58,7 @@ translation as it was published: a patched ROM, a hack or another fan translatio
 | **🚀 A launcher** | Profiles, each with its own game data, mods, options and saves. Your mods in one place, a catalogue to browse and install new ones, news of the project. |
 | **🧩 Mods in C#** | One `using Triforge.Api;` and the whole game is objects: Link, enemies, items, rooms, the overworld, texts, sounds, graphics, events. Every type has its page in the docs, and every example there is compiled. |
 | **🗺️ The GD Editor** (pre-alpha) | A first demo, not finished at all: things are missing and it has bugs. Make a game without code, in the way of RPG Maker: maps, events with commands, the game's database. Test it in one click, share it as one file. |
-| **🌐 Online play, by the mods** | A player hosts, or a dedicated server runs alone; everyone has the same mods at the same versions, and the server never sends a file. What is played together comes from a mod: today the [Randomizer](https://github.com/Lejiww/Triforge-mods/blob/main/RANDOMIZER.md) (beta). The mod that shows the other players in the game itself is not released yet. |
+| **🌐 Online play, by the mods** | A player hosts, or a dedicated server runs alone; everyone has the same mods at the same versions, and the server never sends a file. What is played together comes from a mod: today the [Randomizer](https://github.com/Lejiww/Triforge-Randomizer) (beta). The mod that shows the other players in the game itself is not released yet. |
 | **✨ Modern comfort** | Widescreen, motion smoothed above 60 pictures per second, HD effects (lights, water, reflections), controllers, keys and buttons to choose, each part of the HUD where you want it. |
 
 ## Play

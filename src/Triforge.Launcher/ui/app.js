@@ -61,6 +61,7 @@ const I = {
   data: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12v18H6zM9 3v5h6V3M9 13h6M9 16.5h6"/></svg>',
   saves: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5V4Zm3 0v5h7V4M8 20v-6h8v6"/></svg>',
   settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>',
+  folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6h6l2 2.5h10V19H3V6Z"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5-13-7.5Z"/></svg>',
   tools: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20l4-1 11-11-3-3L5 16l-1 4Z"/><path d="m14 7 3 3"/></svg>',
   map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6Z"/><path d="M9 3v15M15 6v15"/></svg>',
@@ -333,6 +334,55 @@ async function askText(title, value, ok) {
   const n = await p;
   const v = input.value.trim();
   return n === 1 && v ? v : null;
+}
+// A file or a folder chosen in the page, where the system has no dialog of its own to give (Shell/PageFiles): the program tells the folder's
+// names, the page answers with their numbers.
+Bridge.on((evt, d) => { if (evt === 'files') chooseFile(d); });
+async function chooseFile(d) {
+  let picked = new Set(), name = d.name || '';
+  const accept = d.mode === 'save' ? 'Save' : d.mode === 'folder' ? 'Choose this folder' : 'Open';
+  const label = p => p.replace(/^\/(home|root)\/?([^/]*)\/Downloads$/, '') ? p : txt('Downloads');
+  const draw = bg => {
+    const box = bg.querySelector('.files'), list = d.entries.map((e, i) => `<button data-n="${i}" class="${picked.has(i) ? 'on' : ''}" ${e.folder ? '' : `aria-pressed="${picked.has(i)}"`}><span>${e.folder ? I.folder : ''}${esc(e.name)}</span></button>`).join('');
+    box.innerHTML = `<div class="places">${d.places.map((p, i) => `<button class="btn small" data-place="${i}">${esc(label(p))}</button>`).join('')}</div>
+      <div class="at"><button class="btn small" data-up ${d.up ? '' : 'disabled'}>${I.back}${txt('Up')}</button><span>${esc(d.at)}</span></div>
+      <div class="list">${list || `<p>${txt('Nothing to choose here.')}</p>`}</div>`;
+    bg.querySelector('[data-b="1"]').disabled = d.mode === 'open' && !picked.size;
+  };
+  for (;;) {
+    const answer = ask({ title: d.title, html: `<div class="files"></div>${d.mode === 'save' ? `<input type="text" id="filesname" aria-label="${txt('Name')}" value="${esc(name)}" maxlength="120">` : ''}`, buttons: ['Cancel', accept], main: 1, wide: true });
+    const bg = ask.open, input = bg.querySelector('#filesname');
+    draw(bg);
+    const go = async to => {
+      try { d = { ...d, ...await Bridge.call('files.go', to) }; picked = new Set(); draw(bg); (bg.querySelector('.list button') || bg.querySelector('[data-up]')).focus(); }
+      catch (e) { toast(e.message, true); }
+    };
+    bg.querySelector('.files').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.dataset.place) return go({ place: +b.dataset.place });
+      if ('up' in b.dataset) return go({});
+      const n = +b.dataset.n;
+      if (d.entries[n].folder) return go({ entry: n });
+      if (d.mode === 'save') { input.value = d.entries[n].name; return; }
+      if (picked.has(n) && !d.several) return bg.querySelector('[data-b="1"]').click();   // (pressed again: that one)
+      if (!d.several) picked = new Set([n]); else if (!picked.delete(n)) picked.add(n);
+      const at = bg.querySelector('.list').scrollTop;
+      draw(bg);
+      bg.querySelector('.list').scrollTop = at;
+      bg.querySelector(`[data-n="${n}"]`).focus({ preventScroll: true });
+    });
+    if (d.mode !== 'save') (bg.querySelector('.list button') || bg.querySelector('[data-up]')).focus();
+    if (await answer !== 1) { Bridge.call('files.done', { cancel: true }); return; }
+    if (input) name = input.value;
+    const last = { entries: [...picked], name };
+    try {
+      let r = await Bridge.call('files.done', last);
+      if (r && r.exists && await ask({ title: 'Replace this file?', text: r.exists, buttons: ['Cancel', 'Replace'], main: 1, danger: true }) === 1)
+        r = await Bridge.call('files.done', { ...last, replace: true });
+      if (!r || r.done) return;
+    } catch (e) { toast(e.message, true); }
+  }
 }
 function toast(text, bad = false) {
   document.querySelectorAll('.toast').forEach(t => t.remove());

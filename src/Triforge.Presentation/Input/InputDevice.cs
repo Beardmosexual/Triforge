@@ -204,7 +204,7 @@ internal static class InputDevice
     {
         string n = (name ?? "").ToLowerInvariant();
         return StyleOf(name) == GlyphStyle.PlayStation
-            || !OperatingSystem.IsAndroid() && (n.Contains("xbox") || n.Contains("x-box") || n.Contains("xinput") || n.Contains("steam deck"));
+            || !OperatingSystem.IsAndroid() && (n.Contains("xbox") || n.Contains("x-box") || n.Contains("xinput") || n.Contains("steam deck") || n.Contains("steam controller"));
     }
 
     /// <summary>A controller's kind from the name the system gives it.</summary>

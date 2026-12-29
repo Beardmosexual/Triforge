@@ -12,6 +12,7 @@
 | `Triforge-<version>-linux-x64.AppImage` | Any Linux since 2022 (glibc 2.35), SteamOS: one file, nothing to install (`tools/release/appimage.sh`, [below](#the-appimage)) |
 | `Triforge-<version>-osx-x64.tar.gz`, `-osx-arm64.tar.gz` | macOS 14 or later (Intel, Apple silicon): `Triforge.app` (`tools/release/macos`) |
 | `Triforge-<version>-android.apk` | Android 8 and later (arm64, x64), signed: [android.md](android.md) |
+| `Triforge-<version>-firetv-32bit.apk` | A Fire TV Cube and other 32-bit Androids, on trial, not for phones: [android.md](android.md#the-32-bit-app) |
 | `Triforge.Templates.<version>.nupkg` | the mod template |
 | `SHA256SUMS.txt` | each file's SHA-256 |
 

@@ -2,12 +2,13 @@
 # Every button of the game pressed, and what it does read in the game's memory: compulsory before each version (skill build-release, step 3).
 #   bash tools/TestProbe/buttons.sh [WORD]        (about 2 minutes, hidden and silent; WORD: only the cases whose name holds it)
 # The Debug build, alone, then with every published mod together (tools/TestProbe/published-mods.sh), by a button mask, the keyboard and a
-# simulated controller; then the Randomizer with each kind of seed it knows (local/buttons/seeds: never in git), its own "L/R quick swap" and
+# simulated controller, an ordinary one and a Steam Controller (ProbeSteamPad); then the Randomizer with each kind of seed it knows (local/buttons/seeds: never in git), its own "L/R quick swap" and
 # the game file's "Items on L and R" on and off; the dungeons' mechanisms with Open Dungeons. Four games at once, in local/tf_buttons1..4.
 # A line per case, OK or FAIL and why; the exit code is 1 when one fails. Pictures and logs: local/buttons/runs/NAME.
 R=$(cd "$(dirname "$0")/../.." && pwd); cd "$R" || exit 1
 W=$(pwd -W); out=local/buttons/runs; mkdir -p "$out"
 [ -n "$NO_FETCH" ] || bash tools/TestProbe/published-mods.sh local/buttons/mods || exit 1
+rm -rf local/buttons/mods/LinkToTheFirst   # (another game by itself: it opens its page at the start and waits for its own ROM)
 export TF_USERCOPY=${TF_USERCOPY:-$W/local/Triforge_test}
 only=$1
 
@@ -83,6 +84,7 @@ play alone_mask tf_buttons1 - "$S1" & play alone_off tf_buttons2 - "$S0" FILESET
 play alone_keyboard tf_buttons3 - "$S1" "${KEYED[@]}" & play alone_controller tf_buttons4 - "$S1" "${PADDED[@]}" & wait
 play mods_mask tf_buttons1 $M "$M1" & play mods_off tf_buttons2 $M "$M0" FILESET="openWorld=false achievements=false itemsOnLR=false" &
 play mods_keyboard tf_buttons3 $M "$M1" "${KEYED[@]}" & play mods_controller tf_buttons4 $M "$M1" "${PADDED[@]}" & wait
+play steam_controller tf_buttons1 - "$S1" "${PADDED[@]}" PPADKIND=steam & play mods_steam_controller tf_buttons2 $M "$M1" "${PADDED[@]}" PPADKIND=steam & wait
 } > "$out/results.txt"
 seed() { local name=$1 copy=$2 set=$3 file=$4 lr=$5 want=$6; run "seed_$name" "$copy" "local/buttons/mods_$set" "$want" RANDO_TESTSEED="$file" FILESET="openWorld=false achievements=false itemsOnLR=$lr"; }
 {

@@ -225,6 +225,9 @@ public static partial class Sprite
         if ((((k ^ frame_counter) & 7) | countdown_for_blink | link_disable_sprite_damage) != 0)
             return;
 
+        // (port, wide view: the whole place, as for the bars of fire)
+        if (Oam.WideView && (uint)(link_x_coord - BG2HOFS_copy2 - (short)x + 12) >= 24)
+            return;
         if ((byte)(link_x_coord - BG2HOFS_copy2 - x + 12) < 24 &&
             (byte)(link_y_coord - BG2VOFS_copy2 - y + 22) < 28)
         {

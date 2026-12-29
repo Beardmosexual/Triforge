@@ -32,6 +32,9 @@ public static class OpenWorld
     private static bool s_building, s_switching;
     private static readonly bool[] s_dirty = new bool[64];   // an area's part of s_map holds its live changes (cut bushes...)
     private static int s_musicIn = -1;        // frames before the new area's song starts (as Overworld_FinalizeEntryOntoScreen)
+    // The song that fades out at an area's edge to come back with the next area's recording of it (0: none), the open world on or off:
+    // Overworld.OverworldTransition_SongByRules. Here for the states (PortState) to keep it.
+    internal static byte SongGoesOn;
     private static bool s_songByWoods;        // ... Link having crossed the woods' edge: by the rules of the C's other transition
 
     /// <summary>A fade between two areas that do not look alike runs (the C's mosaic transition, without its mosaic).</summary>
@@ -1321,7 +1324,7 @@ public static class OpenWorld
                 Overworld.MosaicTransition_SongByRules();
             }
             else if (music_unk1 == 0xf1)
-                music_control = Overworld.OverworldSongByRules();
+                music_control = Overworld.SongAfterEdge();
         }
         else
         {

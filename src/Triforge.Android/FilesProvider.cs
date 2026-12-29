@@ -51,6 +51,11 @@ public sealed class FilesProvider : DocumentsProvider
             : DocumentsContract.BuildDocumentUri(Authority, path == "." ? kTop : kTop + "/" + path);
     }
 
+    /// <summary>What opens the Files app on that folder.</summary>
+    public static Intent Shows(Android.Net.Uri folder) => new Intent(Intent.ActionView).SetDataAndType(folder, DocumentsContract.Document.MimeTypeDir)!
+        .AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission
+                  | ActivityFlags.NewTask | ActivityFlags.ClearTask);   // (opened already, it would show its last page again)
+
     private string FileOf(string id)
     {
         string path = Path.GetFullPath(Path.Combine(Top, id == kTop ? "" : id[(kTop.Length + 1)..]));

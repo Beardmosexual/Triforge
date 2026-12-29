@@ -201,7 +201,10 @@ public static class ProgramUpdate
                     try { File.Delete(beside); } catch (IOException) { }
                     throw new IOException("The new version could not be put in place." + Unchanged);
                 }
-                Start(InPlace, image, Updated);
+                if (PlayerFolder.IsForOneRun(Launcher))   // (this system opens no AppImage: unpacked to run, as this one)
+                    Start(InPlace, image, UnpackToRun, Updated);
+                else
+                    Start(InPlace, image, Updated);
                 return true;
             }
 
@@ -230,6 +233,8 @@ public static class ProgramUpdate
         }
     }
 
+    private const string UnpackToRun = "--appimage-extract-and-run";   // the AppImage's own argument
+
     private static string Updated => $"--UPDATED={Environment.ProcessId}";
 
     private static void Runnable(string file)
@@ -254,7 +259,7 @@ public static class ProgramUpdate
     {
         try
         {
-            var psi = new ProcessStartInfo(launcher, "--VERSION") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, WorkingDirectory = Path.GetDirectoryName(launcher) };
+            var psi = new ProcessStartInfo(launcher, PlayerFolder.IsForOneRun(Launcher) ? UnpackToRun + " --VERSION" : "--VERSION") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, WorkingDirectory = Path.GetDirectoryName(launcher) };
             using var p = Process.Start(psi);
             var said = p!.StandardOutput.ReadToEndAsync();
             if (p.WaitForExit(30000) && said.Wait(2000) && said.Result.Trim() == version)

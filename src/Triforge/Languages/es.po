@@ -19,7 +19,7 @@ msgstr "{0} mods"
 msgid "{0} file"
 msgstr "{0} archivo"
 
-#. the launcher
+#. the launcher; the player's files: beside Use this folder ({0}: how many files it holds)
 msgid "{0} files"
 msgstr "{0} archivos"
 
@@ -223,6 +223,42 @@ msgstr "El mapa"
 msgid "Cancel"
 msgstr "Cancelar"
 
+#. the launcher; the game; the pause menu
+msgid "Save"
+msgstr "Guardar"
+
+#. the launcher
+msgid "Choose this folder"
+msgstr ""
+
+#. the launcher; the game; the keys' help; a mod's page: a settings button; the options, tab VIDEO, "Move the HUD"; the options, tab CONTROLS, "Change buttons"
+msgid "Open"
+msgstr "Abrir"
+
+#. the launcher; the player's files: a folder
+msgid "Downloads"
+msgstr "Descargas"
+
+#. the launcher; the buttons (options, Controls, Change buttons)
+msgid "Up"
+msgstr "Arriba"
+
+#. the launcher
+msgid "Nothing to choose here."
+msgstr ""
+
+#. the launcher; the game
+msgid "Name"
+msgstr "Nombre"
+
+#. the launcher
+msgid "Replace this file?"
+msgstr ""
+
+#. the launcher
+msgid "Replace"
+msgstr ""
+
 #. the launcher
 msgid "That did not work"
 msgstr "Eso no funcionó"
@@ -335,10 +371,6 @@ msgstr "Editor GD"
 msgid "The Game Data Editor: every map of the game: the worlds, the dungeons, the houses, drawn as the game draws them."
 msgstr "El Editor de Datos del Juego: cada mapa del juego —mundos, mazmorras, casas— dibujado tal como lo dibuja el juego."
 
-#. the launcher; the game; the keys' help; a mod's page: a settings button; the options, tab VIDEO, "Move the HUD"; the options, tab CONTROLS, "Change buttons"
-msgid "Open"
-msgstr "Abrir"
-
 #. the launcher
 msgid "Tools"
 msgstr "Herramientas"
@@ -402,10 +434,6 @@ msgstr "Datos del juego original"
 #. the launcher
 msgid "Nothing by that name."
 msgstr "Nada con ese nombre."
-
-#. the launcher; the game
-msgid "Name"
-msgstr "Nombre"
 
 #. the launcher
 msgid "Empty game"
@@ -1387,10 +1415,6 @@ msgstr "Autor"
 msgid "License"
 msgstr "Licencia"
 
-#. the launcher; the player's files: a folder
-msgid "Downloads"
-msgstr "Descargas"
-
 #. the launcher
 msgid "Website"
 msgstr "Sitio web"
@@ -1571,7 +1595,7 @@ msgstr "Tus perfiles ya están ahí"
 msgid "Keep your profiles in this folder?"
 msgstr "¿Guardar tus perfiles en esta carpeta?"
 
-#. the launcher
+#. the launcher; the player's files: the row that chooses the folder open
 msgid "Use this folder"
 msgstr "Usar esta carpeta"
 
@@ -3192,6 +3216,14 @@ msgid "Not a web address."
 msgstr "No es una dirección web."
 
 #. the launcher
+msgid "A folder has this name already."
+msgstr ""
+
+#. the launcher
+msgid "This folder cannot be read."
+msgstr ""
+
+#. the launcher
 msgid "A file put in this folder would be lost: choose the Downloads folder."
 msgstr "Un archivo guardado en esta carpeta se perdería: elige la carpeta Descargas."
 
@@ -3454,10 +3486,6 @@ msgstr "Su nombre"
 #. the game
 msgid "What it is for, if you want to say it"
 msgstr "Para qué sirve, si quieres indicarlo"
-
-#. the game; the pause menu
-msgid "Save"
-msgstr "Guardar"
 
 #. the game
 msgid "A section of a mod's benchmark has to begin with a new game, so that the file holds nothing of the original one. In the benchmark editor, go to the place, press New game here, and play the section from there."
@@ -4888,10 +4916,6 @@ msgid "It can be done later in the options, Controls: Find the button layout."
 msgstr ""
 
 #. the buttons (options, Controls, Change buttons)
-msgid "Up"
-msgstr "Arriba"
-
-#. the buttons (options, Controls, Change buttons)
 msgid "Down"
 msgstr "Abajo"
 
@@ -5382,6 +5406,38 @@ msgstr "Ningún mod abre este archivo"
 #. a file given to the game: the card's title
 msgid "This file could not be read"
 msgstr "No se pudo leer este archivo"
+
+#. the player's files ({0}: the kinds asked for)
+msgid "No {0} file here. Open the folder that holds the files: it can be chosen too."
+msgstr ""
+
+#. a phone: what to choose, a file or a folder ({0}: the kinds of files)
+msgid "A file ({0})"
+msgstr ""
+
+#. a phone: what to choose, a file or a folder
+msgid "A folder"
+msgstr ""
+
+#. a file being unpacked ({0}: a size)
+msgid "There is not enough room on this device: it needs {0}."
+msgstr ""
+
+#. a file being unpacked
+msgid "This file has a password. Unpack it yourself, then choose its folder."
+msgstr ""
+
+#. a file being unpacked
+msgid "This file is one part of several. Unpack them yourself, then choose the folder."
+msgstr ""
+
+#. a file being unpacked
+msgid "This file cannot be unpacked: it is damaged, or of another kind."
+msgstr ""
+
+#. a file being unpacked ({0}: what the system says)
+msgid "It could not be unpacked: {0}"
+msgstr ""
 
 #. the keys' help
 msgid "Folder above"
@@ -7790,6 +7846,22 @@ msgstr "Tamaño de los botones."
 #. the options, tab TOUCH, "Move the buttons"
 msgid "Drag the cross and each group of buttons where your thumbs want them."
 msgstr "Arrastra la cruceta y cada grupo de botones donde te resulten más cómodos."
+
+#. the options, tab TOUCH, "Move Link with"
+msgid "Move Link with"
+msgstr ""
+
+#. the options, tab TOUCH, "Move Link with"
+msgid "The Super Nintendo's cross, or a round stick you push toward where Link should go. Link walks in the game's eight directions with both. With Cross under the thumb, the stick too comes wherever your thumb lands."
+msgstr ""
+
+#. the options, tab TOUCH, "Move Link with"
+msgid "Cross"
+msgstr ""
+
+#. the options, tab TOUCH, "Move Link with"
+msgid "Round stick"
+msgstr ""
 
 #. the options, tab TOUCH, "Cross under the thumb"
 msgid "Cross under the thumb"

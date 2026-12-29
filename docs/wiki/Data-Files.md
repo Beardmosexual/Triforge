@@ -139,4 +139,25 @@ public sealed class MapsMod : Mod
 ```
 
 Treat such a file as anything from outside: check it before using it, and say on the screen what is wrong with one that
-cannot be read. A file of more than 64 MB is not given.
+cannot be read. `e.Bytes` is empty for a folder and for a file of more than 64 MB: `e.File` reads those.
+
+## Big files, archives and folders
+
+For a file that may weigh hundreds of megabytes, or for what players download as an archive, ask with an action that takes a
+[PlayerFile](PlayerFile). It is read where it is. With the last argument, the player can choose a folder too, when it holds
+files of these kinds:
+
+```csharp
+Game.Ui.Files.Choose("Choose a pack", new[] { ".zip", ".7z", ".rar" }, file =>
+    file.Unpack(context.PathOf("Packs/New"),
+        name => name.EndsWith(".ogg") ? name : null,        // which files to take, and under which name
+        end => context.Log(end.Error ?? $"{end.Count} files")),
+    foldersWith: new[] { ".ogg" });
+```
+
+`Unpack` takes the files out of an archive or a folder in the same way, beside the game. It gives a
+[FileUnpacking](FileUnpacking): how far it is, and what went wrong, in words made for the player (a password, a damaged file, not
+enough room). The new folder appears once everything is in it, and nothing is ever written outside it.
+
+`context.OpenFolder("Packs")` shows a folder of the mod's in the window the player's system has for files. It gives false when
+the system has none: tell the player where the folder is.
