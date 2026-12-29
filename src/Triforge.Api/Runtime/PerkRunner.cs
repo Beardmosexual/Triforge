@@ -226,11 +226,11 @@ internal static class PerkRunner
     // ---- blows
 
     // (what neither hurts nor can be hurt is no enemy: a light, a thing of a mod's)
-    public static bool IsFoe(Sprite s) => s != null && s.Kind is ActorKind.Enemy or ActorKind.Boss && !s.IsShot && !s.IsScout
+    public static bool IsFoe(Sprite s) => s != null && s.Kind is ActorKind.Enemy or ActorKind.Boss && !s.IsShot && !s.IsScout && !s.IsFightProp
         && !(s.Untouchable && s.Harmless) && s.ModType is not { Untouchable: true, ContactDamage: 0 };
 
     public static IEnumerable<Sprite> Foes(Func<Sprite, bool> which) =>
-        Game.Actors.OfType<Sprite>().Where(s => s.Exists && s.IsAlive && IsFoe(s) && (which == null || which(s))).ToArray();
+        Game.Actors.OfType<Sprite>().Where(s => s.Exists && s.IsAlive && IsFoe(s) && !s.IsEnding && (which == null || which(s))).ToArray();
 
     public static Box BodyOf(Sprite s) => s.HitBox is { Width: > 0, Height: > 0 } box ? box : new Box(s.X, s.Y, 16, 16);
 

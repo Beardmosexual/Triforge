@@ -15,6 +15,7 @@ Everybody's companions (`Game.Companions`): who goes with Link, and what the pla
 
 | Member | What it does |
 |---|---|
+| `bool BehindFollower { get; set; }` | They walk behind the one the game itself has follow Link (Zelda, the old man...), not in the same place (true). |
 | `Func<Sprite, IReadOnlyList<Companion>, IPlaced> ChooseTarget { get; set; }` | Whom an enemy goes for, by a rule of your own: told the enemy and the companions it could go for, it says one of them or [Game.Link](Game). Null (default): the nearest, by their [Companion.Pull](Companion) and who made it angry, and rather one that few others are after. |
 | `CompanionClasses Classes { get; }` | All classes: the ready ones and the mods'. |
 | `Action<UiPainter, Vector2> DrawHud { get; set; }` | Draws the HUD's part of them in place of the ready one: the painter, and where it stands (its top left corner). |

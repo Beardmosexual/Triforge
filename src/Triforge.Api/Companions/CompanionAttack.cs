@@ -65,6 +65,11 @@ public sealed record CompanionAttack
     public int Blast { get; set; }
     /// <summary>What it does in place of a blow or a shot: he, and his foe (null when there is none).</summary>
     public Action<Companion, Sprite> Does { get; set; }
+    /// <summary>
+    /// What it does to the world where it hits, as this tool does it: <c>Game.Tools.Fire</c> lights the torches it meets. The enemies are hit by the
+    /// attack, not by the tool. With <see cref="Stroke"/>, null: the stroke's or the weapon's own.
+    /// </summary>
+    public Tool Tool { get; set; }
 
     // ---- charged
 

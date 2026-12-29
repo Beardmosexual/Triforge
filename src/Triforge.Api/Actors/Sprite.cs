@@ -247,11 +247,12 @@ public abstract partial class Sprite : Creature
 
     /// <summary>
     /// Hit with one of the game's weapons: what that weapon does to this kind of enemy (damage, stun, freeze, no
-    /// effect...) as the game decides it, with the hit flash and recoil. Nothing while it flashes.
+    /// effect...) as the game decides it, with the hit flash and recoil. Nothing while it flashes, nor to what <see cref="IsFairTarget"/> leaves out
+    /// of a boss's fight.
     /// </summary>
     public void Hurt(Weapon weapon)
     {
-        if (sprite_state[Slot] < 9 || (sprite_hit_timer[Slot] & 0x80) != 0)
+        if (sprite_state[Slot] < 9 || (sprite_hit_timer[Slot] & 0x80) != 0 || IsFightProp || IsEnding)
             return;
         G.Sprite_Func15(Slot, (int)weapon);
     }

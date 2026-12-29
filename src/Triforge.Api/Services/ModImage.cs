@@ -272,6 +272,17 @@ public sealed class ModImage
         return new ModImage(w, h, rgba, frameWidth, frameHeight);
     }
 
+    internal static Action<Stream, Microsoft.Xna.Framework.Color[], int, int> Encoder;
+
+    /// <summary>Writes the picture as a PNG, see-through where it is.</summary>
+    public void SavePng(Stream to)
+    {
+        ArgumentNullException.ThrowIfNull(to);
+        if (Encoder == null)
+            throw new InvalidOperationException("Pictures can only be saved once the game window exists");
+        Encoder(to, Array.ConvertAll(SoftPixels(), c => new Microsoft.Xna.Framework.Color(c)), Width, Height);
+    }
+
     /// <summary>Color of a pixel as RGBA (0 where transparent).</summary>
     public uint GetPixel(int x, int y)
     {

@@ -26,6 +26,7 @@ public sealed class SessionSaves
     {
         if (!Read)
             return;
+        Engine.Play.Trial.EndNow();   // (a mod's trial: the player's own game is what is kept)
         if (Config.Instance.Autosave && !ZeldaRtl.ForeignGame)   // (not a replay's or another player's game)
             ZeldaRtl.SaveLoadSlot(ZeldaRtl.kSaveLoad_Save, 0);
         if (ZeldaRtl.SramChanged)

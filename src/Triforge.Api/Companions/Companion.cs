@@ -102,6 +102,21 @@ public sealed class Companion : IPlaced
     /// <summary>Drawn so many pixels above the ground: he flies (0).</summary>
     public int Height { get; set; }
 
+    // ---- in the water
+
+    /// <summary>
+    /// What he does where Link swims. Null (default): he swims if there are pictures of it (one of the game's people, a second Link, a <see cref="Look"/> with
+    /// <see cref="PersonLook.HeadRows"/>, a <see cref="SwimLook"/>), else he is out of sight until Link is ashore.
+    /// </summary>
+    public CompanionInWater? InWater { get; set; }
+    /// <summary>
+    /// His own pictures for the water, laid out as a <see cref="Look"/>: whoever is not a person needs them (a dog, a slime). They show him as he is in the water, its
+    /// foam included. They come before all others there.
+    /// </summary>
+    public PersonLook SwimLook { get; set; }
+    /// <summary>He is in deep water now. <see cref="Draw"/> is called there too when <see cref="InWater"/> says he swims.</summary>
+    public bool IsSwimming => CompanionRunner.IsSwimming(this);
+
     // ---- how he goes
 
     /// <summary>How fast he walks, 1/16 pixel a frame (26; Link walks 24). He hurries when Link is far.</summary>
@@ -114,6 +129,37 @@ public sealed class Companion : IPlaced
     /// Told to stay, he stays though Link leaves the room or area, and is there when Link comes back. False (default): he comes along.
     /// </summary>
     public bool StaysBehind { get; set; }
+
+    // ---- while there is nothing to do
+
+    /// <summary>
+    /// What he does by himself while Link stands still, or while he waits where he was told to, and no enemy is about: one thing after the other.
+    /// Empty (default): he stands there. Ready ones and your own, add, change and take away as you like, also another mod's.
+    /// </summary>
+    public IList<CompanionIdle> Idles { get; } = new List<CompanionIdle>();
+    /// <summary>So long Link has to stand still first, frames (90).</summary>
+    public int IdleAfter { get; set; } = 90;
+    /// <summary>So long he stands between two of them, frames, by chance between the two (60 to 180).</summary>
+    public (int Least, int Most) IdleRest { get; set; } = (60, 180);
+    /// <summary>How far he goes meanwhile from Link, or from where he waits, pixels (44).</summary>
+    public int Strays { get; set; } = 44;
+    /// <summary>Which one he does next, of those he may; null (default): by their <see cref="CompanionIdle.Chance"/>. It says null: none now.</summary>
+    public Func<Companion, IReadOnlyList<CompanionIdle>, CompanionIdle> ChooseIdle { get; set; }
+    /// <summary>What he does now of his <see cref="Idles"/>; null: nothing.</summary>
+    public CompanionIdle Idling => S.Idle >= 0 && S.Idle < Idles.Count ? Idles[S.Idle] : null;
+    /// <summary>He does this one of his <see cref="Idles"/> now, until Link goes on. False: it is not one of his, he is down or he fights.</summary>
+    public bool StartIdle(CompanionIdle idle) => CompanionIdles.Begin(this, idle);
+    /// <summary>He stops what he is doing for himself, and goes back to Link or to his place.</summary>
+    public void StopIdle() => CompanionIdles.Stop(this);
+    /// <summary>For idles of your own: a place he keeps in mind until he is done, in save states too. Null: none.</summary>
+    public (int X, int Y)? IdleSpot
+    {
+        get => S.HasSpot ? (S.SpotX, S.SpotY) : null;
+        set => (S.HasSpot, S.SpotX, S.SpotY) = (value != null, value?.X ?? 0, value?.Y ?? 0);
+    }
+    /// <summary>For idles of your own: a free place nearby that he can walk to straight, on plain ground; null: there is none.</summary>
+    /// <param name="within">How far from Link, or from where he waits, pixels; null: <see cref="Strays"/>.</param>
+    public (int X, int Y)? FindIdleSpot(int? within = null) => CompanionIdles.Find(this, within ?? Strays);
 
     // ---- how he fights
 
@@ -259,6 +305,13 @@ public sealed class Companion : IPlaced
             Tactics.Clear();
             foreach (var t in value.Tactics)
                 Tactics.Add(t);
+            if (value.Idles != null)
+            {
+                StopIdle();
+                Idles.Clear();
+                foreach (var i in value.Idles)
+                    Idles.Add(i);
+            }
             Scripts.Clear();
             foreach (var (kind, script) in value.Scripts)
                 Scripts[kind] = script;
@@ -384,6 +437,8 @@ public sealed class CompanionRegistry : IEnumerable<Companion>
 
     // ---- the player
 
+    /// <summary>They walk behind the one the game itself has follow Link (Zelda, the old man...), not in the same place (true).</summary>
+    public bool BehindFollower { get; set; } = true;
     /// <summary>The button that tells all with Link the next of their <see cref="Companion.Orders"/>; null (default): none, the mod does it.</summary>
     public Buttons? OrderButton { get; set; }
     /// <summary>Their names and hearts are on the HUD (true).</summary>
@@ -407,4 +462,15 @@ public sealed class CompanionRegistry : IEnumerable<Companion>
     /// <summary>All of them, with Link or not.</summary>
     public IEnumerator<Companion> GetEnumerator() => _all.GetEnumerator();
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+}
+
+/// <summary>What a companion does where Link swims (<see cref="Companion.InWater"/>).</summary>
+public enum CompanionInWater
+{
+    /// <summary>He swims behind Link. He does not fight there.</summary>
+    Swims,
+    /// <summary>He goes over the water as over the ground, in his usual look, and fights there: he flies, he walks on it.</summary>
+    StaysDry,
+    /// <summary>He is out of sight until Link is ashore.</summary>
+    Hides,
 }

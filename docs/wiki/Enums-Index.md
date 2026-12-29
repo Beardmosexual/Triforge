@@ -21,6 +21,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [BossId](BossId) | 18 | The game's sprite types of kind Boss (the same values as [SpriteId](SpriteId)). |
 | [BottleContent](BottleContent) | 10 | What a bottle holds ([Bottle.Content](Bottle)). |
 | [Buttons](Buttons) | 13 | Controller buttons, as the game reads them. |
+| [CompanionInWater](CompanionInWater) | 3 | What a companion does where Link swims ([Companion.InWater](Companion)). |
 | [ContactTraits](ContactTraits) | 5 | What the game keeps for a sprite type beside its touch's damage group ([SpriteType.ContactTraits](SpriteType)). |
 | [CreditsScene](CreditsScene) | 16 | The scenes of the credits, in the game's order ([StoryCredits](StoryCredits)). |
 | [CreditsStyle](CreditsStyle) | 4 | The credits' letters: three colors of small letters (one line) and the big letters (two lines). |
@@ -55,6 +56,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [LinkAction](LinkAction) | 11 | What the A button does ([PlayerCharacter.ActionOfA](PlayerCharacter)). |
 | [LinkMoveEnd](LinkMoveEnd) | 6 | How a [LinkMove](LinkMove) ended. |
 | [LinkOver](LinkOver) | 4 | What a [LinkMove](LinkMove) goes over instead of being stopped or taken by it ([LinkMove.Over](LinkMove)). |
+| [LinkParts](LinkParts) | 6 | The parts the game draws Link in ([PlayerCharacter.HiddenParts](PlayerCharacter)). |
 | [LinkState](LinkState) | 26 | The game's player states (what Link is doing), for Game.Link.State. |
 | [LootSource](LootSource) | 12 | What loot comes out of. |
 | [MagicMeterColor](MagicMeterColor) | 5 | What fills the magic meter: the game's green, or another of the HUD's colors ([HudDrawings.MagicColor](HudDrawings)). |
@@ -125,6 +127,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [TileBehavior](TileBehavior) | 9 | How the game treats a tile (its tile attribute): Link, enemies and shots all follow it. |
 | [TiledLayerKind](TiledLayerKind) | 3 | What a layer of a Tiled map holds. |
 | [TileLayer](TileLayer) | 4 | The game's layer a mod's tile picture goes on (see [TileRegistry.SetPicture](TileRegistry)). |
+| [ToolWork](ToolWork) | 16 | What a [Tool](Tool) can do. Put together as you like: `ToolWork.Pegs \| ToolWork.Dig`. |
 | [TransportEventKind](TransportEventKind) | 3 | What happened on a transport: a connection opened or closed, a frame of bytes arrived. |
 | [TrapKind](TrapKind) | 27 | What one of the game's traps does ([Trap](Trap)). Its enemies, balls and tiles are sprites like any other. |
 | [UiTextSize](UiTextSize) | 4 | Size of text: the help and details, the lists, the titles. |

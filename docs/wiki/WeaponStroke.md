@@ -53,6 +53,7 @@ weapon.Strokes.Add(new WeaponStroke(WeaponStroke.Slam(reach: 30)) { Cuts = 3, Pu
 | `SoundEffect? Sound { get; set; }` | What is heard as it starts; null: nothing. |
 | `Action<WeaponSwing> Started { get; set; }` | It starts: a shot sent off, magic taken... |
 | `Func<double, double> Step { get; set; }` | How fast he goes the way he faces, by the part that is over: a lunge, a step back (less than 0). Null: he stands. |
+| `Tool Tool { get; set; }` | What it does to the world where it goes; null: the weapon's ([ModWeapon.Tool](ModWeapon)). |
 | `int Trail { get; set; }` | How many fading pictures of it follow it (3; 0: none). |
 | `bool Untouchable { get; set; }` | Nothing hurts him during it. |
 | `double Walk { get; set; }` | How fast the player can walk him about, without turning him (his walk: 1.5; 0: not at all). |
@@ -68,4 +69,4 @@ weapon.Strokes.Add(new WeaponStroke(WeaponStroke.Slam(reach: 30)) { Cuts = 3, Pu
 | `static WeaponStroke Spin(double reach = 26, double turns = 1, int frames = 26)` | All the way round, once or more. |
 | `static WeaponStroke Thrust(double reach = 36, int frames = 16)` | A stab straight ahead and back. |
 
-**Types used here:** [BodyPose](BodyPose), [SoundEffect](SoundEffect), [Sprite](Sprite), [StatusEffect](StatusEffect), [WeaponSwing](WeaponSwing)
+**Types used here:** [BodyPose](BodyPose), [SoundEffect](SoundEffect), [Sprite](Sprite), [StatusEffect](StatusEffect), [Tool](Tool), [WeaponSwing](WeaponSwing)

@@ -34,10 +34,11 @@ internal static class CompanionRunner
     /// <summary>What is a companion's own, all of it kept in save states.</summary>
     internal sealed class State
     {
-        [JsonInclude] public bool With, Down, Walking, OnTrail, Seen;
+        [JsonInclude] public bool With, Down, Walking, OnTrail, Seen, Swims;
         [JsonInclude] public int X, Y, Floor, Facing = (int)Api.Facing.Down, Health, Raised, DownFor, Safe, Age;
         [JsonInclude] public int PlaceX, PlaceY, Where = -1;      // (where he was told to stay: an area, a room)
         [JsonInclude] public int Gone;                            // how much of the trail he has gone (its lengths)
+        internal ToolUse ToolUse;
         [JsonInclude] public int Foe = -1, Think, Attack = -1, AttackFrame, PushX, PushY, Pushed, Lost, Led;
         [JsonInclude] public int Aside = -1;             // (he made room for Link: where the trail ended then)
         [JsonInclude] public int[] Rests = Array.Empty<int>();
@@ -45,6 +46,11 @@ internal static class CompanionRunner
         [JsonInclude] public int Seeing = -1, Doing, DoingFor, Back, WentX, WentY, ShotSeen = -1, ShotFor, Paced, Charged, Calm = 1000, Looked = (int)Api.Facing.Down, LookedFor = 1000, Clears, MovedX, MovedY, MovedAt = -1000;
         [JsonInclude] public Dictionary<string, double> Own = new();   // (his numbers by name)   // (what he makes of a foe, a shot)
         [JsonInclude] public bool Slipped, ShotSlipped;
+        [JsonInclude] public double SwimX, SwimY, SwimVX, SwimVY, HeadX, HeadY;   // (in the water he glides: his place and his way in pixels)
+        [JsonInclude] public int Hop, HopX, HopY, HopToX, HopToY, HopZ;   // (on his way down a ledge)
+        [JsonInclude] public int Idle = -1, IdleFrame, IdleFrames, IdleRest, StillAt, StillFor, SpotX, SpotY;   // (what he does while there is nothing to do)
+        [JsonInclude] public bool Strayed, HasSpot;
+        [JsonInclude] public int Stroke, Held, Turning;                      // (for how long he has made strokes or kept still; how long the shore has held him up)
     }
 
     internal sealed record Kept(string Id, string Order, State S);
@@ -135,6 +141,7 @@ internal static class CompanionRunner
 
     public static void Put(Companion c, int x, int y)
     {
+        CompanionIdles.Stop(c);
         (c.S.X, c.S.Y, c.S.OnTrail) = (x, y, false);
         if (SpriteOf(c) is { } s)
             (s.X, s.Y) = (x, y);
@@ -176,6 +183,7 @@ internal static class CompanionRunner
         if (!c.S.With)
             return;
         var s = c.S;
+        CompanionIdles.Stop(c);
         c.Order = order;
         s.Foe = -1;
         EndAttack(s);
@@ -254,7 +262,8 @@ internal static class CompanionRunner
         s.Safe = Math.Max(1, c.SafeFrames);
         Break(c);
         int dx = s.X - by.X, dy = s.Y - by.Y, far = Math.Max(1, Math.Max(Math.Abs(dx), Math.Abs(dy)));
-        (s.PushX, s.PushY, s.Pushed, s.OnTrail) = (dx * 3 / far, dy * 3 / far, 6, false);
+        if (!IsSwimming(c))   // (in the water he keeps to Link's way: the shore would hold him)
+            (s.PushX, s.PushY, s.Pushed, s.OnTrail) = (dx * 3 / far, dy * 3 / far, 6, false);
         GameSound.Instance.PlayEffect(SoundEffect.LinkHurt);
         s.Health = Math.Max(0, s.Health - amount);
         Call(c, "Hurt", () => c.Hurt?.Invoke(c, amount));
@@ -300,7 +309,7 @@ internal static class CompanionRunner
                     continue;
             }
             // (between two rooms the game holds its sprites, while Link goes on: he goes with him)
-            if (!playing && moved && s.OnTrail && !s.Down)
+            if (!playing && moved && s.OnTrail && !s.Down && !(IsSwimming(c) && Swim(c, free: true)))
                 AlongTrail(c);
             if (playing && SpriteOf(c) == null && c.Body.Spawn(s.X, s.Y) == null)
                 continue;
@@ -394,6 +403,11 @@ internal static class CompanionRunner
         int dx = Math.Abs(x - last.X), dy = Math.Abs(y - last.Y);
         if (dx + dy == 0 && floor == last.Floor)
             return false;
+        if (Math.Max(dx, dy) is > 12 and < kFarthestHop && IsHop())   // (down a ledge: he is at its foot at once, his height does the rest)
+        {
+            s_trail.Add((x, y, floor, last.Gone + kUnit * 8, water));
+            return true;
+        }
         if (Math.Max(dx, dy) > 32)   // (put somewhere else: a door, stairs, a warp)
         {
             s_trail.Clear();
@@ -409,10 +423,30 @@ internal static class CompanionRunner
         return true;
     }
 
+    private const int kFarthestHop = 176, kHop = 24;
+    private static bool IsHop() => submodule_index == 0 && link_player_handler_state is 6 or 11 or 12 or 13 or 14;
+
+    // Down a ledge as Link went: through the air, one after the other.
+    private static void Hop(State s)
+    {
+        int gone = kHop + 1 - s.Hop;
+        double part = gone / (double)kHop;
+        (s.X, s.Y) = ((int)Math.Round(s.HopX + (s.HopToX - s.HopX) * part), (int)Math.Round(s.HopY + (s.HopToY - s.HopY) * part));
+        s.HopZ = (int)Math.Round(4 * 14 * part * (1 - part));
+        s.Walking = false;
+        if (--s.Hop > 0)
+            return;
+        s.HopZ = 0;
+        (s.Walking, s.Stroke) = (true, 0);
+        if (IsWaterAt(s))
+            GameSound.Instance.PlayEffect(SoundEffect.SmallSplash);
+    }
+
+    private const int kFollower = 26;   // (so far behind Link the game's own follower walks)
     // How far behind Link he goes: those before him each take their room.
     private static int Gap(Companion c)
     {
-        int gap = 0;
+        int gap = CompanionRegistry.Instance.BehindFollower && FollowerPlace.Now is { IsLeft: false } ? kFollower : 0;
         foreach (var other in s_with)
         {
             if (other != c && (other.S.Down || other.S.Where >= 0))
@@ -440,6 +474,13 @@ internal static class CompanionRunner
         {
             if (p.Gone > to)
                 break;
+            if (p.Gone > s.Gone && Math.Max(Math.Abs(p.X - at.X), Math.Abs(p.Y - at.Y)) > 12)
+            {
+                (s.Hop, s.HopX, s.HopY, s.HopToX, s.HopToY, s.Gone, s.Floor, s.Swims) = (kHop, at.X, at.Y, p.X, p.Y, p.Gone, p.Floor, false);
+                Turn(s, p.X - at.X, p.Y - at.Y);
+                Hop(s);
+                return;
+            }
             at = p;
         }
         Turn(s, at.X - s.X, at.Y - s.Y);
@@ -496,6 +537,16 @@ internal static class CompanionRunner
             return;
         }
         int looked = s.Facing;
+        if (s.Hop > 0 && !s.Down)
+        {
+            Hop(s);
+            (body.X, body.Y) = (s.X, s.Y);
+            return;
+        }
+        (s.Hop, s.HopZ) = (0, 0);
+        s.Swims = s.OnTrail && InWater(s) || IsWaterAt(s);   // (where Link jumped in, too)
+        if (IsSwimming(c) && s.Attack >= 0)
+            EndAttack(s);
         Live(c, body);
         Steady(s, looked);
     }
@@ -517,6 +568,7 @@ internal static class CompanionRunner
         }
         if (s.Down)
         {
+            CompanionIdles.Stop(c);
             Lying(c);
             return;
         }
@@ -537,9 +589,10 @@ internal static class CompanionRunner
             Call(c, "Updating", () => own = updating(c));
         if (own || !s.With || s.Down || s.Attack >= 0)
             return;
-        if (c.Order.Fights && (CompanionFight.Careful(c, FoeOf(c)) || Fight(c, body)))
+        if (c.Order.Fights && !IsSwimming(c) && (CompanionFight.Careful(c, FoeOf(c)) || Fight(c, body)))
         {
             s.Calm = 0;
+            CompanionIdles.Stop(c);
             if (s.Attack < 0)
                 Apart(c, Math.Min(18, c.Spreads), 10);
             return;
@@ -551,6 +604,8 @@ internal static class CompanionRunner
         }
         if (c.Order == CompanionOrder.Attack && s.Foe < 0)
             Give(c, CompanionOrder.Follow);
+        if (CompanionIdles.Run(c, s_trail.Count > 0 ? s_trail[^1].Gone : 0))
+            return;
         if (s.Where >= 0)
         {
             if (WalkTo(c, s.PlaceX, s.PlaceY, c.Speed) == WalkState.Arrived)
@@ -582,6 +637,11 @@ internal static class CompanionRunner
     private static void Return(Companion c)
     {
         var s = c.S;
+        if (IsSwimming(c) && Swim(c, free: false))
+        {
+            s.Aside = -1;
+            return;
+        }
         if (s.Aside >= 0)
         {
             if (s_trail[^1].Gone - s.Aside < 10 * kUnit)
@@ -657,6 +717,117 @@ internal static class CompanionRunner
         return true;
     }
 
+    // Where Link was when his way was so long.
+    private static (int X, int Y, int Floor, int Gone, bool Water) TrailAt(int gone)
+    {
+        int low = 0, high = s_trail.Count - 1;
+        while (low < high)
+        {
+            int half = (low + high + 1) / 2;
+            if (s_trail[half].Gone <= gone) low = half; else high = half - 1;
+        }
+        return s_trail[low];
+    }
+
+    // In the water: near Link's way, not on it to the pixel. He glides, takes his turns wide, and leaves Link and those before him their room.
+    // False: there is no way of Link's in the water here to swim along.
+    private static bool Swim(Companion c, bool free)
+    {
+        const double near = 14;     // (he aims so far ahead)
+        var s = c.S;
+        double wide = Math.Clamp(c.Distance * 0.9, 12, 22), high = wide * 0.85;   // (the room of one who swims)
+        if (Math.Abs(s.SwimX - s.X) > 1 || Math.Abs(s.SwimY - s.Y) > 1)
+            (s.SwimX, s.SwimY, s.SwimVX, s.SwimVY, s.Held) = (s.X, s.Y, 0, 0, 0);
+        double Far((int X, int Y, int Floor, int Gone, bool Water) p) => Math.Sqrt((p.X - s.SwimX) * (p.X - s.SwimX) + (p.Y - s.SwimY) * (p.Y - s.SwimY));
+        if (!s.OnTrail)
+        {
+            var best = s_trail[^1];
+            foreach (var p in s_trail)
+                if (p.Water && Far(p) < Far(best))
+                    best = p;
+            if (!best.Water || best.Floor != s.Floor || Far(best) > 48)
+                return false;
+            (s.OnTrail, s.Gone, s.Lost) = (true, best.Gone, 0);
+        }
+        var at = TrailAt(s.Gone);
+        if (!at.Water)
+            return false;
+        int end = s_trail[^1].Gone - Gap(c);
+        bool ashore = false;
+        while (s.Gone < end)
+        {
+            var next = TrailAt(Math.Min(end, s.Gone + kUnit));
+            if (!next.Water)
+            {
+                ashore = true;
+                break;
+            }
+            if (Far(next) > near)
+                break;
+            (s.Gone, at) = (Math.Min(end, s.Gone + kUnit), next);
+        }
+        double dx = at.X - s.SwimX, dy = at.Y - s.SwimY, far = Math.Sqrt(dx * dx + dy * dy), fastest = c.Speed / (double)kUnit * (end - s.Gone > 24 * kUnit ? 1.6 : 1);
+        if (ashore && far <= 2.5)   // (Link got out here: after him, on his very way)
+        {
+            (s.X, s.Y) = (at.X, at.Y);
+            return false;
+        }
+        double pull = Math.Min(fastest, Math.Max(0, far - (ashore ? 0 : 3)) * 0.15), wx = far > 0 ? dx / far * pull : 0, wy = far > 0 ? dy / far * pull : 0;
+        if (ashore)
+            (wx, wy) = far > 0 ? (dx / far * Math.Max(pull, 1), dy / far * Math.Max(pull, 1)) : (0, 0);
+        else
+        {
+            int side = s_with.IndexOf(c) % 2 == 0 ? 1 : -1;
+            void Room(double x, double y)
+            {
+                double ex = (s.SwimX - x) / wide, ey = (s.SwimY - y) / high, d = Math.Sqrt(ex * ex + ey * ey);
+                if (d >= 1)
+                    return;
+                (ex, ey) = d < 0.05 ? (side * 0.7, 0.7) : (ex / d, ey / d);
+                wx += ex * (1 - d) * 3;
+                wy += ey * (1 - d) * 3;
+            }
+            Room(Game.Link.X, Game.Link.Y + 8);
+            foreach (var other in s_with)
+            {
+                if (other == c)
+                    break;
+                if (IsSwimming(other) && !IsAway(other) && other.S.Floor == s.Floor)
+                    Room(other.S.SwimX, other.S.SwimY);
+            }
+        }
+        double fast = Math.Sqrt(wx * wx + wy * wy);
+        if (fast > fastest * 1.1)
+            (wx, wy) = (wx * fastest * 1.1 / fast, wy * fastest * 1.1 / fast);
+        s.SwimVX += (wx - s.SwimVX) * 0.25;
+        s.SwimVY += (wy - s.SwimVY) * 0.25;
+        bool Wet(double x, double y) => WalkMap.GroundAt(s.Floor, (int)x + 3, (int)y + 12) == (byte)TileBehavior.DeepWater && WalkMap.GroundAt(s.Floor, (int)x + 12, (int)y + 12) == (byte)TileBehavior.DeepWater;
+        if (!free && !ashore && s.Held < 40 && Wet(s.SwimX, s.SwimY) && !Wet(s.SwimX + s.SwimVX, s.SwimY + s.SwimVY))
+        {
+            s.Held = far > near ? s.Held + 1 : 0;
+            if (Wet(s.SwimX + s.SwimVX, s.SwimY)) s.SwimVY = 0;
+            else if (Wet(s.SwimX, s.SwimY + s.SwimVY)) s.SwimVX = 0;
+            else (s.SwimVX, s.SwimVY) = (0, 0);
+        }
+        else if (far < 4 || s.Held < 40)
+            s.Held = 0;
+        s.SwimX += s.SwimVX;
+        s.SwimY += s.SwimVY;
+        (s.X, s.Y, s.Floor, s.Seen) = ((int)Math.Round(s.SwimX), (int)Math.Round(s.SwimY), at.Floor, true);
+        // strokes while he gets on, a few of them at least; he looks where he glides to, not at each pixel
+        double speed = Math.Sqrt(s.SwimVX * s.SwimVX + s.SwimVY * s.SwimVY);
+        s.Stroke++;
+        if (s.Stroke >= 32 && s.Walking != speed > (s.Walking ? 0.25 : 0.5))
+            (s.Walking, s.Stroke) = (!s.Walking, 0);
+        s.HeadX += (s.SwimVX - s.HeadX) * 0.08;
+        s.HeadY += (s.SwimVY - s.HeadY) * 0.08;
+        var ahead = s.HeadX * s.HeadX + s.HeadY * s.HeadY > 0.12 ? Toward((Facing)s.Facing, (int)(s.HeadX * 64), (int)(s.HeadY * 64)) : (Facing)s.Facing;
+        s.Turning = (int)ahead == s.Facing ? 0 : s.Turning + 1;
+        if (s.Turning > 10)
+            (s.Facing, s.Turning) = ((int)ahead, 0);
+        return true;
+    }
+
     // Who stands where he does: Link, or a companion before him.
     private static IPlaced Crowd(Companion c)
     {
@@ -671,6 +842,8 @@ internal static class CompanionRunner
         }
         return null;
     }
+
+    private static bool IsWaterAt(State s) => WalkMap.GroundAt(s.Floor, s.X + 8, s.Y + 12) == (byte)TileBehavior.DeepWater;
 
     private static void MakeRoom(Companion c)
     {
@@ -909,6 +1082,7 @@ internal static class CompanionRunner
     private static void Burst(Companion c, CompanionAttack a, double x, double y)
     {
         Strike(c, (int)x, (int)y, a.Blast, a.Damage, a.Gives, a.Push, null, a);
+        ToolRunner.OnGround(a.Tool, (int)x, (int)y, a.Blast, c.S.Floor, c);
         if (NumberOf(c, a) is >= 0 and var number)
             s_bursts.Add(new Burst_(c.FullId, number, (int)x, (int)y, 0));
         GameSound.Instance.PlayEffect(SoundEffect.Explosion);
@@ -976,6 +1150,7 @@ internal static class CompanionRunner
                 var (ox, oy) = (Facing)s.Facing switch { Facing.Up => (0, -1), Facing.Down => (0, 1), Facing.Left => (-1, 0), _ => (1, 0) };
                 int reach = Math.Max(8, a.Range / 2 + 2);
                 Strike(c, s.X + 8 + ox * reach, s.Y + 8 + oy * reach, reach + 2, a.Damage, a.Gives, a.Push, a.HitsAll ? null : foe, a);
+                ToolRunner.OnGround(a.Tool, s.X + 8 + ox * reach, s.Y + 8 + oy * reach, reach + 2, s.Floor, c);
             }
         }
         if (s.Attack >= 0 && ++s.AttackFrame >= a.Frames)
@@ -1002,6 +1177,12 @@ internal static class CompanionRunner
         if (stroke.Every is { } every && (s.AttackFrame - stroke.HitsFrom) % Math.Max(9, every) == 0)
             s.Struck.Clear();
         var paths = WeaponRunner.Swept(a.Weapon, stroke, (Facing)s.Facing, HandOf(c), s.AttackFrame);
+        if ((a.Tool ?? stroke.Tool ?? a.Weapon.Tool) is { } tool)
+        {
+            if (s.AttackFrame == stroke.HitsFrom)
+                s.ToolUse = null;
+            ToolRunner.Along(ref s.ToolUse, tool, paths, stroke.Width, s.Floor, c);
+        }
         foreach (var foe in PerkRunner.Foes(f => f.Floor == s.Floor && !s.Struck.Contains(f.Slot)))
         {
             if (stroke.Most is { } most && s.Struck.Count >= most)
@@ -1156,6 +1337,9 @@ internal static class CompanionRunner
         var a = c.Attacks[was.Attack];
         bool over = next.Left <= 0
             || !WalkMap.IsClear(new WalkMap.Walker { Floor = was.Floor, OnePoint = true, Sees = true }, (int)was.X - 8, (int)was.Y - 8, (int)next.X - 8, (int)next.Y - 8);
+        // (what its tool works on stops it: a torch, a pot)
+        if (!over && a.Tool is { } tool && ToolRunner.Meets(tool, (int)next.X, (int)next.Y, was.Floor, c))
+            over = true;
         if (!over)
             foreach (var foe in PerkRunner.Foes(f => f.Floor == was.Floor))
             {
@@ -1170,6 +1354,8 @@ internal static class CompanionRunner
             }
         if (over && a.Blast > 0)
             Burst(c, a, next.X, next.Y);
+        else if (over)
+            ToolRunner.OnGround(a.Tool, (int)next.X, (int)next.Y, 8, was.Floor, c);
         return over;
     }
 
@@ -1205,19 +1391,29 @@ internal static class CompanionRunner
     public static void Draw(Companion c)
     {
         var s = c.S;
-        if (!s.With || !s.Seen && c.DistanceTo(Game.Link) < 6 || s.OnTrail && InWater(s) && s.Led == 0)
+        bool swims = IsSwimming(c);
+        if (!s.With || !s.Seen && c.DistanceTo(Game.Link) < 6 || swims && InWaterOf(c) == CompanionInWater.Hides)
             return;
         if (s.Safe > 0 && !s.Down && (s.Safe & 4) != 0)
             return;
-        if (c.Draw is { } own)
+        if (c.Draw is { } own && !(swims && c.SwimLook != null))
             Call(c, "Draw", () => own(c));
         else
             DrawReady(c);
         if (s.Down && s.Raised > 0)
             CompanionPictures.Ring(s.X + 8, s.Y - 10, c.Reviving);
+        if (c.Idling?.Draw is { } over && !s.Down)
+            Call(c, "idle " + c.Idling.Name + " Draw", () => over(c));
         if (s_told > 0 && !s.Down)
             CompanionPictures.DrawOrder(c, s.X + 8, s.Y - 14 - c.Height);
     }
+
+    /// <summary>What he does in the water: as the mod says, or what there are pictures for.</summary>
+    public static CompanionInWater InWaterOf(Companion c) => c.InWater
+        ?? (c.SwimLook != null || c.Draw == null && (c.LinkLook != null || c.Look == null || c.Look.HeadRows > 0) ? CompanionInWater.Swims
+        : c.Height > 0 ? CompanionInWater.StaysDry : CompanionInWater.Hides);
+
+    public static bool IsSwimming(Companion c) => c.S.With && c.S.Led == 0 && c.S.Swims && InWaterOf(c) != CompanionInWater.StaysDry;
 
     private static bool InWater(State s)
     {
@@ -1230,15 +1426,20 @@ internal static class CompanionRunner
     public static void DrawReady(Companion c)
     {
         var s = c.S;
-        int z = s.Down ? 0 : c.Z + c.Height;
+        int z = s.Down ? 0 : c.Z + c.Height + s.HopZ;
         var facing = (Facing)s.Facing;
         void Himself()
         {
+            if (IsSwimming(c))
+            {
+                DrawSwimming(c, facing);
+                return;
+            }
             if (c.LinkLook is { } link) AsLink(c, link, facing, z);
             else Person();
         }
         void Person() => GamePeople.DrawPerson(c.Person ?? PersonId.RunningMan, c.Look, s.Down ? Facing.Down : facing, s.Walking && !s.Down, s.Age, s.X, s.Y + (s.Down ? 3 : 0), z,
-            s.Down ? new PictureStyle { Angle = 90, FootY = 18, Tint = 0xffb0a8a8, Stands = true } : null);
+            s.Down ? new PictureStyle { Angle = 90, FootY = 18, Tint = 0xffb0a8a8, Stands = true } : new PictureStyle { Stands = true });
         if (c.Attacking is not { } a)
         {
             Himself();
@@ -1264,6 +1465,27 @@ internal static class CompanionRunner
             WeaponRunner.DrawStroke(a.Weapon, a.Stroke, facing, HandOf(c), Math.Clamp((s.AttackFrame - 1) / (double)Math.Max(1, a.Stroke.Frames - 1), 0, 1), s.Y + 16, s.Floor);
         else if (a.ShotSpeed <= 0 && a.Does == null && !(c.LinkLook != null && a.Pose != null)) Swing(c, a, z);
         if (behind) Himself();
+    }
+
+    // In the water: his own pictures of it, or a head on Link's body. Without health he only keeps his head up.
+    private static void DrawSwimming(Companion c, Facing facing)
+    {
+        var s = c.S;
+        bool strokes = s.Walking && !s.Down;
+        uint tint = s.Down ? 0xffb0a8a8 : 0xffffffff;
+        if (c.SwimLook is { } own)
+        {
+            GraphicsRegistry.Instance.DrawWorld(own.Image, own.Row(facing) * own.FramesPerRow + s.Age / (strokes ? 8 : 16) % own.FramesPerRow, s.X + (16 - own.FrameWidth) / 2,
+                s.Y + 16 - own.FrameHeight, new PictureStyle { Stands = true, Tint = tint });
+            return;
+        }
+        var (pose, step) = SwimPictures.Step(strokes, s.Stroke);
+        var picture = c.LinkLook != null ? c.LinkLook.Picture(pose, step, facing)
+            : c.Look is { HeadRows: > 0 } look ? SwimPictures.Of(look, facing, strokes, s.Stroke) : SwimPictures.Of(c.Person ?? PersonId.RunningMan, facing, strokes, s.Stroke);
+        if (picture == null)
+            return;
+        double y = s.Y - 8 + picture.OffsetY;
+        GraphicsRegistry.Instance.DrawWorld(picture.Image, 0, s.X + picture.OffsetX, y, new PictureStyle { FootY = s.Y + 16 - y, Stands = true, Tint = tint });
     }
 
     // As a second Link: in the pose of what he does.

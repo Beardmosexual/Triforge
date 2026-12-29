@@ -23,9 +23,12 @@ Link, the player's character ([Game.Link](Game)): where he is (world pixels, on 
 | `int Arrows { get; set; }` | His arrows. |
 | `int ArrowUpgrades { get; set; }` | The arrows he can carry more than the game's 30 (the fairy's upgrades, and a mod's), 0-99. |
 | `int Blinking { get; }` | He flashes after being hurt (frames left). |
+| `LinkBody Body { get; set; }` | Link drawn whole: a picture of any size for each pose, with as many frames as wished, instead of the game's head, body and arms ([LinkBody](LinkBody)). His sword and shield stay the game's, unless the pictures have their own ([PosePictures.Hides](PosePictures)). A pose it has no picture for is the game's. Null: the game's Link. Where [PlayerCharacter.BodyPicture](PlayerCharacter) has a picture, that one is shown. `Game.Link.Body = context.LoadLinkBody("Content/hero.aseprite");` |
+| `Func<LinkShown, ActorPicture> BodyPicture { get; set; }` | A mod's pictures for his body, of any size and any colors, in its place among his things: before what he holds behind him and behind what he holds before him. Asked each frame; null for a pose: the game's body. Null: the game's body in all of them. The picture's place is from Link's own, its height counted by the game. It is not drawn while he blinks or is out of sight. `var tall = new Dictionary<BodyPose, ActorPicture> { [BodyPose.Walking] = new(ModImage.Load("tall.png"), -4, -8) }; Game.Link.BodyPicture = link => tall.GetValueOrDefault(link.Pose);` |
 | `int Bombs { get; set; }` | His bombs. |
 | `int BombUpgrades { get; set; }` | The bombs he can carry more than the game's 10 (the fairy's upgrades, and a mod's), 0-99. |
 | `int BonusHealth { get; }` | All the hearts lent by mods now (eighths). |
+| `bool CanAct { get; }` | He can begin one of these now ([PlayerCharacter.Dash](PlayerCharacter), [PlayerCharacter.SpinAttack](PlayerCharacter), [PlayerCharacter.SwingSword](PlayerCharacter), [PlayerCharacter.Use](PlayerCharacter), [PlayerCharacter.Dig](PlayerCharacter)): he is on his feet with his hands free, not hurt, not a bunny, not in a doorway or in the water, and no text or menu is open. |
 | `bool CanOpenMenu { get; }` | Start would open the item menu now: he walks around and is free (no medallion spell, not held still, the menu not blocked, outdoors no special entrance opening). Where he is: [Game.World](Game). |
 | `LinkMove CurrentMove { get; }` | The move of a mod's that carries him now ([ModContext.AddMove](ModContext)); null: none. [PlayerCharacter.State](PlayerCharacter) is then [LinkState.Ground](LinkState). |
 | `int DashCharge { get; set; }` | The Pegasus dash's charge, the frames left before he runs (29 as it starts, while [PlayerCharacter.State](PlayerCharacter) is StartDash). Lower it to make the dash charge faster. |
@@ -33,8 +36,10 @@ Link, the player's character ([Game.Link](Game)): where he is (world pixels, on 
 | `override Facing Facing { get; set; }` | The way Link faces. Set: he turns at once. |
 | `override int Floor { get; set; }` | The floor Link is on in rooms with two levels: 0 the upper, 1 the lower (sprites count it the same way). |
 | `Follower Follower { get; set; }` | Who follows him (kept with the game file). Set: the game takes the new one as it loads the next place (its look and its place behind Link). |
+| `FollowerPlace FollowerNow { get; }` | Him as he is there now, to draw something behind or before him, or to stand in line with him; null: nobody walks with Link. |
 | `override int Health { get; set; }` | His health in eighths of a heart (8: one heart), from 0 to [PlayerCharacter.MaxHealth](PlayerCharacter). |
 | `int HeartPieces { get; set; }` | Heart pieces toward the next container (0-3). |
+| `LinkParts HiddenParts { get; set; }` | The parts of him the game does not draw: his body alone, so that a mod's own body has the game's sword and shield, or his sword alone. It stays until set back. He strikes, blocks and is hurt as ever. `Game.Link.HiddenParts = LinkParts.Shield; // his shield on his back: not seen, it still blocks` |
 | `override Box HitBox { get; }` | His body, 16 x 16 at his feet. |
 | `override bool IsAlive { get; }` | His health is above 0. |
 | `bool IsBunny { get; }` | He is a bunny (the Dark World without the Moon Pearl). |
@@ -59,6 +64,8 @@ Link, the player's character ([Game.Link](Game)): where he is (world pixels, on 
 | `(int, int) ScreenCenter { get; }` | His middle on the game's view (his body, raised by his height): to draw around him. |
 | `int ScreenX { get; }` | His position on the game's 256-wide view (the wide sides are negative / past 256), his body's top left. |
 | `int ScreenY { get; }` | His place on the game's view, y. |
+| `Facing? ShieldSide { get; }` | The side of him his shield covers now: where he faces, or, while he strikes, the side it has moved to. Null when it stops nothing: he has none, carries something or is a bunny. What each shield stops: [Projectile](Projectile). |
+| `LinkShown Shown { get; }` | How the game showed him in its last frame: the pose it chose, whatever he does, also while a mod hides him ([PlayerCharacter.IsHidden](PlayerCharacter), [PlayerCharacter.HiddenParts](PlayerCharacter)). To draw a mod's picture for each pose. |
 | `LinkSpeeds Speeds { get; }` | How fast he walks and dashes, in pixels a frame. |
 | `int SpinCharge { get; set; }` | The sword's spin attack charge while B is held (it is ready at 48). |
 | `LinkState State { get; }` | What he is doing, as the game's player states. |
@@ -80,6 +87,8 @@ Link, the player's character ([Game.Link](Game)): where he is (world pixels, on 
 | `int BonusHealthOf(ModContext ctx, string name)` | The health a mod gave him under a name ([PlayerCharacter.SetBonusHealth](PlayerCharacter)), in eighths of a heart. |
 | `bool CanStandAt(int x, int y)` | His feet would stand on floor with his body's top left at (`x`, `y`), world pixels of the place he is in: no wall, ledge, door, pit, deep water or spikes there. For a [LinkMove](LinkMove) to know where it may end. |
 | `override void Damage(int amount)` | Hurt as a sprite's touch hurts him, on the game's next frame (blinking, the sound, the game over at 0); his mail does not lessen it. |
+| `bool Dash(Facing? way = null, int charge = 0)` | He runs as with the Pegasus Boots, whether he has them or not: until he meets something, the player presses another way, or [PlayerCharacter.StopDash](PlayerCharacter). No button is held for it. He bursts piles of rocks and shakes trees as he does with the boots. `way`: Which way; null: the way he faces. `charge`: Frames he runs on the spot first, 0 (default: off at once) to 29 (the game's). Returns False: he cannot now. |
+| `bool Dig()` | He digs in front of him, as with the shovel, whether he has it or not. False: he cannot now. |
 | `void ForceBunny()` | He is a bunny at once, as he is in the Dark World without the Moon Pearl, and until something ends it. |
 | `void ForceNotBunny()` | He is no longer a bunny, at once (the game's own way out of it). |
 | `void Heal(int amount)` | Heals him (eighths of a heart), with the game's heart refill. |
@@ -90,12 +99,17 @@ Link, the player's character ([Game.Link](Game)): where he is (world pixels, on 
 | `bool Receive(ReceiptId receipt)` | He holds up a game item (as in Game.Events.Player.ItemGiving) and gets it with its text, as from a chest. Only while he walks around ([WorldRegistry.IsPlaying](WorldRegistry)); false otherwise (call it again later). Game.Events.Player.ItemGiving is raised with an [ItemSourceKind.Other](ItemSourceKind) source. |
 | `bool ReceivePicture(ModImage image, int frame = 0)` | He holds up a mod's picture (a 16 x 16 frame) as a chest's item, with the item fanfare; nothing of the game's is given (the mod gives what it stands for). A text shown then (Game.Texts.Show) comes once he has put it down. Only while he walks around ([WorldRegistry.IsPlaying](WorldRegistry)); false otherwise (call it again later). The game's item events are not raised. |
 | `void SetBonusHealth(ModContext ctx, string name, int eighths)` | Heart containers the mod lends Link under a name of its own (eighths of a heart; 0 takes them back): added full, never written into the game's save, several mods' adding up (all of them: [PlayerCharacter.BonusHealth](PlayerCharacter)). Lend them again when a game file starts (Game.Events.Game.FileStarted). |
+| `bool SpinAttack()` | He does the spin attack with his sword, without charging it. False: he cannot now, or has no sword. |
+| `void StopDash()` | He stops running at once. |
+| `bool SwingSword()` | He swings his sword once. False: he cannot now, or has no sword. |
 | `void TellAction(LinkAction what, Actor who = null)` | Something of the mod's waits for A where Link stands (a board, a character it talks for itself): [PlayerCharacter.ActionOfA](PlayerCharacter) gives it instead of the game's own. Told at each frame it does, from Input.Read or Frame.Starting. |
+| `bool Use(ItemId item, bool free = true)` | He uses one of the game's items, as if it were on Y: the hammer's blow, the hookshot, a medallion... The player's item stays on Y. The bottle ([ItemRegistry](ItemRegistry)), the cape and the Cane of Byrna cannot be: the game ends those by the item on Y. `item`: The item. [ItemId.Mushroom](ItemId) is the magic powder, [ItemId.Flute](ItemId) calls the bird; to dig: [PlayerCharacter.Dig](PlayerCharacter). `free`: True (default): whether he has it or not, and it takes no magic, bomb or arrow. False: only if he has it, at its cost. Returns False: he cannot now, or that item cannot be used so. |
 | `bool Wear(Equipment e, int level)` | Wears that sword / shield / armor level (1.. the best owned; armor 0..), a lesser one by choice: the game plays with it, the story's checks and the save keep the best owned ([ItemRegistry.BestOwned](ItemRegistry)). False: not owned, or not now (no game played). [ItemRegistry.Level](ItemRegistry) is the one worn. |
+| `static Facing ShieldSideWhen(Facing facing, bool swordOut)` | The side his shield would cover facing that way, his sword out or not (the option for a left-handed Link counted). |
 | `static int StepsOf(BodyPose pose)` | How many steps a pose has. |
 
 **From [Creature](Creature):** `Damage()`, `Damaged`, `Died`, `Health`, `Kill()`, `Statuses`
 
 **From [Actor](Actor):** `ActiveBehavior`, `ActiveLook`, `ActiveScale`, `Behavior`, `BreakTerrain()`, `Center`, `DistanceTo()`, `Exists`, `FaceMovement()`, `Facing`, `FacingToward()`, `Floor`, `HitBox`, `IsAlive`, `Kind`, `Look`, `Move()`, `Name`, `Properties`, `Removed`, `RunOriginal()`, `Scale`, `SetVelocityAwayFrom()`, `SetVelocityToward()`, `ShownAt`, `Step()`, `ToString()`, `Touches()`, `TouchesWall()`, `Type`, `VelocityX`, `VelocityY`, `VelocityZ`, `X`, `Y`, `Z`
 
-**Types used here:** [Actor](Actor), [ActorKind](ActorKind), [ActorPicture](ActorPicture), [ActorType](ActorType), [BodyPose](BodyPose), [Box](Box), [Equipment](Equipment), [Facing](Facing), [Follower](Follower), [ItemId](ItemId), [LinkAction](LinkAction), [LinkLimits](LinkLimits), [LinkMove](LinkMove), [LinkSpeeds](LinkSpeeds), [LinkState](LinkState), [ModContext](ModContext), [ModImage](ModImage), [ModItemType](ModItemType), [ReceiptId](ReceiptId)
+**Types used here:** [Actor](Actor), [ActorKind](ActorKind), [ActorPicture](ActorPicture), [ActorType](ActorType), [BodyPose](BodyPose), [Box](Box), [Equipment](Equipment), [Facing](Facing), [Follower](Follower), [FollowerPlace](FollowerPlace), [ItemId](ItemId), [LinkAction](LinkAction), [LinkBody](LinkBody), [LinkLimits](LinkLimits), [LinkMove](LinkMove), [LinkParts](LinkParts), [LinkShown](LinkShown), [LinkSpeeds](LinkSpeeds), [LinkState](LinkState), [ModContext](ModContext), [ModImage](ModImage), [ModItemType](ModItemType), [ReceiptId](ReceiptId)

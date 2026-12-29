@@ -55,9 +55,22 @@ public static class WindowPicture
             gd.GetBackBufferData(pixels);
     }
 
+    /// <summary>Who wants the next picture once it is whole (its width, height, colors): told once each.</summary>
+    public static event Action<int, int, uint[]> Wanted;
+
     /// <summary>The picture is whole: the screen gets it.</summary>
     public static void End(GraphicsDevice gd, SpriteBatch batch)
     {
+        if (Wanted is { } wanted)
+        {
+            Wanted = null;
+            int w = gd.PresentationParameters.BackBufferWidth, h = gd.PresentationParameters.BackBufferHeight;
+            var pixels = new uint[w * h];
+            Read(gd, pixels);
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] |= 0xff000000;
+            wanted(w, h, pixels);
+        }
         if (s_picture == null)
             return;
         s_drawing = false;

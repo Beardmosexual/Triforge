@@ -2,6 +2,40 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.36
+
+- **Link in parts.** `Game.Link.Shown` (`LinkShown`) tells the pose and the step the game shows him in, and where. `Game.Link.HiddenParts` (`LinkParts`: `Body`, `Held`, `Shield`, `Ground`) leaves out
+  only what a mod draws itself, and `Game.Link.BodyPicture` puts a body of the mod's own in its place, between his sword and his shield as the game sorts them.
+- **Link drawn whole.** `Game.Link.Body` (`LinkBody`, `PosePictures`): one picture for each pose instead of a head, a body and arms, of any size, with as many frames as wished, at their own speed or in
+  step with the game's. Different ones while he stands, walks or runs, with a shield and without. `ModContext.LoadLinkBody` reads it from a drawing of Aseprite, whose tags are the poses, or from a PNG with a
+  `.json` file, again each time it is saved. `LinkBody.SaveTemplate` writes all of his poses put together, to paint over. `ModImage.SavePng`.
+- **While Link is hidden** he goes on blinking down after a hit, and his sword goes on reaching where it points. Before, both stood still until he was shown again.
+- **His shield's side.** `Game.Link.ShieldSide` and `PlayerCharacter.ShieldSideWhen`.
+- **What the ground is, anywhere on a joined floor.** `Game.World.Tiles.BehaviorAt(x, y)` is right in all of its rooms. Before, only the room Link was in counted. `BehaviorAt(x, y, floor)` asks about the upper or the lower floor.
+- **Try something and put it back.** `Game.Replay.Try()` puts the player's game aside until `GameTrial.End`; `Remember`, `PutBack` and `Again` go back within it. Nothing of it reaches the save.
+- **Reading the picture.** `Game.Graphics.ReadGamePicture()` and `ReadWindow` give a `ScreenCopy`: its colors, an average, a `ModImage` of a piece, a PNG.
+- **Beside the HUD.** `Game.Graphics.DrawBesideHud` and `HudSide`: the space a wide picture has left and right of it.
+
+## 14.35
+
+- **Companions in the water.** They swim after Link: people of the game and second Links with their own head on Link's swimming body, turning the way they swim (seven the game has no side or back view of got one), others with pictures of their own
+  (`Companion.SwimLook`, `PersonLook.HeadRows`). `Companion.InWater` (`CompanionInWater`: `Swims`, `StaysDry`, `Hides`), `IsSwimming`. One who falls there can be helped up there.
+  Before, they were out of sight while Link swam; one without such pictures still is.
+- **Down a ledge** they jump after Link one by one. Before, they all stood at its foot at once.
+- **Behind Zelda or the old man.** Companions line up behind whom the game has follow Link, and are drawn before or behind them by where they stand: `Game.Companions.BehindFollower`,
+  `Game.Link.FollowerNow` (`FollowerPlace`).
+- **While Link stands still** companions do what a mod gives them (`Companion.Idles`, `CompanionIdle`): stroll, look around, look at Link, hop, chat, nap, or anything of its own.
+  `IdleAfter`, `IdleRest`, `Strays`, `ChooseIdle`, `StartIdle`, `StopIdle`, `Idling`, `FindIdleSpot`, `IdleSpot`, `CompanionClass.Idles`. Without any they stand, as before.
+- **May this be hit?** `Sprite.IsFairTarget` and `IsFairTargetFor(Weapon)`: false for people, shots and what only belongs to a boss's fight, such as Ganon's trident.
+
+## 14.34
+
+- **What items do, from anything.** `Game.Tools` (`Tool`, `ToolWork`): the hammer, fire, ice, the shovel, a bomb, a dash, the gloves, the boomerang, the hookshot, the powder and the
+  sword, used by a mod anywhere, by anybody. They drive in pegs, light torches and put them out, dig, open cracked walls and floors, burst rocks, shake trees, turn switches, hit enemies
+  and bring what lies there. `ModContext.AddTool`: a mod's own. `ModWeapon.Tool`, `WeaponStroke.Tool`, `CompanionAttack.Tool`.
+- **Link's actions by code.** `Game.Link.Dash`, `StopDash`, `SpinAttack`, `SwingSword`, `Use(ItemId)`, `Dig`, `CanAct`: without the button and without having the item.
+- `Game.Events.World.PegPounded`, `TorchChanged`, `ToolUsing`, `ToolDid`. See [What items do](wiki/What-Items-Do.md).
+
 ## 14.33
 
 - **Big files and folders of the player.** `Game.Ui.Files.Choose(title, kinds, file => ..., foldersWith)`: a file of any size, or a folder, given as a `PlayerFile` that is read where it is

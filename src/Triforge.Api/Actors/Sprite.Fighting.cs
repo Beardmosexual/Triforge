@@ -17,12 +17,40 @@ public abstract partial class Sprite
     // keeps to the game's own code, and nobody fights it.
     internal bool IsScout => ModType == null && Exists && sprite_type[Slot] == 0x41 && sprite_C[Slot] != 0;
 
+    // What a boss's fight or scene is made of, though the game keeps it as an enemy of its own: the bat that flies out of Agahnim and the bats and the trident of
+    // Ganon (all of the Tektite's type; the fight waits for them to come and go by themselves), the shades Ganon leaves behind him, and Agahnim's doubles. Link
+    // cannot hurt them, and nothing of a mod's may: without its trident or its bat the fight never goes on.
+    internal bool IsFightProp => ModType == null && Exists && sprite_type[Slot] switch
+    {
+        0xc9 => sprite_anim_clock[Slot] is >= 1 and <= 5,
+        0xd6 => sprite_ai_state[Slot] >= 0x80,
+        0x7a => sprite_flags3[Slot] is var flags && sprite_anim_clock[Slot] != 0 && (flags & 15) == sprite_anim_clock[Slot] && Slot is 1 or 2,
+        _ => false,
+    };
+
+    // A boss beaten already, while its end is played (it still counts as alive then): one more blow would start that end again.
+    internal bool IsEnding => ModType == null && Exists && G.IsEnding(Slot);
+
     /// <summary>It was shot, thrown or dropped by another, whatever its type (a Stalfos's bone is of the Stalfos's own type).</summary>
     public bool IsShot => Exists && (Kind == ActorKind.Projectile || ModType == null && SpriteMakers.IsShot(Slot));
 
     /// <summary>
+    /// Something of a mod's may go for it and hit it: an enemy or a boss, awake, that can be hurt at all. Not a shot, a person, a boss that is beaten already or
+    /// what only belongs to a boss's fight (Ganon's trident and bats, the bat that leaves Agahnim, Agahnim's doubles): the game could never go on without those.
+    /// To ask before an attack of your own; <see cref="HurtBy"/> and <see cref="Hurt"/> leave out the parts of a fight by themselves.
+    /// </summary>
+    public bool IsFairTarget => Exists && IsAlive && IsActive && PerkRunner.IsFoe(this) && !IsEnding && (sprite_flags3[Slot] & 0x40) == 0;
+
+    /// <summary>
+    /// The same for one of the game's weapons, which does nothing to some enemies: true when it would do something to this one (hurt, stun, freeze it). An enemy of a
+    /// mod's own: as <see cref="IsFairTarget"/>.
+    /// </summary>
+    public bool IsFairTargetFor(Weapon weapon) => IsFairTarget && (ModType != null || G.DamageTo(sprite_type[Slot], (int)weapon) != 0);
+
+    /// <summary>
     /// Hit by something else than Link (another creature, a mod's trap): it loses health, flashes and is pushed back as by his sword, and
-    /// dies as the game's enemies do. Nothing while it flashes, or when nothing can hurt it.
+    /// dies as the game's enemies do. Nothing while it flashes, when nothing can hurt it, to a boss beaten already, and to
+    /// what only belongs to a boss's fight (Ganon's trident and bats, the bat that leaves Agahnim, Agahnim's doubles).
     /// </summary>
     /// <param name="amount">Health taken away (the Fighter's Sword takes 2, the Master Sword 4).</param>
     /// <param name="from">What hits it: it is pushed away from there; null: it is not pushed.</param>
@@ -31,7 +59,7 @@ public abstract partial class Sprite
     public bool HurtBy(int amount, IPlaced from = null, int push = 32)
     {
         int k = Slot;
-        if (amount <= 0 || !IsAlive || sprite_state[k] == 10 || sprite_hit_timer[k] != 0 || (sprite_flags3[k] & 0x40) != 0)
+        if (amount <= 0 || !IsAlive || sprite_state[k] == 10 || sprite_hit_timer[k] != 0 || (sprite_flags3[k] & 0x40) != 0 || IsFightProp || IsEnding)
             return false;
         // (what the game does of a blow of its own that takes so much: Sprite_GiveDamage)
         sprite_give_damage[k] = (byte)Math.Min(amount, 127);

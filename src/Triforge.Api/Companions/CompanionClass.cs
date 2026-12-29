@@ -61,6 +61,9 @@ public sealed record CompanionClass
     /// <summary>Each frame of every companion of this class who is up, in a fight or not: for what goes on by itself (mana coming back, an aura).</summary>
     public Action<Companion> Updating { get; init; }
 
+    /// <summary>What he does while there is nothing to do (<see cref="Companion.Idles"/>); null: he keeps his own.</summary>
+    public IReadOnlyList<CompanionIdle> Idles { get; init; }
+
     // ---- where he stands
 
     /// <summary>He stands so far from the foe he goes for, pixels between their bodies. Null: as near as his weapon wants it.</summary>

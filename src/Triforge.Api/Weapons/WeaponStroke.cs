@@ -26,6 +26,7 @@ public sealed record WeaponStroke
         (Name, Frames, HitsFrom, HitsTo, NextFrom) = (other.Name, other.Frames, other.HitsFrom, other.HitsTo, other.NextFrom);
         (Angle, Reach, Shape, Width) = (other.Angle, other.Reach, other.Shape, other.Width);
         (Cuts, Push, Gives, Every, Most, Breaks, Deflects) = (other.Cuts, other.Push, other.Gives, other.Every, other.Most, other.Breaks, other.Deflects);
+        Tool = other.Tool;
         (Step, Walk, Untouchable, Pose, PoseStep, Sound, Trail) = (other.Step, other.Walk, other.Untouchable, other.Pose, other.PoseStep, other.Sound, other.Trail);
         (Started, Moving, Hit, Ended, Draw) = (other.Started, other.Moving, other.Hit, other.Ended, other.Draw);
     }
@@ -71,6 +72,8 @@ public sealed record WeaponStroke
     public int? Most { get; set; }
     /// <summary>It cuts bushes and grass and breaks pots; null: as the weapon (<see cref="ModWeapon.Breaks"/>).</summary>
     public bool? Breaks { get; set; }
+    /// <summary>What it does to the world where it goes; null: the weapon's (<see cref="ModWeapon.Tool"/>).</summary>
+    public Tool Tool { get; set; }
     /// <summary>It strikes enemies' shots out of the air.</summary>
     public bool Deflects { get; set; }
 

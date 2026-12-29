@@ -143,6 +143,14 @@ public sealed partial class EventHub
         public GameEvent<TerrainArgs> TerrainBroken { get; } = new("World.TerrainBroken");
         /// <summary>Raised at once when Link's shovel turns the earth over (a stone or a floor: nothing): where.</summary>
         public GameEvent<DigArgs> GroundDug { get; } = new("World.GroundDug");
+        /// <summary>Raised at once when a peg is driven in, by Link's hammer or by a <see cref="Tool"/>: where.</summary>
+        public GameEvent<PegArgs> PegPounded { get; } = new("World.PegPounded");
+        /// <summary>Raised at once when one of a room's torches is lit or goes out, whoever did it or by itself.</summary>
+        public GameEvent<TorchArgs> TorchChanged { get; } = new("World.TorchChanged");
+        /// <summary>Raised before a <see cref="Tool"/> is used by a mod: change what it does, or cancel it. Not for the items in Link's hand.</summary>
+        public GameEvent<ToolUsingArgs> ToolUsing { get; } = new("World.ToolUsing");
+        /// <summary>Raised at once for each thing a <see cref="Tool"/> did something to.</summary>
+        public GameEvent<ToolDidArgs> ToolDid { get; } = new("World.ToolDid");
 
         /// <summary>
         /// Link has left a room for the overworld, the area loaded but not yet shown (before the game turns him into

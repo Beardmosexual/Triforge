@@ -96,6 +96,13 @@ public static class WalkMap
         return !slope || Sprite.Entity_CheckSlopedTileCollision(x, y);
     }
 
+    /// <summary>The game's kind of the ground there (its tile attribute), world pixels.</summary>
+    public static byte GroundAt(int floor, int x, int y)
+    {
+        ushort at = (ushort)x;
+        return Ground(floor, ref at, (ushort)y);
+    }
+
     // What the ground is there, asked once for each 8-pixel tile of a search (outdoors it is a long question).
     private static byte Ground(int floor, ref ushort x, ushort y)
     {

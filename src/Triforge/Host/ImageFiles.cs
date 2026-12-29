@@ -12,32 +12,35 @@ namespace Triforge.Host;
 /// </summary>
 internal static class ImageFiles
 {
-    // ---- PNG: the pixels as they are (24 bits), one zlib stream ----
+    // ---- PNG: the pixels as they are (24 bits, 32 with their alpha), one zlib stream ----
 
-    public static void WritePng(Stream to, Color[] pixels, int w, int h)
+    public static void WritePng(Stream to, Color[] pixels, int w, int h, bool alpha = false)
     {
         to.Write(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10 });
         var head = new byte[13];
         BinaryPrimitives.WriteInt32BigEndian(head, w);
         BinaryPrimitives.WriteInt32BigEndian(head.AsSpan(4), h);
         head[8] = 8;   // bits a channel
-        head[9] = 2;   // RGB
+        head[9] = (byte)(alpha ? 6 : 2);   // RGBA, RGB
+        int each = alpha ? 4 : 3;
         Chunk(to, "IHDR", head);
         using var data = new MemoryStream();
         using (var z = new ZLibStream(data, CompressionLevel.Optimal, leaveOpen: true))
         {
-            var row = new byte[1 + w * 3];
-            var above = new byte[1 + w * 3];
-            var line = new byte[1 + w * 3];
+            var row = new byte[1 + w * each];
+            var above = new byte[1 + w * each];
+            var line = new byte[1 + w * each];
             line[0] = 2;   // each row as its difference from the one above
             for (int y = 0; y < h; y++)
             {
                 for (int x = 0; x < w; x++)
                 {
                     var c = pixels[y * w + x];
-                    row[1 + x * 3] = c.R;
-                    row[2 + x * 3] = c.G;
-                    row[3 + x * 3] = c.B;
+                    row[1 + x * each] = c.R;
+                    row[2 + x * each] = c.G;
+                    row[3 + x * each] = c.B;
+                    if (alpha)
+                        row[4 + x * each] = c.A;
                 }
                 for (int i = 1; i < row.Length; i++)
                     line[i] = (byte)(row[i] - above[i]);

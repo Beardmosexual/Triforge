@@ -192,6 +192,24 @@ Everything above goes for a mod, with a few things of its own:
   frames: see [Multiplayer](Multiplayer), which needs the same.
 - Your mod's `context.Log` lines are in the report. A line where something is decided is worth a lot there.
 
+## Trying something out
+
+A mod can put the player's game aside, try something in it as often as it likes, and give it back as it was:
+
+```csharp
+var trial = Game.Replay.Try();     // null: not now (a replay plays, a game together, no game on)
+if (trial == null)
+    return;
+GameMoment before = trial.Remember();
+// ... some frames later
+if (Game.Link.Health == 0)
+    trial.PutBack(before);     // once more from there; trial.Again() is from the start
+else
+    trial.End();               // the player's own game goes on
+```
+
+There is one trial at a time. It ends by itself when the game goes to the title or is closed, and nothing that happened in it is saved. `trial.Ended` tells.
+
 ## What a replay cannot show
 
 - **What other players did.** Online, only this player's side is recorded: items that came from others do not arrive.

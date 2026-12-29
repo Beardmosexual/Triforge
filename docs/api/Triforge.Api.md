@@ -2474,6 +2474,7 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `bool CatchesUp { get; set; }` | Link goes on without him: he is up again in the next room or area (true); false: he is gone until he joins again. |
 | `double Charging { get; }` | How far he is with charging what he does ([CompanionAttack.Charge](#companionattack)), 0 to 1; 1 too when it needs none. |
 | `Func<Companion, IReadOnlyList<Sprite>, Sprite> ChooseFoe { get; set; }` | Which foe he goes for, of those within sight; null: the one nearest to him. |
+| `Func<Companion, IReadOnlyList<CompanionIdle>, CompanionIdle> ChooseIdle { get; set; }` | Which one he does next, of those he may; null (default): by their [CompanionIdle.Chance](#companionidle). It says null: none now. |
 | `CompanionClass Class { get; set; }` | What he is: a ready one, or one of a mod's ([CompanionClass](#companionclass)). Set: all that the class says is his now; what you change on him after that is only his. |
 | `double Defense { get; set; }` | How much of a blow he stands without harm, 0 to 1 (0): 0.5 takes half of it. |
 | `int Distance { get; set; }` | How far behind Link, or behind the companion before him, he goes, pixels (20). |
@@ -2489,8 +2490,15 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `Action<Companion, int> Hurt { get; set; }` | He lost health. |
 | `Func<Companion, Sprite, int, int> Hurting { get; set; }` | What a touch or a shot takes from him: told who and what it would take, it says what it does (0: nothing). Null: as from Link in green mail. |
 | `string Id { get; }` | His name among the mod's. |
+| `int IdleAfter { get; set; }` | So long Link has to stand still first, frames (90). |
+| `(int, int) IdleRest { get; set; }` | So long he stands between two of them, frames, by chance between the two (60 to 180). |
+| `IList<CompanionIdle> Idles { get; }` | What he does by himself while Link stands still, or while he waits where he was told to, and no enemy is about: one thing after the other. Empty (default): he stands there. Ready ones and your own, add, change and take away as you like, also another mod's. |
+| `(int, int)? IdleSpot { get; set; }` | For idles of your own: a place he keeps in mind until he is done, in save states too. Null: none. |
+| `CompanionIdle Idling { get; }` | What he does now of his [Companion.Idles](#companion); null: nothing. |
+| `CompanionInWater? InWater { get; set; }` | What he does where Link swims. Null (default): he swims if there are pictures of it (one of the game's people, a second Link, a [Companion.Look](#companion) with [PersonLook.HeadRows](#personlook), a [Companion.SwimLook](#companion)), else he is out of sight until Link is ashore. |
 | `bool IsDown { get; }` | He has no health left and lies on the ground. |
 | `bool IsSafe { get; }` | He was just hurt and cannot be hurt again yet. |
+| `bool IsSwimming { get; }` | He is in deep water now. [Companion.Draw](#companion) is called there too when [Companion.InWater](#companion) says he swims. |
 | `bool IsWalking { get; }` | He is walking. |
 | `bool IsWithLink { get; }` | He goes with Link. |
 | `double this[string attribute] { get; set; }` | A number of his by any name: one of his class's [CompanionClass.Attributes](#companionclass), or a new one. 0: he has none by that name. Kept in game files and save states. |
@@ -2521,7 +2529,9 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `Sprite Sprite { get; }` | He himself in the room or area; null: he is not there now. His place, his speed and what is on him, as any sprite's. |
 | `bool StaysBehind { get; set; }` | Told to stay, he stays though Link leaves the room or area, and is there when Link comes back. False (default): he comes along. |
 | `int StepsBack { get; set; }` | He goes back so far after a blow of his, pixels (14); 0: he stays at it. |
+| `int Strays { get; set; }` | How far he goes meanwhile from Link, or from where he waits, pixels (44). |
 | `double Strength { get; set; }` | His blows and shots take so many times as much (1), healing not. |
+| `PersonLook SwimLook { get; set; }` | His own pictures for the water, laid out as a [Companion.Look](#companion): whoever is not a person needs them (a dog, a slime). They show him as he is in the water, its foam included. They come before all others there. |
 | `IList<CompanionTactic> Tactics { get; }` | What he tries beside plain blows, in this order; a class brings its own. Add, change and take away as you like. |
 | `Action<Companion> Talked { get; set; }` | Link faces him and presses A; null: nothing happens. |
 | `double Threat { get; set; }` | How angry his blows make an enemy: once they make it angry enough it turns to him (1). |
@@ -2538,6 +2548,7 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `void Attack(Sprite foe)` | Tells him to go for this one. |
 | `int DistanceTo(IPlaced other)` | How far away something is, pixels. |
 | `void DrawReady()` | Draws the ready picture, from [Companion.Draw](#companion). |
+| `(int, int)? FindIdleSpot(int? within = null)` | For idles of your own: a free place nearby that he can walk to straight, on plain ground; null: there is none. `within`: How far from Link, or from where he waits, pixels; null: [Companion.Strays](#companion). |
 | `void Give(CompanionOrder order)` | Tells him what to do. |
 | `bool GoBeside(FoeNow foe, int gap = 6, int? speed = null)` | For scripts: he goes to a side of it, that near, around the others. |
 | `void GoTo(int x, int y)` | Tells him to go there (the top left of his 16 x 16 body, world pixels) and to stay. |
@@ -2545,7 +2556,9 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `void Leave()` | He no longer goes with Link. |
 | `void LookAt(FoeNow foe)` | For scripts: he looks at it. |
 | `void Revive(int? health = null)` | Gets him up; `health` null: [Companion.ReviveHealth](#companion). |
+| `bool StartIdle(CompanionIdle idle)` | He does this one of his [Companion.Idles](#companion) now, until Link goes on. False: it is not one of his, he is down or he fights. |
 | `bool StepAway(FoeNow foe, int far, int? speed = null)` | For scripts: he gets away from it until so many pixels are between them. False: they are, or he has no room. |
+| `void StopIdle()` | He stops what he is doing for himself, and goes back to Link or to his place. |
 | `int Strike(int x, int y, int reach, int damage, StatusEffect gives = null, int push = 32)` | Hurts the foes around a place, as his blows do: their loot, traits and scores as from him. Returns How many were hurt. |
 | `override string ToString()` |  |
 | `bool TryAttack(FoeNow foe)` | For scripts: he does the first of his [Companion.Attacks](#companion) that is ready and reaches it. False: none. |
@@ -2614,6 +2627,7 @@ fairy.Attacks.Add(new CompanionAttack { Range = 40, Rest = 300, Does = (c, foe) 
 | `Action<Companion> Started { get; set; }` | He begins it. |
 | `WeaponStroke Stroke { get; set; }` | How he strikes with it: it hits all along its way, as in Link's hands. Its and the weapon's events are for Link alone. |
 | `int SwordLevel { get; set; }` | The same with a sword of Link's, 1 to 4; 0 (default): it is none. |
+| `Tool Tool { get; set; }` | What it does to the world where it hits, as this tool does it: `Game.Tools.Fire` lights the torches it meets. The enemies are hit by the attack, not by the tool. With [CompanionAttack.Stroke](#companionattack), null: the stroke's or the weapon's own. |
 | `ModWeapon Weapon { get; set; }` | The weapon of a mod's that he strikes with ([ModContext.AddWeapon](#modcontext)): its picture, and where it goes; null: none. |
 | `Func<Companion, bool> When { get; set; }` | Only while this says so; null: always. Asked often: it only looks. |
 
@@ -2674,6 +2688,7 @@ ctx.AddCompanion("bram", "Bram").Class = paladin;
 | `double Defense { get; init; }` | [Companion.Defense](#companion). |
 | `string FullId { get; }` | Its name among all, "MyMod.paladin", once [ModContext.AddCompanionClass](#modcontext) added it; else null. |
 | `int? Guards { get; init; }` | He goes only for foes so near to Link, pixels. Null: any within his [Companion.Sight](#companion). |
+| `IReadOnlyList<CompanionIdle> Idles { get; init; }` | What he does while there is nothing to do ([Companion.Idles](#companion)); null: he keeps his own. |
 | `int KeepsClear { get; init; }` | [Companion.KeepsClear](#companion). |
 | `int? MaxHealth { get; init; }` | [Companion.MaxHealth](#companion); null: he keeps his own. |
 | `string Name { get; init; }` | Its name, to show. |
@@ -2719,6 +2734,68 @@ The companions' classes by name ([CompanionRegistry.Classes](#companionregistry)
 |---|---|
 | `CompanionClass Find(string id)` | One by its name. Null: there is none. |
 | `IEnumerator<CompanionClass> GetEnumerator()` | All of them. |
+
+<a id="companionidle"></a>
+## CompanionIdle
+
+```csharp
+public sealed record CompanionIdle : IEquatable<CompanionIdle>
+```
+
+Something a companion does while there is nothing to do: Link stands still, or he was told to wait, and no enemy is about. A companion does what is in his [Companion.Idles](#companion), one thing after the other with a rest between; with none there he just stands. The ready ones are made of the same parts as one of your own:
+
+```csharp
+var bram = ctx.AddCompanion("bram", "Bram");
+bram.Idles.Add(CompanionIdle.Stroll with { Chance = 3 });          // three times as often as the others
+bram.Idles.Add(CompanionIdle.LookAround);
+bram.Idles.Add(new CompanionIdle("sing")                            // one of your own
+{
+    When = me => me.Health == me.MaxHealth,
+    Frames = (120, 240),
+    Started = me => Game.Sound.PlayEffect(SoundEffect.Fairy),
+    Does = (me, frame) => { me.Facing = frame / 16 % 2 == 0 ? Facing.Left : Facing.Right; return true; },
+});
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `CompanionIdle(string Name)` | Something a companion does while there is nothing to do: Link stands still, or he was told to wait, and no enemy is about. A companion does what is in his [Companion.Idles](#companion), one thing after the other with a rest between; with none there he just stands. The ready ones are made of the same parts as one of your own: `var bram = ctx.AddCompanion("bram", "Bram"); bram.Idles.Add(CompanionIdle.Stroll with { Chance = 3 }); // three times as often as the others bram.Idles.Add(CompanionIdle.LookAround); bram.Idles.Add(new CompanionIdle("sing") // one of your own { When = me => me.Health == me.MaxHealth, Frames = (120, 240), Started = me => Game.Sound.PlayEffect(SoundEffect.Fairy), Does = (me, frame) => { me.Facing = frame / 16 % 2 == 0 ? Facing.Left : Facing.Right; return true; }, });` |
+
+**Properties**
+
+| | |
+|---|---|
+| `double Chance { get; init; }` | How often he picks it, against the others' (1): 3 is three times as often, 0 never by himself. |
+| `Func<Companion, int, bool> Does { get; init; }` | What he does in each frame of it, counted from 0. False: he is done with it. Null: he stands there. |
+| `Action<Companion> Draw { get; init; }` | Drawn over him meanwhile, each frame. |
+| `Action<Companion> Ended { get; init; }` | He is done with it, or was called away. |
+| `(int, int) Frames { get; init; }` | It lasts so many frames, by chance between the two (60 to 180). |
+| `string Name { get; init; }` |  |
+| `Action<Companion> Started { get; init; }` | He begins with it. |
+| `Func<Companion, bool> When { get; init; }` | He may do it now; null: always. |
+| `static CompanionIdle Chat { get; }` | He goes to another companion nearby and the two look at each other. |
+| `static CompanionIdle Hop { get; }` | He hops on the spot, twice. |
+| `static CompanionIdle LookAround { get; }` | He looks one way, then another. |
+| `static CompanionIdle LookAtLink { get; }` | He looks at Link. |
+| `static CompanionIdle Nap { get; }` | He nods off where he stands. |
+| `static CompanionIdle Stroll { get; }` | He walks slowly to a place nearby, no farther than [Companion.Strays](#companion): never into water, down a ledge or into a pit. |
+
+<a id="companioninwater"></a>
+## CompanionInWater
+
+```csharp
+public enum CompanionInWater
+```
+
+What a companion does where Link swims ([Companion.InWater](#companion)).
+
+| Value | | |
+|---|---|---|
+| `Swims` | 0 | He swims behind Link. He does not fight there. |
+| `StaysDry` | 1 | He goes over the water as over the ground, in his usual look, and fights there: he flies, he walks on it. |
+| `Hides` | 2 | He is out of sight until Link is ashore. |
 
 <a id="companionorder"></a>
 ## CompanionOrder
@@ -2778,6 +2855,7 @@ Everybody's companions (`Game.Companions`): who goes with Link, and what the pla
 
 | | |
 |---|---|
+| `bool BehindFollower { get; set; }` | They walk behind the one the game itself has follow Link (Zelda, the old man...), not in the same place (true). |
 | `Func<Sprite, IReadOnlyList<Companion>, IPlaced> ChooseTarget { get; set; }` | Whom an enemy goes for, by a rule of your own: told the enemy and the companions it could go for, it says one of them or [Game.Link](#game). Null (default): the nearest, by their [Companion.Pull](#companion) and who made it angry, and rather one that few others are after. |
 | `CompanionClasses Classes { get; }` | All classes: the ready ones and the mods'. |
 | `Action<UiPainter, Vector2> DrawHud { get; set; }` | Draws the HUD's part of them in place of the ready one: the painter, and where it stands (its top left corner). |
@@ -4588,6 +4666,7 @@ Where Link is.
 | `GameEvent<ScoreArgs> FightScored { get; }` | A fight that was scored is over ([Scoring](#scoring)), any mod's: its results. |
 | `GameEvent<DigArgs> GroundDug { get; }` | Raised at once when Link's shovel turns the earth over (a stone or a floor: nothing): where. |
 | `GameEvent<MapOpeningArgs> MapOpening { get; }` | Raised at once when the player presses X for the map outdoors, before the game's map (or a mod world's own map screen) opens: set [MapOpeningArgs.Cancel](#mapopeningargs) to keep it from opening and show something else instead (a mod's screen, another map...). |
+| `GameEvent<PegArgs> PegPounded { get; }` | Raised at once when a peg is driven in, by Link's hammer or by a [Tool](#tool): where. |
 | `GameEvent<RoomArgs> RoomChanged { get; }` | The room Link is in is another one: raised with [WorldEvents.RoomEntered](#eventhub-worldevents), and when he walks from a part to another of rooms joined into one ([RoomRegistry.SetBigRoom](#roomregistry)), which are one room to enter. |
 | `GameEvent<RoomArgs> RoomDrawn { get; }` | A room has just been drawn, before the game works out where Link can walk from its tiles ([Room.SetDrawnTile](#room)). |
 | `GameEvent<RoomArgs> RoomEntered { get; }` | Link entered a room of a building or dungeon. |
@@ -4598,6 +4677,9 @@ Where Link is.
 | `GameEvent<SignArgs> SignReading { get; }` | Raised at once when Link reads a sign outdoors, before its text shows: set [SignArgs.Message](#signargs) to have another read (an area has one message for all its signs; a large one tells which quarter Link is in). |
 | `GameEvent<StartingPointArgs> StartingPointLoading { get; }` | A starting point is loaded (a death, a save and quit, the spawn menu): which one. |
 | `GameEvent<TerrainArgs> TerrainBroken { get; }` | Raised at once when something of the ground is broken: Link cuts grass or a bush, lifts a bush or a rock, breaks or lifts a pot, or a mod's attack breaks them ([WorldRegistry.Break](#worldregistry)). To gather something there, for instance. |
+| `GameEvent<ToolDidArgs> ToolDid { get; }` | Raised at once for each thing a [Tool](#tool) did something to. |
+| `GameEvent<ToolUsingArgs> ToolUsing { get; }` | Raised before a [Tool](#tool) is used by a mod: change what it does, or cancel it. Not for the items in Link's hand. |
+| `GameEvent<TorchArgs> TorchChanged { get; }` | Raised at once when one of a room's torches is lit or goes out, whoever did it or by itself. |
 | `GameEvent<WaveArgs> WaveCleared { get; }` | A wave of a fight is beaten. |
 | `GameEvent<WaveArgs> WavesCleared { get; }` | The last wave of a fight is beaten. |
 | `GameEvent<WaveArgs> WaveStarted { get; }` | A wave of a fight starts ([WaveSet](#waveset)), any mod's. |
@@ -5411,6 +5493,31 @@ Who follows Link ([PlayerCharacter.Follower](#playercharacter)), as the game num
 | `SuperBomb` | 13 | The super bomb. |
 | `PedestalMessage` | 14 | The pedestal's call (Zelda's telepathy, invisible). |
 
+<a id="followerplace"></a>
+## FollowerPlace
+
+```csharp
+public sealed record FollowerPlace : IEquatable<FollowerPlace>
+```
+
+Whom the game itself has walking behind Link (Zelda, the old man, Kiki, the purple chest...), as he is there now: [PlayerCharacter.FollowerNow](#playercharacter). `Who`: Who it is. `X`: His place along x, world pixels, as Link's own. `Y`: His place along y, world pixels, as Link's own: his feet are 24 pixels lower. `Facing`: Which way he looks. `IsLeft`: Link has put him down or left him behind (the super bomb, the chest, the old man who waits): he does not walk along.
+
+**Constructors**
+
+| | |
+|---|---|
+| `FollowerPlace(Follower Who, int X, int Y, Facing Facing, bool IsLeft)` | Whom the game itself has walking behind Link (Zelda, the old man, Kiki, the purple chest...), as he is there now: [PlayerCharacter.FollowerNow](#playercharacter). `Who`: Who it is. `X`: His place along x, world pixels, as Link's own. `Y`: His place along y, world pixels, as Link's own: his feet are 24 pixels lower. `Facing`: Which way he looks. `IsLeft`: Link has put him down or left him behind (the super bomb, the chest, the old man who waits): he does not walk along. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Facing Facing { get; init; }` | Which way he looks. |
+| `bool IsLeft { get; init; }` | Link has put him down or left him behind (the super bomb, the chest, the old man who waits): he does not walk along. |
+| `Follower Who { get; init; }` | Who it is. |
+| `int X { get; init; }` | His place along x, world pixels, as Link's own. |
+| `int Y { get; init; }` | His place along y, world pixels, as Link's own: his feet are 24 pixels lower. |
+
 <a id="fontgraphics"></a>
 ## FontGraphics
 
@@ -5554,6 +5661,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static GameStory Story { get; }` | The main story's rules, starting points and ending. |
 | `static TextRegistry Texts { get; }` | Every text of the text box: the game's messages by number, the mods' ([TextRegistry](#textregistry)). |
 | `static GameTime Time { get; }` | The world's time: the hour, the days, the seasons, the moon, the night (driven by the mod that makes time pass). |
+| `static ToolRegistry Tools { get; }` | What the game's items do to the world, for anything to do it anywhere ([Tool](#tool)), and the mods' own. |
 | `static TraitRegistry Traits { get; }` | The traits a creature may have: flying, huge, of fire... and the mods' own. |
 | `static UiLayer Ui { get; }` | What a mod shows over the game: its screens, HD drawings, notification cards, the debug overlay. |
 | `static Version Version { get; }` | The game's version (Triforge's own, major.minor.patch), as the launcher shows it. |
@@ -8556,6 +8664,15 @@ The game's main modules (main_module_index): what the game is doing as a whole. 
 | `Credits` | 26 |  |
 | `SpawnSelect` | 27 |  |
 
+<a id="gamemoment"></a>
+## GameMoment
+
+```csharp
+public sealed class GameMoment
+```
+
+A moment of the game kept in memory ([GameTrial.Remember](#gametrial)).
+
 <a id="gamemouse"></a>
 ## GameMouse
 
@@ -8840,6 +8957,7 @@ var problems = Game.Replay.Play(ReplayRecord.Load("race.tfreplay"));
 | `int Length { get; }` | The frames of the replay played (0 when none is). |
 | `int Position { get; }` | The frames recorded so far, or the frame of the replay played. |
 | `GameEvent Rewound { get; }` | The game is back where [GameReplay.Rewind](#gamereplay) was asked to go: the player has it from here. |
+| `GameTrial Trial { get; }` | The trial that goes on ([GameReplay.Try](#gamereplay), any mod's); null: none. |
 | `static string Folder { get; }` | The profile's replays folder. |
 
 **Methods**
@@ -8854,6 +8972,7 @@ var problems = Game.Replay.Play(ReplayRecord.Load("race.tfreplay"));
 | `void ShowGhost(GhostTrack track, PlayerColor color = PlayerColor.Blue)` | Shows Link's track of a replay over the game from now (its frame 0 now), in a player's color, where he was in the place Link is in: start the replay's start first ([ReplayRecord.StartOnly](#replayrecord)) to race it. |
 | `void StopPlaying()` | Stops the replay played: the player has the game from here. |
 | `ReplayRecord StopRecording()` | Stops recording: the replay, or null when none was recorded. |
+| `GameTrial Try()` | Puts the player's game aside to try something in it, from now as it is, as often as needed, and puts it back at the end ([GameTrial](#gametrial)). A recording going on ends. Null when it cannot: a trial goes on already, a replay is played, the game is going back, a game is played together, or none is on. |
 
 <a id="gamerules"></a>
 ## GameRules
@@ -9128,6 +9247,44 @@ Game.Events.Time.DayChanged.Subscribe(e => Game.Log.Write("Example", "A new day"
 |---|---|
 | `void SetHour(double hour)` | On to the next time the clock shows `hour` (0 .. 24), never back. |
 
+<a id="gametrial"></a>
+## GameTrial
+
+```csharp
+public sealed class GameTrial
+```
+
+The player's game put aside to try something in it ([GameReplay.Try](#gamereplay)): a test played until it works, a fight practiced, a jump shown before it is made. While it goes on nothing is written to the player's files and no achievement is earned; at its end their game is back as it was, to the pixel.
+
+```csharp
+var trial = Game.Replay.Try();
+if (trial == null)
+    return;   // not now: a replay plays, a game is played together, no game is on
+// ... Link lost: once more from the start
+trial.Again();
+// ... he won: the player's own game is back
+trial.End();
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `GameEvent Ended { get; }` | It is over and the player's game is back: [GameTrial.End](#gametrial) was called, it came to the title screen, or the program closes. |
+| `bool IsRunning { get; }` | It goes on: the player's game is still aside. |
+| `GameMoment Start { get; }` | The moment it began: the player's game as it was. |
+| `int TimesPutBack { get; }` | How often the game was put back in it. |
+| `GameEvent WasPutBack { get; }` | The game was put at a moment ([GameTrial.PutBack](#gametrial), [GameTrial.Again](#gametrial)): its next frame goes on from there. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Again()` | Back to its start ([GameTrial.Start](#gametrial)). |
+| `void End()` | Over: before the next frame the player's own game is back as it was. |
+| `void PutBack(GameMoment moment)` | Before the next frame the game is as it was then: Link, his things, the enemies, chance, the mods' data in the game file. A replay being recorded ends there; what a mod keeps in its own fields stays as it is. |
+| `GameMoment Remember()` | The game as it is now, to go back to it ([GameTrial.PutBack](#gametrial)): halfway through a long test. |
+
 <a id="gameview"></a>
 ## GameView
 
@@ -9253,6 +9410,7 @@ Every graphic of the game and the engine ([Game.Graphics](#game)): the graphics 
 | `FontGraphics Font { get; }` | The text box's letters. |
 | `IReadOnlyList<GamePiece> GamePieces { get; }` | Inside a look's drawing: the squares the game made its picture of the actor with this frame, the first in front of the next ones. Empty anywhere else. |
 | `ScreenGrade Grade { get; }` | The color grade over the game's picture: tint, night, fog, seasons. |
+| `int HudSide { get; }` | The pixels the picture has on each side of the HUD's 256 (0: the console's own picture). |
 | `int HudVScroll { get; }` | The HUD layer's (BG3's) vertical scroll the PPU draws with now (the item menu slides by it). |
 | `bool IsHudShown { get; }` | The game shows its HUD now (Link playing indoors or out, its menus and texts, the transitions, Link's death, the mirror's warp, a boss's prize; not behind the maps; the spotlight masks it as the game's own does): what a mod adds to the HUD with [GraphicsRegistry.DrawHud](#graphicsregistry) is drawn while this is true, to show and hide with it. |
 | `LinkGraphics Link { get; }` | Link's look (his sheet and palettes, .zspr files). |
@@ -9277,6 +9435,7 @@ Every graphic of the game and the engine ([Game.Graphics](#game)): the graphics 
 | `void DrawBackdropStill(ModImage image, int frame, int x, int y, bool flipX = false, bool flipY = false)` | Same as [GraphicsRegistry.DrawBackdrop](#graphicsregistry), and it stays at its place on the screen in the pictures the game's motion smoothing adds between two frames too, while the room and the wide camera move over it: what is very far away (the land under a tower, a sky). [GraphicsRegistry.DrawBackdrop](#graphicsregistry) moves with the wide camera in them and trembles by a pixel or two. |
 | `void DrawBackdropTiled(ModImage image, int frame, int offsetX, int offsetY)` | Fills the whole view's backdrop with a frame of a picture repeated, shifted by (offsetX, offsetY): e.g. a sky moving at half the camera's speed for depth (offsetX = -Game.Camera.X / 2). |
 | `void DrawBackdropWorld(ModImage image, int frame, int x, int y, bool flipX = false, bool flipY = false)` | Same as [GraphicsRegistry.DrawBackdrop](#graphicsregistry) at a world position: it goes with the ground, in the pictures the game's motion smoothing adds between two frames too (a floor, a pit's bottom, the sea under a bridge). |
+| `void DrawBesideHud(ModImage image, int frame, int x, int y)` | Same as [GraphicsRegistry.DrawHud](#graphicsregistry), over the whole width of the picture: beside the HUD too, where a wide screen shows more than the game's 256 pixels. (0, 0) is the HUD's top left, so the left side is below 0 and the right one from 256 on; how much there is tells [GraphicsRegistry.HudSide](#graphicsregistry). Above everything, the HUD included, in the game's colors whatever the time of day. The player's Move the HUD leaves it where it is. `Game.Graphics.DrawBesideHud(ModImage.Load("clock.png"), 0, -Game.Graphics.HudSide + 8, 16); // the picture's left edge` |
 | `void DrawGamePicture()` | Inside a look's drawing ([ILook](#ilook)): the game's own picture of the actor, as the game drew it this frame (its pieces, hidden for the look), drawn again (a look that adds to the game's picture instead of replacing it). |
 | `void DrawGamePicture(Func<GamePiece, GamePiece?> change)` | Inside a look's drawing: the game's picture of the actor with its pieces changed: each goes through `change`, which gives it back as it is, moved, turned, in other colors (`piece with { X = piece.X + 8 }`), or null to leave it out (a shadow, a weapon). |
 | `void DrawHud(ModImage image, int frame, int x, int y)` | Same as [GraphicsRegistry.DrawScreen](#graphicsregistry) on the HUD layer (the game's status bar and menus, which stay put when the wide camera moves the world), above everything (the HUD's tiles included). Draw it while [GraphicsRegistry.IsHudShown](#graphicsregistry) for a part of the game's HUD. The player can move it (the options' Move the HUD): a picture on a part of the game's HUD goes with it (out of the picture too, when that HUD is on a panel beside the game), the others are a part of their own under the mod's name (or the one it gives: [HudDrawings.AddPart](#huddrawings)). |
@@ -9297,6 +9456,8 @@ Every graphic of the game and the engine ([Game.Graphics](#game)): the graphics 
 | `RoomObjectPicture Object(RoomId room, RoomObjectId id, int sizeX = 0, int sizeY = 0, int layer = 0)` | Stretchable object `id`, stretched `sizeX` x `sizeY` (0-3 each way), drawn on layer `layer` (0 the main one, 1 the second) of game room `room`'s look. |
 | `bool PersonHasDirections(PersonId kind)` | A person has the game's four directions (else only his front view, whatever his facing). |
 | `PersonPicture PersonPicture(PersonId kind, Facing facing = Facing.Down, int frame = 0)` | A person's picture facing `facing`, frame 0 or 1, and where its top left is from his place. |
+| `ScreenCopy ReadGamePicture()` | The game's picture as last drawn, before the night, the HD effects and what mods draw at the window's size are put on it: its colors, pixel by pixel, to match a drawing to them. Null before the first one. It is a copy: ask for it when needed, not each frame. |
+| `void ReadWindow(Action<ScreenCopy> then)` | The next picture of the window, finished: with the night, the HD effects, the HUD and all the mods draw. `then` gets it once it is drawn, outside of the game's frames: keep it, save it, draw with it, and leave the game itself as it is. |
 | `void ResetAll()` | Every change of every graphic away. |
 | `RoomDrawing RoomDrawing(RoomId room)` | A game room drawn as the game's data has it, whatever is loaded now. |
 | `RoomDrawing RoomDrawing(RoomDefinition definition)` | A room drawn from `definition` as the game would draw it, whatever is loaded now: its tiles, what they do and their pictures. The definition is a room's ([Room.Definition](#room), [Room.Original](#room)), changed or not, or one made by the mod. |
@@ -10682,6 +10843,50 @@ What the A button does ([PlayerCharacter.ActionOfA](#playercharacter)).
 | `Dash` | 9 | Runs with the Pegasus boots. |
 | `Swim` | 10 | Swims faster. |
 
+<a id="linkbody"></a>
+## LinkBody
+
+```csharp
+public sealed class LinkBody
+```
+
+Link drawn whole: one picture for each of his poses, of any size, instead of the head, body and arms the game puts together. Every pose has as many pictures as wished, each shown as long as wished, or in step with the game's own. A pose without any is the game's. Made in code, or read from a drawing of Aseprite or a `.json` file beside a PNG, both read again when they are saved while the game runs. [LinkBody.SaveTemplate](#linkbody) writes one with all of his poses put together, to paint over.
+
+```csharp
+var hero = new LinkBody(ModImage.Load("hero.png"), 32, 48);          // cells of 32 x 48, counted from 0, row by row
+hero.Add(new PosePictures(BodyPose.Walking, 0) { Walks = false });   // he stands
+hero.Add(new PosePictures(BodyPose.Walking, 1, 2, 3, 4, 5, 6) { Times = [5], Facing = Facing.Down });
+Game.Link.Body = hero;
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `LinkBody(ModImage image, int width, int height)` | A body from a picture cut in cells. `image`: The picture: cells side by side, counted from 0, row by row. `width`: A cell's width, pixels. `height`: A cell's height, pixels. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int FootX { get; set; }` | Where the middle between his feet is in a cell, from its left. At first the cell's middle. |
+| `int FootY { get; set; }` | Where the ground under his feet is in a cell, from its top. At first the cell's bottom. |
+| `int Height { get; }` | A cell's height, pixels. |
+| `ModImage Image { get; set; }` | The picture with the cells. |
+| `int Left { get; set; }` | Pixels left free at the left of the picture, before the first cell of each row (for names, say). |
+| `IDictionary<MailColor, ModImage> Mails { get; }` | The same cells in the colors of a mail; without one for the mail he wears: [LinkBody.Image](#linkbody). |
+| `IReadOnlyList<PosePictures> Pictures { get; }` | The pictures of his poses. Of those that fit what he does, the one that asks the most is shown; of equals, the last one. |
+| `int Width { get; }` | A cell's width, pixels. |
+
+**Methods**
+
+| | |
+|---|---|
+| `LinkBody Add(PosePictures pictures)` | Adds the pictures of a pose. Returns The body, to add the next one. |
+| `bool Remove(PosePictures pictures)` | Takes pictures out again. |
+| `static LinkBody Load(string path)` | Reads a body from a file: a drawing of Aseprite, or a `.json` file. In a mod: [ModContext.LoadLinkBody](#modcontext). In Aseprite each tag is a pose, named in words: "walking down", "standing left", "swinging sword up", "running", "walking shield down" (only with a shield), "walking no shield". Without a direction it is for all four. Each frame is shown as long as it is in Aseprite; "game" in the name plays the frames in step with the game's own pose. A slice named "feet" tells where the ground under him is: the middle of its bottom. The `.json` file: [LinkBody.SaveTemplate](#linkbody) writes one. |
+| `static void SaveTemplate(string path, LinkLook look = null, int width = 48, int height = 48)` | Writes a PNG with every pose of a Link put together, head, body and arms in one, a row for each pose and direction with its name before it, and a `.json` file of the same name that tells which cells are which pose: paint over it, make the cells taller or give a pose more of them, and [LinkBody.Load](#linkbody) it. The game's own Link is the original game's: what is written is for painting over, and never goes into a mod as it is. `path`: The PNG to write. `look`: Whose poses; null: Link's as he looks now. His sword and shield are left out: the game draws them. `width`: A cell's width, pixels. `height`: A cell's height, pixels. There is room above his head for a taller one. |
+
 <a id="linkgraphics"></a>
 ## LinkGraphics
 
@@ -10880,6 +11085,51 @@ What a [LinkMove](#linkmove) goes over instead of being stopped or taken by it (
 | `Floors` | 1 | What is flat: pits, water, spikes, ice, belts, warps. Doors and stairs are then walls. |
 | `Ledges` | 2 | The edges of the high ground, which stop him from below and make him hop from above. |
 | `Walls` | 4 | Everything, walls too: the mod says where he may go ([PlayerCharacter.CanStandAt](#playercharacter)). |
+
+<a id="linkparts"></a>
+## LinkParts
+
+```csharp
+public enum LinkParts
+```
+
+The parts the game draws Link in ([PlayerCharacter.HiddenParts](#playercharacter)).
+
+| Value | | |
+|---|---|---|
+| `None` | 0 | None of him. |
+| `Body` | 1 | His body: head, arms and legs. |
+| `Held` | 2 | What he holds: his sword, a rod, a cane, the hammer, the bow... |
+| `Shield` | 4 | His shield. |
+| `Ground` | 8 | What is at his feet: his shadow, tall grass, ripples. |
+| `All` | 15 | All of him, as [PlayerCharacter.IsHidden](#playercharacter). |
+
+<a id="linkshown"></a>
+## LinkShown
+
+```csharp
+public struct LinkShown : IEquatable<LinkShown>
+```
+
+How the game showed Link in its last frame ([PlayerCharacter.Shown](#playercharacter)). `Pose`: The pose of his body. `Step`: Its step, from 0 ([PlayerCharacter.StepsOf](#playercharacter)). `Facing`: Which way he faces. `X`: Where he was drawn, world pixels: on stairs a little beside [PlayerCharacter.X](#playercharacter). `Y`: The top of his 16 x 24 picture, world pixels, his height above the ground not counted. `Z`: His height above the ground. `IsSeen`: False while he blinks out after a blow, wears the cape or is out of sight.
+
+**Constructors**
+
+| | |
+|---|---|
+| `LinkShown(BodyPose Pose, int Step, Facing Facing, int X, int Y, int Z, bool IsSeen)` | How the game showed Link in its last frame ([PlayerCharacter.Shown](#playercharacter)). `Pose`: The pose of his body. `Step`: Its step, from 0 ([PlayerCharacter.StepsOf](#playercharacter)). `Facing`: Which way he faces. `X`: Where he was drawn, world pixels: on stairs a little beside [PlayerCharacter.X](#playercharacter). `Y`: The top of his 16 x 24 picture, world pixels, his height above the ground not counted. `Z`: His height above the ground. `IsSeen`: False while he blinks out after a blow, wears the cape or is out of sight. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Facing Facing { get; init; }` | Which way he faces. |
+| `bool IsSeen { get; init; }` | False while he blinks out after a blow, wears the cape or is out of sight. |
+| `BodyPose Pose { get; init; }` | The pose of his body. |
+| `int Step { get; init; }` | Its step, from 0 ([PlayerCharacter.StepsOf](#playercharacter)). |
+| `int X { get; init; }` | Where he was drawn, world pixels: on stairs a little beside [PlayerCharacter.X](#playercharacter). |
+| `int Y { get; init; }` | The top of his 16 x 24 picture, world pixels, his height above the ground not counted. |
+| `int Z { get; init; }` | His height above the ground. |
 
 <a id="linkspeeds"></a>
 ## LinkSpeeds
@@ -12342,6 +12592,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void AddStartupScreen(Func<ModMenu> build)` | Same as [ModContext.AddStartupScreen](#modcontext) with a menu the mod describes (Back closes it). |
 | `void AddStartupScreen(Func<ModHdScreen> open)` | A screen in the game's startup: once every mod is loaded, before the title screen, the game waits until it closes (the mods' startup screens come one after the other, in load order). For what must be chosen before playing (a mode, a seed, a difficulty) and then holds for the whole run. |
 | `StatusEffect AddStatus(string id)` | An effect of the mod's own, to put on creatures and on Link ([StatusEffect](#statuseffect)): say how long it lasts and what it does. `var rooted = ctx.AddStatus("rooted"); (rooted.Name, rooted.Duration, rooted.Holds) = ("Rooted", 90, true);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
+| `Tool AddTool(string id, string name = null)` | A tool of the mod's own ([Tool](#tool)): what it does to the world, for anything to use anywhere. `var stomp = ctx.AddTool("stomp", "Stomp"); stomp.Works = ToolWork.Pegs \| ToolWork.Pots \| ToolWork.CrackedWalls; stomp.Use(Game.Link.X, Game.Link.Y, reach: 32);` `id`: Its name: letters, digits and '_'. `name`: Its name to show; null: its id. |
 | `Trait AddTrait(string id)` | A trait of the mod's own, to put on any creature ([Trait](#trait)): give it its numbers, its colors and what it does. `var ghostly = ctx.AddTrait("ghostly"); (ghostly.Name, ghostly.Speed, ghostly.Hover) = ("Ghostly", 1.3, 6);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `WaveCounter AddWaveCounter(string id = "waves", string name = null)` | The wave and who is left, on the HUD while waves run ([WaveCounter](#wavecounter)). `id`: Its name in the player's settings: letters, digits and '_', never changed once the mod is out. `name`: Its name as the player reads it where the HUD is moved; null: the mod's. |
 | `WaveSet AddWaves(string id)` | A fight in waves ([WaveSet](#waveset)): add its waves, then start it, or give it to a room ([RoomTypeRegistry.Waves](#roomtyperegistry)). `var pit = ctx.AddWaves("pit"); pit.Add().With(Game.Enemies[EnemyId.Octorok], 4); pit.Add().With(Game.Enemies[EnemyId.Octorok], 2, Game.Traits.Elite);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
@@ -12351,6 +12602,7 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `ModWorld CreateWorld(string id)` | Creates a new overworld of the mod (see [ModWorld](#modworld)). |
 | `AsepriteFile LoadAseprite(string relativePath)` | Reads a drawing of Aseprite in the mod's folder: its layers, its frames with their times, its tags as animations ([AsepriteFile](#asepritefile)). |
 | `ModImage LoadImage(string relativePath, int frameWidth = 0, int frameHeight = 0)` | Loads a PNG of the mod's folder, cut in frames of frameWidth x frameHeight (0 = whole picture). |
+| `LinkBody LoadLinkBody(string relativePath)` | Reads a Link drawn whole, a picture for each pose, from a drawing of Aseprite or a .json file in the mod's folder: for [PlayerCharacter.Body](#playercharacter) ([LinkBody.Load](#linkbody)). |
 | `ShaderTexture LoadShaderTexture(string relativePath, bool mipmaps = false)` | Loads a PNG of the mod's folder for its shaders, its four channels as they are. `mipmaps`: Smaller copies are made too, for a picture drawn smaller than it is. |
 | `TiledMap LoadTiledMap(string relativePath)` | Reads a map of Tiled in the mod's folder, to put into a room or an overworld or to make a world of ([TiledMap](#tiledmap)). |
 | `void Log(string message)` | Writes a line to Mods/mods.log under the mod's id. |
@@ -12563,6 +12815,7 @@ A picture for mods' sprites, cut into frames of the same size laid out left to r
 | `uint[] GetPixels()` | The picture's pixels, RGBA (0xAABBGGRR, alpha 0 where nothing is drawn), row by row. |
 | `ModImage Half()` | Half the size (a small version: a boss as big as the other enemies): each 2 x 2 block becomes the color most of it has (dark outline pixels win a tie, so the outline stays), transparent when most of it is. |
 | `ModImage Recolor(Func<uint, uint> color)` | Every drawn pixel's color changed (e.g. an ice version: `c => Tint(c, ...)`), transparent kept. |
+| `void SavePng(Stream to)` | Writes the picture as a PNG, see-through where it is. |
 | `uint[] SoftPixels()` | The same with each pixel's own alpha: for a picture with soft edges or see-through parts. |
 | `static ModImage Compose(int width, int height, params (ModImage, int, int, int, int, int, int, (bool, bool))[] pieces)` | A new picture of `width` x `height` with pieces of other pictures drawn into it in order (later over earlier): (picture, its x, y, w, h, where to put it, flipped or not). |
 | `static ModImage Load(string path, int frameWidth = 0, int frameHeight = 0)` | Loads a PNG file; frameWidth / frameHeight cut it into frames (0 = the whole picture). A drawing of Aseprite (.aseprite, .ase) too: the layers it shows, in its own frames (its animations: [AsepriteFile](#asepritefile)). |
@@ -13029,6 +13282,7 @@ spear.Equip();
 | `IList<WeaponStroke> Strokes { get; }` | One after the other, as the button is pressed again in time; after the last, the first. Add, change and take away as you like. |
 | `PictureStyle Style { get; set; }` | How it is drawn besides: light, tint, size. Its angle and its place are the stroke's. |
 | `WeaponSwing Swing { get; }` | The stroke going on; null: none. |
+| `Tool Tool { get; set; }` | What its strokes do to the world where they go, as this tool does it: `Game.Tools.Hammer` drives in pegs, `Game.Tools.Fire` lights torches. The enemies are hit by the stroke, not by the tool. Null (default): only what [ModWeapon.Breaks](#modweapon) says. |
 
 **Methods**
 
@@ -14167,6 +14421,28 @@ A player who left a session, and why. `Peer`: The player. `Reason`: Why.
 | `Peer Peer { get; init; }` | The player. |
 | `string Reason { get; init; }` | Why. |
 
+<a id="pegargs"></a>
+## PegArgs
+
+```csharp
+public struct PegArgs : IEquatable<PegArgs>
+```
+
+A peg driven in ([WorldEvents.PegPounded](#eventhub-worldevents)). `X`: Where, x (world pixels, its middle). `Y`: Where, y.
+
+**Constructors**
+
+| | |
+|---|---|
+| `PegArgs(int X, int Y)` | A peg driven in ([WorldEvents.PegPounded](#eventhub-worldevents)). `X`: Where, x (world pixels, its middle). `Y`: Where, y. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int X { get; init; }` | Where, x (world pixels, its middle). |
+| `int Y { get; init; }` | Where, y. |
+
 <a id="perk"></a>
 ## Perk
 
@@ -14649,6 +14925,7 @@ A person's look of one's own ([ActorQuery.Spawn](#actorquery)): a picture whose 
 | `int FramesPerRow { get; }` | The walking frames of a row. |
 | `int FrameWidth { get; }` | A frame's width, pixels. |
 | `bool HasDirections { get; }` | It has the four facings (else its front only). |
+| `int HeadRows { get; init; }` | How many pixel rows from the top of him are his head (a person of the game's size: 13). Set, he can swim ([Companion.InWater](#companion)): his head on Link's swimming body, in his own colors. 0 (default): he has none that fits one, as an animal; give him [Companion.SwimLook](#companion) then. |
 | `ModImage Image { get; }` | Its picture (the frames, as [ModImage](#modimage) holds them). |
 
 <a id="personmove"></a>
@@ -14892,9 +15169,12 @@ Link, the player's character ([Game.Link](#game)): where he is (world pixels, on
 | `int Arrows { get; set; }` | His arrows. |
 | `int ArrowUpgrades { get; set; }` | The arrows he can carry more than the game's 30 (the fairy's upgrades, and a mod's), 0-99. |
 | `int Blinking { get; }` | He flashes after being hurt (frames left). |
+| `LinkBody Body { get; set; }` | Link drawn whole: a picture of any size for each pose, with as many frames as wished, instead of the game's head, body and arms ([LinkBody](#linkbody)). His sword and shield stay the game's, unless the pictures have their own ([PosePictures.Hides](#posepictures)). A pose it has no picture for is the game's. Null: the game's Link. Where [PlayerCharacter.BodyPicture](#playercharacter) has a picture, that one is shown. `Game.Link.Body = context.LoadLinkBody("Content/hero.aseprite");` |
+| `Func<LinkShown, ActorPicture> BodyPicture { get; set; }` | A mod's pictures for his body, of any size and any colors, in its place among his things: before what he holds behind him and behind what he holds before him. Asked each frame; null for a pose: the game's body. Null: the game's body in all of them. The picture's place is from Link's own, its height counted by the game. It is not drawn while he blinks or is out of sight. `var tall = new Dictionary<BodyPose, ActorPicture> { [BodyPose.Walking] = new(ModImage.Load("tall.png"), -4, -8) }; Game.Link.BodyPicture = link => tall.GetValueOrDefault(link.Pose);` |
 | `int Bombs { get; set; }` | His bombs. |
 | `int BombUpgrades { get; set; }` | The bombs he can carry more than the game's 10 (the fairy's upgrades, and a mod's), 0-99. |
 | `int BonusHealth { get; }` | All the hearts lent by mods now (eighths). |
+| `bool CanAct { get; }` | He can begin one of these now ([PlayerCharacter.Dash](#playercharacter), [PlayerCharacter.SpinAttack](#playercharacter), [PlayerCharacter.SwingSword](#playercharacter), [PlayerCharacter.Use](#playercharacter), [PlayerCharacter.Dig](#playercharacter)): he is on his feet with his hands free, not hurt, not a bunny, not in a doorway or in the water, and no text or menu is open. |
 | `bool CanOpenMenu { get; }` | Start would open the item menu now: he walks around and is free (no medallion spell, not held still, the menu not blocked, outdoors no special entrance opening). Where he is: [Game.World](#game). |
 | `LinkMove CurrentMove { get; }` | The move of a mod's that carries him now ([ModContext.AddMove](#modcontext)); null: none. [PlayerCharacter.State](#playercharacter) is then [LinkState.Ground](#linkstate). |
 | `int DashCharge { get; set; }` | The Pegasus dash's charge, the frames left before he runs (29 as it starts, while [PlayerCharacter.State](#playercharacter) is StartDash). Lower it to make the dash charge faster. |
@@ -14902,8 +15182,10 @@ Link, the player's character ([Game.Link](#game)): where he is (world pixels, on
 | `override Facing Facing { get; set; }` | The way Link faces. Set: he turns at once. |
 | `override int Floor { get; set; }` | The floor Link is on in rooms with two levels: 0 the upper, 1 the lower (sprites count it the same way). |
 | `Follower Follower { get; set; }` | Who follows him (kept with the game file). Set: the game takes the new one as it loads the next place (its look and its place behind Link). |
+| `FollowerPlace FollowerNow { get; }` | Him as he is there now, to draw something behind or before him, or to stand in line with him; null: nobody walks with Link. |
 | `override int Health { get; set; }` | His health in eighths of a heart (8: one heart), from 0 to [PlayerCharacter.MaxHealth](#playercharacter). |
 | `int HeartPieces { get; set; }` | Heart pieces toward the next container (0-3). |
+| `LinkParts HiddenParts { get; set; }` | The parts of him the game does not draw: his body alone, so that a mod's own body has the game's sword and shield, or his sword alone. It stays until set back. He strikes, blocks and is hurt as ever. `Game.Link.HiddenParts = LinkParts.Shield; // his shield on his back: not seen, it still blocks` |
 | `override Box HitBox { get; }` | His body, 16 x 16 at his feet. |
 | `override bool IsAlive { get; }` | His health is above 0. |
 | `bool IsBunny { get; }` | He is a bunny (the Dark World without the Moon Pearl). |
@@ -14928,6 +15210,8 @@ Link, the player's character ([Game.Link](#game)): where he is (world pixels, on
 | `(int, int) ScreenCenter { get; }` | His middle on the game's view (his body, raised by his height): to draw around him. |
 | `int ScreenX { get; }` | His position on the game's 256-wide view (the wide sides are negative / past 256), his body's top left. |
 | `int ScreenY { get; }` | His place on the game's view, y. |
+| `Facing? ShieldSide { get; }` | The side of him his shield covers now: where he faces, or, while he strikes, the side it has moved to. Null when it stops nothing: he has none, carries something or is a bunny. What each shield stops: [Projectile](#projectile). |
+| `LinkShown Shown { get; }` | How the game showed him in its last frame: the pose it chose, whatever he does, also while a mod hides him ([PlayerCharacter.IsHidden](#playercharacter), [PlayerCharacter.HiddenParts](#playercharacter)). To draw a mod's picture for each pose. |
 | `LinkSpeeds Speeds { get; }` | How fast he walks and dashes, in pixels a frame. |
 | `int SpinCharge { get; set; }` | The sword's spin attack charge while B is held (it is ready at 48). |
 | `LinkState State { get; }` | What he is doing, as the game's player states. |
@@ -14949,6 +15233,8 @@ Link, the player's character ([Game.Link](#game)): where he is (world pixels, on
 | `int BonusHealthOf(ModContext ctx, string name)` | The health a mod gave him under a name ([PlayerCharacter.SetBonusHealth](#playercharacter)), in eighths of a heart. |
 | `bool CanStandAt(int x, int y)` | His feet would stand on floor with his body's top left at (`x`, `y`), world pixels of the place he is in: no wall, ledge, door, pit, deep water or spikes there. For a [LinkMove](#linkmove) to know where it may end. |
 | `override void Damage(int amount)` | Hurt as a sprite's touch hurts him, on the game's next frame (blinking, the sound, the game over at 0); his mail does not lessen it. |
+| `bool Dash(Facing? way = null, int charge = 0)` | He runs as with the Pegasus Boots, whether he has them or not: until he meets something, the player presses another way, or [PlayerCharacter.StopDash](#playercharacter). No button is held for it. He bursts piles of rocks and shakes trees as he does with the boots. `way`: Which way; null: the way he faces. `charge`: Frames he runs on the spot first, 0 (default: off at once) to 29 (the game's). Returns False: he cannot now. |
+| `bool Dig()` | He digs in front of him, as with the shovel, whether he has it or not. False: he cannot now. |
 | `void ForceBunny()` | He is a bunny at once, as he is in the Dark World without the Moon Pearl, and until something ends it. |
 | `void ForceNotBunny()` | He is no longer a bunny, at once (the game's own way out of it). |
 | `void Heal(int amount)` | Heals him (eighths of a heart), with the game's heart refill. |
@@ -14959,8 +15245,13 @@ Link, the player's character ([Game.Link](#game)): where he is (world pixels, on
 | `bool Receive(ReceiptId receipt)` | He holds up a game item (as in Game.Events.Player.ItemGiving) and gets it with its text, as from a chest. Only while he walks around ([WorldRegistry.IsPlaying](#worldregistry)); false otherwise (call it again later). Game.Events.Player.ItemGiving is raised with an [ItemSourceKind.Other](#itemsourcekind) source. |
 | `bool ReceivePicture(ModImage image, int frame = 0)` | He holds up a mod's picture (a 16 x 16 frame) as a chest's item, with the item fanfare; nothing of the game's is given (the mod gives what it stands for). A text shown then (Game.Texts.Show) comes once he has put it down. Only while he walks around ([WorldRegistry.IsPlaying](#worldregistry)); false otherwise (call it again later). The game's item events are not raised. |
 | `void SetBonusHealth(ModContext ctx, string name, int eighths)` | Heart containers the mod lends Link under a name of its own (eighths of a heart; 0 takes them back): added full, never written into the game's save, several mods' adding up (all of them: [PlayerCharacter.BonusHealth](#playercharacter)). Lend them again when a game file starts (Game.Events.Game.FileStarted). |
+| `bool SpinAttack()` | He does the spin attack with his sword, without charging it. False: he cannot now, or has no sword. |
+| `void StopDash()` | He stops running at once. |
+| `bool SwingSword()` | He swings his sword once. False: he cannot now, or has no sword. |
 | `void TellAction(LinkAction what, Actor who = null)` | Something of the mod's waits for A where Link stands (a board, a character it talks for itself): [PlayerCharacter.ActionOfA](#playercharacter) gives it instead of the game's own. Told at each frame it does, from Input.Read or Frame.Starting. |
+| `bool Use(ItemId item, bool free = true)` | He uses one of the game's items, as if it were on Y: the hammer's blow, the hookshot, a medallion... The player's item stays on Y. The bottle ([ItemRegistry](#itemregistry)), the cape and the Cane of Byrna cannot be: the game ends those by the item on Y. `item`: The item. [ItemId.Mushroom](#itemid) is the magic powder, [ItemId.Flute](#itemid) calls the bird; to dig: [PlayerCharacter.Dig](#playercharacter). `free`: True (default): whether he has it or not, and it takes no magic, bomb or arrow. False: only if he has it, at its cost. Returns False: he cannot now, or that item cannot be used so. |
 | `bool Wear(Equipment e, int level)` | Wears that sword / shield / armor level (1.. the best owned; armor 0..), a lesser one by choice: the game plays with it, the story's checks and the save keep the best owned ([ItemRegistry.BestOwned](#itemregistry)). False: not owned, or not now (no game played). [ItemRegistry.Level](#itemregistry) is the one worn. |
+| `static Facing ShieldSideWhen(Facing facing, bool swordOut)` | The side his shield would cover facing that way, his sword out or not (the option for a left-handed Link counted). |
 | `static int StepsOf(BodyPose pose)` | How many steps a pose has. |
 
 <a id="playercolor"></a>
@@ -15096,6 +15387,40 @@ The player's buttons of the coming frame, for a mod to press in the player's pla
 |---|---|
 | `Buttons ByPlayer { get; }` | What the player really holds. |
 | `Buttons Held { get; set; }` | What the game takes for it: set it to press or release buttons. |
+
+<a id="posepictures"></a>
+## PosePictures
+
+```csharp
+public sealed class PosePictures
+```
+
+The pictures of one of Link's poses in a [LinkBody](#linkbody), and when they are shown.
+
+**Constructors**
+
+| | |
+|---|---|
+| `PosePictures(BodyPose pose, params int[] cells)` | The pictures of a pose, for all four directions until [PosePictures.Facing](#posepictures) is set. `pose`: The pose the game shows. `cells`: The cells of the body's picture, in the order they are shown. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int[] Cells { get; set; }` | The cells, in the order they are shown. |
+| `Facing? Facing { get; set; }` | Only when he faces there; null: every way. |
+| `bool FlipX { get; set; }` | Drawn the other way round: one side's pictures for both. |
+| `bool? HasShield { get; set; }` | Only when he has a shield (true) or none (false); null: both. |
+| `LinkParts Hides { get; set; }` | What of the game's is not drawn with them: his shield or his sword, when the pictures have their own. |
+| `ModImage Image { get; set; }` | A picture of their own with cells of the body's size; null: the body's. |
+| `int OffsetX { get; set; }` | How far to the right of his place they are drawn, pixels. |
+| `int OffsetY { get; set; }` | How far below his place they are drawn, pixels. |
+| `BodyPose Pose { get; set; }` | The pose of the game's they are for. |
+| `bool Repeats { get; set; }` | With [PosePictures.Times](#posepictures): from the first again after the last; false: the last one stays. |
+| `bool? Runs { get; set; }` | Only while he runs with the Pegasus Boots (true) or does not (false); null: both. |
+| `int[] Times { get; set; }` | How many of the game's frames (60 a second) each is shown, the last number for the rest; null: in step with the game's own pictures of the pose, so that a swing ends when the game's does. |
+| `bool? Walks { get; set; }` | Only while he walks (true) or stands (false); null: both. (The game's pose for both is [BodyPose.Walking](#bodypose).) |
+| `Func<LinkShown, bool> When { get; set; }` | Anything else asked for them; null: nothing. |
 
 <a id="precipitation"></a>
 ## Precipitation
@@ -18117,6 +18442,39 @@ The 256 colors on the screen now (the game's palette buffer: 0-127 the scenery's
 |---|---|
 | `IEnumerator<uint> GetEnumerator()` | Walks the 256 colors on the screen now (RGBA, 0xAABBGGRR). |
 
+<a id="screencopy"></a>
+## ScreenCopy
+
+```csharp
+public sealed class ScreenCopy
+```
+
+A copy of a picture shown: the game's ([GraphicsRegistry.ReadGamePicture](#graphicsregistry)) or the window's ([GraphicsRegistry.ReadWindow](#graphicsregistry)).
+
+```csharp
+var seen = Game.Graphics.ReadGamePicture();
+uint ground = seen.Average(seen.Width / 2 - 8, seen.Height - 16, 16, 16);
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `int Height { get; }` | Its height, pixels. |
+| `uint this[int x, int y] { get; }` | A pixel's color, 0xAABBGGRR; 0 outside of it. |
+| `int Scale { get; }` | How many of its pixels one of the game's is, across and down (the game's picture: 1, on its tilted maps up to 4). |
+| `int Width { get; }` | Its width, pixels. |
+
+**Methods**
+
+| | |
+|---|---|
+| `uint Average(int x, int y, int width, int height)` | The mean color of a rectangle, 0xAABBGGRR, its parts outside of the picture left out; 0 when all of it is. |
+| `uint[] GetPixels()` | All of its pixels, 0xAABBGGRR, row by row: a copy. |
+| `ModImage Image()` | All of it as a picture to draw. |
+| `ModImage Image(int x, int y, int width, int height)` | A part of it as a picture to draw, in the game's 32768 colors. `x`: Its left. `y`: Its top. `width`: Its width. `height`: Its height. |
+| `void SavePng(Stream to)` | Writes it as a PNG. |
+
 <a id="screenfinger"></a>
 ## ScreenFinger
 
@@ -19196,6 +19554,7 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `bool IsActive { get; }` | It runs its normal behavior (not dying, stunned, carried, falling...). |
 | `override bool IsAlive { get; }` | There and acting: active, carried by Link or stunned (not dying, falling, burning, nor being set up). |
 | `bool IsBossPart { get; set; }` | Part of a boss of several bodies, or a boss: a boss dying does not kill it with the others, the arrows do not stick in it, the boomerang and hookshot are given to it. |
+| `bool IsFairTarget { get; }` | Something of a mod's may go for it and hit it: an enemy or a boss, awake, that can be hurt at all. Not a shot, a person, a boss that is beaten already or what only belongs to a boss's fight (Ganon's trident and bats, the bat that leaves Agahnim, Agahnim's doubles): the game could never go on without those. To ask before an attack of your own; [Sprite.HurtBy](#sprite) and [Sprite.Hurt](#sprite) leave out the parts of a fight by themselves. |
 | `bool IsFrozen { get; set; }` | It is frozen in ice (stunned by the ice rod): the hammer shatters it. |
 | `bool IsHit { get; }` | It was just hit and flashes. |
 | `bool IsInGameSlot { get; }` | It is in one of the game's sixteen slots. What the game itself makes takes one: what an enemy drops or throws, a trap's enemies. All taken, nothing more comes (but in rooms joined into one, [RoomRegistry.SetBigRoom](#roomregistry), where there is always room). |
@@ -19285,8 +19644,9 @@ A sprite: every enemy, boss, person, pickup, prop, trap and projectile of the ga
 | `void Draw(ModImage image, int frame = 0, bool flipX = false, int offsetX = 0, int offsetY = 0)` | Draws a frame of a picture at its place (its feet at the bottom center of the frame, raised by [Sprite.Z](#sprite)), behind or in front of the scenery like the game's sprites, flashing while hit. Call it every frame: what is drawn only lasts one frame. |
 | `void DrawShadow()` | Draws the game's small round shadow under it. |
 | `Way FindWay(int x, int y, int reach = 512, Func<int, int, bool> avoid = null)` | The way it could walk to a place, without going: to know whether it can get there and how long it is, or to follow by the mod's own means. A search takes a moment of the frame when the way is long: not each frame for many sprites. |
-| `void Hurt(Weapon weapon)` | Hit with one of the game's weapons: what that weapon does to this kind of enemy (damage, stun, freeze, no effect...) as the game decides it, with the hit flash and recoil. Nothing while it flashes. |
-| `bool HurtBy(int amount, IPlaced from = null, int push = 32)` | Hit by something else than Link (another creature, a mod's trap): it loses health, flashes and is pushed back as by his sword, and dies as the game's enemies do. Nothing while it flashes, or when nothing can hurt it. `amount`: Health taken away (the Fighter's Sword takes 2, the Master Sword 4). `from`: What hits it: it is pushed away from there; null: it is not pushed. `push`: How hard, in 1/16 pixel a frame. Returns True when it was hurt. |
+| `void Hurt(Weapon weapon)` | Hit with one of the game's weapons: what that weapon does to this kind of enemy (damage, stun, freeze, no effect...) as the game decides it, with the hit flash and recoil. Nothing while it flashes, nor to what [Sprite.IsFairTarget](#sprite) leaves out of a boss's fight. |
+| `bool HurtBy(int amount, IPlaced from = null, int push = 32)` | Hit by something else than Link (another creature, a mod's trap): it loses health, flashes and is pushed back as by his sword, and dies as the game's enemies do. Nothing while it flashes, when nothing can hurt it, to a boss beaten already, and to what only belongs to a boss's fight (Ganon's trident and bats, the bat that leaves Agahnim, Agahnim's doubles). `amount`: Health taken away (the Fighter's Sword takes 2, the Master Sword 4). `from`: What hits it: it is pushed away from there; null: it is not pushed. `push`: How hard, in 1/16 pixel a frame. Returns True when it was hurt. |
+| `bool IsFairTargetFor(Weapon weapon)` | The same for one of the game's weapons, which does nothing to some enemies: true when it would do something to this one (hurt, stun, freeze it). An enemy of a mod's own: as [Sprite.IsFairTarget](#sprite). |
 | `override void Kill()` | Defeated: death animation, sound and maybe a drop, like the game's enemies. A boss of the game ends as by Link's last blow: its explosions, its heart container once its other parts are beaten too, its room marked. |
 | `bool LeaveGameSlot()` | Leaves its slot among the game's sixteen to what the game makes: it goes on in one past them, the same sprite with all that it has (this object too; its [Sprite.Slot](#sprite) is another). For a mod that puts many in one place. False, and nothing is changed: it is past them already, it is a boss (its code counts on its slot), Link holds it or is in it (a pipe), or no slot is left. Not from what a sprite does in its turn (its Update, its Behavior), where it is false too: from Game.Events.Frame.Ended, for one. |
 | `void LoseLink(int frames)` | For the next `frames` frames it does not know where Link is: it wanders, looks for him in other places, cannot touch him; his blows still reach it. Its own behavior runs as usual otherwise (a guard walks on, a skeleton hops about). Renew it for as long as it should last; 0: it sees him again. |
@@ -21189,7 +21549,8 @@ Tiles of the mods: behaviors and pictures, per 8-pixel tile, beyond the game's g
 
 | | |
 |---|---|
-| `TileBehavior? BehaviorAt(int x, int y)` | What the 8-pixel tile at world pixel (x, y) of the place Link is in does (the game's or a mod's): outdoors anywhere in the area loaded, indoors in the room (either level: water and pits win). Null where nothing is known (outside the area). Read only: e.g. to find ground to spawn on. |
+| `TileBehavior? BehaviorAt(int x, int y)` | What the 8-pixel tile at world pixel (x, y) of the place Link is in does (the game's or a mod's): outdoors anywhere in the area loaded, indoors in the room or any room joined to it (either level: water and pits win; one level alone: [TileRegistry.BehaviorAt](#tileregistry)). Null where nothing is known (outside the area). Read only: e.g. to find ground to spawn on. |
+| `TileBehavior? BehaviorAt(int x, int y, int floor)` | The same on one level of a room with two ([Actor.Floor](#actor): 0 the upper, 1 the lower): what is there for one who stands on that level. In every room of a joined floor ([BigRoom](#bigroom)), as its doors, blocks and holes are now, whichever Link is in. Null outside of the room or the joined floor. Outdoors the level does not count. `bool isWall = Game.World.Tiles.BehaviorAt(Game.Link.X + 8, Game.Link.Y + 28, Game.Link.Floor) == TileBehavior.Solid;` |
 | `void ClearPicture(ModWorld world, int x, int y, int w, int h, bool darkWorld = false)` | Takes away the pictures' tiles of a w x h pixel rectangle outdoors (both layers): the game's show again. |
 | `void ClearPictureInRoom(RoomId room, int x, int y, int w, int h)` | Takes away the pictures' tiles of a w x h pixel rectangle of a room (both layers). |
 | `AreaId? LookAt(ModWorld world, int x, int y, bool darkWorld = false)` | The area the map's tile at a world pixel is shown as by [TileRegistry.SetLook](#tileregistry); null: as its place shows it. |
@@ -21259,6 +21620,221 @@ The game's title screen (`Game.Ui.Title`): the triforce, the logo and the sword 
 | `void ReplaceWithPicture(string path)` | A title of one's own: a picture file (its full path) over the whole view, "Press Start" under it once the title waits. |
 | `void Show()` | Back to the title from anywhere (as the pause menu's Reset: a game playing is left unsaved). |
 | `bool ToFileSelect()` | Leaves the title for the file select, as Start does there (the music fades, the file select builds itself); false when the title is not on (the attract mode, a game playing). |
+
+<a id="tool"></a>
+## Tool
+
+```csharp
+public sealed class Tool
+```
+
+What an item does to the world, without the item: the hammer drives in pegs, the fire lights torches, the shovel digs. Anything can use one, anywhere on the area or in the room: Link, a companion, an enemy, a weapon, a trap ([Tool.Use](#tool)). The game's are in [Game.Tools](#game), and can be changed; a mod adds its own ([ModContext.AddTool](#modcontext)).
+
+```csharp
+Game.Tools.Hammer.Use(Game.Link.X, Game.Link.Y);   // drives in a peg, breaks a pot, cracks a frozen enemy
+Game.Tools.Fire.UseAhead(Game.Link);               // lights the torch he faces
+
+var stomp = ctx.AddTool("stomp", "Stomp");
+stomp.Works = ToolWork.Pegs | ToolWork.Pots | ToolWork.CrackedWalls | ToolWork.Enemies;
+stomp.HitsAs = Weapon.Quake;
+stomp.Use(Game.Link.X + 8, Game.Link.Y + 16, reach: 40, by: Game.Link);
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<ToolUse, ToolHit, bool> CanDo { get; set; }` | May it do this, here? Asked for each thing; null: always. |
+| `int Damage { get; set; }` | What it takes from them when neither [Tool.HitsAs](#tool) nor [Tool.HitsAsHammer](#tool) says so (the Fighter's Sword: 2). |
+| `Action<ToolUse, ToolHit> Did { get; set; }` | It did something to one thing. |
+| `string FullId { get; }` | Its name among all: "MyMod.stomp"; the game's: "hammer". |
+| `StatusEffect Gives { get; set; }` | What it puts on whom it hits; null: nothing. |
+| `Weapon? HitsAs { get; set; }` | With [ToolWork.Enemies](#toolwork): the game's weapon it hits them as, by that weapon's own rules (stun, freeze, burn...); null: with [Tool.Damage](#tool). |
+| `bool HitsAsHammer { get; set; }` | It hits them as the game's hammer: a frozen enemy breaks, a Terrorpin turns over, a mask cracks. |
+| `string Id { get; }` | Its name among the mod's, or the game's. |
+| `Mod Mod { get; }` | The mod that added it; null: it is the game's. |
+| `string Name { get; set; }` | Its name to show. |
+| `double Power { get; set; }` | What the game's weapon would take, times this (1). |
+| `int Push { get; set; }` | How hard they are pushed away, in 1/16 pixel a frame (32). |
+| `SoundEffect? Sound { get; set; }` | What is heard at each use; null: only what it does. |
+| `Action<ToolUse> Used { get; set; }` | It is used: for what no [ToolWork](#toolwork) does, in [ToolUse.Area](#tooluse). |
+| `ToolWork Works { get; set; }` | What it does. The game's can be changed too, for every use of them by a mod (not for the item in Link's hand). |
+
+**Methods**
+
+| | |
+|---|---|
+| `IReadOnlyList<ToolHit> Finds(Box area, int? floor = null)` | What it would find to do in a box now, without doing it. |
+| `override string ToString()` | Its full id. |
+| `ToolUse Use(Box area, int? floor = null, IPlaced by = null)` | Used on all that a box touches (world pixels). |
+| `ToolUse Use(int x, int y, int reach = 6, int? floor = null, IPlaced by = null)` | Used at a place (world pixels), on all that is within `reach` pixels of it. What one frame cannot redraw is done over the next ones by itself. `x`: Where, x. `y`: Where, y. `reach`: How far around it, pixels (6). `floor`: In a room: 0 the upper floor, 1 the lower; null: that of `by`, or Link's. `by`: Who uses it; it never hits itself, and enemies are pushed away from it. |
+| `ToolUse UseAhead(IPlaced by, int ahead = 16, int reach = 8)` | Used by somebody on what is in front of him, `ahead` pixels from his middle. |
+
+<a id="tooldidargs"></a>
+## ToolDidArgs
+
+```csharp
+public struct ToolDidArgs : IEquatable<ToolDidArgs>
+```
+
+What a tool did to one thing ([WorldEvents.ToolDid](#eventhub-worldevents)). `Use`: The use. `Hit`: The thing, and what was done to it.
+
+**Constructors**
+
+| | |
+|---|---|
+| `ToolDidArgs(ToolUse Use, ToolHit Hit)` | What a tool did to one thing ([WorldEvents.ToolDid](#eventhub-worldevents)). `Use`: The use. `Hit`: The thing, and what was done to it. |
+
+**Properties**
+
+| | |
+|---|---|
+| `ToolHit Hit { get; init; }` | The thing, and what was done to it. |
+| `ToolUse Use { get; init; }` | The use. |
+
+<a id="toolhit"></a>
+## ToolHit
+
+```csharp
+public struct ToolHit : IEquatable<ToolHit>
+```
+
+One thing a tool does something to. `Work`: What it does to it. `X`: Where, x (world pixels). `Y`: Where, y. `Sprite`: The enemy, the switch or the thing taken; null: it is of the ground or of the room.
+
+**Constructors**
+
+| | |
+|---|---|
+| `ToolHit(ToolWork Work, int X, int Y, Sprite Sprite = null)` | One thing a tool does something to. `Work`: What it does to it. `X`: Where, x (world pixels). `Y`: Where, y. `Sprite`: The enemy, the switch or the thing taken; null: it is of the ground or of the room. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Sprite Sprite { get; init; }` | The enemy, the switch or the thing taken; null: it is of the ground or of the room. |
+| `ToolWork Work { get; init; }` | What it does to it. |
+| `int X { get; init; }` | Where, x (world pixels). |
+| `int Y { get; init; }` | Where, y. |
+
+<a id="toolregistry"></a>
+## ToolRegistry
+
+```csharp
+public sealed class ToolRegistry : IEnumerable<Tool>, IEnumerable
+```
+
+The game's tools and those of all mods ([Game.Tools](#game)).
+
+**Properties**
+
+| | |
+|---|---|
+| `Tool Bomb { get; }` | Opens cracked walls and floors, cuts plants, turns switches, hurts. No blast is seen: for the game's own bomb, [GameEffects.PlaceBomb](#gameeffects). |
+| `Tool Boomerang { get; }` | Stuns enemies, turns switches, brings Link what lies there. |
+| `Tool Dash { get; }` | Bursts piles of rocks, opens cracked walls, shakes trees: what Link does as he runs into things. |
+| `Tool Fire { get; }` | Lights torches, burns enemies. |
+| `Tool Gloves { get; }` | Takes away bushes, rocks, big rocks and pots. |
+| `Tool Hammer { get; }` | Drives in pegs, cuts plants, breaks pots and frozen enemies, turns switches, hurts. |
+| `Tool Hookshot { get; }` | As the boomerang, by the hookshot's rules. |
+| `Tool Ice { get; }` | Puts out torches, freezes enemies. |
+| `Tool Powder { get; }` | Lights torches, and does to enemies what the magic powder does. |
+| `Tool Shovel { get; }` | Digs. |
+| `Tool Sword { get; }` | Cuts plants, breaks pots, turns switches, hurts (2). |
+
+**Methods**
+
+| | |
+|---|---|
+| `Tool Find(string id)` | One by its full id ("hammer", "MyMod.stomp"), capitals or not: another mod's too, to change it. Null: there is none. |
+| `IEnumerator<Tool> GetEnumerator()` | All of them. |
+
+<a id="tooluse"></a>
+## ToolUse
+
+```csharp
+public sealed class ToolUse
+```
+
+A tool used once ([Tool.Use](#tool)).
+
+**Properties**
+
+| | |
+|---|---|
+| `Box Area { get; }` | Where it is used (world pixels). |
+| `IPlaced By { get; }` | Who uses it; null: nobody. |
+| `IReadOnlyList<ToolHit> Done { get; }` | What it did so far. |
+| `int Floor { get; }` | On which floor of the room. |
+| `bool IsOver { get; }` | Nothing is left for it to do. |
+| `Tool Tool { get; }` | The tool. |
+| `ToolWork Works { get; set; }` | What it does this time. [WorldEvents.ToolUsing](#eventhub-worldevents) can change it. |
+
+<a id="toolusingargs"></a>
+## ToolUsingArgs
+
+```csharp
+public sealed class ToolUsingArgs
+```
+
+A tool about to be used ([WorldEvents.ToolUsing](#eventhub-worldevents)).
+
+**Properties**
+
+| | |
+|---|---|
+| `bool Cancel { get; set; }` | Set: it is not used. |
+| `ToolUse Use { get; }` | The use: change its [ToolUse.Works](#tooluse). |
+
+<a id="toolwork"></a>
+## ToolWork
+
+```csharp
+public enum ToolWork
+```
+
+What a [Tool](#tool) can do. Put together as you like: `ToolWork.Pegs | ToolWork.Dig`.
+
+| Value | | |
+|---|---|---|
+| `None` | 0 | Nothing of the game's. |
+| `Grass` | 1 | Tall grass is cut. |
+| `Bushes` | 2 | Bushes are cut. |
+| `Pots` | 4 | Pots break. |
+| `Rocks` | 8 | Small rocks break (in the game only the gloves take them away). |
+| `BigRocks` | 16 | Big rocks burst (in the game only the stronger gloves take them away). Not in a mod's area larger than the game's. |
+| `RockPiles` | 32 | Piles of rocks burst, as when Link runs into them. Not in a mod's area larger than the game's. |
+| `Pegs` | 64 | Pegs are driven in, the puzzles with pegs included. |
+| `CrackedWalls` | 128 | Cracked walls, hidden caves and cracked floors are blown open. |
+| `LightTorches` | 256 | Torches are lit, and light a dark room. |
+| `PutOutTorches` | 512 | Torches go out. |
+| `Dig` | 1024 | The earth is dug, and what is buried comes out. |
+| `Shake` | 2048 | What hangs in a tree or lies on a shelf falls, as when Link runs into it. |
+| `Switches` | 4096 | Crystal switches turn. |
+| `Enemies` | 8192 | Enemies are hit, as [Tool.HitsAs](#tool) says. |
+| `Collect` | 16384 | Rupees, hearts, keys and other things that lie there are Link's at once. |
+
+<a id="torchargs"></a>
+## TorchArgs
+
+```csharp
+public struct TorchArgs : IEquatable<TorchArgs>
+```
+
+A torch lit or gone out ([WorldEvents.TorchChanged](#eventhub-worldevents)). `X`: Where, x (world pixels, its top left). `Y`: Where, y. `IsLit`: It burns now.
+
+**Constructors**
+
+| | |
+|---|---|
+| `TorchArgs(int X, int Y, bool IsLit)` | A torch lit or gone out ([WorldEvents.TorchChanged](#eventhub-worldevents)). `X`: Where, x (world pixels, its top left). `Y`: Where, y. `IsLit`: It burns now. |
+
+**Properties**
+
+| | |
+|---|---|
+| `bool IsLit { get; init; }` | It burns now. |
+| `int X { get; init; }` | Where, x (world pixels, its top left). |
+| `int Y { get; init; }` | Where, y. |
 
 <a id="trait"></a>
 ## Trait
@@ -22157,6 +22733,7 @@ weapon.Strokes.Add(new WeaponStroke(WeaponStroke.Slam(reach: 30)) { Cuts = 3, Pu
 | `SoundEffect? Sound { get; set; }` | What is heard as it starts; null: nothing. |
 | `Action<WeaponSwing> Started { get; set; }` | It starts: a shot sent off, magic taken... |
 | `Func<double, double> Step { get; set; }` | How fast he goes the way he faces, by the part that is over: a lunge, a step back (less than 0). Null: he stands. |
+| `Tool Tool { get; set; }` | What it does to the world where it goes; null: the weapon's ([ModWeapon.Tool](#modweapon)). |
 | `int Trail { get; set; }` | How many fading pictures of it follow it (3; 0: none). |
 | `bool Untouchable { get; set; }` | Nothing hurts him during it. |
 | `double Walk { get; set; }` | How fast the player can walk him about, without turning him (his walk: 1.5; 0: not at all). |

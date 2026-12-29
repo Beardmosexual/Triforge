@@ -54,6 +54,7 @@ public sealed class GameRunner
     {
         lock (_audio.Lock)
         {
+            Engine.Play.Trial.Before();   // a mod's trial: put back to a moment, or over
             Engine.Play.Replay.Controls = Modding.ModHooks.Started ? Modding.ModControls.HeldByPlayer() : 0;
             Engine.Play.Replay.Pointer = Modding.ModHooks.Started ? Api.GameMouse.Instance.OfPlayer() : default;
             Engine.Play.Replay.Others = Modding.ModHooks.Started ? Modding.PlayerControllers.HeldByPlayers() : null;

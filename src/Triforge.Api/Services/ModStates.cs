@@ -191,6 +191,7 @@ internal static class ModStates
         PerkRunner.PutBack(state.Perks);
         LootRunner.PutBack(state.Loot);
         WeaponRunner.PutBack(state.Weapons);
+        ToolRunner.Clear();
         QuestRunner.FromFileData();
         FloorRunner.PutBack(state.Floors);
         CompanionRunner.PutBack(state.Companions);

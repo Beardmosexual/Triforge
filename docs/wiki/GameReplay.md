@@ -32,6 +32,7 @@ var problems = Game.Replay.Play(ReplayRecord.Load("race.tfreplay"));
 | `int Length { get; }` | The frames of the replay played (0 when none is). |
 | `int Position { get; }` | The frames recorded so far, or the frame of the replay played. |
 | `GameEvent Rewound { get; }` | The game is back where [GameReplay.Rewind](GameReplay) was asked to go: the player has it from here. |
+| `GameTrial Trial { get; }` | The trial that goes on ([GameReplay.Try](GameReplay), any mod's); null: none. |
 | `static string Folder { get; }` | The profile's replays folder. |
 
 **Methods**
@@ -46,5 +47,6 @@ var problems = Game.Replay.Play(ReplayRecord.Load("race.tfreplay"));
 | `void ShowGhost(GhostTrack track, PlayerColor color = PlayerColor.Blue)` | Shows Link's track of a replay over the game from now (its frame 0 now), in a player's color, where he was in the place Link is in: start the replay's start first ([ReplayRecord.StartOnly](ReplayRecord)) to race it. |
 | `void StopPlaying()` | Stops the replay played: the player has the game from here. |
 | `ReplayRecord StopRecording()` | Stops recording: the replay, or null when none was recorded. |
+| `GameTrial Try()` | Puts the player's game aside to try something in it, from now as it is, as often as needed, and puts it back at the end ([GameTrial](GameTrial)). A recording going on ends. Null when it cannot: a trial goes on already, a replay is played, the game is going back, a game is played together, or none is on. |
 
-**Types used here:** [GameEvent](GameEvent), [GhostTrack](GhostTrack), [PlayerColor](PlayerColor), [ReplayRecord](ReplayRecord)
+**Types used here:** [GameEvent](GameEvent), [GameTrial](GameTrial), [GhostTrack](GhostTrack), [PlayerColor](PlayerColor), [ReplayRecord](ReplayRecord)

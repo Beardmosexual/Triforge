@@ -2509,6 +2509,7 @@ public static partial class Overworld
             if (attr == 0x21b) {
                 sound_effect_1 = 17;
                 HandlePegPuzzles(pos);
+                GameHost.Events.OnPegPounded(x * 8 & ~15 | 8, y & ~15 | 8);   // port: mods
                 yv = 0xdcb;
                 goto memoize_getout;
             } else { // else_3

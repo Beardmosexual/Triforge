@@ -12,6 +12,10 @@ public interface IGameEvents
     void OnTerrainBroken(int kind, int x, int y);
     /// <summary>Link's shovel turned the earth over (not stone nor a floor), at world x, y.</summary>
     void OnGroundDug(int x, int y);
+    /// <summary>A peg was driven in, its middle at world x, y.</summary>
+    void OnPegPounded(int x, int y);
+    /// <summary>A room's torch was lit or went out, its top left at world x, y.</summary>
+    void OnTorchChanged(int x, int y, bool lit);
     /// <summary>Link running ran into something (RepelDash).</summary>
     void OnBonk();
     /// <summary>A state was loaded from this file (save state or replay): the whole game state was replaced.</summary>

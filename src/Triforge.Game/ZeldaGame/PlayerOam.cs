@@ -605,8 +605,8 @@ public static partial class PlayerOam
     {
         if (s_pose < 0)
             LeftHanded.Begin();   // port
-        if (s_pose < 0 && (GameHost.Player.LinkHidden || ExtCamera.Active && ExtCamera.LinkOffView))
-            return;   // port: a mod draws Link, or leads the camera away from him (his OAM y would wrap)
+        if (s_pose < 0)
+            LinkParts.Begin();   // port: a mod draws Link or a part of him, or leads the camera away from him
         ushort y_coord_backup = link_y_coord;
 
         if (submodule_index == 18 || submodule_index == 19)
@@ -806,6 +806,8 @@ public static partial class PlayerOam
         if (yt != 5) oam_priority_value_2 = oam_priority_value;
 
         Ram.g_ram[0x76] = rt; // BYTE(index_of_interacting_tile)
+        if (s_pose < 0)
+            LinkParts.Posed(yt, rt);   // port
 
         int dir = link_direction_facing >> 1;
         int r2 = (int)kPlayerOamOtherOffs[dir * 40 + yt] + rt;
@@ -853,6 +855,7 @@ public static partial class PlayerOam
             }
         }
 
+        LinkParts.Drawn(LinkParts.Body);   // port
         // Sword drawing
         SwordResult sr = new SwordResult();
         if ((link_picking_throw_state & 4) != 0)
@@ -903,6 +906,7 @@ public static partial class PlayerOam
             }
         }
 
+        LinkParts.Drawn(LinkParts.Held);   // port
         // Shield drawing
         if (link_shield_type != 0 && GameHost.StoryAnswer(GameHost.kStoryEquipment, sram_progress_indicator != 0) && !LinkOam_SetEquipmentVRAMOffsets(r2, ref sr, leftHanded))
         {
@@ -933,6 +937,7 @@ public static partial class PlayerOam
             }
         }
 
+        LinkParts.Drawn(LinkParts.Shield);   // port
         // Shadow / foot object
         if (link_visibility_status != 12 && link_player_handler_state != kPlayerState_AsleepInBed)
         {
@@ -973,9 +978,12 @@ public static partial class PlayerOam
             }
         }
 
+        LinkParts.Drawn(LinkParts.Ground);   // port
         // Link body
+        int bodyAt;   // port: its place among his pieces
         {
             int oam_pos = ((scratch_0_var != 0 ? kLinkBody_oam_index_1 : kLinkBody_oam_index_0)[r4loc] + sort_sprites_offset_into_oam_buffer) >> 2;
+            bodyAt = oam_pos;
             int j = bodyPicture;   // port: LeftHanded
             link_dma_graphics_index = (ushort)(j * 2);
 
@@ -1006,6 +1014,8 @@ public static partial class PlayerOam
             }
         }
 
+        LinkParts.Drawn(LinkParts.Body);   // port
+        bool unseen = link_visibility_status == 12;   // port
         // Blinking / hiding
         {
             ushort t;
@@ -1016,6 +1026,7 @@ public static partial class PlayerOam
                 link_visibility_status == 12 ||
                 link_cape_mode != 0))
             {
+                unseen = true;
                 int shadow_oam_pos2 = (!hide_shadow && link_visibility_status != 12) ?
                     (scratch_0_var != 0 ? kShadow_oam_indexes_1 : kShadow_oam_indexes_0)[r4loc] >> 2 : -10;
 
@@ -1043,6 +1054,8 @@ public static partial class PlayerOam
             }
         }
 
+        if (s_pose < 0)
+            LinkParts.End(bodyAt, (byte)(oam_priority_value >> 12 & 3), !unseen);   // port (his place as he is drawn: on stairs, he goes down or up)
         if (submodule_index == 18 || submodule_index == 19)
             link_y_coord = y_coord_backup;
     }

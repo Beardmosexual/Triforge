@@ -197,6 +197,7 @@ public static partial class Dungeon
                 if ((link_item_in_hand & 2) == 0)
                     return 0;
                 dung_misc_objs_index = (ushort)(slot * 2);
+                GameHost.Events.OnPegPounded((link_x_coord & 0xfe00) + ((Get_dung_object_tilemap_pos(slot) & 0x7e) << 2) + 8, (link_y_coord & 0xfe00) + ((Get_dung_object_tilemap_pos(slot) & 0x1f80) >> 4) + 8);   // port: mods
                 RoomDraw_16x16Single((byte)dung_misc_objs_index);
                 sound_effect_1 = 0x11;
             }
@@ -1652,6 +1653,7 @@ public static partial class Dungeon
         r8 &= 0x3fff;
         Misc.RoomDraw_AdjustTorchLightingChange(r8, 0xec2, r8);
         nmi_copy_packets_flag = 1;
+        GameHost.Events.OnTorchChanged((link_x_coord & 0xfe00) + ((r8 & 0x7e) << 2), (link_y_coord & 0xfe00) + ((r8 & 0x1f80) >> 4), false);   // port: mods
 
         if (dung_want_lights_out != 0 && dung_num_lit_torches != 0 && --dung_num_lit_torches < 3)
         {

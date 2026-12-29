@@ -1298,7 +1298,7 @@ public static partial class Dungeon
     }
 
     // One place of Bomb_CheckForDestructibles: true when the search ends there.
-    private static bool Bomb_OpensTile(int pos, byte r14)
+    internal static bool Bomb_OpensTile(int pos, byte r14)
     {
         byte a = Get_dung_bg2_attr_table(pos);
         if (a == 0x62)

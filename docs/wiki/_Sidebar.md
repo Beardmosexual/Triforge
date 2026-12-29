@@ -49,6 +49,7 @@
 - [Perks](Perks)
 - [Loot tables](Loot-Tables)
 - [Weapons of your own](Weapons-of-Your-Own)
+- [What items do, from anything](What-Items-Do)
 - [Quests](Quests)
 - [Companions](Companions)
 - [Random floors](Random-Floors)

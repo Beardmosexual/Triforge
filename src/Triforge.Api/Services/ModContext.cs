@@ -92,6 +92,9 @@ public sealed class ModContext
     /// <summary>Reads a drawing of Aseprite in the mod's folder: its layers, its frames with their times, its tags as animations (<see cref="AsepriteFile"/>).</summary>
     public AsepriteFile LoadAseprite(string relativePath) => AsepriteFile.Load(PathOf(relativePath));
 
+    /// <summary>Reads a Link drawn whole, a picture for each pose, from a drawing of Aseprite or a .json file in the mod's folder: for <see cref="PlayerCharacter.Body"/> (<see cref="LinkBody.Load"/>).</summary>
+    public LinkBody LoadLinkBody(string relativePath) => LinkBody.Load(PathOf(relativePath));
+
     /// <summary>Reads a map of Tiled in the mod's folder, to put into a room or an overworld or to make a world of (<see cref="TiledMap"/>).</summary>
     public TiledMap LoadTiledMap(string relativePath) => TiledMap.Load(PathOf(relativePath), Mod.Id);
 
@@ -432,6 +435,18 @@ public sealed class ModContext
     /// <param name="id">Its name in save states and game files: letters, digits and '_', never changed once the mod is out.</param>
     /// <param name="name">Its name to show; null: its id.</param>
     public ModWeapon AddWeapon(string id, string name = null) => WeaponRegistry.Instance.Add(Mod, Checked(id), name);
+
+    /// <summary>
+    /// A tool of the mod's own (<see cref="Tool"/>): what it does to the world, for anything to use anywhere.
+    /// <code>
+    /// var stomp = ctx.AddTool("stomp", "Stomp");
+    /// stomp.Works = ToolWork.Pegs | ToolWork.Pots | ToolWork.CrackedWalls;
+    /// stomp.Use(Game.Link.X, Game.Link.Y, reach: 32);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name: letters, digits and '_'.</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public Tool AddTool(string id, string name = null) => ToolRegistry.Instance.Add(Mod, Checked(id), name);
 
     /// <summary>
     /// A quest of the mod's own (<see cref="Quest"/>): steps with goals, and what Link gets for it.

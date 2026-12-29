@@ -254,6 +254,10 @@ internal sealed class ModEnemyRules : IEnemyRules
 internal sealed class ModPlayerHost : IPlayerHost
 {
     public bool LinkHidden { get; set; }
+    public int HiddenLinkParts { get; set; }
+    public Func<int, byte, int> LinkBody;
+    public bool DrawsLinkBody => LinkBody != null;
+    public int DrawLinkBody(int entry, byte priority) => LinkBody?.Invoke(entry, priority) ?? 0;
     public int LinkPose { get; set; } = -1;
     /// <summary>The pose of the move that runs (LinkMove.Pose), over the one a mod set; -1: none.</summary>
     public int MovePose = -1;
@@ -522,6 +526,10 @@ internal sealed class ModGameEvents : IGameEvents
     public void OnTerrainBroken(int kind, int x, int y) => TerrainBroken?.Invoke(kind, x, y);
     public Action<int, int> GroundDug;
     public void OnGroundDug(int x, int y) => GroundDug?.Invoke(x, y);
+    public Action<int, int> PegPounded;
+    public void OnPegPounded(int x, int y) => PegPounded?.Invoke(x, y);
+    public Action<int, int, bool> TorchChanged;
+    public void OnTorchChanged(int x, int y, bool lit) => TorchChanged?.Invoke(x, y, lit);
     public Action Bonk;
     public void OnBonk() => Bonk?.Invoke();
     public Action<string> StateLoaded;
