@@ -148,7 +148,35 @@ msgid "File {0}"
 msgstr ""
 
 #. the launcher
-msgid "Not for this version of Triforge"
+msgid "Needs an update from its author"
+msgstr ""
+
+#. the launcher
+msgid "Needs a newer Triforge"
+msgstr ""
+
+#. the launcher
+msgid "{0} will not load: it needs an update from its author."
+msgstr ""
+
+#. the launcher
+msgid "{0} will not load: it needs a newer Triforge."
+msgstr ""
+
+#. the launcher
+msgid "{0} mods will not load with this version of Triforge."
+msgstr ""
+
+#. the launcher
+msgid "Press Play to choose what to do, or turn it off."
+msgstr ""
+
+#. the launcher
+msgid "Press Play to choose what to do, or turn them off."
+msgstr ""
+
+#. the launcher
+msgid "{0} {1} will not load with this version of Triforge."
 msgstr ""
 
 #. the launcher
@@ -712,6 +740,14 @@ msgid "Update"
 msgstr ""
 
 #. the launcher
+msgid "Downloading…"
+msgstr ""
+
+#. the launcher
+msgid "{0} is installed next."
+msgstr ""
+
+#. the launcher
 msgid "Close the game first"
 msgstr ""
 
@@ -724,15 +760,115 @@ msgid "Updating to Triforge {0}"
 msgstr ""
 
 #. the launcher
-msgid "Downloading…"
-msgstr ""
-
-#. the launcher
 msgid "Triforge was not updated"
 msgstr ""
 
 #. the launcher
 msgid "Open the download page"
+msgstr ""
+
+#. the launcher
+msgid "No newer Triforge was found. Check your internet connection, or try again later."
+msgstr ""
+
+#. the launcher
+msgid "Your profiles, game files and mods stay as they are."
+msgstr ""
+
+#. the launcher
+msgid "Get it from its download page."
+msgstr ""
+
+#. the launcher
+msgid "Update Triforge"
+msgstr ""
+
+#. the launcher
+msgid "This mod cannot be installed"
+msgstr ""
+
+#. the launcher
+msgid "{0} {1} uses modding API {2}, which this Triforge no longer supports."
+msgstr ""
+
+#. the launcher
+msgid "It needs an update from its author."
+msgstr ""
+
+#. the launcher
+msgid "Update Triforge to install this mod"
+msgstr ""
+
+#. the launcher
+msgid "{0} {1} was made for a newer Triforge than yours ({2})."
+msgstr ""
+
+#. the launcher
+msgid "Made for a newer Triforge than yours."
+msgstr ""
+
+#. the launcher
+msgid "{0} will not load"
+msgstr ""
+
+#. the launcher
+msgid "Some mods will not load"
+msgstr ""
+
+#. the launcher
+msgid "Play with it off"
+msgstr ""
+
+#. the launcher
+msgid "Play with them off"
+msgstr ""
+
+#. the launcher
+msgid "One of your mods has an update"
+msgstr ""
+
+#. the launcher
+msgid "{0} of your mods have updates"
+msgstr ""
+
+#. the launcher
+msgid "Skip these versions"
+msgstr ""
+
+#. the launcher
+msgid "Play without updating"
+msgstr ""
+
+#. the launcher
+msgid "Update and play"
+msgstr ""
+
+#. the launcher
+msgid "What is new"
+msgstr ""
+
+#. the launcher
+msgid "Playing online? Everyone needs the same versions of each mod."
+msgstr ""
+
+#. the launcher
+msgid "Will not load until it is updated."
+msgstr ""
+
+#. the launcher
+msgid "Updating the mods"
+msgstr ""
+
+#. the launcher
+msgid "Updated, with problems"
+msgstr ""
+
+#. the launcher
+msgid "The mods could not be updated"
+msgstr ""
+
+#. the launcher; a game file saved with other mods
+msgid "Play anyway"
 msgstr ""
 
 #. the launcher
@@ -761,10 +897,6 @@ msgstr ""
 
 #. the launcher
 msgid "You have the Triforge made for old 32-bit computers. Yours can run the 64-bit one: faster, and with room for more mods."
-msgstr ""
-
-#. the launcher
-msgid "Your profiles, game files and mods stay as they are."
 msgstr ""
 
 #. the launcher
@@ -1023,10 +1155,6 @@ msgstr ""
 msgid "Update available: {0}"
 msgstr ""
 
-#. the launcher
-msgid "What is new"
-msgstr ""
-
 #. the launcher; the options: turning the debug mode on
 msgid "Turn on"
 msgstr ""
@@ -1045,18 +1173,6 @@ msgstr ""
 
 #. the launcher
 msgid "It plays the original game, as it was. Find mods in Browse, or install one you already have from My mods."
-msgstr ""
-
-#. the launcher
-msgid "{0} Look for an update, or turn {1} off."
-msgstr ""
-
-#. the launcher
-msgid "{0} was made for another version of Triforge and will not load."
-msgstr ""
-
-#. the launcher
-msgid "{0} mods were made for another version of Triforge and will not load."
 msgstr ""
 
 #. the launcher
@@ -1328,14 +1444,6 @@ msgid "No notes about its versions."
 msgstr ""
 
 #. the launcher
-msgid "{0} {1} was made for another version of Triforge and will not load.{2}"
-msgstr ""
-
-#. the launcher
-msgid "Look for another version in the Versions tab."
-msgstr ""
-
-#. the launcher
 msgid "Picture {0}, bigger"
 msgstr ""
 
@@ -1509,10 +1617,6 @@ msgstr ""
 
 #. the launcher
 msgid "Still open on another computer?"
-msgstr ""
-
-#. the launcher; a game file saved with other mods
-msgid "Play anyway"
 msgstr ""
 
 #. the launcher
@@ -1748,18 +1852,6 @@ msgid "Back to the original game's"
 msgstr ""
 
 #. the launcher
-msgid "Updating the mods"
-msgstr ""
-
-#. the launcher
-msgid "Updated, with problems"
-msgstr ""
-
-#. the launcher
-msgid "The mods could not be updated"
-msgstr ""
-
-#. the launcher
 msgid "✓ Updated: {0}"
 msgstr ""
 
@@ -1836,15 +1928,19 @@ msgid "It can be added again from its ROM.{0}"
 msgstr ""
 
 #. the launcher
-msgid "{0} {1} will not load"
+msgid "{0} {1} needs a newer Triforge"
 msgstr ""
 
 #. the launcher
-msgid "Install anyway"
+msgid "Install {0} instead"
 msgstr ""
 
 #. the launcher
-msgid "{0} {1} was made for another version of Triforge and will not load."
+msgid "You have Triforge {0}. {1} {2} is the last one made for it."
+msgstr ""
+
+#. the launcher
+msgid "{0} needs {1}, made for a newer Triforge than yours ({2})."
 msgstr ""
 
 #. the launcher; the pause menu
@@ -1949,18 +2045,6 @@ msgstr ""
 
 #. the launcher; the touch screen's buttons moved (options, Touch)
 msgid "Reset"
-msgstr ""
-
-#. the launcher
-msgid "A mod will not load"
-msgstr ""
-
-#. the launcher
-msgid "Some mods will not load"
-msgstr ""
-
-#. the launcher
-msgid "Look for an update among the profile's mods."
 msgstr ""
 
 #. the launcher
@@ -2532,14 +2616,6 @@ msgid "Mod"
 msgstr ""
 
 #. the launcher
-msgid "This mod was made for another version of Triforge and will not load.{0}"
-msgstr ""
-
-#. the launcher
-msgid "Another version may be in its versions, below."
-msgstr ""
-
-#. the launcher
 msgid "Versions"
 msgstr ""
 
@@ -2701,6 +2777,10 @@ msgstr ""
 
 #. the launcher
 msgid "Your last game on another computer has not come here yet. Wait for your cloud drive to finish."
+msgstr ""
+
+#. the launcher
+msgid "{0} will not load with this version of Triforge. Press Play to choose what to do."
 msgstr ""
 
 #. the launcher
@@ -3072,6 +3152,14 @@ msgid "The catalogue does not list this version."
 msgstr ""
 
 #. the launcher
+msgid "{0} {1} needs a newer Triforge."
+msgstr ""
+
+#. the launcher
+msgid "{0} {1} needs an update from its author."
+msgstr ""
+
+#. the launcher
 msgid "this file is too big to be a mod"
 msgstr ""
 
@@ -3187,6 +3275,98 @@ msgstr ""
 msgid "Press Start"
 msgstr ""
 
+#. the game; the inspector
+msgid "Pause"
+msgstr ""
+
+#. the game; the buttons (options, Controls, Change buttons); the options: the header of a group
+msgid "Buttons"
+msgstr ""
+
+#. the game
+msgid "Play from here"
+msgstr ""
+
+#. the game
+msgid "Start here"
+msgstr ""
+
+#. the game
+msgid "End here"
+msgstr ""
+
+#. the game
+msgid "Split here"
+msgstr ""
+
+#. the game
+msgid "New section"
+msgstr ""
+
+#. the game
+msgid "Try it"
+msgstr ""
+
+#. the game
+msgid "Save benchmark"
+msgstr ""
+
+#. the game
+msgid "Undo"
+msgstr ""
+
+#. the game; the pause menu
+msgid "Save"
+msgstr ""
+
+#. the game
+msgid "10 seconds"
+msgstr ""
+
+#. the game
+msgid "1 frame"
+msgstr ""
+
+#. the game
+msgid "Start, end"
+msgstr ""
+
+#. the game
+msgid "Split"
+msgstr ""
+
+#. the game
+msgid "Hide"
+msgstr ""
+
+#. the game; the options: the header of a group
+msgid "Speed"
+msgstr ""
+
+#. the game
+msgid "Differs from the recording"
+msgstr ""
+
+#. the game
+msgid "Going there..."
+msgstr ""
+
+#. the game
+msgid "This replay cannot be played"
+msgstr ""
+
+#. the game
+msgid "Going to that moment..."
+msgstr ""
+
+#. the game
+msgid "The game is yours. L3 or Tab: back to the replay"
+msgstr ""
+
+#. the game
+msgid "L3 or Tab: controls"
+msgstr ""
+
 #. the game
 msgid "Choose a replay or a benchmark"
 msgstr ""
@@ -3273,10 +3453,6 @@ msgstr ""
 
 #. the game
 msgid "What it is for, if you want to say it"
-msgstr ""
-
-#. the game; the pause menu
-msgid "Save"
 msgstr ""
 
 #. the game
@@ -3411,94 +3587,6 @@ msgstr ""
 msgid "A mod is recording or playing a replay: end it first."
 msgstr ""
 
-#. the game; the inspector
-msgid "Pause"
-msgstr ""
-
-#. the game; the buttons (options, Controls, Change buttons); the options: the header of a group
-msgid "Buttons"
-msgstr ""
-
-#. the game
-msgid "Play from here"
-msgstr ""
-
-#. the game
-msgid "Start here"
-msgstr ""
-
-#. the game
-msgid "End here"
-msgstr ""
-
-#. the game
-msgid "Split here"
-msgstr ""
-
-#. the game
-msgid "New section"
-msgstr ""
-
-#. the game
-msgid "Try it"
-msgstr ""
-
-#. the game
-msgid "Save benchmark"
-msgstr ""
-
-#. the game
-msgid "Undo"
-msgstr ""
-
-#. the game
-msgid "10 seconds"
-msgstr ""
-
-#. the game
-msgid "1 frame"
-msgstr ""
-
-#. the game
-msgid "Start, end"
-msgstr ""
-
-#. the game
-msgid "Split"
-msgstr ""
-
-#. the game
-msgid "Hide"
-msgstr ""
-
-#. the game; the options: the header of a group
-msgid "Speed"
-msgstr ""
-
-#. the game
-msgid "Differs from the recording"
-msgstr ""
-
-#. the game
-msgid "Going there..."
-msgstr ""
-
-#. the game
-msgid "This replay cannot be played"
-msgstr ""
-
-#. the game
-msgid "Going to that moment..."
-msgstr ""
-
-#. the game
-msgid "The game is yours. L3 or Tab: back to the replay"
-msgstr ""
-
-#. the game
-msgid "L3 or Tab: controls"
-msgstr ""
-
 #. the game
 msgid "Zoom in"
 msgstr ""
@@ -3628,7 +3716,7 @@ msgid "Return to title screen"
 msgstr ""
 
 #. the pause menu
-msgid "Quit to desktop"
+msgid "Quit the game"
 msgstr ""
 
 #. the pause menu, once saved
@@ -3668,7 +3756,7 @@ msgid "Return to the title screen?"
 msgstr ""
 
 #. the pause menu's question
-msgid "Quit to desktop?"
+msgid "Quit the game?"
 msgstr ""
 
 #. the pause menu: its title
@@ -6508,7 +6596,7 @@ msgid "Quit to the launcher"
 msgstr ""
 
 #. the pause menu
-msgid "Quit the game"
+msgid "Quit to desktop"
 msgstr ""
 
 #. the pause menu's question
@@ -6516,7 +6604,7 @@ msgid "Quit to the launcher?"
 msgstr ""
 
 #. the pause menu's question
-msgid "Quit the game?"
+msgid "Quit to desktop?"
 msgstr ""
 
 #. the options: the header of a group

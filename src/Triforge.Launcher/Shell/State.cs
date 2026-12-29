@@ -90,7 +90,7 @@ internal static class State
             update = ModsBridge.UpdateFor(p, m, lib)?.Version,
             kept = p.KeptAt(m.Id) != null,
             // false: made for another version of Triforge, the game will not load it (null: not known)
-            loads = GameApi.Loads(m.Api),
+            loads = GameApi.Loads(m.Api), wants = GameApi.Wants(m.Api),
             // the hack it stays off with (it is made for the original game), or null
             offWith = m.OriginalOnly ? GameData.Of(p)?.Hack?.Hack : null,
             inLibrary = lib.Any(l => string.Equals(l.Id, m.Id, StringComparison.OrdinalIgnoreCase)),
