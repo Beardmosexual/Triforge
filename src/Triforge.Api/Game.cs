@@ -58,6 +58,18 @@ public static partial class Game
     /// <summary>What Link may take on his way that makes him better: the mods' perks, their sets, and the numbers they change.</summary>
     public static PerkRegistry Perks => PerkRegistry.Instance;
 
+    /// <summary>What comes out of enemies, pots, chests and more, by the mods' loot tables, and what lies on the ground of it.</summary>
+    public static LootRegistry Loot => LootRegistry.Instance;
+    /// <summary>The mods' own weapons for Link: which there are, and which is on which button.</summary>
+    public static WeaponRegistry Weapons => WeaponRegistry.Instance;
+    /// <summary>The mods' quests: which there are, how they stand, and how they are shown.</summary>
+    public static QuestRegistry Quests => QuestRegistry.Instance;
+    /// <summary>Those who go with Link: who he is, what he does, what he is told (<see cref="Companion"/>).</summary>
+    public static CompanionRegistry Companions => CompanionRegistry.Instance;
+
+    /// <summary>The floors that are different each time (<see cref="RandomFloor"/>).</summary>
+    public static RandomFloorRegistry Floors => RandomFloorRegistry.Instance;
+
     /// <summary>The ways to score a fight the mods made, and the fights being scored.</summary>
     public static ScoringRegistry Scorings => ScoringRegistry.Instance;
 

@@ -43,6 +43,13 @@ public sealed partial class EventHub
 
         /// <summary>Buttons held for the coming frame; a handler may change <see cref="InputArgs.Held"/>.</summary>
         public GameEvent<InputArgs> Read { get; } = new("Input.Read");
+
+        /// <summary>
+        /// The player's buttons of the coming frame, before a replay or a bug report keeps them: what a handler puts in <see cref="PlayerInputArgs.Held"/> counts as
+        /// pressed by the player. For a mod that plays by itself (an AI, a demo). Not raised while a replay plays: it has the buttons already.
+        /// In <see cref="Read"/>, a mod changes the buttons again each time a replay is played.
+        /// </summary>
+        public GameEvent<PlayerInputArgs> Player { get; } = new("Input.Player");
     }
 
     /// <summary>The game as a whole.</summary>
@@ -329,6 +336,17 @@ public sealed class InputArgs
     public Buttons Pressed => Held & ~Previous;
 }
 
+/// <summary>The player's buttons of the coming frame, for a mod to press in the player's place (<see cref="EventHub.InputEvents.Player"/>).</summary>
+public sealed class PlayerInputArgs
+{
+    internal PlayerInputArgs(Buttons byPlayer) => ByPlayer = Held = byPlayer;
+
+    /// <summary>What the player really holds.</summary>
+    public Buttons ByPlayer { get; }
+    /// <summary>What the game takes for it: set it to press or release buttons.</summary>
+    public Buttons Held { get; set; }
+}
+
 /// <summary>The game's main module before and now (<see cref="EventHub.GameEvents.ModuleChanged"/>).</summary>
 /// <param name="Previous">The module before.</param>
 /// <param name="Current">The module now.</param>
@@ -412,6 +430,10 @@ public sealed class DamageArgs
     public PerkPart PerkPart { get; internal set; }
     /// <summary>What a perk's blow is worth in cuts of Link's sword, before his perks' numbers: for a mod that counts health its own way. 0: no perk's.</summary>
     public double Cuts { get; internal set; }
+    /// <summary>The mod's weapon whose blow this is (<see cref="ModContext.AddWeapon"/>); null: none.</summary>
+    public ModWeapon OwnWeapon { get; internal set; }
+    /// <summary>The stroke of <see cref="OwnWeapon"/> it was.</summary>
+    public WeaponSwing Swing { get; internal set; }
     /// <summary>A lucky blow (<see cref="PerkRegistry.Luck"/>).</summary>
     public bool IsLucky { get; internal set; }
 

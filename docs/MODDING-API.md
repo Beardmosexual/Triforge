@@ -494,6 +494,9 @@ only), then their steering, `Step()`, `FaceMovement()`; write one with `Steer(ac
   `Game.Shops.OpenPage`. `PictureStyle.FootY/Stands`, a mod's own `GameEvent<T>`, `Raise`. The guide: docs/wiki/Fight-Screens.md.
 - 14.30: perks (`ModContext.AddPerk`, `Perk`, `PerkPart`), their sets and the choice of cards (`ModContext.AddPerkSet`, `PerkSet`), the numbers they change (`Game.Perks`,
   `ModContext.AddPerkNumber`), `DamageArgs.Sword` (`SwordBlow`). The guide: docs/wiki/Perks.md.
+- 14.32: loot tables (`ModContext.AddLootTable`), weapons (`AddWeapon`, `WeaponStroke`), quests (`AddQuest`, `QuestGoal`), companions (`AddCompanion`, `AddCompanionClass`), random
+  floors (`AddRandomFloor`, `FloorShape`), things mods offer each other (`Offer`, `Game.Mods.TryCall`), bigger cutscenes (`Cutscene.Together`, `SceneActor`), pictures and shapes of Tiled's
+  tiles, `Game.Events.Input.Player`. The guides: docs/wiki/Loot-Tables.md, Weapons-of-Your-Own.md, Quests.md, Companions.md, Random-Floors.md, Mods-Working-Together.md.
 - `All(params parts)` (each frame in order, the game's look once), `When(test, then, otherwise = Original)`,
   `Near(range, near, far = Original, target)`.
 ```csharp

@@ -17,7 +17,7 @@ pit.Cleared = run => Game.Link.Rupees += 50;
 Game.Events.World.RoomReady.Subscribe(e => { if (e.Room.Id == RoomId.LinksHouse) pit.Start(); });
 ```
 
-**Reached with** `Game.Events.World.WaveCleared[...].Run.Waves`
+**Reached with** `Game.Loot.Rolled[...].Wave.Waves`
 
 **Properties**
 

@@ -25,6 +25,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [CreditsScene](CreditsScene) | 16 | The scenes of the credits, in the game's order ([StoryCredits](StoryCredits)). |
 | [CreditsStyle](CreditsStyle) | 4 | The credits' letters: three colors of small letters (one line) and the big letters (two lines). |
 | [DungeonId](DungeonId) | 15 | The game's dungeons, by the game's number (its palace index): [DungeonRegistry](DungeonRegistry). A mod's dungeon has its own ([ModDungeon.DungeonId](ModDungeon), 0x20 on). |
+| [EnemyDoing](EnemyDoing) | 4 | What an enemy is about, as far as those who fight it care. |
 | [EnemyId](EnemyId) | 82 | The game's sprite types of kind Enemy (the same values as [SpriteId](SpriteId)). |
 | [EntranceId](EntranceId) | 133 | The game's entrances (0x00-0x84): the doors, caves and holes of the overworld that lead into rooms, and where Link arrives. [EntranceRegistry](EntranceRegistry) holds them; a mod's entrances come after them, by number ([EntranceRegistry.AddLike](EntranceRegistry) gives it). Several entrances of a cave or a dungeon lead to its different rooms (West, East...); a "drop" is a hole Link falls through. |
 | [Equipment](Equipment) | 7 | Link's equipment (not on Y): `Game.Items[Equipment.Sword]`. |
@@ -34,6 +35,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [Facing](Facing) | 4 | Four ways to face, as the game counts them. |
 | [FightDraw](FightDraw) | 13 | Whose fight draws a number ([WorldRules.FightDraws](WorldRules)). |
 | [FileField](FileField) | 51 | The fields of the game file that have a name ([GameFile](GameFile): `Game.File[FileField.Bombs]`, `Game.File.Words[FileField.Rupees]`). The API's objects cover them (`Game.Link`, `Game.Items`, `Game.Story`): these are for reading or writing the file itself. |
+| [FloorPart](FloorPart) | 5 | Where on a floor a [FloorRoom](FloorRoom) may be. |
 | [Follower](Follower) | 12 | Who follows Link ([PlayerCharacter.Follower](PlayerCharacter)), as the game numbers them. |
 | [GameFaults](GameFaults) | 27 | Faults and oddities of the original game that a mod may put right ([WorldRules.Corrected](WorldRules)), named after what the game does. All of them are there while no mod does. |
 | [GameModule](GameModule) | 26 | The game's main modules (main_module_index): what the game is doing as a whole. Dungeon and Overworld are play indoors and outdoors (OverworldSpecial: the areas off the main map), PreDungeon and PreOverworld their loading; Interface is play held by a text box, the item menu or a map; SpotlightClose and SpotlightOpen are the closing and opening circle of a doorway; HoleToDungeon is the fall from the overworld into a room; Attract is the title's story and demo; SpawnSelect asks where to start after loading a game file. |
@@ -54,6 +56,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [LinkMoveEnd](LinkMoveEnd) | 6 | How a [LinkMove](LinkMove) ended. |
 | [LinkOver](LinkOver) | 4 | What a [LinkMove](LinkMove) goes over instead of being stopped or taken by it ([LinkMove.Over](LinkMove)). |
 | [LinkState](LinkState) | 26 | The game's player states (what Link is doing), for Game.Link.State. |
+| [LootSource](LootSource) | 12 | What loot comes out of. |
 | [MagicMeterColor](MagicMeterColor) | 5 | What fills the magic meter: the game's green, or another of the HUD's colors ([HudDrawings.MagicColor](HudDrawings)). |
 | [MailColor](MailColor) | 3 | The color of Link's mail (his tunic): the game's levels 0-2. |
 | [MapIcon](MapIcon) | 8 | The icons of the world map's marks. |
@@ -81,6 +84,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [PrizeKind](PrizeKind) | 2 | What a dungeon gives once its boss is beaten. |
 | [ProjectileId](ProjectileId) | 11 | The game's sprite types of kind Projectile (the same values as [SpriteId](SpriteId)). |
 | [PropId](PropId) | 31 | The game's sprite types of kind Prop (the same values as [SpriteId](SpriteId)). |
+| [QuestState](QuestState) | 4 | How a quest stands ([Quest.State](Quest)). |
 | [ReceiptId](ReceiptId) | 76 | The items the game gives Link, held up over his head with their text (a chest's, a person's, a prize's): the game's receipt ids (0x00-0x4B), as [ItemGivingArgs.Item](ItemGivingArgs), [PlayerCharacter.Receive](PlayerCharacter) and a room's chests take them. |
 | [RoomBackground](RoomBackground) | 8 | How a room's lower layer (BG2) is drawn: its header's ([RoomDefinition.Background](RoomDefinition)). |
 | [RoomCollision](RoomCollision) | 5 | Which layers Link walks on in a room: its header's ([RoomDefinition.Collision](RoomDefinition)). |
@@ -97,6 +101,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [RoomSingleObject](RoomSingleObject) | 48 | The game's room objects by name: single pieces. Made with `new RoomObject(id, x, y)`. Names that occur more than once are numbered in the order of their ids. |
 | [RoomSpecialObject](RoomSpecialObject) | 63 | The game's room objects by name: special objects (chests, pots, stairs, switches...). Made with `new RoomObject(id, x, y)`. Names that occur more than once are numbered in the order of their ids. |
 | [RoomTag](RoomTag) | 64 | A room's tag (its header's two routines, [RoomDefinition.Tag1](RoomDefinition) and [RoomDefinition.Tag2](RoomDefinition)): what opens its shutters, gives its chest, moves its water... NW, NE, SW, SE, W, E, N, S: the room's quarter or half the condition watches. Holes0 to Holes8: a floor switch pressed swaps the room's floor for another of its overlays (holes open or close). |
+| [SceneEmote](SceneEmote) | 8 | A sign that pops up over somebody's head in a scene ([Cutscene.Emote](Cutscene)). |
 | [Season](Season) | 4 | The four seasons, in their order. |
 | [SecretKind](SecretKind) | 5 | What an overworld secret is: one of the specials named here (the game's codes 0x80 on), or an item drop (the game's codes 0x01-0x7F, as `(SecretKind)code`). |
 | [ShaderPlace](ShaderPlace) | 3 | Where a mod's shader goes by its [ShaderStep](ShaderStep). |

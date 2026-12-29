@@ -48,6 +48,18 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `SectionStarted` | [BenchmarkSectionArgs](BenchmarkSectionArgs) | A section begins: the game was just put at its start. |
 | `Started` | [Benchmark](Benchmark) | One begins; the game is not in its first section yet. |
 
+## `Game.Companions`
+
+[CompanionRegistry](CompanionRegistry)
+
+| Event | It gives | When |
+|---|---|---|
+| `Fell` | [Companion](Companion) | One went down. |
+| `Joined` | [Companion](Companion) | One joined Link. |
+| `Left` | [Companion](Companion) | One left him. |
+| `Revived` | [Companion](Companion) | One got up again. |
+| `Told` | [Companion](Companion) | One was told something. |
+
 ## `Game.Controls`
 
 [GameControls](GameControls)
@@ -110,6 +122,7 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 
 | Event | It gives | When |
 |---|---|---|
+| `Player` | [PlayerInputArgs](PlayerInputArgs) | The player's buttons of the coming frame, before a replay or a bug report keeps them: what a handler puts in [PlayerInputArgs.Held](PlayerInputArgs) counts as pressed by the player. For a mod that plays by itself (an AI, a demo). Not raised while a replay plays: it has the buttons already. In [InputEvents.Read](EventHub.InputEvents), a mod changes the buttons again each time a replay is played. |
 | `Read` | [InputArgs](InputArgs) | Buttons held for the coming frame; a handler may change [InputArgs.Held](InputArgs). |
 
 ## `Game.Events.Menus`
@@ -261,6 +274,15 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `WavesCleared` | [WaveArgs](WaveArgs) | The last wave of a fight is beaten. |
 | `WhirlpoolEntering` | [WhirlpoolArgs](WhirlpoolArgs) | Raised at once when a whirlpool is about to swallow Link: set [WhirlpoolArgs.Cancel](WhirlpoolArgs) to keep it from taking him (it asks again once he has left it and come back); [GameMap.TakeWhirlpool](GameMap) then takes him where the mod wants. |
 
+## `Game.Floors.Current.Floor`
+
+[RandomFloor](RandomFloor)
+
+| Event | It gives | When |
+|---|---|---|
+| `Made` | [RandomFloorPlan](RandomFloorPlan) | A floor was made and is there now. |
+| `RoomEntered` | [FloorCell](FloorCell) | Link came into one of its rooms. [FloorCell.WasEntered](FloorCell) tells if he was there before. |
+
 ## `Game.Link.CurrentMove.Control`
 
 [ModControl](ModControl)
@@ -278,6 +300,15 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 |---|---|---|
 | `Removed` | [ActorEventArgs](ActorEventArgs) | One of this type is gone (its slot freed or taken by another). |
 | `Spawned` | [ActorEventArgs](ActorEventArgs) | One of this type appeared (the game has set it up: what is changed on it then holds). |
+
+## `Game.Loot`
+
+[LootRegistry](LootRegistry)
+
+| Event | It gives | When |
+|---|---|---|
+| `Rolled` | [LootRoll](LootRoll) | A table was drawn from, of any mod: what came may still be changed. |
+| `Taken` | [LootGot](LootGot) | Link got something of a table. |
 
 ## `Game.Net.Session`
 
@@ -310,6 +341,17 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 |---|---|---|
 | `Joined` | [Player](Player) | A player came into the session. |
 | `Left` | [Player](Player) | A player left the session (their Link goes from the screens). |
+
+## `Game.Quests`
+
+[QuestRegistry](QuestRegistry)
+
+| Event | It gives | When |
+|---|---|---|
+| `Failed` | [Quest](Quest) | A quest failed. |
+| `Finished` | [Quest](Quest) | A quest is done. |
+| `Started` | [Quest](Quest) | A quest started. |
+| `StepDone` | [QuestStep](QuestStep) | A step is over. |
 
 ## `Game.Replay`
 

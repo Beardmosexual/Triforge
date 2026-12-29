@@ -50,6 +50,8 @@ internal sealed class ModItemRules : IItemRules
     public byte[] PrizeMasks { get; set; }
     public byte[] SecretItems { get; set; }
     public Func<int, int> SecretGives;
+    public bool NoPrize(int sprite) => Triforge.Api.LootRunner.Any && Triforge.Api.LootRunner.ReplacesPrize(sprite);
+    public bool NoSecret(int kind) => Triforge.Api.LootRunner.Any && Triforge.Api.LootRunner.ReplacesSecret(kind);
     public int SecretSprite(int code) => SecretGives?.Invoke(code) ?? -1;
     public byte[] BushSecrets { get; set; }
     public int SecretOutdoorMask { get; set; } = 8;
@@ -188,6 +190,8 @@ internal sealed class ModEnemyRules : IEnemyRules
     public ushort[][] ColorsOf(int k) => SpriteColors?.Invoke(k);
     public Func<int, byte, byte> SpriteDamage;
     public byte DamageTo(int k, byte damage) => SpriteDamage?.Invoke(k, damage) ?? damage;
+    public Func<int, (int X, int Y)?> SpriteAims;
+    public (int X, int Y)? AimOf(int k) => SpriteAims?.Invoke(k);
     // the objects' API's behaviors (Triforge.Api)
     public Func<int, bool> SpriteBehavior;
     public bool RunsOwnBehavior(int k) => SpriteBehavior?.Invoke(k) == true;

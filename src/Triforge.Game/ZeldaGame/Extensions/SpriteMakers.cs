@@ -12,9 +12,17 @@ public static class SpriteMakers
     // Put there by hand and not set up yet (state 8): its maker is told before the game's set-up of it, which would forget it.
     private static readonly bool[] s_waits = new bool[s_slot.Length];
 
-    /// <summary>Sprite <paramref name="k"/> has just made <paramref name="made"/>.</summary>
-    public static void Set(int made, int k) =>
-        (s_slot[made], s_type[made], s_made[made], s_waits[made]) = (k + 1, sprite_type[k], sprite_type[made], sprite_state[made] == 8);
+    /// <summary>A trap of the room runs (an overlord: Stalfos that drop, Wizzrobes that appear...): the numbers it gives are its own, not a sprite's.</summary>
+    public static bool ByTrap { get; set; }
+
+    /// <summary>Sprite <paramref name="k"/> has just made <paramref name="made"/> (a trap: no sprite did).</summary>
+    public static void Set(int made, int k)
+    {
+        if (ByTrap)
+            Forget(made);
+        else
+            (s_slot[made], s_type[made], s_made[made], s_waits[made]) = (k + 1, sprite_type[k], sprite_type[made], sprite_state[made] == 8);
+    }
 
     /// <summary>The slot that made sprite k; -1: no other sprite did.</summary>
     public static int SlotOf(int k) => s_slot[k] != 0 && s_made[k] == sprite_type[k] && sprite_state[k] != 0 ? s_slot[k] - 1 : kNone;

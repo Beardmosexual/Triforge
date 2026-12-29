@@ -13,6 +13,8 @@ Where the creatures of a wave appear. All but [WavePlaces.At](WavePlaces) and [W
 ctx.AddWaves("pit").Where = WavePlaces.Around(96);
 ```
 
+**Reached with** `Game.Loot.Rolled[...].Wave.Wave.Where`, `Game.Loot.Rolled[...].Wave.Waves.Where`
+
 **Methods**
 
 | Member | What it does |

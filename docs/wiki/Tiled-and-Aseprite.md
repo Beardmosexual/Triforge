@@ -61,6 +61,19 @@ var (x, y) = place.PlaceOf(place.Map.Object("chest"));   // in world pixels, its
 
 `place.Remove()` takes the map away. `map.Problems` lists what is not shown as in Tiled (the mods' log says it too).
 
+### The tiles themselves
+
+`TiledTileset.Load(path)` reads a tileset, and `map.Tilesets` are those of a map. Neither needs a running game, so a tool can use them too.
+
+| Call | What it gives |
+|---|---|
+| `Image`, `ImageOf(tile)` | The whole picture, or one tile's |
+| `AnimationOf(tile)`, `TileAt(tile, milliseconds)` | Its frames and their times, and the one seen at a moment |
+| `ShapesOf(tile)` | The collision shapes drawn on it |
+| `PropertiesOf(tile)`, `BehaviorOf(tile)` | Its properties, and what it does in the game |
+
+A layer has its `Opacity`, `Tint` and offset, and `CellAt(column, row)`.
+
 ## A drawing from Aseprite
 
 `.aseprite` and `.ase` are read with their layers, groups, blend modes, linked frames, tilemaps, tags and slices, in color, in gray or with a palette.

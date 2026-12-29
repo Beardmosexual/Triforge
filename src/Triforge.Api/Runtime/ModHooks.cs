@@ -42,6 +42,17 @@ internal static partial class ModHooks
     /// <summary>A frame of the game is being played: what the mods do now comes from it (host).</summary>
     public static bool InFrame { get; set; }
 
+    /// <summary>The frame's buttons as the mods press them in the player's place: before a replay keeps them.</summary>
+    public static int PlayerButtons(int inputs)
+    {
+        var e = Game.Events.Input.Player;
+        if (!Started || !e.HasHandlers)
+            return inputs;
+        var args = new PlayerInputArgs((Buttons)(inputs & 0xfff));
+        e.Raise(args);
+        return inputs & ~0xfff | (int)args.Held & 0xfff;
+    }
+
     /// <summary>The mods' frame count (Game.Events' FrameArgs), kept in the states held in memory.</summary>
     internal static long Frame => s_frame;
     internal static int PreviousButtons => (int)s_prevButtons;
@@ -91,6 +102,8 @@ internal static partial class ModHooks
             HealthRunner.PutBack(null);
             ShopRunner.PutBack(null);
             PerkRunner.PutBack(null);
+            WeaponRunner.PutBack(null);
+            LootRunner.PutBack(null);
             LinkMoves.PutBack(null);
             int file = srm_var1 >> 1;   // the state's game file: its data as last saved
             if (file >= 1 && file <= 3)
@@ -104,6 +117,11 @@ internal static partial class ModHooks
             GameRandom.Instance.FileStarted();
             BottleHolds.Instance.FromFileData();
             PerkRunner.FromFileData();
+            WeaponRunner.FromFileData();
+            QuestRunner.FromFileData();
+            FloorRunner.FromFileData();
+            CompanionRunner.FromFileData();
+            LootRunner.FromFileData();
             RoomStore.EntranceHi = 0;
         }
         TextRegistry.Instance.Clear();
@@ -183,13 +201,14 @@ internal static partial class ModHooks
         };
         ModHost.Enemies.SpriteDamage = (k, dmg) =>
         {
-            if (!EventHub.Instance.Sprites.Damaging.HasHandlers && TraitRunner.At(k) == null && !PerkRunner.Any || dmg == 0)
+            if (!EventHub.Instance.Sprites.Damaging.HasHandlers && TraitRunner.At(k) == null && !PerkRunner.Any && !WeaponRunner.Any || dmg == 0)
                 return dmg;
             var hit = s_hitClass.Remove(k, out var h) ? h : (cls: -1, hammer: false, thrown: false, sword: null);
             var a = new DamageArgs { Sprite = ActorTable.At(k), Amount = dmg, DamageClass = hit.cls, ByHammer = hit.hammer && !hit.thrown, ByThrown = hit.thrown, Sword = hit.sword };
             a.Status = hit.cls < 0 ? StatusRunner.HurtingNow(k) : null;
             TraitRunner.Damaging(a.Sprite, a);
             StatusRunner.Damaging(a.Sprite, a);
+            WeaponRunner.Striking(a);
             PerkRunner.Striking(a);
             EventHub.Instance.Sprites.Damaging.Raise(a);
             PerkRunner.Struck(a);
@@ -237,6 +256,11 @@ internal static partial class ModHooks
             GameRandom.Instance.ToFileData();
             BottleHolds.Instance.ToFileData();
             PerkRunner.ToFileData();
+            WeaponRunner.ToFileData();
+            QuestRunner.ToFileData();
+            CompanionRunner.ToFileData();
+            FloorRunner.ToFileData();
+            LootRunner.ToFileData();
             SaveMods.Record();   // which mods (and versions) this file was saved with
             foreach (var d in ModLoader.FileStores)
                 d.Save(file);
@@ -398,6 +422,7 @@ internal static partial class ModHooks
             {
                 ChestGiven(source, item);
                 if (ModItemRegistry.RewardFor(source, item) is { } reward) return ModItemRegistry.HoldUp(reward);
+                if (LootRunner.FromChest(source, item) is { } loot) return loot;
                 if (ModHost.ItemFlow.ItemPictures?.GetValueOrDefault(item) is { } own) PlayerCharacter.Instance.HoldPhoto(own);   // the game data's picture of it
                 return item;
             }
@@ -406,6 +431,8 @@ internal static partial class ModHooks
             s_givingSource = a.Source;
             ChestGiven(a.Source, (byte)System.Math.Clamp((int)a.Item, 0, 0x4b));
             if (a.ModItem != null) return ModItemRegistry.HoldUp(a.ModItem);
+            // (only what is still the game's own: not what a mod put there)
+            if (a.Item == a.Original && !a.GivesNothing && a.Picture == null && a.PicturePhoto == null && LootRunner.FromChest(a.Source, item) is { } found) return found;
             if (a.GivesNothing && a.Picture != null) return ModItemRegistry.HoldUp(a.Picture, a.PictureFrame);
             if (a.PicturePhoto != null) PlayerCharacter.Instance.HoldPhoto(a.PicturePhoto);                         // 3.7: held up in the item's place
             else if (a.Picture != null) PlayerCharacter.Instance.HoldPicture(a.Picture, a.PictureFrame, a.PictureHd);
@@ -438,6 +465,8 @@ internal static partial class ModHooks
         inputs = ItemUsing(inputs);
         inputs = GameCutscenes.Instance.Inputs(inputs);
         inputs = PerkRunner.Inputs(inputs);
+        inputs = WeaponRunner.Inputs(inputs);
+        inputs = CompanionRunner.Inputs(inputs);
         s_prevButtons = (Buttons)(inputs & 0xfff);
         LightRegistry.Instance.NewFrame();
         EventHub.Instance.Frame.Starting.Raise(new FrameArgs(s_frame));
@@ -501,6 +530,11 @@ internal static partial class ModHooks
                 GameRandom.Instance.FileStarted();
                 BottleHolds.Instance.FromFileData();
                 PerkRunner.FromFileData();
+                WeaponRunner.FromFileData();
+                QuestRunner.FromFileData();
+                FloorRunner.FromFileData();
+                CompanionRunner.FromFileData();
+                LootRunner.FromFileData();
                 SpritesAreBack = false;
                 EventHub.Instance.Game.FileStarted.Raise(f);
             }
@@ -665,6 +699,11 @@ internal static partial class ModHooks
         TraitRunner.AfterFrame();
         ShopRunner.AfterFrame();
         PerkRunner.AfterFrame();
+        WeaponRunner.AfterFrame();
+        LootRunner.AfterFrame();
+        QuestRunner.AfterFrame();
+        CompanionRunner.AfterFrame();
+        FloorRunner.AfterFrame();
         ScoreRunner.AfterFrame();   // (before the waves: the blow that ends a fight counts)
         WaveRunner.AfterFrame();
         RoomPlayRunner.AfterFrame();

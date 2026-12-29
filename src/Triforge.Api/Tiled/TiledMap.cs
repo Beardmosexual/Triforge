@@ -197,10 +197,9 @@ public sealed class TiledLayer
 
     internal uint[] Gids = Array.Empty<uint>();   // the map's, row by row
     internal int GidLeft, GidTop, GidWidth, GidHeight;
-    internal double Opacity = 1;
-    internal uint Tint = 0xffffffff;
-    internal int OffsetX, OffsetY, Mode;
+    internal int Mode;
     internal TiledPicture Picture;
+    private ModImage _image;
     internal bool RepeatX, RepeatY;
 
     /// <summary>What it holds.</summary>
@@ -220,6 +219,26 @@ public sealed class TiledLayer
     /// <summary>Its objects.</summary>
     public IReadOnlyList<TiledObject> Objects { get; internal set; } = Array.Empty<TiledObject>();
 
+    /// <summary>How much of it is seen, 0 to 1 (with the groups it is in).</summary>
+    public double Opacity { get; internal set; } = 1;
+    /// <summary>The color its pictures are multiplied by, 0xAABBGGRR (with those of the groups it is in); white: none.</summary>
+    public uint Tint { get; internal set; } = 0xffffffff;
+    /// <summary>How far it is moved to the right, pixels.</summary>
+    public int OffsetX { get; internal set; }
+    /// <summary>How far it is moved down, pixels.</summary>
+    public int OffsetY { get; internal set; }
+    /// <summary>The picture of a layer that is one (<see cref="TiledLayerKind.Image"/>); null: it is not.</summary>
+    public ModImage Image => _image ??= Picture is { Width: > 0, Height: > 0 } p ? new ModImage(p.Width, p.Height, p.Pixels) : null;
+
+    /// <summary>The tile at a column and a row of Tiled with how it is turned; null: none.</summary>
+    public TiledCell? CellAt(int column, int row)
+    {
+        if (TileAt(column, row) is not var (set, tile))
+            return null;
+        uint gid = Gids[(row - GidTop) * GidWidth + column - GidLeft];
+        return new TiledCell(set, tile, (gid & TiledTileset.kFlipX) != 0, (gid & TiledTileset.kFlipY) != 0, (gid & TiledTileset.kDiagonal) != 0);
+    }
+
     /// <summary>The tile at a column and a row of Tiled: its tileset and its number there; null: none.</summary>
     public (TiledTileset Tileset, int Tile)? TileAt(int column, int row) =>
         Kind == TiledLayerKind.Tiles && (uint)(column - GidLeft) < GidWidth && (uint)(row - GidTop) < GidHeight
@@ -234,7 +253,14 @@ public sealed class TiledObject
     internal TiledObject() { }
 
     internal uint Gid;
-    internal bool IsEllipse;
+
+    /// <summary>It is an ellipse, as large as its width and height.</summary>
+    public bool IsEllipse { get; internal init; }
+    /// <summary>It is a tile put anywhere: which; null: it is not.</summary>
+    public TiledCell? Tile => Layer?.Tilesets is { } sets && TiledTileset.Find(sets, Gid, out int tile) is { } set
+        ? new TiledCell(set, tile, (Gid & TiledTileset.kFlipX) != 0, (Gid & TiledTileset.kFlipY) != 0, (Gid & TiledTileset.kDiagonal) != 0) : null;
+    /// <summary>A point is inside its shape (a rectangle, an ellipse or a polygon; in a line or a point: never), counted as <see cref="X"/> and <see cref="Y"/> are.</summary>
+    public bool Contains(double x, double y) => TiledCells.IsIn(this, IsEllipse, x, y);
 
     /// <summary>Its number in the map.</summary>
     public int Id { get; internal init; }
@@ -264,7 +290,7 @@ public sealed class TiledObject
 }
 
 /// <summary>A tileset of a Tiled map.</summary>
-public sealed class TiledTileset
+public sealed partial class TiledTileset
 {
     internal TiledTileset() { }
 

@@ -27,7 +27,8 @@ internal static class ModStates
                                 List<TraitRunner.Kept> Traits = null, StatusRunner.KeptAll OnLink = null,
                                 List<WaveRunner.Kept> Waves = null, RoomPlayRunner.Kept RoomPlay = null,
                                 int[] PicturesFrom = null, List<ScoreRunner.Kept> Scores = null,
-                                int[] MostHealth = null, List<ShopRunner.Kept> Bought = null, PerkRunner.KeptAll Perks = null);
+                                int[] MostHealth = null, List<ShopRunner.Kept> Bought = null, PerkRunner.KeptAll Perks = null,
+                                LootRunner.Kept[] Loot = null, WeaponRunner.Kept Weapons = null, CompanionRunner.KeptAll Companions = null, List<FloorRunner.Kept> Floors = null, List<int[]> Ways = null);
 
     private static string PathOf(string statePath) => statePath + ".mods";
 
@@ -80,6 +81,11 @@ internal static class ModStates
         GameRandom.Instance.ToFileData();
         BottleHolds.Instance.ToFileData();
         PerkRunner.ToFileData();
+        LootRunner.ToFileData();
+        WeaponRunner.ToFileData();
+        QuestRunner.ToFileData();
+        CompanionRunner.ToFileData();
+        FloorRunner.ToFileData();
         var state = new State(ExtSpriteSlots.Snapshot(), ModSpriteRunner.Instance.SaveSlots(), ModLoader.CoreFileData.File,
                               ModLoader.FileStores.ToDictionary(d => d.Id, d => d.Export()),
                               RoomStore.SaveBlocks(), Hex(RoomStore.Torches),
@@ -91,7 +97,8 @@ internal static class ModStates
                               ChestPlaces: RoomStore.ExtChestLocations.ToArray(), Travel: (int[])RoomStore.CurTravelHi.Clone(), Move: LinkMoves.Keep(), Traits: TraitRunner.Keep(),
                               OnLink: StatusRunner.KeepLink(), Waves: WaveRunner.Keep(), RoomPlay: RoomPlayRunner.Keep(),
                               PicturesFrom: ZeldaGame.RoomPictures.Save(), Scores: ScoreRunner.Keep(),
-                              MostHealth: HealthRunner.Keep(), Bought: ShopRunner.Keep(), Perks: PerkRunner.Keep());
+                              MostHealth: HealthRunner.Keep(), Bought: ShopRunner.Keep(), Perks: PerkRunner.Keep(),
+                              Loot: LootRunner.Keep(), Weapons: WeaponRunner.Keep(), Companions: CompanionRunner.Keep(), Floors: FloorRunner.Keep(), Ways: ZeldaGame.ExtWalk.Keep());
         return state;
     }
 
@@ -177,6 +184,12 @@ internal static class ModStates
         HealthRunner.PutBack(state.MostHealth);
         ShopRunner.PutBack(state.Bought);
         PerkRunner.PutBack(state.Perks);
+        LootRunner.PutBack(state.Loot);
+        WeaponRunner.PutBack(state.Weapons);
+        QuestRunner.FromFileData();
+        FloorRunner.PutBack(state.Floors);
+        CompanionRunner.PutBack(state.Companions);
+        ZeldaGame.ExtWalk.PutBack(state.Ways);
         ZeldaGame.RoomPictures.Restore(state.PicturesFrom);
         if (!exact)
             ZeldaGame.OpenWorld.AfterStateLoad(state.OpenWorldSprites);   // the open world: the whole world's map built again for the place loaded

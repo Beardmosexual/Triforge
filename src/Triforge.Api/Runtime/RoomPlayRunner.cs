@@ -214,7 +214,7 @@ internal static class RoomPlayRunner
 
     private static bool Starts(RoomPlay play, RoomPart p) => p.Type.StartsWhen is { } when
         ? Asks(p, "StartsWhen", when)
-        : play.StartsNow || play.Tries > 0 || Math.Abs(link_x_coord - play.FromX) + Math.Abs(link_y_coord - play.FromY) >= 24;
+        : play.StartsNow || play.Tries > 0 || is_standing_in_doorway == 0 && Math.Abs(link_x_coord - play.FromX) + Math.Abs(link_y_coord - play.FromY) >= 24;
 
     // What was asked of the room, one thing each frame, when the game has the time.
     private static void Do(RoomPlay play)

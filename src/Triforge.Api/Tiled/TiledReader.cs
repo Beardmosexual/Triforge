@@ -64,6 +64,18 @@ internal sealed class TiledReader
             l.Tilesets = _sets;
     }
 
+    /// <summary>A tileset's own file.</summary>
+    public TiledTileset ReadOneTileset()
+    {
+        var e = Open(_path);
+        if (e.Name != "tileset")
+            throw new FormatException($"it is a {e.Name} of Tiled, not a tileset");
+        var set = ReadTileset(e, _path);
+        foreach (string problem in Problems)
+            ModLog.Write("Tiled", ModLogLevel.Warning, $"{Path.GetFileName(_path)}: {problem}");
+        return set;
+    }
+
     // An infinite map: from its first tile to its last one.
     private void Fit()
     {
@@ -150,7 +162,7 @@ internal sealed class TiledReader
         s.Columns = Int(e, "columns");
         if (s.Columns <= 0)
             s.Columns = Math.Max(1, (width - s.Margin * 2 + s.Spacing) / Math.Max(1, s.TileWidth + s.Spacing));
-        if (Text(e, "tilerendersize") == "grid" && (s.TileWidth != TileWidth || s.TileHeight != TileHeight))
+        if (Text(e, "tilerendersize") == "grid" && TileWidth > 0 && (s.TileWidth != TileWidth || s.TileHeight != TileHeight))
             _problems.Add($"tileset {s.Name}: its tiles are resized to the grid in Tiled; here they keep their size");
         foreach (var t in e.Elements("tile"))
         {

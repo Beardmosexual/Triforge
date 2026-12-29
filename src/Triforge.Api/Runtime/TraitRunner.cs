@@ -272,6 +272,16 @@ internal static class TraitRunner
         return times;
     }
 
+    /// <summary>How much a weapon made of an element hurts a sprite, by its traits.</summary>
+    public static double TimesAgainst(int k, Element element)
+    {
+        double times = 1;
+        if (At(k) is { } h)
+            foreach (var t in h.All)
+                times *= t.TimesOf(element);
+        return times;
+    }
+
     /// <summary>What a sprite's traits, or those of the one that shot it, put on whom it hurts.</summary>
     public static void Inflict(Sprite by, Creature whom)
     {

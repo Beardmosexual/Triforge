@@ -38,6 +38,8 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public bool SilverArrowsOnlyOnGanon => false;
     public byte PowderFairy => 0xe3;
     public byte Prize(byte type) => type;
+    public bool NoPrize(int sprite) => false;
+    public bool NoSecret(int kind) => false;
     public byte HiddenPrize(byte type) => type;
     public byte[] PrizePacks => null;
     public byte[] PrizeMasks => null;
@@ -103,6 +105,7 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public bool HasSpriteColors => false;
     public ushort[][] ColorsOf(int k) => null;
     public byte DamageTo(int k, byte damage) => damage;
+    public (int X, int Y)? AimOf(int k) => null;
     public bool RunsOwnBehavior(int k) => false;
     public bool WatchesDrawing(int k) => false;
     public void SpriteDrawn(int k, byte[] before) { }

@@ -16,7 +16,7 @@ int price = (int)(80 * prices.Now);          // a perk may have made it cheaper
 
 First all that is added is added to the [PerkNumber.Base](PerkNumber), then all that multiplies does, in whatever order the perks came.
 
-**Reached with** `Game.Perks.Damage`, `Game.Perks.DamageTaken`, `Game.Perks.Healing`
+**Reached with** `Game.Loot.Luck`, `Game.Perks.Damage`, `Game.Perks.DamageTaken`
 
 **Properties**
 

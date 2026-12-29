@@ -2,6 +2,31 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.32
+
+- **Loot tables.** `ModContext.AddLootTable` (`LootTable`, `Game.Loot`): what may drop, how often, and from where (`LootSource`). Things (`LootThing`) are the game's items, a mod's,
+  creatures, perks or a mod's own; rarities (`LootRarity`), luck, tables in tables. See [Loot tables](wiki/Loot-Tables.md).
+- **Weapons of a mod's own.** `ModContext.AddWeapon` (`ModWeapon`, `Game.Weapons`): a picture and strokes (`WeaponStroke`: slash, thrust, slam, spin, lash, or any path), one after another,
+  charged and dashing ones, on a button or in the item menu (`WeaponItem`). `DamageArgs.OwnWeapon` and `Swing`. See [Weapons of your own](wiki/Weapons-of-Your-Own.md).
+- **Quests.** `ModContext.AddQuest` (`Quest`, `QuestStep`, `QuestGoal`, `QuestPlace`, `Game.Quests`): goals that count by themselves, shown on the HUD and the map, with a page for them.
+  See [Quests](wiki/Quests.md).
+- **Companions.** `ModContext.AddCompanion` (`Companion`, `Game.Companions`): they follow Link through doors, fight, take orders and can be helped up. Classes, also a mod's own
+  (`ModContext.AddCompanionClass`, `CompanionClass`), attacks (`CompanionAttack`), tactics, scripts, and what they know about an enemy (`EnemyGuide`). Enemies choose between them and Link.
+  `LinkLook`: Link's pictures in other colors. See [Companions](wiki/Companions.md).
+- **Random floors.** `ModContext.AddRandomFloor` (`RandomFloor`, `FloorRoom`, `FloorShape`, `RandomFloorPlan`, `Game.Floors`): floors that differ each time, of rooms the mod makes, in many shapes,
+  with doors, keys, open halls and a map. See [Random floors](wiki/Random-Floors.md).
+- **Mods working together.** `ModContext.Offer`, `OfferEvent` and `Ask`; `Game.Mods.Get`, `TryCall`, `OfferedBy`, `IsRunning`, `Event` and `Change`; `ModBridge`.
+  See [Mods working together](wiki/Mods-Working-Together.md).
+- **Bigger cutscenes.** `Cutscene.Together`, `Meanwhile`, `Ask`, `Skippable`, `Safe`, `Bars`, `Fade`, `Caption`, `Emote`, `Jump`, `At`, `AtBeat`, `Over`, and `SceneActor`: Link, people,
+  companions, enemies or a mod's own as actors. `Game.Cutscenes.SkipButton`, `Skip`. See [Story and cutscenes](wiki/Story-and-Cutscenes.md).
+- **Tiled.** `TiledTileset.Load`, `Image`, `ImageOf`, `AnimationOf`, `TileAt`, `ShapesOf`, `BehaviorOf` with the shapes drawn on a tile; `TiledLayer.Opacity`, `Tint`, `OffsetX`, `OffsetY`,
+  `CellAt`; `TiledObject.IsEllipse`, `Contains`. They work outside a running game too. See [Tiled and Aseprite](wiki/Tiled-and-Aseprite.md).
+- `Game.Events.Input.Player`: buttons a mod presses in the player's place, before a replay or a bug report keeps them.
+- `Behaviors` and squads stand still while a menu or a text is open.
+- `Sprite.IsShot` is false for what a trap of the room makes, such as Stalfos that drop.
+- Helmasaur King keeps his place in another room, and may have more health than his own.
+- A room's type starts once Link is through the door, not in it.
+
 ## 14.30
 
 - **Perks.** `ModContext.AddPerk` (`Perk`): something that makes Link better, made of parts (`PerkPart`) any mod can change, add or remove, also while he has it. Ready parts:

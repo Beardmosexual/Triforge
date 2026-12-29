@@ -17,7 +17,7 @@ arena.Rules.Add(new ScoreRule("No potions", 500, tally => tally.Healed == 0 ? 50
 arena.Finished = card => Game.Link.Rupees += card.Points / 100;
 ```
 
-**Reached with** `Game.Actors.Bosses[...].PicturesFrom.Scoring`, `Game.Events.World.FightScored[...].Card.Scoring`
+**Reached with** `Game.Actors.Bosses[...].PicturesFrom.Scoring`, `Game.Events.World.FightScored[...].Card.Scoring`, `Game.Loot.Rolled[...].Wave.Waves.Scoring`
 
 **Properties**
 

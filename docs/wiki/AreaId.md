@@ -9,7 +9,7 @@ public enum AreaId
 
 The game's overworld areas (overworld_area_index): the Light World 0x00-0x3F, the Dark World 0x40-0x7F (the same places, 0x40 further), the special areas from 0x80. Each is a screen of an 8 x 8 grid (0x00 at the top left, 0x07 the top right, 0x08 the next row...). A large area (2 x 2 screens) is its top left screen: the game's area number for all of it; its other screens are named after it with NE, SW, SE (they matter for a screen's own map, not as an area). Mods' worlds number their own areas ([ModWorld](ModWorld)): those are plain numbers.
 
-**Reached with** `Game.World.OverworldArea`, `Game.Actors.Bosses[...].PicturesFrom.Exit.Area`, `Game.Events.Sprites.Loading[...].Area.Id`
+**Reached with** `Game.World.OverworldArea`, `Game.Loot.Rolled[...].Area.Id`, `Game.Actors.Bosses[...].PicturesFrom.Exit.Area`
 
 | Value | Number | What it is |
 |---|---|---|

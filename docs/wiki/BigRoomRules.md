@@ -9,7 +9,7 @@ public enum BigRoomRules
 
 What each room of a big room does by itself as Link walks from one to another ([RoomRegistry.SetBigRoom](RoomRegistry)): what the game does as it loads a room anew, which a big room, loaded once, does not.
 
-**Reached with** `Game.World.BigRoom.Rules`
+**Reached with** `Game.World.BigRoom.Rules`, `Game.Floors.Current.Floor.Rules`
 
 | Value | Number | What it is |
 |---|---|---|

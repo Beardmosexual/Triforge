@@ -224,7 +224,7 @@ internal static class PerkRunner
 
     // ---- blows
 
-    private static bool IsFoe(Sprite s) => s != null && s.Kind is ActorKind.Enemy or ActorKind.Boss && !s.IsShot && !s.IsScout;
+    public static bool IsFoe(Sprite s) => s != null && s.Kind is ActorKind.Enemy or ActorKind.Boss && !s.IsShot && !s.IsScout;
 
     public static IEnumerable<Sprite> Foes(Func<Sprite, bool> which) =>
         Game.Actors.OfType<Sprite>().Where(s => s.Exists && s.IsAlive && IsFoe(s) && (which == null || which(s))).ToArray();
@@ -278,7 +278,7 @@ internal static class PerkRunner
         s_own.Remove(k);
         if (own) s_last[k] = new Blow(a.Perk, a.PerkPart, a.Cuts);
         else s_last.Remove(k);
-        if (!Any || !own && a.DamageClass < 0 || !IsFoe(a.Sprite))
+        if (!Any || !own && a.DamageClass < 0 && a.OwnWeapon == null || !IsFoe(a.Sprite))
             return;
         var numbers = PerkRegistry.Instance;
         if (a.Amount < 249)   // (from there on it is no wound but a stun, a fire...)
@@ -307,7 +307,7 @@ internal static class PerkRunner
     /// <summary>The blow is what it is, mods' changes too.</summary>
     public static void Struck(DamageArgs a)
     {
-        if (Any && !a.Cancel && a.Amount > 0 && a.DamageClass >= 0 && IsFoe(a.Sprite))
+        if (Any && !a.Cancel && a.Amount > 0 && (a.DamageClass >= 0 || a.OwnWeapon != null) && IsFoe(a.Sprite))
             Tell(PerkMoment.Strike, a.Sprite, a);
     }
 
@@ -435,6 +435,13 @@ internal static class PerkRunner
             Calm();
         Rules();
         Draw();
+    }
+
+    /// <summary>A stroke of a mod's weapon begins.</summary>
+    public static void Swung()
+    {
+        if (Any)
+            Tell(PerkMoment.Swing, null, null);
     }
 
     private static void Play()

@@ -105,7 +105,22 @@ public sealed partial class HudDrawings
     /// <summary>Where a part of the game's HUD was put: moved by (Dx, Dy) tiles, or hidden.</summary>
     internal (int Dx, int Dy, bool Hidden) PartMoved(HudPart part) => _parts.GetValueOrDefault(part);
 
-    private void LayOut() => ModHost.Menus.HudLayout = _parts.Count == 0 && _blank.Count == 0 && _magic == MagicMeterColor.Green && _hearts == HeartColor.Red && _arrows == HudArrows.ByBow ? null : Layout;
+    private bool _away;
+
+    /// <summary>The whole HUD, the game's and the mods' drawings the player can move, not shown (a scene).</summary>
+    internal bool IsAway
+    {
+        get => _away;
+        set
+        {
+            if (_away == value)
+                return;
+            _away = UiScreens.HudAway = value;
+            LayOut();
+        }
+    }
+
+    private void LayOut() => ModHost.Menus.HudLayout = !_away && _parts.Count == 0 && _blank.Count == 0 && _magic == MagicMeterColor.Green && _hearts == HeartColor.Red && _arrows == HudArrows.ByBow ? null : Layout;
 
     private readonly HashSet<HudPart> _blank = new();
     private MagicMeterColor _magic;
@@ -204,6 +219,13 @@ public sealed partial class HudDrawings
     private void Layout(ushort[] t)
     {
         static bool In(int x, int y) => x >= 0 && x < 32 && y >= 0 && (y < 5 || y == 5 && x < 5);
+        if (_away)
+        {
+            for (int i = 0; i < 6 * 32; i++)
+                if (In(i % 32, i / 32))
+                    t[i] = 0x207f;
+            return;
+        }
         foreach (var part in _blank)
         {
             var (x0, y0, w, h) = Number(part);

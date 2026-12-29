@@ -5,7 +5,7 @@ using Triforge.ZeldaGame;
 
 namespace Triforge.Api;
 
-/// <summary>What was bought on a shop's page (<see cref="GameShops.OpenPage"/>) and is still to be held up: one after the other, as Link can. Saved states keep it.</summary>
+/// <summary>What was bought on a shop's page (<see cref="GameShops.OpenPage"/>) or came out of a loot table, and is still to be held up: one after the other, as Link can. Saved states keep it.</summary>
 internal static class ShopRunner
 {
     /// <summary>A game's item, or a mod's by its full id.</summary>
@@ -15,9 +15,14 @@ internal static class ShopRunner
 
     public static void Bought(ShopOffer o)
     {
-        if (o.Item is { } item) s_bought.Add(new Kept((int)item, null));
-        else if (o.ModItem != null) s_bought.Add(new Kept(-1, o.ModItem.FullId));
+        if (o.Item is { } item) Bring(item);
+        else if (o.ModItem != null) Bring(o.ModItem);
     }
+
+    /// <summary>It is to be held up as soon as Link can.</summary>
+    public static void Bring(ReceiptId item) => s_bought.Add(new Kept((int)item, null));
+    /// <inheritdoc cref="Bring(ReceiptId)"/>
+    public static void Bring(ModItemType item) => s_bought.Add(new Kept(-1, item.FullId));
 
     /// <summary>It is on its way to Link.</summary>
     public static bool Waits(ModItemType item) => s_bought.Any(b => b.Item == item.FullId);

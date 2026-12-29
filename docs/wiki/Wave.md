@@ -13,7 +13,7 @@ One wave of a [WaveSet](WaveSet): who comes, and what is different from the set'
 ctx.AddWaves("pit").Add().With(Game.Enemies[EnemyId.Octorok], 4).With(Game.Enemies[EnemyId.Octorok], 1, Game.Traits.Huge);
 ```
 
-**Reached with** `Game.Events.World.WaveCleared[...].Run.Wave`
+**Reached with** `Game.Loot.Rolled[...].Wave.Wave`
 
 **Constructors**
 

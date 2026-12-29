@@ -9,7 +9,7 @@ public enum WaveState
 
 Where a fight in waves is.
 
-**Reached with** `Game.Events.World.WaveCleared[...].Run.State`
+**Reached with** `Game.Loot.Rolled[...].Wave.State`
 
 | Value | Number | What it is |
 |---|---|---|

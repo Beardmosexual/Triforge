@@ -25,7 +25,7 @@ sealed class MyScreen : ModHdScreen
 
 **Is a** [UiScreen](UiScreen)
 
-**Its kinds** [ResultsScreen](ResultsScreen)
+**Its kinds** [QuestLog](QuestLog), [ResultsScreen](ResultsScreen)
 
 **Properties**
 

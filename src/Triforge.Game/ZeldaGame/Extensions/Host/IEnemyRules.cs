@@ -69,6 +69,8 @@ public interface IEnemyRules
 
     /// <summary>Sprite k is about to lose <paramref name="damage"/> health: the amount it loses (0: none).</summary>
     byte DamageTo(int k, byte damage);
+    /// <summary>Whom sprite k is after when it is not Link: his place as if he were Link. Null: Link.</summary>
+    (int X, int Y)? AimOf(int k);
     /// <summary>An active game sprite's behavior this frame: true when another one ran instead of the game's.</summary>
     bool RunsOwnBehavior(int k);
     /// <summary>What sprite k draws this frame is asked for: <see cref="SpriteDrawn"/> tells it.</summary>

@@ -15,6 +15,8 @@ var budget = new WaveBudget(points: 6, grow: 3)
     .Choice(Game.Enemies[EnemyId.Octorok], 4, 3, 1, Game.Traits.Elite);
 ```
 
+**Reached with** `Game.Loot.Rolled[...].Wave.Waves.Budget`
+
 **Constructors**
 
 | Member | What it does |

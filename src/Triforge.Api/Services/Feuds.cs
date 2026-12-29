@@ -173,7 +173,7 @@ public sealed class Feuds
     }
 
     // A shot that hit is gone, as it goes when it hits Link.
-    private static void Spend(Sprite shot)
+    internal static void Spend(Sprite shot)
     {
         switch (shot.GameType)
         {

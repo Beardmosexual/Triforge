@@ -110,7 +110,8 @@ public class Squad : Behavior
     /// <summary>One frame of a member: what it sees, whom it goes for, its strategy.</summary>
     public override void Update(Actor actor)
     {
-        if (actor is not Sprite sprite || sprite.IsShot)   // (some shots are of their shooter's kind)
+        // (some shots are of their shooter's kind; and with a menu or a text open they are only drawn)
+        if (actor is not Sprite sprite || sprite.IsShot || ZeldaGame.Sprite.Sprite_ReturnIfPaused(sprite.Slot))
         {
             actor.RunOriginal();
             return;
@@ -219,13 +220,17 @@ public class Squad : Behavior
         if (ChooseTarget != null)
             return ChooseTarget(me) ?? Game.Link;
         IPlaced best = Game.Link;
-        if (!Game.Feuds.Any)
+        bool friends = CompanionRunner.Any && PerkRunner.IsFoe(me.Sprite);   // (Link's companions)
+        if (!Game.Feuds.Any && !friends)
             return best;
         // (the one it is after is worth a little more, not to turn from one to the other)
         int nearest = Distance(best);
         foreach (var foe in Game.Feuds.FoesOf(me.Sprite))
             if (Distance(foe) is var d && d < nearest && me.Sprite.DistanceTo(foe) <= Range && foe.Floor == me.Sprite.Floor)
                 (best, nearest) = (foe, d);
+        if (friends)
+            if (best is PlayerCharacter && CompanionAim.Of(me.Sprite.Slot)?.Sprite is { } there)
+                best = there;
         return best;
 
         int Distance(IPlaced one) => (int)(me.Sprite.DistanceTo(one) * (Equals(one, me.Target) ? 0.75 : 1) / (one is PlayerCharacter ? 1 : Math.Max(0.1, Hatred)));

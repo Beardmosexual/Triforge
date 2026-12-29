@@ -9,6 +9,8 @@ public sealed record PictureStyle : IEquatable<PictureStyle>
 
 How [GraphicsRegistry.DrawWorld](GraphicsRegistry) draws a picture: see-through, as light, turned, resized, tinted. A picture drawn with one shows its half-transparent pixels as they are too (soft edges, smoke, a glow), which the other ways of drawing do not. Keep one and change it from frame to frame, or make another from it (`style with { Angle = 90 }`).
 
+**Reached with** `Game.Weapons.Swing.Weapon.Style`
+
 **Constructors**
 
 | Member | What it does |

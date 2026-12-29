@@ -9,7 +9,7 @@ public sealed class WaveRun
 
 A fight in waves going on ([WaveSet.Start](WaveSet)). Saved states keep it.
 
-**Reached with** `Game.Events.World.WaveCleared[...].Run`
+**Reached with** `Game.Loot.Rolled[...].Wave`, `Game.Events.World.WaveCleared[...].Run`, `Game.Loot.Rolled[...].Wave.Waves.Running`
 
 **Properties**
 

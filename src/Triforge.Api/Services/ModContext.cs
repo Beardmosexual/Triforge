@@ -392,6 +392,119 @@ public sealed class ModContext
     public PerkNumber AddPerkNumber(string id, double start = 1, string name = null) => PerkRegistry.Instance.Add(Mod, Checked(id), name, start);
 
     /// <summary>
+    /// A table of what may come out of enemies, pots, chests, waves... by chance (<see cref="LootTable"/>).
+    /// <code>
+    /// var loot = ctx.AddLootTable("pots");
+    /// loot.Nothing = 4;
+    /// loot.Add(SpriteId.Heart);
+    /// loot.On(LootSource.Pot, replaces: true);
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public LootTable AddLootTable(string id, string name = null) => LootRegistry.Instance.Add(Mod, Checked(id), name);
+
+    /// <summary>
+    /// A weapon of the mod's own for Link (<see cref="ModWeapon"/>): give it a picture and its strokes, then put it in his hands.
+    /// <code>
+    /// var axe = ctx.AddWeapon("axe", "Axe");
+    /// axe.Strokes.Add(WeaponStroke.Slash(degrees: 200));
+    /// axe.Strokes.Add(WeaponStroke.Slam());
+    /// axe.Equip();
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in save states and game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public ModWeapon AddWeapon(string id, string name = null) => WeaponRegistry.Instance.Add(Mod, Checked(id), name);
+
+    /// <summary>
+    /// A quest of the mod's own (<see cref="Quest"/>): steps with goals, and what Link gets for it.
+    /// <code>
+    /// var quest = ctx.AddQuest("hunt", "The great hunt");
+    /// quest.Step("Beat ten enemies", QuestGoal.Beat(null, 10, ""));
+    /// quest.Reward(LootThing.Item(ReceiptId.OneHundredRupees));
+    /// quest.Offered = true;                       // the player takes it on in the log
+    /// ctx.AddMenu("Quests", () => new QuestLog());
+    /// </code>
+    /// </summary>
+    /// <param name="id">Its name in game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">Its title; null: its id.</param>
+    public Quest AddQuest(string id, string name = null) => QuestRegistry.Instance.Add(Mod, Checked(id), name);
+
+    /// <summary>
+    /// Someone who goes with Link (<see cref="Companion"/>): he follows him through doors, fights beside him, does as he is told and can be helped up.
+    /// <code>
+    /// var guard = ctx.AddCompanion("guard", "Bram");
+    /// guard.Attacks.Add(CompanionAttack.Strike());
+    /// guard.Join();
+    /// </code>
+    /// </summary>
+    /// <param name="id">His name in game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="name">His name to show; null: his id.</param>
+    public Companion AddCompanion(string id, string name = null) => CompanionRegistry.Instance.Add(Mod, Checked(id), name);
+
+    /// <summary>
+    /// A class for companions of your own (<see cref="CompanionClass"/>): its health, attacks, tactics, pull and behaviour, and numbers of your own.
+    /// Other mods find it as "YourMod.id" in <see cref="CompanionRegistry.Classes"/>.
+    /// </summary>
+    /// <param name="id">Its name for other mods.</param>
+    /// <param name="made">What it is: <c>new CompanionClass { … }</c>, or <c>CompanionClass.Tank with { … }</c>.</param>
+    public CompanionClass AddCompanionClass(string id, CompanionClass made) => CompanionRegistry.Instance.Classes.Add(Mod, Checked(id), made);
+
+    /// <summary>
+    /// Lets the other mods use an object of this one: all its public methods and properties, by their names (<see cref="GameMods.Get{T}"/>).
+    /// They need no reference to this mod, and do without when it is not there.
+    /// <code>
+    /// public sealed class TowerForOthers      // given with ctx.Offer(new TowerForOthers());
+    /// {
+    ///     public int FloorNow => 3;
+    ///     public void AddGift(string name, Action take) { }
+    /// }
+    /// </code>
+    /// </summary>
+    public void Offer(object it)
+    {
+        ArgumentNullException.ThrowIfNull(it);
+        foreach (var m in it.GetType().GetMethods())
+            if (m.DeclaringType != typeof(object) && m.GetBaseDefinition().DeclaringType != typeof(object) && !m.IsStatic && !m.ContainsGenericParameters)
+                ModOffers.Add(Mod, m.Name, it, m, again: false);
+    }
+
+    /// <summary>
+    /// Lets the other mods use one function of this one by its name. Offered again, the new one takes its place.
+    /// <code>ctx.Offer("FloorNow", () => ctx.FileData.Get("floor", 1));</code>
+    /// </summary>
+    public void Offer(string name, Delegate function)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        ArgumentNullException.ThrowIfNull(function);
+        ModOffers.Add(Mod, name, function, function.GetType().GetMethod("Invoke"), again: true);
+    }
+
+    /// <summary>
+    /// An event of this mod's that the others find by its name, "ModId.Name" (<see cref="GameMods.Event{T}"/>): raise it when it happens.
+    /// <code>
+    /// var cleared = ctx.OfferEvent&lt;int&gt;("FloorCleared");
+    /// cleared.Raise(3);      // floor 3 is cleared
+    /// </code>
+    /// </summary>
+    public GameEvent<T> OfferEvent<T>(string name) { ArgumentException.ThrowIfNullOrEmpty(name); return ModOffers.Event<T>($"{Mod.Id}.{name}"); }
+
+    /// <summary>
+    /// A value of this mod's as the others want it: each of those that change it (<see cref="GameMods.Change{T}"/>) is given it in turn.
+    /// <code>int price = ctx.Ask("Price", 100);</code>
+    /// </summary>
+    /// <param name="name">Its name; the others know it as "ModId.Name".</param>
+    /// <param name="value">What it is when nobody changes it.</param>
+    public T Ask<T>(string name, T value) { ArgumentException.ThrowIfNullOrEmpty(name); return ModOffers.Value<T>($"{Mod.Id}.{name}").Of(value); }
+
+    /// <summary>Floors that are different each time, put together of the mod's rooms by its rules (<see cref="RandomFloor"/>).</summary>
+    /// <param name="id">Its name in game files: letters, digits and '_', never changed once the mod is out.</param>
+    /// <param name="topLeft">The first of the new rooms it uses (<see cref="RoomRegistry.NewId"/>).</param>
+    /// <param name="name">Its name to show; null: its id.</param>
+    public RandomFloor AddRandomFloor(string id, RoomId topLeft, string name = null) => RandomFloorRegistry.Instance.Add(Mod, Checked(id), name, topLeft);
+
+    /// <summary>
     /// Health bars for enemies, over them or in a list on the HUD (<see cref="HealthBars"/>): say for whom, where, and what is shown with the health.
     /// <code>
     /// var bars = ctx.AddHealthBars("enemies");

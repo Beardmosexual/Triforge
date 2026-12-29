@@ -147,6 +147,8 @@ public sealed class Trait
         return times;
     }
 
+    internal double TimesOf(Element element) => _against.TryGetValue(element, out double times) ? times : 1;
+
     internal double TimesOf(StatusEffect effect) =>
         (_against.TryGetValue(effect, out double own) ? own : 1) * (effect.Element != null && _against.TryGetValue(effect.Element, out double of) ? of : 1);
 

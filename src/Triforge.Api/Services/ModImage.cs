@@ -83,8 +83,8 @@ public sealed class ModImage
         return r;
     }
 
-    // The same with each pixel's own alpha, for the pictures made from this one.
-    internal uint[] SoftPixels()
+    /// <summary>The same with each pixel's own alpha: for a picture with soft edges or see-through parts.</summary>
+    public uint[] SoftPixels()
     {
         var r = GetPixels();
         if (Pixels.Alpha is { } alpha)

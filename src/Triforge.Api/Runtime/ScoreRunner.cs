@@ -137,6 +137,20 @@ internal static class ScoreRunner
     /// <summary>A weapon of Link's reached sprite <paramref name="k"/> (as the game plays the frame).</summary>
     public static void Hit(int k, int damageClass, bool hammer, bool thrown)
     {
+        if (s_runs.Count != 0)
+            HitBy(k, NameOf(damageClass, hammer, thrown));
+    }
+
+    /// <summary>A stroke of a mod's weapon begins.</summary>
+    public static void Attacked(string with)
+    {
+        if (s_runs.Count != 0)
+            Attack(with, true);
+    }
+
+    /// <summary>The same by the name it is counted under.</summary>
+    public static void HitBy(int k, string with)
+    {
         if (s_runs.Count == 0 || !IsFoe(ActorTable.At(k)))
             return;
         s_hitByLink.Add(ActorTable.At(k));
@@ -144,7 +158,6 @@ internal static class ScoreRunner
         s_hitAt[k] = ModHooks.Frame;
         if (same)
             return;
-        string with = NameOf(damageClass, hammer, thrown);
         s_landed.Add(with);
         Each(r =>
         {

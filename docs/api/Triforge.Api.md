@@ -2442,6 +2442,407 @@ A common event: called by a command, or run on its own (autorun, parallel) while
 | `int Switch { get; set; }` | The switch that must be on for it to run on its own (Autorun, Parallel); 0: it never runs on its own. Not used when only a command calls it. |
 | `EventTrigger Trigger { get; set; }` | Call: only when a command calls it; Autorun / Parallel: while [CommonEvent.Switch](#commonevent) is on. |
 
+<a id="companion"></a>
+## Companion
+
+```csharp
+public sealed class Companion : IPlaced
+```
+
+Someone who goes with Link ([ModContext.AddCompanion](#modcontext)): he follows him through doors, on stairs and off ledges, fights beside him, does as he is told, can be hurt and can be helped up again. He is in game files and save states by himself.
+
+```csharp
+var guard = ctx.AddCompanion("guard", "Bram");
+guard.Person = PersonId.RunningMan;
+guard.MaxHealth = 32;                          // four hearts
+guard.Attacks.Add(CompanionAttack.Strike());
+guard.Orders.Add(CompanionOrder.Stay);
+guard.Join();                                  // once the story says so
+Game.Companions.OrderButton = Buttons.R;       // the player tells them what to do
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `int Age { get; }` | Frames he has been there, for pictures that move. |
+| `CompanionAttack Attacking { get; }` | What he is doing to it now; null: nothing. |
+| `double AttackPart { get; }` | How much of that is over, 0 to 1. |
+| `IList<CompanionAttack> Attacks { get; }` | What he does in a fight, the first that can be done first. Empty: he does not fight. Add, change and take away as you like. |
+| `double AttackSpeed { get; set; }` | How fast he strikes and is ready again (1): 0.6 is slow and heavy, 1.5 quick. |
+| `bool AvoidsShots { get; set; }` | He steps out of the way of shots (true). |
+| `bool CatchesUp { get; set; }` | Link goes on without him: he is up again in the next room or area (true); false: he is gone until he joins again. |
+| `double Charging { get; }` | How far he is with charging what he does ([CompanionAttack.Charge](#companionattack)), 0 to 1; 1 too when it needs none. |
+| `Func<Companion, IReadOnlyList<Sprite>, Sprite> ChooseFoe { get; set; }` | Which foe he goes for, of those within sight; null: the one nearest to him. |
+| `CompanionClass Class { get; set; }` | What he is: a ready one, or one of a mod's ([CompanionClass](#companionclass)). Set: all that the class says is his now; what you change on him after that is only his. |
+| `double Defense { get; set; }` | How much of a blow he stands without harm, 0 to 1 (0): 0.5 takes half of it. |
+| `int Distance { get; set; }` | How far behind Link, or behind the companion before him, he goes, pixels (20). |
+| `Action<Companion> Draw { get; set; }` | Draws him in place of both ([Companion.DrawReady](#companion) draws the ready picture): a fairy, a dog, a slime. |
+| `bool DrawsFoes { get; set; }` | Squads of enemies ([Squad](#squad)) go for him too, when he is nearer than Link (true). |
+| `Facing Facing { get; set; }` | The way he faces. |
+| `Action<Companion> Fell { get; set; }` | He went down. |
+| `int Floor { get; set; }` | The floor (layer) he stands on. |
+| `Sprite Foe { get; }` | The foe he goes for; null: none. |
+| `string FullId { get; }` | His name among all: "MyMod.guard". |
+| `int Health { get; set; }` | His health now ([Companion.MaxHealth](#companion)). |
+| `int Height { get; set; }` | Drawn so many pixels above the ground: he flies (0). |
+| `Action<Companion, int> Hurt { get; set; }` | He lost health. |
+| `Func<Companion, Sprite, int, int> Hurting { get; set; }` | What a touch or a shot takes from him: told who and what it would take, it says what it does (0: nothing). Null: as from Link in green mail. |
+| `string Id { get; }` | His name among the mod's. |
+| `bool IsDown { get; }` | He has no health left and lies on the ground. |
+| `bool IsSafe { get; }` | He was just hurt and cannot be hurt again yet. |
+| `bool IsWalking { get; }` | He is walking. |
+| `bool IsWithLink { get; }` | He goes with Link. |
+| `double this[string attribute] { get; set; }` | A number of his by any name: one of his class's [CompanionClass.Attributes](#companionclass), or a new one. 0: he has none by that name. Kept in game files and save states. |
+| `int KeepsClear { get; set; }` | He keeps so far from every enemy, pixels, and lets others fight (0): a healer, a coward. |
+| `LinkLook LinkLook { get; set; }` | He is a second Link, in colors of his own; it goes before [Companion.Person](#companion) and [Companion.Look](#companion). Null: he is not. |
+| `PersonLook Look { get; set; }` | A look of your own: it comes before [Companion.Person](#companion). |
+| `int LostAt { get; set; }` | Farther than this from Link, or with no way to him, he is beside him again (256). |
+| `int MaxHealth { get; set; }` | His health when he is well, counted as Link's: 8 are a heart (24). 0: nothing can hurt him. |
+| `Mod Mod { get; }` | The mod that added him. |
+| `string Name { get; set; }` | His name to show. |
+| `CompanionOrder Order { get; }` | What he does now. |
+| `IList<CompanionOrder> Orders { get; }` | What he can be told, those the player goes through with [CompanionRegistry.OrderButton](#companionregistry), in this order. Follow and stay at first. |
+| `PersonId? Person { get; set; }` | He looks like one of the game's people; null (default) with no [Companion.Look](#companion): Kakariko's running man. |
+| `(int, int) Place { get; }` | Where he was told to go or to stay, world pixels. |
+| `int Pull { get; set; }` | An enemy goes for the nearest of Link and his companions; he counts as so many pixels nearer (0). A tank has much, a healer less than nothing. |
+| `int Reaction { get; set; }` | How long he takes to see what an enemy or a shot is about, frames (14). More: he is hit more often. |
+| `Action<Companion> Revived { get; set; }` | He got up. |
+| `int ReviveFrames { get; set; }` | How long Link has to stand by him to get him up, frames (90); 0: he cannot. |
+| `double ReviveHealth { get; set; }` | How much of his health he has then, 0 to 1 (0.5). |
+| `double Reviving { get; }` | How far Link has got him up, 0 to 1. |
+| `int SafeFrames { get; set; }` | How long nothing hurts him again after a blow, frames (70). |
+| `CompanionScript Script { get; set; }` | How he fights whoever has no script of its own. Null: by the ready script (to its side, a blow, a step back; out of reach while it winds up). |
+| `IDictionary<SpriteId, CompanionScript> Scripts { get; }` | How he fights one kind of enemy, in place of what all companions do ([EnemyGuide.Script](#enemyguide)): `ctx.AddCompanion("bram", "Bram").Scripts[SpriteId.Octorok] = (me, foe) => me.StepAway(foe, 60) \|\| me.TryAttack(foe);` |
+| `int Sight { get; set; }` | How far from Link (told to stay: from his place) he goes for foes, pixels (96). |
+| `double Slips { get; set; }` | How often a blow or a shot slips by him altogether, 0 to 1 (0.2). 1: he never gets out of the way. |
+| `int Speed { get; set; }` | How fast he walks, 1/16 pixel a frame (26; Link walks 24). He hurries when Link is far. |
+| `int Spreads { get; set; }` | So much room he leaves to Link and to the other companions in a fight, pixels (36). |
+| `Sprite Sprite { get; }` | He himself in the room or area; null: he is not there now. His place, his speed and what is on him, as any sprite's. |
+| `bool StaysBehind { get; set; }` | Told to stay, he stays though Link leaves the room or area, and is there when Link comes back. False (default): he comes along. |
+| `int StepsBack { get; set; }` | He goes back so far after a blow of his, pixels (14); 0: he stays at it. |
+| `double Strength { get; set; }` | His blows and shots take so many times as much (1), healing not. |
+| `IList<CompanionTactic> Tactics { get; }` | What he tries beside plain blows, in this order; a class brings its own. Add, change and take away as you like. |
+| `Action<Companion> Talked { get; set; }` | Link faces him and presses A; null: nothing happens. |
+| `double Threat { get; set; }` | How angry his blows make an enemy: once they make it angry enough it turns to him (1). |
+| `Func<Companion, bool> Updating { get; set; }` | Each frame he is there and up, before what he does by himself; true: he does nothing by himself. |
+| `int? WakesAfter { get; set; }` | He gets up by himself after so many frames; null (default): he does not. |
+| `int X { get; set; }` | His place, world pixels: the top left of his 16 x 16 body. Set: he is there at once. |
+| `int Y { get; set; }` | Its place along y, world pixels. |
+| `int Z { get; set; }` | His height above the ground, pixels. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Attack(Sprite foe)` | Tells him to go for this one. |
+| `int DistanceTo(IPlaced other)` | How far away something is, pixels. |
+| `void DrawReady()` | Draws the ready picture, from [Companion.Draw](#companion). |
+| `void Give(CompanionOrder order)` | Tells him what to do. |
+| `bool GoBeside(FoeNow foe, int gap = 6, int? speed = null)` | For scripts: he goes to a side of it, that near, around the others. |
+| `void GoTo(int x, int y)` | Tells him to go there (the top left of his 16 x 16 body, world pixels) and to stay. |
+| `void Join(IPlaced from = null)` | He goes with Link from now on, well again; he comes from where `from` is, or from beside Link. |
+| `void Leave()` | He no longer goes with Link. |
+| `void LookAt(FoeNow foe)` | For scripts: he looks at it. |
+| `void Revive(int? health = null)` | Gets him up; `health` null: [Companion.ReviveHealth](#companion). |
+| `bool StepAway(FoeNow foe, int far, int? speed = null)` | For scripts: he gets away from it until so many pixels are between them. False: they are, or he has no room. |
+| `int Strike(int x, int y, int reach, int damage, StatusEffect gives = null, int push = 32)` | Hurts the foes around a place, as his blows do: their loot, traits and scores as from him. Returns How many were hurt. |
+| `override string ToString()` |  |
+| `bool TryAttack(FoeNow foe)` | For scripts: he does the first of his [Companion.Attacks](#companion) that is ready and reaches it. False: none. |
+| `bool Use(CompanionAttack attack, Sprite foe = null)` | He does one of his [Companion.Attacks](#companion) now, rested or not: from [Companion.Updating](#companion) or an order of your own. Returns False: he is down, busy with one, or it is not one of his. |
+| `WalkState WalkTo(int x, int y, int? speed = null)` | He walks there by a way of his own, around walls: to call each frame, from an order of your own. `speed` null: his. |
+
+<a id="companionattack"></a>
+## CompanionAttack
+
+```csharp
+public sealed record CompanionAttack : IEquatable<CompanionAttack>
+```
+
+One thing a [Companion](#companion) does to a foe, or for Link: a blow, a shot, a spell that heals. The ready ones ([CompanionAttack.Strike](#companionattack), [CompanionAttack.Shoot](#companionattack), [CompanionAttack.Heal](#companionattack)) are a start: every number can be changed, and [CompanionAttack.Does](#companionattack) takes code of your own.
+
+```csharp
+var fairy = ctx.AddCompanion("fairy", "Fairy");
+fairy.Attacks.Add(CompanionAttack.Heal(hearts: 1));
+// sleep dust: no blow at all, all within reach fall asleep
+fairy.Attacks.Add(new CompanionAttack { Range = 40, Rest = 300, Does = (c, foe) => foe.Statuses.Give(Game.Statuses.Frozen) });
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `CompanionAttack()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `Weapon? As { get; set; }` | It hurts as this weapon of the game's does: much, little, or not at all, by the enemy, with all it does besides (it burns, it stuns). [CompanionAttack.Damage](#companionattack) then does not count. Null (default): it takes [CompanionAttack.Damage](#companionattack) from anybody. |
+| `int Blast { get; set; }` | A shot bursts where it meets a foe or a wall, and hits all foes so near, pixels; 0 (default): it does not. |
+| `int Charge { get; set; }` | He gathers strength for so many frames before it (180: 3 seconds), standing still; a blow against him, a push or an order ends that, and all is lost. 0 (default): he does it at once. |
+| `uint? ChargeColor { get; set; }` | The light he gathers, 0xAABBGGRR; null: white. |
+| `int ChargeRest { get; set; }` | How long he waits, once the charge was broken, before he tries again, frames (60). |
+| `int ChargeRoom { get; set; }` | He only begins to charge with no foe so near, pixels (56). |
+| `double Cone { get; set; }` | How wide several shots spread, degrees (40). |
+| `int Damage { get; set; }` | Health it takes (2; the Fighter's Sword takes 2, the Master Sword 4). |
+| `Action<Companion, Sprite> Does { get; set; }` | What it does in place of a blow or a shot: he, and his foe (null when there is none). |
+| `Action<Companion> Draw { get; set; }` | Draws it in place of the ready picture, each frame of it; how much of it is over: [Companion.AttackPart](#companion). |
+| `int Frames { get; set; }` | How long it takes, frames (20). |
+| `StatusEffect Gives { get; set; }` | What it puts on whom it hits: burning, frozen, one of a mod's own; null: nothing. |
+| `Action<Companion, Companion> Healed { get; set; }` | His shot has healed: who sent it, and whom it healed (null: Link). |
+| `int Heals { get; set; }` | It is a shot that goes to a hurt friend (Link or another companion) and gives him so much health, eighths of a heart; 0: it is not. |
+| `int HealsAround { get; set; }` | It heals everybody so near to him at once, Link too, pixels, instead of sending a shot to one; 0 (default): it does not. |
+| `double HealsBelow { get; set; }` | Who has less than this part of his health is a hurt friend (0.6). |
+| `Action<Companion, Sprite> Hit { get; set; }` | It hurt somebody. |
+| `bool HitsAll { get; set; }` | It hits all foes within reach before him, not only his (true; a shot: the first it meets). |
+| `int HitsAt { get; set; }` | The frame of it that hits (8). |
+| `ModImage Image { get; set; }` | What he strikes with, pointing right, or what flies; null: a plain one. |
+| `double ImageScale { get; set; }` | How large what flies is drawn (1). |
+| `int KeepsAway { get; set; }` | Nearer than this he steps back first (0: he does not mind). |
+| `string Name { get; set; }` | A name for the mod's own code, and for others to find it by. |
+| `bool NeedsFoe { get; set; }` | It needs a foe (true); false: he does it whenever [CompanionAttack.When](#companionattack) says so. |
+| `Weapon? Obeys { get; set; }` | It does nothing to an enemy this weapon of the game's does nothing to; from the others it takes [CompanionAttack.Damage](#companionattack). Null (default): it asks nothing. |
+| `BodyPose? Pose { get; set; }` | Link's pose while it lasts, for one who looks like him ([Companion.LinkLook](#companion)); null: the stroke's, or none. |
+| `double Power { get; set; }` | With [CompanionAttack.As](#companionattack) or [CompanionAttack.SwordLevel](#companionattack): this part of what Link's own would take (1: as much). At least 1. |
+| `int Push { get; set; }` | How hard it pushes, 1/16 pixel a frame (32). |
+| `int Range { get; set; }` | How near the foe has to be, pixels (24). |
+| `int Rest { get; set; }` | Before he does it again, frames (40). |
+| `int Shots { get; set; }` | He sends so many shots at once (1), spread over [CompanionAttack.Cone](#companionattack). |
+| `int ShotSpeed { get; set; }` | A shot instead of a blow: how fast it flies, 1/16 pixel a frame; 0 (default): a blow. |
+| `SoundEffect? Sound { get; set; }` | What is heard as it hits or flies off; null: nothing. |
+| `Action<Companion> Started { get; set; }` | He begins it. |
+| `WeaponStroke Stroke { get; set; }` | How he strikes with it: it hits all along its way, as in Link's hands. Its and the weapon's events are for Link alone. |
+| `int SwordLevel { get; set; }` | The same with a sword of Link's, 1 to 4; 0 (default): it is none. |
+| `ModWeapon Weapon { get; set; }` | The weapon of a mod's that he strikes with ([ModContext.AddWeapon](#modcontext)): its picture, and where it goes; null: none. |
+| `Func<Companion, bool> When { get; set; }` | Only while this says so; null: always. Asked often: it only looks. |
+
+**Methods**
+
+| | |
+|---|---|
+| `static CompanionAttack Bow(int range = 112, int rest = 60)` | An arrow from a bow: it hurts whom Link's arrows hurt, half as much ([CompanionAttack.Power](#companionattack)). |
+| `static CompanionAttack Fireball(int damage = 8, int blast = 36, int charge = 180, int rest = 300)` | A great ball of fire, after 3 seconds of gathering it: it bursts and burns all around whom the fire rod hurts. |
+| `static CompanionAttack FireRod(int range = 96, int rest = 80)` | A flame from the fire rod: it hurts, or sets aflame, whom Link's would, half as much ([CompanionAttack.Power](#companionattack)). |
+| `static CompanionAttack Heal(double hearts = 1, double below = 0.5, int rest = 600)` | He gives Link hearts back when Link has lost some, now and then. `hearts`: How many. `below`: Once Link has less than this part of his hearts (0.5: half). `rest`: Before he can again, frames. |
+| `static CompanionAttack HealingCircle(double hearts = 3, double below = 0.6, int around = 72, int charge = 180, int rest = 600)` | A circle that heals everybody in it, Link too, after 3 seconds of gathering it: once two of them, or one badly, need it. |
+| `static CompanionAttack HealingShot(double hearts = 2, double below = 0.6, int range = 160, int rest = 240)` | A spell that flies to a hurt friend, Link or another companion, and heals him. `hearts`: How many hearts. `below`: Who has less than this part of his health. `range`: How far it goes, pixels. `rest`: Before he can again, frames. |
+| `static CompanionAttack Heavy(int damage = 6, int range = 30, int rest = 70)` | A heavy blow: a long swing back, much harm, a hard push, and long before the next. |
+| `static CompanionAttack IceBlast(int damage = 4, int blast = 44, int charge = 180, int rest = 360)` | A burst of cold, after 3 seconds of gathering it: it freezes all around where it lands whom the ice rod hurts. |
+| `static CompanionAttack Shoot(int damage = 2, int range = 104, int speed = 48, int rest = 50)` | A shot that flies until it meets a foe or a wall. It never hurts Link. |
+| `static CompanionAttack Spark(int damage = 2, int range = 96, int rest = 40)` | A small flame of a mage's, quick and weak. |
+| `static CompanionAttack Strike(int damage = 2, int range = 26, int rest = 36)` | A blow with what he holds. |
+| `static CompanionAttack Sword(int level = 1, int range = 28, int rest = 36)` | A cut with the sword as Link does it, for a companion who looks like him. It hurts an enemy as that sword of Link's does, or not at all. `level`: Which sword: 1 the Fighter's, 2 the Master Sword, 3 tempered, 4 golden. `range`: From how far he strikes, pixels. `rest`: Before he can again, frames. |
+| `static CompanionAttack Volley(int arrows = 3, double cone = 40, int charge = 90, int rest = 200)` | Arrows in a cone, after he drew his bow for a while (1.5 seconds). |
+| `static CompanionAttack With(ModWeapon weapon, WeaponStroke stroke = null, int damage = 3, int range = 32, int rest = 40)` | A stroke with a weapon of a mod's. `weapon`: The weapon. `stroke`: How; null: the first of its strokes. `damage`: What it takes from whom it hits. `range`: From how far he strikes, pixels. `rest`: Before he can again, frames. |
+
+<a id="companionclass"></a>
+## CompanionClass
+
+```csharp
+public sealed record CompanionClass : IEquatable<CompanionClass>
+```
+
+A companion's class: all that makes a fighter, a tank, a healer, or one that nobody thought of yet. [Companion.Class](#companion) gives it to him; after that each of his own can still be changed. Start from a ready one, or from nothing:
+
+```csharp
+var paladin = ctx.AddCompanionClass("paladin", CompanionClass.Tank with
+{
+    Name = "Paladin", MaxHealth = 64, Defense = 0.4,
+    Attributes = new Dictionary<string, double> { ["faith"] = 100 },            // your own, as many as you like
+    Attacks = new[] { CompanionAttack.Heavy(), CompanionAttack.HealingCircle() with { When = me => me["faith"] >= 50, Started = me => me["faith"] -= 50 } },
+    Tactics = new[] { CompanionTactic.Lead, CompanionTactic.Flank },
+    Updating = me => me["faith"] = Math.Min(100, me["faith"] + 0.1),
+});
+ctx.AddCompanion("bram", "Bram").Class = paladin;
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `CompanionClass()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `IReadOnlyList<CompanionAttack> Attacks { get; init; }` | His [Companion.Attacks](#companion), the first that can be done first: he gets a copy of each. Null: he keeps his own. |
+| `double AttackSpeed { get; init; }` | [Companion.AttackSpeed](#companion). |
+| `IReadOnlyDictionary<string, double> Attributes { get; init; }` | Numbers of your own that go with it, by any name: mana, strength, rage. What each companion begins with; his own are in [Companion.Item](#companion), for attacks, tactics and scripts to read and change. They are in game files and save states. |
+| `Func<Companion, IReadOnlyList<Sprite>, Sprite> ChooseFoe { get; init; }` | Whom he goes for ([Companion.ChooseFoe](#companion)); null: he keeps his own. |
+| `double Defense { get; init; }` | [Companion.Defense](#companion). |
+| `string FullId { get; }` | Its name among all, "MyMod.paladin", once [ModContext.AddCompanionClass](#modcontext) added it; else null. |
+| `int? Guards { get; init; }` | He goes only for foes so near to Link, pixels. Null: any within his [Companion.Sight](#companion). |
+| `int KeepsClear { get; init; }` | [Companion.KeepsClear](#companion). |
+| `int? MaxHealth { get; init; }` | [Companion.MaxHealth](#companion); null: he keeps his own. |
+| `string Name { get; init; }` | Its name, to show. |
+| `int Pull { get; init; }` | [Companion.Pull](#companion). |
+| `int Reaction { get; init; }` | [Companion.Reaction](#companion). |
+| `CompanionScript Script { get; init; }` | [Companion.Script](#companion): he fights by your code in place of all that is here. |
+| `IReadOnlyDictionary<SpriteId, CompanionScript> Scripts { get; init; }` | His scripts for single kinds of enemies ([Companion.Scripts](#companion)). |
+| `double Slips { get; init; }` | [Companion.Slips](#companion). |
+| `int? Speed { get; init; }` | [Companion.Speed](#companion); null: he keeps his own. |
+| `int Spreads { get; init; }` | [Companion.Spreads](#companion). |
+| `int? Stands { get; init; }` | He stands so far from the foe he goes for, pixels between their bodies. Null: as near as his weapon wants it. |
+| `int StepsBack { get; init; }` | [Companion.StepsBack](#companion). |
+| `double Strength { get; init; }` | [Companion.Strength](#companion). |
+| `IReadOnlyList<CompanionTactic> Tactics { get; init; }` | [Companion.Tactics](#companion): ready ones and your own. |
+| `double Threat { get; init; }` | [Companion.Threat](#companion). |
+| `Action<Companion> Updating { get; init; }` | Each frame of every companion of this class who is up, in a fight or not: for what goes on by itself (mana coming back, an aura). |
+| `static CompanionClass Archer { get; }` | From afar, and farther when somebody comes: a volley when there is time for it, else single arrows. |
+| `static CompanionClass Fighter { get; }` | A short weapon: close up, from the side or the back, a blow, a step back. |
+| `static CompanionClass Guardian { get; }` | Stays with Link and goes for whoever comes near him, the nearest to Link first. |
+| `static CompanionClass Healer { get; }` | Keeps clear of every enemy and near his friends: a healing circle when several need it, else a healing shot to one. |
+| `static CompanionClass Lancer { get; }` | A long weapon: from the end of its reach. |
+| `static CompanionClass Mage { get; }` | From afar too: a great spell when there is time for it, else sparks. |
+| `static CompanionClass Tank { get; }` | Draws enemies onto himself, leads them away from Link and takes less from each blow; his own come slowly and hit hard. |
+
+<a id="companionclasses"></a>
+## CompanionClasses
+
+```csharp
+public sealed class CompanionClasses : IEnumerable<CompanionClass>, IEnumerable
+```
+
+The companions' classes by name ([CompanionRegistry.Classes](#companionregistry)): the ready ones ("Fighter") and those of all mods ("MyMod.paladin").
+
+**Properties**
+
+| | |
+|---|---|
+| `CompanionClass this[string id] { get; set; }` | One by its name; set: another in its place, a changed one of another mod's too (`Classes["MyMod.paladin"] = Classes["MyMod.paladin"] with { Pull = 0 }`). Companions who have it already get the new one. |
+
+**Methods**
+
+| | |
+|---|---|
+| `CompanionClass Find(string id)` | One by its name. Null: there is none. |
+| `IEnumerator<CompanionClass> GetEnumerator()` | All of them. |
+
+<a id="companionorder"></a>
+## CompanionOrder
+
+```csharp
+public sealed class CompanionOrder
+```
+
+What a [Companion](#companion) is told to do. The ready ones are [CompanionOrder.Follow](#companionorder), [CompanionOrder.Stay](#companionorder), [CompanionOrder.GoTo](#companionorder) and [CompanionOrder.Attack](#companionorder); one of your own is a name and what he does each frame. Add it to his [Companion.Orders](#companion).
+
+```csharp
+// he runs to the nearest pickup
+var ally = ctx.AddCompanion("bram", "Bram");
+ally.Orders.Add(new CompanionOrder("fetch", "Fetch", c =>
+{
+    var thing = Game.Actors.Sprites.Where(s => s.Kind == ActorKind.Pickup).OrderBy(s => c.DistanceTo(s)).FirstOrDefault();
+    if (thing == null || c.WalkTo(thing.X, thing.Y) == WalkState.Arrived)
+        c.Give(CompanionOrder.Follow);
+}));
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `CompanionOrder(string id, string name, Action<Companion> does)` | An order of your own. `id`: Its name in game files: never changed once the mod is out. `name`: Its name to show. `does`: What he does each frame of it. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Action<Companion> Does { get; }` | What he does each frame of it; null: a ready one. |
+| `bool Fights { get; set; }` | He goes for foes near him meanwhile, and does what he does without one (true). |
+| `string Id { get; }` | Its name in game files. |
+| `string Name { get; set; }` | Its name to show. |
+| `static CompanionOrder Attack { get; }` | At one foe ([Companion.Foe](#companion)), however far, until it is beaten; then after Link again. |
+| `static CompanionOrder Follow { get; }` | Behind Link, by the way Link went. |
+| `static CompanionOrder GoTo { get; }` | To [Companion.Place](#companion), then he stays there. |
+| `static CompanionOrder Stay { get; }` | Where he is; he comes back there after a fight. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` |  |
+
+<a id="companionregistry"></a>
+## CompanionRegistry
+
+```csharp
+public sealed class CompanionRegistry : IEnumerable<Companion>, IEnumerable
+```
+
+Everybody's companions (`Game.Companions`): who goes with Link, and what the player sees and presses.
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<Sprite, IReadOnlyList<Companion>, IPlaced> ChooseTarget { get; set; }` | Whom an enemy goes for, by a rule of your own: told the enemy and the companions it could go for, it says one of them or [Game.Link](#game). Null (default): the nearest, by their [Companion.Pull](#companion) and who made it angry, and rather one that few others are after. |
+| `CompanionClasses Classes { get; }` | All classes: the ready ones and the mods'. |
+| `Action<UiPainter, Vector2> DrawHud { get; set; }` | Draws the HUD's part of them in place of the ready one: the painter, and where it stands (its top left corner). |
+| `GameEvent<Companion> Fell { get; }` | One went down. |
+| `EnemyGuides Guides { get; }` | What companions know of each kind of enemy: how much room it takes, when it winds up, how to fight it. |
+| `GameEvent<Companion> Joined { get; }` | One joined Link. |
+| `GameEvent<Companion> Left { get; }` | One left him. |
+| `Buttons? OrderButton { get; set; }` | The button that tells all with Link the next of their [Companion.Orders](#companion); null (default): none, the mod does it. |
+| `GameEvent<Companion> Revived { get; }` | One got up again. |
+| `bool ShowsOnHud { get; set; }` | Their names and hearts are on the HUD (true). |
+| `GameEvent<Companion> Told { get; }` | One was told something. |
+| `IReadOnlyList<Companion> WithLink { get; }` | Those with Link, in the order they joined. |
+
+**Methods**
+
+| | |
+|---|---|
+| `Companion Find(string id)` | One by his full id ("MyMod.guard"), capitals or not: another mod's too. Null: there is none. |
+| `IEnumerator<Companion> GetEnumerator()` | All of them, with Link or not. |
+| `Companion TargetOf(Sprite enemy)` | The companion this enemy is after; null: it is after Link. |
+
+<a id="companionscript"></a>
+## CompanionScript
+
+```csharp
+public delegate bool CompanionScript(Companion me, FoeNow foe);
+```
+
+How a companion fights one enemy: called each frame he goes for it and is free to move. It moves him ([Companion.GoBeside](#companion), [Companion.StepAway](#companion), [Companion.WalkTo](#companion), [Companion.TryAttack](#companion)) and says true; false: the ready script goes on from there.
+
+<a id="companiontactic"></a>
+## CompanionTactic
+
+```csharp
+public sealed record CompanionTactic : IEquatable<CompanionTactic>
+```
+
+Something a companion tries in a fight beside plain blows. The ready ones are made of the same two parts as one of your own:
+
+```csharp
+var bram = ctx.AddCompanion("bram", "Bram");
+var tank = ctx.AddCompanion("rook", "Rook");
+var circle = new CompanionTactic("circle") { Does = (me, foe) => me.Foe != null && foe.Far < 30 && me.GoBeside(foe, gap: 20) };
+var behindTank = new CompanionTactic("behind tank") { Suits = (me, foe, x, y) => Math.Abs(tank.X - x) + Math.Abs(tank.Y - y) < 32 ? 0 : 40 };
+bram.Tactics.Add(circle);
+bram.Tactics.Add(behindTank);
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `CompanionTactic(string Name)` | Something a companion tries in a fight beside plain blows. The ready ones are made of the same two parts as one of your own: `var bram = ctx.AddCompanion("bram", "Bram"); var tank = ctx.AddCompanion("rook", "Rook"); var circle = new CompanionTactic("circle") { Does = (me, foe) => me.Foe != null && foe.Far < 30 && me.GoBeside(foe, gap: 20) }; var behindTank = new CompanionTactic("behind tank") { Suits = (me, foe, x, y) => Math.Abs(tank.X - x) + Math.Abs(tank.Y - y) < 32 ? 0 : 40 }; bram.Tactics.Add(circle); bram.Tactics.Add(behindTank);` |
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<Companion, FoeNow, bool> Does { get; init; }` | Asked each frame he is free, before he strikes or goes to his place, in the order of his tactics. True: it moved him, or had him wait. |
+| `string Name { get; init; }` |  |
+| `Func<Companion, FoeNow, int, int, int> Suits { get; init; }` | How little a place beside a foe (world pixels) suits him: so many pixels farther he takes it to be. 0: well. |
+| `static CompanionTactic Flank { get; }` | He goes for the back or the side of a foe that is busy with somebody else. |
+| `static CompanionTactic Kite { get; }` | A foe that comes after him he keeps at a distance, going back as it comes, and hits it from there. |
+| `static CompanionTactic Lead { get; }` | A foe that is after him he leads away from Link. |
+
 <a id="contacttraits"></a>
 ## ContactTraits
 
@@ -2610,23 +3011,57 @@ One cutscene runs at a time; starting one while another runs queues it after.
 |---|---|
 | `Cutscene()` | A new cutscene, empty: add its steps, then play it. |
 
+**Properties**
+
+| | |
+|---|---|
+| `bool CanSkip { get; set; }` | The player can skip it: he holds [GameCutscenes.SkipButton](#gamecutscenes). All its actions run nevertheless, and everybody stands where they would (false). |
+| `int Clock { get; }` | Frames since it began (a part of a scene: since the scene did). |
+| `Action<bool> Ended { get; set; }` | It is over; true: the player skipped it. |
+| `bool KeepsLinkSafe { get; set; }` | Nothing hurts Link while it runs (false). |
+
 **Methods**
 
 | | |
 |---|---|
+| `Cutscene Ask(string question, params (string, Action<Cutscene>)[] answers)` | Asks the player, with two or three answers, and goes on with the steps of the one he picked. A scene skipped stops here. |
+| `Cutscene At(int frame)` | Waits until so many frames after it began. A moment that is over already does not wait. |
+| `Cutscene AtBeat(double beat)` | Waits for a beat of the music, counted from 0; parts of a beat too (3.5). [Cutscene.Music](#cutscene) or [Cutscene.Beats](#cutscene) comes first. |
+| `Cutscene Bars(double height = 0.12, int frames = 30)` | Black bars at the top and the bottom, each that part of the picture's height (0.12), as in a film; the HUD goes away with them. 0: gone again. They go by themselves when the scene is over. It does not wait for them. |
+| `Cutscene Beats(double beatsPerMinute, int firstBeat = 0)` | Counts beats from here, for music the mod started by itself: beat 0 is in `firstBeat` frames. |
 | `Cutscene Camera(params CameraShot[] shots)` | Leads the camera through shots, each with its place, time and zoom, in one smooth curve ([GameCamera.Play](#gamecamera)), and waits until it is at the last one. |
 | `Cutscene CameraBack(int speed = 2)` | The camera goes back to Link, and the step waits until it is there. |
+| `Cutscene CameraOn(SceneActor who, int speed = 2)` | The camera stays on somebody who moves, until the next step that moves it ([Cutscene.CameraBack](#cutscene): to Link). |
 | `Cutscene CameraTo(int x, int y, int speed = 2)` | Moves the camera to center world point (x, y), and waits until it is there (or as far as it goes). |
+| `Cutscene Caption(string text, int frames = 120)` | Words at the bottom of the picture for so many frames, without a box and without a button: what is told, or sung. It waits until they are gone; beside other steps: in [Cutscene.Meanwhile](#cutscene). |
 | `Cutscene Do(Action action)` | Runs an action of the mod (spawn a sprite, play a sound, give an item...). |
+| `Cutscene Emote(SceneActor who, SceneEmote emote, int frames = 50)` | A sign pops up over somebody's head for so many frames. |
+| `Cutscene Emote(SceneActor who, ModImage picture, int frames = 50)` | A picture of the mod's own pops up over somebody's head. |
 | `Cutscene Face(Facing facing)` | Link turns to face a direction. |
+| `Cutscene Face(SceneActor who, Facing facing)` | Somebody turns that way. |
+| `Cutscene Face(SceneActor who, SceneActor other)` | Somebody turns to somebody else. |
+| `Cutscene Fade(double to = 1, int frames = 40, uint color = 0xFF000000)` | The world goes into a color, 1 all of it, 0 as it was, and it waits until it has. Texts stay to be read. `to`: How much of the color: 0 to 1. `frames`: How long it takes. `color`: 0xAABBGGRR; black when left out. |
+| `Cutscene Jump(SceneActor who, int height = 12, int frames = 20)` | Somebody leaps up where he is (not Link). |
+| `Cutscene Meanwhile(Action<Cutscene> part)` | A part that begins now and goes on beside the steps after it. The scene ends when it is over too. |
+| `Cutscene Music(MusicTrack track, double beatsPerMinute = 120, int firstBeat = 0)` | Starts a piece of the game's music, and counts its beats from here ([Cutscene.AtBeat](#cutscene)). `track`: What is played. `beatsPerMinute`: How fast it goes. `firstBeat`: Frames until its first beat. |
+| `Cutscene Over(int frames, Action<double> action)` | Runs an action each frame, for so many frames: how much of it is over, 0 to 1. Skipped, it runs once more with 1. |
 | `Cutscene Press(Buttons buttons, int frames = 1)` | Holds buttons for a few frames (B: a sword swing, A: talk or lift, Y: the item...). |
+| `Cutscene Put(SceneActor who, int x, int y)` | Somebody is there at once. |
+| `Cutscene Release(SceneActor who)` | The scene has no more for him: a companion goes back to what he was told, beside the steps after it. |
+| `Cutscene Safe(bool safe = true)` | [Cutscene.KeepsLinkSafe](#cutscene), to say among its steps. |
 | `Cutscene Say(string text)` | Shows a text of the mod's own (registered once) and waits until it is closed. |
 | `Cutscene Say(MessageId message)` | Shows a text (a game message's number or a mod's text's Id, [Message.Id](#message)) and waits until the player closed it. |
+| `Cutscene Shake(int frames = 40)` | The ground shakes for so many frames. It does not wait. |
+| `Cutscene Skippable(bool can = true)` | [Cutscene.CanSkip](#cutscene), to say among its steps. |
 | `void Start()` | Runs the cutscene from its first step (after the one running, if any); it can be run again later. |
+| `Cutscene Then(Action<Cutscene> steps)` | Steps chosen only when it comes there: by what the player did, who is with him, what was answered. |
+| `Cutscene Together(params Action<Cutscene>[] parts)` | Several parts at the same time, each with steps of its own; it goes on once all of them are over. `var (tobias, mira) = (ctx.AddCompanion("tobias", "Tobias"), ctx.AddCompanion("mira", "Mira")); new Cutscene().Together( a => a.Walk(tobias, 600, 400).Emote(tobias, SceneEmote.Surprise), b => b.Wait(20).Walk(mira, 640, 400).Say("There he is!"), c => c.CameraTo(620, 380));` |
 | `Cutscene Wait(int frames)` | Waits `frames` frames (60 a second). |
 | `Cutscene WaitUntil(Func<bool> condition)` | Waits until a condition holds (checked every frame). |
 | `Cutscene Walk(int x, int y)` | Link walks to world point (x, y) (his top left), the game's way; he stops if he cannot go on. |
+| `Cutscene Walk(SceneActor who, int x, int y, int speed = 16)` | Somebody walks straight there (his top left, world pixels), at so many 1/16 pixels a frame. Link: his own way of walking. |
 | `Cutscene WalkBy(int dx, int dy)` | Link walks by (dx, dy) pixels from where he is when the step starts. |
+| `Cutscene WalkBy(SceneActor who, int dx, int dy, int speed = 16)` | Somebody walks so far from where he is then. |
 | `Cutscene Zoom(double zoom, int frames = 30)` | Brings the camera nearer or farther away ([GameCamera.ZoomTo](#gamecamera); 1: as the game has it), and waits until it is there. |
 
 <a id="damageargs"></a>
@@ -2651,10 +3086,12 @@ Damage about to be dealt (health units: eighths of a heart for Link); handlers m
 | `double Cuts { get; }` | What a perk's blow is worth in cuts of Link's sword, before his perks' numbers: for a mod that counts health its own way. 0: no perk's. |
 | `bool IsLucky { get; }` | A lucky blow ([PerkRegistry.Luck](#perkregistry)). |
 | `bool IsUnknownSource { get; }` | What hit is not known: the sprite's touch on Link, a mod's Hurt. Else [DamageArgs.BySword](#damageargs), [DamageArgs.ByHammer](#damageargs), [DamageArgs.ByThrown](#damageargs) or [DamageArgs.Weapon](#damageargs) says what. |
+| `ModWeapon OwnWeapon { get; }` | The mod's weapon whose blow this is ([ModContext.AddWeapon](#modcontext)); null: none. |
 | `HeldPerk Perk { get; }` | The perk of Link's whose own blow this is ([BlastPart](#blastpart), [OrbitPart](#orbitpart)...); null: none. |
 | `PerkPart PerkPart { get; }` | The part of [DamageArgs.Perk](#damageargs) that struck. |
 | `Sprite Sprite { get; }` | The sprite being hurt (Game.Events.Sprites.Damaging), null for Link. |
 | `StatusEffect Status { get; }` | The effect whose own hurt this is ([StatusEffect.Every](#statuseffect): burning, poisoned...); null: none. |
+| `WeaponSwing Swing { get; }` | The stroke of [DamageArgs.OwnWeapon](#damageargs) it was. |
 | `SwordBlow? Sword { get; }` | How the sword hit it: a cut, a spin, its beam...; null: something else did. |
 | `Weapon? Weapon { get; }` | The weapon that hit it (not the sword, the hammer nor a thrown thing: [DamageArgs.BySword](#damageargs), [DamageArgs.ByHammer](#damageargs), [DamageArgs.ByThrown](#damageargs)), or null. |
 
@@ -3190,6 +3627,69 @@ public class Enemy : Sprite
 ```
 
 A monster that fights Link.
+
+<a id="enemydoing"></a>
+## EnemyDoing
+
+```csharp
+public enum EnemyDoing
+```
+
+What an enemy is about, as far as those who fight it care.
+
+| Value | | |
+|---|---|---|
+| `Goes` | 0 | It goes about, or nothing special. |
+| `WindsUp` | 1 | It readies its blow, and everybody can see it. |
+| `Strikes` | 2 | It strikes. |
+| `Rests` | 3 | It has struck and is open for a moment. |
+
+<a id="enemyguide"></a>
+## EnemyGuide
+
+```csharp
+public sealed class EnemyGuide
+```
+
+What companions know of one kind of enemy. The game's tricky ones have theirs; change any of it, or add your own.
+
+**Constructors**
+
+| | |
+|---|---|
+| `EnemyGuide()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<Sprite, IEnumerable<Box>> Blows { get; set; }` | What of it hurts companions besides its body, now: a ball on a chain, a tail. |
+| `(int, int, int, int)? Body { get; set; }` | The room its body takes, from its place: x, y, width, height. Null: its hit box. Companions never step into it. |
+| `Func<Sprite, EnemyDoing> Doing { get; set; }` | What it does now. Null: it always just goes about. |
+| `int Reach { get; set; }` | How far its blow reaches from its body, pixels: the ready script keeps out of that while it winds up and strikes (0: it does not mind). |
+| `CompanionScript Script { get; set; }` | How companions fight it; null: by the ready script. A companion's own ([Companion.Scripts](#companion)) goes before it. |
+
+<a id="enemyguides"></a>
+## EnemyGuides
+
+```csharp
+public sealed class EnemyGuides
+```
+
+The [EnemyGuide](#enemyguide)s of all kinds of enemies ([CompanionRegistry.Guides](#companionregistry)).
+
+**Properties**
+
+| | |
+|---|---|
+| `EnemyGuide this[SpriteId kind] { get; set; }` | That of one of the game's enemies; one that has none yet gets an empty one. |
+| `EnemyGuide this[ModSpriteType kind] { get; set; }` | That of a mod's own enemy. |
+
+**Methods**
+
+| | |
+|---|---|
+| `EnemyGuide Find(Sprite enemy)` | That of this one; null: there is none. |
 
 <a id="enemyid"></a>
 ## EnemyId
@@ -3874,6 +4374,7 @@ The controller.
 
 | | |
 |---|---|
+| `GameEvent<PlayerInputArgs> Player { get; }` | The player's buttons of the coming frame, before a replay or a bug report keeps them: what a handler puts in [PlayerInputArgs.Held](#playerinputargs) counts as pressed by the player. For a mod that plays by itself (an AI, a demo). Not raised while a replay plays: it has the buttons already. In [InputEvents.Read](#eventhub-inputevents), a mod changes the buttons again each time a replay is played. |
 | `GameEvent<InputArgs> Read { get; }` | Buttons held for the coming frame; a handler may change [InputArgs.Held](#inputargs). |
 
 <a id="eventhub-menuevents"></a>
@@ -4623,6 +5124,240 @@ The game file's words by offset ([GameFile.Words](#gamefile)).
 | `int this[int offset] { get; set; }` | The word at an offset (0x000-0x4FE). |
 | `int this[FileField field] { get; set; }` | The word of a field by its name. |
 
+<a id="floorcell"></a>
+## FloorCell
+
+```csharp
+public sealed class FloorCell
+```
+
+One room's place on a [RandomFloorPlan](#randomfloorplan).
+
+**Properties**
+
+| | |
+|---|---|
+| `int Depth { get; }` | How many doors it is from the start. |
+| `IReadOnlyList<FloorDoor> Doors { get; }` | Its doors. |
+| `(int, int) ExitAt { get; }` | Where the way on is here: room pixels, its middle ([FloorRoom.ExitAt](#floorroom), on its floor). |
+| `bool IsDeadEnd { get; }` | It has one door only. |
+| `bool IsExit { get; }` | The way on is here. |
+| `bool IsHere { get; }` | Link is in it. |
+| `bool IsOnTheWay { get; }` | It is on the shortest way from the start to the exit. |
+| `bool IsStart { get; }` | Link comes in here. |
+| `int Keys { get; set; }` | How many of the floor's keys lie here. |
+| `FloorRoom Kind { get; set; }` | Which of the floor's rooms it was made of. A mod may set another one while the floor is planned. |
+| `RandomFloorPlan Plan { get; }` | The floor it is of. |
+| `GameRandom Random { get; }` | Dice of its own: the same each time the floor is made of the same seed, whatever other rooms do. |
+| `Room Room { get; }` | The room of the game it is. |
+| `FloorShape Shape { get; }` | Its ground; null: the walls are those of its kind's definition. Once the floor is planned it is there to look at. |
+| `(int, int) StartAt { get; }` | Where Link stands when he comes in here: 16-pixel tiles, his feet ([FloorRoom.StartAt](#floorroom), on its floor). |
+| `bool WasEntered { get; }` | Link was in it. |
+| `int X { get; }` | Its column on the floor, 0 the leftmost. |
+| `int Y { get; }` | Its row, 0 the topmost. |
+
+**Methods**
+
+| | |
+|---|---|
+| `FloorDoor DoorAt(Facing side)` | Its door in that wall; null: none. |
+| `Facing SideOf(FloorDoor door)` | In which of its walls a door is. |
+| `override string ToString()` | Its place and its kind. |
+
+<a id="floordoor"></a>
+## FloorDoor
+
+```csharp
+public sealed class FloorDoor
+```
+
+A door between two rooms of a [RandomFloorPlan](#randomfloorplan).
+
+**Properties**
+
+| | |
+|---|---|
+| `RoomDoorType BackType { get; set; }` | What it is on its other side, in [FloorDoor.To](#floordoor). |
+| `FloorCell From { get; }` | The room it is in, seen from the start. |
+| `bool IsExtra { get; }` | It is not one of those that connect the floor, but one more: a round way. |
+| `bool IsLocked { get; }` | It takes a small key. |
+| `int Open { get; set; }` | No door and no wall is there, but an opening so many 16-pixel tiles wide (4 to 24, even): the two rooms are one hall. 0: a door. It needs a floor that is [RandomFloor.Joined](#randomfloor) and two rooms with a [FloorCell.Shape](#floorcell). |
+| `Facing Side { get; }` | The wall of [FloorDoor.From](#floordoor) it is in. |
+| `FloorCell To { get; }` | The room it leads to. |
+| `RoomDoorType Type { get; set; }` | What it is, in [FloorDoor.From](#floordoor). [RoomDoorType.SmallKey](#roomdoortype): it takes one of the floor's keys. |
+
+**Methods**
+
+| | |
+|---|---|
+| `FloorCell Other(FloorCell cell)` | The room on its other side. |
+| `override string ToString()` | The two rooms. |
+
+<a id="floorpart"></a>
+## FloorPart
+
+```csharp
+public enum FloorPart
+```
+
+Where on a floor a [FloorRoom](#floorroom) may be.
+
+| Value | | |
+|---|---|---|
+| `Any` | 0 | Anywhere but at the start and the exit. |
+| `Start` | 1 | The start. |
+| `Exit` | 2 | The exit. |
+| `DeadEnd` | 3 | A dead end, away from the way: a treasure, a shop. |
+| `Key` | 4 | Where a key lies. |
+
+<a id="floorroom"></a>
+## FloorRoom
+
+```csharp
+public sealed class FloorRoom
+```
+
+One of the rooms a [RandomFloor](#randomfloor) is put together of. It is a room without doors: the floor puts them in. The same one may come several times, and be different each time.
+
+```csharp
+var floor = ctx.AddRandomFloor("cellar", Game.World.Rooms.NewId(0x14));
+var den = floor.Add("den", room => room.Torches.Add(new RoomTorch(30, 20)));
+den.Weight = 3;                                                    // three times as often as others
+den.Building = (cell, room) =>                                     // different each time, and harder the deeper it is
+{
+    for (int i = 0; i < 2 + cell.Plan.Level; i++)
+        room.Sprites.Add(new RoomSprite(SpriteId.Octorok, cell.Random.Next(8, 24), cell.Random.Next(8, 24)));
+};
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `Action<FloorCell, RoomDefinition> Building { get; set; }` | Changes the copy that comes to one place on a floor, before it is used: the place, and the room as it is there. |
+| `RoomDefinition Definition { get; set; }` | What it is made of. Its doors are left out: the floor has its own. |
+| `(int, int) ExitAt { get; set; }` | Where the way on is, in the exit: room pixels, its middle (256, 240). |
+| `Func<FloorCell, bool> Fits { get; set; }` | A rule of your own on where it may be; null: none. |
+| `(int, int) KeyAt { get; set; }` | Where the chest with a key stands, when a key comes here: 8-pixel tiles, its top left (30, 14). |
+| `int Least { get; set; }` | It comes at least so often on each floor (0). |
+| `int Most { get; set; }` | It comes at most so often on a floor. |
+| `string Name { get; }` | Its name. |
+| `FloorPart Part { get; set; }` | Where it may be. |
+| `bool Settles { get; set; }` | What stands or walks in a wall of its shape is put on the nearest floor, and never so that it bars the way between two doors (true). |
+| `Action<FloorCell, FloorShape> Shape { get; set; }` | Its ground, different each time: one of [FloorShapes](#floorshapes) or a mod's own; it gets the place and an empty shape. Null: as [RandomFloor.Shape](#randomfloor) says, or as its [FloorRoom.Definition](#floorroom) is if the mod gave one. It needs the layout [RoomLayout.OneRoom](#roomlayout). |
+| `bool Shuts { get; set; }` | Its doors shut behind Link until its enemies are beaten or what its [FloorRoom.Types](#floorroom) ask for is done. |
+| `IReadOnlyCollection<Facing> Sides { get; set; }` | The walls that may have a door; null: all four. |
+| `(int, int) StartAt { get; set; }` | Where Link stands when he comes in at the start: 16-pixel tiles, his feet (16, 20). |
+| `Action<FloorCell, RoomTypeList> Types { get; set; }` | What the room does there ([Room.Types](#room)): waves, a time limit, doors that shut... The list is empty before. |
+| `int Weight { get; set; }` | How often it comes, beside the others (1). |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | Its name. |
+
+<a id="floorshape"></a>
+## FloorShape
+
+```csharp
+public sealed class FloorShape
+```
+
+The ground of one room of a [RandomFloor](#randomfloor), in 16-pixel tiles: where there is floor. All else is wall, drawn with the wall pieces of the room's own look. The room is 32 x 32 tiles, its floor at most those from 3, 4 to 28, 28. A path from each door to the middle is always there, what no door leads to is closed, and gaps too thin for a wall become floor.
+
+```csharp
+var den = ctx.AddRandomFloor("cellar", Game.World.Rooms.NewId(0x14)).Add("den");
+den.Shape = (cell, shape) =>
+{
+    shape.Fill(8, 8, 16, 16);        // a chamber
+    shape.Cut(13, 13, 6, 6);         // with a block of wall in it
+};
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `int Count { get; }` | How many tiles of floor it has. |
+| `bool IsWhole { get; }` | All of a room's floor: no walls of its own are needed. |
+| `bool this[int x, int y] { get; set; }` | There is floor at a tile. |
+| `GameRandom Random { get; }` | Dice for it: the same each time this floor is made. |
+
+**Fields**
+
+| | |
+|---|---|
+| `public const int Bottom` | The first and last column and row that can be floor. |
+| `public const int Left` | The first and last column and row that can be floor. |
+| `public const int Right` | The first and last column and row that can be floor. |
+| `public const int Size` | Tiles across and down. |
+| `public const int Top` | The first and last column and row that can be floor. |
+
+**Methods**
+
+| | |
+|---|---|
+| `(int, int) Anywhere(int fromWalls = 1)` | Any place on its floor, by its dice, away from its walls by so many tiles if there is one (1). |
+| `FloorShape Cut(int x, int y, int width, int height)` | Wall there. Less than 4 tiles across or down is too thin for one: it stays floor. |
+| `FloorShape Draw(int x, int y, params string[] rows)` | Drawn with letters: a row of text for each row of tiles, from a tile on. '#' and blanks are wall, all else is floor. |
+| `FloorShape Fill(int x, int y, int width, int height)` | Floor from a tile on, so many across and down. |
+| `FloorShape FillAll()` | All of it is floor. |
+| `bool Has(int x, int y, int width = 1, int height = 1)` | There is floor all over a place, so many tiles across and down. |
+| `(int, int) Near(int x, int y, int width = 1, int height = 1)` | The place on its floor nearest to a tile, with room for something so many tiles across and down; the tile itself when none is there. |
+| `int OpenTo(Facing side)` | How wide it is open to the next room on a side, in tiles, round the middle ([FloorDoor.Open](#floordoor)); 0: a wall or a door is there. |
+| `override string ToString()` | Drawn with letters, a row for each row of tiles: '.' floor, '#' wall. For logs. |
+
+<a id="floorshapes"></a>
+## FloorShapes
+
+```csharp
+public static class FloorShapes
+```
+
+Ready shapes for the rooms of a [RandomFloor](#randomfloor) ([FloorRoom.Shape](#floorroom), [RandomFloor.Shape](#randomfloor)), each different every time.
+
+**Properties**
+
+| | |
+|---|---|
+| `static Action<FloorCell, FloorShape> Bends { get; }` | A big room with one to three of its corners walled up: like an L, a T, an S. |
+| `static Action<FloorCell, FloorShape> Blocks { get; }` | A big room with two to four blocks of wall standing in it. |
+| `static Action<FloorCell, FloorShape> Chamber { get; }` | A small chamber, with short ways to its doors. |
+| `static Action<FloorCell, FloorShape> Corridor { get; }` | Nothing but narrow ways from door to door, straight or round a corner; a closet at a dead end. |
+| `static Action<FloorCell, FloorShape> Hall { get; }` | A long hall, across or down. |
+| `static Action<FloorCell, FloorShape> Mixed { get; }` | One of the others each time: small ones often, the whole room seldom, corridors only where a floor goes on. |
+| `static Action<FloorCell, FloorShape> Nooks { get; }` | Chambers of different sizes that run into each other. |
+| `static Action<FloorCell, FloorShape> Ring { get; }` | A way all round a block of wall. |
+| `static Action<FloorCell, FloorShape> Whole { get; }` | The whole room. |
+
+**Methods**
+
+| | |
+|---|---|
+| `static Action<FloorCell, FloorShape> Any(params Action<FloorCell, FloorShape>[] shapes)` | One of these each time. |
+
+<a id="foenow"></a>
+## FoeNow
+
+```csharp
+public struct FoeNow : IEquatable<FoeNow>
+```
+
+An enemy as a companion's script has it: where it is, how much room it takes, what it does now. All of it is exact.
+
+**Properties**
+
+| | |
+|---|---|
+| `Box Body { get; init; }` | The room its whole body takes, world pixels. |
+| `EnemyDoing Doing { get; init; }` | What it does. |
+| `int Far { get; init; }` | Pixels between the companion's body and its body; 0: they touch. |
+| `int For { get; init; }` | For how many frames the companion has watched it do that. |
+| `bool IsNoticed { get; init; }` | He has taken in what it does: his [Companion.Reaction](#companion) is over, and it did not slip by him ([Companion.Slips](#companion)). |
+| `int Reach { get; init; }` | How far that blow of it reaches from its body, pixels. |
+| `Sprite Sprite { get; init; }` | The enemy. |
+
 <a id="follower"></a>
 ## Follower
 
@@ -4746,6 +5481,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static Registry<BossId, BossType> Bosses { get; }` | The game's bosses' types. |
 | `static BreedRegistry Breeds { get; }` | The creatures the mods made of a type and traits. |
 | `static GameCamera Camera { get; }` | The camera, led by a mod. |
+| `static CompanionRegistry Companions { get; }` | Those who go with Link: who he is, what he does, what he is told ([Companion](#companion)). |
 | `static GameControls Controls { get; }` | The player's controls: keys and controller buttons for each SNES button. |
 | `static GameCutscenes Cutscenes { get; }` | The cutscenes running. |
 | `static GameData Data { get; }` | The game's data: its assets' blocks and its code's tables. |
@@ -4756,12 +5492,14 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static EventHub Events { get; }` | Every event a mod can listen to, by subject: Game.Events.Frame.Ended.Subscribe(...). |
 | `static Feuds Feuds { get; }` | The kinds of creatures that hate each other: they hurt one another, and those with a mind of their own go for each other. |
 | `static GameFile File { get; }` | The game file played: its counters, pendants, crystals, progress, flags, bytes. |
+| `static RandomFloorRegistry Floors { get; }` | The floors that are different each time ([RandomFloor](#randomfloor)). |
 | `static GraphicsRegistry Graphics { get; }` | Every graphic of the game and the engine: sheets, palettes, screen colors, Link, the font, the buttons. |
 | `static Registry<HazardId, HazardType> Hazards { get; }` | The game's hazards' types (traps, spikes...). |
 | `static ItemRegistry Items { get; }` | Link's items and equipment, the bottles. |
 | `static GameLaunch Launch { get; }` | The run's own settings, given when the game is started (`--NAME=value`): a mod's test switches. |
 | `static PlayerCharacter Link { get; }` | Link. |
 | `static ModsLog Log { get; }` | The mods' log: information, warnings and errors under a source. |
+| `static LootRegistry Loot { get; }` | What comes out of enemies, pots, chests and more, by the mods' loot tables, and what lies on the ground of it. |
 | `static GameMemory Memory { get; }` | The game's RAM, read and written directly, by address or by name. |
 | `static GameMods Mods { get; }` | The mods running with this one. |
 | `static ModTypeRegistry ModTypes { get; }` | The mods' sprite types, by id. |
@@ -4773,6 +5511,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static GamePlayers Players { get; }` | The players of the game played together: who, their colors, their Links on each other's screens. |
 | `static Registry<ProjectileId, ProjectileType> Projectiles { get; }` | The game's shots' types. |
 | `static Registry<PropId, PropType> Props { get; }` | The game's objects' types (pots, signs, switches...). |
+| `static QuestRegistry Quests { get; }` | The mods' quests: which there are, how they stand, and how they are shown. |
 | `static GameRandom Random { get; }` | The mods' chance: seeded, apart from the game's, kept with the game file and save states (deterministic). |
 | `static GameReplay Replay { get; }` | Replays: the game recorded from now, played back frame for frame. |
 | `static RoomTypeRegistry RoomTypes { get; }` | The kinds of rooms there are: survive, waves, a floor that falls away... and the mods' own. |
@@ -4790,6 +5529,7 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static UiLayer Ui { get; }` | What a mod shows over the game: its screens, HD drawings, notification cards, the debug overlay. |
 | `static Version Version { get; }` | The game's version (Triforge's own, major.minor.patch), as the launcher shows it. |
 | `static WaveRegistry Waves { get; }` | The fights in waves the mods made, and those going on. |
+| `static WeaponRegistry Weapons { get; }` | The mods' own weapons for Link: which there are, and which is on which button. |
 | `static GameWeather Weather { get; }` | The world's weather and the snow on the ground (driven by the mod that makes the weather). |
 | `static WorldRegistry World { get; }` | The world: the place Link is in, the rooms, the areas, the entrances, the dungeons. |
 
@@ -4979,11 +5719,14 @@ The cutscenes running (one at a time, in the order they were started).
 |---|---|
 | `Cutscene Current { get; }` | The cutscene running, or null. |
 | `bool IsRunning { get; }` | A cutscene is running (Link's buttons are its). |
+| `Buttons SkipButton { get; set; }` | The button held to skip a cutscene that can be skipped ([Cutscene.CanSkip](#cutscene)). |
+| `int SkipFrames { get; set; }` | How long it is held, frames (45). |
 
 **Methods**
 
 | | |
 |---|---|
+| `void Skip()` | Skips the cutscene running, as when the player does: the picture goes dark, all that is left of it is done at once, and the picture comes back. It goes on from a question to the player ([Cutscene.Ask](#cutscene)), if there is one left. |
 | `void StopAll()` | Ends the cutscene running and drops the queued ones; the camera goes back to Link. |
 
 <a id="gamedata"></a>
@@ -7737,8 +8480,14 @@ The mods running with this one, the mod itself included. A mod that builds on an
 
 | | |
 |---|---|
+| `IDisposable Change<T>(string name, Func<T, T> change, HandlerOrder order = HandlerOrder.Normal)` | Changes a value of another mod's each time it asks for it ([ModContext.Ask](#modcontext)): given the value, gives the new one back. Several mods may change the same one, one after the other. Disposing what it returns ends it. `Game.Mods.Change<int>("Towers.Price", price => price / 2);` `name`: The mod's id and the value's name: "Towers.Price". `change`: Is given the value, gives the new one. `order`: Before or after the other mods. |
+| `GameEvent<T> Event<T>(string name)` | An event of another mod's by its name, "Towers.FloorCleared" ([ModContext.OfferEvent](#modcontext)). It may be subscribed to before that mod has loaded; when it does not run, the event never happens. |
 | `Mod Find(string id)` | The mod of that id ([Mod.Id](#mod)), null when it does not run. |
+| `T Get<T>(string id)` | What another mod offers, as an interface of this mod's own: it names the members it wants, as the other mod has them, and needs no reference to that mod. Null when the mod does not run or lacks one of them (the log says which), so this mod goes on without. `public interface ITowers { int FloorNow { get; } void AddGift(string name, Action take); }` `var towers = Game.Mods.Get<ITowers>("Towers"); // from PostLoad on if (towers != null) towers.AddGift("Feather", () => Game.Link.Health = 24);` Things of the game, of .NET and of the API pass as they are; an enum of a mod's own passes by its value, an object of its own as another interface that names its members. `id`: The other mod ([Mod.Id](#mod)). |
 | `bool IsRunning(string id, Version atLeast = null)` | The mod of that id runs, in that version at least when one is given. |
+| `IReadOnlyList<ModOffer> OfferedBy(string id)` | All that a mod offers, to look at. |
+| `bool TryCall(string id, string name, params object[] given)` | The same for one that gives nothing back, or when that does not matter. |
+| `bool TryCall<T>(string id, string name, out T back, params object[] given)` | Calls one thing another mod offers, by its name. False: that mod does not run, or offers nothing of that name that takes this. `if (Game.Mods.TryCall("Towers", "FloorNow", out int floor)) context.Log($"on floor {floor}");` |
 
 <a id="gamemodule"></a>
 ## GameModule
@@ -9964,6 +10713,44 @@ Link's counters past the game's limits: more hearts, a bigger magic meter, more 
 | `int MaxMagic { get; set; }` | Magic units in a full meter (game: 128). Items cost what they cost in the game (the fire rod 8, half with the magic upgrade), so a bigger meter lasts longer; jars and refills fill the same share of the meter. |
 | `int MaxRupees { get; set; }` | Most rupees (game: 999, or 9999 with the "carry more rupees" option); the HUD shows as many digits. |
 
+<a id="linklook"></a>
+## LinkLook
+
+```csharp
+public sealed class LinkLook
+```
+
+A second Link's look, for a companion ([Companion.LinkLook](#companion)) or anything else a mod draws: Link's pictures in every pose, in colors of its own.
+
+```csharp
+var red = ctx.AddCompanion("red", "Red");
+red.LinkLook = new LinkLook { Tunic = 0xff3830d0 };
+red.Attacks.Add(CompanionAttack.Sword());
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `LinkLook()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `MailColor Mail { get; init; }` | The mail whose colors he has. |
+| `Func<uint, uint> Recolor { get; init; }` | Any color of his made another one, after [LinkLook.Tunic](#linklook); null: none. |
+| `bool ShowsShield { get; init; }` | His shield is drawn (Link's shield of now). |
+| `bool ShowsSword { get; init; }` | His sword is drawn in the poses that show it (Link's sword of now). |
+| `LinkSprite Sprite { get; init; }` | His sheet and mails; null: Link's own, as he looks now. |
+| `uint? Tunic { get; init; }` | The color of his tunic and cap, 0xAABBGGRR: the greens of the mail take it, as light and dark as they were; null: they stay. |
+
+**Methods**
+
+| | |
+|---|---|
+| `ActorPicture Picture(BodyPose pose, int step = 0, Facing facing = Facing.Down)` | His picture in a pose; its place is from Link's own (16 x 24, his feet at the bottom). `pose`: The pose. `step`: Its step, from 0 ([PlayerCharacter.StepsOf](#playercharacter)). `facing`: Which way he looks. Returns Null: nothing is drawn in it. |
+
 <a id="linkmove"></a>
 ## LinkMove
 
@@ -10209,6 +10996,332 @@ Game.Enemies[EnemyId.Octorok].Look = new Look(slime) { FrameTime = 10, MirrorWhe
 | | |
 |---|---|
 | `virtual void Draw(Actor actor, int priority)` | Draws the picture's frame for this game frame at the actor's place (moved by the offsets, raised by its height), with the small shadow and the mirroring when asked. Nothing when [Look.Image](#look) is null. |
+
+<a id="lootentry"></a>
+## LootEntry
+
+```csharp
+public sealed class LootEntry
+```
+
+One line of a loot table: what it gives, how likely, and how many.
+
+**Properties**
+
+| | |
+|---|---|
+| `bool Always { get; set; }` | True: it comes every time, on top of what is drawn. [LootEntry.Chance](#lootentry) still counts. |
+| `double Chance { get; set; }` | Of 1: how often it really comes once it is its turn. |
+| `Func<LootRoll, int> CountFor { get; set; }` | How many, worked out each time; null: from [LootEntry.Min](#lootentry) to [LootEntry.Max](#lootentry). |
+| `LootTable From { get; set; }` | Another table to draw from instead; null: none. |
+| `int Given { get; }` | How often it came so far. |
+| `double Grows { get; set; }` | What is added to its weight each time the table was drawn from and this did not come, until it comes: so that nobody waits forever. |
+| `string Id { get; }` | Its name in the table, kept in save states: never changed once the mod is out. |
+| `int Max { get; set; }` | How many, at most. |
+| `int Min { get; set; }` | How many, at least. |
+| `int Missed { get; }` | How often it was passed over since it last came. |
+| `int? Most { get; set; }` | How often it can come at most in a game file, or until [LootTable.Reset](#loottable); null: without end. |
+| `LootRarity Rarity { get; set; }` | How rare it is, for how it shows and for luck. |
+| `LootTable Table { get; }` | The table it is in. |
+| `double Weight { get; set; }` | How likely it is among the others: with 3 it comes three times as often as with 1. |
+| `Func<LootRoll, double> WeightFor { get; set; }` | How likely it is, worked out each time; null: [LootEntry.Weight](#lootentry). |
+| `LootThing What { get; set; }` | What it gives; null: nothing, or [LootEntry.From](#lootentry). |
+| `Func<LootRoll, bool> When { get; set; }` | Only then can it come; null: always. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | Its table and its name. |
+
+<a id="lootgot"></a>
+## LootGot
+
+```csharp
+public sealed class LootGot
+```
+
+One thing that came out of a table.
+
+**Constructors**
+
+| | |
+|---|---|
+| `LootGot(LootEntry entry, int count = 1)` | One thing, to be added to [LootRoll.Got](#lootroll). `entry`: Of which entry. `count`: How many. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Count { get; set; }` | How many. |
+| `LootEntry Entry { get; }` | Its entry. |
+| `string Name { get; }` | Its name, with how many if there are more. |
+| `LootRarity Rarity { get; set; }` | How rare. |
+| `LootSource Source { get; }` | What it came out of. |
+| `LootThing What { get; }` | What it is. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | Its name. |
+
+<a id="lootonground"></a>
+## LootOnGround
+
+```csharp
+public sealed class LootOnGround
+```
+
+Something that came out of a table and lies on the ground.
+
+**Properties**
+
+| | |
+|---|---|
+| `int Age { get; }` | For how long it has been there, frames. |
+| `bool Exists { get; }` | It is still there. |
+| `int Floor { get; set; }` | The floor. |
+| `LootGot Got { get; }` | What it is. |
+| `int? Left { get; set; }` | For how much longer it is there, frames; null: without end. |
+| `ModImage Picture { get; }` | Its picture as it lies there. |
+| `LootTable Table { get; }` | The table it came out of. |
+| `int X { get; set; }` | Where, x of its middle (world pixels). |
+| `int Y { get; set; }` | Where, y of its foot. |
+| `double Z { get; set; }` | How high it is over the ground. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void DrawReady()` | Draws it as the ready drawing does: for a [LootTable.Draw](#loottable) that adds something. |
+| `void Remove()` | It is gone. |
+| `void Take()` | Link gets it now. |
+
+<a id="lootrarity"></a>
+## LootRarity
+
+```csharp
+public sealed class LootRarity
+```
+
+How rare a loot is, and how that shows: the ready ones are [LootRarity.Common](#lootrarity) to [LootRarity.Legendary](#lootrarity); make your own with `new`, or change the ready ones.
+
+**Constructors**
+
+| | |
+|---|---|
+| `LootRarity(string name, int rank, Color color)` | A rarity. `name`: Its name to show. `rank`: How rare: 0 common. Luck ([LootTable.Luck](#loottable)) helps the higher ones more. `color`: Its color. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Color Color { get; set; }` | Its color. |
+| `SoundEffect? DropSound { get; set; }` | What sounds as it falls out; null: nothing. |
+| `int Light { get; set; }` | How high the light that stands over it is, pixels; 0: none. |
+| `string Name { get; set; }` | Its name to show. |
+| `int Rank { get; set; }` | How rare: 0 common. |
+| `SoundEffect? TakeSound { get; set; }` | What sounds as Link picks it up; null: nothing. |
+| `static LootRarity Common { get; }` | Common: no light. |
+| `static LootRarity Epic { get; }` | Epic: a high violet light. |
+| `static LootRarity Legendary { get; }` | Legendary: a very high golden light. |
+| `static LootRarity Rare { get; }` | Rare: a blue light. |
+| `static LootRarity Uncommon { get; }` | Uncommon: a small green light. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | Its name. |
+
+<a id="lootregistry"></a>
+## LootRegistry
+
+```csharp
+public sealed class LootRegistry : IEnumerable<LootTable>, IEnumerable
+```
+
+The loot tables of all mods (`Game.Loot`).
+
+**Properties**
+
+| | |
+|---|---|
+| `PerkNumber Luck { get; }` | What perks add to luck in all tables: 0 as without any ([LootTable.Luck](#loottable)). |
+| `IReadOnlyList<LootOnGround> OnGround { get; }` | What lies on the ground now. |
+| `GameEvent<LootRoll> Rolled { get; }` | A table was drawn from, of any mod: what came may still be changed. |
+| `GameEvent<LootGot> Taken { get; }` | Link got something of a table. |
+
+**Methods**
+
+| | |
+|---|---|
+| `LootTable Find(string fullId)` | A table by its full id ("MyMod.soldiers"), capitals or not; null: there is none. |
+| `IEnumerator<LootTable> GetEnumerator()` | Every table. |
+
+<a id="lootroll"></a>
+## LootRoll
+
+```csharp
+public sealed record LootRoll : IEquatable<LootRoll>
+```
+
+A draw from a loot table: what it came out of, and what came.
+
+**Properties**
+
+| | |
+|---|---|
+| `Area Area { get; }` | The overworld area; null indoors. |
+| `Dungeon Dungeon { get; }` | The dungeon; null outside of one. |
+| `int Floor { get; }` | The floor. |
+| `IList<LootGot> Got { get; }` | What came. Change it in [LootTable.Rolled](#loottable) or [LootRegistry.Rolled](#lootregistry). |
+| `ReceiptId? Item { get; }` | What the game would have given, from a chest; null: something else. |
+| `GameRandom Random { get; }` | The dice, for what is worked out: the same in a recording. |
+| `Room Room { get; }` | The room; null outdoors. |
+| `LootSource Source { get; }` | What it came out of. |
+| `Sprite Sprite { get; }` | The enemy beaten; null: something else. |
+| `LootTable Table { get; }` | The table. |
+| `WaveRun Wave { get; }` | The wave won; null: something else. |
+| `int X { get; }` | Where, x (world pixels). |
+| `int Y { get; }` | Where, y. |
+
+<a id="lootrule"></a>
+## LootRule
+
+```csharp
+public sealed class LootRule
+```
+
+Where a loot table counts by itself ([LootTable.On](#loottable)).
+
+**Properties**
+
+| | |
+|---|---|
+| `bool AnyChest { get; set; }` | For chests with [LootRule.Replaces](#lootrule): also in place of the items one needs, so the game may no longer be won. Off as made. |
+| `bool Paused { get; set; }` | Off for now. |
+| `bool Replaces { get; set; }` | In place of what the game would give; keys always stay. |
+| `LootSource Source { get; }` | What it comes out of. |
+| `LootTable Table { get; }` | Its table. |
+| `Func<LootRoll, bool> When { get; set; }` | Only then; null: each time. It only looks: it may be asked more than once. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Remove()` | Ends it. |
+
+<a id="lootsource"></a>
+## LootSource
+
+```csharp
+public enum LootSource
+```
+
+What loot comes out of.
+
+| Value | | |
+|---|---|---|
+| `None` | 0 | Nothing: a mod drew from the table itself. |
+| `Enemy` | 1 | An enemy beaten. |
+| `Boss` | 2 | A boss beaten. |
+| `Pot` | 4 | A pot. |
+| `Bush` | 8 | A bush, of either world. |
+| `Grass` | 16 | Tall grass cut. |
+| `Rock` | 32 | A rock, small or big. |
+| `Chest` | 64 | A chest. In its place comes only what a chest can hold, and only for rupees, hearts, bombs and arrows, unless [LootRule.AnyChest](#lootrule). |
+| `Digging` | 128 | The ground dug with the shovel. |
+| `Wave` | 256 | A wave won ([WaveSet](#waveset)). |
+| `Waves` | 512 | All waves won. |
+| `Room` | 1024 | A room of a type of its own won ([RoomType](#roomtype)). |
+
+<a id="loottable"></a>
+## LootTable
+
+```csharp
+public sealed class LootTable
+```
+
+What may come out of something, by chance ([ModContext.AddLootTable](#modcontext)): fill it with [LootTable.Add](#loottable), then say where it counts with [LootTable.On](#loottable), or draw from it yourself with [LootTable.Drop](#loottable) and [LootTable.Give](#loottable). Any mod may change any table (`Game.Loot.Find`).
+
+```csharp
+var loot = ctx.AddLootTable("soldiers");
+loot.Nothing = 5;
+loot.Add(SpriteId.Heart, 3);
+loot.Add(LootThing.Item(ReceiptId.Boomerang), 0.2).Rarity = LootRarity.Rare;
+loot.On(LootSource.Enemy, r => r.Sprite.Name.Contains("Soldier"));
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<LootOnGround, bool> CanTake { get; set; }` | Whether Link may pick it up now; null: always. |
+| `bool Distinct { get; set; }` | True: nothing comes twice of the same draws. |
+| `Action<LootOnGround> Draw { get; set; }` | Its drawing on the ground, in place of the ready one; null: the ready one. |
+| `IList<LootEntry> Entries { get; }` | What it may give. Add, take out and change as you like. |
+| `string FullId { get; }` | Its name among all: "MyMod.soldiers". |
+| `string Id { get; }` | Its name among the mod's. |
+| `int? Lasts { get; set; }` | How long it lies there, frames; null: as long as Link is around. |
+| `Func<LootRoll, double> Luck { get; set; }` | How lucky Link is: the weight of an entry of rank 1 is multiplied by this, of rank 2 by it twice, and so on. Null: 1, plus what his perks add ([LootRegistry.Luck](#lootregistry)). |
+| `Mod Mod { get; }` | The mod that added it. |
+| `string Name { get; set; }` | Its name to show. |
+| `double Nothing { get; set; }` | How likely it is that a draw gives nothing, as an entry's weight. |
+| `Action<LootRoll> Rolled { get; set; }` | It was drawn from: change [LootRoll.Got](#lootroll) before it falls out. After it [LootRegistry.Rolled](#lootregistry) is raised. |
+| `int Rolls { get; set; }` | How many times it is drawn from. |
+| `Func<LootRoll, int> RollsFor { get; set; }` | How many times, worked out each time; null: [LootTable.Rolls](#loottable). |
+| `IReadOnlyList<LootRule> Rules { get; }` | Where it counts by itself. |
+| `bool ShowsName { get; set; }` | True: its name is written over it as Link comes near. |
+| `bool Stays { get; set; }` | True: it still lies there when Link comes back, until he picks it up or the game ends. |
+| `Action<LootGot> Taken { get; set; }` | Link got something of it. |
+
+**Methods**
+
+| | |
+|---|---|
+| `LootEntry Add(LootThing what, double weight = 1, string id = null)` | Adds something. `what`: What ([LootThing](#lootthing)). `weight`: How likely among the others. `id`: Its name in the table; null: its number. Give one if you may put others before it later. |
+| `LootEntry Add(SpriteId pickup, double weight = 1, string id = null)` | Adds one of the game's pickups. `pickup`: Which: a heart, a rupee, a fairy... `weight`: How likely among the others. `id`: Its name in the table; null: its number. |
+| `LootEntry Add(LootTable table, double weight = 1, string id = null)` | Adds another table, drawn from when its turn comes. `table`: Which. `weight`: How likely among the others. `id`: Its name in the table; null: its number. |
+| `LootRoll Drop(int x, int y, int? floor = null)` | Draws from it, and what comes falls out there. `x`: Where, x (world pixels). `y`: Where, y. `floor`: The floor; null: Link's. |
+| `LootEntry Entry(string id)` | An entry by its name; null: there is none. |
+| `LootRoll Give()` | Draws from it, and Link gets it straight away. |
+| `LootRule On(LootSource source, Func<LootRoll, bool> when = null, bool replaces = false)` | From now on it is drawn from by itself whenever that happens. `source`: What it comes out of. Several may be joined: `LootSource.Pot \| LootSource.Bush`. `when`: Only then: which enemy, which room...; null: each time. `replaces`: True: in place of what the game would give there; false: on top of it. Keys always stay. Returns The rule; [LootRule.Remove](#lootrule) ends it. |
+| `void Reset()` | Forgets how often each entry came and was passed over: for a new run. |
+| `LootRoll Roll(GameRandom random = null)` | Draws from it, and nothing more: do with it what you like. `random`: The dice; null: `Game.Random`. |
+| `override string ToString()` | Its full id. |
+
+<a id="lootthing"></a>
+## LootThing
+
+```csharp
+public abstract class LootThing
+```
+
+Something a loot table can give: one of the game's pickups or items, a mod's item, a creature, another table, or whatever a mod makes of it. For a kind of your own, make a class of it and say in [LootThing.OnTaken](#lootthing) what Link gets.
+
+**Properties**
+
+| | |
+|---|---|
+| `virtual bool FitsChest { get; }` | False: it is never put into a chest's place ([LootRule.Replaces](#lootrule)), it falls beside it. |
+| `virtual string Name { get; }` | What it is called. |
+| `virtual ModImage Picture { get; }` | Its picture as it lies on the ground, and as Link holds it up; null: a small bag. |
+
+**Methods**
+
+| | |
+|---|---|
+| `virtual bool OnDropped(LootGot got, int x, int y, int floor)` | It is about to lie on the ground at that place. True: it saw to that itself, as the game's hearts and creatures do. False (as made): it hops out and lies there as a [LootOnGround](#lootonground) until Link walks over it. `got`: What it is. `x`: Where, x of its middle (world pixels). `y`: Where, y of its foot. `floor`: The floor: 0 the upper one. |
+| `abstract void OnTaken(LootGot got)` | Link got it, picked up or straight away. `got`: What it is, how many, and where it came from. |
+| `override string ToString()` | What it is called. |
+| `static LootThing Creature(CreatureType type, Action<Sprite> ready = null)` | A creature that jumps out: an enemy, a person, a mod's sprite. `type`: Which. `ready`: Called with it once it is there. |
+| `static LootThing Item(ReceiptId item)` | One of the game's items: Link holds it up with the fanfare, as from a chest. `item`: Which. |
+| `static LootThing Item(ModItemType item, bool heldUp = true)` | A mod's item. `item`: Which. `heldUp`: True: Link holds it up with the fanfare. |
+| `static LootThing Own(string name, ModImage picture, Action<LootGot> taken)` | Anything: say what happens when Link gets it. `name`: What it is called. `picture`: Its picture; null: a small bag. `taken`: What Link gets. |
+| `static LootThing Perk(PerkSet set, Perk perk = null)` | A perk, for a run that goes on ([PerkSet](#perkset)). Without one he gets nothing. `set`: Of which set. `perk`: Which; null: the choice of cards comes. |
+| `static LootThing Pickup(SpriteId pickup)` | One of the game's pickups, which works as it does in the game: a heart, a rupee, a fairy, a bee... `pickup`: Which. |
 
 <a id="magicmetercolor"></a>
 ## MagicMeterColor
@@ -11117,6 +12230,27 @@ The modding API of this build of the game.
 | `static IReadOnlyList<string> ReachesBeneath(Assembly mod)` | The game's libraries a mod's library references beside the API (the game's own code, the engine, the program): none for a mod that goes through the API alone. Such a mod is outside the API's promise: it may stop working at any version, and is refused as a package. |
 | `static string WhyNot(Version built)` | Why a mod built for `built` cannot run here, in words for the player. |
 
+<a id="modbridge"></a>
+## ModBridge
+
+```csharp
+public class ModBridge : DispatchProxy
+```
+
+Stands in for an interface of one mod's, each of its members answered by what another mod offers.
+
+**Constructors**
+
+| | |
+|---|---|
+| `ModBridge()` | Made by [GameMods.Get](#gamemods). |
+
+**Methods**
+
+| | |
+|---|---|
+| `protected override object Invoke(MethodInfo method, object[] args)` | Hands a call on to the other mod. |
+
 <a id="modcontext"></a>
 ## ModContext
 
@@ -11145,11 +12279,14 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void AddBenchmarkSetting(string name, Func<bool> get, Action<bool> set, Func<bool> enabled = null)` | A setting of the mod's that a benchmark may weigh: it is turned off and on again while the benchmark plays, and the results tell what it costs and advise to turn it off where the device needs it. For what only changes the picture (grass, rain, shadows): one that changes how the game plays would make Link leave the recorded path. It is not a line of the options: the mod shows it in its menu as ever. A setting that is in the mod's [ModMenu](#modmenu) needs no code: it is chosen in the game (Options, System, Benchmark, For mod makers). `ctx.AddBenchmarkSetting("Standing grass", () => ctx.Settings.Get("Grass", true), v => ctx.Settings.Set("Grass", v));` `name`: Its name in the mod's menu. `get`: Is it on? `set`: Turns it on or off, at once; called again and again. What goes to [ModContext.Settings](#modcontext) meanwhile is not written. `enabled`: False while it has no effect (another setting it needs is off); null: always. |
 | `void AddBenchmarkSetting(string name, string[] choices, Func<int> get, Action<int> set, int lightest = 0, Func<bool> enabled = null)` | The same for a setting with several choices, weighed against `lightest`, the one that costs the least. `get`: The choice now, its number in `choices`. |
 | `Breed AddBreed(string id, CreatureType type, params Trait[] traits)` | A kind of creature of the mod's own, made of another and of traits ([Breed](#breed)). `var terror = ctx.AddBreed("terror", Game.Enemies[EnemyId.Octorok], Game.Traits.Huge, Game.Traits.Fire);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
+| `Companion AddCompanion(string id, string name = null)` | Someone who goes with Link ([Companion](#companion)): he follows him through doors, fights beside him, does as he is told and can be helped up. `var guard = ctx.AddCompanion("guard", "Bram"); guard.Attacks.Add(CompanionAttack.Strike()); guard.Join();` `id`: His name in game files: letters, digits and '_', never changed once the mod is out. `name`: His name to show; null: his id. |
+| `CompanionClass AddCompanionClass(string id, CompanionClass made)` | A class for companions of your own ([CompanionClass](#companionclass)): its health, attacks, tactics, pull and behaviour, and numbers of your own. Other mods find it as "YourMod.id" in [CompanionRegistry.Classes](#companionregistry). `id`: Its name for other mods. `made`: What it is: `new CompanionClass { … }`, or `CompanionClass.Tank with { … }`. |
 | `ModControl AddControl(string id, string name, string help, ControlInput key, ControlInput controller)` | A control of the mod's own: a key and a controller input (null: none) that do something of the mod's. The options' Change buttons shows it under the mod's name, `help` telling what it does, and the player changes it there; what they chose is kept with the mod's settings. A key the game or another mod already has is left to it ([ModControl.Keyboard](#modcontrol) is empty then), until the player gives one. `id`: Its name in the settings: letters, digits and '_', never changed once the mod is out. `name`: What the player reads ("Open the journal"). |
 | `ModControl AddControl(string id, string name, string help, ControlInput[] keyboard, ControlInput[] controller)` | The same with several inputs held together on a side (up to four; null or empty: none). |
 | `DamageNumbers AddDamageNumbers()` | Numbers that jump up where someone is hurt ([DamageNumbers](#damagenumbers)): say for whom. |
 | `Element AddElement(string id)` | An element of the mod's own ([Element](#element)): say which weapons are of it, and give it to effects. `var wind = ctx.AddElement("wind"); wind.Weapons.Add(Weapon.Boomerang); Game.Traits.Flying.Against(wind, 2);` `id`: Its name in data files: letters, digits and '_', never changed once the mod is out. |
 | `HealthBars AddHealthBars(string id, string name = null)` | Health bars for enemies, over them or in a list on the HUD ([HealthBars](#healthbars)): say for whom, where, and what is shown with the health. `var bars = ctx.AddHealthBars("enemies"); bars.Show = BarsFor.All; bars.Parts.Add(BarPart.Elements());` `id`: Its name in the player's settings: letters, digits and '_', never changed once the mod is out. `name`: Its name as the player reads it where the HUD is moved; null: the mod's. |
+| `LootTable AddLootTable(string id, string name = null)` | A table of what may come out of enemies, pots, chests, waves... by chance ([LootTable](#loottable)). `var loot = ctx.AddLootTable("pots"); loot.Nothing = 4; loot.Add(SpriteId.Heart); loot.On(LootSource.Pot, replaces: true);` `id`: Its name in save states and game files: letters, digits and '_', never changed once the mod is out. `name`: Its name to show; null: its id. |
 | `void AddMenu(string label, Func<ModMenu> build)` | A line on the mod's page (Options > Mods > the mod) opening a menu the mod describes (switches, choices, sliders, buttons, submenus...) and the engine draws and runs (see [ModMenu](#modmenu)). Built each time it opens. |
 | `void AddMenu(string label, Func<ModScreen> open)` | Adds an entry to the mod's page (the options' MODS tab, title screen and in game). Choosing it pauses the game and shows the screen `open` returns, until that screen closes itself. |
 | `void AddMenu(string label, Func<ModHdScreen> open)` | A line on the mod's page (Options > Mods > the mod) opening an HD screen the mod draws itself. |
@@ -11162,6 +12299,8 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `PerkNumber AddPerkNumber(string id, double start = 1, string name = null)` | A number of the mod's that perks may change ([PerkNumber](#perknumber)): prices, the size of its bombs... `id`: Its name: letters, digits and '_'. `start`: What it is without perks. `name`: Its name to show; null: its id. |
 | `PerkSet AddPerkSet(string id, string name = null)` | The perks of a run ([PerkSet](#perkset)): which there are, which Link has, and the choice of cards. `var gifts = ctx.AddPerkSet("gifts", "Gifts"); gifts.Perks.Add(ctx.AddPerk("sharp", "Sharper sword")); gifts.Start(); gifts.Offer();` `id`: Its name in save states and game files: letters, digits and '_', never changed once the mod is out. `name`: Its name to show; null: its id. |
 | `PlayerController AddPlayer(int player = 2)` | The controller of a second player (or a third, or a fourth), read by itself: a companion, a rival, a helper's cursor ([PlayerController](#playercontroller)). While the mod has it, it no longer moves Link. Nobody asks: every controller is Link's, as ever. `var second = ctx.AddPlayer(); Game.Events.Frame.Starting.Subscribe(_ => { if (second.IsPressed(Buttons.A)) Game.Sound.PlayEffect(SoundEffect.Chime); });` `player`: 2, 3 or 4 (Link is the first player). |
+| `Quest AddQuest(string id, string name = null)` | A quest of the mod's own ([Quest](#quest)): steps with goals, and what Link gets for it. `var quest = ctx.AddQuest("hunt", "The great hunt"); quest.Step("Beat ten enemies", QuestGoal.Beat(null, 10, "")); quest.Reward(LootThing.Item(ReceiptId.OneHundredRupees)); quest.Offered = true; // the player takes it on in the log ctx.AddMenu("Quests", () => new QuestLog());` `id`: Its name in game files: letters, digits and '_', never changed once the mod is out. `name`: Its title; null: its id. |
+| `RandomFloor AddRandomFloor(string id, RoomId topLeft, string name = null)` | Floors that are different each time, put together of the mod's rooms by its rules ([RandomFloor](#randomfloor)). `id`: Its name in game files: letters, digits and '_', never changed once the mod is out. `topLeft`: The first of the new rooms it uses ([RoomRegistry.NewId](#roomregistry)). `name`: Its name to show; null: its id. |
 | `RoomType AddRoomType(string id)` | A kind of room of the mod's own ([RoomType](#roomtype)): when it is won or lost, and what happens in it. Any room may have it, with settings of its own. `var untouched = ctx.AddRoomType("untouched"); untouched.Name = "Not a scratch"; untouched.LostWhen = part => part.Hits > part.Get("hits", 0);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `Scoring AddScoring(string id)` | A way to score fights ([Scoring](#scoring)): give it its rules, then give it to waves ([WaveSet.Scoring](#waveset)) or a room ([Room.Scoring](#room)), or start it by hand. With no rule, the usual ones count: time, hits taken, accuracy, combo, weapons used. `var arena = ctx.AddScoring("arena"); arena.Rules.Add(ScoreRule.Time(par: 45)); arena.Rules.Add(ScoreRule.Hits(points: 3000));` `id`: Its name in save states, game files and data files: letters, digits and '_', never changed once the mod is out. |
 | `ModShader AddShader(string relativePath, ShaderStep step, ShaderPlace place = ShaderPlace.Instead)` | Adds a shader of the mod to the game's picture, in place of one of its steps, before it or after it. When several mods take the same step's place, the last one added that is on is drawn. See [ModShader](#modshader). `relativePath`: The compiled shader in the mod's folder ("Shaders/Water.mgfx"). |
@@ -11173,6 +12312,8 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `Trait AddTrait(string id)` | A trait of the mod's own, to put on any creature ([Trait](#trait)): give it its numbers, its colors and what it does. `var ghostly = ctx.AddTrait("ghostly"); (ghostly.Name, ghostly.Speed, ghostly.Hover) = ("Ghostly", 1.3, 6);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
 | `WaveCounter AddWaveCounter(string id = "waves", string name = null)` | The wave and who is left, on the HUD while waves run ([WaveCounter](#wavecounter)). `id`: Its name in the player's settings: letters, digits and '_', never changed once the mod is out. `name`: Its name as the player reads it where the HUD is moved; null: the mod's. |
 | `WaveSet AddWaves(string id)` | A fight in waves ([WaveSet](#waveset)): add its waves, then start it, or give it to a room ([RoomTypeRegistry.Waves](#roomtyperegistry)). `var pit = ctx.AddWaves("pit"); pit.Add().With(Game.Enemies[EnemyId.Octorok], 4); pit.Add().With(Game.Enemies[EnemyId.Octorok], 2, Game.Traits.Elite);` `id`: Its name in save states and data files: letters, digits and '_', never changed once the mod is out. |
+| `ModWeapon AddWeapon(string id, string name = null)` | A weapon of the mod's own for Link ([ModWeapon](#modweapon)): give it a picture and its strokes, then put it in his hands. `var axe = ctx.AddWeapon("axe", "Axe"); axe.Strokes.Add(WeaponStroke.Slash(degrees: 200)); axe.Strokes.Add(WeaponStroke.Slam()); axe.Equip();` `id`: Its name in save states and game files: letters, digits and '_', never changed once the mod is out. `name`: Its name to show; null: its id. |
+| `T Ask<T>(string name, T value)` | A value of this mod's as the others want it: each of those that change it ([GameMods.Change](#gamemods)) is given it in turn. `int price = ctx.Ask("Price", 100);` `name`: Its name; the others know it as "ModId.Name". `value`: What it is when nobody changes it. |
 | `ModDungeon CreateDungeon(string id)` | Creates a dungeon of the mod with its own keys, big key, map and compass (see [ModDungeon](#moddungeon)). |
 | `ModWorld CreateWorld(string id)` | Creates a new overworld of the mod (see [ModWorld](#modworld)). |
 | `AsepriteFile LoadAseprite(string relativePath)` | Reads a drawing of Aseprite in the mod's folder: its layers, its frames with their times, its tags as animations ([AsepriteFile](#asepritefile)). |
@@ -11182,6 +12323,9 @@ What the game gives a mod: its folder, a log, saved settings and data, and the w
 | `void Log(string message)` | Writes a line to Mods/mods.log under the mod's id. |
 | `void LogError(string message, Exception exception = null)` | An error in the mods' log, with the exception's stack if given (shown on the loading screen while the mods load). |
 | `void LogWarning(string message)` | A warning in the mods' log (shown on the loading screen while the mods load). |
+| `void Offer(object it)` | Lets the other mods use an object of this one: all its public methods and properties, by their names ([GameMods.Get](#gamemods)). They need no reference to this mod, and do without when it is not there. `public sealed class TowerForOthers // given with ctx.Offer(new TowerForOthers()); { public int FloorNow => 3; public void AddGift(string name, Action take) { } }` |
+| `void Offer(string name, Delegate function)` | Lets the other mods use one function of this one by its name. Offered again, the new one takes its place. `ctx.Offer("FloorNow", () => ctx.FileData.Get("floor", 1));` |
+| `GameEvent<T> OfferEvent<T>(string name)` | An event of this mod's that the others find by its name, "ModId.Name" ([GameMods.Event](#gamemods)): raise it when it happens. `var cleared = ctx.OfferEvent<int>("FloorCleared"); cleared.Raise(3); // floor 3 is cleared` |
 | `string PathOf(string relativePath)` | Full path of a file of the mod's folder. |
 | `void Progress(string step, int done = 0, int total = 0)` | What the mod is doing now, shown under its name on the loading screen ("Building the rooms", "Music"...) while it loads; `done` of `total` moves its part of the progress bar. |
 | `T RegisterItem<T>(T item)` | Registers a new item for Link's item menu; give it with [ModItemRegistry.Give](#moditemregistry). |
@@ -11385,6 +12529,7 @@ A picture for mods' sprites, cut into frames of the same size laid out left to r
 | `uint[] GetPixels()` | The picture's pixels, RGBA (0xAABBGGRR, alpha 0 where nothing is drawn), row by row. |
 | `ModImage Half()` | Half the size (a small version: a boss as big as the other enemies): each 2 x 2 block becomes the color most of it has (dark outline pixels win a tie, so the outline stays), transparent when most of it is. |
 | `ModImage Recolor(Func<uint, uint> color)` | Every drawn pixel's color changed (e.g. an ice version: `c => Tint(c, ...)`), transparent kept. |
+| `uint[] SoftPixels()` | The same with each pixel's own alpha: for a picture with soft edges or see-through parts. |
 | `static ModImage Compose(int width, int height, params (ModImage, int, int, int, int, int, int, (bool, bool))[] pieces)` | A new picture of `width` x `height` with pieces of other pictures drawn into it in order (later over earlier): (picture, its x, y, w, h, where to put it, flipped or not). |
 | `static ModImage Load(string path, int frameWidth = 0, int frameHeight = 0)` | Loads a PNG file; frameWidth / frameHeight cut it into frames (0 = the whole picture). A drawing of Aseprite (.aseprite, .ase) too: the layers it shows, in its own frames (its animations: [AsepriteFile](#asepritefile)). |
 | `static ModImage Strip(params ModImage[] frames)` | Pictures of the same size side by side, as the frames of one picture (frame 0 first). |
@@ -11501,6 +12646,30 @@ ctx.AddMenu("Settings", () => new ModMenu("My mod")
 | `ModMenu Text(string text)` | A paragraph (wrapped); the function form is read each time it is drawn (a value that changes). |
 | `ModMenu Text(Func<string> text)` | A line of text made each time it is drawn. |
 | `ModMenu Toggle(string label, Func<bool> get, Action<bool> set, string help = null, Func<bool> enabled = null)` | An on / off switch. |
+
+<a id="modoffer"></a>
+## ModOffer
+
+```csharp
+public sealed class ModOffer
+```
+
+One thing a mod lets the others use ([GameMods.OfferedBy](#gamemods)).
+
+**Properties**
+
+| | |
+|---|---|
+| `Type Gives { get; }` | What it gives back; void: nothing. |
+| `Mod Mod { get; }` | The mod it is of. |
+| `string Name { get; }` | Its name in that mod: "FloorNow". |
+| `IReadOnlyList<Type> Takes { get; }` | What it is given, in order. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | As a line to read: "Int32 FloorNow(String tower)". |
 
 <a id="modpainting"></a>
 ## ModPainting
@@ -11770,6 +12939,69 @@ Named values (anything System.Text.Json can write: numbers, strings, lists, simp
 | `bool Has(string key)` | A value is kept under that key. |
 | `void Remove(string key)` | Forgets the value under that key. |
 | `void Set<T>(string key, T value)` | Keeps a value under a key. |
+
+<a id="modweapon"></a>
+## ModWeapon
+
+```csharp
+public sealed class ModWeapon
+```
+
+A weapon of a mod's own for Link: a spear, an axe, a whip ([ModContext.AddWeapon](#modcontext)). Give it a picture and strokes ([WeaponStroke](#weaponstroke)): pressed again in time, the next one follows, and held long enough, the button lets go of [ModWeapon.Charged](#modweapon). It is Link's in place of his sword ([ModWeapon.Equip](#modweapon)), on another button, or as an item on Y ([WeaponItem](#weaponitem)). Enemies, traits, perks and fight scores know it as they know the game's weapons.
+
+```csharp
+var spear = ctx.AddWeapon("spear", "Spear");
+spear.Strokes.Add(WeaponStroke.Thrust(reach: 40));
+spear.Strokes.Add(WeaponStroke.Thrust(reach: 40));
+spear.Strokes.Add(WeaponStroke.Slash(reach: 34, degrees: 220));
+spear.Charged = WeaponStroke.Spin(reach: 36, turns: 2);
+spear.Equip();
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `bool Breaks { get; set; }` | It cuts bushes and grass, breaks pots and turns crystal switches (true). |
+| `Buttons? Button { get; }` | The button it is on; null: on none. |
+| `Func<Sprite, bool> CanHit { get; set; }` | Can it hit this one? Null: every enemy. |
+| `Func<bool> CanStrike { get; set; }` | May he strike now (magic, stamina, a place without weapons)? Null: always. |
+| `double Charge { get; }` | How far it is charged, 0 to 1. |
+| `WeaponStroke Charged { get; set; }` | The stroke for a button held and let go; null: none. |
+| `SoundEffect? ChargedSound { get; set; }` | What is heard when it is charged; null: nothing. |
+| `int ChargeFrames { get; set; }` | How long the button is held for it, frames (48). |
+| `Func<WeaponStroke, WeaponStroke> Choose { get; set; }` | Which stroke comes, by your own rules (the way the player holds, magic left...): it is given the one that would come. Null back: none. |
+| `int ComboFrames { get; set; }` | How long after a stroke the next one still follows, frames (18). |
+| `WeaponStroke Dash { get; set; }` | The stroke while he runs with the boots; null: the first one. |
+| `Element Element { get; set; }` | What it is made of: what is weak or strong against that is so against it ([Trait.Against](#trait)). |
+| `Action<WeaponSwing, bool> Ended { get; set; }` | A stroke is over; true: to its end, false: something stopped it. |
+| `string FullId { get; }` | Its name among all: "MyMod.spear". |
+| `StatusEffect Gives { get; set; }` | What it puts on whom it hits; null: nothing. |
+| `int? GivesFrames { get; set; }` | How long that lasts, frames; null: as long as the effect does. |
+| `double GripX { get; set; }` | Where Link holds it, pixels from the picture's left (2). |
+| `double? GripY { get; set; }` | Where Link holds it, pixels from the picture's top; null: its middle. |
+| `Action<WeaponSwing, Sprite> Hit { get; set; }` | It hit an enemy. |
+| `string Id { get; }` | Its name among the mod's. |
+| `ModImage Image { get; set; }` | Its picture, pointing right; several frames: they follow each other through a stroke. Null: a plain blade. |
+| `ModImage Link { get; set; }` | A stroke with a [WeaponStroke.Shape](#weaponstroke): the small picture it is made of, one after the other from the hand on. Null: a cord's. |
+| `Mod Mod { get; }` | The mod that added it. |
+| `string Name { get; set; }` | Its name to show; a fight score counts its blows under it. |
+| `double Power { get; set; }` | All its strokes' [WeaponStroke.Cuts](#weaponstroke) times this (1). |
+| `bool ShowsCharging { get; set; }` | Seen in his hand while he charges it (true). |
+| `Action<WeaponSwing> Started { get; set; }` | A stroke starts. |
+| `Action<WeaponSwing, DamageArgs> Striking { get; set; }` | It is about to hurt an enemy: change the blow, or cancel it. |
+| `IList<WeaponStroke> Strokes { get; }` | One after the other, as the button is pressed again in time; after the last, the first. Add, change and take away as you like. |
+| `PictureStyle Style { get; set; }` | How it is drawn besides: light, tint, size. Its angle and its place are the stroke's. |
+| `WeaponSwing Swing { get; }` | The stroke going on; null: none. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Equip(Buttons button = Buttons.B)` | Puts it on a button: B, in place of his sword, or another. The game's own use of that button waits until [ModWeapon.PutAway](#modweapon). It is kept in the game file. What was there of a mod's is put away. |
+| `void PutAway()` | Takes it off its button. |
+| `bool Strike(WeaponStroke stroke = null)` | Strikes at the coming frame, without a button: the next stroke, or one of its own or any other's. False: he cannot now. |
+| `override string ToString()` | Its full id. |
 
 <a id="modworld"></a>
 ## ModWorld
@@ -13786,6 +15018,22 @@ Game.Ui.Files.Keep("my map.json", new byte[] { 0x7B, 0x7D }, name => context.Log
 | `void Choose(string title, IReadOnlyList<string> kinds, Action<string, byte[]> chosen)` | Asks the player for a file: `chosen` is given its name and its bytes, and is not called when they change their mind. `title`: What is asked for, at the top of the screen. `kinds`: The files shown, by their endings (".json"). `chosen`: What is done with it. |
 | `void Keep(string name, byte[] bytes, Action<string> kept = null)` | Asks the player where to keep a file, and writes it: `kept` is told the name it was given there (another one if that name was taken), and is not called when they change their mind. `name`: The name offered, with its ending; what a file's name cannot hold is taken out. `bytes`: What is written. `kept`: What is done then (null: nothing). |
 
+<a id="playerinputargs"></a>
+## PlayerInputArgs
+
+```csharp
+public sealed class PlayerInputArgs
+```
+
+The player's buttons of the coming frame, for a mod to press in the player's place ([InputEvents.Player](#eventhub-inputevents)).
+
+**Properties**
+
+| | |
+|---|---|
+| `Buttons ByPlayer { get; }` | What the player really holds. |
+| `Buttons Held { get; set; }` | What the game takes for it: set it to press or release buttons. |
+
 <a id="precipitation"></a>
 ## Precipitation
 
@@ -14023,6 +15271,410 @@ A block Link pushed, at rest ([BigRoomPart.PushedBlocks](#bigroompart)). `From`:
 | `BigRoomPart Part { get; init; }` | The room it is in now. |
 | `int X { get; init; }` | Its left tile there. |
 | `int Y { get; init; }` | Its top tile there. |
+
+<a id="quest"></a>
+## Quest
+
+```csharp
+public sealed class Quest
+```
+
+A quest of a mod's ([ModContext.AddQuest](#modcontext)): steps with goals, and what Link gets for it. The player sees what to do on the HUD, where to go on the map, and all of them in the log ([QuestLog](#questlog)). It is kept in the game file, and every part of it can be changed, also by other mods and while it goes on.
+
+```csharp
+var quest = ctx.AddQuest("shells", "Shells for the fisherman");
+quest.About = "The fisherman by the lake wants three shells.";
+var shells = QuestGoal.Own("Shells found", 3);   // shells.Add() where one is picked up
+quest.Step("Look for shells on the shore", shells);
+quest.Step("Bring them back", QuestGoal.Reach(QuestPlace.Outdoors(3300, 3400, name: "the fisherman")));
+quest.Reward(LootThing.Item(ReceiptId.OneHundredRupees));
+quest.Start();
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `string About { get; set; }` | What it is about, for the log. |
+| `bool CanGiveUp { get; set; }` | The player can give it up in the log (true). |
+| `Func<bool> CanStart { get; set; }` | May it be taken on (another one done, an item owned)? Null: always. The log shows it only then. |
+| `Color Color { get; set; }` | The color of its title and its marks. |
+| `QuestStep Current { get; }` | The step asked for now; null: none. |
+| `SoundEffect? DoneSound { get; set; }` | What is heard when it is done; null: nothing. |
+| `Action<Quest> FailedTo { get; set; }` | It failed. |
+| `Action<Quest> Finished { get; set; }` | It is done, its rewards given. |
+| `string FullId { get; }` | Its name among all: "MyMod.shells". |
+| `string Group { get; set; }` | The heading it stands under in the log ("Main story", "Hunts"); null: the mod's name. |
+| `ModImage Icon { get; set; }` | Its picture in the log and on the messages; null: none. |
+| `string Id { get; }` | Its name among the mod's. |
+| `bool IsOpen { get; }` | It can start now. |
+| `bool IsTracked { get; set; }` | The one the HUD shows: the player chooses it in the log. True puts it there. |
+| `Mod Mod { get; }` | The mod that added it. |
+| `string Name { get; set; }` | Its title. |
+| `bool Offered { get; set; }` | The log lists it while it is still new, for the player to take on there. Else it is not seen before it starts. |
+| `bool Repeats { get; set; }` | It can be done again and again. |
+| `Func<Quest, bool> Rewarding { get; set; }` | Its rewards are about to be given; false back: the mod gives something itself. |
+| `LootTable Rewards { get; }` | What Link gets for it, as a loot table: all of it, some of it by chance, or a table of your own. |
+| `Action<Quest> Started { get; set; }` | It starts. |
+| `bool StartsItself { get; set; }` | It begins by itself, as soon as [Quest.CanStart](#quest) says so. |
+| `QuestState State { get; }` | How it stands. |
+| `Action<QuestStep> StepDone { get; set; }` | A step is over. |
+| `IList<QuestStep> Steps { get; }` | Its steps, in their order. Add, change and take away as you like. |
+| `bool Tells { get; set; }` | Messages tell of its start, its steps and its end (true). |
+| `int Time { get; }` | How long it has gone on, frames of play. |
+| `int TimesDone { get; }` | How often it was done. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Fail()` | It failed. |
+| `void Finish()` | It is done now, with its rewards. |
+| `void GoTo(string step)` | Goes on with a step, by its [QuestStep.Id](#queststep). |
+| `void GoTo(QuestStep step)` | Goes on with a step. |
+| `void Reset()` | As if it had never been: new, nothing counted. |
+| `Quest Reward(LootThing what, int count = 1)` | Something Link gets for it, for sure. The quest itself, for more. |
+| `bool Start()` | Starts it. False: it goes on already, was done and does not repeat, or [Quest.CanStart](#quest) refuses. |
+| `QuestStep Step(string text, params QuestGoal[] goals)` | One more step. `text`: What the player reads. `goals`: What it asks for; none: the mod's code ends it. |
+| `override string ToString()` | Its full id. |
+
+<a id="questgoal"></a>
+## QuestGoal
+
+```csharp
+public class QuestGoal
+```
+
+What a step of a quest asks for ([QuestStep.Goals](#queststep)), counted up to [QuestGoal.Needed](#questgoal). There are ready ones for what the game tells; [QuestGoal.On](#questgoal) counts any event, [QuestGoal.When](#questgoal) looks each frame, [QuestGoal.Own](#questgoal) is counted by the mod's code. Or derive from it.
+
+```csharp
+var quest = ctx.AddQuest("bats");
+quest.Step("Clear the cave", QuestGoal.Beat(Game.Enemies[EnemyId.Keese], 5));
+quest.Step("Be back with 100 rupees", QuestGoal.When("Carry 100 rupees", () => Game.Link.Rupees, 100));
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `QuestGoal(string text, int needed = 1)` | A goal the mod counts itself. `text`: What the player reads; null: the step's own text says it all. `needed`: How many. |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Has { get; set; }` | How many there are. Set, it can finish the step. |
+| `bool Hidden { get; set; }` | It is not shown until it is reached. |
+| `bool IsActive { get; }` | It is asked for now: its quest goes on, and this is its step. |
+| `bool IsDone { get; }` | It is reached. |
+| `int Needed { get; set; }` | How many are needed. |
+| `bool Optional { get; set; }` | It is no must: the step ends without it. |
+| `QuestPlace Place { get; set; }` | Where to go for it; null: the step's ([QuestStep.Place](#queststep)). |
+| `Func<QuestGoal, string> Shows { get; set; }` | What it says of how far it is; null: "3 / 5", nothing for a single one. |
+| `QuestStep Step { get; }` | The step it is of; null: of none yet. |
+| `string Text { get; set; }` | What the player reads. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Add(int count = 1)` | So many more, while it is asked for. Any other time it does nothing, so call it whenever the thing happens. |
+| `protected virtual void OnFrame()` | Each frame it is asked for, while Link can act. |
+| `protected virtual void OnStarted()` | It is asked for from now on. |
+| `override string ToString()` | What it says, with how far it is. |
+| `static QuestGoal Beat(ICreatureKind who, int count = 1, string text = null, Func<Sprite, bool> which = null)` | So many of an enemy beaten; null: of any. `who`: Which. `count`: How many. `text`: What the player reads; null: "Beat" and its name. `which`: Does this one count (where, with what)? Null: each. |
+| `static QuestGoal BeatBoss(BossId boss, string text = null)` | A boss beaten. |
+| `static QuestGoal Finish(Quest quest, string text = null)` | Another quest is done, now or before. |
+| `static QuestGoal Get(ReceiptId item, int count = 1, string text = null)` | Link gets an item, wherever from. |
+| `static QuestGoal Have(ModItemType item, string text = null)` | Link has an item of a mod's, now or later. |
+| `static QuestGoal On<T>(string text, GameEvent<T> what, Func<T, bool> which = null, int needed = 1)` | Counts an event of the game's or of any mod's. `text`: What the player reads. `what`: The event. `which`: Does this one count? Null: each. `needed`: How many. |
+| `static QuestGoal Own(string text, int needed = 1)` | Counted by the mod's code: [QuestGoal.Add](#questgoal) or [QuestGoal.Has](#questgoal). |
+| `static QuestGoal Reach(QuestPlace place, string text = null, int near = 24)` | Link comes to a place, which is also where the player is shown to. `place`: Where. `text`: What the player reads; null: "Go to" and its name. `near`: How near, pixels. |
+| `static QuestGoal Score(Scoring scoring, double share, string text)` | A fight scored with this share of the points at least, 0 to 1 ([Scoring](#scoring)). |
+| `static QuestGoal When(string text, Func<bool> now)` | Reached once this is so. |
+| `static QuestGoal When(string text, Func<int> now, int needed = 1)` | How many there are is asked each frame: it goes down again too. `text`: What the player reads. `now`: How many there are now. `needed`: How many are needed. |
+| `static QuestGoal Win(WaveSet waves, string text = null, int count = 1)` | Waves beaten to the last ([WaveSet](#waveset)). |
+
+<a id="questlog"></a>
+## QuestLog
+
+```csharp
+public class QuestLog : ModHdScreen
+```
+
+The quests on a page: those that go on, those to take on, those done; the steps, what they ask for and what there is to win. Open it with [QuestRegistry.OpenLog](#questregistry), from a menu, or with a control. Derive from it for a look of your own.
+
+```csharp
+ctx.AddMenu("Quests", () => new QuestLog { Which = q => q.Mod == ctx.Mod });
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `QuestLog()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `Quest Chosen { get; }` | The one chosen; null: none. |
+| `string Empty { get; set; }` | What it says when there is none. |
+| `override bool KeepsSound { get; }` | The music goes on. |
+| `IReadOnlyList<Quest> Quests { get; }` | The quests it lists, in the order it lists them. |
+| `bool ShowsDone { get; set; }` | Those done are listed too (true). |
+| `override bool ShowsGame { get; }` | The game shows behind it, darker. |
+| `string Title { get; set; }` | The page's title. |
+| `Func<Quest, bool> Which { get; set; }` | Which quests it lists, besides those not to be seen yet. Null: all. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override void Draw(UiPainter p)` | The page. |
+| `protected virtual void DrawQuest(UiPainter p, Quest q, Rectangle area)` | One quest's side of the page: change it to show more or less. |
+| `override void Update(UiInput input)` | Its keys. |
+
+<a id="questplace"></a>
+## QuestPlace
+
+```csharp
+public sealed class QuestPlace
+```
+
+Where the player is shown to: a mark over the place, an arrow at the edge of the picture, a mark on the world's map.
+
+**Properties**
+
+| | |
+|---|---|
+| `bool? DarkWorld { get; }` | The world it is in: true the dark one, false the light one, null either. |
+| `(int, int)? Here { get; }` | Where it is, in the world's pixels, if it is where Link is now (the same room, or the same world outdoors); null: elsewhere. |
+| `string Name { get; set; }` | What the place is called; null: nothing. |
+| `QuestPlace Outside { get; set; }` | For a place indoors, or in a world of a mod's: where the map shows it, and where the arrow leads while Link is outdoors. Null: nowhere. |
+| `RoomId? Room { get; }` | The room it is in; null: outdoors. |
+
+**Methods**
+
+| | |
+|---|---|
+| `bool IsNear(int near)` | Link is there, so near (pixels). |
+| `(int, int)? OnMap(bool darkWorld)` | Where the world's map shows it; null: not on this one. |
+| `static QuestPlace InRoom(RoomId room, int x, int y, QuestPlace outside = null, string name = null)` | A place in a room, pixels from the room's top left (0 to 511). `room`: Which room. `x`: From its left. `y`: From its top. `outside`: The door that leads there, outdoors; null: none is shown. `name`: What it is called. |
+| `static QuestPlace Of(Func<IPlaced> who, string name = null)` | Someone or something, wherever it is now; null: nothing is shown. |
+| `static QuestPlace Outdoors(int x, int y, bool darkWorld = false, string name = null)` | A place outdoors, world pixels. |
+
+<a id="questregistry"></a>
+## QuestRegistry
+
+```csharp
+public sealed class QuestRegistry : IEnumerable<Quest>, IEnumerable
+```
+
+The quests of all mods (`Game.Quests`).
+
+**Properties**
+
+| | |
+|---|---|
+| `Action<UiPainter, Quest, Vector2> DrawHud { get; set; }` | Draws the HUD's part of it in place of the ready one: the painter, the quest, and where it stands (its top right corner). |
+| `GameEvent<Quest> Failed { get; }` | A quest failed. |
+| `GameEvent<Quest> Finished { get; }` | A quest is done. |
+| `bool ShowsOnHud { get; set; }` | The one tracked is on the HUD (true). |
+| `bool ShowsOnMap { get; set; }` | Marks on the world's map (true). |
+| `bool ShowsWay { get; set; }` | A mark over the place, and an arrow at the picture's edge (true). |
+| `GameEvent<Quest> Started { get; }` | A quest started. |
+| `GameEvent<QuestStep> StepDone { get; }` | A step is over. |
+| `Quest Tracked { get; set; }` | The one the HUD shows; null: none. |
+
+**Methods**
+
+| | |
+|---|---|
+| `Quest Find(string id)` | One by its full id ("MyMod.shells"), capitals or not: another mod's too. Null: there is none. |
+| `IEnumerator<Quest> GetEnumerator()` | All of them. |
+| `void OpenLog()` | Opens the log. |
+
+<a id="queststate"></a>
+## QuestState
+
+```csharp
+public enum QuestState
+```
+
+How a quest stands ([Quest.State](#quest)).
+
+| Value | | |
+|---|---|---|
+| `New` | 0 | Not taken on yet. |
+| `Active` | 1 | It goes on. |
+| `Done` | 2 | Done. |
+| `Failed` | 3 | Failed, or given up. |
+
+<a id="queststep"></a>
+## QuestStep
+
+```csharp
+public sealed class QuestStep
+```
+
+One step of a quest: what is asked for now. It is over when all its goals are reached ([QuestStep.Any](#queststep): one of them); then the next comes.
+
+**Properties**
+
+| | |
+|---|---|
+| `bool Any { get; set; }` | One goal is enough. |
+| `string Details { get; set; }` | More of it, for the log; null: nothing. |
+| `Action<QuestStep> Finished { get; set; }` | It is over. |
+| `IList<QuestGoal> Goals { get; }` | What it asks for. None: the mod's code ends it ([QuestStep.Finish](#queststep)). |
+| `string Id { get; set; }` | A name for [Quest.GoTo](#quest) and other mods; null: none. |
+| `bool IsActive { get; }` | It is the one asked for now. |
+| `bool IsDone { get; }` | It was done. |
+| `Func<QuestStep, string> Next { get; set; }` | Which step comes after it, by its [QuestStep.Id](#queststep): for a quest that branches. Null, or null back: the next in the list. |
+| `QuestPlace Place { get; set; }` | Where the player is shown to; null: nowhere, or where the goals say. |
+| `Quest Quest { get; }` | Its quest. |
+| `Action<QuestStep> Started { get; set; }` | It is asked for from now on: open a door, put someone there. |
+| `string Text { get; set; }` | What the player reads. |
+| `int? Time { get; set; }` | How long there is for it, frames; null: as long as he likes. Then the quest fails, or [QuestStep.TimeOver](#queststep) is called. |
+| `int? TimeLeft { get; }` | How long is left, frames; null: no limit. |
+| `Action<QuestStep> TimeOver { get; set; }` | The time is over; null: the quest fails. |
+| `Action<QuestStep> Updated { get; set; }` | Each frame of it, while Link can act. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Finish()` | Ends it, whatever its goals say. |
+| `QuestStep Goal(QuestGoal goal)` | One more goal. The step itself, for more. |
+| `override string ToString()` | Its text. |
+
+<a id="randomfloor"></a>
+## RandomFloor
+
+```csharp
+public sealed class RandomFloor
+```
+
+Floors that are different each time: the mod gives rooms and rules, and gets a floor of them, all connected, with a way from the start to the exit, locked doors whose keys can always be reached first, and side rooms. Stepping on the exit leads to the next one.
+
+```csharp
+var floor = ctx.AddRandomFloor("cellar", Game.World.Rooms.NewId(0x14));
+floor.LookLike(Game.World.Rooms[RoomId.KakarikoElderHouseWest]);
+floor.Add("hall");
+floor.Add("vault", room => room.Torches.Add(new RoomTorch(30, 30))).Part = FloorPart.DeadEnd;
+floor.Locks = 1;
+floor.Begin();      // Link is on the first one
+```
+
+Every step can be the mod's: which rooms fit where, the plan before it is built, each room as it is built, the exit, the map.
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<RandomFloorPlan, bool> Accepts { get; set; }` | False: this plan will not do, another one. |
+| `Action<FloorCell, RoomDefinition> Building { get; set; }` | Changes any of its rooms as it is built, after the room's own [FloorRoom.Building](#floorroom). |
+| `RandomFloorPlan Current { get; }` | The floor there is now; null: none was made. |
+| `Action<RandomFloorPlan, int, int, bool> DrawExit { get; set; }` | Draws the exit in place of the ready light: the plan, its middle in the world, and whether it is open. |
+| `Func<RandomFloorPlan, bool> Ended { get; set; }` | Link stepped on the exit. True: the mod sees to what comes. False, or null: the next floor. |
+| `Func<RandomFloorPlan, bool> ExitOpens { get; set; }` | The exit may be used (null: always): once its enemies are beaten, for one. |
+| `string FullId { get; }` | The mod's id and its own: "MyMod.cellar". |
+| `int Halls { get; set; }` | How many of its doors are no door but an opening with no wall, in hundredths: two rooms are one hall (25). Only where neither room shuts, nothing is locked, and the floor is [RandomFloor.Joined](#randomfloor). |
+| `int Height { get; set; }` | How many rooms it may be high (3; up to 16). |
+| `FloorCell Here { get; }` | The room of it Link is in; null: he is not on it. |
+| `string Id { get; }` | Its name in game files. |
+| `bool Joined { get; set; }` | The rooms are one big one, with no screen change from room to room (true). |
+| `int Least { get; set; }` | It has at least so many rooms (6). |
+| `int Locks { get; set; }` | Doors on the way to the exit that take a small key (0). The keys lie in rooms Link can reach before. |
+| `int Loops { get; set; }` | How many of the walls between neighbours get a door more than needed, in hundredths: round ways (20). |
+| `GameEvent<RandomFloorPlan> Made { get; }` | A floor was made and is there now. |
+| `Mod Mod { get; }` | The mod it is of. |
+| `int Most { get; set; }` | It has at most so many rooms (9). |
+| `string Name { get; set; }` | Its name to show. |
+| `Action<RandomFloorPlan> Planned { get; set; }` | A plan was drawn up: change it as you like. If Link could not get to the exit then, another is drawn up. |
+| `GameEvent<FloorCell> RoomEntered { get; }` | Link came into one of its rooms. [FloorCell.WasEntered](#floorcell) tells if he was there before. |
+| `IReadOnlyList<FloorRoom> Rooms { get; }` | Its rooms. |
+| `BigRoomRules Rules { get; set; }` | What each room of a joined floor does by itself. |
+| `Action<FloorCell, FloorShape> Shape { get; set; }` | The ground of its rooms ([FloorShapes.Mixed](#floorshapes): chambers, corridors, halls, bends...). For those that say nothing else ([FloorRoom.Shape](#floorroom)) and were not given as a definition of the mod's. |
+| `bool ShowsAll { get; set; }` | The map shows all of it from the start (false). |
+| `bool ShowsMap { get; set; }` | The map on the HUD: the rooms Link has been in, and those beside them (true). |
+| `RoomId TopLeft { get; }` | The first of the new rooms it uses: [RandomFloor.Width](#randomfloor) across and [RandomFloor.Height](#randomfloor) down from there are its own. |
+| `int Width { get; set; }` | How many rooms it may be wide (4; up to 16). |
+| `int Winding { get; set; }` | How winding it is, 0 to 100: 0 many short ways from the middle, 100 one long way (60). |
+
+**Methods**
+
+| | |
+|---|---|
+| `FloorRoom Add(string name, RoomDefinition room)` | One more room to choose from: a mod's own, or a copy of one of the game's. |
+| `FloorRoom Add(string name, Action<RoomDefinition> fill = null)` | One more room to choose from: an empty one of the whole size, looking as [RandomFloor.LookLike](#randomfloor) says. `name`: Its name. `fill`: What is in it. |
+| `RandomFloorPlan Begin(long? seed = null)` | A run begins: the first floor is made, and Link is at its start. |
+| `void End()` | It is over: no map, no exit. Its rooms stay until others take their place. |
+| `void Enter()` | Link is taken to the start of the floor there is. |
+| `FloorRoom Find(string name)` | One of its rooms by name; null: there is none. |
+| `RandomFloorPlan GoOn()` | The next floor, one level deeper, and Link is at its start. |
+| `void LookLike(Room room)` | New rooms given with no definition of their own look like this one: its walls, its floor, its colors, its enemies' pictures. |
+| `RandomFloorPlan Make(long? seed = null, int level = 1)` | Makes a floor: its rooms are there now, as new. Link stays where he is. `seed`: What it is made of; null: the game's dice. `level`: How deep in the run it is. |
+| `RandomFloorPlan Plan(long seed, int level = 1)` | Draws up a floor without making its rooms: to look at, to count, to test rules with. The same seed gives the same one. |
+| `bool Remove(FloorRoom room)` | Takes one of its rooms away. |
+| `override string ToString()` | Its full id. |
+
+<a id="randomfloorplan"></a>
+## RandomFloorPlan
+
+```csharp
+public sealed class RandomFloorPlan
+```
+
+A floor as it was drawn up: which rooms, where, and the doors between them. A mod gets it before the rooms are made ([RandomFloor.Planned](#randomfloor)) and may change it: other kinds, more doors, other doors, keys elsewhere. The floor is only used if Link can get from its start to its exit ([RandomFloorPlan.CanBeDone](#randomfloorplan)).
+
+**Properties**
+
+| | |
+|---|---|
+| `bool CanBeDone { get; }` | Link can get from the start to the exit whatever he does: each key he may spend on a wrong door first. Doors of a kind that asks for more than keys (bombs, a big key) count as open: that he can open them is the mod's to see to. |
+| `IReadOnlyList<FloorCell> Cells { get; }` | Its rooms. |
+| `IReadOnlyList<FloorDoor> Doors { get; }` | Its doors. |
+| `FloorCell Exit { get; set; }` | Where the way on is. |
+| `RandomFloor Floor { get; }` | What it was made by. |
+| `FloorCell this[int x, int y] { get; }` | The room at a place; null: none is there. |
+| `int Level { get; }` | How deep in the run it is: 1, the first. |
+| `long Seed { get; }` | What it was made of: the same seed (and level) makes the same floor again. |
+| `FloorCell Start { get; set; }` | Where Link comes in. |
+
+**Methods**
+
+| | |
+|---|---|
+| `FloorCell Beside(FloorCell cell, Facing side)` | The room beside another; null: none is there. |
+| `FloorDoor Connect(FloorCell cell, Facing side)` | Another door between two rooms side by side. Null: there is no room on that side, or a door already. |
+| `string Draw()` | The floor drawn with letters: S the start, E the exit, k a key, = and \| doors, # and : locked ones. For logs. |
+| `void Remove(FloorDoor door)` | Takes a door away: a wall is there. |
+| `override string ToString()` | Its seed and how many rooms it has. |
+
+<a id="randomfloorregistry"></a>
+## RandomFloorRegistry
+
+```csharp
+public sealed class RandomFloorRegistry : IEnumerable<RandomFloor>, IEnumerable
+```
+
+The mods' random floors (`Game.Floors`).
+
+**Properties**
+
+| | |
+|---|---|
+| `RandomFloorPlan Current { get; }` | The floor Link is on; null: none. |
+| `Action<UiPainter, RandomFloorPlan, Vector2> DrawMap { get; set; }` | Draws the map in place of the ready one: the painter, the plan, and its top right corner. |
+
+**Methods**
+
+| | |
+|---|---|
+| `RandomFloor Find(string id)` | One by its full id ("MyMod.cellar"), capitals or not: another mod's too, to add rooms to. Null: there is none. |
+| `IEnumerator<RandomFloor> GetEnumerator()` | Every one. |
 
 <a id="receiptid"></a>
 ## ReceiptId
@@ -16095,6 +17747,52 @@ The keys (all optional) are in the modding reference (docs/MODDING-API.md, "Scen
 | `void SetFlag(string name, bool on = true)` | Sets a flag of the scenario. |
 | `IReadOnlyDictionary<string, int> StateOf(int file)` | The flags and counters of game file 1-3 as last saved (for the file select). |
 | `static Scenario Load(ModContext ctx, string path = "Content/scenario.json")` | Reads a scenario file of the mod (a path in its folder, or a full path) and sets it up. |
+
+<a id="sceneactor"></a>
+## SceneActor
+
+```csharp
+public sealed class SceneActor
+```
+
+Somebody who plays in a [Cutscene](#cutscene): Link ([SceneActor.Link](#sceneactor)), one of the game's people, a companion, any sprite, or a thing of the mod's own ([SceneActor.Own](#sceneactor)). A [Person](#person), a [Companion](#companion) and a [Sprite](#sprite) can be given as they are; one who only comes in the scene is given by a function ([SceneActor.Of](#sceneactor)), asked when his step begins.
+
+**Properties**
+
+| | |
+|---|---|
+| `bool IsThere { get; }` | He is there now. |
+| `(int, int) Place { get; }` | Where he is, world pixels (his top left). |
+| `static SceneActor Link { get; }` | Link himself. He walks as the player walks him: with walls, on his own legs. |
+
+**Methods**
+
+| | |
+|---|---|
+| `static SceneActor Of(Func<Person> who)` | One of the game's people, or one with a look of the mod's own. |
+| `static SceneActor Of(Func<Sprite> who)` | Any sprite: it is put where the scene has it, and goes on with its own ways besides (hold it, or give it a behavior that does nothing). |
+| `static SceneActor Of(Func<Companion> who)` | A companion of Link's. Once a scene has moved him he waits where it put him, until it is over ([Cutscene.Release](#cutscene): sooner). |
+| `static SceneActor Own(Func<(int, int)> at, Action<int, int> put, Action<Facing> face = null, Action<bool, int> lead = null)` | A thing the mod draws itself: a boat, a cloud, a falling star. `at`: Where it is, world pixels. `put`: Puts it there. `face`: Turns it; null: it cannot turn. `lead`: Told each frame the scene moves it: it is walking, and how high it is. Null: nothing. |
+
+<a id="sceneemote"></a>
+## SceneEmote
+
+```csharp
+public enum SceneEmote
+```
+
+A sign that pops up over somebody's head in a scene ([Cutscene.Emote](#cutscene)).
+
+| Value | | |
+|---|---|---|
+| `Surprise` | 0 | An exclamation mark. |
+| `Question` | 1 | A question mark. |
+| `Music` | 2 | A note. |
+| `Heart` | 3 | A heart. |
+| `Anger` | 4 | Anger. |
+| `Sweat` | 5 | A drop of sweat. |
+| `Silence` | 6 | Three dots. |
+| `Sleep` | 7 | Asleep. |
 
 <a id="scoreargs"></a>
 ## ScoreArgs
@@ -19100,6 +20798,31 @@ How the game treats a tile (its tile attribute): Link, enemies and shots all fol
 | `Ice` | 14 | Ice: Link slides on it. |
 | `Pit` | 32 | A pit: Link falls into it. |
 
+<a id="tiledcell"></a>
+## TiledCell
+
+```csharp
+public struct TiledCell : IEquatable<TiledCell>
+```
+
+A tile put into a map ([TiledLayer.CellAt](#tiledlayer)): which, and how it is turned. `Tileset`: Its tileset. `Tile`: Its number there. `FlipX`: Mirrored left to right. `FlipY`: Mirrored top to bottom. `Turned`: Mirrored along the diagonal, before the two others: with them, a quarter turn.
+
+**Constructors**
+
+| | |
+|---|---|
+| `TiledCell(TiledTileset Tileset, int Tile, bool FlipX, bool FlipY, bool Turned)` | A tile put into a map ([TiledLayer.CellAt](#tiledlayer)): which, and how it is turned. `Tileset`: Its tileset. `Tile`: Its number there. `FlipX`: Mirrored left to right. `FlipY`: Mirrored top to bottom. `Turned`: Mirrored along the diagonal, before the two others: with them, a quarter turn. |
+
+**Properties**
+
+| | |
+|---|---|
+| `bool FlipX { get; init; }` | Mirrored left to right. |
+| `bool FlipY { get; init; }` | Mirrored top to bottom. |
+| `int Tile { get; init; }` | Its number there. |
+| `TiledTileset Tileset { get; init; }` | Its tileset. |
+| `bool Turned { get; init; }` | Mirrored along the diagonal, before the two others: with them, a quarter turn. |
+
 <a id="tiledlayer"></a>
 ## TiledLayer
 
@@ -19116,16 +20839,22 @@ A layer of a Tiled map (a group's layers are in the map's list themselves, with 
 | `TileBehavior? Behavior { get; }` | What it does where it has tiles that say nothing themselves; null: as [TiledLayer.GameLayer](#tiledlayer) has it (a floor on the ground, the game's own elsewhere). |
 | `string Class { get; }` | Its class ("": none). |
 | `TileLayer GameLayer { get; }` | The layer of the game it goes on. |
+| `ModImage Image { get; }` | The picture of a layer that is one ([TiledLayerKind.Image](#tiledlayerkind)); null: it is not. |
 | `bool IsVisible { get; }` | It is shown in Tiled (it and the groups it is in). One that is not is not put into the game: neither its tiles nor its creatures. |
 | `TiledLayerKind Kind { get; }` | What it holds. |
 | `string Name { get; }` | Its name. |
 | `IReadOnlyList<TiledObject> Objects { get; }` | Its objects. |
+| `int OffsetX { get; }` | How far it is moved to the right, pixels. |
+| `int OffsetY { get; }` | How far it is moved down, pixels. |
+| `double Opacity { get; }` | How much of it is seen, 0 to 1 (with the groups it is in). |
 | `TiledProperties Properties { get; }` | Its custom properties, and those of the groups it is in. |
+| `uint Tint { get; }` | The color its pictures are multiplied by, 0xAABBGGRR (with those of the groups it is in); white: none. |
 
 **Methods**
 
 | | |
 |---|---|
+| `TiledCell? CellAt(int column, int row)` | The tile at a column and a row of Tiled with how it is turned; null: none. |
 | `(TiledTileset, int)? TileAt(int column, int row)` | The tile at a column and a row of Tiled: its tileset and its number there; null: none. |
 
 <a id="tiledlayerkind"></a>
@@ -19207,11 +20936,13 @@ An object of a Tiled map: a point, a rectangle, another shape, or a tile put any
 | `string Class { get; }` | Its class ("": none). The name of a type of creature puts one there. |
 | `double Height { get; }` | Its height (a point's: 0). |
 | `int Id { get; }` | Its number in the map. |
+| `bool IsEllipse { get; }` | It is an ellipse, as large as its width and height. |
 | `bool IsVisible { get; }` | It is shown in Tiled. |
 | `TiledLayer Layer { get; }` | The layer it is on. |
 | `string Name { get; }` | Its name. |
 | `IReadOnlyList<(double, double)> Points { get; }` | The corners of a polygon or the points of a line, pixels of the map; empty for the others. |
 | `TiledProperties Properties { get; }` | Its custom properties (its template's and its tile's too). |
+| `TiledCell? Tile { get; }` | It is a tile put anywhere: which; null: it is not. |
 | `double Width { get; }` | Its width (a point's: 0). |
 | `double X { get; }` | Its left, pixels of the map. |
 | `double Y { get; }` | Its top, pixels of the map. |
@@ -19220,6 +20951,7 @@ An object of a Tiled map: a point, a rectangle, another shape, or a tile put any
 
 | | |
 |---|---|
+| `bool Contains(double x, double y)` | A point is inside its shape (a rectangle, an ellipse or a polygon; in a line or a point: never), counted as [TiledObject.X](#tiledobject) and [TiledObject.Y](#tiledobject) are. |
 | `override string ToString()` | Its name, class and place. |
 
 <a id="tiledplace"></a>
@@ -19315,17 +21047,28 @@ A tileset of a Tiled map.
 | | |
 |---|---|
 | `string Class { get; }` | Its class ("": none). |
+| `ModImage Image { get; }` | All its tiles as one picture, a frame for each: `DrawWorld(set.Image, tile, x, y)`. No space is left between them, whatever the file has. Null: a collection of pictures, each of its own size ([TiledTileset.ImageOf](#tiledtileset)). |
 | `string Name { get; }` | Its name. |
+| `IReadOnlyList<int> Numbers { get; }` | The numbers of its tiles: all of its picture's, or those of a collection of pictures (which may leave some out). |
 | `TiledProperties Properties { get; }` | Its custom properties. |
 | `int TileHeight { get; }` | A tile's height, pixels. |
+| `int TilesPerRow { get; }` | How many tiles are beside each other in its picture (a collection of pictures: 0). |
 | `int TileWidth { get; }` | A tile's width, pixels. |
 
 **Methods**
 
 | | |
 |---|---|
+| `IReadOnlyList<(int, int)> AnimationOf(int tile)` | An animated tile's frames in their order: which tile, and for how many milliseconds. Empty: it stands still. |
+| `TileBehavior? BehaviorOf(int tile)` | What a tile does in the game, by its class or its property `behavior`; null: it says nothing. |
+| `TileBehavior? BehaviorOf(int tile, int column, int row)` | What a part of 8 x 8 pixels of a tile does, as the game takes it from the map: inside a shape of the collision editor (half of it or more) what the tile does, [TileBehavior.Solid](#tilebehavior) if it says nothing; outside of them nothing (null). A tile with no shapes does the same everywhere. `tile`: The tile's number. `column`: Which part, counted in 8 pixels from its left. `row`: Which part, from its top. |
 | `string ClassOf(int tile)` | A tile's class ("": none). |
+| `ModImage ImageOf(int tile)` | One tile's picture, of its own size; null: there is no such tile. (An animated one: as it is drawn in Tiled when it stands still.) |
 | `TiledProperties PropertiesOf(int tile)` | A tile's custom properties. |
+| `IReadOnlyList<TiledObject> ShapesOf(int tile)` | The shapes drawn for a tile in Tiled's collision editor, pixels from the tile's top left. Empty: none. |
+| `int TileAt(int tile, double milliseconds)` | The tile an animated one shows so long after its start; one that stands still: itself. |
+| `override string ToString()` | Its name. |
+| `static TiledTileset Load(string path)` | Reads a tileset by itself (.tsx, .tsj or .json), with no map: for a tool, or a mod that uses its tiles its own way. |
 
 <a id="tilelayer"></a>
 ## TileLayer
@@ -20235,6 +21978,165 @@ The game's weapons, as their damage classes: what each does to an enemy depends 
 | `Bombos` | 13 |  |
 | `Ether` | 14 |  |
 | `Quake` | 15 |  |
+
+<a id="weaponitem"></a>
+## WeaponItem
+
+```csharp
+public class WeaponItem : ModItemType
+```
+
+A weapon as an item for Y or a button of the player's ([ModContext.RegisterItem](#modcontext)). Derive from it to change what it costs.
+
+```csharp
+var whip = ctx.AddWeapon("whip", "Whip");
+whip.Strokes.Add(WeaponStroke.Lash());
+ctx.RegisterItem(new WeaponItem(whip, Game.Items.ArrowIcon, "WHIP            "));
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `WeaponItem(ModWeapon weapon, ModImage icon, string name = null)` | An item that strikes with `weapon`. `weapon`: The weapon. `icon`: Its picture in the menu, 16 x 16. `name`: Its name there: letters A-Z and spaces, two lines of 8; null: the weapon's. |
+
+**Properties**
+
+| | |
+|---|---|
+| `override int Cooldown { get; }` | Frames before it can be used again. |
+| `override ModImage Icon { get; }` | Its 16x16 icon (the first frame of the picture is used). |
+| `override string Id { get; }` | Name of the item inside its mod (letters, digits, '_'); full id "ModId.Id". |
+| `override string Name { get; }` | Name in the item menu: letters A-Z and spaces, two lines of 8 (e.g. "MAGIC WAND "). |
+| `ModWeapon Weapon { get; }` | The weapon. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override void Use(ItemUse use)` | Y was pressed with the item equipped (or its bound button), Link free to act, the magic already paid. |
+
+<a id="weaponregistry"></a>
+## WeaponRegistry
+
+```csharp
+public sealed class WeaponRegistry : IEnumerable<ModWeapon>, IEnumerable
+```
+
+The weapons of all mods, and those in Link's hands (`Game.Weapons`).
+
+**Properties**
+
+| | |
+|---|---|
+| `WeaponSwing Swing { get; }` | The stroke going on, whichever weapon's; null: none. |
+
+**Methods**
+
+| | |
+|---|---|
+| `ModWeapon Find(string id)` | One by its full id ("MyMod.spear"), capitals or not: another mod's too, to change it. Null: there is none. |
+| `IEnumerator<ModWeapon> GetEnumerator()` | All of them. |
+| `ModWeapon On(Buttons button = Buttons.B)` | The one on a button; null: none. |
+
+<a id="weaponstroke"></a>
+## WeaponStroke
+
+```csharp
+public sealed record WeaponStroke : IEquatable<WeaponStroke>
+```
+
+One stroke of a [ModWeapon](#modweapon): how the weapon goes through the air, how long it takes, how hard it hits and what Link does meanwhile. The ready ones ([WeaponStroke.Slash](#weaponstroke), [WeaponStroke.Thrust](#weaponstroke), [WeaponStroke.Slam](#weaponstroke), [WeaponStroke.Spin](#weaponstroke), [WeaponStroke.Lash](#weaponstroke)) are a start: every number can be changed, and [WeaponStroke.Angle](#weaponstroke), [WeaponStroke.Reach](#weaponstroke) and [WeaponStroke.Shape](#weaponstroke) take a path of your own.
+
+```csharp
+var weapon = ctx.AddWeapon("axe");
+// a wide cut, then a heavy one from above
+weapon.Strokes.Add(WeaponStroke.Slash(reach: 28, degrees: 200));
+weapon.Strokes.Add(new WeaponStroke(WeaponStroke.Slam(reach: 30)) { Cuts = 3, Push = 90 });
+```
+
+**Constructors**
+
+| | |
+|---|---|
+| `WeaponStroke()` | A stroke straight ahead that does not move: give it a path. |
+| `WeaponStroke(WeaponStroke other)` | Another one's copy. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Func<double, double> Angle { get; set; }` | Where the weapon points, degrees clockwise from the way Link faces: -90 is to his left. Null: straight ahead. |
+| `bool? Breaks { get; set; }` | It cuts bushes and grass and breaks pots; null: as the weapon ([ModWeapon.Breaks](#modweapon)). |
+| `double Cuts { get; set; }` | How hard it hits, in cuts of the sword Link has (1), so that it grows with him. [ModWeapon.Power](#modweapon) multiplies it. |
+| `bool Deflects { get; set; }` | It strikes enemies' shots out of the air. |
+| `Action<WeaponSwing> Draw { get; set; }` | Draws it in place of the weapon's own picture ([WeaponSwing.DrawReady](#weaponswing) draws that). |
+| `Action<WeaponSwing, bool> Ended { get; set; }` | It is over; true: to its end, false: something stopped it. |
+| `int? Every { get; set; }` | It hits the same enemy again after so many frames (9 at least); null: once. |
+| `int Frames { get; set; }` | How long it has Link, frames (16). |
+| `StatusEffect Gives { get; set; }` | What it puts on whom it hits: frozen, burning, one of a mod's own; null: the weapon's ([ModWeapon.Gives](#modweapon)). |
+| `Action<WeaponSwing, Sprite> Hit { get; set; }` | It hit an enemy. |
+| `int HitsFrom { get; set; }` | The first frame it hits (0). |
+| `int? HitsTo { get; set; }` | The last frame it hits; null: to its end. |
+| `int? Most { get; set; }` | How many enemies it hits at most; null: all it touches. |
+| `Action<WeaponSwing> Moving { get; set; }` | Each frame of it, before it hits. |
+| `string Name { get; set; }` | A name for the mod's own code, and for others to find it by. |
+| `int? NextFrom { get; set; }` | From this frame on, the button pressed again goes over to the next stroke at once; null: only at its end. A press before is remembered. |
+| `BodyPose? Pose { get; set; }` | His pose; null: he stands as he is. |
+| `Func<double, int> PoseStep { get; set; }` | Which step of the pose, by the part that is over; null: through all of them once. |
+| `int Push { get; set; }` | How hard it pushes, 1/16 pixel a frame (48; 0 to 127). |
+| `Func<double, double> Reach { get; set; }` | How far it reaches, pixels. Null: as long as its picture. |
+| `Func<double, IReadOnlyList<(double, double)>> Shape { get; set; }` | A path of your own, for a weapon that bends (a whip, a chain, two blades): the points it goes through, pixels from Link's hand, x the way he faces and y to his right. Null: a straight line by [WeaponStroke.Angle](#weaponstroke) and [WeaponStroke.Reach](#weaponstroke). |
+| `SoundEffect? Sound { get; set; }` | What is heard as it starts; null: nothing. |
+| `Action<WeaponSwing> Started { get; set; }` | It starts: a shot sent off, magic taken... |
+| `Func<double, double> Step { get; set; }` | How fast he goes the way he faces, by the part that is over: a lunge, a step back (less than 0). Null: he stands. |
+| `int Trail { get; set; }` | How many fading pictures of it follow it (3; 0: none). |
+| `bool Untouchable { get; set; }` | Nothing hurts him during it. |
+| `double Walk { get; set; }` | How fast the player can walk him about, without turning him (his walk: 1.5; 0: not at all). |
+| `double Width { get; set; }` | How thick what hits is, pixels (8). |
+
+**Methods**
+
+| | |
+|---|---|
+| `static WeaponStroke Lash(double reach = 56, int frames = 24)` | A whip's crack: it curls back, then shoots out ahead. |
+| `static WeaponStroke Slam(double reach = 26, int frames = 30)` | Lifted, then down hard before him: slow and heavy. |
+| `static WeaponStroke Slash(double reach = 24, double degrees = 150, int frames = 14)` | A cut from one side to the other; less than 0 degrees: from the other side. |
+| `static WeaponStroke Spin(double reach = 26, double turns = 1, int frames = 26)` | All the way round, once or more. |
+| `static WeaponStroke Thrust(double reach = 36, int frames = 16)` | A stab straight ahead and back. |
+
+<a id="weaponswing"></a>
+## WeaponSwing
+
+```csharp
+public sealed class WeaponSwing
+```
+
+A stroke as it goes on ([ModWeapon.Swing](#modweapon)).
+
+**Properties**
+
+| | |
+|---|---|
+| `Facing Facing { get; }` | The way Link faces during it. |
+| `int Frame { get; }` | How many frames it has gone on. |
+| `(double, double) Hand { get; }` | Where the hand is, world pixels. |
+| `int Hits { get; }` | How many blows it has landed. |
+| `int Index { get; }` | Which of [ModWeapon.Strokes](#modweapon) it is, from 0; -1: [ModWeapon.Charged](#modweapon), [ModWeapon.Dash](#modweapon) or another. |
+| `bool IsHitting { get; }` | It hits at this frame. |
+| `double Part { get; }` | The part of it that is over, 0 to 1. |
+| `IReadOnlyList<(double, double)> Path { get; }` | What the weapon goes through now, world pixels, from the hand to its tip. |
+| `double Power { get; set; }` | How hard it hits, times this (1): for a stroke that grows by your own rules. |
+| `WeaponStroke Stroke { get; }` | The stroke. |
+| `(double, double) Tip { get; }` | Its far end, world pixels: where a shot leaves it. |
+| `ModWeapon Weapon { get; }` | The weapon. |
+
+**Methods**
+
+| | |
+|---|---|
+| `void DrawReady()` | Draws the weapon as it would be without a [WeaponStroke.Draw](#weaponstroke). |
+| `void End()` | Ends it with this frame. |
 
 <a id="weatherchangedargs"></a>
 ## WeatherChangedArgs

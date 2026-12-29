@@ -7591,8 +7591,8 @@ public static partial class SpriteMain
                 link_electrocute_on_touch = 64;
         }
 
-        if ((ushort)(link_y_coord - cur_sprite_y + 8) < 24 &&
-            (ushort)(link_x_coord - cur_sprite_x + 32) < 64 &&
+        if ((ushort)(SpriteAim.LinkY - cur_sprite_y + 8) < 24 &&
+            (ushort)(SpriteAim.LinkX - cur_sprite_x + 32) < 64 &&
             sign8((byte)(link_actual_vel_y - 1))) {
             link_electrocute_on_touch = 64;
             link_incapacitated_timer = 12;

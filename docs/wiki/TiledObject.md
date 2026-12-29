@@ -16,11 +16,13 @@ An object of a Tiled map: a point, a rectangle, another shape, or a tile put any
 | `string Class { get; }` | Its class ("": none). The name of a type of creature puts one there. |
 | `double Height { get; }` | Its height (a point's: 0). |
 | `int Id { get; }` | Its number in the map. |
+| `bool IsEllipse { get; }` | It is an ellipse, as large as its width and height. |
 | `bool IsVisible { get; }` | It is shown in Tiled. |
 | `TiledLayer Layer { get; }` | The layer it is on. |
 | `string Name { get; }` | Its name. |
 | `IReadOnlyList<(double, double)> Points { get; }` | The corners of a polygon or the points of a line, pixels of the map; empty for the others. |
 | `TiledProperties Properties { get; }` | Its custom properties (its template's and its tile's too). |
+| `TiledCell? Tile { get; }` | It is a tile put anywhere: which; null: it is not. |
 | `double Width { get; }` | Its width (a point's: 0). |
 | `double X { get; }` | Its left, pixels of the map. |
 | `double Y { get; }` | Its top, pixels of the map. |
@@ -29,6 +31,7 @@ An object of a Tiled map: a point, a rectangle, another shape, or a tile put any
 
 | Member | What it does |
 |---|---|
+| `bool Contains(double x, double y)` | A point is inside its shape (a rectangle, an ellipse or a polygon; in a line or a point: never), counted as [TiledObject.X](TiledObject) and [TiledObject.Y](TiledObject) are. |
 | `override string ToString()` | Its name, class and place. |
 
-**Types used here:** [TiledLayer](TiledLayer), [TiledProperties](TiledProperties)
+**Types used here:** [TiledCell](TiledCell), [TiledLayer](TiledLayer), [TiledProperties](TiledProperties)

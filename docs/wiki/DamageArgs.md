@@ -24,11 +24,13 @@ Damage about to be dealt (health units: eighths of a heart for Link); handlers m
 | `double Cuts { get; }` | What a perk's blow is worth in cuts of Link's sword, before his perks' numbers: for a mod that counts health its own way. 0: no perk's. |
 | `bool IsLucky { get; }` | A lucky blow ([PerkRegistry.Luck](PerkRegistry)). |
 | `bool IsUnknownSource { get; }` | What hit is not known: the sprite's touch on Link, a mod's Hurt. Else [DamageArgs.BySword](DamageArgs), [DamageArgs.ByHammer](DamageArgs), [DamageArgs.ByThrown](DamageArgs) or [DamageArgs.Weapon](DamageArgs) says what. |
+| `ModWeapon OwnWeapon { get; }` | The mod's weapon whose blow this is ([ModContext.AddWeapon](ModContext)); null: none. |
 | `HeldPerk Perk { get; }` | The perk of Link's whose own blow this is ([BlastPart](BlastPart), [OrbitPart](OrbitPart)...); null: none. |
 | `PerkPart PerkPart { get; }` | The part of [DamageArgs.Perk](DamageArgs) that struck. |
 | `Sprite Sprite { get; }` | The sprite being hurt (Game.Events.Sprites.Damaging), null for Link. |
 | `StatusEffect Status { get; }` | The effect whose own hurt this is ([StatusEffect.Every](StatusEffect): burning, poisoned...); null: none. |
+| `WeaponSwing Swing { get; }` | The stroke of [DamageArgs.OwnWeapon](DamageArgs) it was. |
 | `SwordBlow? Sword { get; }` | How the sword hit it: a cut, a spin, its beam...; null: something else did. |
 | `Weapon? Weapon { get; }` | The weapon that hit it (not the sword, the hammer nor a thrown thing: [DamageArgs.BySword](DamageArgs), [DamageArgs.ByHammer](DamageArgs), [DamageArgs.ByThrown](DamageArgs)), or null. |
 
-**Types used here:** [HeldPerk](HeldPerk), [PerkPart](PerkPart), [Sprite](Sprite), [StatusEffect](StatusEffect), [SwordBlow](SwordBlow), [Weapon](Weapon)
+**Types used here:** [HeldPerk](HeldPerk), [ModWeapon](ModWeapon), [PerkPart](PerkPart), [Sprite](Sprite), [StatusEffect](StatusEffect), [SwordBlow](SwordBlow), [Weapon](Weapon), [WeaponSwing](WeaponSwing)

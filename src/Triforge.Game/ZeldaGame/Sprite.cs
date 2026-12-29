@@ -1044,8 +1044,9 @@ public static partial class Sprite
     {
         ItemOrigin.RunningSprite = k;   // port: where mods' items come from
         FarObjects.Begin(Sprite_GetX(k), Sprite_GetY(k));   // port: far from the console's screen, in a picture a mod's camera made larger
+        SpriteAim.Begin(k);   // port: mods, an enemy after a companion of Link's
         try { RunSingle(k); }
-        finally { FarObjects.End(); }
+        finally { SpriteAim.End(); FarObjects.End(); }
         ItemOrigin.RunningSprite = -1;
     }
 
@@ -1954,9 +1955,9 @@ public static partial class Sprite
     public static void Link_SetupHitBox(ref SpriteHitBox hb)
     {
         hb.r3 = hb.r2 = 8;
-        ushort x = (ushort)(link_x_coord + 4);
+        ushort x = (ushort)(SpriteAim.LinkX + 4);
         hb.r0_xlo = (byte)x; hb.r8_xhi = (byte)(x >> 8);
-        ushort y = (ushort)(link_y_coord + 8);
+        ushort y = (ushort)(SpriteAim.LinkY + 8);
         hb.r1_ylo = (byte)y; hb.r9_yhi = (byte)(y >> 8);
     }
 
@@ -3475,9 +3476,9 @@ public static partial class Sprite
     {
         if (repulsespark_timer != 0) return;
         repulsespark_timer = 5;
-        int t = (byte)link_x_coord + player_oam_x_offset;
+        int t = (byte)SpriteAim.LinkX + player_oam_x_offset;
         repulsespark_x_lo = (byte)t;
-        t = (byte)link_y_coord + player_oam_y_offset + (t >> 8);
+        t = (byte)SpriteAim.LinkY + player_oam_y_offset + (t >> 8);
         repulsespark_y_lo = (byte)t;
         repulsespark_floor_status = link_is_on_lower_level;
         sound_effect_1 = (byte)(Misc.Link_CalculateSfxPan() | 5);
@@ -3487,8 +3488,8 @@ public static partial class Sprite
         if (link_is_running != 0)
         {
             int j = link_direction_facing >> 1;
-            int x = link_x_coord + (kPlayerActionBoxRun_XLo[j] | kPlayerActionBoxRun_XHi[j] << 8);
-            int y = link_y_coord + (kPlayerActionBoxRun_YLo[j] | kPlayerActionBoxRun_YHi[j] << 8);
+            int x = SpriteAim.LinkX + (kPlayerActionBoxRun_XLo[j] | kPlayerActionBoxRun_XHi[j] << 8);
+            int y = SpriteAim.LinkY + (kPlayerActionBoxRun_YLo[j] | kPlayerActionBoxRun_YHi[j] << 8);
             hb.r0_xlo = (byte)x; hb.r8_xhi = (byte)(x >> 8); hb.r1_ylo = (byte)y; hb.r9_yhi = (byte)(y >> 8); hb.r2 = hb.r3 = 16;
         }
         else
@@ -3498,14 +3499,14 @@ public static partial class Sprite
             {
                 if (Sign8(button_b_frames))
                 {
-                    int x = link_x_coord - 14, y = link_y_coord - 10;
+                    int x = SpriteAim.LinkX - 14, y = SpriteAim.LinkY - 10;
                     hb.r0_xlo = (byte)x; hb.r8_xhi = (byte)(x >> 8); hb.r1_ylo = (byte)y; hb.r9_yhi = (byte)(y >> 8); hb.r2 = 44; hb.r3 = 45; return;
                 }
                 else if (kPlayer_SetupActionHitBox_Tab4[button_b_frames] != 0) { hb.r8_xhi = 0x80; return; }
                 t = link_direction_facing * 8 + button_b_frames + 1;
             }
-            int xx = link_x_coord + (sbyte)(kPlayer_SetupActionHitBox_X[t] + player_oam_x_offset);
-            int yy = link_y_coord + (sbyte)(kPlayer_SetupActionHitBox_Y[t] + player_oam_y_offset);
+            int xx = SpriteAim.LinkX + (sbyte)(kPlayer_SetupActionHitBox_X[t] + player_oam_x_offset);
+            int yy = SpriteAim.LinkY + (sbyte)(kPlayer_SetupActionHitBox_Y[t] + player_oam_y_offset);
             hb.r0_xlo = (byte)xx; hb.r8_xhi = (byte)(xx >> 8); hb.r1_ylo = (byte)yy; hb.r9_yhi = (byte)(yy >> 8);
             hb.r2 = (byte)kPlayer_SetupActionHitBox_W[t]; hb.r3 = (byte)kPlayer_SetupActionHitBox_H[t];
         }
@@ -3515,8 +3516,8 @@ public static partial class Sprite
     {
         if (link_spin_attack_step_counter != 0 || Sign8(button_b_frames) || kPlayer_SetupActionHitBox_Tab4[button_b_frames] != 0) return;
         int t = link_direction_facing * 8 + button_b_frames + 1;
-        int x = link_x_coord + (sbyte)(kPlayer_SetupActionHitBox_X[t] + player_oam_x_offset);
-        int y = link_y_coord + (sbyte)(kPlayer_SetupActionHitBox_Y[t] + player_oam_y_offset);
+        int x = SpriteAim.LinkX + (sbyte)(kPlayer_SetupActionHitBox_X[t] + player_oam_x_offset);
+        int y = SpriteAim.LinkY + (sbyte)(kPlayer_SetupActionHitBox_Y[t] + player_oam_y_offset);
         int r;
         hb.r2 = (byte)kPlayer_SetupActionHitBox_W[t];
         if (hb.r2 - 2 >= 0) { r = Math.Min(6, hb.r2 - 2); hb.r2 -= (byte)r; x += r >> 1; }
@@ -3645,7 +3646,7 @@ public static partial class Sprite
             PrepareEnemyDrop(k, arg); return;
         }
         byte prize = (byte)(sprite_flags5[k] & 0xf);
-        if (prize-- != 0)
+        if (prize-- != 0 && !GameHost.Items.NoPrize(k))   // port: mods (a loot table in its place)
         {
             byte luck = item_drop_luck;
             if (luck != 0) { if (++luck_kill_counter >= 10) item_drop_luck = 0; if (luck == 1) { ForcePrizeDrop(k, prize, 1); return; } }
@@ -3700,6 +3701,16 @@ public static partial class Sprite
     }
     /// <summary>Port: the blow being dealt is of the sword (or the hammer) in his hand, not of a beam (told with it, OnSpriteHit).</summary>
     public static bool ByHand { get; private set; }
+    /// <summary>Port: what a weapon's damage class does to a kind of enemy (251 and up: it stuns, freezes and so on), for the AIs of mods.</summary>
+    internal static int DamageTo(int type, int cls)
+    {
+        if (type >= 0xD8) return 0;
+        int hurt = GameHost.Enemies.HurtLike((byte)type);
+        int di = cls * 8 | GameHost.Enemies.WeaponRow(hurt, cls, Get_enemy_damage_data(hurt * 16 | cls));
+        return GameHost.Items.WeaponDamage(di, kEnemyDamages[di]);
+    }
+    /// <summary>Port: the class a plain cut of a sword has.</summary>
+    internal static int SwordClass(int sword) => sword is >= 1 and <= 4 ? kSprite_Func14_Damage[sword - 1] : 0;
     public static void Sprite_ApplyCalculatedDamage(int k, int a)
     {
         if ((sprite_flags3[k] & 0x40) != 0 || sprite_type[k] >= 0xD8) return;
@@ -3771,6 +3782,7 @@ public static partial class Sprite
         if (player_is_indoors == 0 && (outdoorMask < 0 || (Misc.GetRandomNumber() & outdoorMask) != 0)) return;
         int b = Ram.g_ram[0xB9C]; // BYTE(dung_secrets_unk1)
         if (b == 0) return;
+        if (b != 8 && GameHost.Items.NoSecret(player_is_indoors != 0 ? 5 : sprite_C[k] switch { 3 => 1, 2 => 2, 4 => 3, >= 6 => 6, _ => 4 })) return;   // port: mods (a loot table in its place)
         int own = GameHost.Items.SecretSprite(b);   // port: a mod's (Game.Items.Functions.SecretGives)
         if (own < 0 && b == 4) b = 19 + (Misc.GetRandomNumber() & 3);
         byte secretItem = own >= 0 ? (byte)own : (GameHost.Items.SecretItems ?? kSpawnSecretItems)[b - 1];   // port: the game data's own
