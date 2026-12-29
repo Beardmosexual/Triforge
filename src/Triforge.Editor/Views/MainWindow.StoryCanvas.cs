@@ -1,0 +1,209 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Triforge.Api;
+
+namespace Triforge.Editor.Views;
+
+public sealed partial class MainWindow
+{
+    private Control StoryCanvas(List<ScriptEvent> nodes, List<(int From, int To, string Label)> edges,
+        int selected, Action<int> select, Action<int> edit)
+    {
+        var view = new StoryGraph(nodes, edges, selected, select, edit) { Name = "StoryGraphView" };
+        var tools = new WrapPanel { Margin = new Thickness(6) };
+        void Tool(object title, Action action)
+        {
+            var button = new Button { Content = title, Margin = new Thickness(3) };
+            button.Click += (_, _) => action();
+            tools.Children.Add(button);
+        }
+        Tool("−", () => view.Zoom(0.8));
+        Tool("+", () => view.Zoom(1.25));
+        Tool(Ui.WithText(Ui.Fit, "Fit", 15), view.Fit);
+        tools.Children.Add(new TextBlock { Text = "Drag to pan · Wheel to zoom · Double-click to edit",
+            Margin = new Thickness(6), Foreground = Ui.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
+        Grid.SetRow(tools, 1);
+        return new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { view, tools } };
+    }
+
+    private static void HighlightStoryNode(Control canvas, int eventId)
+    {
+        if (canvas is Grid grid && grid.Children.FirstOrDefault() is StoryGraph view) view.Highlight(eventId, true);
+    }
+
+    private sealed class StoryGraph : Control
+    {
+        private readonly Dictionary<int, Rect> _boxes = new();
+        private readonly List<ScriptEvent> _nodes;
+        private readonly List<(int From, int To, string Label)> _edges;
+        private int _selected;
+        private double _zoom = 1;
+        private Point _offset;
+        private bool _fit = true;
+        private Point? _drag;
+
+        public StoryGraph(List<ScriptEvent> nodes, List<(int From, int To, string Label)> edges,
+            int selected, Action<int> select, Action<int> edit)
+        {
+            _nodes = nodes;
+            _selected = selected;
+            ClipToBounds = true;
+            var ids = nodes.Select(n => n.Id).ToHashSet();
+            _edges = edges.Where(e => ids.Contains(e.From) && ids.Contains(e.To))
+                .GroupBy(e => (e.From, e.To))
+                .Select(g => (g.Key.From, g.Key.To, g.Count() == 1 ? g.First().Label : $"{g.Count()} links")).ToList();
+            // Entry events first, then unvisited cycles. Pack disconnected events below.
+            var outgoing = _edges.ToLookup(e => e.From, e => e.To);
+            var incoming = _edges.Select(e => e.To).ToHashSet();
+            var rows = new Dictionary<int, int>();
+            var todo = new Queue<(int Id, int Level)>();
+            foreach (var n in nodes.Where(n => !incoming.Contains(n.Id) && outgoing.Contains(n.Id))) todo.Enqueue((n.Id, 0));
+            foreach (var root in nodes.Where(n => outgoing.Contains(n.Id)))
+            {
+                if (todo.Count == 0) todo.Enqueue((root.Id, 0));
+                while (todo.TryDequeue(out var current))
+                {
+                    var (id, level) = current;
+                    if (_boxes.ContainsKey(id)) continue;
+                    int row = rows.GetValueOrDefault(level);
+                    _boxes[id] = new Rect(level * 292, row * 138, 182, 78);
+                    rows[level] = row + 1;
+                    foreach (int dest in outgoing[id]) todo.Enqueue((dest, level + 1));
+                }
+            }
+            int columns = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(nodes.Count - _boxes.Count)));
+            int start = rows.Values.DefaultIfEmpty(0).Max(), count = 0;
+            foreach (var n in nodes.Where(n => !_boxes.ContainsKey(n.Id)))
+            {
+                _boxes[n.Id] = new Rect(count % columns * 292, (start + count / columns) * 138, 182, 78);
+                count++;
+            }
+
+            SizeChanged += (_, _) => { if (_fit) Fit(); };
+            PointerWheelChanged += (_, e) => { Zoom(Math.Pow(1.18, e.Delta.Y), e.GetPosition(this)); e.Handled = true; };
+            PointerPressed += (_, e) =>
+            {
+                var pos = e.GetPosition(this);
+                var buttons = e.GetCurrentPoint(this).Properties;
+                if (!buttons.IsLeftButtonPressed && !buttons.IsMiddleButtonPressed) return;
+                e.Handled = true;
+                if (buttons.IsLeftButtonPressed)
+                    foreach (var (id, box) in _boxes)
+                        if (Screen(box).Contains(pos))
+                        {
+                            Highlight(id, false);
+                            if (e.ClickCount == 2) edit(id); else select(id);
+                            return;
+                        }
+                _drag = pos;
+                e.Pointer.Capture(this);
+            };
+            PointerMoved += (_, e) =>
+            {
+                if (_drag is not { } before) return;
+                var pos = e.GetPosition(this);
+                _offset += pos - before;
+                _drag = pos;
+                _fit = false;
+                InvalidateVisual();
+            };
+            PointerReleased += (_, e) => { if (_drag != null) e.Pointer.Capture(null); _drag = null; };
+            PointerCaptureLost += (_, _) => _drag = null;
+        }
+
+        private Point Middle => new(Bounds.Width / 2, Bounds.Height / 2);
+        private Rect Screen(Rect r) => new(r.X * _zoom + _offset.X, r.Y * _zoom + _offset.Y, r.Width * _zoom, r.Height * _zoom);
+        internal void Highlight(int id, bool reveal)
+        {
+            _selected = id;
+            if (reveal && _boxes.TryGetValue(id, out var box) && !new Rect(Bounds.Size).Contains(Screen(box).Center))
+            {
+                _offset += Middle - Screen(box).Center;
+                _fit = false;
+            }
+            InvalidateVisual();
+        }
+
+        internal void Fit()
+        {
+            _fit = true;
+            if (_boxes.Count == 0 || Bounds.Width < 20 || Bounds.Height < 20) return;
+            var w = _boxes.Values.Max(r => r.Right);
+            var h = _boxes.Values.Max(r => r.Bottom);
+            _zoom = Math.Min(1.25, Math.Min(Bounds.Width / (w + 112), Bounds.Height / (h + 90)));
+            _offset = new Point((Bounds.Width - w * _zoom) / 2, (Bounds.Height - h * _zoom) / 2);
+            InvalidateVisual();
+        }
+
+        internal void Zoom(double factor, Point? cursor = null)
+        {
+            _fit = false;
+            var p = cursor ?? Middle;
+            var scale = Math.Clamp(_zoom * factor, .001, 4);
+            _offset = new Point(p.X - (p.X - _offset.X) * scale / _zoom, p.Y - (p.Y - _offset.Y) * scale / _zoom);
+            _zoom = scale;
+            InvalidateVisual();
+        }
+
+        public override void Render(DrawingContext dc)
+        {
+            var viewport = new Rect(Bounds.Size);
+            dc.DrawRectangle(Ui.MapBack, null, viewport);
+            void Text(string value, Point pos, double size, double max, IBrush ink)
+            {
+                if (size * _zoom < 5) return;
+                var text = new FormattedText(value ?? "", CultureInfo.CurrentCulture, FlowDirection.LeftToRight,
+                    Typeface.Default, size * _zoom, ink) { MaxLineCount = 1, MaxTextWidth = max * _zoom, Trimming = TextTrimming.CharacterEllipsis };
+                dc.DrawText(text, pos);
+            }
+            if (_boxes.Count == 0) { Text("No events to display", new Point(16, 16), 14, 250, Ui.Muted); return; }
+            Point Shift(Point p, double x, double y) => new(p.X + x * _zoom, p.Y + y * _zoom);
+            foreach (var active in new[] { false, true })
+            foreach (var (from, to, label) in _edges)
+            {
+                if (active != (from == _selected || to == _selected)) continue;
+                var a = Screen(_boxes[from]);
+                var b = Screen(_boxes[to]);
+                var pen = new Pen(active ? (from == _selected ? Ui.Gold : Ui.Ok) : Ui.Muted, Math.Max(1, (active ? 2.5 : 1.3) * _zoom));
+                var p = new Point(a.Right, a.Center.Y);
+                var q = new Point(b.Left, b.Center.Y);
+                var bend = Shift(p, 47, 0);
+                dc.DrawLine(pen, p, bend);
+                if (_boxes[to].X - _boxes[from].X == 292)
+                {
+                    var end = new Point(bend.X, q.Y);
+                    dc.DrawLine(pen, bend, end);
+                    dc.DrawLine(pen, end, q);
+                }
+                else
+                {
+                    var corner = Shift(bend, 0, -66);
+                    var other = new Point(q.X - 34 * _zoom, corner.Y);
+                    var end = new Point(other.X, q.Y);
+                    dc.DrawLine(pen, bend, corner);
+                    dc.DrawLine(pen, corner, other);
+                    dc.DrawLine(pen, other, end);
+                    dc.DrawLine(pen, end, q);
+                }
+                dc.DrawLine(pen, Shift(q, -8, -5), q);
+                dc.DrawLine(pen, Shift(q, -8, 5), q);
+                if (active && !string.IsNullOrEmpty(label))
+                    Text(label, Shift(from == _selected ? b.BottomLeft : a.TopLeft, 4, from == _selected ? 3 : -19),
+                        12, 174, from == _selected ? Ui.Gold : Ui.Ok);
+            }
+            foreach (var n in _nodes)
+            {
+                var box = Screen(_boxes[n.Id]);
+                if (!box.Intersects(viewport)) continue;
+                bool on = n.Id == _selected;
+                dc.DrawRectangle(on ? Ui.Sel : Ui.Island, new Pen(on ? Ui.Gold : Ui.Line, on ? 2 : 1), box, 9 * _zoom, 9 * _zoom);
+                Text($"#{n.Id} · {n.Pages.FirstOrDefault()?.Trigger}", Shift(box.TopLeft, 11, 8), 12, 160, Ui.Gold);
+                Text(string.IsNullOrWhiteSpace(n.Name) ? "Untitled event" : n.Name, Shift(box.TopLeft, 11, 27), 16, 160, Ui.Cream);
+                Text(n.Map, Shift(box.TopLeft, 11, 52), 12, 160, Ui.Muted);
+            }
+        }
+    }
+}

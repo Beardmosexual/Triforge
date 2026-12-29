@@ -26,8 +26,9 @@ public sealed partial class MainWindow
     {
         _pages=new Panel{Children={editor}};
         var tabs=new StackPanel{Orientation=Orientation.Horizontal,Spacing=5,Margin=new Thickness(10,4,6,4),
-            Children={_editorTab,OverviewTab}};
+            Children={_editorTab,OverviewTab,_storyTab}};
         ToolTip.SetTip(OverviewTab,"All the maps side by side, as they join each other");
+        _storyTab.Click += (_, _) => ShowStory(_overview?.View.FocusedStory?.Id ?? (_storyView == null && _chosenEvent?.Source is ScriptRef r ? r.Id : _storyId));
         _mapTools=tools;
         _editorTab.Click+=(_,_)=>ShowEditor();
         OverviewTab.Click+=(_,_)=>ShowOverview();
@@ -37,6 +38,7 @@ public sealed partial class MainWindow
     }
     internal void ShowOverview()
     {
+            CloseStory();
             OverviewTab.IsChecked=true;
             if(_overview!=null)return;
             if(_openPicture==null || _painting || _picking || _committingPaint)
@@ -51,6 +53,7 @@ public sealed partial class MainWindow
     }
     internal void ShowEditor()
     {
+        CloseStory();
         if(_overview!=null){_overview.Stop();_pages.Children.Remove(_overview);_overview=null;_tourTargets["menu"].IsEnabled=true;}
         _pages.Children[0].IsVisible=true;
         _mapTools.IsVisible=true;
@@ -65,6 +68,7 @@ public sealed partial class MainWindow
         internal Rect Box=new(x,y,width,height);
         internal readonly HashSet<int> Links=[];
         internal readonly List<Point> Doors=[];
+        internal readonly List<ScriptEvent> Stories=[];
         internal readonly List<string> Warnings=[];
         internal bool Open;
         internal Picture Coverage;
@@ -156,7 +160,8 @@ public sealed partial class MainWindow
                 if(!field)foreach(var d in _ow.Entrances.Concat(_ow.Holes).Where(d=>d.Area==m.Id))
                     m.Doors.Add(new(d.X+.5,d.Y+.5));
                 string key=field?EventBook.FieldKey(m.Id):EventBook.MapKey(false,m.Id);
-                foreach(var ev in _book.Events.Where(e=>e.Map==key))
+                m.Stories.AddRange(_book.Events.Where(e=>e.Map==key));
+                foreach(var ev in m.Stories)
                 foreach(var c in ev.Pages.SelectMany(p=>p.Commands).Where(c=>c.Op=="transfer"))
                 {
                     m.Doors.Add(new(ev.X+.5,ev.Y+.5));
@@ -252,6 +257,7 @@ public sealed partial class MainWindow
             bar.Children.Add(PaintWorld);
             if(preview==null)
             {
+                AddStoryLayer(bar);
                 bar.Children.Add(ActionButton("Generate world",async ()=>{
                     if(_owner.Shapes!=null || _owner._open?.Kind!=MapKind.Field || _owner.UpperPainting)
                     {_status.Text="Finish the current tool and open a lower project field first.";return;}
@@ -327,6 +333,7 @@ public sealed partial class MainWindow
             void Heading(string text)=>items.Add(new TextBlock{Text=text,Foreground=Ui.Gold,FontWeight=FontWeight.SemiBold,TextWrapping=TextWrapping.Wrap});
             Heading(m.Title);items.Add(Note($"{m.Box.Width} × {m.Box.Height} tiles   ·   {m.Doors.Distinct().Count()} entrances"));
             if(m.Node!=null)items.Add(ActionButton("Edit map",()=>Edit(m)));
+            if(View.ShowStories)InspectStories(m,Heading);
             Heading("Neighbors");
             var near=world.Maps.Where(t=>t!=m && (world.Grid && m.Touches(t) || m.Links.Contains(t.Id) || t.Links.Contains(m.Id))).ToList();
             foreach(var b in near)
@@ -344,7 +351,7 @@ public sealed partial class MainWindow
             items.Add(Note("Green lines show transfers. Blue edge marks show likely crossings. Gold dots mark entrances. Red tiles indicate nonstandard ground or solid upper tiles. Shared borders do not guarantee a walkable path."));
         }
     }
-    internal sealed class Mosaic:Control
+    internal sealed partial class Mosaic:Control
     {
         internal Spread World;
         internal Sheet Selected;
@@ -365,7 +372,7 @@ public sealed partial class MainWindow
         internal Mosaic()
         {
             ClipToBounds=true;RenderOptions.SetBitmapInterpolationMode(this,BitmapInterpolationMode.None);
-            SizeChanged+=(_,_)=>{if(_fit)Fit();};
+            SizeChanged+=(_,_)=>{if(_fit)Fit();CenterPendingStory();};
             PointerWheelChanged+=(_,e)=>{Zoom(Math.Pow(1.18,e.Delta.Y),e.GetPosition(this));e.Handled=true;};
             PointerPressed+=(_,e)=>{
                 var p=e.GetPosition(this);
@@ -375,16 +382,24 @@ public sealed partial class MainWindow
                 {
                     _brushing=true;e.Pointer.Capture(this);e.Handled=true;return;
                 }
-                if(m!=null){Select(m,false);if(e.ClickCount==2){Activate(m);return;}}
+                _storyPress=ShowStories && buttons.IsLeftButtonPressed ? StoryAt(p) : null;
+                if(_storyPress==null && m!=null){Select(m,false);if(e.ClickCount==2){Activate(m);return;}}
                 _drag=p;e.Pointer.Capture(this);
             };
             PointerMoved+=(_,e)=>{
                 if(_brushing){DragStroke(TileAt(e.GetPosition(this)));return;}
                 if(_drag is not {} start)return;
-                var p=e.GetPosition(this);Offset+=p-start;_drag=p;_fit=false;InvalidateVisual();
+                var p=e.GetPosition(this);
+                if(_storyPress!=null && ((Vector)(p-start)).Length<4)return;
+                _storyPress=null;Offset+=p-start;_drag=p;_fit=false;InvalidateVisual();
             };
-            PointerReleased+=(_,e)=>{EndBrush();_drag=null;e.Pointer.Capture(null);};
-            PointerCaptureLost+=(_,_)=>{EndBrush();_drag=null;};
+            PointerReleased+=(_,e)=>{
+                var clicked=_storyPress;
+                EndBrush();_drag=null;_storyPress=null;e.Pointer.Capture(null);
+                if(clicked!=null && ShowStories && StoryAt(e.GetPosition(this))==clicked)
+                {e.Handled=true;OpenStory?.Invoke(clicked.Id);}
+            };
+            PointerCaptureLost+=(_,_)=>{EndBrush();_drag=null;_storyPress=null;};
         }
         private Rect Box(Sheet m)=>new(m.Box.X*Scale+Offset.X,m.Box.Y*Scale+Offset.Y,m.Box.Width*Scale,m.Box.Height*Scale);
         internal void Select(Sheet m,bool center)
@@ -437,6 +452,7 @@ public sealed partial class MainWindow
                 dc.DrawRectangle(Ui.Head,null,new Rect(b.X+3,b.Y+3,text.Width+10,20),4,4);
                 dc.DrawText(text,new Point(b.X+8,b.Y+5));
             }
+            if(ShowStories)DrawStories(dc);
         }
     }
     private static void CompositeTile(Picture pic,uint[] tile,int x,int y)

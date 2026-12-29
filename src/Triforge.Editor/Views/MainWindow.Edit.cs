@@ -468,6 +468,9 @@ public sealed partial class MainWindow
     private void ScriptEdit(MapEvent ev, ScriptEvent e)
     {
         if (e.Pages.Count == 0) e.Pages.Add(new EventPage());   // (an event always has a page)
+        var story = new Button { Content = "Show in Story Overview", HorizontalAlignment = HorizontalAlignment.Stretch };
+        story.Click += (_, _) => ShowStory(e.Id);
+        _editHost.Children.Add(story);
         _editPage = Math.Clamp(_editPage, 0, e.Pages.Count - 1);
         _editHost.Children.Add(new StackPanel
         {

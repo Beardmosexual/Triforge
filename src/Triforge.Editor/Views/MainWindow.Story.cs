@@ -1,0 +1,230 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Triforge.Api;
+using Triforge.Editor.Controls;
+using Triforge.Editor.Engine;
+
+namespace Triforge.Editor.Views;
+
+public sealed partial class MainWindow
+{
+    private readonly ToggleButton _storyTab = new() { Content = "Story Overview", Name = "StoryTab" };
+    private Control _storyView;
+    private int _storyId;
+    private string _storySearch = "";
+
+    private void CloseStory()
+    {
+        if (_storyView != null)
+        {
+            _pages.Children.Remove(_storyView);
+            _tourTargets["menu"].IsEnabled = true;
+        }
+        _storyView = null;
+        _storyTab.IsChecked = false;
+    }
+
+    private MapNode StoryMap(string key)
+    {
+        if (key?.Split(':') is not [var type, var number] || !int.TryParse(number, System.Globalization.NumberStyles.HexNumber, null, out int id)) return null;
+        return type switch { "map" => Find(MapKind.Field, id), "room" => Find(MapKind.Room, id), "area" => Find(MapKind.Area, id), _ => null };
+    }
+
+    internal async Task LocateStory(int id)
+    {
+        if (Script(id) is not { } s || StoryMap(s.Map) is not { } map) return;
+        ShowEditor();
+        if (map != _open) { HideGenerators(); await Open(map); ShowInTree(map); }
+        if (OpenMapKey != s.Map) return;
+        SetLayer(EditLayer.Events);
+        if (_events.FirstOrDefault(e => e.Source is ScriptRef r && r.Id == id) is not { } ev) return;
+        ChooseOnly(ev);
+        OpenInspector(SideTab.Edit);
+        BuildEditPanel();
+        ShowMarkers();
+        _mapScroll.UpdateLayout();
+        var vp = _mapScroll.Viewport;
+        if (_map.TranslatePoint(new Point(ev.X * _map.Scale, ev.Y * _map.Scale), _mapScroll) is { } pt)
+            _mapScroll.Offset += new Vector(pt.X - vp.Width / 2, pt.Y - vp.Height / 2);
+        _storyId = id;
+    }
+
+    private async Task EditStory(int id)
+    {
+        await LocateStory(id);
+        if (_chosenEvent?.Source is ScriptRef r && r.Id == id && _storyView == null)
+        {
+            await EditEvent(_chosenEvent);
+            ShowStory(id);
+        }
+    }
+
+    // Explicit calls append a real command. Never rewrite an existing branch or create recursion.
+    internal bool LinkStory(int from, int to, int pageIndex)
+    {
+        if (Script(from) is not { } source || Script(to) is not { Pages.Count: > 0 } ||
+            (uint)pageIndex >= source.Pages.Count || to <= 0) return false;
+        var commands = source.Pages[pageIndex].Commands;
+        if (commands.Any(c => c.Op == "callevent" && c.Arg(0) == to)) return false;
+        var pending = new Stack<int>();
+        var seen = new HashSet<int>();
+        pending.Push(to);
+        while (pending.TryPop(out var id))
+        {
+            if (id == from) return false;
+            if (!seen.Add(id) || Script(id) is not { } current) continue;
+            foreach (var command in current.Pages.SelectMany(p => p.Commands))
+                if (command.Op == "callevent" && command.Arg(0) > 0) pending.Push(command.Arg(0));
+        }
+        var step = Begin("Connect story events", new[] { "book" }, MapNode.None);
+        commands.Add(new EventCommand("callevent", null, to, 0));
+        End(step);
+        return true;
+    }
+
+    internal void ShowStory(int id)
+    {
+        if (_openPicture == null || _painting || _picking || _committingPaint || PaintingOnMap || Shapes != null)
+        {
+            _storyTab.IsChecked = false;
+            _state.Text = "Finish the current map tool before opening Story Overview.";
+            return;
+        }
+        ShowEditor();
+        _inspector?.Close();
+        _pages.Children[0].IsVisible = _mapTools.IsVisible = false;
+        _editorTab.IsChecked = false;
+        _storyTab.IsChecked = true;
+        _tourTargets["menu"].IsEnabled = false;
+        var events = _book.Events.ToList();
+        var edges = StoryEdges();
+        _storyId = (Script(id) ?? events.FirstOrDefault(s => s.Map == OpenMapKey) ?? events.FirstOrDefault())?.Id ?? 0;
+        var left = new StackPanel { Spacing = 6 };
+        var info = new StackPanel { Spacing = 10, Margin = new Thickness(12) };
+        var list = new StackPanel { Spacing = 4 };
+        var finder = new TextBox { Text = _storySearch, PlaceholderText = "Find an event or map" };
+        var bar = new WrapPanel { Margin = new Thickness(6) };
+        var graph = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+        var notice = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Muted, Margin = new Thickness(10, 5) };
+        int? connecting = null;
+        int page = 0;
+        var confirm = new Button { Name = "StoryAppend", Content = "Append call", Classes = { "gold" } };
+        var stop = new Button { Content = "Cancel link" };
+        static Button ActionButton(string label, Action action)
+        {
+            var b = new Button { Content = label, Margin = new Thickness(3) };
+            b.Click += (_, _) => action();
+            return b;
+        }
+        void Filter()
+        {
+            list.Children.Clear();
+            foreach (var ev in events.Where(e => $"{e.Name} {e.Map} #{e.Id}".Contains(_storySearch, StringComparison.OrdinalIgnoreCase)))
+            {
+                var row = ActionButton($"{EventTitle(ev)}  #{ev.Id}", () => Pick(ev.Id));
+                row.Name = $"StoryEvent{ev.Id}";
+                row.HorizontalAlignment = HorizontalAlignment.Stretch;
+                row.Background = ev.Id == _storyId ? Ui.Sel : Ui.Island;
+                ToolTip.SetTip(row, $"{ev.Map}  ({ev.X}, {ev.Y})");
+                list.Children.Add(row);
+            }
+        }
+        void Inspect()
+        {
+            info.Children.Clear();
+            var s = Script(_storyId);
+            var inspector = StoryInspector(s, edges, Pick, () => _ = EditStory(s.Id), () => _ = LocateStory(s.Id));
+            info.Children.Add(inspector);
+            if (s == null) return;
+            var extra = new WrapPanel();
+            if (s.Map?.StartsWith("room:") == false)
+                extra.Children.Add(ActionButton("World", () => { if (!ShowStoryOnWorld(s.Id)) ShowStory(s.Id); }));
+            if (s.Pages.Count > 0 && events.Count > 1)
+            {
+                var pages = new ComboBox { ItemsSource = Enumerable.Range(1, s.Pages.Count).Select(n => $"Page {n}").ToArray(), SelectedIndex = 0 };
+                var connect = ActionButton("Add call", () =>
+                {
+                    connecting = s.Id;
+                    page = pages.SelectedIndex;
+                    notice.Text = $"Choose a target for {s.Name}, page {page + 1}. Confirm to append a call.";
+                    confirm.IsVisible = false;
+                    stop.IsVisible = true;
+                });
+                connect.Name = "StoryConnect";
+                extra.Children.Add(pages);
+                extra.Children.Add(connect);
+            }
+            info.Children.Insert(0, extra);
+            if (StoryMap(s.Map) == null) info.Children.Insert(0, Wrap("Map unavailable. Check the event location."));
+        }
+        void Pick(int target)
+        {
+            if (connecting is int from)
+            {
+                if (target == from) { notice.Text = "Choose a different event."; confirm.IsVisible = false; return; }
+                confirm.Tag = target;
+                confirm.IsVisible = true;
+                notice.Text = $"After {Script(from)?.Name} (page {page + 1}), run the active commands of {Script(target)?.Name} here. This does not move the player.";
+                return;
+            }
+            _storyId = target;
+            Filter();
+            Inspect();
+            HighlightStoryNode(graph.Content as Control, target);
+        }
+        const string help = "Arrows show event calls and switch dependencies. Select an event to inspect its pages.";
+        void StopLink()
+        {
+            HighlightStoryNode(graph.Content as Control, _storyId);
+            connecting = null;
+            stop.IsVisible = confirm.IsVisible = false;
+            notice.Text = help;
+        }
+        void Place()
+        {
+            ShowEditor();
+            SetLayer(EditLayer.Events);
+            _placing = new PlaceBrush(PlaceKind.Script, 0, "Story event");
+            SetTool(PaintTool.Pencil);
+            _state.Text = "Click a tile to place a story event.";
+        }
+        async Task History(bool undo)
+        {
+            await UndoStep(undo);
+            if (_storyView != null) ShowStory(_storyId);
+        }
+        left.Children.Add(new TextBlock { Text = $"Map events  ({events.Count})", Classes = { "title" }, FontSize = 16 });
+        left.Children.Add(finder);
+        finder.TextChanged += (_, _) => { _storySearch = finder.Text?.Trim() ?? ""; Filter(); };
+        var add = ActionButton("+ Place event", Place);
+        add.IsEnabled = CanEditEvents;
+        add.Classes.Add("gold");
+        bar.Children.Add(add);
+        bar.Children.Add(ActionButton("Undo", () => _ = History(true)));
+        bar.Children.Add(ActionButton("Redo", () => _ = History(false)));
+        bar.Children.Add(stop);
+        bar.Children.Add(confirm);
+        stop.Click += (_, _) => StopLink();
+        confirm.Click += (_, _) =>
+        {
+            if (connecting is int from && confirm.Tag is int to)
+            {
+                if (LinkStory(from, to, page)) ShowStory(from);
+                else notice.Text = "Cannot add this call. Check for a duplicate, recursive call or missing page.";
+            }
+        };
+        StopLink();
+        var rail = new DockPanel { Width = 218, Margin = new Thickness(10), Children = { Docked(left, Dock.Top), new ScrollViewer { Content = list } } };
+        var right = new ScrollViewer { Width = 314, Content = info };
+        var center = new DockPanel { Background = Ui.MapBack, Children = { Docked(bar, Dock.Top), Docked(notice, Dock.Top), graph } };
+        _storyView = new DockPanel { Background = Ui.Bg, Children = { Docked(rail, Dock.Left), Docked(right, Dock.Right), center } };
+        _pages.Children.Add(_storyView);
+        graph.Content = events.Count == 0 ? Empty("Place an event on the current map to start your story.") :
+            StoryCanvas(events, edges, _storyId, Pick, target => { if (connecting == null) _ = EditStory(target); });
+        Filter();
+        Inspect();
+    }
+}

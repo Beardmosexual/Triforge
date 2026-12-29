@@ -285,6 +285,13 @@ public sealed partial class MainWindow : Window
         // the first area of the Light World opened, as RPG Maker opens the first map (a project begun empty: its first map)
         var light = Maps[0].Children.FirstOrDefault(c => c.Name == "Light World");
         var first = EmptyProject ? FirstField() : light?.Children.FirstOrDefault(c => c.Id == 0x2c) ?? light?.Children.FirstOrDefault() ?? FirstField();
+        if (!SelfTesting && first != null && Environment.GetCommandLineArgs().Contains("--story-overview"))
+        {
+            var entry = _book.Events.FirstOrDefault();
+            await Open(StoryMap(entry?.Map) ?? first);
+            ShowStory(entry?.Id ?? 0);
+            return;
+        }
         if (!SelfTesting && Environment.GetCommandLineArgs().Contains("--world-overview") &&
             _project.Maps.FirstOrDefault(m=>m.Region!=null && (m.Look==NightLook || !Environment.GetCommandLineArgs().Contains("--dark-overview"))) is {} source && Find(Maps,MapKind.Field,source.Id) is {} initial)
         {
@@ -960,7 +967,7 @@ public sealed partial class MainWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
-        if(_overview!=null)
+        if(_overview!=null || _storyView != null)
         {
             if(e.Key==Key.Escape)ShowEditor();
             else if(e.Key==Key.S && e.KeyModifiers.AsCtrl()==KeyModifiers.Control){_=SaveAsk();e.Handled=true;}
