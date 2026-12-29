@@ -11,6 +11,8 @@ An item added by a mod, used with the Y button, or with X, L or R ([ModItemRegis
 
 **Reached with** `Game.Items.Mods.Equipped`, `Game.Events.Player.ItemGiving[...].ModItem`
 
+**Its kinds** [WeaponItem](WeaponItem)
+
 **Properties**
 
 | Member | What it does |

@@ -18,6 +18,10 @@ The sprites' colors. A game sprite draws in the 8 sprite palettes (its type's, [
 | `int Bgr555(int r, int g, int b)` | BGR555 (the Super Nintendo's colors) of an RGB color (0-255 each). |
 | `void Clear()` | Every sprite's own colors taken away. |
 | `int[] Colors(int row, int set)` | The 7 colors (1-7) of changing sprite palette `row` (0, 5 or 6) number `set` (as [SpritePalettes.OfRoomPalette](SpritePalettes) gives them), read as the game reads them (past its table, on into the next ones of the ROM); null past those. |
+| `int[] ColorsSet(SpriteId type, int palette = -1)` | The colors set for sprites of a type everywhere ([SpritePalettes.SetColors](SpritePalettes)): 1-15, BGR555, -1 where the palette's are kept. Null: none are set. |
+| `int[] ColorsSet(Sprite sprite, int palette = -1)` | The same of one sprite's own ([SpritePalettes.SetColors](SpritePalettes)); null: it has none. |
+| `int[] ColorsSet(Room room, SpriteId type, int palette = -1)` | The same set in a room ([SpritePalettes.SetRoomColors](SpritePalettes)); null: none are. |
+| `int[] ColorsSet(Area area, SpriteId type, int palette = -1)` | The same set in an overworld area ([SpritePalettes.SetAreaColors](SpritePalettes)); null: none are. |
 | `int Of(SpriteId type)` | The sprite palette (0-7) a game sprite type takes. |
 | `(int, int, int) OfAreaPalette(int palette, bool darkWorld)` | The three changing sprite palettes of an overworld area's sprite palette number (its byte of kOverworldSpritePalettes; -1: the area keeps the one shown before) in a world. |
 | `(int, int, int) OfRoomPalette(int palette)` | The three changing sprite palettes (palette 0's, 5's, 6's left half) of a room palette (header byte 1). |

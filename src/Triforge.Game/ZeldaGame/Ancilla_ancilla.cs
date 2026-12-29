@@ -345,7 +345,10 @@ public static partial class Ancilla
                 {
                     // port: a mod's big room: the torch's own part becomes the current room
                     if (DungBigRoom.FocusOnAttr(Ancilla_GetX(k), Ancilla_GetY(k), byte_7E0333, ancilla_floor[k] != 0 ? 0x1000 : 0))
+                    {
+                        ObjectSlots.AimAtTorch(Ancilla_GetX(k), Ancilla_GetY(k), byte_7E0333, ancilla_floor[k] != 0 ? 0x1000 : 0);
                         Misc.Dungeon_LightTorch();
+                    }
                     else
                         byte_7E0333 = 0;
                 }

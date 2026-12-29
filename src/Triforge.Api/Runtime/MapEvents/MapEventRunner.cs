@@ -14,7 +14,7 @@ namespace Triforge.Modding;
 /// self switches are saved with the game file (<see cref="Game.Scripts.SavedValues"/>). Started only when the game data
 /// has events (the original game is left as it is).
 /// </summary>
-internal sealed class MapEventRunner
+internal sealed partial class MapEventRunner
 {
     internal static readonly MapEventRunner Instance = new();
     private MapEventRunner() { }
@@ -223,6 +223,9 @@ internal sealed class MapEventRunner
         foreach (var it in _queue) it.Abort();
         foreach (var it in _commonParallel.Values) it.Abort();
         _live.Clear(); _running.Clear(); _queue.Clear(); _commonParallel.Clear();
+#if TRIFORGE_ENGINE
+        LeaveHome();
+#endif
         _blocking = null; _map = null; _blockingFrames = 0;
         _lastCellX = _lastCellY = -1;
         StopLinkRoute();
@@ -573,6 +576,9 @@ internal sealed class MapEventRunner
         _queue.Clear();
         foreach (var it in waiting) _queue.Enqueue(it);
         string prev = _map;
+#if TRIFORGE_ENGINE
+        LeaveHome();
+#endif
         _map = map;
         _lastCellX = _lastCellY = -1;
         StopLinkRoute();
@@ -854,6 +860,9 @@ internal sealed class MapEventRunner
         if (map != null && map != _map && Game.World.IsPlaying) Enter(map);
         if (_map != null && map == _map)
         {
+#if TRIFORGE_ENGINE
+            HomeFrame();
+#endif
             LinkRouteFrame();
             TimerAndNumberFrame();
             ScreenFrame();

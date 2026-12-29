@@ -71,7 +71,13 @@ public sealed partial class MainWindow
             backSlot = StairsIn(tp).Select(s => s.Slot).FirstOrDefault(s => WayOf(to, s) < 0, -1);
         }
         string what = way == 0 ? "its holes" : $"its stairs {way}";
-        var step = Begin($"{r.Name}: {what} lead to {(to >= 0 ? _places.Room(to)?.Name ?? MapCatalog.Title(to) : "nowhere")}", new[] { "rooms" }, session: false);
+        var landings = DungeonLanding(room, way);
+        var step = Begin($"{r.Name}: {what} lead to {(to >= 0 ? _places.Room(to)?.Name ?? MapCatalog.Title(to) : "nowhere")}", landings.Count > 0 ? ["rooms", "book"] : ["rooms"], session: false);
+        foreach (var e in landings)
+        {
+            if (to < 0) _book.Events.Remove(e);
+            else e.Pages[0].Commands[0].N[1] = to;
+        }
         SetWayNow(room, way, to);
         if (backSlot > 0) SetWayNow(to, backSlot, room);
         End(step);

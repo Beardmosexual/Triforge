@@ -104,6 +104,9 @@ internal static partial class SelfTest
         if (win != null)
         {
             Find<TextBox>(win, t => t.Text == "New map").Text = "Forest";
+            // Keep this three-map fixture single-sided. Continents exercises the paired default.
+            if (Find<CheckBox>(win, c => c.Content as string == "Generate a Dark World map with a two-way portal") is {} pair)
+                pair.IsChecked = false;
             var nums = win.GetVisualDescendants().OfType<NumericUpDown>().ToList();
             nums[0].Value = 48; nums[1].Value = 40;
             Press(Find<Button>(win, b => b.Tag is int a && a == 0x00));

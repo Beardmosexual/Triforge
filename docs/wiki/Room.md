@@ -9,7 +9,7 @@ public sealed class Room : IPlace, IGameObject
 
 A room of a building, a cave or a dungeon: what the game loads for it (its [RoomDefinition](RoomDefinition): header, objects, doors, sprites, chests, secrets...), to read and change. A change shows the next time the room loads.
 
-**Reached with** `Game.Events.Bosses.Defeated[...].Room`, `Game.Events.Sprites.PickingUp[...].Room`, `Game.Events.World.ChestOpened[...].Room`
+**Reached with** `Game.Actors.Bosses[...].PicturesFrom`, `Game.Actors.Enemies[...].PicturesFrom`, `Game.Actors.Hazards[...].PicturesFrom`
 
 **Properties**
 
@@ -29,8 +29,10 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | `string Name { get; }` | Its [RoomId](RoomId)'s name for a room that has one; else "room" and its number. |
 | `RoomDefinition Original { get; }` | The game's own room (a copy). |
 | `PropertyBag Properties { get; }` | The mods' own data on this object, by key (see [PropertyKey](PropertyKey-T)). |
+| `Scoring Scoring { get; set; }` | How the room is scored, one with [Room.Types](Room): counted from its start until it is won; null: it is not. |
 | `IReadOnlyList<RoomSprite> Sprites { get; }` | The sprites the room starts with (a copy). |
 | `RoomId? StandsFor { get; set; }` | The game's room this mod's room is: the same one drawn another way, put elsewhere or joined with others. Null: a room of its own. Everything takes it for that one. What is done in it is done in that room, both ways: chests, keys, doors, pots, enemies beaten, the boss, what the map shows. What the game does by a room's number happens in it too: its people, its way out, its special places. And [WorldRegistry.Room](WorldRegistry), the events, the items' sources, the shops and the sprites' colors name that room: a randomizer or a tracker works in it with nothing to change. The room itself is [WorldRegistry.LoadedRoom](WorldRegistry). Its chests, its sprites and its first four doors go in the order the game's room has them. `// Kakariko's tavern a second time, its walls and floor to change as one likes: its chest is the same one var game = Game.World.Rooms[RoomId.KakarikoTavernAndInn]; var mine = Game.World.Rooms[(RoomId)0x240]; mine.Set(game.Original); mine.StandsFor = game.Id;` |
+| `RoomTypeList Types { get; }` | What kind of room it is, one type or several mixed (`Game.RoomTypes`, [ModContext.AddRoomType](ModContext)); of rooms joined into one, the top left one's. |
 
 **Methods**
 
@@ -39,6 +41,7 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | `void Change(Action<RoomDefinition> change)` | Changes it: its definition given to `change`, then the game loads that. |
 | `void ForgetState()` | Forgets what the game keeps of this new room (doors and chests opened, keys taken, pots lifted, enemies beaten, blocks pushed, torches lit, visited for the map): for rooms a mod builds again (a floor made anew each visit). |
 | `bool IsChestOpened(int chest)` | A chest of the room (0-5, in the room's order) was opened (the game file played). |
+| `void PutObjectsBack()` | The blocks to push and the torches that its [Room.Definition](Room) gives it are where it has them again, one that fell to another room too; the doors, chests and keys stay as they are. In a big room Link is in, the pushed blocks go back at once ([BigRoomPart.PutBlocksBack](BigRoomPart)); else he finds it so when he next comes in. For a room that a mod made or gave blocks or torches of its own. |
 | `void Reset()` | The game's own room back (a mod's new room: forgotten). |
 | `void Set(RoomDefinition definition)` | The game loads this for it from now on. |
 | `void SetChestOpened(int chest, bool opened)` | Marks a chest of the room (0-5) opened or closed in the game file played. While Link is in the room, its picture changes when he comes back. |
@@ -47,4 +50,4 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | `int WorldX(int x)` | The world x of the room's pixel column `x` (what actors' X are indoors); while Link is in a mod's room that is this one ([Room.StandsFor](Room)), there. |
 | `int WorldY(int y)` | The world y of the room's pixel row `y` (what actors' Y are indoors), as [Room.WorldX](Room). |
 
-**Types used here:** [Exit](Exit), [PlaceKind](PlaceKind), [PropertyBag](PropertyBag), [RoomChest](RoomChest), [RoomDefinition](RoomDefinition), [RoomId](RoomId), [RoomSprite](RoomSprite)
+**Types used here:** [Exit](Exit), [PlaceKind](PlaceKind), [PropertyBag](PropertyBag), [RoomChest](RoomChest), [RoomDefinition](RoomDefinition), [RoomId](RoomId), [RoomSprite](RoomSprite), [RoomTypeList](RoomTypeList), [Scoring](Scoring)

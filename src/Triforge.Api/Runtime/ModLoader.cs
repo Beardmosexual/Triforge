@@ -17,6 +17,9 @@ internal sealed class ModEntry
     public string Folder { get; internal set; }
     /// <summary>Running: its Load succeeded.</summary>
     public bool Loaded { get; internal set; }
+    /// <summary>Its Load has run, and nothing of it failed since: the others may already use it while the mods still load.</summary>
+    public bool IsThere => Began && Problem.Length == 0;
+    internal bool Began;
     /// <summary>Why it is not running (empty when loaded).</summary>
     public string Problem { get; internal set; } = "";
     /// <summary>Not running because it is made for the original game and a hack is played: no error (<see cref="Problem"/> says it).</summary>
@@ -39,6 +42,9 @@ internal static class ModLoader
 
     /// <summary>The mods running.</summary>
     public static IEnumerable<Mod> Loaded => s_entries.Where(e => e.Loaded).Select(e => e.Mod);
+
+    /// <summary>The same, those included that are still being loaded, from the end of their Load on.</summary>
+    public static IEnumerable<Mod> There => s_entries.Where(e => e.IsThere).Select(e => e.Mod);
 
     /// <summary>True once at least one mod runs (the game is then no longer the original one).</summary>
     public static bool AnyLoaded { get; private set; }
@@ -184,6 +190,7 @@ internal static class ModLoader
                 e.Mod.Load(e.Context);
                 e.Mod.LoadServer(e.Context.ServerPart);   // its part on the server (it runs when this game is the server)
             }, "Load", "Initialized");
+            e.Began = e.Problem.Length == 0;
         }
         ModLoading.SetPhase("Loading mods' content");
         foreach (var e in running)

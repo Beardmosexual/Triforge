@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Triforge.Api;
 using Triforge.ZeldaGame;
 using static Triforge.ZeldaGame.Ram;
@@ -36,7 +37,7 @@ internal static class SpriteVariants
     {
         bool any = s_placed.Count > 0;
         ModHost.Enemies.Starts = any ? Starts : null;
-        ModHost.Enemies.SpriteSlotSpeeds = any ? ModHost.Enemies.SpriteSlotSpeeds ?? new byte[ExtSpriteSlots.Most] : null;
+        ModHost.Enemies.SpriteSlotSpeeds = any || TraitRunner.Any ? ModHost.Enemies.SpriteSlotSpeeds ?? new byte[ExtSpriteSlots.Most] : null;
     }
 
     /// <summary>Slot k changed: when it holds no variant's sprite any more, what the variant gave it taken back.</summary>
@@ -89,5 +90,6 @@ internal static class SpriteVariants
             if (w.Look != null) actor.Look = w.Look;
             if (w.Scale != null) actor.Scale = w.Scale;
         }
+        if (w.Traits.Count > 0) ActorTable.At(k)?.Traits.Add(w.Traits.Where(t => t != null).ToArray());
     }
 }

@@ -15,9 +15,9 @@ public sealed partial class GameCamera
     private GameCamera() { }
 
     /// <summary>World position of the top left of the game's view.</summary>
-    public int X => Ram.BG2HOFS_copy2;
+    public int X => Triforge.ZeldaGame.FarObjects.ViewX;
     /// <summary>The view's top, world pixels.</summary>
-    public int Y => Ram.BG2VOFS_copy2;
+    public int Y => Triforge.ZeldaGame.FarObjects.ViewY;
 
     /// <summary>
     /// Moves the view toward world point (x, y) (the view's center goes there, as far as the area or room allows),

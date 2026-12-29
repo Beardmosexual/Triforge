@@ -11,6 +11,12 @@ One kind of event. Mods subscribe with [GameEvent.Subscribe](GameEvent-T); the g
 
 **Reached with** `Game.Achievements.Unlocked`, `Game.Ancillas[...].Removed`, `Game.Ancillas[...].Spawned`
 
+**Constructors**
+
+| Member | What it does |
+|---|---|
+| `GameEvent(string name)` | An event of a mod's own, for other mods to subscribe to (the game's are in `Game.Events`): the mod keeps it where they reach it and raises it. `name`: Shown in the log when a handler fails: "MyMod.FloorCleared". |
+
 **Properties**
 
 | Member | What it does |
@@ -21,6 +27,7 @@ One kind of event. Mods subscribe with [GameEvent.Subscribe](GameEvent-T); the g
 
 | Member | What it does |
 |---|---|
+| `void Raise(T args)` | Tells every handler, now. For an event of the mod's own, or one of the game's when the mod does itself what the event tells of (it moved Link to a room in a way the game does not know). It only tells: the game does nothing by it. |
 | `IDisposable Subscribe(Action<T> handler)` | Calls `handler` each time the event happens. Returns a token that unsubscribes. |
 | `IDisposable Subscribe(Action<T> handler, HandlerOrder order)` | The same, before or after the other mods' handlers. |
 | `void Unsubscribe(Action<T> handler)` | Stops calling `handler` (as disposing its token does). |

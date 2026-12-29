@@ -51,7 +51,9 @@ internal static class PlayerKeys
         bool connected = false;
         for (int p = 0; p < s_pads.Length; p++)
         {
-            var gp = GamePad.GetState(p);
+            if (OtherPads.Taken(p))
+                continue;   // (another player's: the keyboard is Link's, no echo of it)
+            var gp = InputBindings.PadState(p);
             ulong held = gp.IsConnected ? HeldOn(gp) : 0;
             connected |= gp.IsConnected;
             if ((held & ~s_pads[p]) != 0)

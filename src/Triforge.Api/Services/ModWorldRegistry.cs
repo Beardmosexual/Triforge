@@ -86,7 +86,13 @@ public sealed partial class ModWorldRegistry
 
     /// <summary>Takes Link to a world (null: the game's) at an exit, now (he must be walking around outdoors).</summary>
     public void Warp(ModWorld to, Exit exit) => Warp(to, exit.Number);
-    internal void Warp(ModWorld to, int exit)
+    internal void Warp(ModWorld to, int exit)=>BeginWarp(to,exit,true);
+    internal void CrossBorder(ModWorld to, Exit exit, Facing side)
+    {
+        BeginWarp(to,exit.Number,false);
+        s_arrivalFacing=(int)side<<1;
+    }
+    private void BeginWarp(ModWorld to, int exit,bool sound)
     {
         if (exit < 0 || exit >= ExitCount)
             throw new ArgumentOutOfRangeException(nameof(exit));
@@ -98,7 +104,7 @@ public sealed partial class ModWorldRegistry
         main_module_index = 15;
         submodule_index = 0;
         subsubmodule_index = 0;
-        GameSound.Instance.PlayEffect(SoundEffect.Poof);
+        if(sound)GameSound.Instance.PlayEffect(SoundEffect.Poof);
     }
 
     /// <summary>
@@ -158,6 +164,20 @@ public sealed partial class ModWorldRegistry
     {
         if (s_pending != null || !WorldRegistry.Instance.IsPlaying || WorldRegistry.Instance.IsIndoors || main_module_index != 0x09)
             return;
+        // A field can end partway through its last 32-tile engine cell.
+        // The solid padding then stops walking before EnterCell can fire.
+        // Honor a deliberate outward step at the actual east/south edge.
+        if(s_current is {} current && submodule_index==0 &&
+            current.Head[overworld_screen_index&0x3f]==0 && link_player_handler_state==0)
+        {
+            int width=current.PixelWidth(0),height=current.PixelHeight(0);
+            int dx=link_x_coord+8,dy=link_y_coord+16;
+            if((width&511)!=0 && dx>=width-9 && dx<width && (joypad1H_last&3)==1 &&
+                OpenBorders.Leave(current,Facing.Right,dx,dy))return;
+            if((height&511)!=0 && dy>=height-10 && dy<height && (joypad1H_last&12)==4 &&
+                OpenBorders.Leave(current,Facing.Down,dx,dy))return;
+        }
+
         var warps = s_current != null ? s_current.Warps : s_gameWarps;
         if (warps.Count == 0)
             return;
@@ -219,6 +239,8 @@ public sealed partial class ModWorldRegistry
         int area = w.Head[overworld_screen_index & 0x3f];
         var side = dir switch { 0 => Facing.Right, 1 => Facing.Left, 2 => Facing.Down, _ => Facing.Up };
         int baseX = ModWorld.AreaX(area), baseY = ModWorld.AreaY(area);
+        if(area==0 && s_pending==null && OpenBorders.Leave(w,side,link_x_coord+8-baseX,link_y_coord+16-baseY))
+            return false;
         if (w.Joins.TryGetValue((area, side), out var j) && s_pending == null)
         {
             // The same place along the edge, on the other side of the joined area.
