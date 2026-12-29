@@ -14,16 +14,16 @@ public sealed partial class MainWindow
     private List<DoorGroup> GroupsFor(int room) =>
         _book.DoorGroups?.Where(g => g?.Room == room && g.Valid).ToList() ?? new();
 
-    private static int InputKey(PuzzlePin p) => p.X / 8 + p.Y / 8 * 64 + (p.Layer == 2 ? 4096 : 0) + (p.Kind == "Switch" ? 8192 : 0);
+    private static int InputKey(PuzzlePin p) => p.X / 8 + p.Y / 8 * 64 + (p.Layer == 2 ? 4096 : 0) + (p.Kind == "Switch" ? 8192 : p.Kind == "Block" ? 16384 : 0);
 
-    private static bool IsInput(PuzzlePin p) => p.Kind is "Torch" or "Switch";
-    private static bool IsGate(RoomShape shape, PuzzlePin p) => p.Kind == "Shutter" &&
+    private static bool IsInput(PuzzlePin p) => p.Kind is "Torch" or "Switch" or "Block";
+    private static bool IsGate(RoomShape shape, PuzzlePin p) => p.Kind == "Lock" || p.Kind == "Shutter" &&
         shape.Doors[p.Layer][p.Index].DoorType is RoomDoorType.Shutter or RoomDoorType.Shutters;
     private static bool Targets(RoomShape shape, PuzzlePin p, DoorGroup group)
     {
         if (!IsGate(shape, p)) return false;
         var d = shape.Doors[p.Layer][p.Index];
-        return (int)d.Side == group.Side && d.Position == group.Position;
+        return (p.Kind == "Lock" ? (int)d.DoorType : 0) == group.KeyType && (int)d.Side == group.Side && d.Position == group.Position;
     }
 
     private void ChangeGroup(MapNode room, DoorGroup old, DoorGroup next)
@@ -67,7 +67,7 @@ public sealed partial class MainWindow
                 edges.Add((Add(g, "Input", p?.Detail ?? "Missing input", p?.Where ?? "Reconnect on map"), gate, "Counts"));
             }
             var door = pins.FirstOrDefault(p => Targets(shape, p, g));
-            edges.Add((gate, Add(g, "Independent door", door?.Detail ?? "Missing shutter", door?.Where ?? "Reconnect on map"), "Opens"));
+            edges.Add((gate, Add(g, "Independent door", door?.Detail ?? "Missing door", door?.Where ?? "Reconnect on map"), g.KeyType == 0 ? "Opens" : "Enables key"));
         }
         void Inspect(int id)
         {
@@ -82,7 +82,8 @@ public sealed partial class MainWindow
             B("New independent group", () => edit(null), "GroupNew");
             void Note(string s, IBrush ink) => info.Children.Add(new TextBlock { Text = s, TextWrapping = TextWrapping.Wrap, Foreground = ink });
             Note(g.Name, Ui.Gold);
-            Note($"Opens while {g.Required} of {g.Inputs.Length} selected inputs are active. Each door checks its own group.", Ui.Cream);
+            Note($"Needs {g.Required} of {g.Inputs.Length} inputs. " + (g.CompletionId == Guid.Empty ? "While active." : "Remembered per save file."), Ui.Cream);
+            if (g.KeyType != 0) Note("Solve first, then use the matching key.", Ui.Gold);
             foreach (var n in nodes.Where(n => owner[n.Id] == g && captions[n.Id] != "Trigger group"))
                 Note(n.Name + " / " + n.Map, n.Name.StartsWith("Missing") ? Ui.Bad : Ui.Muted);
             B("Edit on map", () => edit(g), "GroupEdit");

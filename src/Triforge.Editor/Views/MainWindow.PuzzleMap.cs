@@ -15,7 +15,7 @@ public sealed partial class MainWindow
 {
     internal sealed record PuzzlePin(string Kind, int X, int Y, int Layer, int Index, string Detail)
     {
-        public bool Output => Kind is "Shutter" or "Chest";
+        public bool Output => Kind is "Shutter" or "Chest" or "Lock";
         public string Where => $"Cell {X / 8}, {Y / 8} / L{Layer + 1}";
     }
 
@@ -47,9 +47,10 @@ public sealed partial class MainWindow
             for (int i = 0; i < shape.Doors[l].Count; i++)
             {
                 var d = shape.Doors[l][i];
-                if (d.Position >= 12 || d.DoorType is not (RoomDoorType.Shutters or RoomDoorType.Shutter or RoomDoorType.ShutterTrapUpRight or RoomDoorType.ShutterTrapDownLeft)) continue;
+                if (d.Position >= 12 || d.DoorType is not (RoomDoorType.SmallKey or RoomDoorType.BigKey or RoomDoorType.Shutters or RoomDoorType.Shutter or RoomDoorType.ShutterTrapUpRight or RoomDoorType.ShutterTrapDownLeft)) continue;
                 var (x, y, w, h) = RoomLook.DoorFrame((int)d.Side, d.Position);
-                pins.Add(new("Shutter", x + w / 2 - 8, y + h / 2 - 8, l, i, $"{d.Side} shutter"));
+                bool locked = d.DoorType is RoomDoorType.SmallKey or RoomDoorType.BigKey;
+                pins.Add(new(locked ? "Lock" : "Shutter", x + w / 2 - 8, y + h / 2 - 8, l, i, locked ? $"{d.Side} {(d.DoorType == RoomDoorType.SmallKey ? "small" : "big")} key" : $"{d.Side} shutter"));
             }
         }
         return pins;
@@ -57,7 +58,7 @@ public sealed partial class MainWindow
 
     private PuzzlePin PinForItem(int room, RoomShape shape, RoomItem item) =>
         item == null ? null : PuzzlePins(room, shape).FirstOrDefault(p => p.Index == item.Index && p.Layer == item.Layer &&
-            item.Kind == (p.Kind switch { "Torch" => RoomItemKind.Torch, "Block" => RoomItemKind.Block, "Shutter" => RoomItemKind.Door, _ => RoomItemKind.Object }));
+            item.Kind == (p.Kind switch { "Torch" => RoomItemKind.Torch, "Block" => RoomItemKind.Block, "Shutter" or "Lock" => RoomItemKind.Door, _ => RoomItemKind.Object }));
     private bool _wireOpening;
     private PuzzlePin _startPin;
     private void ConnectFromRoom(MapNode room, PuzzlePin pin)
@@ -83,6 +84,7 @@ public sealed partial class MainWindow
     private async Task PuzzleMap(MapNode room, RoomShape shape, byte[] header, List<PuzzlePin> pins,
         ContentControl graph, StackPanel info, Action back, PuzzlePin start, bool custom = false, DoorGroup edit = null)
     {
+        if (start?.Kind == "Lock") custom = true;
         var loading = new TextBlock { Text = "Drawing room...", Margin = new Thickness(16) };
         graph.Content = loading;
         info.Children.Clear();
@@ -124,14 +126,15 @@ public sealed partial class MainWindow
             }
             else if (input != null && IsInput(input)) selected.Add(input);
             var title = new TextBox { Name = "GroupName", Text = edit?.Name ?? $"Group {GroupsFor(room.Id).Count + 1}" };
+            var persist = new CheckBox { Name = "RememberSolved", Content = "Remember solved per save file", IsChecked = (edit?.CompletionId ?? Guid.Empty) != Guid.Empty };
             int count = edit?.Required ?? 0;
             bool all = edit == null || edit.Required == edit.Inputs.Length;
             void DrawGroup()
             {
                 void Note(string s, IBrush color) => controls.Children.Add(new TextBlock { Text = s, Foreground = color, TextWrapping = TextWrapping.Wrap });
-                Note("Independent shutter", Ui.Gold);
+                Note("Independent door", Ui.Gold);
                 controls.Children.Add(title);
-                Note("Select torches or floor switches, then one shutter. Click an input again to remove it.", Ui.Cream);
+                Note("Pick torches, floor switches or movable blocks, then one shutter or key door. Click again to deselect an input.", Ui.Cream);
                 foreach (var (p, b) in marks)
                 {
                     bool active = selected.Contains(p) || p == output;
@@ -162,7 +165,9 @@ public sealed partial class MainWindow
                     threshold.SelectionChanged += (_, _) => { if (threshold.SelectedIndex >= 0) { count = threshold.SelectedIndex + 1; all = count == n; } };
                     controls.Children.Add(threshold);
                 }
-                Note("The shutter closes when the condition stops, once the doorway is clear. This group overrides room rules for this door.", Ui.Muted);
+                controls.Children.Add(persist);
+                if (selected.Any(p => p.Kind == "Block")) Note("Push the selected block in any direction. It counts until you leave the room.", Ui.Muted);
+                Note(output?.Kind == "Lock" ? "Solve first, then use the matching key. Unlocking follows the usual game rules." : "Without memory the shutter closes when the condition stops and the doorway is clear.", Ui.Muted);
                 var issue = new TextBlock { Foreground = Ui.Bad, TextWrapping = TextWrapping.Wrap };
                 controls.Children.Add(issue);
                 var save = ButtonFor("Save group and view graph", "SaveGroup", () =>
@@ -172,10 +177,12 @@ public sealed partial class MainWindow
                     var others = GroupsFor(room.Id).Where(g => g != edit).ToList();
                     if (string.IsNullOrWhiteSpace(name) || name.Length > 40 || others.Any(g => string.Equals(g.Name, name, StringComparison.OrdinalIgnoreCase)))
                     { issue.Text = "Choose a unique name of 1 to 40 characters."; return; }
-                    if (others.Any(g => Targets(shape, output, g))) { issue.Text = "Another group already owns this shutter."; return; }
+                    if (others.Any(g => Targets(shape, output, g))) { issue.Text = "Another group already owns this door."; return; }
                     if (!_ro.Get(room.Id).SameAs(shape) || edit != null && !GroupsFor(room.Id).Contains(edit)) { issue.Text = "Room changed. Reopen the map."; return; }
                     var d = shape.Doors[output.Layer][output.Index];
                     var group = new DoorGroup { Room = room.Id, Side = (int)d.Side, Position = d.Position, Name = name, Required = count, Inputs = selected.Select(InputKey).Order().ToArray() };
+                    group.KeyType = output.Kind == "Lock" ? (int)d.DoorType : 0;
+                    if (persist.IsChecked == true) group.CompletionId = edit != null && edit.CompletionId != Guid.Empty ? edit.CompletionId : Guid.NewGuid();
                     if (!group.Valid || pins.Count(p => Targets(shape, p, group)) != 1 || group.Inputs.Any(k => pins.Count(p => IsInput(p) && InputKey(p) == k) != 1))
                     { issue.Text = "Resolve overlapping inputs or doors first."; return; }
                     ChangeGroup(room, edit, group);
@@ -189,6 +196,7 @@ public sealed partial class MainWindow
             }
             void Pick(PuzzlePin pin)
             {
+                if (!custom && pin.Kind == "Lock") { custom = true; if (input != null && IsInput(input)) selected.Add(input); }
                 if (custom)
                 {
                     if (IsGate(shape, pin)) output = pin;
@@ -253,7 +261,7 @@ public sealed partial class MainWindow
                 Note(input == null ? "1   Torch, block or switch" : Label(input), Ui.Ok);
                 Note(output == null ? "2   Shutter or chest" : Label(output), Ui.Gold);
                 if (!pins.Any(p => !p.Output)) Note("Place a torch, block or floor switch in the room first.", Ui.Bad);
-                if (!pins.Any(p => p.Output)) Note("Place a shutter or small chest in the room first.", Ui.Bad);
+                if (!pins.Any(p => p.Output)) Note("Place a shutter, key door or small chest in the room first.", Ui.Bad);
                 if (shape.Objects.SelectMany(l => l).Any(o => RoomObjectBytes.IsBigChest(o))) Note("Big chests are always visible and cannot be hidden by this rule.", Ui.Muted);
                 if (input != null && output != null)
                 {

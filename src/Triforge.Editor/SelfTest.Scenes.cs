@@ -309,6 +309,77 @@ internal static partial class SelfTest
         });
         Pump(reloadGame);
         Check("Leave and return with unlit inputs resets both doors",reloadGame.Result);
+        const int blockCell=24+64*22;
+        var challenge=groupShape.Clone();
+        challenge.Blocks.Add(blockCell*2);
+        var lockWall=challenge.Doors.First(l=>l.Contains(leftDoor));
+        lockWall[lockWall.IndexOf(leftDoor)]=new RoomDoor(leftDoor.Side,leftDoor.Position,RoomDoorType.SmallKey);
+        Pump(GameEngine.Room(puzzleId,unlinked,challenge));
+        var lockTest=GameEngine.Run(()=>
+        {
+            var checks=new List<(string,bool)>();
+            var g=pair[0];
+            g.Room=dungeon_room_index;g.KeyType=0x1c;g.Required=1;g.Inputs=[16384+blockCell];
+            g.CompletionId=Guid.NewGuid();
+            var oldProfile=GameFolders.Profile;
+            var data=Game.Scripts.SavedValues;
+            try
+            {
+                GameFolders.PlayProfile(Path.Combine(folder,"test-profile"));
+                data.Open(1,true);
+                MapEventRunner.Instance.Use(new EventBook{DoorGroups=[g]});
+                int slot=Dungeon.GroupSlot(g);
+                if(slot<0)throw new Exception("No north key door");
+                int p=(Get_dung_door_tilemap_address(slot)>>1)+65;
+                void Touch()
+                {
+                    link_x_coord=(ushort)((link_x_coord&0xfe00)+(p%64)*8);
+                    link_y_coord=(ushort)((link_y_coord&0xfe00)+(p/64)*8-7);
+                    link_direction_facing=0;link_is_on_lower_level=flag_is_link_immobilized=0;
+                    Dungeon.Dungeon_ProcessTorchesAndDoors();
+                }
+                link_num_keys=2;
+                Touch();
+                checks.Add(("Unsolved lock preserves keys",!Dungeon.PuzzleAllowsKey(slot)&&link_num_keys==2&&submodule_index!=4));
+                int k=Enumerable.Range(0,dung_index_of_torches_start>>1).FirstOrDefault(i=>Get_dung_object_tilemap_pos(i)==blockCell*2,-1);
+                if(k<0)throw new Exception("No native block in preview");
+                byte move=Triforge.ZeldaGame.Player.FindFreeMovingBlockSlot(k);
+                if(move>1)throw new Exception("No moving slot");
+                Set_pushedblocks_x_lo(move,192);Set_pushedblocks_y_lo(move,176);
+                Set_pushedblocks_subpixel(move,0);Set_pushedblocks_target(move,15);
+                Set_pushedblock_facing(move,6);push_block_direction=6;
+                ObjectSlots.SetState(k,1);
+                for(int t=0;t<28;t++){dung_misc_objs_index=0;Dungeon.Dungeon_PushBlock_Handler();}
+                checks.Add(("Completed native block push enables selected lock",Dungeon.GroupActive(g)&&Dungeon.PuzzleAllowsKey(slot)));
+                data.Save(1);
+                Dungeon.ClearPuzzleBlocks();
+                data.Open(2,true);
+                checks.Add(("Fresh save isolated",!Dungeon.PuzzleAllowsKey(slot)));
+                data.Open(1,false);
+                checks.Add(("Reloaded solved lock works without block",Dungeon.PuzzleAllowsKey(slot)&&!Dungeon.GroupActive(g)));
+                link_num_keys=0;Touch();
+                checks.Add(("Puzzle cannot bypass missing key",submodule_index!=4));
+                link_num_keys=2;Touch();
+                checks.Add(("Solved lock spends one key and starts native animation",link_num_keys==1&&submodule_index==4));
+                submodule_index=0;
+                g.KeyType=0x1e;
+                Set_door_type_and_slot(slot,(ushort)((Get_door_type_and_slot(slot)&0xff01)|0x1e));
+                cur_palace_index_x2=2;link_bigkey=0xffff;
+                data.Open(2,true);Touch();
+                checks.Add(("Big key alone cannot bypass puzzle",submodule_index==0 && !Dungeon.PuzzleAllowsKey(slot)));
+                data.Open(1,false);Touch();
+                checks.Add(("Solved big lock starts animation without spending small keys",submodule_index==4&&link_num_keys==1));
+                return checks;
+            }
+            finally
+            {
+                data.Open(1,true);
+                GameFolders.PlayProfile(oldProfile);
+                Dungeon.SetPuzzleDoors(null);
+            }
+        });
+        Pump(lockTest);
+        foreach(var c in lockTest.Result)Check(c.Item1,c.Item2);
         Check("Empty slot fixture",w2.SetPuzzle(w2.Find(MapKind.Room,puzzleId),offset-5,51,0));
         w2.ShowStory(0,true);
         Pump(Task.Delay(200));
@@ -375,6 +446,7 @@ internal static partial class SelfTest
         }
         Tap("NewDoorGroup");Tap("WireT1");Tap("WireT3");Tap("WireD1");
         GroupField<TextBox>("GroupName").Text="North pair";
+        GroupField<CheckBox>("RememberSolved").IsChecked=true;
         Tap("SaveGroup");
         Check("First group authored on map",ui.BookModel.DoorGroups?.Single().Required==2);
         Tap("GroupNew");Tap("WireD2");Tap("WireT2");Tap("WireT4");
@@ -391,6 +463,19 @@ internal static partial class SelfTest
         Check("Remove one independent group",ui.BookModel.DoorGroups.Count==1);
         Pump(ui.UndoStep(true));Check("Undo restores both groups",ui.BookModel.DoorGroups.Count==2);
         Check("Save independent groups",ui.Save()&& EventBook.Beside(gamePath).DoorGroups.Count==2);
+        Check("Remember setting saved per door",EventBook.Beside(gamePath).DoorGroups.Count(g=>g.CompletionId!=Guid.Empty)==1);
+        int blockRoom=Enumerable.Range(0,0x128).Where(groupRooms.Has).First(id=>{
+            var shape=groupRooms.Get(id);
+            return shape.Blocks.Count>0 && shape.Doors.SelectMany(l=>l).Any(d=>d.Position<12&&d.DoorType==RoomDoorType.SmallKey);
+        });
+        ui._puzzleRoom=blockRoom;
+        ui.ShowStory(0,true);Pump(Task.Delay(250));
+        Tap("NewDoorGroup");Tap("WireB1");Tap("WireL1");
+        GroupField<TextBox>("GroupName").Text="Push before unlocking";
+        GroupField<CheckBox>("RememberSolved").IsChecked=true;
+        Pump(Task.Delay(150));Snap(ui,Path.Combine(folder,"block-lock.png"));
+        Tap("SaveGroup");
+        Check($"Block and key door authored on map {blockRoom:X3}",ui.Save() && EventBook.Beside(gamePath).DoorGroups.Any(g=>g.Room==blockRoom&&g.KeyType!=0&&g.CompletionId!=Guid.Empty&&g.Inputs.Single()>=16384));
         ui.Close();
         Log($"scenes: {ok} OK, {failed} FAILED");
     }

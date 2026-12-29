@@ -118,7 +118,7 @@ internal sealed partial class MapEventRunner
         try { _book = EventBook.Beside(assetsFile); }
         catch (Exception e) { Game.Log.Error("Events", "The game data's events could not be read: " + e.Message); _book = new EventBook(); }
         Active = !_book.IsEmpty;
-        Triforge.ZeldaGame.Dungeon.SetPuzzleDoors(_book.DoorGroups);
+        BindPuzzleDoors();
         GameState.ApplyGates(_book, this);   // (the story's gates the project sets)
         UseScenes();
         if (Active)
@@ -135,7 +135,7 @@ internal sealed partial class MapEventRunner
         // one book runs at a time: the game's project. A second one given takes the first's place, said in the log
         if (_book is { IsEmpty: false } && !ReferenceEquals(_book, book))
             Game.Log.Error("Events", $"A book of events was given while another ran ({_book.Events.Count} events, {_book.Common.Count} common events): it takes its place. Only one book runs at a time.");
-        _book = book ?? new EventBook(); Active = true; ListenInput(); Triforge.ZeldaGame.Dungeon.SetPuzzleDoors(_book.DoorGroups);
+        _book = book ?? new EventBook(); Active = true; ListenInput(); BindPuzzleDoors();
         GameState.ApplyGates(_book, this); UseScenes(); Reset();
     }
 
@@ -483,6 +483,9 @@ internal sealed partial class MapEventRunner
     private bool _wasOut;
 
     // ---------------------------------------------------------------- saved values
+
+    private void BindPuzzleDoors() => Triforge.ZeldaGame.Dungeon.SetPuzzleDoors(_book.DoorGroups,
+        id => Data.Get($"Puzzle:{id:N}", false), id => Data.Set($"Puzzle:{id:N}", true));
 
     private static ModFileData Data => Game.Scripts.SavedValues;
     // (from GameState.First: the game file's own story, its bytes)

@@ -77,6 +77,7 @@ public static class ObjectSlots
             foreach (var words in s_words) Array.Clear(words);
             Array.Clear(s_timers);
         }
+        Dungeon.ClearPuzzleBlocks();
         s_at.Clear();
         s_used = 0;
     }
