@@ -31,6 +31,9 @@ Places are tiles of the room, 8 pixels each, as the room has them at first: a bl
 | `IsSpotOn(spot)` | a spot of a mod is on |
 | `When("in words", () => ...)` | your own code says so |
 
+Some rooms have two levels, one over the other, and a plate, torch or block at the same place on each. Without more said, either one counts. A last argument names the level, 0 the upper
+one and 1 the lower one: `Plate(20, 30, 1)`, `Torch(10, 12, true, 1)`, `BlockMoved(30, 30, 0)`, `BlockOn(30, 30, 30, 26, 0)`, `AnyBlockOn(30, 26, 1)`.
+
 - `Needs`: how many are enough. Nothing: all of them; 1: any of them; 2: two of them.
 - `Latches` of an input: once it was so it counts until Link leaves, even if the torch goes out.
 - `Stays = false`: solved only while enough of them count, and undone otherwise (`Undone`).
@@ -54,6 +57,14 @@ foreach (var torch in Game.World.Rooms.Torches)
 ```
 
 `Blocks` ([RoomBlockNow](RoomBlockNow)), `Torches` ([RoomTorchNow](RoomTorchNow)), `Plates` ([RoomPlateNow](RoomPlateNow)), `Doors` ([RoomDoorNow](RoomDoorNow)).
+
+`Layer` is the level it is on, 0 the upper one and 1 the lower one. The `Id` of a thing on the lower one ends in `,1`, so two at the same place are never mixed up. `FindThing` gives a thing back
+from its `Id`:
+
+```csharp
+if (Game.World.Rooms.FindThing("plate 12:20,30,1") is RoomPlateNow plate && plate.IsDown)
+    context.Log("the lower plate is held down");
+```
 
 A door opens and shuts without the others:
 

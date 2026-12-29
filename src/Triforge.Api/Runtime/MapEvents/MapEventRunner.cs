@@ -226,7 +226,7 @@ internal sealed partial class MapEventRunner
                     if (left is { } o && o.X == cx && o.Y == cy) cause = "Link stepped off";
                     break;
                 case EventTrigger.BlockOn:
-                    bool on = (SpotRunner.Heavy(area, Game.Memory.link_is_on_lower_level) & SpotCause.Block) != 0;
+                    bool on = ((SpotRunner.Heavy(area, 0) | SpotRunner.Heavy(area, 1)) & SpotCause.Block) != 0;
                     if (on && !l.Answered) cause = "a block came to rest";
                     l.Answered = on;
                     break;
