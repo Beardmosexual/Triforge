@@ -78,8 +78,16 @@ internal static partial class SelfTest
         Check("opened again: the scenes not made twice", EventBook.Beside(w2.DataPath).ToJson() == book.ToJson() && w2.TestScenesMade == 24);
         var nodes = w2.StoryNodes();
         Check("story graph holds all 24 original scenes without ID collisions", nodes.Count == 24 && nodes.Select(n => n.Id).Distinct().Count() == 24 && nodes.Count(n => n.Id < 0) == common);
+        int SceneId(string key) => nodes.Single(n => n.Pages[0].Scene == key).Id;
+        bool PathExists(string from, string to) => w2.StoryEdges().Any(edge => edge.From == SceneId(from) && edge.To == SceneId(to) && edge.Label.StartsWith("Route /"));
+        Check("original rescue and escort routes", PathExists("ZeldaFreed","MantlePushed") && PathExists("OldManFollows","OldManHome"));
+        Check("original prize and smith routes", PathExists("PendantGot","MasterSwordDrawn") && PathExists("SmithyTookSword","SmithyGaveSword"));
         var crystal = nodes.Single(n => n.Pages[0].Scene == "CrystalGot");
         Check("crystal reward can affect maiden condition", w2.StoryEdges().Any(e => e.From == crystal.Id && e.To == nodes.Single(n => n.Pages[0].Scene == "MaidenSpoke").Id));
+        var previousGates = w2.BookModel.Gates;
+        w2.BookModel.Gates = [new StoryGate { Rule = "MasterSword", Kind = GateKind.Always }];
+        Check("custom gate replaces default pendant route", !PathExists("PendantGot","MasterSwordDrawn"));
+        w2.BookModel.Gates = previousGates;
         string originalBook = w2.BookModel.ToJson();
         w2.ShowStory(crystal.Id);
         for (int i = 0; i < 20; i++) Pump(Task.Delay(15));

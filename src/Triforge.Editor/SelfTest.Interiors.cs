@@ -123,8 +123,9 @@ internal static partial class SelfTest
                 void Click(string name){Field<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Wait();Wait();}
                 string Doors()=>string.Join("|",w.BookModel.Events.SelectMany(e=>e.Pages.SelectMany(p=>p.Commands.Where(c=>c.Op=="transfer")
                     .Select(c=>$"{e.Id} {e.Map} {e.X} {e.Y} {string.Join(",",c.N)}"))));
+                Check(w.StoryEdges().Any(edge=>edge.To==shop.Id && edge.Label.StartsWith("Place /")),"Shop linked to its entrance");
                 string npcBefore=w.BookModel.ToJson(),doors=Doors();
-                w.ShowStory(shop.Id);Wait();Click("NpcToggle");
+                w.ShowStory(shop.Id);Wait();Snap(w,Path.Combine(folder,"door-links.png"));Click("NpcToggle");
                 Snap(w,Path.Combine(folder,"roster.png"));
                 Click($"NpcCard{shop.Id}");Click("StoryQuick");
                 Field<TextBox>("DraftName").Text="Mira";

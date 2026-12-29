@@ -174,5 +174,18 @@ internal static partial class SelfTest
         var warp = w.BookModel.Common.Single(e => e.Name == "Return home").Commands.Single();
         Check(warp.Op == "transfer" && warp.Arg(0) == 2 && warp.Arg(2) == 5, "new common event with room transfer");
         Check(w.Save() && EventBook.Beside(w.DataPath).ToJson() == w.BookModel.ToJson(), "inline changes persist");
+        var giver = new ScriptEvent { Id = w.BookModel.NewEventId(), Map = EventBook.MapKey(false, area),
+            Pages = [new EventPage { Commands = [new EventCommand("item", null, (int)ReceiptId.Hammer),
+                new EventCommand("transfer", null, 2, 0x12, 5, 6, 0, 0)] }] };
+        w.BookModel.Events.Add(giver);
+        var arrival = new ScriptEvent { Id = w.BookModel.NewEventId(), Map = EventBook.MapKey(true, 0x12),
+            Pages = [new EventPage { Item = (int)ItemId.Hammer, Trigger = EventTrigger.Enter }] };
+        w.BookModel.Events.Add(arrival);
+        string beforeGraph = w.BookModel.ToJson();
+        var reasons = w.StoryEdges().Where(x => x.From == giver.Id && x.To == arrival.Id).Select(x => x.Label).ToList();
+        Check(reasons.Contains("Item / Hammer") && reasons.Contains("Arrival / on entry") && reasons.Count == 2
+            && beforeGraph == w.BookModel.ToJson(), "item and arrival dependencies coexist without changing commands");
+        w.BookModel.Events.Remove(arrival);
+        w.BookModel.Events.Remove(giver);
     }
 }

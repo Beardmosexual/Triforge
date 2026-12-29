@@ -15,13 +15,6 @@ public sealed partial class MainWindow
     {
         var nodes = StoryNodes();
         var byId = nodes.ToLookup(e => e.Id);
-        var variables = new Dictionary<int, HashSet<int>>();
-        void ReadVariable(int number, int id)
-        {
-            if (number <= 0) return;
-            if (!variables.TryGetValue(number, out var ids)) variables[number] = ids = new();
-            ids.Add(id);
-        }
         var readers = new Dictionary<int, HashSet<int>>();
         void Read(int number, int id)
         {
@@ -34,16 +27,9 @@ public sealed partial class MainWindow
         {
             Read(page.Switch1, e.Id);
             Read(page.Switch2, e.Id);
-            ReadVariable(page.Variable, e.Id);
             foreach (var c in page.Commands)
             {
                 if (c.Op == "if" && c.Arg(0) == 0) Read(c.Arg(1), e.Id);
-                if (c.Op == "if" && c.Arg(0) == 1)
-                {
-                    ReadVariable(c.Arg(1), e.Id);
-                    if (c.Arg(4) != 0) ReadVariable(c.Arg(3), e.Id);
-                }
-                if (c.Op == "variable" && c.Arg(3) == 1) ReadVariable(c.Arg(4), e.Id);
             }
         }
         var switches = new SortedSet<int>(readers.Keys);
@@ -66,16 +52,6 @@ public sealed partial class MainWindow
                 if (target != null && n <= target.Pages.Count)
                     Link(e.Id, target.Id, n <= 0 ? "Call · active page" : $"Call · page {n}");
             }
-            if (c.Op is "variable" or "prize")
-            {
-                // The engine derives pendant and crystal totals from prize flags.
-                int low = c.Op == "prize" ? (c.Arg(0) == 0 ? 9002 : 9003) : c.Arg(0);
-                int high = c.Op == "prize" ? low : Math.Max(low, c.Arg(1));
-                foreach (var (number, targets) in variables)
-                    if (number >= low && number <= high && (c.Op == "prize" || GameState.Variable(number)?.ReadOnly != true))
-                        foreach (int target in targets)
-                            Link(e.Id, target, $"Variable {number} · {_book.VariableName(number)}".TrimEnd(' ', '·'));
-            }
             if (c.Op != "switch") continue;
             int first = c.Arg(0), last = Math.Max(first, c.Arg(1));
             string mode = c.Arg(2) switch { 0 => "off", 2 => "toggle", _ => "on" };
@@ -86,6 +62,7 @@ public sealed partial class MainWindow
                 foreach (int id in readers[n]) Link(e.Id, id, label);
             }
         }
+        RelatedStoryEvents(nodes, Link);
         return edges;
     }
 
@@ -120,7 +97,7 @@ public sealed partial class MainWindow
 
         var byId = StoryNodes().ToLookup(e => e.Id);
         var connected = edges.Where(x => x.From == s.Id || x.To == s.Id).ToList();
-        if (connected.Count == 0) body.Children.Add(Line("No explicit calls or state links found.", Ui.Muted, 12));
+        if (connected.Count == 0) body.Children.Add(Line("No calls, state dependencies or mapped routes found.", Ui.Muted, 12));
         foreach (bool outgoing in new[] { false, true })
         {
             var groups = connected.Where(x => outgoing ? x.From == s.Id : x.To == s.Id)
@@ -133,7 +110,7 @@ public sealed partial class MainWindow
                 if (byId[id].FirstOrDefault() is not { } other) continue;
                 var text = new StackPanel { Spacing = 3 };
                 text.Children.Add(Line($"{EventTitle(other)} · {StoryKey(id)}", Ui.Cream));
-                foreach (var edge in group) text.Children.Add(Line(edge.Label, Ui.Muted, 12));
+                foreach (var edge in group) text.Children.Add(Line(edge.Label, LinkInk(edge.Label), 12));
                 var link = new Button
                 {
                     Content = text, HorizontalAlignment = HorizontalAlignment.Stretch,

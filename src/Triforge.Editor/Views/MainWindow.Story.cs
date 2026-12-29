@@ -15,6 +15,7 @@ public sealed partial class MainWindow
     private Control _storyView;
     private int _storyId;
     private int _storyScope;
+    private bool? _focusStory;
     private string _storySearch = "";
 
     private void CloseStory()
@@ -145,6 +146,7 @@ public sealed partial class MainWindow
         var finder = new TextBox { Text = _npcStudio ? _npcSearch : _storySearch, PlaceholderText = _npcStudio ? "Find a person or home" : "Find an event or map" };
         var bar = new WrapPanel { Margin = new Thickness(6) };
         var graph = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
+        var focus = new CheckBox { Name = "StoryFocus", Content = "Focus links", IsChecked = _focusStory ?? events.Count > 12, Margin = new Thickness(5) };
         var notice = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Muted, Margin = new Thickness(10, 5) };
         int? connecting = null;
         int page = 0;
@@ -213,6 +215,7 @@ public sealed partial class MainWindow
                     if (pages.SelectedIndex < 0 || s.Pages[pages.SelectedIndex].Trigger == EventTrigger.Scene)
                     { notice.Text = "Scene calls can delay native story changes. Choose a regular page."; return; }
                     connecting = s.Id;
+                    DrawGraph();
                     page = pages.SelectedIndex;
                     notice.Text = $"Choose a target for {s.Name}, page {page + 1}. Confirm to append a call.";
                     confirm.IsVisible = false;
@@ -240,13 +243,16 @@ public sealed partial class MainWindow
             _storyId = target;
             Filter();
             Inspect();
-            HighlightStoryNode(graph.Content as Control, target);
+            if (!_npcStudio && focus.IsChecked == true) DrawGraph();
+            else HighlightStoryNode(graph.Content as Control, target);
         }
-        const string help = "Arrows show calls and possible state dependencies. Select an event to inspect it.";
+        const string help = "Gold calls run commands. Green shows possible state or arrival links. Blue shows routes and places.";
         void StopLink()
         {
             HighlightStoryNode(graph.Content as Control, _storyId);
+            bool wasConnecting = connecting != null;
             connecting = null;
+            if (wasConnecting) DrawGraph();
             stop.IsVisible = confirm.IsVisible = false;
             notice.Text = _npcStudio ? "Select a person to inspect their home and actions. Edit to change dialogue or stock." : help;
         }
@@ -275,6 +281,8 @@ public sealed partial class MainWindow
         });
         roster.Name = "NpcToggle";
         bar.Children.Add(roster);
+        if (!_npcStudio) bar.Children.Add(focus);
+        focus.IsCheckedChanged += (_, _) => { _focusStory = focus.IsChecked; DrawGraph(); };
         var add = ActionButton(_npcStudio ? "+ Villager" : "+ Place event", () => Place(_npcStudio ? -2 : -1));
         add.IsEnabled = CanEditEvents;
         add.Classes.Add("gold");
@@ -303,8 +311,18 @@ public sealed partial class MainWindow
         var center = new DockPanel { Background = Ui.MapBack, Children = { Docked(bar, Dock.Top), Docked(notice, Dock.Top), graph } };
         _storyView = new DockPanel { Background = Ui.Bg, Children = { Docked(rail, Dock.Left), Docked(right, Dock.Right), center } };
         _pages.Children.Add(_storyView);
-        if (!_npcStudio) graph.Content = events.Count == 0 ? Empty("Place an event on the current map to start your story.") :
-            StoryCanvas(events, edges, _storyId, Pick, target => { if (connecting == null) StoryForm(Node(target)); });
+        void DrawGraph()
+        {
+            if (_npcStudio) return;
+            bool near = focus.IsChecked == true && connecting == null;
+            var links = near ? edges.Where(e => e.From == _storyId || e.To == _storyId).ToList() : edges;
+            var ids = links.SelectMany(e => new[] { e.From, e.To }).Append(_storyId).ToHashSet();
+            var shown = near && links.Count > 0 ? events.Where(e => ids.Contains(e.Id)).ToList() : events;
+            graph.Content = events.Count == 0 ? Empty("Place an event on the current map to start your story.") :
+                StoryCanvas(shown, near && links.Count == 0 ? edges : links, _storyId, Pick,
+                    target => { if (connecting == null) StoryForm(Node(target)); });
+        }
+        DrawGraph();
         Filter();
         Inspect();
     }

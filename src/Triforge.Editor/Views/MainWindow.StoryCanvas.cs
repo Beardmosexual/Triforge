@@ -9,6 +9,10 @@ namespace Triforge.Editor.Views;
 
 public sealed partial class MainWindow
 {
+    private static readonly IBrush RouteInk = Ui.Brush("#a9b5ff");
+    private static IBrush LinkInk(string label) => label.StartsWith("Call") ? Ui.Gold :
+        label.StartsWith("Route /") || label.StartsWith("Place /") ? RouteInk : Ui.Ok;
+
     private Control StoryCanvas(List<ScriptEvent> nodes, List<(int From, int To, string Label)> edges,
         int selected, Action<int> select, Action<int> edit)
     {
@@ -54,7 +58,7 @@ public sealed partial class MainWindow
             var ids = nodes.Select(n => n.Id).ToHashSet();
             _edges = edges.Where(e => ids.Contains(e.From) && ids.Contains(e.To))
                 .GroupBy(e => (e.From, e.To))
-                .Select(g => (g.Key.From, g.Key.To, g.Count() == 1 ? g.First().Label : $"{g.Count()} links")).ToList();
+                .Select(g => (g.Key.From, g.Key.To, g.OrderByDescending(e => e.Label.StartsWith("Call")).First().Label + (g.Count() > 1 ? $" +{g.Count()-1}" : ""))).ToList();
             // Entry events first, then unvisited cycles. Pack disconnected events below.
             var outgoing = _edges.ToLookup(e => e.From, e => e.To);
             var incoming = _edges.Select(e => e.To).ToHashSet();
@@ -171,7 +175,9 @@ public sealed partial class MainWindow
                 if (active != (from == _selected || to == _selected)) continue;
                 var a = Screen(_boxes[from]);
                 var b = Screen(_boxes[to]);
-                var pen = new Pen(active ? (from == _selected ? Ui.Gold : Ui.Ok) : Ui.Muted, Math.Max(1, (active ? 2.5 : 1.3) * _zoom));
+                var ink = LinkInk(label);
+                using var opacity = dc.PushOpacity(active ? 1 : .55);
+                var pen = new Pen(ink, Math.Max(1, (active ? 2.5 : 1.3) * _zoom));
                 var p = new Point(a.Right, a.Center.Y);
                 var q = new Point(b.Left, b.Center.Y);
                 var bend = Shift(p, 47, 0);
@@ -196,7 +202,7 @@ public sealed partial class MainWindow
                 dc.DrawLine(pen, Shift(q, -8, 5), q);
                 if (active && !string.IsNullOrEmpty(label))
                     Text(label, Shift(from == _selected ? b.BottomLeft : a.TopLeft, 4, from == _selected ? 3 : -19),
-                        12, 174, from == _selected ? Ui.Gold : Ui.Ok);
+                        12, 196, ink);
             }
             foreach (var n in _nodes)
             {
