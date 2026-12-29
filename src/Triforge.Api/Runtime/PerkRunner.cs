@@ -23,7 +23,7 @@ internal static class PerkRunner
     private static double s_rest, s_restOnLink, s_magic, s_healing, s_spin;   // parts of a point, for the next time
     private static int s_swing = -1, s_pace = 100;
     private static bool s_unhurt, s_unhurtBefore, s_installed;
-    private static Buttons s_pressed, s_held;
+    private static Buttons s_pressed, s_held, s_mute;   // (s_mute: held since the cards; nothing for the game until they are let go)
 
     private static IReadOnlyList<PerkSet> Sets => PerkRegistry.Instance.Sets;
     private static List<PerkSet> s_on = new();   // the sets that run
@@ -122,7 +122,8 @@ internal static class PerkRunner
         held.Count = 0;
         Gone(held);
         Changed();
-        Rules();
+        if (Any) Rules();
+        else Nothing();
         return true;
     }
 
@@ -224,7 +225,9 @@ internal static class PerkRunner
 
     // ---- blows
 
-    public static bool IsFoe(Sprite s) => s != null && s.Kind is ActorKind.Enemy or ActorKind.Boss && !s.IsShot && !s.IsScout;
+    // (what neither hurts nor can be hurt is no enemy: a light, a thing of a mod's)
+    public static bool IsFoe(Sprite s) => s != null && s.Kind is ActorKind.Enemy or ActorKind.Boss && !s.IsShot && !s.IsScout
+        && !(s.Untouchable && s.Harmless) && s.ModType is not { Untouchable: true, ContactDamage: 0 };
 
     public static IEnumerable<Sprite> Foes(Func<Sprite, bool> which) =>
         Game.Actors.OfType<Sprite>().Where(s => s.Exists && s.IsAlive && IsFoe(s) && (which == null || which(s))).ToArray();
@@ -398,7 +401,8 @@ internal static class PerkRunner
         var now = (Buttons)(inputs & 0xfff);
         s_pressed = now & ~s_held;
         s_held = now;
-        return IsHolding ? inputs & ~0xfff : inputs;
+        s_mute = s_choosing != null ? now & ~(Buttons.Up | Buttons.Down | Buttons.Left | Buttons.Right) : s_mute & now;   // (he may walk on at once)
+        return s_choosing != null || s_flying > 0 && Playing ? inputs & ~0xfff : inputs & ~(int)s_mute;   // (a text over his flight is read)
     }
 
     /// <summary>Everything stands still for the cards.</summary>
@@ -653,6 +657,7 @@ internal static class PerkRunner
     {
         player_near_pit_state = 0;
         link_visibility_status = 0;
+        tagalong_var5 = 0;   // (who follows him shows again)
         link_player_handler_state = ZeldaGame.Player.kPlayerState_Ground;
         link_this_controls_sprite_oam = 0;
         link_speed_modifier = 0;
@@ -704,7 +709,7 @@ internal static class PerkRunner
         get
         {
             var link = Game.Link;
-            if (link.State != LinkState.Ground || link.SwordFrames != 0 || link.IsDashing || link.Z != 0 || player_near_pit_state != 0 || link.StunFrames != 0 || s_flying > 0 ||
+            if (GameCutscenes.Instance.IsRunning || link.State != LinkState.Ground || link.SwordFrames != 0 || link.IsDashing || link.Z != 0 || player_near_pit_state != 0 || link.StunFrames != 0 || s_flying > 0 ||
                 link.CurrentMove != null || link_item_in_hand != 0 || link_auxiliary_state != 0 || !link.IsAlive)
                 return false;
             for (int i = 0; i < 10; i++)
@@ -730,7 +735,7 @@ internal static class PerkRunner
         }
         var e = new PerkOfferArgs(set, cards.ToList(), o.Tag);
         PerkRegistry.Instance.Offering.Raise(e);
-        if (e.Cancel)
+        if (e.Cancel || !set.IsRunning)
             return;
         if (e.Cards.Count(c => c != null) == 0)
         {
@@ -830,7 +835,7 @@ internal static class PerkRunner
     private static KeptThing[] Blows(Dictionary<int, Blow> of) => of.Count == 0 ? null : of.OrderBy(b => b.Key).Select(b => Thing(b.Value.Held, b.Value.Part, b.Key, cuts: b.Value.Cuts)).ToArray();
 
     public static KeptAll Keep() => s_on.Count == 0 ? null : new KeptAll(s_on.Select(s => Keep(s, true)).ToArray(), new[] { s_rest, s_restOnLink, s_magic, s_healing, s_spin },
-        s_swing, s_unhurtBefore, (int)s_held,
+        s_swing, s_unhurtBefore, (int)s_held | (int)s_mute << 12,
         s_rings.Count == 0 ? null : s_rings.Select(r => Thing(r.Held, r.Part, r.X, r.Y, r.Floor, r.Wait, r.Age, r.Struck.Order().ToArray())).ToArray(),
         s_copies.Count == 0 ? null : s_copies.Select(c => Thing(c.Held, c.Part, c.X, c.Y, c.Floor, c.Left)).ToArray(),
         Blows(s_own), Blows(s_last),
@@ -894,6 +899,8 @@ internal static class PerkRunner
         s_flying = 0;
         s_unhurt = s_unhurtBefore = false;
         Clear();
+        s_choosing = null;
+        s_mute = 0;
         (link_disable_sprite_damage, countdown_for_blink, link_x_coord, link_y_coord) = (noHarm, blink, x, y);
         s_held = 0;
         if (kept == null)
@@ -902,7 +909,7 @@ internal static class PerkRunner
         if (s_on.Count == 0)
             return;
         (s_rest, s_restOnLink, s_magic, s_healing, s_spin) = (kept.Rests[0], kept.Rests[1], kept.Rests[2], kept.Rests[3], kept.Rests[4]);
-        (s_swing, s_unhurtBefore, s_held) = (kept.Swing, kept.Unhurt, (Buttons)kept.Held);
+        (s_swing, s_unhurtBefore, s_held, s_mute) = (kept.Swing, kept.Unhurt, (Buttons)(kept.Held & 0xfff), (Buttons)(kept.Held >> 12));
         foreach (var t in kept.Rings ?? Array.Empty<KeptThing>())
             if (Of(t) is ({ } h, BlastPart part))
                 s_rings.Add(new Ring { Held = h, Part = part, X = t.X, Y = t.Y, Floor = t.Floor, Wait = t.Wait, Age = t.Age, Struck = new(t.Struck) });
@@ -921,6 +928,7 @@ internal static class PerkRunner
     }
 
     private const string kFile = "Perks";
+    private static KeptSet[] s_away = Array.Empty<KeptSet>();   // those of the game file whose mod is off now: kept for when it is back
 
     public static void ToFileData()
     {
@@ -930,7 +938,7 @@ internal static class PerkRunner
             // (cards that were up come again)
             return s.Now is { Taken: < 0 } c ? kept with { Offers = new[] { new KeptOffer(c.Cards.Select(q => q.FullId).ToArray(), 0, null, c.Tag) }.Concat(kept.Offers ?? Array.Empty<KeptOffer>()).ToArray() }
                 : s.Now is { } taken ? kept with { Perks = With(kept.Perks, taken.Cards[taken.At].FullId) } : kept;
-        }).ToArray();
+        }).Concat(s_away).ToArray();
         if (sets.Length == 0)
             ModLoader.CoreFileData.Remove(kFile);
         else
@@ -945,7 +953,9 @@ internal static class PerkRunner
     public static void FromFileData()
     {
         PutBack(null);
-        if (ModLoader.CoreFileData.Get<KeptSet[]>(kFile, null) is { Length: > 0 } sets)
-            Fill(sets);
+        var sets = ModLoader.CoreFileData.Get<KeptSet[]>(kFile, null) ?? Array.Empty<KeptSet>();
+        s_away = sets.Where(k => PerkRegistry.Instance.FindSet(k.Set) == null).ToArray();
+        if (sets.Length > s_away.Length)
+            Fill(sets.Except(s_away));
     }
 }

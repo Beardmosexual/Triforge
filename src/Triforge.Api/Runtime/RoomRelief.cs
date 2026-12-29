@@ -14,6 +14,10 @@ internal sealed record RoomRelief(string Motif,int[] Points,bool Warped=false)
     private static readonly Dictionary<int,RoomRelief> ByRoom=new();
     private static readonly Dictionary<(string,int,bool),ModImage> Cache=new();
     internal static bool Any=>ByRoom.Count!=0;
+    // The room is in the picture: in play, and behind a text, the item menu or a potion (not the maps).
+    internal static bool Shown=>Game.Memory.main_module_index==7 && Game.Memory.submodule_index==0 || Behind;
+    internal static bool Behind=>Game.Memory.main_module_index==14 && Game.Memory.saved_module_for_menu==7 &&
+        Game.Memory.submodule_index is not (3 or 7 or 10);
     internal static void Load(IEnumerable<BookRoom> rooms)
     {
         ByRoom.Clear();

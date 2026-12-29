@@ -180,6 +180,10 @@ msgid "{0} {1} will not load with this version of Triforge."
 msgstr "{0} {1} не загрузится с этой версией Triforge."
 
 #. the launcher
+msgid "Off with {0}: this mod is made for the original game."
+msgstr ""
+
+#. the launcher
 msgid "From the catalogue"
 msgstr "Из каталога"
 
@@ -222,6 +226,10 @@ msgstr "Отмена"
 #. the launcher
 msgid "That did not work"
 msgstr "Не получилось"
+
+#. the launcher
+msgid "Or a patch of the USA version, .ips, .ups or .zip"
+msgstr ""
 
 #. the launcher
 msgid "Your ROM, a file on this phone"
@@ -671,6 +679,14 @@ msgstr "Мои моды"
 msgid "Browse"
 msgstr "Каталог"
 
+#. the launcher; a benchmark's results: a tab
+msgid "Settings"
+msgstr "Настройки"
+
+#. the launcher
+msgid "Back to {0}"
+msgstr "Назад: {0}"
+
 #. the launcher
 msgid "Minimize"
 msgstr "Свернуть"
@@ -686,10 +702,6 @@ msgstr "Закрыть"
 #. the launcher
 msgid "Pages"
 msgstr "Страницы"
-
-#. the launcher; a benchmark's results: a tab
-msgid "Settings"
-msgstr "Настройки"
 
 #. the launcher
 msgid "Playing…"
@@ -708,8 +720,8 @@ msgid "No game file yet: a new adventure starts."
 msgstr "Сохранений пока нет: начнётся новое приключение."
 
 #. the launcher
-msgid "Last game: file {0} “"
-msgstr "Последняя игра: файл {0} “"
+msgid "Last game: file {0}"
+msgstr "Последняя игра: файл {0}"
 
 #. the launcher
 msgid "See what is new"
@@ -1348,10 +1360,6 @@ msgid "This mod"
 msgstr "Этот мод"
 
 #. the launcher
-msgid "Back to {0}"
-msgstr "Назад: {0}"
-
-#. the launcher
 msgid "(installed with it)"
 msgstr "(устанавливается вместе с ним)"
 
@@ -1808,16 +1816,12 @@ msgid "New games"
 msgstr "Новые игры"
 
 #. the launcher
+msgid "Original game"
+msgstr "Оригинальная игра"
+
+#. the launcher
 msgid "Reading the game's options…"
 msgstr "Чтение настроек игры…"
-
-#. the launcher
-msgid "{0}: previous choice"
-msgstr "{0}: предыдущий вариант"
-
-#. the launcher
-msgid "{0}: next choice"
-msgstr "{0}: следующий вариант"
 
 #. the launcher
 msgid "Not the original game's"
@@ -1935,7 +1939,7 @@ msgstr "У вас Triforge {0}. Последняя подходящая верс
 msgid "{0} needs {1}, made for a newer Triforge than yours ({2})."
 msgstr "{0}: нужен мод {1}, сделанный для более новой версии Triforge, чем ваша ({2})."
 
-#. the launcher; the pause menu
+#. the launcher; the game; the pause menu
 msgid "Continue"
 msgstr "Продолжить"
 
@@ -2423,7 +2427,7 @@ msgstr "Последняя: {0}"
 msgid "Where you are, what is next…"
 msgstr "Где вы остановились, что дальше…"
 
-#. the launcher
+#. the launcher; the game
 msgid "Choose one"
 msgstr "Выбрать"
 
@@ -2534,10 +2538,6 @@ msgstr "{0}: что это делает"
 #. the launcher
 msgid "Original game: {0}."
 msgstr "В оригинале: {0}."
-
-#. the launcher
-msgid "Original game"
-msgstr "Оригинальная игра"
 
 #. the launcher
 msgid "Add a .tfmod file"
@@ -2788,6 +2788,22 @@ msgid "The game data of your ROM could not be made."
 msgstr "Не удалось создать данные игры из вашего ROM."
 
 #. the launcher
+msgid "This is a patch: it changes the USA version of A Link to the Past. Add your USA ROM first, then this file."
+msgstr ""
+
+#. the launcher
+msgid "This patch is not one Triforge knows, or it is damaged. Triforge plays: {0}."
+msgstr ""
+
+#. the launcher
+msgid "This .zip could not be read: it may be damaged. Download it again."
+msgstr ""
+
+#. the launcher
+msgid "There is no patch (.ips or .ups) in this .zip. If your ROM is in it, take it out first."
+msgstr ""
+
+#. the launcher
 msgid "This file is empty: it holds no game."
 msgstr "Этот файл пуст: в нём нет игры."
 
@@ -2984,8 +3000,8 @@ msgid "Your A Link to the Past ROM"
 msgstr "Ваш ROM A Link to the Past"
 
 #. the launcher
-msgid "SNES ROM"
-msgstr "ROM для SNES"
+msgid "SNES ROM, or a patch"
+msgstr ""
 
 #. the launcher
 msgid "A game shared with the GD Editor"
@@ -3220,6 +3236,78 @@ msgid "Another version of the game"
 msgstr "Другая версия игры"
 
 #. the game
+msgid "Quests"
+msgstr ""
+
+#. the game
+msgid "No quests yet."
+msgstr ""
+
+#. the game
+msgid "To take on"
+msgstr ""
+
+#. the game
+msgid "Over"
+msgstr ""
+
+#. the game
+msgid "Hide on the HUD"
+msgstr ""
+
+#. the game
+msgid "Show on the HUD"
+msgstr ""
+
+#. the game
+msgid "Give up"
+msgstr ""
+
+#. the game
+msgid "Give this quest up? What was done of it is lost."
+msgstr ""
+
+#. the game
+msgid "Take it on"
+msgstr ""
+
+#. the game
+msgid "(if you like)"
+msgstr ""
+
+#. the game
+msgid "Reward"
+msgstr ""
+
+#. the game
+msgid "Link has to be standing or walking somewhere: in a room or outdoors, with no message open."
+msgstr ""
+
+#. the game
+msgid "The game cannot start in this place by itself (the Master Sword's glade, Zora's Domain). Go outside it and start there."
+msgstr ""
+
+#. the game
+msgid "Quest done"
+msgstr ""
+
+#. the game
+msgid "Quest failed"
+msgstr ""
+
+#. the game
+msgid "New best!"
+msgstr ""
+
+#. the game
+msgid "Best so far"
+msgstr ""
+
+#. the game
+msgid "Total"
+msgstr ""
+
+#. the game
 msgid "Where to?"
 msgstr "Куда?"
 
@@ -3248,100 +3336,36 @@ msgid "The hero as in the original game."
 msgstr "Герой, как в оригинальной игре."
 
 #. the game
+msgid "Hold {0} to skip"
+msgstr ""
+
+#. the game
 msgid "Press Start"
 msgstr "Нажмите Start"
 
-#. the game; the inspector
-msgid "Pause"
-msgstr "Пауза"
-
-#. the game; the buttons (options, Controls, Change buttons); the options: the header of a group
-msgid "Buttons"
-msgstr "Кнопки"
+#. the game
+msgid "A section cannot start here"
+msgstr ""
 
 #. the game
-msgid "Play from here"
-msgstr "Играть отсюда"
+msgid "The game makes a new game file with the items you have now and puts Link where he stands. Play the section, then press L3 or Tab: you can cut it and save it. The file holds the place, the items and the buttons you press, nothing of the game itself, so it can be part of a mod."
+msgstr ""
 
 #. the game
-msgid "Start here"
-msgstr "Начало здесь"
+msgid "Your own game ends here: go back and save it first if you want to keep it."
+msgstr "Ваша игра здесь закончится: вернитесь и сначала сохраните её, если она вам нужна."
 
 #. the game
-msgid "End here"
-msgstr "Конец здесь"
+msgid "Record a benchmark from here"
+msgstr ""
 
 #. the game
-msgid "Split here"
-msgstr "Разделить здесь"
+msgid "Begin"
+msgstr ""
 
 #. the game
-msgid "New section"
-msgstr "Новый участок"
-
-#. the game
-msgid "Try it"
-msgstr "Проверить"
-
-#. the game
-msgid "Save benchmark"
-msgstr "Сохранить бенчмарк"
-
-#. the game
-msgid "Undo"
-msgstr "Отменить"
-
-#. the game; the pause menu
-msgid "Save"
-msgstr "Сохранить"
-
-#. the game
-msgid "10 seconds"
-msgstr "10 секунд"
-
-#. the game
-msgid "1 frame"
-msgstr "1 кадр"
-
-#. the game
-msgid "Start, end"
-msgstr "Начало, конец"
-
-#. the game
-msgid "Split"
-msgstr "Разделить"
-
-#. the game
-msgid "Hide"
-msgstr "Скрыть"
-
-#. the game; the options: the header of a group
-msgid "Speed"
-msgstr "Скорость"
-
-#. the game
-msgid "Differs from the recording"
-msgstr "Отличается от записи"
-
-#. the game
-msgid "Going there..."
-msgstr "Переход..."
-
-#. the game
-msgid "This replay cannot be played"
-msgstr "Этот повтор нельзя показать"
-
-#. the game
-msgid "Going to that moment..."
-msgstr "Переход к этому моменту..."
-
-#. the game
-msgid "The game is yours. L3 or Tab: back to the replay"
-msgstr "Игра ваша. L3 или Tab: назад к повтору"
-
-#. the game
-msgid "L3 or Tab: controls"
-msgstr "L3 или Tab: управление"
+msgid "A new benchmark"
+msgstr ""
 
 #. the game
 msgid "Choose a replay or a benchmark"
@@ -3370,10 +3394,6 @@ msgstr "Отметьте на полосе нужные участки, выре
 #. the game
 msgid "Not the same here as when it was recorded, so Link may go another way; look at each section before you save:"
 msgstr "Здесь всё не так, как при записи, поэтому Линк может пойти иначе. Просмотрите каждый участок перед сохранением:"
-
-#. the game
-msgid "Your own game ends here: go back and save it first if you want to keep it."
-msgstr "Ваша игра здесь закончится: вернитесь и сначала сохраните её, если она вам нужна."
 
 #. the game
 msgid "Close the benchmark editor?"
@@ -3420,6 +3440,10 @@ msgid "Making the benchmark:"
 msgstr "Создание бенчмарка:"
 
 #. the game
+msgid "These sections cannot be given to others"
+msgstr ""
+
+#. the game
 msgid "Save the benchmark"
 msgstr "Сохранить бенчмарк"
 
@@ -3431,13 +3455,17 @@ msgstr "Его название"
 msgid "What it is for, if you want to say it"
 msgstr "Для чего он, если хотите пояснить"
 
+#. the game; the pause menu
+msgid "Save"
+msgstr "Сохранить"
+
+#. the game
+msgid "A section of a mod's benchmark has to begin with a new game, so that the file holds nothing of the original one. In the benchmark editor, go to the place, press New game here, and play the section from there."
+msgstr ""
+
 #. the game
 msgid "Saved in {0}:"
 msgstr "Сохранено в {0}:"
-
-#. the game
-msgid "Saved in this profile's benchmarks folder:"
-msgstr "Сохранено в папке бенчмарков этого профиля:"
 
 #. the game
 msgid "The benchmark was not saved"
@@ -3446,6 +3474,18 @@ msgstr "Бенчмарк не сохранён"
 #. the game
 msgid "No section is long enough: a second at least."
 msgstr "Все участки слишком короткие: нужна хотя бы секунда."
+
+#. the game
+msgid "The benchmark was not made"
+msgstr ""
+
+#. the game
+msgid "Look at it before you give it"
+msgstr ""
+
+#. the game
+msgid "The game did not play these sections as you did: a mod may use chances of its own. Try it, and see whether Link goes the way you want."
+msgstr ""
 
 #. the game
 msgid "Not made."
@@ -3562,6 +3602,102 @@ msgstr "Сначала выйдите из совместной игры."
 #. the game
 msgid "A mod is recording or playing a replay: end it first."
 msgstr "Мод записывает или показывает повтор: сначала закончите его."
+
+#. the game; the inspector
+msgid "Pause"
+msgstr "Пауза"
+
+#. the game; the buttons (options, Controls, Change buttons); the options: the header of a group
+msgid "Buttons"
+msgstr "Кнопки"
+
+#. the game
+msgid "Play from here"
+msgstr "Играть отсюда"
+
+#. the game
+msgid "Start here"
+msgstr "Начало здесь"
+
+#. the game
+msgid "End here"
+msgstr "Конец здесь"
+
+#. the game
+msgid "Split here"
+msgstr "Разделить здесь"
+
+#. the game
+msgid "New section"
+msgstr "Новый участок"
+
+#. the game
+msgid "New game here"
+msgstr ""
+
+#. the game
+msgid "Try it"
+msgstr "Проверить"
+
+#. the game
+msgid "Save benchmark"
+msgstr "Сохранить бенчмарк"
+
+#. the game
+msgid "Undo"
+msgstr "Отменить"
+
+#. the game
+msgid "10 seconds"
+msgstr "10 секунд"
+
+#. the game
+msgid "1 frame"
+msgstr "1 кадр"
+
+#. the game
+msgid "Start, end"
+msgstr "Начало, конец"
+
+#. the game
+msgid "Split"
+msgstr "Разделить"
+
+#. the game
+msgid "Hide"
+msgstr "Скрыть"
+
+#. the game; the options: the header of a group
+msgid "Speed"
+msgstr "Скорость"
+
+#. the game
+msgid "Differs from the recording"
+msgstr "Отличается от записи"
+
+#. the game
+msgid "Going there..."
+msgstr "Переход..."
+
+#. the game
+msgid "This replay cannot be played"
+msgstr "Этот повтор нельзя показать"
+
+#. the game
+msgid "Going to that moment..."
+msgstr "Переход к этому моменту..."
+
+#. the game
+msgid "Play the section. L3 or Tab: done, back to the editor"
+msgstr ""
+
+#. the game
+msgid "The game is yours. L3 or Tab: back to the replay"
+msgstr "Игра ваша. L3 или Tab: назад к повтору"
+
+#. the game
+msgid "L3 or Tab: controls"
+msgstr "L3 или Tab: управление"
 
 #. the game
 msgid "Zoom in"
@@ -3692,8 +3828,8 @@ msgid "Return to title screen"
 msgstr "На титульный экран"
 
 #. the pause menu
-msgid "Quit the game"
-msgstr "Выйти из игры"
+msgid "Quit to desktop"
+msgstr "Выйти на рабочий стол"
 
 #. the pause menu, once saved
 msgid "Saved"
@@ -3732,8 +3868,8 @@ msgid "Return to the title screen?"
 msgstr "Вернуться на титульный экран?"
 
 #. the pause menu's question
-msgid "Quit the game?"
-msgstr "Выйти из игры?"
+msgid "Quit to desktop?"
+msgstr "Выйти на рабочий стол?"
 
 #. the pause menu: its title
 msgid "Paused"
@@ -3983,6 +4119,10 @@ msgstr "Слишком медленно"
 msgid "{0}: {1} of 60 pictures a second at worst, {2} long pauses"
 msgstr "{0}: в худшем случае {1} из 60 кадров в секунду, долгих пауз: {2}"
 
+#. the speed test: a result, a picture quality that was not tried ({0}: the lighter one that was too slow)
+msgid "Too slow, as {0} is already"
+msgstr ""
+
 #. the speed test's results: a button
 msgid "Copy the details"
 msgstr "Скопировать подробности"
@@ -4012,12 +4152,20 @@ msgid "Make one"
 msgstr "Создать"
 
 #. the benchmarks: a button
+msgid "Record one from here"
+msgstr ""
+
+#. the benchmarks: a button's help
+msgid "Go where a section should begin, then come here: the game makes a new game with your items in that place, and you play it. The file holds only the place, the items and the buttons, so this is the kind a mod can bring."
+msgstr ""
+
+#. the benchmarks: a button
 msgid "From what you just played"
 msgstr "Из только что сыгранного"
 
 #. the benchmarks: a button's help
-msgid "All that you played since you opened the game is there: play the places to measure, then come here. The benchmark editor opens: mark the sections to play, cut out what is not needed, save."
-msgstr "Здесь всё, что вы сыграли с запуска игры: пройдите места, которые хотите измерить, и вернитесь сюда. Откроется редактор бенчмарка: отметьте участки, вырежьте лишнее и сохраните."
+msgid "All that you played since you opened the game is there: play the places to measure, then come here. The benchmark editor opens: mark the sections to play, cut out what is not needed, save. It is for yourself: moments of the game are in the file."
+msgstr ""
 
 #. the benchmarks: a button
 msgid "From a replay file…"
@@ -4471,6 +4619,10 @@ msgstr "Работает только при лимите FPS выше 60."
 msgid "Works only with the Real world or the Parchment map."
 msgstr "Работает только с картами «Реальный мир» и «Пергамент»."
 
+#. the options' help: a line for what Parallel Worlds does by itself
+msgid "Parallel Worlds always does this."
+msgstr ""
+
 #. the options' help: Wide camera
 msgid "Works only with a wide or taller screen."
 msgstr "Работает только с широким или высоким экраном."
@@ -4618,6 +4770,10 @@ msgstr "Жизнь"
 #. a piece of the HUD, its name: a dungeon's floor, the big bomb's countdown (options, Video, Move the HUD)
 msgid "Floor, big bomb"
 msgstr "Этаж, большая бомба"
+
+#. a piece of the HUD, its name: Parallel Worlds writes there where Link is (options, Video, Move the HUD)
+msgid "Name of the place"
+msgstr ""
 
 #. a piece of the HUD, its name: the mods' cards at the right (options, Video, Move the HUD)
 msgid "Messages of what is found"
@@ -6572,16 +6728,16 @@ msgid "Quit to the launcher"
 msgstr "Выйти в лаунчер"
 
 #. the pause menu
-msgid "Quit to desktop"
-msgstr "Выйти на рабочий стол"
+msgid "Quit the game"
+msgstr "Выйти из игры"
 
 #. the pause menu's question
 msgid "Quit to the launcher?"
 msgstr "Выйти в лаунчер?"
 
 #. the pause menu's question
-msgid "Quit to desktop?"
-msgstr "Выйти на рабочий стол?"
+msgid "Quit the game?"
+msgstr "Выйти из игры?"
 
 #. the options: the header of a group
 msgid "This game file"
@@ -7590,6 +7746,10 @@ msgstr "Германия"
 #. a version of the game
 msgid "Canada"
 msgstr "Канада"
+
+#. a version of the game
+msgid "Parallel Worlds"
+msgstr ""
 
 #. the buttons (options, Controls, Change buttons)
 msgid "Choose a line, then press the new key or button. An input another button had moves to it."

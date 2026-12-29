@@ -394,6 +394,7 @@ public static partial class SpriteMain
         if (link_incapacitated_timer == 0 && Sprite.Sprite_CheckDamageToLink(k))
         {
             Player.Link_CancelDash();
+            SpriteAim.End();   // port: mods, away from Link
             var pt = Sprite.Sprite_ProjectSpeedTowardsLink(k, 0x28);
             link_actual_vel_y = (byte)pt.y;
             link_actual_vel_x = (byte)pt.x;
@@ -1997,6 +1998,7 @@ public static partial class SpriteMain
             link_auxiliary_state = 1;
             link_give_damage = 8;
             link_incapacitated_timer = 16;
+            SpriteAim.End();   // port: mods, away from Link
             var pt = Sprite_ProjectSpeedTowardsLink(k, 32);
             link_actual_vel_x = pt.x;
             link_actual_vel_y = pt.y;
@@ -3231,6 +3233,7 @@ public static partial class SpriteMain
         if (Sprite.CheckIfHitBoxesOverlap(ref hb)) {
             sprite_health[k]--;
             sound_effect_2 = 0x21;
+            SpriteAim.End();   // port: mods, away from Link
             var pt = Sprite_ProjectSpeedTowardsLink(k, 0x30);
             link_actual_vel_y = (byte)pt.y;
             link_actual_vel_x = (byte)pt.x;

@@ -51,9 +51,10 @@ internal sealed class PadLayoutScreen : UiScreen
         }
         if (Age < ReadFor)
             return;
-        if (input.Click && _later.Contains(input.Mouse) || got.IsKeyboard && !got.IsNone || got == InputBinding.Pad(PadInput.Start))
+        // (a controller the system does not know has no A, B, X, Y of its own: its buttons are chosen one by one, under Change buttons)
+        if (input.Click && _later.Contains(input.Mouse) || !got.IsNone && got.Kind != BindingKind.Pad || got == InputBinding.Pad(PadInput.Start))
         {
-            Finish(SettingsStore.General.Controls.SwapButtons);   // (as it was)
+            Told();   // (as it was)
             Close();
             return;
         }
@@ -70,17 +71,17 @@ internal sealed class PadLayoutScreen : UiScreen
         }
         else if (_step == Step.Bottom && pressed == (_swap ? PadInput.B : PadInput.A))
         {
-            Finish(_swap);
+            InputBindings.SetLayout(_swap);
+            Told();
             (_step, _doneAt) = (Step.Done, Age);
         }
         else
             (_step, _again) = (Step.Right, true);   // another one: from the beginning
     }
 
-    private static void Finish(bool swap)
+    private static void Told()
     {
-        var c = SettingsStore.General.Controls;
-        (c.SwapButtons, c.LayoutAsked) = (swap, true);
+        SettingsStore.General.Controls.LayoutAsked = true;
         SettingsStore.Save();
         InputBindings.Told();
     }

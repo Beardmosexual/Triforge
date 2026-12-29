@@ -13,6 +13,7 @@ internal static class RegionScroll
 {
     internal sealed record Neighbor(ModWorld World,BookMap Map,int X,int Y);
     private static readonly Dictionary<ModWorld,List<Neighbor>> Views=new();
+    private static readonly Dictionary<ModWorld,(int X,int Y)> Places=new();
     private static Walk _walk;
     internal static bool Walking=>_walk!=null;
     // Directional input is sampled one frame before the native walking step.
@@ -42,6 +43,16 @@ internal static class RegionScroll
             if(view.Count!=0)Views[WorldBook.WorldOf(m.Id)]=view;
         }
         if(Views.Count!=0)OamOwners.ModsTrack=true;
+        // Each map's own place, from its neighbours' to theirs.
+        Places.Clear();
+        foreach(var first in Views.Keys)
+        {
+            if(!Places.TryAdd(first,(0,0)))continue;
+            var todo=new Queue<ModWorld>();todo.Enqueue(first);
+            while(todo.TryDequeue(out var world))
+                foreach(var n in Views[world])
+                    if(Views.ContainsKey(n.World) && Places.TryAdd(n.World,(Places[world].X+n.X,Places[world].Y+n.Y)))todo.Enqueue(n.World);
+        }
     }
 
     internal static bool Linked(int id)=>WorldBook.WorldOf(id) is {} world && Views.ContainsKey(world);
@@ -104,7 +115,7 @@ internal static class RegionScroll
         return true;
     }
 
-    private static void ResetWalk()
+    internal static void ResetWalk()
     {
         EndFrame();
         _walk=null;
@@ -160,9 +171,24 @@ internal static class RegionScroll
         return w.Tick==w.Time ? inputs&0xf0 : 0;
     }
 
+    /// <summary>How far from the camera's own picture the wide one may show the ground, on either side: at a region's outer edge the view stops before Link does.</summary>
+    internal static int Reach=>192+2*ZeldaRtl.Env.ppu.extraLeftRight;
+
+    // The ground of the neighbors in the picture (its water, for the HD effects).
+    private static readonly Func<int,int,int> Ground=(wx,wy)=>
+    {
+        if(Visible is {} view)
+            foreach(var n in view)
+                if((uint)(wx-n.X)<n.Map.Width*16 && (uint)(wy-n.Y)<n.Map.Height*16)
+                    return n.World.Tiles[0].TryGetValue((wy-n.Y>>4)*256+(wx-n.X>>4),out var tile)?tile:-1;
+        return -1;
+    };
+
     internal static void Camera()
     {
+        OwExtTilemap.Beyond=null;
         ZeldaRtl.RegionView=null;
+        ZeldaRtl.RegionX=ZeldaRtl.RegionY=0;
         Visible=null;
         if(player_is_indoors!=0 || main_module_index is not (9 or 14 or 15) ||
             ModWorldRegistry.Instance.Current is not {} current || !Views.TryGetValue(current,out var view))return;
@@ -182,7 +208,8 @@ internal static class RegionScroll
             if(n.X==0){u|=n.Y<0;d|=n.Y>0;}
         }
         ZeldaRtl.RegionView=(x,y,l,r,u,d);
+        (ZeldaRtl.RegionX,ZeldaRtl.RegionY)=Places[current];
         Visible=view;
-
+        OwExtTilemap.Beyond=Ground;
     }
 }

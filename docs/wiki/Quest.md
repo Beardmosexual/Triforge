@@ -64,7 +64,7 @@ quest.Start();
 | `void GoTo(QuestStep step)` | Goes on with a step. |
 | `void Reset()` | As if it had never been: new, nothing counted. |
 | `Quest Reward(LootThing what, int count = 1)` | Something Link gets for it, for sure. The quest itself, for more. |
-| `bool Start()` | Starts it. False: it goes on already, was done and does not repeat, or [Quest.CanStart](Quest) refuses. |
+| `bool Start()` | Starts it. False: it goes on already, was done and does not repeat, or [Quest.CanStart](Quest) refuses. Called while the mod loads: every game file begins with it, once, as soon as [Quest.CanStart](Quest) lets it. |
 | `QuestStep Step(string text, params QuestGoal[] goals)` | One more step. `text`: What the player reads. `goals`: What it asks for; none: the mod's code ends it. |
 | `override string ToString()` | Its full id. |
 

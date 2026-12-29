@@ -16,6 +16,8 @@ internal static class ModsPerVersion
     {
         "Randomizer",    // it moves the original game's items, and its seeds skip the opening
         "HyruleBelow",   // its tower stands on the original game's map
+        "ItemMapChecklist",   // its places are the original game's
+        "ExtendedPlus",  // its tower, village and quests too
     };
 
     // (version, mod, option) -> the value it has while the player has not chosen one

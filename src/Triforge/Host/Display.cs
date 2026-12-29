@@ -263,45 +263,40 @@ public sealed class Display
         // uses; without, the FPS limit paces drawing by itself.
         _graphics.SynchronizeWithVerticalRetrace = Waits(cfg);
         _appliedDisplay = DisplayKey();
+        bool front = InFront();
         _graphics.ApplyChanges();
+        if (front && !InFront())
+            Raise();
+        Presentation.Ui.UiScreens.WindowChanged();
         ScreensChosen?.Invoke();   // (the window takes its new shape by itself, once the system has turned)
         if (MinWindow && !OperatingSystem.IsAndroid())
             try { SDL_SetWindowMinimumSize(_window.Handle, kMinWindowWidth, kMinWindowHeight); }
             catch (Exception ex) { GameLog.LogOnce("minsize", "window minimum size: " + ex.Message); }
     }
 
-    /// <summary>
-    /// The launcher asks for the options with no game window, and MonoGame knows no display modes without one: the main
-    /// screen's are asked of SDL, so that the Resolution line offers the same sizes as in the game.
-    /// </summary>
-    public static void ListSizes()
+    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern uint SDL_GetWindowFlags(IntPtr window);
+
+    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void SDL_RaiseWindow(IntPtr window);
+
+    // The window has the keyboard: one that had it keeps it when it is made again (from the full screen to a window).
+    private bool InFront()
     {
-        if (OperatingSystem.IsAndroid())   // (the whole screen: no window, no video mode)
-            return;
-        const uint Video = 0x20;
-        try
+        const uint InputFocus = 0x200;
+        try { return !OperatingSystem.IsAndroid() && (SDL_GetWindowFlags(_window.Handle) & InputFocus) != 0; }
+        catch (Exception ex)
         {
-            if (SDL_InitSubSystem(Video) != 0)
-                return;   // (no screen: only "Auto" and the usual size)
-            for (int i = 0, n = SDL_GetNumDisplayModes(0); i < n; i++)
-                if (SDL_GetDisplayMode(0, i, out var m) == 0 && m.Width >= 640 && m.Height >= 480)
-                    Presentation.Settings.GameSettings.AddSize($"{m.Width}x{m.Height}");
-            SDL_QuitSubSystem(Video);
+            GameLog.LogOnce("front", "the window in front: " + ex.Message);
+            return false;
         }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
     }
 
-    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int SDL_InitSubSystem(uint flags);
-
-    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
-    private static extern void SDL_QuitSubSystem(uint flags);
-
-    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int SDL_GetNumDisplayModes(int display);
-
-    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
-    private static extern int SDL_GetDisplayMode(int display, int index, out SdlDisplayMode mode);
+    private void Raise()
+    {
+        try { SDL_RaiseWindow(_window.Handle); }
+        catch (Exception ex) { GameLog.LogOnce("raise", "the window put in front: " + ex.Message); }
+    }
 
     private static bool IsMode(int width, int height)
     {

@@ -17,7 +17,7 @@ A kind of sprite added by a mod (an enemy, a boss, a person, an object). Derive 
 |---|---|
 | `virtual Abilities Abilities { get; }` | What it can do besides walking and touching, for the strategies that go by it ([Squad](Squad)). |
 | `virtual Box? Body { get; }` | Its body for touching, of any size, instead of one of the game's shapes: a box from the sprite's place (0, 0: the top left of its 16 x 16 body; as [Sprite.Body](Sprite)). A boss 96 wide and 80 high standing on its feet: `new Box(-40, -64, 96, 80)`. Null: the game's. |
-| `virtual int ContactDamage { get; }` | Damage dealt to Link on contact, as the game's damage classes: 0 = none... 1 = half a heart (green soldier), 2 = one heart, 3 = two hearts, 4 = four hearts... Lowered by Link's mail like the game's enemies. |
+| `virtual int ContactDamage { get; }` | Damage dealt to Link on contact ([Sprite.CheckContactWithLink](Sprite)): one of the game's ten damage classes, which are not in order. 2 = none, 0 = a quarter of a heart, 1 = half a heart (green soldier), 3 = one heart, 5 = two hearts, 8 = three, 6 = four, 9 = eight; Link's mail lowers all of them but 1. 4 = one heart, 7 = four, that the mail lowers less or not at all. The exact numbers, and other ones: [EnemyRules](EnemyRules). |
 | `string FullId { get; }` | "ModId.TypeId". |
 | `virtual int Health { get; }` | Health when spawned (the fighter sword takes 2, the master sword 4...). |
 | `virtual HitBoxShape? HitBoxShape { get; }` | The game hit box shape instead of the borrowed type's: [HitBoxShape.Box16x16](HitBoxShape) on the body, [HitBoxShape.Box24x24](HitBoxShape) around it, [HitBoxShape.Box32x28](HitBoxShape) (a 32 x 32 picture drawn by Sprite.Draw), [HitBoxShape.Box48x48](HitBoxShape). Null: keep it. |

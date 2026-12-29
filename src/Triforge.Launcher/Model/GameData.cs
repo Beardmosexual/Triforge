@@ -143,7 +143,7 @@ public static class GameData
             var e = new Entry
             {
                 Sha1 = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(20)),
-                Name = free, Label = b.Label, Language = b.Language, Builder = b.Edited ? b.Builder : GameDataBuilder.Version,
+                Name = free, Label = b.Label, Language = b.Language, Builder = b.Edited ? b.Builder : GameDataBuilder.VersionOf(b.Language),
                 Added = DateTime.Now, Edited = true, Base = b.Sha1,
             };
             Directory.CreateDirectory(e.Folder);
@@ -192,7 +192,7 @@ public static class GameData
             var e = new Entry
             {
                 Sha1 = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(20)),
-                Name = free, Label = b.Label, Language = b.Language, Builder = GameDataBuilder.Version,
+                Name = free, Label = b.Label, Language = b.Language, Builder = GameDataBuilder.VersionOf(b.Language),
                 Added = DateTime.Now, Edited = true, Base = b.Sha1,
             };
             string making = e.Folder + ".making";
@@ -323,7 +323,7 @@ public static class GameData
     }
 
     /// <summary>The kinds of files a hack is given as: its patch, or the .zip it was downloaded in.</summary>
-    public static readonly string[] PatchExtensions = { ".ips", ".zip" };
+    public static readonly string[] PatchExtensions = [.. Rom.PatchExtensions, ".zip"];
 
     private const int kLargestPatch = 0x800000;
 
@@ -331,7 +331,7 @@ public static class GameData
     // player's own USA ROM, added before. InvalidDataException with what to tell the player.
     private static byte[] RomOf(byte[] file)
     {
-        var patches = Ips.Is(file) ? new List<byte[]> { file } : file.AsSpan().StartsWith("PK\x3\x4"u8) ? PatchesIn(file) : null;
+        var patches = Rom.IsPatch(file) ? new List<byte[]> { file } : file.AsSpan().StartsWith("PK\x3\x4"u8) ? PatchesIn(file) : null;
         if (patches == null)
             return file;
         if (Find(RomVersions.UsaSha1) is not { Edited: false } usa || !File.Exists(usa.RomPath))
@@ -345,7 +345,7 @@ public static class GameData
             if (hack.Version is { Hack: not null, Supported: true })
                 return hack.ToArray();
         }
-        throw new InvalidDataException($"This patch is not one Triforge knows, or it is damaged. It plays {Listed(Hacks)}.");
+        throw new InvalidDataException($"This patch is not one Triforge knows, or it is damaged. Triforge plays: {Listed(Hacks)}.");
     }
 
     private static List<byte[]> PatchesIn(byte[] file)
@@ -354,7 +354,7 @@ public static class GameData
         try
         {
             using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(file));
-            foreach (var e in zip.Entries.Where(e => e.Name.EndsWith(".ips", StringComparison.OrdinalIgnoreCase)).Take(8))
+            foreach (var e in zip.Entries.Where(e => Rom.PatchExtensions.Any(x => e.Name.EndsWith(x, StringComparison.OrdinalIgnoreCase))).Take(8))
             {
                 if (e.Length > kLargestPatch)
                     continue;
@@ -366,7 +366,7 @@ public static class GameData
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException) { throw new InvalidDataException("This .zip could not be read: it may be damaged. Download it again."); }
         if (found.Count == 0)
-            throw new InvalidDataException("There is no patch (.ips) in this .zip. If your ROM is in it, take it out first.");
+            throw new InvalidDataException("There is no patch (.ips or .ups) in this .zip. If your ROM is in it, take it out first.");
         return found;
     }
 
@@ -431,7 +431,7 @@ public static class GameData
             throw new InvalidDataException("The game's data could not be made from this ROM: " + ex.Message);
         }
         var before = Read(rom.Sha1);
-        var e = new Entry { Sha1 = rom.Sha1, Name = before?.Name, Label = v.Label, Language = v.Language, Builder = GameDataBuilder.Version, Added = before?.Added ?? DateTime.Now };
+        var e = new Entry { Sha1 = rom.Sha1, Name = before?.Name, Label = v.Label, Language = v.Language, Builder = GameDataBuilder.VersionOf(v.Language), Added = before?.Added ?? DateTime.Now };
         Directory.CreateDirectory(e.Folder);
         File.WriteAllBytes(e.RomPath, file);
         string tmp = e.DataPath + ".new";

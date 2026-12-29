@@ -55,6 +55,20 @@ public sealed partial class MainWindow
                     foreach(var p in cells)parts[(p,true)]=cells;
                 }
             }
+            // The same stamped flat: known by its whole pattern.
+            foreach(var a in NativeStamps())
+            {
+                var tiles=new List<(int x,int y,int id)>();
+                for(int y=0;y<a.GetLength(0);y++)for(int x=0;x<a.GetLength(1);x++)if(a[y,x]>=0)tiles.Add((x,y,a[y,x]));
+                if(tiles.Count<2)continue;
+                for(int y=0;y<=_height-a.GetLength(0);y++)for(int x=0;x<=_width-a.GetLength(1);x++)
+                {
+                    if(upper[y+tiles[0].y,x+tiles[0].x]!=tiles[0].id)continue;
+                    if(!tiles.TrueForAll(t=>upper[y+t.y,x+t.x]==t.id && !parts.ContainsKey((new(x+t.x,y+t.y),true))))continue;
+                    var cells=tiles.ConvertAll(t=>new PixelPoint(x+t.x,y+t.y));
+                    foreach(var p in cells)parts[(p,true)]=cells;
+                }
+            }
             return parts;
         }
 

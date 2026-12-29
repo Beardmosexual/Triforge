@@ -293,7 +293,7 @@ public sealed partial class RomLayout
 
     /// <summary>
     /// Parallel Worlds 1.23, a hack of the USA's ROM: its rooms, their first layouts and their sprites' list moved, the
-    /// rest where the USA's is. Its data only: its code's own changes are not in the game's code yet.
+    /// rest where the USA's is. What its code does otherwise: the game's CodeRevision "pw".
     /// </summary>
     public static readonly RomLayout ParallelWorlds = MakeParallelWorlds();
 
@@ -397,6 +397,7 @@ public sealed partial class RomLayout
             new("kWishPond2_OamFlags", false, 0x89849C, 76),
             new("kPikit_DrawGrabbedItem_Flags", false, 0x8DD853, 5),
             new("kWishPondMsgs", false, 0x86C9BE, 5),
+            new("kVelocityToAngle_Past", false, 0x9DF614, 25), new("kPrepLanmolas_Past", false, 0x85A37A, 1),   // (read past the two tables' ends)
             // its status display and its item menu (the game's Hud.ParallelWorlds.cs)
             new("kPw_StatusTemplate", true, 0x8DFE77, 140),
             new("kPw_MagicGauge", false, 0x8DFDEF, 132),

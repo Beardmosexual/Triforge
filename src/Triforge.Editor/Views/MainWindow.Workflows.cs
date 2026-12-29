@@ -16,7 +16,8 @@ public sealed partial class MainWindow
     private ScrollViewer _pinScroll;
     private readonly StackPanel _pinsRow=new(){Orientation=Orientation.Horizontal,Spacing=4};
     internal readonly ToggleButton StampMode=new(){Content="Stamp"}, PaintMode=new(){Content="Paint"}, GenerateMode=new(){Content="Generate"};
-    internal readonly ToggleButton LibraryLayout=new(){Content="A · Tool library"}, CanvasLayout=new(){Content="B · Canvas first"};
+    internal readonly ToggleButton LibraryLayout=new(){Content="Side panel"}, CanvasLayout=new(){Content="Bar below"};
+    private Control _layouts;
     private readonly Button _inspectorToggle=new(){Content="Settings"};
     private readonly List<string> _favorites=["Dirt path","Lake","Cliff","Grove","Meadow","Biome brush","Hills & ramps","Bridges & tunnels","Structures"];
     private bool _canvasFirst, _collapsed;
@@ -71,10 +72,13 @@ public sealed partial class MainWindow
         ToolTip.SetTip(PaintMode,"Paint terrain directly on this map (T)");
         ToolTip.SetTip(GenerateMode,"Choose a generator and review its settings before creating anything");
         foreach(var b in new Button[]{StampMode,PaintMode,BuildMode,GenerateMode,_inspectorToggle}) _modesRow.Children.Add(b);
-        var layouts=new StackPanel{Orientation=Orientation.Horizontal,Spacing=4,Children={LibraryLayout,CanvasLayout}};
-        var bar=new DockPanel{Margin=new Thickness(10,4),Children={Docked(layouts,Dock.Right),_modesRow}};
+        ToolTip.SetTip(LibraryLayout,"The brushes and their settings in a panel at the left");
+        ToolTip.SetTip(CanvasLayout,"More room for the map: your brushes in a bar below it");
+        _layouts=new StackPanel{Orientation=Orientation.Horizontal,Spacing=4,Children={LibraryLayout,CanvasLayout}};
+        var line=new Border{Width=1,Background=Ui.Line,Margin=new Thickness(4,4,10,4)};
+        var bar=new DockPanel{Margin=new Thickness(0,4,10,4),Children={Docked(_layouts,Dock.Right),Docked(line,Dock.Left),_modesRow}};
         ArrangeWorkspace();
-        return new Border{Background=Ui.Head,Child=bar};
+        return bar;
     }
 
     private void ChangeLayout(bool canvas)
@@ -128,6 +132,7 @@ public sealed partial class MainWindow
         PaintMode.IsChecked=paint && !generating && !building;
         GenerateMode.IsChecked=GeneratorsOpen || generating;
         PaintMode.IsEnabled=GenerateMode.IsEnabled=TerrainTools;
+        _layouts.IsVisible=GeneratorsOpen || paint && !generating && !building;   // (nothing to arrange for the others)
         LibraryLayout.IsChecked=!_canvasFirst;
         CanvasLayout.IsChecked=_canvasFirst;
         _inspectorToggle.IsVisible=_canvasFirst && paint && !generating && !building;

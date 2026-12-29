@@ -141,12 +141,14 @@ public sealed class ScoreCard
         (Scoring, Fight, Tally, Lines) = (scoring, fight, tally, lines);
         (Points, Most) = (lines.Sum(l => l.Points), lines.Sum(l => l.Most));
         Grade = scoring.GradeOf(Share);
+        Title = fight;
     }
 
     /// <summary>How it was scored.</summary>
     public Scoring Scoring { get; }
     /// <summary>Which fight; null: none was named.</summary>
     public string Fight { get; }
+    internal string Title { get; set; }   // the fight as it is written on the page of the results
     /// <summary>What was counted.</summary>
     public FightTally Tally { get; }
     /// <summary>The points, rule by rule.</summary>

@@ -81,6 +81,16 @@ public sealed partial class MainWindow
         private WriteableBitmap _overlay;
         internal Sketch Current;
         internal bool Accepted;
+        private bool _throwAway,_asking;
+        private int _kept;   // (the version kept in a file, or the one it began with)
+        private async Task AskClose()
+        {
+            if(_asking)return;
+            _asking=true;
+            try{if(await Dialogs.Ask(this,"Throw this sketch away?","What you have painted is not in the world yet. Save draft keeps it for later.","Throw it away","Keep painting")!=0)return;}
+            finally{_asking=false;}
+            _throwAway=true;Close();
+        }
         internal Task Pending=Task.CompletedTask;
         internal Ink Brush=>(Ink)Tool.SelectedIndex;
         private static Button Btn(string name,Action action)
@@ -169,7 +179,11 @@ public sealed partial class MainWindow
             var inspector=new DockPanel{Width=292,Background=Ui.Island,Children={
                 Docked(actions,Dock.Bottom),new ScrollViewer{Content=controls,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}}};
             Content=new DockPanel{Children={Docked(bar,Dock.Top),Docked(_status,Dock.Bottom),Docked(inspector,Dock.Left),View}};
-            Closing+=(_,e)=>e.Cancel=_busy;
+            Closing+=(_,e)=>{
+                if(_busy){e.Cancel=true;return;}
+                if(Accepted || SelfTesting || _throwAway || _at==_kept)return;
+                e.Cancel=true;_=AskClose();
+            };
             Closed+=(_,_)=>{_closed=true;DisposePreview();_overlay?.Dispose();foreach(var image in _thumbnails)image.Dispose();};
             Record("Original");
         }

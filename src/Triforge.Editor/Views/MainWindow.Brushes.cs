@@ -33,16 +33,20 @@ public sealed partial class MainWindow
         UpdateHint();
         _state.Text = TerrainTools ? "Terrain tools enabled. T opens Paint. J opens stamps." : "Terrain tools disabled. Existing maps and stamps are preserved.";
     }
+    // The room stamps, and the trees and plants of Paint, cover one another from their base.
     internal bool SortStamps = true;
+    // The pencil's own stamps stand on the map like scenery (Link walks behind their top): a choice, off at first.
+    internal bool PencilDepth;
     private string DepthKey => $"{OpenKey}/{(UpperPainting ? 1 : 0)}/{Painted.GetLength(1)}/{Painted.GetLength(0)}";
     private Dictionary<int,DecorBook.Mark> _marksBefore, _marksNow;
     private string _legacyTerrainId;
 
-    private CheckBox SortBox()
+    private CheckBox SortBox(bool room)
     {
-        var box = new CheckBox { Content = "Y-sort stamps by base", FontSize = 12, IsChecked = SortStamps };
-        ToolTip.SetTip(box, "On the same layer, lower stamps cover higher ones. Turn off to paint over anything. Does not change player movement.");
-        box.Click += (_,_) => SortStamps = box.IsChecked == true;
+        var box = new CheckBox { Content = room ? "Y-sort stamps by base" : "Stamps stand up", FontSize = 12, IsChecked = room ? SortStamps : PencilDepth };
+        ToolTip.SetTip(box, room ? "On the same layer, lower stamps cover higher ones. Turn off to paint over anything. Does not change player movement."
+            : "For trees and signs: Link walks behind the top of what you stamp, and a stamp lower on the map covers a higher one. Turned off, a stamp is flat ground.");
+        box.Click += (_,_) => { if (room) SortStamps = box.IsChecked == true; else PencilDepth = box.IsChecked == true; };
         return box;
     }
 
@@ -59,8 +63,8 @@ public sealed partial class MainWindow
     {
         if (_marksNow == null) return true;
         int key = (y << 16) | x;
-        if (!TerrainTools || _brush.Length == 1) { _marksNow.Remove(key); return true; }
-        if (SortStamps && _marksNow.TryGetValue(key, out var old) && old.Tile == Painted[y,x] && old.Foot > foot) return false;
+        if (!TerrainTools || !PencilDepth || _brush.Length == 1) { _marksNow.Remove(key); return true; }
+        if (_marksNow.TryGetValue(key, out var old) && old.Tile == Painted[y,x] && old.Foot > foot) return false;
         _marksNow[key] = new(tile,foot,Stamp:stamp);
         return true;
     }
@@ -92,7 +96,7 @@ public sealed partial class MainWindow
         else _decor.Depth[key] = new(marks);
     }
 
-    private bool _spaceCopies = true;
+    internal bool SpaceCopies;   // (a choice: a drag paints at every tile, as it always did)
     private CheckBox _edgeToggle;
     internal bool GrowEdges;
     private bool EdgeReady => _brush.GetLength(0) == 3 && _brush.GetLength(1) == 3 && _brush.Cast<int>().All(t => t >= 0);
@@ -142,7 +146,7 @@ public sealed partial class MainWindow
         return _brush[row,col];
     }
 
-    private bool Spaced => TerrainTools && _spaceCopies && _brush.Length > 1;
+    private bool Spaced => TerrainTools && SpaceCopies && _brush.Length > 1;
     private bool _spacedStroke;
     private PixelPoint _repeatOrigin, _repeatLast;
 
@@ -152,14 +156,14 @@ public sealed partial class MainWindow
             HorizontalContentAlignment = HorizontalAlignment.Center };
         ToolTip.SetTip(build, "Start with your current brush. Right-drag the map first to sample a block.");
         build.Click += (_, _) => _ = BuildBrush();
-        var spaced = new CheckBox { Content = "Space copies by brush size", IsChecked = _spaceCopies, FontSize = 12 };
+        var spaced = new CheckBox { Content = "Space copies by brush size", IsChecked = SpaceCopies, FontSize = 12 };
         ToolTip.SetTip(spaced, "Drag with the pencil to repeat whole objects. Turn off to paint at every tile.");
-        spaced.IsCheckedChanged += (_, _) => { _spaceCopies = spaced.IsChecked == true; UpdateHint(); };
+        spaced.IsCheckedChanged += (_, _) => { SpaceCopies = spaced.IsChecked == true; UpdateHint(); };
         _edgeToggle = new CheckBox { Content = "Grow terrain from 3 × 3", FontSize = 12 };
         ToolTip.SetTip(_edgeToggle, "Pick a filled 3 × 3 block with corners, edges and a center. Drag the pencil or rectangle to stretch its borders. Pencil strokes of the same terrain join.");
         SyncEdgeToggle();
         _edgeToggle.Click += (_, _) => { GrowEdges = _edgeToggle.IsChecked == true; UpdateHint(); };
-        return new StackPanel { Margin = new Thickness(4, 2, 4, 0), Children = { build, spaced, SortBox(), _edgeToggle } };
+        return new StackPanel { Margin = new Thickness(4, 2, 4, 0), Children = { build, spaced, SortBox(false), _edgeToggle } };
     }
 
     // Work in brush-size grid coordinates. Interpolate there so a fast diagonal never

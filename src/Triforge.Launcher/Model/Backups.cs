@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using Triforge.RomData;
 
 namespace Triforge.Launcher.Model;
 
@@ -64,20 +65,28 @@ public static class Backups
     }
 
     /// <summary>
-    /// Puts these game files in place of the profile's (a copy of the ones there is made first). Throws when the file
-    /// is not game files (no sram.dat in it).
+    /// Puts these game files in place of the profile's (a copy of the ones there is made first): the game's, and each
+    /// hack's in its own folder; those of a game the file does not hold stay. Throws when the file is not game files (no
+    /// sram.dat where a game has it).
     /// </summary>
     public static void Restore(Profile p, Stream from)
     {
         using var zip = new ZipArchive(from, ZipArchiveMode.Read);
-        if (!zip.Entries.Any(e => e.Name == "sram.dat"))
+        // a path's game: the hack whose folder it is in, else "" (the game itself)
+        string[] hacks = RomVersions.Hacks.Select(v => v.OwnSaves).Distinct().ToArray();
+        string GameOf(string path) => hacks.FirstOrDefault(h => string.Equals(path.Split('/', '\\')[0], h, StringComparison.OrdinalIgnoreCase)) ?? "";
+        var held = hacks.Append("").Where(h => zip.GetEntry(h.Length == 0 ? "sram.dat" : h + "/sram.dat") != null).ToHashSet();
+        if (held.Count == 0)
             throw new InvalidDataException("these are not Triforge game files (no sram.dat in it)");
         Make(p, trim: false);   // (the copy being brought back may be the oldest: none goes now)
         string root = Path.GetFullPath(p.AllSavesFolder) + Path.DirectorySeparatorChar;
-        if (Directory.Exists(p.AllSavesFolder))
-            Directory.Delete(p.AllSavesFolder, true);
         Directory.CreateDirectory(p.AllSavesFolder);
-        foreach (var e in zip.Entries.Where(e => !e.FullName.EndsWith('/')))
+        foreach (var f in new DirectoryInfo(p.AllSavesFolder).GetFileSystemInfos().Where(f => held.Contains(f is DirectoryInfo ? GameOf(f.Name) : "")))
+            if (f is DirectoryInfo dir)
+                dir.Delete(true);
+            else
+                f.Delete();
+        foreach (var e in zip.Entries.Where(e => !e.FullName.EndsWith('/') && held.Contains(GameOf(e.FullName))))
         {
             string to = Path.GetFullPath(Path.Combine(p.AllSavesFolder, e.FullName));
             if (!to.StartsWith(root, StringComparison.Ordinal))

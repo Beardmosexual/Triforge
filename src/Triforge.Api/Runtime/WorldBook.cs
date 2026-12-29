@@ -159,7 +159,7 @@ internal sealed class WorldBook
             {
                 if (ts.Surfaces != null) sets[ts.Id] = (SurfaceRecipe.Image(ts.Surfaces), ts.Types ?? Array.Empty<int>());
                 else if (ts.Picture is { Length: > 0 } p && File.Exists(Path.Combine(folder, p)))
-                    sets[ts.Id] = (ModImage.Load(Path.Combine(folder, p), 16, 16), ts.Types ?? Array.Empty<int>());
+                    sets[ts.Id] = (BlendArt.Is(p) ? BlendArt.Image(File.ReadAllBytes(Path.Combine(folder, p))) : ModImage.Load(Path.Combine(folder, p), 16, 16), ts.Types ?? Array.Empty<int>());
             }
             catch (Exception e) { Game.Log.Error("World", $"Tileset {ts.Id} ({ts.Name}): " + e.Message); }
         foreach (var m in book.Maps)
@@ -183,7 +183,8 @@ internal sealed class WorldBook
             catch (Exception e) { Game.Log.Error("World", $"Map {m.Id} ({m.Name}): " + e.Message); }
         }
 #if TRIFORGE_ENGINE
-        OpenBorders.Load(book,MapEventRunner.Instance.Book,terrain);
+        try { OpenBorders.Load(book,MapEventRunner.Instance.Book,terrain); }
+        catch (Exception e) { Game.Log.Error("World", "The maps' open borders: " + e.Message); }
 #endif
         // the game's own areas' upper layers
         foreach (var u in book.AreaUppers ?? new())
@@ -274,7 +275,7 @@ internal sealed class WorldBook
     {
 #if TRIFORGE_ENGINE
         if(s_maps.Count==0 && !RoomBook.HasEffects)return;
-        if(RoomRelief.Any && Game.Memory.main_module_index==7 && Game.Memory.submodule_index==0)
+        if(RoomRelief.Any && RoomRelief.Shown)
             RoomRelief.Frame(Game.Memory.dungeon_room_index);
 #else
         if (s_maps.Count == 0) return;
@@ -340,7 +341,7 @@ internal sealed class BookTileset
 {
     public int Id { get; set; }
     public string Name { get; set; }
-    /// <summary>Its picture beside the game data ("zelda3_tilesets/1.png").</summary>
+    /// <summary>Its picture beside the game data ("zelda3_tilesets/1.png"; a painted map's: "zelda3_tilesets/blend-2-1.tfblend", <see cref="BlendArt"/>).</summary>
     public string Picture { get; set; }
     /// <summary>Locally reconstructed surface tiles, in map tile order. Never saved as pictures.</summary>
     public List<SurfaceRecipe> Surfaces { get; set; }
@@ -349,6 +350,8 @@ internal sealed class BookTileset
 
     public const string Folder = "zelda3_tilesets";
     public static string PictureOf(int id) => $"{Folder}/{id}.png";
+    /// <summary>What the painting tools blended for a map, kept without the game's pictures.</summary>
+    public static string BlendOf(int map, int id) => $"{Folder}/blend-{map}-{id}{BlendArt.Extension}";
 }
 
 /// <summary>A game area's upper layer: its tiles drawn over Link (RPG Maker's upper layer).</summary>
@@ -415,6 +418,9 @@ internal sealed class BookMap
 
     /// <summary>Its upper layer (RPG Maker's: drawn over Link; <see cref="BookUpper"/>'s coding), null: none.</summary>
     public string Upper { get; set; }
+
+    /// <summary>What its bushes, grass and rocks hide, by tile (null: nothing).</summary>
+    public List<OverworldSecret> Secrets { get; set; }
 
     /// <summary>A tile of the editor's: an own tile is <see cref="OwnBase"/> + its number in the map's tileset.</summary>
     public const int OwnBase = 0x10000;
@@ -493,6 +499,8 @@ internal sealed class BookMap
         for (int y = 0; y < ch * 32; y++)
             for (int x = 0; x < cw * 32; x++)
                 w.SetTile(0, x, y, x < Width && y < Height ? (GameTile(tiles[y * Width + x]) is var t && t >= OwnBase ? ground : t) : solid);
+        foreach (var s in Secrets ?? new())
+            if (s.X >= 0 && s.Y >= 0 && s.X < Width && s.Y < Height) w.AddSecret(0, s.X, s.Y, s.What);
         return w;
     }
 }

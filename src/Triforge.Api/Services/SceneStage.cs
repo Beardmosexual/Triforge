@@ -38,9 +38,18 @@ internal static class SceneStage
     public static double Held;         // how long the skip button was held, 0 to 1
     public static int Sign;            // frames the skip sign is still seen
 
-    public static void Say(string words, double seen) => (s_words, s_seen) = (words, seen);
+    public static void Say(string words, double seen)
+    {
+        if (words != null)
+            Show();
+        (s_words, s_seen) = (words, seen);
+    }
 
-    public static void Begin()
+    /// <summary>A scene begins.</summary>
+    public static void Begin() => s_used = true;
+
+    /// <summary>It has something over the picture (one that only leads people about draws nothing: the picture is made as without it).</summary>
+    public static void Show()
     {
         s_used = true;
         if (s_installed)
@@ -50,10 +59,12 @@ internal static class SceneStage
         HudDrawings.Instance.AddFixed(Over);
     }
 
-    /// <summary>No scene any more: all of it goes.</summary>
-    public static void End(bool atOnce)
+    /// <summary>The scene is over: all it had goes. <paramref name="shakes"/>: the ground still shakes to its end (its last step).</summary>
+    public static void End(bool atOnce, bool shakes = false)
     {
-        (Watched, Shaking, Held, Sign) = (null, 0, 0, 0);
+        (Watched, Held, Sign) = (null, 0, 0);
+        if (!shakes)
+            Shaking = 0;
         Say(null, 0);
         int frames = atOnce ? 0 : 30;
         if (Bars.End > 0) Bars.To(0, frames);
@@ -131,9 +142,24 @@ internal static class SceneStage
         }
         if (Sign <= 0)
             return;
-        float seen = Math.Min(1, Sign / 15f), right = p.GameView.Right - 10 * u, top = p.GameView.Y + 8 * u;
-        string text = $"Hold {GameCutscenes.Instance.SkipButton} to skip";
-        FightDrawing.Written(p, text, right, top, 8 * u, Microsoft.Xna.Framework.Color.White * seen, 1);
+        float seen = Math.Min(1, Sign / 15f), right = p.GameView.Right - 10 * u, top = p.GameView.Y + 8 * u, x = right;
+        // (from its end: the words, and between them the button as the player has it, a key or the controller's)
+        var button = GameCutscenes.Instance.SkipButton;
+        bool drawn = System.Numerics.BitOperations.IsPow2((int)button);
+        string[] words = Language.Say("Hold {0} to skip").Split("{0}");
+        p.Alpha = seen;
+        for (int i = words.Length - 1; i >= 0; i--)
+        {
+            string text = i > 0 && !drawn ? button + words[i] : words[i];
+            FightDrawing.Written(p, text, x, top, 8 * u, Microsoft.Xna.Framework.Color.White, 1);
+            x -= FightDrawing.TextWide(p, text, 8 * u);
+            if (i == 0 || !drawn)
+                continue;
+            x -= p.GameButton(button, 0, 0, false) + 1.5f * u;
+            p.GameButton(button, x, top + 4.5f * u);
+            x -= 1.5f * u;
+        }
+        p.Alpha = 1;
         int wide = (int)(60 * u);
         p.Fill(new Rectangle((int)right - wide, (int)(top + 11 * u), wide, (int)(2 * u)), Microsoft.Xna.Framework.Color.White * (0.25f * seen));
         p.Fill(new Rectangle((int)right - wide, (int)(top + 11 * u), (int)(wide * Held), (int)(2 * u)), UiTheme.Gold * seen);

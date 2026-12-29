@@ -11,9 +11,10 @@ namespace Triforge.Modding;
 /// <summary>
 /// The engine's drawing of a menu a mod described (<see cref="ModMenu"/>): its title, its lines one under the other
 /// in a scrolling panel (headers, texts, pictures, switches, choices, sliders, buttons, submenus), and on the right
-/// the help of the selected line. Up / down skip to the lines the player can use; left / right change a value;
-/// A / Enter / a click uses it; the wheel scrolls; B / Escape closes. What a line does is the mod's code: a throw
-/// is logged under the mod's id and the line does nothing.
+/// the help of the selected line. Up / down skip to the lines the player can use; left / right change a switch or move a
+/// slider's cursor, which the mouse and a finger drag; a choice opens the list of them all; A / Enter / a click uses a line;
+/// the wheel scrolls; B / Escape closes. What a line does is the mod's code: a throw is logged under the mod's id and the
+/// line does nothing.
 /// </summary>
 internal sealed class ModMenuScreen : UiScreen
 {
@@ -23,6 +24,9 @@ internal sealed class ModMenuScreen : UiScreen
     private int _sel = -1;
     private float _scroll, _contentH;
     private readonly List<(int line, Rectangle rect)> _hit = new();
+    private readonly Dictionary<int, Rectangle> _values = new();   // where a line's value is
+    private readonly BarDrag _bars = new();
+    private bool _listOpen;
     private Rectangle _listRect;
 
     public override bool KeepsSound => _menu.KeepsSound;
@@ -68,12 +72,20 @@ internal sealed class ModMenuScreen : UiScreen
 
     internal override bool TouchSized => true;
     internal override bool TouchBack => true;
+    internal override bool TakesDrag => _bars.Holds;
 
     public override void Update(UiInput input)
     {
         if (_left && _menu.Again != null)
             _menu = _menu.Again();
         _left = false;
+        if (_bars.Update(input) is var (at, notch) && Usable(at) && _menu.Lines[at] is { Kind: ModMenu.Kind.Slider } slider)
+        {
+            _sel = at;
+            Slide(slider, slider.Min + notch * slider.Step);
+        }
+        if (_bars.Holds)
+            return;
         if (input.Back)
         {
             Close();
@@ -102,17 +114,16 @@ internal sealed class ModMenuScreen : UiScreen
                 {
                     _sel = line;
                     var l = _menu.Lines[line];
-                    // A click on a slider sets it where the bar was clicked; elsewhere it uses the line.
-                    if (l.Kind == ModMenu.Kind.Slider && _sliderBars.TryGetValue(line, out var bar) && bar.Contains(input.Mouse))
-                    {
-                        int v = l.Min + (int)Math.Round((double)(input.Mouse.X - bar.X) / bar.Width * (l.Max - l.Min) / l.Step) * l.Step;
-                        Safe("slider", () => l.SetInt(Math.Clamp(v, l.Min, l.Max)));
-                    }
-                    // a finger: the name only shows its help, a choice's left half goes back
-                    else if (input.Touch && l.Kind is ModMenu.Kind.Toggle or ModMenu.Kind.Choice && input.Mouse.X < rect.X + rect.Width * 0.5f)
-                        { }
-                    else if (input.Touch && l.Kind == ModMenu.Kind.Choice && input.Mouse.X < rect.X + rect.Width * 0.75f)
-                        Change(l, -1, true);
+                    bool onValue = _values.TryGetValue(line, out var value) && input.Mouse.X >= value.X;
+                    if (input.Touch && !onValue && l.Kind is ModMenu.Kind.Toggle or ModMenu.Kind.Choice)
+                        { }   // a finger: the name only shows its help
+                    else if (onValue && l.Kind == ModMenu.Kind.Toggle)
+                        Safe(l.Label, () =>   // the case it is on
+                        {
+                            bool on = input.Mouse.X >= value.Center.X;
+                            if (l.GetBool() != on)
+                                l.SetBool(on);
+                        });
                     else
                         Change(l, 1, true);
                 }
@@ -138,7 +149,25 @@ internal sealed class ModMenuScreen : UiScreen
     private float _selY, _selH;   // the chosen line in the page
 
     private bool _keepSelectedInView = true;
-    private readonly Dictionary<int, Rectangle> _sliderBars = new();
+
+    private void Slide(ModMenu.Line l, int to) => Safe(l.Label, () =>
+    {
+        to = Math.Clamp(to, l.Min, l.Max);
+        if (l.GetInt() != to)
+            l.SetInt(to);
+    });
+
+    // All the choices of a line, in a list over it.
+    private void OpenList(ModMenu.Line l)
+    {
+        int line = _sel, now = 0;
+        Safe(l.Label, () => now = Math.Clamp(l.GetInt(), 0, l.Choices.Length - 1));
+        var screen = new ChoiceListScreen(() => _values.GetValueOrDefault(line), l.Choices.Select((c, i) => (i, c)), now,
+            v => { if (v != now) Safe(l.Label, () => l.SetInt(v)); });
+        _listOpen = true;
+        screen.Closed += () => _listOpen = false;
+        UiScreens.Open(screen);
+    }
 
     // What left / right / A do to a line.
     private void Change(ModMenu.Line l, int dir, bool press)
@@ -150,15 +179,15 @@ internal sealed class ModMenuScreen : UiScreen
                 Safe(l.Label, () => l.SetBool(!l.GetBool()));
                 break;
             case ModMenu.Kind.Choice:
-                Safe(l.Label, () =>
-                {
-                    int n = l.Choices.Length;
-                    l.SetInt(((l.GetInt() + dir) % n + n) % n);
-                });
+                OpenList(l);
                 break;
             case ModMenu.Kind.Slider:
                 if (!press)
-                    Safe(l.Label, () => l.SetInt(Math.Clamp(l.GetInt() + dir * l.Step, l.Min, l.Max)));
+                {
+                    int now = l.Min;
+                    Safe(l.Label, () => now = l.GetInt());
+                    Slide(l, now + dir * l.Step);
+                }
                 break;
             case ModMenu.Kind.Button:
                 if (press)
@@ -232,7 +261,8 @@ internal sealed class ModMenuScreen : UiScreen
         _scroll = Math.Clamp(_scroll, 0, Math.Max(0, total - _listRect.Height));
 
         _hit.Clear();
-        _sliderBars.Clear();
+        _values.Clear();
+        _bars.Clear();
         float y = _listRect.Y - _scroll;
         if (p.Touching)   // (under a finger the lines slide out of the panel; else only the whole ones show)
             p.Clip(_listRect);
@@ -266,9 +296,23 @@ internal sealed class ModMenuScreen : UiScreen
                 p.Paragraph(l.Help, hx, hy, hw, UiTheme.Text, UiTextSize.Normal, (int)((help.Bottom - hy - 20 * S) / p.LineHeight(UiTextSize.Normal)));
         }
 
-        p.Hints(M, p.Height - 42 * S, (EngineTexts.KeysUpDown, EngineTexts.HintChoose), (EngineTexts.KeysLeftRight, EngineTexts.HintChange),
-            (EngineTexts.KeysConfirm, EngineTexts.HintSelect), (EngineTexts.KeysBack, EngineTexts.HintBack));
+        var hints = new List<(string, string)> { (EngineTexts.KeysUpDown, EngineTexts.HintChoose) };
+        if (_listOpen)
+            hints.Add((EngineTexts.KeysConfirm, EngineTexts.HintSelect));
+        else if (_sel >= 0 && Keys(lines[_sel]) is { } keys)
+            hints.Add(keys);
+        hints.Add((EngineTexts.KeysBack, EngineTexts.HintBack));
+        p.Hints(M, p.Height - 42 * S, hints.ToArray());
     }
+
+    // What changes a line: left and right, or what opens its list, its page.
+    private static (string, string)? Keys(ModMenu.Line l) => l.Kind switch
+    {
+        ModMenu.Kind.Toggle or ModMenu.Kind.Slider => (EngineTexts.KeysLeftRight, EngineTexts.HintChange),
+        ModMenu.Kind.Choice or ModMenu.Kind.Submenu => (EngineTexts.KeysConfirm, EngineTexts.HintOpen),
+        ModMenu.Kind.Button => (EngineTexts.KeysConfirm, l.Leads ? EngineTexts.HintOpen : EngineTexts.HintSelect),
+        _ => null,
+    };
 
     private void DrawLine(UiPainter p, int i, ModMenu.Line l, Rectangle r)
     {
@@ -302,30 +346,25 @@ internal sealed class ModMenuScreen : UiScreen
         }
         var labelCol = !on ? UiTheme.Faint : sel ? UiTheme.Gold : UiTheme.Text;
         // (a long name goes as far as what the line shows on the right)
-        float nameW = l.Kind is ModMenu.Kind.Toggle or ModMenu.Kind.Button or ModMenu.Kind.Submenu ? r.Width - 160 * S : r.Width * 0.5f;
+        float nameW = l.Kind == ModMenu.Kind.Toggle ? r.Width - 220 * S : l.Kind is ModMenu.Kind.Button or ModMenu.Kind.Submenu ? r.Width - 160 * S : r.Width * 0.5f;
         p.Text(p.Ellipsis(l.Label, nameW, UiTextSize.Normal), r.X + 18 * S, ty, labelCol);
         float right = r.Right - 16 * S;
+        // where the value is, at the right: a little lower than the line, as wide as its kind asks
+        Rectangle Value(float width) => _values[i] = new Rectangle((int)(right - width), r.Y + (int)(4 * S), (int)width, r.Height - (int)(8 * S));
         switch (l.Kind)
         {
             case ModMenu.Kind.Toggle:
             {
                 bool v = false;
                 Safe(l.Label, () => v = l.GetBool());
-                p.Toggle(right, cy, v, sel);
-                p.TextRight(v ? EngineTexts.OptionsOn : EngineTexts.OptionsOff, right - 54 * S, ty, v ? UiTheme.Ok : UiTheme.Dim);
+                ValueCell.Cases(p, Value(180 * S), EngineTexts.OptionsOff, EngineTexts.OptionsOn, v, sel, on);
                 break;
             }
             case ModMenu.Kind.Choice:
             {
                 int v = 0;
                 Safe(l.Label, () => v = Math.Clamp(l.GetInt(), 0, l.Choices.Length - 1));
-                float boxW = Math.Min(260 * S, r.Width * 0.46f), left = right - boxW;
-                var arrow = sel && on ? UiTheme.Gold : UiTheme.Faint;
-                p.Arrow(new Vector2(left + 13 * S, cy), -1, 12 * S, arrow);
-                p.Arrow(new Vector2(right - 13 * S, cy), 1, 12 * S, arrow);
-                float textW = boxW - 52 * S;
-                var size = p.Measure(l.Choices[v], UiTextSize.Normal).X <= textW ? UiTextSize.Normal : UiTextSize.Small;   // (a long one smaller)
-                p.TextCentered(p.Ellipsis(l.Choices[v], textW, size), left + boxW / 2, cy - p.LineHeight(size) / 2, on ? UiTheme.Text : UiTheme.Faint, size);
+                ValueCell.List(p, Value(r.Width * 0.46f), l.Choices[v], sel, on);
                 break;
             }
             case ModMenu.Kind.Slider:
@@ -334,15 +373,11 @@ internal sealed class ModMenuScreen : UiScreen
                 Safe(l.Label, () => v = Math.Clamp(l.GetInt(), l.Min, l.Max));
                 string txt = l.Format != null ? l.Format(v) : v.ToString(System.Globalization.CultureInfo.InvariantCulture);
                 string widest = l.Format != null ? l.Format(l.Max) : l.Max.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                float valW = Math.Max(p.Measure(widest, UiTextSize.Normal).X, p.Measure(txt, UiTextSize.Normal).X) + 18 * S;
-                float barW = Math.Min(220 * S, r.Width * 0.36f);
-                var bar = new Rectangle((int)(right - valW - barW), (int)(cy - 3 * S), (int)barW, (int)(6 * S));
-                _sliderBars[i] = new Rectangle(bar.X, r.Y, bar.Width, r.Height);
-                float f = (float)(v - l.Min) / (l.Max - l.Min);
-                p.Fill(bar, UiTheme.BarBack);
-                p.Fill(new Rectangle(bar.X, bar.Y, (int)(bar.Width * f), bar.Height), on ? UiTheme.Gold : UiTheme.Faint);
-                p.Disc(new Vector2(bar.X + bar.Width * f, cy), 8 * S, sel && on ? UiTheme.Gold : UiTheme.Text);
-                p.TextRight(txt, right, ty, on ? UiTheme.Text : UiTheme.Faint);
+                // (the bar goes up to the last whole step)
+                int steps = Math.Max(1, (l.Max - l.Min + l.Step - 1) / l.Step);
+                var track = ValueCell.Bar(p, Value(r.Width * 0.46f), Math.Min(1, (float)(v - l.Min) / (steps * l.Step)), txt, widest, sel, on);
+                if (on)
+                    _bars.Add(i, track, ValueCell.Grab(track, Rectangle.Intersect(r, _listRect), S), steps);
                 break;
             }
             case ModMenu.Kind.Entry:

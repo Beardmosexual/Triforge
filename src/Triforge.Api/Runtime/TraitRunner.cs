@@ -22,7 +22,8 @@ internal static class TraitRunner
         public double Health = 1, Speed = 1, Damage = 1, Scale = 1;   // of all together
         public int Hover, Time;
         public readonly StatusRunner.Had Statuses = new();
-        public byte SpeedBefore, FlagsBefore, Flags3Before, Flags5Before;   // the sprite's own, from before the first trait
+        public byte SpeedBefore, FlagsBefore, Flags3Before, Flags5Before, HeightBefore;   // the sprite's own, from before the first trait (the flags and the height: from before it flew)
+        public bool Flies, Prizes;                   // its traits hold these now
     }
 
     private static readonly Held[] s_slot = new Held[ExtSpriteSlots.Most];
@@ -114,10 +115,17 @@ internal static class TraitRunner
         var before = h.All;
         double health = h.Health;
         Sum(h);
-        if (h.Health != health && sprite_health[k] != 0)
-            sprite_health[k] = (byte)Math.Clamp((int)Math.Round(sprite_health[k] * (h.Health / Math.Max(health, 1 / 255.0))), 1, 255);
-        if (h.Health != health)
-            HealthRunner.Times(k, h.Health / Math.Max(health, 1 / 255.0));
+        // (a Gibo's body keeps the health of its nucleus, a sprite it sends out again and again)
+        bool gibo = sprite_type[k] == 0xc3 && s.ModType == null, nucleus = gibo && sprite_B[k] != 0;
+        if (h.Health != health && !nucleus)
+        {
+            double times = h.Health / Math.Max(health, 1 / 255.0);
+            byte Times(byte n) => n == 0 ? n : (byte)Math.Clamp((int)Math.Round(n * times), 1, 255);
+            sprite_health[k] = Times(sprite_health[k]);
+            if (gibo)
+                sprite_G[k] = Times(sprite_G[k]);
+            HealthRunner.Times(k, times);
+        }
         Numbers(k, h);
         foreach (var t in before)
             if (Array.IndexOf(h.All, t) < 0)
@@ -157,12 +165,35 @@ internal static class TraitRunner
         int own = h.SpeedBefore != 0 ? h.SpeedBefore : ModHost.Enemies.SpriteSpeeds is { } types && types[sprite_type[k]] != 0 ? types[sprite_type[k]] : 100;
         double speed = h.Speed * h.Statuses.Speed;
         ModHost.Enemies.SpriteSlotSpeeds[k] = speed == 1 ? h.SpeedBefore : (byte)Math.Clamp((int)Math.Round(own * speed), 1, 255);
-        // a flier: the ground does nothing to it, and it has a shadow
-        Bits(sprite_flags, k, 0x01, h.Hover > 0 ? (byte)0 : h.FlagsBefore);
-        Bits(sprite_flags3, k, 0x10, h.Hover > 0 ? (byte)0x10 : h.Flags3Before);
-        Bits(sprite_flags5, k, 0x80, h.Hover > 0 ? (byte)0x80 : h.Flags5Before);
-        int prize = h.All.LastOrDefault(t => t.PrizePack != null)?.PrizePack is int p ? Math.Clamp(p, 0, 7) : h.Flags5Before & 15;
-        Bits(sprite_flags5, k, 0x0f, (byte)prize);
+        // a flier: the ground does nothing to it, and it has a shadow. While it flies only: else they are its own, and its mod's to change
+        if (h.Hover > 0)
+        {
+            if (!h.Flies)
+                (h.Flies, h.FlagsBefore, h.Flags3Before, h.Flags5Before, h.HeightBefore) =
+                    (true, sprite_flags[k], sprite_flags3[k], (byte)(h.Flags5Before & 0x0f | sprite_flags5[k] & 0x80), sprite_z[k]);
+            Bits(sprite_flags, k, 0x01, 0);
+            Bits(sprite_flags3, k, 0x10, 0x10);
+            Bits(sprite_flags5, k, 0x80, 0x80);
+        }
+        else if (h.Flies)
+        {
+            h.Flies = false;
+            Bits(sprite_flags, k, 0x01, h.FlagsBefore);
+            Bits(sprite_flags3, k, 0x10, h.Flags3Before);
+            Bits(sprite_flags5, k, 0x80, h.Flags5Before);
+            (sprite_z[k], sprite_z_vel[k], sprite_z_subpos[k]) = (h.HeightBefore, 0, 0);
+        }
+        if (h.All.LastOrDefault(t => t.PrizePack != null)?.PrizePack is int prize)
+        {
+            if (!h.Prizes)
+                (h.Prizes, h.Flags5Before) = (true, (byte)(h.Flags5Before & 0x80 | sprite_flags5[k] & 0x0f));
+            Bits(sprite_flags5, k, 0x0f, (byte)Math.Clamp(prize, 0, 7));
+        }
+        else if (h.Prizes)
+        {
+            h.Prizes = false;
+            Bits(sprite_flags5, k, 0x0f, h.Flags5Before);
+        }
     }
 
     private static void Bits(SpriteByteArray flags, int k, int bits, byte value) => flags[k] = (byte)(flags[k] & ~bits | value & bits);
@@ -193,7 +224,7 @@ internal static class TraitRunner
         StatusRunner.AfterFrame();
         for (int k = 0; k < ActorTable.SlotCount; k++)
         {
-            if (At(k) is not { Applied: true } h || ModHost.Enemies.IsHeld(k) || h.All.Length == 0 || ActorTable.At(k) is not { } s || At(k) != h || sprite_state[k] != 9 || sprite_pause[k] != 0)
+            if (At(k) is not { Applied: true } h || ModHost.Enemies.IsHeld(k) || DungBigRoom.Asleep(k) || h.All.Length == 0 || ActorTable.At(k) is not { } s || At(k) != h || sprite_state[k] != 9 || sprite_pause[k] != 0)
                 continue;
             Refresh(h);
             Numbers(k, h);
@@ -310,7 +341,7 @@ internal static class TraitRunner
     /// <summary>Link is about to be hurt by a sprite, or by what one shot.</summary>
     public static bool HurtingLink(DamageArgs e)
     {
-        if (!Any || e.Attacker is not { } by)
+        if (!Any || (e.Attacker ?? e.Shooter) is not { } by)
             return false;
         if (At(by.Slot) is not { Applied: true } && by.Maker is { } maker)
             by = maker;
@@ -413,7 +444,7 @@ internal static class TraitRunner
         for (int k = 0; k < ActorTable.SlotCount; k++)
             if (At(k) is { } h && sprite_state[k] != 0)
                 list.Add(new Kept(k, h.Own.Select(t => t.FullId).ToArray(), h.Breed?.FullId, h.Applied, h.Health, h.Time,
-                                  new[] { h.SpeedBefore, h.FlagsBefore, h.Flags3Before, h.Flags5Before }, StatusRunner.Keep(h.Statuses)));
+                                  new[] { h.SpeedBefore, h.FlagsBefore, h.Flags3Before, h.Flags5Before, h.HeightBefore }, StatusRunner.Keep(h.Statuses)));
         return list.Count == 0 ? null : list;
     }
 
@@ -449,7 +480,9 @@ internal static class TraitRunner
                 continue;
             }
             (h.Applied, h.SpeedBefore, h.FlagsBefore, h.Flags3Before, h.Flags5Before) = (true, o.Before[0], o.Before[1], o.Before[2], o.Before[3]);
+            h.HeightBefore = o.Before.Length > 4 ? o.Before[4] : (byte)0;
             Sum(h);
+            (h.Flies, h.Prizes) = (h.Hover > 0, Array.Exists(h.All, t => t.PrizePack != null));
             h.Health = o.Health;   // (as it was given: its health is already so)
             Numbers(o.Slot, h);
             foreach (var t in h.All)

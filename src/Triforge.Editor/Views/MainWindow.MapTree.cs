@@ -335,10 +335,12 @@ public sealed partial class MainWindow
     {
         if (_project.Map(id) is not { } m) return -1;
         SyncWorldTiles();
-        var step = Begin($"Copy {m.Name}", new[] { "world" }, MapNode.None, session: false);
+        var step = Begin($"Copy {m.Name}", HasMarks(m) ? new[] { "world", "decor" } : new[] { "world" }, MapNode.None, session: false);
         var c = _project.AddMap(NewName(m.Name + " (copy)", _project.Maps.Select(x => x.Name)), m.Folder, m.Width, m.Height, m.Look, 0);
-        c.Tiles = m.Tiles; c.Music = m.Music; c.Weather = m.Weather; c.Overlay = m.Overlay; c.Tileset = m.Tileset; c.Own = m.Own; c.Looks = m.Looks; c.Upper = m.Upper;
+        c.Tiles = m.Tiles; c.Music = m.Music; c.Weather = m.Weather; c.Overlay = m.Overlay; c.Tileset = m.Tileset; c.Own = m.Own; c.Looks = m.Looks; c.Upper = m.Upper; c.Secrets = m.Secrets?.ToList();
         OwnSurfaces(c);
+        for (int l = 0; l < 2; l++)
+            if (CopyMarks(MarksOf(m, l)) is { Count: > 0 } marks) _decor.Depth[MarksKey(c.Id, l, c.Width, c.Height)] = marks;
         End(step);
         FieldsInTree();
         if (Find(Maps, MapKind.Field, c.Id) is { } node) { Select(node); ShowInTree(node); }
@@ -346,7 +348,12 @@ public sealed partial class MainWindow
         return c.Id;
     }
 
-    /// <summary>A game area copied as a map of the project's own (its tiles on both layers, its look): to change without touching the game's.</summary>
+    // what a map of the project's of that size can hide, among those (a door or a hole that opens belongs to the game's areas)
+    private static List<OverworldSecret> SecretsOfMine(IEnumerable<OverworldSecret> secrets, int width, int height) =>
+        secrets?.Where(s => (int)s.What < 0x80 && s.X < width && s.Y < height).ToList() is { Count: > 0 } l ? l : null;
+
+    /// <summary>A game area copied as a map of the project's own (its tiles on both layers, its look, what its bushes and rocks hide): to change
+    /// without touching the game's.</summary>
     internal int CopyArea(int area)
     {
         var tiles = _work.TryGetValue(area, out var t) ? t : _maps.Tiles(area, MapCatalog.IsLarge(area));
@@ -355,6 +362,7 @@ public sealed partial class MainWindow
         var m = _project.AddMap(NewName(MapCatalog.AreaName(area), _project.Maps.Select(x => x.Name)), 0, w, h, area, 0);
         m.SetTiles(tiles.Cast<int>().ToArray());
         m.Upper = BookUpper.Encode(UpperOf(area).Cast<int>().ToArray());
+        m.Secrets = SecretsOfMine(_ow?.Secrets(area), w, h);
         End(step);
         _treeOpen.Add("own:0");
         FieldsInTree();
@@ -384,9 +392,10 @@ public sealed partial class MainWindow
         if (!SelfTesting && await Dialogs.Ask(this, "Delete", $"Delete {what}{(events > 0 ? $" and the {events} event(s) on it" : "")}? (Ctrl+Z brings it back.)", "Delete", "Cancel") != 0) return;
         var parts = new List<string> { "world", "book" };
         if (places.Count > 0) parts.Add("rooms");
-        if (_decor.WorldPairs?.Any(p => maps.Contains(p.Light) || maps.Contains(p.Dark)) == true) parts.Add("decor");
+        if (AnyMarks(maps) || _decor.WorldPairs?.Any(p => maps.Contains(p.Light) || maps.Contains(p.Dark)) == true) parts.Add("decor");
         var step = Begin($"Delete {n.Name}", parts.ToArray(), MapNode.None, session: false);
         DropWorldPairs(maps);
+        DropMarks(maps);
         foreach (var p in places) DropPlace(p);
         _project.Maps.RemoveAll(m => maps.Contains(m.Id));
         DropLostSurfaces();
@@ -591,15 +600,20 @@ public sealed partial class MainWindow
         height = Math.Clamp(height, WorldBook.MinHeight, WorldBook.MaxSize);
         if (m.Name == name && m.Folder == folder && m.Width == width && m.Height == height && m.Look == look && m.Music == music && m.Weather == weather && m.Tileset == tileset && m.Overlay == overlay) return;
         SyncWorldTiles();
-        var step = Begin($"Change the properties of {m.Name}", new[] { "world" }, MapNode.None, session: false);
-        if (m.Width != width || m.Height != height)
+        bool sized = m.Width != width || m.Height != height;
+        var step = Begin($"Change the properties of {m.Name}", sized && AnyMarks([id]) ? new[] { "world", "decor" } : new[] { "world" }, MapNode.None, session: false);
+        if (sized)
         {
             var old = BookTiles(id);
             int ground = AreaGround(look), ow = m.Width, oh = m.Height;
             var flat = new int[width * height];
             for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++) flat[y * width + x] = x < ow && y < oh ? old[y, x] : ground;
+            var above = BookUpper.Decode(m.Upper, ow * oh);
+            m.Upper = BookUpper.Encode(Enumerable.Range(0, width * height).Select(i => i % width < ow && i / width < oh ? above[i / width * ow + i % width] : -1).ToArray());
+            ResizeMarks(id, ow, oh, width, height);
             m.Width = width; m.Height = height;
+            m.Secrets = SecretsOfMine(m.Secrets, width, height);
             m.SetTiles(flat);
             _work.Remove(FieldKey(id)); _upper.Remove(FieldKey(id));
             if (_project.Start is { Room: null } s && s.Map == id) { s.X = Math.Min(s.X, width - 1); s.Y = Math.Min(s.Y, height - 1); }

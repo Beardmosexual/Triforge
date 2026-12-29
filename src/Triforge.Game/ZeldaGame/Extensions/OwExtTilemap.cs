@@ -124,6 +124,9 @@ public static class OwExtTilemap
         return at.Contains(wx, wy) ? BitConverter.ToUInt16(Ram.g_ram, 0x2000 + at.Map16Offset(wx, wy)) : -1;
     }
 
+    /// <summary>The map16 tile of what a mod shows beyond the area's own map (a region's neighbors), by its world position; -1: nothing. Null: no such view.</summary>
+    internal static Func<int, int, int> Beyond;
+
     /// <summary>
     /// Tile attribute (the game's 8x8 behavior: 0x08 deep water, 0x09 shallow water...) at a world position of
     /// the current or previous overworld area, or -1 when unknown. Same data as the game's own tile detection.
@@ -137,6 +140,11 @@ public static class OwExtTilemap
             m16 = big;   // a mod's area larger than the WRAM buffer: its whole map
         else if (cur.Contains(wx, wy))
             m16 = BitConverter.ToUInt16(Ram.g_ram, 0x2000 + cur.Map16Offset(wx, wy));
+        else if (Beyond != null)
+        {
+            m16 = Beyond(wx, wy);
+            if (m16 < 0) return -1;
+        }
         else if (prev.Contains(wx, wy))
             m16 = BitConverter.ToUInt16(prevMap, prev.Map16Offset(wx, wy));
         else

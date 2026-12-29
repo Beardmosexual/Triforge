@@ -171,7 +171,10 @@ public sealed class Companion : IPlaced
 
     /// <summary>He goes with Link.</summary>
     public bool IsWithLink => S.With;
-    /// <summary>He goes with Link from now on, well again; he comes from where <paramref name="from"/> is, or from beside Link.</summary>
+    /// <summary>
+    /// He goes with Link from now on, well again; he comes from where <paramref name="from"/> is, or from beside Link. Called while the mod
+    /// loads: every game file begins with him, once.
+    /// </summary>
     public void Join(IPlaced from = null) => CompanionRunner.Join(this, from);
     /// <summary>He no longer goes with Link.</summary>
     public void Leave() => CompanionRunner.Leave(this);

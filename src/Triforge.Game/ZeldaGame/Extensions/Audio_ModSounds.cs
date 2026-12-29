@@ -139,9 +139,9 @@ public static partial class Audio
         byte a = Ram.sound_effect_1, b = Ram.sound_effect_2;
         if (a == 0 && b == 0 && !s_pausedEffect)
             return;
-        SendEffects(a, b);
         Ram.sound_effect_1 = 0;
         Ram.sound_effect_2 = 0;
+        SendEffects(a, b);
         ZeldaPushApuState();
         s_pausedEffect = a != 0 || b != 0;
     }

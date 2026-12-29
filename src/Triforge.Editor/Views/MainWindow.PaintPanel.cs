@@ -14,7 +14,7 @@ public sealed partial class MainWindow
     private Panel _paintHost, _paintBar;
     private Control[] _paintChrome;
     private readonly List<Control> _paused = new();
-    private bool _committingPaint;
+    private bool _committingPaint, _preparingPaint;
     private bool PaintingOnMap => Shapes is { Inline:true } || _committingPaint;
     internal Task PaintCommit = Task.CompletedTask;
     private string _lastMaterial = "Dirt path";
@@ -55,9 +55,23 @@ public sealed partial class MainWindow
         if(returnToGallery && Shapes==null)ShowGenerators();
     }
 
+    /// <summary>Esc or the window's cross on a draft: asked first when something is drawn and not on the map yet.</summary>
+    private async Task AskCancelDraft()
+    {
+        if (!SelfTesting && Shapes is { Inline:true, Instant:false } draft && draft.Output.Count>0)
+        {
+            if (_askingDraft) return;
+            _askingDraft=true;
+            try { if (await Dialogs.Ask(this,"Throw this draft away?","What you have drawn is not on the map yet.","Throw it away","Keep drawing")!=0 || Shapes!=draft) return; }
+            finally { _askingDraft=false; }
+        }
+        CancelDraft();
+    }
+    private bool _askingDraft;
+
     private void LeavePaint()
     {
-        if (_committingPaint || Shapes is not { Inline:true } draft) return;
+        if (_committingPaint || _preparingPaint || Shapes is not { Inline:true } draft) return;
         draft.ClearBuildingPreview();
         if(!draft.AreaGenerator && !draft.BuildWorkspace)_lastMaterial=draft.BrushKey;
         Shapes=null;
@@ -80,12 +94,17 @@ public sealed partial class MainWindow
 
     private void PaintKey(KeyEventArgs e)
     {
-        if (Shapes is not {Inline:true} draft || _committingPaint) return;
+        if (Shapes is not {Inline:true} draft || _committingPaint || _preparingPaint) return;
         if(e.Key==Key.Tab && _canvasFirst){_collapsed=!_collapsed;ArrangeWorkspace();}
-        else if(e.Key==Key.Escape) CancelDraft();
+        else if(e.Key==Key.Escape && Typing(e.Source)) _map.Focus();   // (out of the field; the draft stays)
+        else if(e.Key==Key.Escape) _=AskCancelDraft();
         else if(e.Key==Key.Z && e.KeyModifiers.AsCtrl()==KeyModifiers.Control) draft.UndoPaint();
         else if(e.Key==Key.Y && e.KeyModifiers.AsCtrl()==KeyModifiers.Control && draft.Instant) PaintCommit=FinishPaint(true,false,true);
-        else if(e.Key==Key.S && e.KeyModifiers.AsCtrl()==KeyModifiers.Control && draft.Instant) _=SaveAsk();
+        else if(e.Key==Key.S && e.KeyModifiers.AsCtrl()==KeyModifiers.Control)
+        {
+            if(draft.Instant)_=SaveAsk();
+            else _state.Text="Apply or cancel your draft first, then save.";
+        }
         else if(Typing(e.Source))return;
         else if(e.Key==Key.Enter) ApplyPaint(false);
         else if(e.Key==Key.Space) _space=_map.PanKey=true;
@@ -99,20 +118,31 @@ public sealed partial class MainWindow
 
     private async Task FinishPaint(bool repeat,bool undo,bool redo=false)
     {
-        if(_committingPaint || Shapes is not {Inline:true} draft)return;
+        if(_committingPaint || _preparingPaint || Shapes is not {Inline:true} draft)return;
         if(draft.Drawing)return;
         var pending=draft.Pending;
         await pending;
-        if(Shapes!=draft || pending!=draft.Pending || _committingPaint || !undo && !redo && !draft.ApplyButton.IsEnabled)return;
+        if(Shapes!=draft || pending!=draft.Pending || _committingPaint || _preparingPaint || !undo && !redo && !draft.ApplyButton.IsEnabled)return;
         var node=_open;
+        var root=((Panel)Content).Children[0];
+        ShapeReady ready=null;
+        if(!undo && !redo && !InRoomObjects)
+        {
+            // Refused (no room left, an event on a doorstep): the draft stays as it is drawn.
+            _preparingPaint=true;
+            root.IsEnabled=false;
+            try { ready=await PrepareShape(draft); }
+            finally { root.IsEnabled=true; _preparingPaint=false; }
+            if(Shapes!=draft)return;
+            if(ready==null){ _map.Focus(); return; }
+        }
         LeavePaint();
         _committingPaint=true;
-        var root=((Panel)Content).Children[0];
         root.IsEnabled=false;
         try
         {
             if(undo || redo)await UndoStep(undo);
-            else await CommitShape(draft);
+            else await CommitShape(draft,ready);
         }
         catch(Exception ex) { OnError(ex); repeat=false; }
         finally { root.IsEnabled=true; _committingPaint=false; }

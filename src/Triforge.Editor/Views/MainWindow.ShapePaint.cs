@@ -47,19 +47,26 @@ public sealed partial class MainWindow
         await CommitShape(w);
     }
 
-    private async Task CommitShape(ShapeWindow w)
+    private sealed record ShapeReady(InteriorEdit Homes,BlendChange Blend);
+    // The rooms of its houses and its blended tiles, made ready before anything of the map is changed. Null: refused (said why).
+    private async Task<ShapeReady> PrepareShape(ShapeWindow w)
     {
-        if (InRoomObjects && w.Furnishing) { await w.CommitFurnishing(); return; }
-        if (InRoomObjects) { await CommitBatches(w.Batches,"Paint "+w.Style,w.Structural); return; }
         InteriorEdit homes=null;
         if(w.Style=="Structures" && w.HomeLots.Count>0)
         {
             try { homes=await PlanHomes(w); }
-            catch(Exception e) { _state.Text="Interiors could not be created. "+e.Message;return; }
+            catch(Exception e) { _state.Text="Interiors could not be created. "+e.Message;return null; }
         }
-        BlendChange blend;
-        try { blend=PrepareBlend(w); }
-        catch(Exception e) { _state.Text="Could not prepare blended tiles. "+e.Message; return; }
+        try { return new(homes,PrepareBlend(w)); }
+        catch(Exception e) { _state.Text="Could not prepare blended tiles. "+e.Message; return null; }
+    }
+
+    private async Task CommitShape(ShapeWindow w,ShapeReady ready=null)
+    {
+        if (InRoomObjects && w.Furnishing) { await w.CommitFurnishing(); return; }
+        if (InRoomObjects) { await CommitBatches(w.Batches,"Paint "+w.Style,w.Structural); return; }
+        if((ready??=await PrepareShape(w))==null)return;
+        var (homes,blend)=ready;
         var tool=_tool;
         _tool=PaintTool.Pencil;
         BeginStroke(default);
@@ -355,11 +362,16 @@ public sealed partial class MainWindow
         }
         private bool _frameQueued;
         internal bool Drawing=>Inline && _dragging;
+        private int _frameTime=34;
         private async Task LiveFrame()
         {
-            await Task.Delay(34);
+            // A large field takes longer to draw: never asked faster than it comes.
+            await Task.Delay(_frameTime);
             _frameQueued=false;
-            if(Drawing && _w.Shapes==this)await RenderPreview(++_generation);
+            if(!Drawing || _w.Shapes!=this)return;
+            var watch=System.Diagnostics.Stopwatch.StartNew();
+            await RenderPreview(++_generation);
+            _frameTime=(int)Math.Clamp(watch.ElapsedMilliseconds,34,500);
         }
 
         // Plan on a temporary draft. Only pointer release records an undo step.

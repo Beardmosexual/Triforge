@@ -23,8 +23,8 @@ never references the engine and talks to the game only through files and the gam
   settings (screens the mods draw), the MODS tab read-only (icon, name, settings), the achievements screen.
 - **Everything is the profile's.** A profile is `Profiles\<id>\` of the game: its `Mods\` (`Mods.off\`: those turned
   off), `saves\`, `settings.json`, `backups\` and `profile.json` (name, notes, last played, options). The game plays
-  one with `--profile <folder>` (`GameFolders`). Started with no profile, **the game does not play**: it says to go
-  through the launcher (`Host/LauncherGate`, SDL's message box, with "Open the launcher"). The **debug profile**
+  one with `--profile <folder>` (`GameFolders`). Started with no profile, **the game does not play**: it opens the
+  launcher, or brings forward the one already open (`Host/LauncherGate`; SDL's message box only when it is missing or cannot start). The **debug profile**
   (`Profiles\Debug`: `--debug-profile`, or `--mods`, a mod being made in Visual Studio) is automatic and never shown
   nor changed by the launcher; its mods are the game's own `Mods\` unless `--mods` names others.
 - **The profiles' folder may be another one** (Settings; `launcher.json`'s `folder`, `ProfileStore.Use`), so that a cloud drive carries
@@ -55,7 +55,7 @@ never references the engine and talks to the game only through files and the gam
   shorter one is made here. Tests: the game's `--TF_CRASH=start` or `--TF_CRASH=<frame>`.
 - **The speed test** (`src/Triforge/Host/SpeedTest`, options, SYSTEM): `SpeedTest` plays a game that is not the player's
   (`ZeldaRtl.ForeignGame`) in three places full of enemies and shots, each from the same state for each set of options (`SettingsStore.Try`: never written), then puts the
-  player's game back. What fills them is `SpeedTest.Crowd` and `Strike`, by the test's own dice, so every run is the same game. `DeviceInfo` is all that is told of the device. `--TF_SPEEDTEST=<frame>` runs it from that frame of the game (60 or more); its results are
+  player's game back. What fills them is `SpeedTest.Crowd` and `Strike`, by the test's own dice, so every run is the same game. `DeviceInfo` is all that is told of the device. `--TF_SPEEDTEST=<frame>` runs it from that frame of the game (60 or more), `--TF_SPEEDTEST=<frame>,balanced` as if Balanced were too slow on a device with little memory; its results are
   in the log and in `speed-test.json`.
 - **The benchmarks** (`src/Triforge/Host/Benchmark`, options, SYSTEM): Triforge's default one, how they work and their tests are in `docs/dev/benchmarks.md`.
 - **The bug log** (`src/Triforge/Host/BugLog`, off with the option **Bug log**): `bug-log.jsonl` in the profile, the whole
@@ -262,7 +262,7 @@ name, author, owner, description, license, website, tags and picture addresses f
 
 ## A hack given as a patch
 
-Parallel Worlds is added like a ROM: its `.ips`, or the `.zip` it is downloaded in, put on the USA ROM the player added
+Parallel Worlds is added like a ROM: its `.ips` or `.ups`, or the `.zip` it is downloaded in, put on the USA ROM the player added
 before (`GameData`), or its ROM already patched. The result is known by its SHA-1, any other is refused with what to do.
 A profile can play both games: `Profile` counts the saves of the game it plays, the copies (`Backups`) hold them all.
 
@@ -270,8 +270,8 @@ A profile can play both games: `Profile` counts the saves of the game it plays, 
 
 `ui/pad.js` (computers; a phone gives its page a controller as keys, `Assets.Page(phone: true)` leaves it out): the cross or the
 left stick moves the ring to the nearest control, the right button presses, the bottom one goes back, the shoulders turn the
-menu's pages or a dialog's tabs, the right stick scrolls. A field opens a keyboard on the screen; a slider or a number is one
-control, changed by left and right. The buttons are named as the controller names them (Xbox, PlayStation, Nintendo) in a line at
+menu's pages or a dialog's tabs, the right stick scrolls. A field opens a keyboard on the screen; a bar is one control, moved by
+left and right; a list opens on a press, up and down go round in it. The buttons are named as the controller names them (Xbox, PlayStation, Nintendo) in a line at
 the foot of the page. It listens only while the launcher has the focus and no game it started is being played (the state's
 `playing`: what a system says of the focus is not enough), once every button is released.
 The rule for every page added: **what can be clicked can be reached with the cross, then pressed; what the controller does, the
@@ -309,8 +309,12 @@ the mods' texts, the GD Editor, the news, the logs and what the team reads in a 
 - The language: the player's choice (Settings, Language; `LauncherSettings.Language`), else the system's when there is a file for it
   ("pt-BR", else "pt", else another "pt-..."). A `.po` dropped on the window is kept in `LauncherData/Languages` and chosen: it goes
   before the delivered one of the same code. The game is given the file (`--language`); its fonts have Europe's Latin letters
-  and Cyrillic (`Content/Fonts/*.spritefont`), no other alphabet. Fraunces, the titles' font, has no Cyrillic: a language written with it
+  and Cyrillic (`Content/Fonts/*.spritefont`). Fraunces, the titles' font, has no Cyrillic: a language written with it
   has its titles in Vollkorn (`UiTheme.Load`; in the page, its Cyrillic letters alone, `cyrillicTitles` in `ui/app.js`).
+  A language written with Chinese characters has fonts of its own, loaded for it alone (`HanText`, `HanTitle`, `HanMapNames`): the Latin
+  letters of ours and Noto's characters at our fonts' measures, those the translations use and, for the text, the 3,755 most common
+  ones. `python tools/han_fonts.py` makes them again when a translation brings a new one (`tools/texts.py` says so); `UiLetters` cuts
+  the lines between the characters. No other alphabet yet. In the page, the system's own fonts.
 - Tests: `SelfTestLanguage`; `bash tools/launcher-shots.sh --language=FILE.po ...` for the pictures.
 
 ## Accessibility

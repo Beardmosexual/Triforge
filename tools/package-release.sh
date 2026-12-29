@@ -60,7 +60,8 @@ rm -rf "${OUT:?}"
 mkdir -p "$OUT"
 NUM=${V%%-*}
 
-# the mod template, at this version
+# the mod template, at this version (its script is read by bash: never with Windows' line ends)
+sed -i 's/\r$//' tools/ModTemplate/Triforge.Setup.sh || exit 1
 dotnet pack tools/TemplatePack -c Release -o "$OUT" -v q -nologo -p:Version="$V" > "$OUT/pack.log" 2>&1 || { grep -E "error" "$OUT/pack.log" | sort -u | head; echo "mod template: pack failed"; exit 1; }
 rm -f "$OUT/pack.log"
 KIT=$OUT/Triforge.Templates.$V.nupkg
@@ -119,7 +120,7 @@ fi
 # user's folder on the PC that made it (src/Directory.Build.props maps the sources' names)
 python - "$OUT" "$(cygpath -w ~)" <<'PY' || exit 1
 import os, re, sys, zipfile
-bad_ext = ('.sfc', '.smc', '.dat', '.tables', '.srm', '.bps', '.ips', '.spc', '.brr')
+bad_ext = ('.sfc', '.smc', '.dat', '.tables', '.srm', '.bps', '.ips', '.ups', '.spc', '.brr')
 bad_name = ('zelda3', 'sram', 'alttp')
 found = []
 home = re.compile(rb'[\\/]+'.join(re.escape(x.encode()) for x in re.split(r'[\\/]+', sys.argv[2])[1:]) + rb'[\\/]', re.I)

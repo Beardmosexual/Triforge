@@ -305,7 +305,8 @@ public static class Catalog
                     progress?.Invoke(total > 0 ? Math.Min(1.0, (double)got / total) : 0);
                 });
             }
-            catch (HttpRequestException ex) { throw new InvalidDataException($"{mod.Name} {version.Version} could not be downloaded. {ex.Message}"); }
+            // (an IOException: the line cut in the middle of the file)
+            catch (Exception ex) when (ex is HttpRequestException or IOException) { throw new InvalidDataException($"{mod.Name} {version.Version} could not be downloaded. {ex.Message}"); }
             catch (InvalidDataException) { throw new InvalidDataException($"{mod.Name} {version.Version} was refused: the file is bigger than the catalogue says."); }
             if (version.Size > 0 && new FileInfo(tmp).Length != version.Size
                 || !string.Equals(sha, version.Sha256, StringComparison.OrdinalIgnoreCase))

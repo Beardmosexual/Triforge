@@ -48,7 +48,10 @@ public sealed class SceneActor
 
     private SceneActor(Func<Part> part) => _part = part;
 
-    private Part Now => _part() is { } p ? _last?.Who == p.Who ? _last : _last = p : throw new InvalidOperationException("this actor is not there");
+    // He may go in the middle of a scene (an enemy beaten, one of the people of a room Link left): nothing is done to him then, and he is
+    // where he was last.
+    private Part Now => _part() is not { } p ? null : _last?.Who == p.Who ? _last : _last = p;
+    private (int X, int Y) _place;
 
     /// <summary>Link himself. He walks as the player walks him: with walls, on his own legs.</summary>
     public static SceneActor Link { get; } = new(() => new Part
@@ -121,14 +124,20 @@ public sealed class SceneActor
 
     /// <summary>He is there now.</summary>
     public bool IsThere => _part() != null;
-    /// <summary>Where he is, world pixels (his top left).</summary>
-    public (int X, int Y) Place => Now.At();
+    /// <summary>Where he is, world pixels (his top left); once he is gone: where he was.</summary>
+    public (int X, int Y) Place => Now is { } p ? _place = p.At() : _place;
     /// <summary>The middle of his body.</summary>
-    internal (int X, int Y) Middle => Now.At() is var (x, y) ? (x + 8, y + (IsLink ? 12 : 8)) : default;
-    internal (int X, int Y) Top => Now.At() is var (x, y) ? (x + 8, y - Now.Head) : default;
-    internal void Put(int x, int y) => Now.Put(x, y);
-    internal void Face(Facing facing) => Now.Face?.Invoke(facing);
+    internal (int X, int Y) Middle => Place is var (x, y) ? (x + 8, y + (IsLink ? 12 : 8)) : default;
+    internal (int X, int Y) Top => Place is var (x, y) ? (x + 8, y - (_last?.Head ?? 12)) : default;
+    internal void Put(int x, int y)
+    {
+        if (Now is not { } p)
+            return;
+        p.Put(x, y);
+        _place = (x, y);
+    }
+    internal void Face(Facing facing) => Now?.Face?.Invoke(facing);
     internal bool Is(SceneActor other) => this == other || _part()?.Who is { } who && Equals(who, other._part()?.Who);
     internal void Hold() => _part()?.Hold?.Invoke();
-    internal void Lead(bool walking, int high = 0) => Now.Lead?.Invoke(walking, high);
+    internal void Lead(bool walking, int high = 0) => Now?.Lead?.Invoke(walking, high);
 }

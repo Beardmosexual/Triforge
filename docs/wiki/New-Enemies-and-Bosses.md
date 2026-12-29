@@ -64,7 +64,7 @@ A registered type is also in `Game.ModTypes` under its full name, with the event
 | Member | What it is |
 |---|---|
 | `Kind` | What it is: an enemy, unless it says otherwise (a shot, a thing to pick up, a decoration...). It decides its list in `Game.Actors`, so whether an attack that looks for enemies finds it. |
-| `Health`, `ContactDamage` | Its hit points, and the damage of its touch. |
+| `Health`, `ContactDamage` | Its hit points, and the damage of its touch: a number of the game's own list, 2 = none, 1 = half a heart, 3 = one heart, 5 = two, 6 = four. |
 | `HitBoxShape` | Its body, one of the game's shapes. |
 | `RulesFrom` | A sprite of the game whose rules it takes (what hurts it, how it dies). |
 | `Untouchable` | Nothing touches it (a decoration). |
@@ -85,7 +85,7 @@ public sealed class Wave : ModSpriteType
 
     public override string Id => "Wave";
     public override ActorKind Kind => ActorKind.Projectile;    // a shot: not one of the enemies it looks for
-    public override int ContactDamage => 0;             // its touch does nothing to Link
+    public override int ContactDamage => 2;             // its touch does nothing to Link
     public override bool Untouchable => true;           // and his weapons nothing to it
 
     public override void Update(Sprite wave)
@@ -125,7 +125,7 @@ public sealed class Golem : ModSpriteType
 
     public override string Id => "Golem";
     public override int Health => 40;
-    public override int ContactDamage => 2;
+    public override int ContactDamage => 3;             // one heart
     public override bool StaysOffScreen => true;
 
     public event Action Beaten;

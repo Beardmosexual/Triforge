@@ -10,11 +10,59 @@ public sealed partial class MainWindow
     // The picture source for each journal state is immutable. Saving an edit
     // must not change the pixels available to a later Undo or Redo.
     private readonly List<string> _blendTemps=new();
+    // Each picture beside what the project keeps of it (BlendArt): the
+    // game's tiles never leave this computer inside a project.
+    private readonly Dictionary<string,byte[]> _blendKept=new();
+    private readonly Dictionary<string,string> _blendRead=new(),_blendNamed=new();
+    private readonly HashSet<(int Look,int Tile)> _blendSources=new();
+
+    // The picture of a sheet read from a project or from a shared map.
+    private string BlendPicture(byte[] kept)
+    {
+        string name=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(kept));
+        if(_blendRead.TryGetValue(name,out var known) && File.Exists(known))return known;
+        List<uint[]> tiles;List<(int,int)> from=null;
+        try { tiles=GameEngine.RunFirst(()=>BlendArt.Read(kept,SurfaceRecipe.LocalTile,out from)).GetAwaiter().GetResult(); }
+        catch(Exception e) when(e is InvalidDataException or IOException) { return null; }
+        _blendSources.UnionWith(from);
+        string path=BlendTemp();
+        Png.Write(path,BlendArt.Sheet(tiles,out int w,out int h),w,h);
+        _blendKept[path]=kept;
+        return _blendRead[name]=path;
+    }
+    private byte[] BlendKept(BookTileset set,string picture)
+    {
+        if(_blendKept.TryGetValue(picture,out var kept))return kept;
+        var tiles=CutTiles(picture);
+        var looks=_project.Maps.Where(m=>m.Tileset==set.Id).Select(m=>m.Look&0x7f).Distinct().ToList();
+        var before=_blendSources.ToList();
+        kept=GameEngine.RunFirst(()=>
+        {
+            var file=GameEngine.Blend(tiles,before,looks);
+            var again=BlendArt.Read(file,SurfaceRecipe.LocalTile);
+            if(again.Count!=tiles.Count || again.Where((px,i)=>!px.AsSpan().SequenceEqual(tiles[i])).Any())
+                throw new InvalidDataException("The painted tiles could not be kept as they are.");
+            return file;
+        }).GetAwaiter().GetResult();
+        // A picture of a finished edit never changes: written once.
+        return _blendKept[picture]=kept;
+    }
     private string BlendTemp()
     {
         string name=Path.Combine(Path.GetTempPath(),"tf-blend-"+Guid.NewGuid().ToString("N")+".png");
         _blendTemps.Add(name);
         return name;
+    }
+    // What an editor closed by force left behind.
+    internal static void ForgetOldBlends()
+    {
+        try
+        {
+            foreach(var path in Directory.EnumerateFiles(Path.GetTempPath(),"tf-blend-*.png"))
+                if(File.GetLastWriteTimeUtc(path)<DateTime.UtcNow.AddDays(-2))
+                    try { File.Delete(path); } catch(Exception e) when(e is IOException or UnauthorizedAccessException) { }
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException) { }
     }
     private void ReleaseBlends()
     {
@@ -56,7 +104,7 @@ public sealed partial class MainWindow
             var map=_project.Map(mapId);
             var sets=_project.Tilesets??new();
             var current=sets.FirstOrDefault(t=>t.Id==map.Tileset);
-            bool extend=current!=null && current.Picture==$"{BookTileset.Folder}/blend-{map.Id}-{current.Id}.png"
+            bool extend=current!=null && current.Picture==BookTileset.BlendOf(map.Id,current.Id)
                 && !_project.Maps.Any(other=>other.Id!=map.Id && other.Tileset==current.Id);
             int id=extend?current.Id:sets.Select(t=>t.Id).DefaultIfEmpty().Max()+1;
             string saved=null;
@@ -69,7 +117,7 @@ public sealed partial class MainWindow
             var pictures=existing.Concat(extra).ToList();
             int cols=Math.Min(32,pictures.Count),rows=(pictures.Count+cols-1)/cols;
             var pixels=new uint[cols*rows*256];
-            var types=new int[cols*rows];
+            var types=new int[pictures.Count];
             if(current?.Types!=null) Array.Copy(current.Types,types,Math.Min(current.Types.Length,existing.Count));
             foreach(var (index,type) in extraTypes)types[index]=type;
             for(int i=0;i<pictures.Count;i++)
@@ -77,7 +125,7 @@ public sealed partial class MainWindow
             string source=BlendTemp();
             Png.Write(source,pixels,cols*16,rows*16);
             var set=new BookTileset { Id=id,Name=extend?current.Name:"Terrain blends · "+map.Name,
-                Picture=$"{BookTileset.Folder}/blend-{map.Id}-{id}.png", Types=types };
+                Picture=BookTileset.BlendOf(map.Id,id), Types=types };
             after=new(map.Id,id,id,set,source);
         }
         return new(before,after,null);
@@ -110,7 +158,8 @@ public sealed partial class MainWindow
                 var map=_w._project.Map(_w._open.Id);
                 var set=_w._project.Tilesets?.FirstOrDefault(t=>t.Id==map.Tileset);
                 _existingTypes=set?.Types;
-                Existing=set==null?new():CutTiles(_w.TilesetFile(set));
+                // Surfaces made by the Blend surfaces tool have no picture: drawn here from their recipes.
+                Existing=_w.OwnOf(map.Id)?.Pictures.ToList()??new();
                 if(map.Tileset!=0 && (Existing.Count==0 || (set?.Types?.Length??0)>Existing.Count))
                     throw new InvalidOperationException("This field's tileset is missing or incomplete. Restore it before blending.");
             }

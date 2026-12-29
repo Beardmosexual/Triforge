@@ -236,7 +236,7 @@ internal sealed class AsepriteReader
     {
         var r = new AsepriteReader();
         try { r.ReadFile(data); }
-        catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException or InvalidDataException or OverflowException)
+        catch (Exception ex) when (ex is ArgumentException or IndexOutOfRangeException or InvalidDataException or EndOfStreamException or OverflowException)
         {
             throw new FormatException("the file is damaged, or cut short", ex);
         }

@@ -50,6 +50,11 @@ internal static partial class SelfTest
         Check(all.Result.Count==14*24 && all.Result.All(p=>p.Length==256&&p.All(c=>c>>24==255)),
             "14 original biomes, 24 variations each render from compatible local assets");
         Check(all.Result.Select(p=>string.Join(",",p)).Distinct().Count()>24,"distinct regional treatments");
+        // (the plain ground of a floor is one color, in every version of the game: the French one's is its own)
+        static uint Ground(uint[] p)=>p.GroupBy(c=>c).MaxBy(g=>g.Count()).Key;
+        var skull=GameEngine.Run(()=>(Ground(BiomeMaterial.Render(10,0,SurfaceRecipe.LocalTile)),Ground(BiomeMaterial.Render(10,1,SurfaceRecipe.LocalTile))));
+        Pump(skull);
+        Check(skull.Result.Item1==skull.Result.Item2,"one ground color in the Dark World's Skull Woods");
         var initial=Copy();
         for(int i=0;i<14;i++)
         {

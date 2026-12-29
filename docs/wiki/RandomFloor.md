@@ -10,12 +10,15 @@ public sealed class RandomFloor
 Floors that are different each time: the mod gives rooms and rules, and gets a floor of them, all connected, with a way from the start to the exit, locked doors whose keys can always be reached first, and side rooms. Stepping on the exit leads to the next one.
 
 ```csharp
+using Microsoft.Xna.Framework.Input;
+
 var floor = ctx.AddRandomFloor("cellar", Game.World.Rooms.NewId(0x14));
 floor.LookLike(Game.World.Rooms[RoomId.KakarikoElderHouseWest]);
 floor.Add("hall");
 floor.Add("vault", room => room.Torches.Add(new RoomTorch(30, 30))).Part = FloorPart.DeadEnd;
 floor.Locks = 1;
-floor.Begin();      // Link is on the first one
+ctx.AddControl("cellar", "Go down to the cellar", "Floors that are never the same.", ControlInput.OfKey(Keys.G), null)
+    .Pressed.Subscribe(() => floor.Begin());      // Link is on the first one
 ```
 
 Every step can be the mod's: which rooms fit where, the plan before it is built, each room as it is built, the exit, the map.
@@ -30,6 +33,7 @@ Every step can be the mod's: which rooms fit where, the plan before it is built,
 | `Action<FloorCell, RoomDefinition> Building { get; set; }` | Changes any of its rooms as it is built, after the room's own [FloorRoom.Building](FloorRoom). |
 | `RandomFloorPlan Current { get; }` | The floor there is now; null: none was made. |
 | `Action<RandomFloorPlan, int, int, bool> DrawExit { get; set; }` | Draws the exit in place of the ready light: the plan, its middle in the world, and whether it is open. |
+| `ModDungeon Dungeon { get; }` | The dungeon its rooms are of: small keys, big key, map and compass of its own, and the map X opens. Each new floor begins with none of them. |
 | `Func<RandomFloorPlan, bool> Ended { get; set; }` | Link stepped on the exit. True: the mod sees to what comes. False, or null: the next floor. |
 | `Func<RandomFloorPlan, bool> ExitOpens { get; set; }` | The exit may be used (null: always): once its enemies are beaten, for one. |
 | `string FullId { get; }` | The mod's id and its own: "MyMod.cellar". |
@@ -62,7 +66,7 @@ Every step can be the mod's: which rooms fit where, the plan before it is built,
 |---|---|
 | `FloorRoom Add(string name, RoomDefinition room)` | One more room to choose from: a mod's own, or a copy of one of the game's. |
 | `FloorRoom Add(string name, Action<RoomDefinition> fill = null)` | One more room to choose from: an empty one of the whole size, looking as [RandomFloor.LookLike](RandomFloor) says. `name`: Its name. `fill`: What is in it. |
-| `RandomFloorPlan Begin(long? seed = null)` | A run begins: the first floor is made, and Link is at its start. |
+| `RandomFloorPlan Begin(long? seed = null)` | A run begins: the first floor is made, and Link is at its start. `seed`: What it is made of; null: the game's dice. |
 | `void End()` | It is over: no map, no exit. Its rooms stay until others take their place. |
 | `void Enter()` | Link is taken to the start of the floor there is. |
 | `FloorRoom Find(string name)` | One of its rooms by name; null: there is none. |
@@ -73,4 +77,4 @@ Every step can be the mod's: which rooms fit where, the plan before it is built,
 | `bool Remove(FloorRoom room)` | Takes one of its rooms away. |
 | `override string ToString()` | Its full id. |
 
-**Types used here:** [BigRoomRules](BigRoomRules), [FloorCell](FloorCell), [FloorRoom](FloorRoom), [FloorShape](FloorShape), [GameEvent&lt;T&gt;](GameEvent-T), [Mod](Mod), [RandomFloorPlan](RandomFloorPlan), [Room](Room), [RoomDefinition](RoomDefinition), [RoomId](RoomId)
+**Types used here:** [BigRoomRules](BigRoomRules), [FloorCell](FloorCell), [FloorRoom](FloorRoom), [FloorShape](FloorShape), [GameEvent&lt;T&gt;](GameEvent-T), [Mod](Mod), [ModDungeon](ModDungeon), [RandomFloorPlan](RandomFloorPlan), [Room](Room), [RoomDefinition](RoomDefinition), [RoomId](RoomId)

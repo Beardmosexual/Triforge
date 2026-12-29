@@ -166,15 +166,31 @@ internal static class InputBindings
 
     /// <summary>The pause menu's inputs held now: all of the keyboard's, or all of a controller's.</summary>
     public static bool MenuHeld(KeyboardState kb) => AllHeld(MenuKeyboard, kb) || AllHeld(MenuController, kb) || TouchPad.MenuHeld
-        || AllHeld(s_shoulders, kb) && MenuIsShoulders;
+        || ShouldersHeld(kb);
 
     /// <summary>The pause menu's inputs on one side as they work now (see <see cref="MenuIsShoulders"/>).</summary>
     public static InputBinding[] MenuInputs(bool keyboard) => keyboard ? MenuKeyboard : MenuIsShoulders ? s_shoulders : MenuController;
 
-    // A controller with no right stick to click, as the Super Nintendo's: L and R together open the pause menu, until the
-    // player chooses something else.
+    // A controller with no right stick to click, as the Super Nintendo's: L and R held together for a moment open the pause
+    // menu, until the player chooses something else. Pressed together and let go, they are the game's (and the mods': an item
+    // of a pair for the other).
     private static bool MenuIsShoulders => MenuController.AsSpan().SequenceEqual(DefaultMenuController) && InputDevice.NoRightStick;
     private static InputBinding[] s_shoulders = { Controller[(int)SnesButton.L], Controller[(int)SnesButton.R] };
+    private const int kShouldersOpen = 500;   // milliseconds
+    private static long s_shouldersSince;     // 0: not held together
+
+    private static bool ShouldersHeld(KeyboardState kb)
+    {
+        if (!MenuIsShoulders || !AllHeld(s_shoulders, kb))
+        {
+            s_shouldersSince = 0;
+            return false;
+        }
+        long now = Environment.TickCount64;
+        if (s_shouldersSince == 0)
+            s_shouldersSince = now;
+        return now - s_shouldersSince >= kShouldersOpen;
+    }
 
     // ---- Marking a moment for a bug report while playing: as the pause menu's, one input or several held together.
     // settings.json: controls.keyboardMark / gamepadMark ("none": nothing).
@@ -623,7 +639,7 @@ internal static class InputBindings
         PadInput.A => PadInput.B, PadInput.B => PadInput.A, PadInput.X => PadInput.Y, PadInput.Y => PadInput.X, _ => p,
     };
 
-    /// <summary>A, B, X and Y are on the controller's buttons the game came with: the player moved none.</summary>
+    /// <summary>A, B, X and Y are on the controller's buttons the game came with, in the menus too: the player moved none.</summary>
     public static bool FaceButtonsAsTheyCame
     {
         get
@@ -631,8 +647,24 @@ internal static class InputBindings
             foreach (var b in new[] { SnesButton.A, SnesButton.B, SnesButton.X, SnesButton.Y })
                 if (Controller[(int)b] != DefaultController[(int)b])
                     return false;
-            return true;
+            return s_chosenController[0].IsNone && s_chosenController[1].IsNone;
         }
+    }
+
+    /// <summary>
+    /// Where the player's own A, B, X and Y are was just told: the two pairs change places or not, and the game's four are on the buttons
+    /// they came with (moved by hand before, they would be wrong again). What the player chose to confirm and go back in the menus
+    /// stays on the same buttons of the controller.
+    /// </summary>
+    public static void SetLayout(bool swap)
+    {
+        foreach (var b in new[] { SnesButton.A, SnesButton.B, SnesButton.X, SnesButton.Y })
+            Controller[(int)b] = DefaultController[(int)b];
+        var kept = Array.ConvertAll(s_chosenController, b => b.Kind == BindingKind.Pad ? InputBinding.Pad(OnPad((PadInput)b.Code)) : b);
+        SettingsStore.General.Controls.SwapButtons = swap;
+        for (int i = 0; i < kept.Length; i++)
+            s_chosenController[i] = kept[i].Kind == BindingKind.Pad ? InputBinding.Pad(OnPad((PadInput)kept[i].Code)) : kept[i];
+        Save();
     }
 
     private static bool IsDown(GamePadState gp, PadInput p) => OnPad(p) switch

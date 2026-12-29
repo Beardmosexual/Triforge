@@ -183,6 +183,7 @@ public sealed partial class MainWindow
         var l = new List<MapEvent>();
         if (_project.Start is { Room: null } s && s.Map == id)
             l.Add(new MapEvent(EventKind.GameStart, s.X * 16 + 8, s.Y * 16 + 8, "Link starts here", "Where a new game starts (right click another tile: Link starts here)") { Source = new FieldStartRef() });
+        foreach (var hidden in _project.Map(id)?.Secrets ?? new()) l.Add(Events.SecretMark(hidden));
         return l;
     }
 

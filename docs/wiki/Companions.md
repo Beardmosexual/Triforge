@@ -11,6 +11,8 @@ bram.Attacks.Add(CompanionAttack.Sword(level: 2));
 bram.Join();
 ```
 
+Called while your mod loads, `Join` gives him to every game file, once Link is out of bed. Call it later to have him join on the way.
+
 His looks can be a person of the game, a recolored Link (`LinkLook`) or your own drawing (`Draw`). `Game.Companions.OrderButton` is the button for orders. `CompanionOrder.Follow`, `Stay`, `GoTo` and
 `Attack` are ready, and `Orders.Add(new CompanionOrder("guard", "Guard the light", c => ...))` is one of your own.
 
@@ -66,3 +68,5 @@ Companions know where every enemy is, how big it is and what it is doing. They f
 
 Enemies choose between Link and his companions: the nearest, and whoever hurts them most. `Pull` and `Threat` raise that for a companion, `Defense` is the part of a blow he takes.
 `Game.Companions.ChooseTarget` is your own rule, and `DrawsFoes = false` leaves him out.
+
+An enemy of your own needs nothing more: while it is after a companion, the place of `Game.Link` read in its `Update` is the companion's. `Game.Companions.TargetOf(enemy)` tells whom it is after.

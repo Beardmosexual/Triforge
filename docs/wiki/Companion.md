@@ -101,7 +101,7 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `void Give(CompanionOrder order)` | Tells him what to do. |
 | `bool GoBeside(FoeNow foe, int gap = 6, int? speed = null)` | For scripts: he goes to a side of it, that near, around the others. |
 | `void GoTo(int x, int y)` | Tells him to go there (the top left of his 16 x 16 body, world pixels) and to stay. |
-| `void Join(IPlaced from = null)` | He goes with Link from now on, well again; he comes from where `from` is, or from beside Link. |
+| `void Join(IPlaced from = null)` | He goes with Link from now on, well again; he comes from where `from` is, or from beside Link. Called while the mod loads: every game file begins with him, once. |
 | `void Leave()` | He no longer goes with Link. |
 | `void LookAt(FoeNow foe)` | For scripts: he looks at it. |
 | `void Revive(int? health = null)` | Gets him up; `health` null: [Companion.ReviveHealth](Companion). |

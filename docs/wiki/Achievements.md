@@ -25,7 +25,7 @@ Achievements belong to a game file, not to the profile: the three game files of 
 
 The option **Achievements** of the GAME FILE tab (on by default) turns them off for one game file: nothing is unlocked and nothing pops up. See [Game Options](Game-Options#this-game-file).
 
-When an achievement is earned, a card **Achievement unlocked** shows over the game with a sound.
+When an achievement is earned, a small card **Achievement unlocked** slides in at the right of the picture with a sound, stays a few seconds and slides out again. It makes room for a text box.
 
 When a game file opens with things already done (a game file played before its achievements were counted, a mod added later), they are unlocked at once and a single card says how many: "N already earned in this game file".
 

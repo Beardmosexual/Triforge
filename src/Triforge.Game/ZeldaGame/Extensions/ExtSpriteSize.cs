@@ -59,7 +59,7 @@ public static class ExtSpriteSize
     /// <summary>Sprite_SetupHitBox00's touch of Link (a 23 x 24 box by the sprite) for sprite k at its size.</summary>
     public static bool TouchesLink(int k, int scale)
     {
-        int dx = link_x_coord - cur_sprite_x, dy = link_y_coord - cur_sprite_y + sprite_z[k];
+        int dx = SpriteAim.LinkX - cur_sprite_x, dy = SpriteAim.LinkY - cur_sprite_y + sprite_z[k];
         // the game's box: dx in [-11, 12), dy in [-16, 8) from the sprite's place to Link's; scaled around the point
         // where both stand on the same spot (their feet together)
         int left = -11 * scale / 1000, right = 12 * scale / 1000;

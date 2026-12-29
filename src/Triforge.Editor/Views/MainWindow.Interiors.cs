@@ -130,6 +130,7 @@ public sealed partial class MainWindow
                 }
                 RoomShape shape;
                 byte[] header;
+                var others=new List<int>();
                 if(line==null)
                 {
                     int look=InteriorLook(h.Kind,spot,floor);
@@ -150,6 +151,9 @@ public sealed partial class MainWindow
                     var stairs=shape.Objects.SelectMany(t=>t).Where(IsHouseStair).ToList();
                     if(stairs.Any(s=>!HouseStairs(h.Kind).Contains(s)))
                         throw new InvalidOperationException("Custom stairs were found. Keep this building's height or edit its rooms first.");
+                    // The stairs added by hand come after the house's own.
+                    for(int slot=stairs.Count+1;slot<=4;slot++)
+                        others.Add(line.TravelHigh[slot]<0?-1:line.TravelHigh[slot]<<8|header[9+slot]);
                     foreach(var layer in shape.Objects)layer.RemoveAll(IsHouseStair);
                 }
                 var pair=HouseStairs(h.Kind);
@@ -159,8 +163,8 @@ public sealed partial class MainWindow
                 int centre=HomeWidth(h.Kind)/4,bottom=HomeHeight(h.Kind)/2-6;
                 events.Events.RemoveAll(e=>e.Map==map && (e.X==centre-1 || e.X==centre) &&
                     (e.Y==6 || e.Y==bottom) && e.Pages.Count==1 && e.Pages[0].Commands.Count==1 &&
-                    e.Pages[0].Commands[0] is {Op:"transfer"} c && c.Arg(0)==2 &&
-                    (e.Name=="Up · "+name || e.Name=="Down · "+name));
+                    e.Pages[0].Commands[0] is {Op:"transfer"} c && c.Arg(0)==2 && (c.Arg(1)&255)==spot &&
+                    (e.Name.StartsWith("Up · ",StringComparison.Ordinal) || e.Name.StartsWith("Down · ",StringComparison.Ordinal)));
                 for(int x=centre-1;x<=centre;x++)
                 {
                     if(floor+1<h.Floors)Transfer(map,x,6,"Up · "+name,2,ids[floor+1],x,bottom-2);
@@ -181,9 +185,11 @@ public sealed partial class MainWindow
                     }
                 }
                 if(fresh && passages!=null)line.Relief=(line.Relief??new RoomRelief("home",[])) with {Home=passages};
+                if(others.Skip(4-steps.Count).Any(to=>to>=0))
+                    throw new InvalidOperationException("A room has four stairs at most. Keep this building's height or edit its rooms first.");
                 for(int slot=1;slot<=4;slot++)
                 {
-                    int to=slot>steps.Count?-1:RoomObjectBytes.Id(steps[slot-1])==0x2d?ids[floor+1]:ids[floor-1];
+                    int to=slot>steps.Count?(slot-steps.Count<=others.Count?others[slot-steps.Count-1]:-1):RoomObjectBytes.Id(steps[slot-1])==0x2d?ids[floor+1]:ids[floor-1];
                     line.TravelHigh[slot]=to<0?-1:to>>8;
                     header[9+slot]=(byte)Math.Max(to,0);
                 }
@@ -208,11 +214,11 @@ public sealed partial class MainWindow
         {
             int id=links[h.Stamp];
             await PopulateHouse(win,events,rooms.Room(id),h,field);
-            if(_open!=source || Position!=revision || _painting || Shapes!=null)
+            if(_open!=source || Position!=revision || _painting || Shapes!=null && Shapes!=win)
                 throw new InvalidOperationException("The field changed while checking walking routes. Preview the village again.");
             if(!touched.Contains(id))touched.Add(id);
         }
-        if(_open!=source || Position!=revision || _painting || Shapes!=null)
+        if(_open!=source || Position!=revision || _painting || Shapes!=null && Shapes!=win)
             throw new InvalidOperationException("The field changed while checking homes. Preview the village again.");
         foreach(var (p,m) in win.Output.ToArray())
             if(m.Design!=null && links.TryGetValue(m.Stamp,out int home))

@@ -195,7 +195,7 @@ public sealed class PerkSet
 public sealed class PerkLook
 {
     /// <summary>The words under the cards; null: none.</summary>
-    public string Title { get; set; } = "Choose one";
+    public string Title { get; set; } = Language.Say("Choose one");
     /// <summary>How wide a card is.</summary>
     public int Width { get; set; } = 92;
     /// <summary>How high.</summary>

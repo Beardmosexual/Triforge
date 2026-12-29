@@ -28,7 +28,11 @@ internal static class WaveRunner
     public static WaveRun Start(WaveSet waves, int number)
     {
         if (Of(waves) is { } before)
+        {
+            if (ModHooks.SpritesAreBack)
+                return before;   // (a saved moment is back, in the middle of it: a mod that starts it as the room is ready)
             Stop(before, true);
+        }
         var run = new WaveRun(waves, number) { Room = RoomHere, AreaNumber = AreaHere };
         s_runs.Add(run);
         ScoreRunner.With(waves.Scoring, waves, waves.Id);
@@ -56,7 +60,7 @@ internal static class WaveRunner
             return;
         foreach (var run in s_runs.ToArray())
         {
-            if (main_module_index is 7 or 9 && !SamePlace(run) || main_module_index is 0 or 1)
+            if (main_module_index is 7 or 9 && !SamePlace(run) || main_module_index is 0 or 1 or 5)
                 Stop(run, false);   // (Link left: the game took them away with the place)
             else if (Playing)
                 Step(run);
@@ -197,23 +201,21 @@ internal static class WaveRunner
             if (s.Exists && s.IsAlive)
                 continue;
             run.There.RemoveAt(i);
-            if (!s.Exists && s_far.Remove(s) && run.State == WaveState.Fighting)
+            if (!s.Exists && run.Far.Remove(s) && run.State == WaveState.Fighting)
             {
                 run.Pending.Add(entry);
                 continue;
             }
             run.Beaten++;
         }
-        s_far.Clear();
+        run.Far.Clear();
         if (AreaHere < 0)
             return;
         var v = WorldRegistry.Instance.View;
         foreach (var (_, s) in run.There)
             if (s.X < v.X - 32 || s.X > v.X + v.Width + 32 || s.Y < v.Y - 32 || s.Y > v.Y + v.Height + 32)
-                s_far.Add(s);
+                run.Far.Add(s);
     }
-
-    private static readonly HashSet<Sprite> s_far = new();   // alive and out of sight the frame before
 
     private static void Call(WaveRun run, string what, Action<WaveRun> call)
     {
@@ -241,7 +243,6 @@ internal static class WaveRunner
         foreach (var r in s_runs)
             r.State = WaveState.Stopped;
         s_runs.Clear();
-        s_far.Clear();
         if (kept == null)
             return;
         ActorTable.LookAgain();

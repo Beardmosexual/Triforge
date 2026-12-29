@@ -1,6 +1,6 @@
 # Saves and backups
 
-A profile has three game files, as the cartridge had. The game saves them; the launcher keeps dated copies of them and can export, import and bring them back.
+A profile has three game files, as the cartridge had (and three others for [Parallel Worlds](Parallel-Worlds), if it plays it). The game saves them; the launcher keeps dated copies of them and can export, import and bring them back.
 
 ## Where the saves live
 

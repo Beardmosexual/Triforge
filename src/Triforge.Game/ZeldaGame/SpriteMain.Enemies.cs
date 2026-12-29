@@ -6170,6 +6170,7 @@ public static partial class SpriteMain
 
     static void Thief_CheckCollisionWithLink(int k) {
         if (Sprite_CheckDamageToLink_same_layer(k)) {
+            SpriteAim.End();   // port: mods, away from Link
             var pt = Sprite_ProjectSpeedTowardsLink(k, 32);
             link_actual_vel_y = pt.y;
             sprite_y_recoil[k] = (byte)(pt.y ^ 0xff);
@@ -6198,8 +6199,8 @@ public static partial class SpriteMain
             if (byte_7E0FB6 == 1) link_num_arrows--;
             else if (byte_7E0FB6 == 2) link_item_bombs--;
             else link_rupees_goal--;
-            Sprite_SetX(j, link_x_coord);
-            Sprite_SetY(j, link_y_coord);
+            Sprite_SetX(j, SpriteAim.LinkX);
+            Sprite_SetY(j, SpriteAim.LinkY);
             sprite_z_vel[j] = 0x18;
             sprite_x_vel[j] = (byte)kXvel[tmp_counter];
             sprite_y_vel[j] = (byte)kYvel[tmp_counter];
@@ -6744,8 +6745,8 @@ public static partial class SpriteMain
             sprite_A[k] = (byte)xo;
             sprite_B[k] = (byte)yo;
             if (sprite_G[k] == 0 &&
-                (ushort)(cur_sprite_x + xo - link_x_coord + 12) < 24 &&
-                (ushort)(cur_sprite_y + yo - link_y_coord + 12) < 32 &&
+                (ushort)(cur_sprite_x + xo - SpriteAim.LinkX + 12) < 24 &&
+                (ushort)(cur_sprite_y + yo - SpriteAim.LinkY + 12) < 32 &&
                 sprite_delay_main[k] < 46) {
                 sound_effect_1 = (byte)(Misc.Link_CalculateSfxPan() | 0x26);
                 j = (GetRandomNumber() & 3) + 1;
@@ -9584,9 +9585,9 @@ public static partial class SpriteMain
     {
         if (((j ^ frame_counter) & 7) != 0)
             return;
-        int k = GarnishAlloc();
-        if (k < 0)
-            return;   // all taken: no tail, as the console (1ed24d); the C writes before the garnish arrays
+        int k = GarnishAlloc();  // may return -1: the C then writes just before each garnish array, as RamByteArray does
+        if (k < 0 && ParallelWorlds.On)
+            return;   // (1ed24d: no tail)
         garnish_type[k] = 1;
         garnish_active = 1;
         garnish_x_lo[k] = sprite_x_lo[j];

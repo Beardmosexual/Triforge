@@ -567,6 +567,7 @@ public sealed partial class MainWindow
     private async Task ShiftMapAsk()
     {
         if (_open == null || !CanPaint) { _state.Text = "Only a map of tiles can be shifted."; return; }
+        if (NoShift is { } why) { _state.Text = why; return; }
         string a = await Dialogs.AskText(this, "Shift map", "How many tiles right and down (negative: left and up), as \"x y\":", "0 1", "Shift");
         if (string.IsNullOrWhiteSpace(a)) return;
         var parts = a.Split(new[] { ' ', ',', ';' }, StringSplitOptions.RemoveEmptyEntries);
@@ -574,10 +575,15 @@ public sealed partial class MainWindow
         ShiftMap(dx, dy);
     }
 
+    // (its trees, houses, bridges and cliffs would be left behind, cut in two at the edges)
+    private string NoShift => _open.Kind == MapKind.Field && _project.Map(_open.Id) is { } m && HasMarks(m)
+        ? "This map holds trees, houses, bridges or cliffs made with Paint, Build or Generate: it cannot be shifted." : null;
+
     /// <summary>The map's tiles (and its upper layer) moved by dx, dy tiles, wrapping round: one step to undo.</summary>
     public void ShiftMap(int dx, int dy)
     {
         if (_open == null || !CanPaint) return;
+        if (NoShift is { } why) { _state.Text = why; return; }
         var t = Painted;
         int h = t.GetLength(0), w = t.GetLength(1);
         BeginStroke(new PixelPoint(0, 0));

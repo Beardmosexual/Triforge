@@ -35,10 +35,40 @@ namespace Probe;
 /// first part, 2): the sprites of one of the game's boss's rooms in the second part. Link goes to them, the boss fights a while, dies (its
 /// parts first), its heart container is taken; then the room is entered again. 'boss' lines: its parts (slot:type, state, step, place),
 /// the other sprites alive, the part's flags (bit 8000: beaten)</item>
+/// <item>PBIGRULES=1 with PBIGT=own or obj: each room of it by itself (BigRoomRules.RoomByRoom); 'part' lines, as Link goes from one to another and
+/// once more a second later: what the mods' API says of each (Game.World.BigRoom)</item>
 /// </list>
 /// </summary>
 internal static class ProbeBigRoom
 {
+    // SetBigRoom, by the rules of PBIGRULES.
+    internal static void Join(ModContext ctx, int head, int width, int height)
+    {
+        if (!Game.Launch.Has("PBIGRULES"))
+        {
+            Game.World.Rooms.SetBigRoom((RoomId)head, width, height, true);
+            return;
+        }
+        Game.World.Rooms.SetBigRoom((RoomId)head, width, height, true, BigRoomRules.RoomByRoom);
+        BigRoomPart was = null;
+        int wait = -1;
+        Game.Events.Frame.Ended.Subscribe(_ =>
+        {
+            var big = Game.World.BigRoom;
+            if (big?.LinksPart != was)
+                (was, wait) = (big?.LinksPart, 60);
+            else if (wait < 0 || --wait >= 0)
+                return;
+            if (big == null)
+                return;
+            ctx.Log($"part {(wait == 60 ? "Link comes" : "1 s later")}: {was} of {big.WidthRooms} x {big.HeightRooms}, {big.Rules}, free slots {Game.Actors.FreeGameSlots}");
+            foreach (var p in big.Parts)
+                ctx.Log($"part   {p}{(p.IsHere ? " here" : "")}{(p.WasVisited ? " visited" : "")} cleared {p.IsCleared} shutters down {p.AreShuttersDown} fallen {p.HasFallenFloor} stars {p.AreStarsTurned} | blocks "
+                    + $"{string.Join(" ", p.PushedBlocks.Select(b => $"{b.From}>{b.Part}:{b.X},{b.Y}"))} | doors {string.Join(" ", p.Doors.Select(d => $"{d.Type}:{d.Side}@{d.X},{d.Y}{(d.IsOpen ? " open" : "")}{(d.HasLock ? " lock" : "")}{(d.OtherSide is { } o ? $" faces {o.Type} of {o.Part}" : "")}"))} | sprites "
+                    + string.Join(" ", p.Sprites.ToArray().Select(s => $"{s.Slot}:{s.Type}@{s.X:x},{s.Y:x}/{s.ListPlace}")));
+        });
+    }
+
     public static void Start(ModContext ctx, string probe)
     {
         if (probe == "partram")
@@ -79,7 +109,7 @@ internal static class ProbeBigRoom
         e.Doors[2].Add(new RoomDoor(Facing.Down, 7, RoomDoorType.ExitToOverworld));
         foreach (var (room, def) in new[] { (A, a), (B, b), (C, c), (D, d), (E, e), (Above, above) })
             Game.World.Rooms[(RoomId)room].Set(def);
-        Game.World.Rooms.SetBigRoom((RoomId)A, 2, 2, true);
+        Join(ctx, A, 2, 2);
 
         int Part(int room, int adr) => DungBigRoom.PartRam(room, adr);
         int Word(int room, int adr) => Part(room, adr) < 0 ? -1 : Part(room, adr) | Part(room, adr + 1) << 8;

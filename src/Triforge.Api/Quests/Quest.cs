@@ -189,7 +189,10 @@ public sealed class Quest
     /// <summary>It can start now.</summary>
     public bool IsOpen => QuestRunner.IsOpen(this);
 
-    /// <summary>Starts it. False: it goes on already, was done and does not repeat, or <see cref="CanStart"/> refuses.</summary>
+    /// <summary>
+    /// Starts it. False: it goes on already, was done and does not repeat, or <see cref="CanStart"/> refuses. Called while the mod loads: every
+    /// game file begins with it, once, as soon as <see cref="CanStart"/> lets it.
+    /// </summary>
     public bool Start() => QuestRunner.Start(this);
     /// <summary>Goes on with a step, by its <see cref="QuestStep.Id"/>.</summary>
     public void GoTo(string step) => GoTo(Steps.FirstOrDefault(s => s.Id == step) ?? throw new ArgumentException($"{FullId} has no step '{step}'", nameof(step)));

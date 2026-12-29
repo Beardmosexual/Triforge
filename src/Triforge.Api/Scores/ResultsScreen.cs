@@ -33,7 +33,7 @@ public sealed class ResultsScreen : ModHdScreen
     private int _at, _told;
     private ResultsButton _pressed;
     private readonly List<Rectangle> _areas = new();
-    private static readonly ResultsButton s_continue = new("Continue");
+    private static readonly ResultsButton s_continue = new(Language.Say("Continue"));
 
     /// <summary>A page for these results.</summary>
     public ResultsScreen(ScoreCard card) => Card = card ?? throw new ArgumentNullException(nameof(card));
@@ -47,11 +47,11 @@ public sealed class ResultsScreen : ModHdScreen
     /// <summary>The buttons, from the left; empty: "Continue". The Back key presses the last one.</summary>
     public IList<ResultsButton> Buttons { get; } = new List<ResultsButton>();
     /// <summary>What a new best is called.</summary>
-    public string NewBest { get; set; } = "New best!";
+    public string NewBest { get; set; } = Language.Say("New best!");
     /// <summary>What stands before the best there was; empty: it is not shown.</summary>
-    public string BestLabel { get; set; } = "Best so far";
+    public string BestLabel { get; set; } = Language.Say("Best so far");
     /// <summary>What the points together are called.</summary>
-    public string TotalLabel { get; set; } = "Total";
+    public string TotalLabel { get; set; } = Language.Say("Total");
     /// <summary>The color of the title and the points.</summary>
     public Color Color { get; set; } = UiTheme.Gold;
     /// <summary>The color of the grade, by its name; null: gold for the best, then green, and red for the last.</summary>
@@ -116,7 +116,7 @@ public sealed class ResultsScreen : ModHdScreen
         p.Fill(box, UiTheme.Panel * 0.94f);
         p.Frame(box, UiTheme.GoldDark, Math.Max(1, (int)(2 * S)));
         float x = box.X + 30 * S, right = box.Right - 30 * S, y = box.Y + 22 * S;
-        p.TextCentered(Title ?? Card.Fight ?? Card.Scoring.Name, box.Center.X, y, Color, UiTextSize.Title);
+        p.TextCentered(Title ?? Card.Title ?? Card.Scoring.Name, box.Center.X, y, Color, UiTextSize.Title);
         y += title + 16 * S;
 
         float gradeWide = 190 * S, end = right - gradeWide - 20 * S, top = y;

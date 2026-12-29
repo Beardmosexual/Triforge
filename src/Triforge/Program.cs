@@ -8,7 +8,7 @@ using Triforge.Host;
 // The game plays a profile (GameFolders: its saves\, Mods\ and settings.json): --profile <folder> (the launcher's);
 // --assets <file>: the game's data to read (the launcher's, made from the profile's ROM; else Assets\zelda3_assets.dat);
 // --debug-profile, or --mods: the debug profile (Profiles\Debug; a mod maker's run, from Visual Studio). With neither,
-// it does not play: it says to start it from the launcher (LauncherGate).
+// it does not play: it opens the launcher (LauncherGate).
 // --launcher-after: the launcher, closed for the game, opened again once it is over (LauncherGate).
 // --language <file>: the menus in that language (Languages\es.po...: Language). --texts-export FILE: their texts, for the translators.
 // --shared-profile <computer>: the profile is in a folder shared between computers, that one plays it (SharedProfile).

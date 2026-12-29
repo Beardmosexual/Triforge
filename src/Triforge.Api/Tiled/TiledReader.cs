@@ -21,7 +21,7 @@ internal sealed class TiledReader
 {
     private const int kMostCells = 1 << 22;
 
-    private readonly string _path;
+    private readonly string _path, _home;   // (its home: the folder of the mod it is in, null elsewhere)
     private readonly Dictionary<string, TiledPicture> _pictures = new();
     private readonly List<TiledTileset> _sets = new();
     private readonly List<TiledLayer> _layers = new();
@@ -36,7 +36,13 @@ internal sealed class TiledReader
     public IReadOnlyList<TiledTileset> Tilesets => _sets;
     public IReadOnlyList<string> Problems => _problems.Distinct().ToArray();
 
-    public TiledReader(string path) => _path = Path.GetFullPath(path);
+    public TiledReader(string path)
+    {
+        _path = Path.GetFullPath(path);
+        for (string dir = Path.GetDirectoryName(_path); dir != null && _home == null; dir = Path.GetDirectoryName(dir))
+            if (File.Exists(Path.Combine(dir, "mod.json")))
+                _home = dir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+    }
 
     public void Read()
     {
@@ -112,7 +118,14 @@ internal sealed class TiledReader
         }
     }
 
-    private static string Beside(string file, string relative) => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file), relative.Replace('\\', '/')));
+    // The file another one names: a mod's map uses the files of its mod only, the others would not be in its package.
+    private string Beside(string file, string relative)
+    {
+        string path = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file), relative.Replace('\\', '/')));
+        if (_home != null && !path.StartsWith(_home, StringComparison.OrdinalIgnoreCase))
+            throw new FormatException($"{Path.GetFileName(file)} uses {relative}, outside the mod's folder: the players would not have it");
+        return path;
+    }
 
     private TiledPicture PictureOf(XElement image, string file)
     {

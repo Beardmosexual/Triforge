@@ -107,7 +107,8 @@ public sealed class FloorCell
 /// </summary>
 public sealed class RandomFloorPlan
 {
-    internal RandomFloorPlan(RandomFloor floor, long seed, int level) => (Floor, Seed, Level) = (floor, seed, level);
+    internal RandomFloorPlan(RandomFloor floor, long seed, int level) => (Floor, Seed, Level, Rules) = (floor, seed, level, FloorRunner.RulesOf(floor));
+    internal readonly int[] Rules;   // (as the floor's were then: the mod may change them for the next one)
 
     /// <summary>What it was made by.</summary>
     public RandomFloor Floor { get; }

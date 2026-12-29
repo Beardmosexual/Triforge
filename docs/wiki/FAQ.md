@@ -17,6 +17,11 @@ Past*, and the launcher builds the game data from it on your computer. See
 Eight official versions, unmodified: USA, Europe, France, Germany, Canada (French), Japan 1.0, Japan 1.1 and
 Japan 1.2. The list, with each ROM's SHA-1, is in [Supported game versions](Supported-Game-Versions).
 
+### Can I play a ROM hack?
+
+One: [Parallel Worlds](Parallel-Worlds), version 1.23, from your own USA ROM and its authors' patch. Triforge does not play others: a
+hack changes the game's own program, so each one has to be brought to Triforge by hand.
+
 ### Is Triforge an emulator?
 
 No. An emulator imitates the console and runs the ROM's program on it. Triforge is a port: the game's own code,

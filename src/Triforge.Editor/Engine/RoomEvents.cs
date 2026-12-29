@@ -271,15 +271,15 @@ public sealed class RoomEvents
         _spritesChanged = _secretsChanged = _chestsChanged = false;
     }
 
-    /// <summary>What a pot's code is, in words (the overworld's drops for an item; 0x88 a hole).</summary>
+    /// <summary>What a pot's code is, in words (the overworld's drops for an item; 0x88 a floor switch).</summary>
     public static string PotName(int code) => code switch
     {
         0 => "Nothing",
-        0x88 => "A hole",
+        0x88 => "A floor switch",
         >= 0x80 => "Something opens",
         _ => Events.SecretName(code),
     };
 
     /// <summary>The pot codes the editor offers.</summary>
-    public static readonly int[] PotCodes = new[] { 0 }.Concat(Enumerable.Range(1, 21).Where(c => c != 4)).Concat(new[] { 4, 0x88 }).ToArray();
+    public static readonly int[] PotCodes = OverworldPlaces.SecretCodes.Where(c => c < 0x80).Prepend(0).Append(0x88).ToArray();
 }

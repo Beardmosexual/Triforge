@@ -10,10 +10,12 @@ namespace Triforge.Api;
 /// <summary>The mods' weapons in Link's hands: the buttons, the strokes (each weapon's is a <see cref="LinkMove"/>), what they hit.</summary>
 internal static class WeaponRunner
 {
-    private const string kFile = "Weapons";
+    private const string kFile = "Weapons", kGiven = "WeaponsGiven";
     private const int kSettles = 24;   // (at this step of its hit timer a sprite has taken its blow: Sprite_MiniMoldorm_Recoil)
 
     private static readonly SortedDictionary<int, string> s_on = new();   // by button: full ids, those of mods not here too
+    private static readonly SortedDictionary<int, string> s_first = new();   // the same, put there as the mods loaded: every game file begins with them
+    private static readonly HashSet<string> s_given = new();   // (those this game file began with already: what was put away stays away)
     private static ModWeapon s_asked, s_last;
     private static WeaponStroke s_askedStroke;
     private static bool s_askedByButton;
@@ -40,12 +42,17 @@ internal static class WeaponRunner
             throw new ArgumentException("one button", nameof(button));
         PutAway(w);
         s_on[(int)button] = w.FullId;
+        if (ModLoader.IsBeforeFiles)
+            s_first[(int)button] = w.FullId;
     }
 
     public static void PutAway(ModWeapon w)
     {
         foreach (var b in s_on.Where(p => p.Value == w.FullId).Select(p => p.Key).ToArray())
             s_on.Remove(b);
+        if (ModLoader.IsBeforeFiles)
+            foreach (var b in s_first.Where(p => p.Value == w.FullId).Select(p => p.Key).ToArray())
+                s_first.Remove(b);
         if (s_last == w && Swing == null)
             Rest();
     }
@@ -351,7 +358,9 @@ internal static class WeaponRunner
                 continue;
             bool turns = w.Breaks && foe.GameType == SpriteId.CrystalSwitch;
             bool shot = stroke.Deflects && foe.IsShot;
-            if (!turns && !shot && (!foe.IsAlive || !PerkRunner.IsFoe(foe) || stroke.Most is { } most && s.Struck.Count >= most && !s.Struck.ContainsKey(k)))
+            // (the castle's barrier falls by the Master Sword he has, whatever is in his hand)
+            bool barrier = (stroke.Breaks ?? w.Breaks) && foe.GameType == SpriteId.AgahnimBarrier && link_sword_type is >= 2 and <= 4;
+            if (!turns && !shot && !barrier && (!foe.IsAlive || !PerkRunner.IsFoe(foe) || stroke.Most is { } most && s.Struck.Count >= most && !s.Struck.ContainsKey(k)))
                 continue;
             if (!Touches(paths, stroke.Width, PerkRunner.BodyOf(foe)))
                 continue;
@@ -402,7 +411,13 @@ internal static class WeaponRunner
                     var (bx, by) = path[i];
                     int steps = Math.Max(1, (int)Math.Ceiling(Math.Max(Math.Abs(bx - ax), Math.Abs(by - ay)) / 8));
                     for (int n = 0; n <= steps; n++)
-                        WorldRegistry.Instance.Break((int)(ax + (bx - ax) * n / steps), (int)(ay + (by - ay) * n / steps), link.Floor);
+                    {
+                        int x = (int)(ax + (bx - ax) * n / steps), y = (int)(ay + (by - ay) * n / steps);
+                        WorldRegistry.Instance.Break(x, y, link.Floor);
+                        // a room's curtains, the doors a sword cuts (in the room he is in)
+                        if (player_is_indoors != 0 && x >> 9 == link_x_coord >> 9 && y >> 9 == link_y_coord >> 9)
+                            ZeldaGame.Dungeon.Slash((y - 4 & 0x1f8) << 3 | (x - 4 & 0x1f8) >> 3);
+                    }
                 }
     }
 
@@ -539,7 +554,8 @@ internal static class WeaponRunner
 
     // ---- kept
 
-    internal sealed record Kept(string Last, int Next, int Left, int Charge, int Button, int Held, Dictionary<int, string> On,
+    // (what is on which button is in the game file's part of the state)
+    internal sealed record Kept(string Last, int Next, int Left, int Charge, int Button, int Held,
                                 int Stroke, int Index, int Frame, int Facing, double Power, int Count, int[] Struck, bool Again, bool WithButton);
 
     public static Kept Keep()
@@ -547,7 +563,7 @@ internal static class WeaponRunner
         if (s_on.Count == 0 && s_last == null)
             return null;
         var s = Swing;
-        return new(s_last?.FullId, s_next, s_left, s_charge, s_button, (int)s_held, s_on.ToDictionary(p => p.Key, p => p.Value), s == null ? -1 : NumberOf(s),
+        return new(s_last?.FullId, s_next, s_left, s_charge, s_button, (int)s_held, s == null ? -1 : NumberOf(s),
             s?.Index ?? -1, s?.Frame ?? 0, (int)(s?.Facing ?? 0), s?.Power ?? 1, s?.Count ?? 0, s?.Struck.SelectMany(p => new[] { p.Key, p.Value }).ToArray(), s?.Next == true, s?.WithButton == true);
     }
 
@@ -561,11 +577,9 @@ internal static class WeaponRunner
         s_asked = null;
         s_askedStroke = null;
         s_blows.Clear();
+        FromFileData();
         if (kept == null)
             return;
-        s_on.Clear();
-        foreach (var (b, id) in kept.On ?? new())
-            s_on[b] = id;
         s_held = (Buttons)kept.Held;
         if (WeaponRegistry.Instance.Find(kept.Last) is not { } w)
             return;
@@ -582,15 +596,22 @@ internal static class WeaponRunner
     {
         if (s_on.Count == 0) ModLoader.CoreFileData.Remove(kFile);
         else ModLoader.CoreFileData.Set(kFile, s_on.ToDictionary(p => p.Key.ToString(), p => p.Value));
+        if (s_given.Count == 0) ModLoader.CoreFileData.Remove(kGiven);
+        else ModLoader.CoreFileData.Set(kGiven, s_given.Order(StringComparer.Ordinal).ToArray());
     }
 
     /// <summary>A game file starts: what is on which button.</summary>
     public static void FromFileData()
     {
         s_on.Clear();
+        s_given.Clear();
         foreach (var (b, id) in ModLoader.CoreFileData.Get<Dictionary<string, string>>(kFile, null) ?? new())
             if (int.TryParse(b, out int button))
                 s_on[button] = id;
+        s_given.UnionWith(ModLoader.CoreFileData.Get<string[]>(kGiven, null) ?? Array.Empty<string>());
+        foreach (var (b, id) in s_first)
+            if (!s_given.Contains(id) && (s_on.ContainsValue(id) || s_on.TryAdd(b, id)))
+                s_given.Add(id);
     }
 }
 

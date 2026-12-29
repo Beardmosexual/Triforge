@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Triforge.ZeldaGame;
 using static Triforge.ZeldaGame.Ram;
 
 namespace Triforge.Api;
@@ -40,7 +41,7 @@ public sealed partial class Cutscene
     {
         _steps.Add(() =>
         {
-            var st = new Step { Skip = () => (PlayerCharacter.Instance.X, PlayerCharacter.Instance.Y) = (x, y) };
+            var st = new Step { Skip = () => WalkOn(x, y) };
             int stuck = 0, lastX = -1, lastY = -1;
             st.Update = f =>
             {
@@ -73,7 +74,7 @@ public sealed partial class Cutscene
             st.Skip = () =>
             {
                 if (inner != null) inner.Skip();
-                else (PlayerCharacter.Instance.X, PlayerCharacter.Instance.Y) = (PlayerCharacter.Instance.X + dx, PlayerCharacter.Instance.Y + dy);
+                else WalkOn(PlayerCharacter.Instance.X + dx, PlayerCharacter.Instance.Y + dy);
             };
             st.Update = f =>
             {
@@ -90,6 +91,48 @@ public sealed partial class Cutscene
             return st;
         });
         return this;
+    }
+
+    // What is left of a walk of Link's, at once: as far as his legs would take him that way (along a wall, never through one nor out of the
+    // room or the area). The camera comes after him.
+    private static void WalkOn(int toX, int toY)
+    {
+        var link = PlayerCharacter.Instance;
+        var legs = new WalkMap.Walker { Floor = link.Floor };
+        bool Free(int atX, int atY) => WalkMap.CanStand(legs, atX, atY + 8);
+        int x = link.X, y = link.Y, wide = toX - x, high = toY - y;
+        var last = (X: x, Y: y);
+        bool begun = Free(x, y);   // (in a doorway he first comes out of it)
+        for (int n = 0; x != toX || y != toY; n++)
+        {
+            int dx = Math.Sign(toX - x), dy = Math.Sign(toY - y);
+            if (Free(x + dx, y + dy)) begun = true;
+            else if (!begun && n < 48) { }
+            else if (dx != 0 && dy != 0 && Free(x + dx, y)) dy = 0;
+            else if (dx != 0 && dy != 0 && Free(x, y + dy)) dx = 0;
+            else break;
+            (x, y) = (x + dx, y + dy);
+            if (begun)
+                last = (x, y);
+        }
+        if (last == (link.X, link.Y))
+            return;
+        bool led = GameCamera.Instance.IsLed;
+        if (!led)
+            GameCamera.Instance.PanTo(link.X + 8, link.Y + 12, 16);
+        while (last != (link.X, link.Y))
+        {
+            // (a quarter of the room at a time, as the game counts them)
+            int page = link.X >> 8, row = link.Y >> 8;
+            (link_x_coord_safe_return_hi, link_y_coord_safe_return_hi) = ((byte)page, (byte)row);
+            link.X = Math.Clamp(last.X, (page << 8) - 1, (page << 8) + 256);
+            link.Y = Math.Clamp(last.Y, (row << 8) - 1, (row << 8) + 256);
+            if (player_is_indoors != 0)
+                ZeldaGame.Player.ApplyLinksMovementToCamera();
+        }
+        link.Facing = Math.Abs(wide) > Math.Abs(high) ? wide < 0 ? Facing.Left : Facing.Right : high < 0 ? Facing.Up : Facing.Down;
+        if (!led)
+            GameCamera.Instance.Follow(16);
     }
 
     /// <summary>Link turns to face a direction.</summary>
@@ -119,17 +162,24 @@ public sealed partial class Cutscene
     {
         _steps.Add(() =>
         {
+            int asked = -1;
             bool opened = false;
             return new Step
             {
                 PassButtons = true,
                 Update = f =>
                 {
-                    if (f == 0)
+                    bool free = WorldRegistry.Instance.IsPlaying;
+                    if (asked < 0)
+                    {
+                        if (!free)
+                            return false;   // (another text is open, or he comes in through a door)
                         TextRegistry.Instance.Show(message);
+                        asked = f;
+                    }
                     if (main_module_index == 0x0e && submodule_index == 0x02)
                         opened = true;
-                    return opened && WorldRegistry.Instance.IsPlaying || f > 60 * 60;
+                    return opened ? free && !TextRegistry.Instance.HasWaiting : f - asked > 60 * 10;
                 },
             };
         });
@@ -224,20 +274,27 @@ public sealed partial class Cutscene
     }
 
     /// <summary>Runs the cutscene from its first step (after the one running, if any); it can be run again later.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
     public void Start()
     {
+        Mod = Triforge.Modding.ModLoader.OwnerOf(System.Reflection.Assembly.GetCallingAssembly()) ?? Mod;
         Rewind();
         GameCutscenes.Instance.Queue(this);
     }
 
     // ---- Running ----
 
+    /// <summary>Whose it is, for the mods' log.</summary>
+    internal Mod Mod { get; private set; }
+
     private int _index = -1, _frame, _clock;
     private Step _step;
     private Cutscene _root;                              // (a part of a scene: the scene)
+    private Cutscene _host;                              // (steps chosen on the way: what they were put into, and run by)
     private readonly List<Cutscene> _side = new();       // parts that go on beside its steps
 
     private Cutscene Root => _root ?? this;
+    private Cutscene Host => _host ?? this;
 
     private void Rewind()
     {
@@ -292,7 +349,8 @@ public sealed partial class Cutscene
     // All that is left of it at once, up to a step that has to be played: true when it stands there now.
     internal bool Jump()
     {
-        _step?.Cut?.Invoke();
+        if (_step?.Skip == null)   // (what can be done at once is, not cut short)
+            _step?.Cut?.Invoke();
         foreach (var part in _side.ToArray())
             part.Jump();
         _side.Clear();
@@ -320,12 +378,15 @@ public sealed partial class Cutscene
         return false;
     }
 
+    // It stops where it stands: nothing more of it comes.
     internal void Cut()
     {
-        _step?.Cut?.Invoke();
-        foreach (var part in _side)
-            part.Cut();
+        var (step, side) = (_step, _side.ToArray());
+        (_step, _index) = (null, _steps.Count);
         _side.Clear();
+        step?.Cut?.Invoke();
+        foreach (var part in side)
+            part.Cut();
     }
 
     internal Buttons Held

@@ -155,7 +155,7 @@ public sealed class Profile
         {
             Id = Path.GetFileName(folder), Folder = folder,
             Name = string.IsNullOrWhiteSpace(p.Name) ? Path.GetFileName(folder) : p.Name, Notes = p.Notes ?? "",
-            LastPlayed = p.LastPlayed, Cover = p.Cover, Rom = p.Rom, Kept = p.Kept,
+            LastPlayed = p.LastPlayed, Cover = p.Cover, Rom = p.Rom, Kept = p.Kept, Skipped = p.Skipped, Without = p.Without,
         };
     }
 

@@ -31,6 +31,6 @@ Something a loot table can give: one of the game's pickups or items, a mod's ite
 | `static LootThing Item(ModItemType item, bool heldUp = true)` | A mod's item. `item`: Which. `heldUp`: True: Link holds it up with the fanfare. |
 | `static LootThing Own(string name, ModImage picture, Action<LootGot> taken)` | Anything: say what happens when Link gets it. `name`: What it is called. `picture`: Its picture; null: a small bag. `taken`: What Link gets. |
 | `static LootThing Perk(PerkSet set, Perk perk = null)` | A perk, for a run that goes on ([PerkSet](PerkSet)). Without one he gets nothing. `set`: Of which set. `perk`: Which; null: the choice of cards comes. |
-| `static LootThing Pickup(SpriteId pickup)` | One of the game's pickups, which works as it does in the game: a heart, a rupee, a fairy, a bee... `pickup`: Which. |
+| `static LootThing Pickup(SpriteId pickup)` | One of the game's pickups, which works as it does in the game: a heart, a rupee, a fairy, a bee... A key or the shield is [LootThing.Item](LootThing): the game's own pickups of these are of one room. `pickup`: Which. |
 
 **Types used here:** [CreatureType](CreatureType), [LootGot](LootGot), [ModImage](ModImage), [ModItemType](ModItemType), [Perk](Perk), [PerkSet](PerkSet), [ReceiptId](ReceiptId), [Sprite](Sprite), [SpriteId](SpriteId)

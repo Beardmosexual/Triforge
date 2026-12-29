@@ -42,6 +42,7 @@ internal sealed class FieldAtmosphere
 
     private void DrawLine(Ppu ppu, int y)
     {
+        if (!FieldTerrain.Shown) return;
         bool modern = (ppu.renderFlags & Ppu.kPpuRenderFlags_NewRenderer) != 0;
         int left = modern ? ppu.extraLeftCur : 0, right = modern ? ppu.extraRightCur : 0;
         int w = 256 + left + right, h = 224 + ppu.extraBottomCur;
@@ -51,7 +52,7 @@ internal sealed class FieldAtmosphere
         {
             Render(w, h, s_options, ModHooks.Frame);
         }
-        Composite(ppu.renderBuffer, start, y, ppu.brightness, ppu.bgBuffers[0], Ppu.kPpuExtraLeftRight - left);
+        Composite(ppu.renderBuffer, start, y, ppu.brightness, ppu.bgBuffers[0], ppu.roomSide - left);
     }
 
     // Reuse the game clock, without consuming gameplay RNG or changing motion on an extra render pass.

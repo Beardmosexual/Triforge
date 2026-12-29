@@ -995,7 +995,7 @@ public static partial class Ancilla
         ushort y = (ushort)(info.y + kBoomerang_Draw_XY[j * 2 + 0]);
         if (ancilla_aux_timer[k] == 0)
         {
-            int i = kBoomerang_Draw_OamIdx[sort_sprites_setting];
+            int i = kBoomerang_Draw_OamIdx[PlayerOam.SpriteSort];
             if (LeftHanded.Shows(9)) i = PlayerOam.BehindLinkOamPos;   // port: in his far hand
             oam_ext_cur_ptr = (ushort)((i >> 2) + 0xa20);
             oam_cur_ptr = (ushort)(i + 0x800);
@@ -2831,8 +2831,8 @@ public static partial class Ancilla
     private static ushort[] kEntranceTrigger_BaseX => VersionTables.Words("kEntranceTrigger_BaseX", kEntranceTrigger_BaseX_Own);
     private static readonly ushort[] kEntranceTrigger_BaseX_Own = { 0xd80, 0xe68, 0x130, 0xf10 };
     private static readonly byte[] kEntranceTrigger_SizeY = { 11, 32, 16, 12 };
-    private static ushort[] kEntranceTrigger_SizeX => VersionTables.Words("kEntranceTrigger_SizeX", kEntranceTrigger_SizeX_Own);
-    private static readonly ushort[] kEntranceTrigger_SizeX_Own = { 16, 16, 16, 16 };
+    private static byte[] kEntranceTrigger_SizeX => VersionTables.LowBytes("kEntranceTrigger_SizeX", kEntranceTrigger_SizeX_Own);
+    private static readonly byte[] kEntranceTrigger_SizeX_Own = { 16, 16, 16, 16 };
 
     public static bool Ancilla_CheckForEntranceTrigger(int what)  // 88f844
     {

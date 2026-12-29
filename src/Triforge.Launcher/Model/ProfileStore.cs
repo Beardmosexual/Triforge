@@ -460,6 +460,7 @@ public static class ProfileStore
         var p = Profile.Load(folder);
         p.Name = name;
         p.LastPlayed = null;
+        (p.Skipped, p.Without) = (null, null);   // (what the other player answered before playing)
         p.Save();
         return Profile.Load(folder);
     }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Triforge.ZeldaGame;
 using static Triforge.ZeldaGame.Assets;
 
@@ -28,6 +29,9 @@ public sealed partial class GraphicsRegistry
             return known;
         return s_tiles[key] = DrawTile((int)area, tile, transparent, -1, -1);
     }
+
+    /// <summary>The tiles drawn so far: whatever was made from the game's pictures was made from these.</summary>
+    internal List<(int Look, int Tile)> DrawnTiles() => s_tiles.Keys.Select(k => (k.Item1, k.Item2)).ToList();
 
     /// <summary>The same, not kept, with one of its palettes changed for another.</summary>
     internal uint[] TilePixels(AreaId area, int tile, bool transparent, int palette, int with) =>

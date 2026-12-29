@@ -1715,8 +1715,8 @@ public static partial class SpriteMain
         if (((k ^ frame_counter) & 3) != 0)
             return;
         int j = GarnishAlloc();
-        if (j < 0)
-            return;   // all taken: no trail, as the console (09b033); the C writes before the garnish arrays
+        if (j < 0 && ParallelWorlds.On)
+            return;   // (09b033: no trail)
         garnish_type[j] = 8;
         garnish_active = 8;
         garnish_countdown[j] = 11;

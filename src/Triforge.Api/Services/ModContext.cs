@@ -488,7 +488,7 @@ public sealed class ModContext
     /// cleared.Raise(3);      // floor 3 is cleared
     /// </code>
     /// </summary>
-    public GameEvent<T> OfferEvent<T>(string name) { ArgumentException.ThrowIfNullOrEmpty(name); return ModOffers.Event<T>($"{Mod.Id}.{name}"); }
+    public GameEvent<T> OfferEvent<T>(string name) { ArgumentException.ThrowIfNullOrEmpty(name); return ModOffers.Event<T>($"{Mod.Id}.{name}", own: true); }
 
     /// <summary>
     /// A value of this mod's as the others want it: each of those that change it (<see cref="GameMods.Change{T}"/>) is given it in turn.
@@ -496,7 +496,7 @@ public sealed class ModContext
     /// </summary>
     /// <param name="name">Its name; the others know it as "ModId.Name".</param>
     /// <param name="value">What it is when nobody changes it.</param>
-    public T Ask<T>(string name, T value) { ArgumentException.ThrowIfNullOrEmpty(name); return ModOffers.Value<T>($"{Mod.Id}.{name}").Of(value); }
+    public T Ask<T>(string name, T value) { ArgumentException.ThrowIfNullOrEmpty(name); return ModOffers.Value<T>($"{Mod.Id}.{name}", own: true).Of(value); }
 
     /// <summary>Floors that are different each time, put together of the mod's rooms by its rules (<see cref="RandomFloor"/>).</summary>
     /// <param name="id">Its name in game files: letters, digits and '_', never changed once the mod is out.</param>

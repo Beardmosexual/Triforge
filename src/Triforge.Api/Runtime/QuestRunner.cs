@@ -15,9 +15,11 @@ internal static class QuestRunner
 
     // (steps by name where they have one: a mod's later version may put one in between)
     internal sealed record Kept(int State, string Step, int[] Has, int Done, int Time, int StepTime, bool[] Steps);
-    private sealed record KeptAll(string Tracked, Dictionary<string, Kept> Quests);
+    private sealed record KeptAll(string Tracked, Dictionary<string, Kept> Quests, string[] Given = null);
 
     private static bool s_installed, s_reading;
+    private static readonly HashSet<Quest> s_first = new();    // started as the mods loaded: every game file begins with them
+    private static readonly HashSet<string> s_given = new();   // (those this game file began with already)
     private static KeptAll s_unknown;   // of mods that are not here now
 
     public static Quest Tracked { get; set; }
@@ -59,6 +61,11 @@ internal static class QuestRunner
 
     public static bool Start(Quest q)
     {
+        if (ModLoader.IsBeforeFiles)
+        {
+            s_first.Add(q);
+            return true;
+        }
         if (!IsOpen(q))
             return false;
         Clear(q);
@@ -148,7 +155,7 @@ internal static class QuestRunner
         if (gives && q.Table != null)
             Call(q, "Rewards", () => q.Table.Give());
         if (q.Tells)
-            Tell(q, q.Name, "Quest done", true);
+            Tell(q, q.Name, Language.Say("Quest done"), true);
         if (q.DoneSound is { } sound)
             GameSound.Instance.PlayEffect(sound);
         Call(q, "Finished", () => q.Finished?.Invoke(q));
@@ -162,7 +169,7 @@ internal static class QuestRunner
             return;
         (q.State, q.Current) = (QuestState.Failed, null);
         if (q.Tells)
-            Tell(q, q.Name, "Quest failed");
+            Tell(q, q.Name, Language.Say("Quest failed"));
         Call(q, "FailedTo", () => q.FailedTo?.Invoke(q));
         QuestRegistry.Instance.Failed.Raise(q);
         Leave(q);
@@ -204,8 +211,11 @@ internal static class QuestRunner
         {
             if (q.State != QuestState.Active)
             {
-                if (q.StartsItself && q.State == QuestState.New)
-                    Start(q);
+                if (q.State != QuestState.New || link_player_handler_state == 0x16)   // (not while Link lies in bed)
+                    continue;
+                bool first = s_first.Contains(q) && !s_given.Contains(q.FullId);
+                if ((q.StartsItself || first) && Start(q) && first)
+                    s_given.Add(q.FullId);
                 continue;
             }
             q.Time++;
@@ -251,8 +261,8 @@ internal static class QuestRunner
                 all[q.FullId] = new Kept((int)q.State, NameOf(q, q.Current), q.Current?.Goals.Select(g => g.Has).ToArray(), q.TimesDone, q.Time, q.StepTime, q.Steps.Select(s => s.IsDone).ToArray());
             else
                 all.Remove(q.FullId);
-        if (all.Count == 0) ModLoader.CoreFileData.Remove(kFile);
-        else ModLoader.CoreFileData.Set(kFile, new KeptAll(Tracked?.FullId, all));
+        if (all.Count == 0 && s_given.Count == 0) ModLoader.CoreFileData.Remove(kFile);
+        else ModLoader.CoreFileData.Set(kFile, new KeptAll(Tracked?.FullId, all, s_given.Count == 0 ? null : s_given.Order(StringComparer.Ordinal).ToArray()));
     }
 
     /// <summary>A game file starts, or a state was put back: the quests as they were then. Nothing is told or given again.</summary>
@@ -260,6 +270,8 @@ internal static class QuestRunner
     {
         var kept = ModLoader.CoreFileData.Get<KeptAll>(kFile, null);
         var left = new Dictionary<string, Kept>(kept?.Quests ?? new());
+        s_given.Clear();
+        s_given.UnionWith(kept?.Given ?? Array.Empty<string>());
         s_reading = true;
         foreach (var q in QuestRegistry.Instance)
         {
@@ -302,18 +314,25 @@ internal static class QuestRunner
         if (FightDrawing.Hidden || !QuestRegistry.Instance.ShowsOnHud || Tracked is not { State: QuestState.Active } q)
             return;
         float u = p.GameScale * HudDrawings.Instance.Size;
-        float right = p.GameView.Right - 10 * u, y = p.GameView.Y + HudDrawings.Instance.Under(34) * p.GameScale;
-        if (Notifications.Instance.Bottom > y)   // (under the messages, not behind them)
+        float right = p.GameView.Right - 10 * u, y = p.GameView.Y + HudDrawings.Instance.Under(46) * p.GameScale, room = p.GameView.Width * 0.45f;
+        if (FloorRunner.MapBottom > y)   // (under the map of a random floor, under the messages: not behind them)
+            y = FloorRunner.MapBottom + 4 * u;
+        if (Notifications.Instance.Bottom > y)
             y = Notifications.Instance.Bottom + 6 * u;
         if (QuestRegistry.Instance.DrawHud is { } own)
         {
             Call(q, "DrawHud", () => own(p, q, new Vector2(right, y)));
             return;
         }
-        void Line(string text, float high, Color color)
+        void Line(string text, float high, Color color, int most = 1)
         {
-            FightDrawing.Written(p, text, right, y, high * u, color, 1);
-            y += (high + 2) * u;
+            float size = high * u;
+            foreach (string line in FightDrawing.Wrapped(p, text, size, room, most))
+            {
+                FightDrawing.Written(p, line, right, y, size, color, 1);
+                y += size + 1.5f * u;
+            }
+            y += 0.5f * u;
         }
         Line(q.Name, 9, q.Color);
         if (q.Current is not { } step)
@@ -321,7 +340,7 @@ internal static class QuestRunner
         // one goal alone: its count behind the step's text
         var goals = step.Goals.Where(g => !g.Hidden || g.IsDone).ToList();
         string only = goals.Count == 1 && string.IsNullOrEmpty(goals[0].Text) ? goals[0].ToString() : null;
-        Line(string.IsNullOrEmpty(only) ? step.Text : $"{step.Text}  {only}", 7.5f, Color.White);
+        Line(string.IsNullOrEmpty(only) ? step.Text : $"{step.Text}  {only}", 7.5f, Color.White, 3);
         if (only == null && !(goals.Count == 1 && goals[0].Needed == 1))
             foreach (var g in goals)
                 Line(g.ToString(), 7, g.IsDone ? UiTheme.Ok : UiTheme.Teal);

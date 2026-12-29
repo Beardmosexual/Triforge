@@ -16,6 +16,7 @@ Start with the [Player guide](Player-Guide).
 | [Installing](Installing) | The archive for each system, what each system needs, the warnings about unsigned programs. |
 | [First start and your ROM](First-Start-and-Your-ROM) | What the launcher asks for, which files it accepts, what it does with your ROM. |
 | [Supported game versions](Supported-Game-Versions) | The versions of the game that can be played. |
+| [Parallel Worlds](Parallel-Worlds) | A whole new adventure made by fans, played from your own ROM and its authors' patch. |
 | [Profiles](Profiles) | Separate ways of playing, each with its own mods, saves and settings. |
 | [Game data](Game-Data) | The game data made from your ROMs, projects and shared games. |
 | [Installing and updating mods](Installing-Mods) | The `.tfmod` file, the library, the catalogue. |
@@ -38,6 +39,7 @@ pre-alpha version, a demo that is not finished at all. Start with [The GD Editor
 | Page | What it covers |
 |---|---|
 | [Maps](GD-Editor-Maps) | The three layers, tilesets, dungeon rooms, doors. |
+| [Paint, Build, Generate](GD-Editor-Paint-and-Generate) | Draw a landscape, put up buildings, have a village, a dungeon or a whole world made. |
 | [Events](GD-Editor-Events) | Pages, conditions, triggers, every command, switches and variables. |
 | [The database](GD-Editor-Database) | Enemies, items, texts, music, the title screen, your own files. |
 | [Testing and sharing](GD-Editor-Testing-and-Sharing) | Test play, checking a game, sharing it as a `.tfgame`. |

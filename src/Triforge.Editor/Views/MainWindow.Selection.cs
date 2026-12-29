@@ -540,6 +540,7 @@ public sealed partial class MainWindow
                     OverworldSprite s when room => Add(() => { var n = new RmSprite((byte)(y & 31), (byte)(x & 31), (byte)s.Type) { Variant = s.Variant }; SetRoomSpritesOf(l => l.Add(n)); return n; }),
                     RmSprite s when room => Add(() => { var n = s.At(x, y); SetRoomSpritesOf(l => l.Add(n)); return n; }),
                     OverworldSecret s when area && _open.Id < 0x80 => Add(() => { var n = new OverworldSecret(x, y, s.What, s.TopBit); SetSecretsOf(l => l.Add(n)); return n; }),
+                    OverworldSecret s when _open.Kind == MapKind.Field && (int)s.What < 0x80 => Add(() => Hide(x, y, (int)s.What)),
                     OverworldDoor d when area => Add(() => { var n = new OverworldDoor(_open.Id, x - 1, y - 1, d.Entrance); SetDoorsOf(kind == EventKind.Hole, l => l.Add(n)); return n; }),
                     ScriptEvent s => Add(() =>
                     {

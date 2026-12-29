@@ -589,6 +589,7 @@ public sealed partial class MainWindow
         if (_places.Rooms.Count(x => x.Place == p.Id) == 1) { _state.Text = "The last room of a place stays (delete the place from its floor plan)."; return; }
         var step = Begin($"{p.Name}: {r.Name} deleted", new[] { "rooms", "world", "book" }, MapNode.None, session: false);
         _book.Events.RemoveAll(e => e.Map == EventBook.MapKey(true, room));
+        DropWaysTo(new HashSet<int> { room });
         if (_project.Start?.Room == room) _project.Start = null;
         for (int side = 0; side < 4; side++)
         {
@@ -611,12 +612,20 @@ public sealed partial class MainWindow
         _state.Text = $"\"{r.Name}\" deleted.";
     }
 
+    // The doorsteps and landings the tools drew towards rooms taken away: their own names, and nothing in them but
+    // the way there (a door shut until something happens has a first page of words). The maker's own events stay.
+    private void DropWaysTo(HashSet<int> rooms) => _book.Events.RemoveAll(e =>
+        (e.Name.StartsWith("Enter · ", StringComparison.Ordinal) || e.Name.StartsWith("Up · ", StringComparison.Ordinal) || e.Name.StartsWith("Down · ", StringComparison.Ordinal)) &&
+        e.Pages.Count > 0 && e.Pages[^1].Commands is [{ Op: "transfer" } way] && way.Arg(0) == 2 && rooms.Contains(way.Arg(1)) &&
+        e.Pages.Take(e.Pages.Count - 1).All(p => p.Commands.All(c => c.Op == "text")));
+
     // The caller journals the place, its start and its room events together.
     private void DropPlace(BookPlace p)
     {
         var rooms = _places.Rooms.Where(r => r.Place == p.Id).ToList();
         var keys = rooms.Select(r => EventBook.MapKey(true, r.Id)).ToHashSet();
         _book.Events.RemoveAll(e => keys.Contains(e.Map));
+        DropWaysTo(rooms.Select(r => r.Id).ToHashSet());
         foreach (var r in rooms)
         {
             _ro.DropExtra(r.Id); _rm.DropExtra(r.Id); _props.PutExtra(r.Id, null);

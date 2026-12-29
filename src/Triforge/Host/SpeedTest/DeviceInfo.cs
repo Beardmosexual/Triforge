@@ -63,8 +63,8 @@ internal sealed record DeviceInfo(string Triforge, string System, string Archite
         return string.Join(", ", speeds.GroupBy(kHz => kHz).OrderByDescending(g => g.Key).Select(g => string.Create(CultureInfo.InvariantCulture, $"{g.Count()} x {g.Key / 1e6:0.0#} GHz")));
     }
 
-    // To the half GB: a kind of device, not one
-    private static double ReadMemory()
+    /// <summary>The device's memory in GB, to the half: a kind of device, not one.</summary>
+    internal static double ReadMemory()
     {
         double gb = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes / (double)(1 << 30);
         // "MemTotal:  3809036 kB": the device's own, where a program may be given less

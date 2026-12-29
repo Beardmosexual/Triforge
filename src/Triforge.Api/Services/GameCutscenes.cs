@@ -15,7 +15,7 @@ public sealed partial class GameCutscenes
     private readonly Queue<Cutscene> s_queue = new();
     private Cutscene s_current;
     private int _held, _skipping;     // how long the player holds the button; frames of the picture going dark
-    private bool _safe, _skipped, _letGo;
+    private bool _skipped, _letGo;
 
     /// <summary>The cutscene running, or null.</summary>
     public Cutscene Current => s_current;
@@ -44,6 +44,7 @@ public sealed partial class GameCutscenes
         if (s_current == null || _skipping > 0 || s_current.IsStopped)
             return;
         _skipping = 1;
+        SceneStage.Show();
         SceneStage.Skip.To(1, 16);
     }
 
@@ -52,7 +53,8 @@ public sealed partial class GameCutscenes
         var was = s_current;
         s_current = null;
         (_held, _skipping, _skipped) = (0, 0, false);
-        was?.Cut();
+        if (was != null)
+            Go(was, () => { was.Cut(); return true; });
         MakeSafe(false);
         SceneStage.End(atOnce);
     }
@@ -64,11 +66,28 @@ public sealed partial class GameCutscenes
         s_current ??= s_queue.Dequeue();
     }
 
-    private void MakeSafe(bool safe)
+    // What link_disable_sprite_damage holds while a scene keeps him from harm (any value but 0 does): the scenes' alone to clear.
+    private const byte kInScene = 0x4e;
+
+    private static void MakeSafe(bool safe)
     {
-        if (safe) link_disable_sprite_damage = 1;
-        else if (_safe) link_disable_sprite_damage = 0;
-        _safe = safe;
+        if (safe && link_disable_sprite_damage == 0)
+            link_disable_sprite_damage = kInScene;
+        else if (!safe && link_disable_sprite_damage == kInScene)
+            link_disable_sprite_damage = 0;
+    }
+
+    // A part of a scene; false: it is over, or the mod's own code in it failed (the mods' log says why, and the scene ends there).
+    private static bool Go(Cutscene scene, Func<bool> part)
+    {
+        try { return part(); }
+        catch (Exception ex)
+        {
+            Triforge.Modding.ModLog.Error(scene.Mod, "a cutscene, which ends there", ex);
+            try { scene.Cut(); }
+            catch (Exception) { }
+            return false;
+        }
     }
 
     // Before a frame: Link's buttons are the cutscene's (the player's own only to read a text).
@@ -78,7 +97,7 @@ public sealed partial class GameCutscenes
             _letGo = false;
         else if (_letGo)   // (the button that skipped is still held: it opens no menu)
             inputs &= ~(int)SkipButton;
-        if (s_current == null)
+        if (s_current == null || main_module_index == 0x12)   // (he died in it: what comes then is the player's to choose)
             return inputs;
         if (_skipping > 0)   // (a text that is open is read on to its end, in the dark)
             return (inputs & ~0xfff) | (TextOpen && _skipping % 4 < 2 ? (int)Buttons.A : 0);
@@ -87,7 +106,10 @@ public sealed partial class GameCutscenes
             var now = (Buttons)(inputs & 0xfff);
             _held = (now & SkipButton) != 0 ? _held + 1 : 0;
             if (now != 0 && (!s_current.PassButtons || _held > 0))
+            {
+                SceneStage.Show();
                 SceneStage.Sign = 60;
+            }
             SceneStage.Held = Math.Min(1, _held / (double)Math.Max(1, SkipFrames));
             if (_held >= Math.Max(1, SkipFrames))
                 Skip();
@@ -107,9 +129,9 @@ public sealed partial class GameCutscenes
         if (m != 0x07 && m != 0x09 && m != 0x0b && m != 0x0e)
             return;
         MakeSafe(s_current.KeepsLinkSafe);
-        if (_skipping > 0 && Skipping())
+        if (_skipping > 0 && Skipping() || s_current is not { } scene)
             return;
-        if (s_current != null && s_current.Advance())
+        if (Go(scene, scene.Advance) || s_current != scene)   // (what it does may have stopped it, and begun another)
             return;
         Over();
     }
@@ -119,12 +141,12 @@ public sealed partial class GameCutscenes
     {
         if (++_skipping < 18)
             return true;
-        if (TextOpen)   // (a text is open: it is read to its end first)
+        if (!WorldRegistry.Instance.IsPlaying)   // (a text is read to its end first, a door gone through)
             return true;
         (_skipping, _held, _skipped, _letGo) = (0, 0, true, true);
         SceneStage.Sign = 0;
         SceneStage.Skip.To(0, 24);
-        s_current.Jump();
+        Go(s_current, s_current.Jump);
         return false;
     }
 
@@ -136,11 +158,11 @@ public sealed partial class GameCutscenes
         bool skipped = _skipped;
         (_skipped, _held, _skipping) = (false, 0, 0);
         s_current = s_queue.Count != 0 ? s_queue.Dequeue() : null;
-        was?.Ended?.Invoke(skipped);
-        if (s_current != null)
-            return;
-        MakeSafe(false);
-        SceneStage.End(atOnce: false);
+        SceneStage.End(atOnce: false, shakes: true);   // (one that waited has bars and colors of its own)
+        if (was?.Ended is { } ended)
+            Go(was, () => { ended(skipped); return true; });
+        if (s_current == null)
+            MakeSafe(false);
     }
 
     internal void Reset()

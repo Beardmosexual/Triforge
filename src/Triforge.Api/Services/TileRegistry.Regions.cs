@@ -43,11 +43,12 @@ public sealed partial class TileRegistry
         if(_extended!=maps){ClearNeighbors();_extended=maps;}
         if(Triforge.ZeldaGame.ZeldaRtl.RegionView is not {} camera)return;
         int cx=camera.X+128,cy=camera.Y+112;
+        int reachX=RegionScroll.Reach,reachY=288;
         foreach(var n in RegionScroll.Visible)
         {
             int w=n.Map.Width*16,h=n.Map.Height*16;
-            int left=Math.Max(0,cx-n.X-352),top=Math.Max(0,cy-n.Y-176);
-            int right=Math.Min(w,cx-n.X+352),bottom=Math.Min(h,cy-n.Y+176);
+            int left=Math.Max(0,cx-n.X-reachX),top=Math.Max(0,cy-n.Y-reachY);
+            int right=Math.Min(w,cx-n.X+reachX),bottom=Math.Min(h,cy-n.Y+reachY);
             if(left>=right || top>=bottom)continue;
             s_outPictures.TryGetValue((n.World,false),out var layers);
             for(int sy=top&~63;sy<bottom;sy+=64)

@@ -434,12 +434,13 @@ internal static class Definitions
             throw new FormatException("waves need a \"list\" or a \"budget\"");
         var where = o["where"] is { } at ? WhereOf(at) : WavePlaces.Anywhere();
         var behavior = o["behavior"] is { } mind ? Behavior(f, mind) : null;
+        var scoring = ScoringOf(f, o["scoring"]);
         var key = (f.Context.Mod.Id, id);
         if (!s_waves.TryGetValue(key, out var set))
             s_waves[key] = set = f.Context.AddWaves(id);
         (set.Name, set.Rest, set.MaxAtOnce, set.Every, set.Warning) = ((string)o["name"] ?? id, Int(o["rest"], 120), Int(o["atOnce"], 8), Int(o["every"], 15), Int(o["warning"], 40));
         (set.TimeLimit, set.Total, set.InOrder, set.Where, set.Behavior, set.Budget) = (Maybe(o["timeLimit"]), Maybe(o["total"]), Bool(o["inOrder"], false), where, behavior, budget);
-        set.Scoring = ScoringOf(f, o["scoring"]);
+        set.Scoring = scoring;
         set.List.Clear();
         foreach (var w in list)
             set.List.Add(w);
@@ -472,7 +473,7 @@ internal static class Definitions
     private static ScoreRule RuleOf(JsonNode v)
     {
         var o = v as JsonObject ?? new JsonObject { [(string)v] = null };
-        var (kind, n) = o.First();
+        var (kind, n) = o.FirstOrDefault(x => x.Key is not ("points" or "last" or "name"));   // (in any order)
         int? points = Maybe(o["points"]);
         double? last = o["last"] is { } l ? (double)l : null;
         var rule = kind switch
@@ -534,8 +535,11 @@ internal static class Definitions
         var settings = new RoomValues();
         foreach (var (k, x) in o)
             if (k != "type")
-                settings.Set(k, k == "waves" && x is JsonValue && Game.Waves.Find($"{f.Context.Mod.Id}.{(string)x}") is { } mine ? JsonValue.Create(mine.FullId) : x);
+                settings.Set(k, k == "waves" && x is JsonValue ? JsonValue.Create(WavesId((string)x)) : x);
         return (type, settings);
+
+        // (this mod's, even when the file they are in is read later)
+        string WavesId(string its) => Game.Waves.Find($"{f.Context.Mod.Id}.{its}") is { } mine ? mine.FullId : its.Contains('.') ? its : $"{f.Context.Mod.Id}.{its}";
     }
 
     private static void RoomEntry(FileState f, string room, JsonNode v)

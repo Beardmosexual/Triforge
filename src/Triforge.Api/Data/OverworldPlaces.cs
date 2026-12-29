@@ -56,8 +56,9 @@ public sealed partial class OverworldPlaces
     /// <summary>The game data's own secrets (the database's "drops"), by code - 1: a sprite type, 0 nothing, -1 the game's.</summary>
     internal static int[] OwnSecrets;
 
-    /// <summary>The secret codes the editor offers.</summary>
-    public static readonly int[] SecretCodes = Enumerable.Range(1, 21).Where(c => c != 4).Concat(new[] { 4, 0x80, 0x82, 0x84, 0x86, 0x88 }).ToArray();
+    /// <summary>The secret codes the editor offers: things to take, creatures, one at random, the game's second ways of the same (a bomb, a
+    /// heart that does not hop out), what opens.</summary>
+    public static readonly int[] SecretCodes = { 1, 7, 10, 11, 9, 12, 13, 20, 8, 3, 14, 2, 16, 15, 17, 18, 4, 5, 6, 19, 21, 0x80, 0x82, 0x84, 0x86, 0x88 };
 
     /// <summary>Reads them from a game data.</summary>
     public OverworldPlaces(IGameTables f)

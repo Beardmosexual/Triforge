@@ -130,7 +130,7 @@ internal static partial class HudPlaces
 
     /// <summary>A piece may be elsewhere than the game has it, at another size, or with larger numbers.</summary>
     public static bool Any => Set.HudSize != 100 || Set.LargeNumbers || Set.HudAtEdges && Side > 0 || Own.Count != 0
-        || Hud.StatusIsHigh && s_found.Exists(f => f is { InHd: false, Now: true });   // (a mod's line goes under its magic)
+        || Hud.StatusIsHigh && (s_found.Exists(f => f is { InHd: false, Now: true }) || s_pieces.Exists(p => p.OfGame == null && OnHighMagic(p.Area())));   // (a mod's line goes under its magic)
 
     /// <summary>The counters' numbers are asked for larger.</summary>
     internal static bool LargeNumbers => Set.LargeNumbers;

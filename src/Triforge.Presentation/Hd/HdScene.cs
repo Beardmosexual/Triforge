@@ -26,6 +26,9 @@ internal static class HdScene
     public static int Width, Height;
     /// <summary>World position (Super Nintendo pixels) of the picture's top-left pixel (the picture's camera).</summary>
     public static float WorldLeft, WorldTop;
+    /// <summary>The same for what drifts over the ground, clouds and waves: a map of a region at its place in it.</summary>
+    public static float DriftLeft => (WorldLeft + ZeldaRtl.RegionX) % 4096;
+    public static float DriftTop => (WorldTop + ZeldaRtl.RegionY) % 4096;
     /// <summary>The game frame of the scene, and the place it shows (a room, or 0x10000 + an area): the flames' light is
     /// smoothed from one frame to the next in the same place (HdPrep), started afresh in another.</summary>
     public static int Frame, Place;
@@ -468,9 +471,9 @@ internal static class HdScene
         // the pots not in the game's table yet, from its list (as Dungeon_LoadObjectAttribute writes them there): the gold of
         // their rims lit up as fires while Link came in, by a fall above all
         n = dung_misc_objs_index >> 1;
-        for (int i = 0; i < n && i < 32; i++)
+        for (int i = 0; i < n && i < ObjectSlots.End; i++)
         {
-            if ((Get_dung_replacement_tile_state(i) & 0xf0) == 0x30)
+            if ((ObjectSlots.State(i) & 0xf0) == 0x30)
                 continue;
             int j = (Get_dung_object_tilemap_pos(i) & 0x3fff) >> 1;
             foreach (int t in (System.ReadOnlySpan<int>)[j, j + 1, j + 64, j + 65])

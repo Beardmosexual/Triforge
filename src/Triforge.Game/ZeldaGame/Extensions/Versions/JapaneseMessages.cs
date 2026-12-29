@@ -146,11 +146,13 @@ public static partial class JapaneseMessages
     /// A text written for any version of the game (a mod's, in Latin letters) in the Japanese font's characters:
     /// the font has A-Z but only a-q, so a text with a lowercase letter the font lacks is written in capitals; accents
     /// are taken away (é: e), the marks the font lacks become its nearest ones (. 。, - －, ~ 〜, ... ⋯, ( 『, ) 』,
-    /// " '), any other character a space. [commands] stay as they are; a text the font can write is unchanged.
+    /// " ', > ▶), any other character a space. The answers of a question are put where this version's own are
+    /// (<see cref="Answers"/>). [commands] stay as they are; a text the font can write is unchanged.
     /// </summary>
     public static string ToFont(string text)
     {
         Codes();
+        text = Answers(text);
         bool capitals = false;
         foreach (char ch in Strip(text))
             if (ch is >= 'a' and <= 'z' && !s_codes.ContainsKey(ch.ToString()))
@@ -177,11 +179,38 @@ public static partial class JapaneseMessages
             c = c switch
             {
                 "." => "。", "-" => "－", "~" => "〜", "…" => "⋯", "(" => "『", ")" => "』", "\"" => "'", "’" => "'",
-                ";" => ",", ":" => ",", "\n" or "\r" => el, _ => c,
+                ";" => ",", ":" => ",", ">" => "▶", "\n" or "\r" => el, _ => c,
             };
             sb.Append(s_codes.ContainsKey(c) || c is "\n" or "\r" ? c : " ");
         }
         return sb.ToString();
+    }
+
+    // The answers of a question written for another version, its arrow ">" as wide as two spaces and a space after it: here the
+    // arrow is as wide as a letter, the answers start right after it, and it is where the game draws it again as it moves.
+    private static string Answers(string text)
+    {
+        if (!text.Contains("[Choose", StringComparison.Ordinal))
+            return text;
+        for (int arrow = text.IndexOf('>'); arrow >= 0; arrow = text.IndexOf('>', arrow + 1))
+        {
+            int line = arrow;
+            while (line > 0 && text[line - 1] == ' ') line--;
+            if (line > 0 && text[line - 1] is not (']' or '\n'))
+                continue;   // (a > in a sentence)
+            string column = new(' ', text.Contains("[Choose]", StringComparison.Ordinal) ? ArrowColumn() : 0);
+            return text[..line] + column + "▶" + System.Text.RegularExpressions.Regex.Replace(text[(arrow + 1)..].TrimStart(' '), @"(\[[123]\]|\[Scroll\]|\n) *", "$1 " + column);
+        }
+        return text;
+    }
+
+    // Where the arrow of a question with two answers under it is: in the game's own message that draws it on the first one.
+    private static int ArrowColumn()
+    {
+        string message = Read(1) ?? "";
+        int arrow = message.IndexOf('▶'), column = 0;
+        while (column < arrow && message[arrow - 1 - column] == ' ') column++;
+        return column;
     }
 
     // a text without its accents (é: e)

@@ -6,17 +6,19 @@
 # original game added). Run by Triforge.Mod.targets:
 #   --mode design  an editor opened the project: never asks, never says a word
 #   --mode build   a build: looks for the game and asks if it is not found; copies again when the installed game is newer
-#   --mode launch  writes Properties/launchSettings.json (dotnet run, an editor's Play), from TRIFORGE_LAUNCH_EXE and _ARGS
+#   --mode launch  writes Properties/launchSettings.json (dotnet run, an editor's Play): --exe GAME --mods FOLDER
+#                  --build PROJECT --config CONFIGURATION
 #   --mode update  copies again (dotnet build -t:TriforgeUpdateGame), asking where the game is
 # --game PLACE (the build's -p:TriforgeGame=...) answers without asking. A place is the folder with Triforge and
 # Triforge.Api.dll in it, a folder that holds it (Triforge.app, a Flatpak's), or the .AppImage.
 # Tests: --answer PLACE (what would be typed, or "cancel").
 # (Written for the bash of macOS too, 3.2.)
 set -u
-project=""; mode=build; wanted=""; answer=""
+project=""; mode=build; wanted=""; answer=""; exe=""; mods=""; built=""; config=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --project) project=$2 ;; --mode) mode=$2 ;; --game) wanted=$2 ;; --answer) answer=$2 ;;
+    --exe) exe=$2 ;; --mods) mods=$2 ;; --build) built=$2 ;; --config) config=$2 ;;
     *) echo "Triforge setup: unknown argument $1"; exit 2 ;;
   esac
   shift 2
@@ -217,7 +219,7 @@ if [ "$mode" = launch ]; then
   file=$project/Properties/launchSettings.json
   mkdir -p "$project/Properties" || fail "$project/Properties could not be made"
   text=$(printf '{\n  "profiles": {\n    "Triforge": {\n      "commandName": "Executable",\n      "executablePath": "%s",\n      "commandLineArgs": "%s",\n      "workingDirectory": "%s"\n    }\n  }\n}' \
-    "$(quoted "$TRIFORGE_LAUNCH_EXE")" "$(quoted "$TRIFORGE_LAUNCH_ARGS")" "$(quoted "$game")")
+    "$(quoted "$exe")" "$(quoted "--debug --mods \"$mods\" --build \"$built\" --build-config $config")" "$(quoted "$game")")
   [ -f "$file" ] && [ "$(cat "$file")" = "$text" ] || printf '%s\n' "$text" > "$file" || fail "$file could not be written"
   exit 0
 fi
@@ -225,9 +227,13 @@ fi
 # One setup at a time for this project (a solution's build may ask twice at once). A lock left by a setup that was
 # stopped is not waited for.
 mkdir -p "$state" || fail "$state could not be made"
+[ -w "$state" ] || fail "$state cannot be written to"
+nobody=0
 while ! mkdir "$state/setup.lock" 2> /dev/null; do
   owner=$(cat "$state/setup.lock/pid" 2> /dev/null)
-  if [ -n "$owner" ] && ! kill -0 "$owner" 2> /dev/null; then rm -rf "$state/setup.lock"; else sleep 1; fi
+  if [ -n "$owner" ]; then kill -0 "$owner" 2> /dev/null && sleep 1 || rm -rf "$state/setup.lock"
+  elif [ $((nobody += 1)) -gt 10 ]; then rm -rf "$state/setup.lock" || fail "$state/setup.lock could not be taken away"
+  else sleep 1; fi
 done
 lock=$state/setup.lock
 echo $$ > "$lock/pid"
@@ -243,8 +249,9 @@ if [ -z "$source" ] && [ "$mode" != update ]; then source=$(engine_in "$known") 
 if is_engine "$game" && [ "$mode" != update ]; then
   # a build: the installed game changed since the copy -> copied again
   [ -n "$source" ] || exit 0
-  newest=$source/Triforge.Api.dll; is_appimage "$source" && newest=$source
-  if ! [ "$newest" -nt "$game/Triforge.Api.dll" ]; then
+  # (a folder is told by what it holds: every file of a Flatpak has the same date)
+  if is_appimage "$source"; then [ "$source" -nt "$game/Triforge.Api.dll" ]; else ! cmp -s "$source/Triforge.Api.dll" "$game/Triforge.Api.dll"; fi
+  if [ $? -ne 0 ]; then
     # the copy has no game data yet (the ROM was not added when it was made): looked for again
     [ -f "$game/Assets/$data" ] || copy_data "$source"
     exit 0

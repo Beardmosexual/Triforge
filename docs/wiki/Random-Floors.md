@@ -6,6 +6,8 @@ to the exit that can always be walked. Stepping on the exit leads to the next fl
 ## A first floor
 
 ```csharp
+using Microsoft.Xna.Framework.Input;
+
 var cellar = context.AddRandomFloor("cellar", Game.World.Rooms.NewId(0x14));
 cellar.LookLike(Game.World.Rooms[(RoomId)0x71]);          // its walls, floor and colors
 
@@ -23,10 +25,18 @@ den.Building = (cell, room) =>
 };
 
 cellar.Locks = 1;
-cellar.Begin();                                           // Link stands on the first one
+context.AddControl("cellar", "Go down to the cellar", "Floors that are never the same.", ControlInput.OfKey(Keys.G), null)
+    .Pressed.Subscribe(() => cellar.Begin());             // Link stands on the first one
 ```
 
+`Begin` needs a game being played: call it from a control as here, from a person's words, a door or an event, not while your mod loads.
+
+A floor has small keys, a big key, a map and a compass of its own (`cellar.Dungeon`): it takes none of a dungeon's of the game. Each new floor begins without any.
+
 Use `cell.Random` for your dice. The same seed then makes the same floor again, in save states and in replays too.
+
+Saving and quitting ends the floor: the player starts again where the game file starts. To let them take it up again, keep `cellar.Current.Seed` and
+`cellar.Current.Level` in your mod's file data, then `cellar.Make(seed, level)` and `cellar.Enter()`: the same floor, as new.
 
 ## Shapes
 

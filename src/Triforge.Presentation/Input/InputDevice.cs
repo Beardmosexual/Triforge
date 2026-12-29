@@ -126,7 +126,7 @@ internal static class InputDevice
                 break;
             }
         var moved = mouse.Position - s_prevMouse.Position;
-        if (Math.Abs(moved.X) + Math.Abs(moved.Y) > 6 || mouse.LeftButton == ButtonState.Pressed && s_prevMouse.LeftButton == ButtonState.Released
+        if (Math.Abs(moved.X) + Math.Abs(moved.Y) > 6 && !Ui.UiScreens.WindowMoving || mouse.LeftButton == ButtonState.Pressed && s_prevMouse.LeftButton == ButtonState.Released
             || mouse.ScrollWheelValue != s_prevMouse.ScrollWheelValue)
             s_style = GlyphStyle.Keyboard;
         for (int p = 0; p < 4; p++)
@@ -180,7 +180,7 @@ internal static class InputDevice
         return null;
     }
 
-    /// <summary>The controller with a button or the cross pressed now: the name the system gives it; null: none.</summary>
+    /// <summary>The controller in use now (a button, the cross, a stick or a trigger well pushed): the name the system gives it; null: none.</summary>
     public static string Pressed()
     {
         try
@@ -188,7 +188,7 @@ internal static class InputDevice
             for (int p = 0; p < 4; p++)
             {
                 var gp = GamePad.GetState(p);
-                if (gp.IsConnected && (gp.Buttons != default || gp.DPad != default))
+                if (gp.IsConnected && Used(gp))   // (not a worn trigger, that is never quite up)
                     return GamePad.GetCapabilities(p).DisplayName ?? "";
             }
         }

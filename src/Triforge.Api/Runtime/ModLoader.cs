@@ -362,6 +362,8 @@ internal static class ModLoader
 
     /// <summary>The modding layer's own game-file data (mods' items owned...), saved like a mod's.</summary>
     internal static readonly ModFileData CoreFileData = new("Triforge");
+    /// <summary>No game file was picked yet, the mods load: what one puts in place now (a weapon, a companion, a quest) every game file begins with, once.</summary>
+    internal static bool IsBeforeFiles => CoreFileData.File == 0 && Triforge.ZeldaGame.Ram.main_module_index < 5;
     /// <summary>The game data's events' switches, variables and self switches (MapEventRunner), saved with the game file.</summary>
     internal static readonly ModFileData EventsFileData = new("MapEvents");
 

@@ -30,6 +30,7 @@ internal static partial class HudPlaces
         { OfGame: not null } => Spread(Part.Middle),
         Found { InHd: true } => HudSpot.Usual,   // (drawn from the picture's sides already)
         Found when Hud.StatusIsHigh && usual.Center.Y is > 32 and < kUnderHud && usual.Width <= kWidest => UnderHigh(PartAt(usual.Center.X, usual.Center.Y), size),
+        { OfGame: null } when OnHighMagic(usual) => UnderHigh(PartAt(usual.Center.X, usual.Center.Y), size),
         _ => usual.Center.Y >= 0 && usual.Center.Y < (p is Found ? kUnderHud : kUnderItems) && usual.Width <= kWidest ? Spread(PartAt(usual.Center.X, usual.Center.Y)) : FromSide(usual, size),
     };
 
@@ -43,6 +44,10 @@ internal static partial class HudPlaces
 
     // What a mod draws under the game's counters or hearts: under the high display's magic, that is lower than they are.
     private static HudSpot UnderHigh(Part part, float size) => Spread(part) is var spot ? spot with { Y = spot.Y + 9 * size } : spot;
+
+    // Whether a mod's line made for under the game's counters is on the high display's magic.
+    private static bool OnHighMagic(Rectangle usual) =>
+        Hud.StatusIsHigh && !usual.IsEmpty && usual.Y > 24 && usual.Width <= kWidest && usual.Intersects(BoxOf(HudPiece.Magic));
 
     private static HudSpot FromSide(Rectangle box, float size)
     {

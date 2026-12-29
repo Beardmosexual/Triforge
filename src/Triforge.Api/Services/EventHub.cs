@@ -396,6 +396,9 @@ public sealed class DamageArgs
     /// <summary>The sprite that hurts Link (Game.Events.Player.Damaging), null when it is none (spikes, a trail of fire...).</summary>
     public Sprite Attacker { get; internal set; }
 
+    // The one that shot what hurts Link, when the shot is gone already (the damage is counted at his own turn): its traits count.
+    internal Sprite Shooter { get; init; }
+
     /// <summary>How much it loses (health units); change it.</summary>
     public int Amount { get; set; }
 

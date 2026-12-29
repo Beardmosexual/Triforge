@@ -23,6 +23,7 @@ context.AddMenu("Settings", () => new ModMenu("My mod", "What it changes")
     .Text(() => $"Link has {Game.Link.Health / 8} hearts"));
 ```
 
+A `Toggle` shows Off and On side by side, a `Choice` opens a list, a `Slider` is a bar with a cursor to drag.
 Every line that can be chosen takes a `help` text and an `enabled` function. `context.Settings` keeps the mod's
 settings from one run to the next. A menu is also opened from code:
 

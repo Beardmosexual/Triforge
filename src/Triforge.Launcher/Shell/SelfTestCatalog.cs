@@ -512,6 +512,11 @@ internal static class SelfTestCatalog
                 var one = Asked("updates").FirstOrDefault(x => (string)x!["id"] == real.Id);
                 check("before playing: the update is asked about, with its size and what it brings",
                     (string)one?["to"] == newer.Version && (long)one["size"] == new FileInfo(tfmod2).Length && one["versions"]!.AsArray().Count == 1 && Asked("stuck").Count == 0);
+                File.Move(indexFile, indexFile + ".away");
+                Catalog.Refresh(now: true);
+                check("before playing: with no internet, no update that would have to be downloaded is asked about", Catalog.Offline && Asked("updates").Count == 0);
+                File.Move(indexFile + ".away", indexFile);
+                Catalog.Refresh(now: true);
                 p.Skip(real.Id, newer.Version);
                 check("before playing: a version skipped is not asked about again, its Update button stays",
                     !Asked("updates").Any(x => (string)x!["id"] == real.Id) && ModsBridge.UpdateFor(p, installed, Library.All()) != null);

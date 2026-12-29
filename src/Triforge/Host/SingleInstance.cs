@@ -33,12 +33,18 @@ public static class SingleInstance
         var me = Process.GetCurrentProcess();
         foreach (var p in Process.GetProcessesByName(me.ProcessName))
             if (p.Id != me.Id && p.MainWindowHandle != IntPtr.Zero)
-            {
-                ShowWindow(p.MainWindowHandle, 9);   // SW_RESTORE
-                SetForegroundWindow(p.MainWindowHandle);
-            }
+                Forward(p.MainWindowHandle);
+    }
+
+    /// <summary>A window put in front, made a window again if it was in the taskbar (Windows only).</summary>
+    internal static void Forward(IntPtr window)
+    {
+        if (IsIconic(window))
+            ShowWindow(window, 9);   // SW_RESTORE
+        SetForegroundWindow(window);
     }
 
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+    [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
 }

@@ -144,12 +144,15 @@ internal static class EngineTexts
     public static string Label(Setting s) => IsReset(s) ? OptionsResetLine.Text : Of($"{Base(s)}.label", s.Label, Where(s)).Text;
 
     /// <summary>A setting's help as shown (the current choice's when each has its own), with its note.</summary>
-    public static string Help(Setting s)
+    public static string Help(Setting s) => Help(s, s.Current);
+
+    /// <summary>The same with one of its choices in use.</summary>
+    public static string Help(Setting s, int choice)
     {
         if (IsReset(s))
             return (s.Tab == "VIDEO" ? OptionsResetHelpVideo : OptionsResetHelp).Text;
         string help = s.ChoiceHelp != null
-            ? Of($"{Base(s)}.choicehelp.{s.Current}", s.ChoiceHelp[s.Current], Where(s)).Text
+            ? Of($"{Base(s)}.choicehelp.{choice}", s.ChoiceHelp[choice], Where(s)).Text
             : Of($"{Base(s)}.help", s.Help, Where(s)).Text;
         return s.HelpNote != null ? help + " " + s.HelpNote() : help;
     }
@@ -319,6 +322,7 @@ internal static class EngineTexts
     public static readonly EngineText SpeedFair = Add("speed.fair", "Playable, with slowdowns", "the speed test: a result");
     public static readonly EngineText SpeedPoor = Add("speed.poor", "Too slow", "the speed test: a result");
     public static readonly EngineText SpeedLine = Add("speed.line", "{0}: {1} of 60 pictures a second at worst, {2} long pauses", "the speed test: a result ({0}: in a word, {1}: pictures a second, {2}: how many long pauses)");
+    public static readonly EngineText SpeedLeftOut = Add("speed.leftout", "Too slow, as {0} is already", "the speed test: a result, a picture quality that was not tried ({0}: the lighter one that was too slow)");
     public static readonly EngineText SpeedCopy = Add("speed.copy", "Copy the details", "the speed test's results: a button");
     public static readonly EngineText SpeedCopied = Add("speed.copied", "The details are copied: paste them where you want.", "the speed test's results");
     public static readonly EngineText SpeedDone = Add("speed.done", "Done", "the speed test's results: a button");
@@ -465,7 +469,7 @@ internal static class EngineTexts
     public static readonly EngineText OptionsNeedsLine = Add("options.needs.line", "Works only with {0} on.", "the options' help: a line that works with another ({0}: its name)");
     public static readonly EngineText OptionsNeedsFps = Add("options.needs.fps", "Works only with an FPS limit above 60.", "the options' help: Motion smoothing");
     public static readonly EngineText OptionsNeedsMap = Add("options.needs.map", "Works only with the Real world or the Parchment map.", "the options' help: Place names");
-    public static readonly EngineText OptionsAlwaysSo = Add("options.needs.alwaysso", "This game always does it.", "the options' help: a line for what Parallel Worlds does by itself");
+    public static readonly EngineText OptionsAlwaysSo = Add("options.needs.alwaysso", "Parallel Worlds always does this.", "the options' help: a line for what Parallel Worlds does by itself");
     public static readonly EngineText OptionsNeedsWide = Add("options.needs.wide", "Works only with a wide or taller screen.", "the options' help: Wide camera");
     public static readonly EngineText OptionsNeedsWideOnly = Add("options.needs.wideonly", "Works only with a wide screen: see Aspect ratio.", "the options' help: Spread the HUD");
     public static readonly EngineText OptionsChangedNote = Add("options.changed", "Changed: the original game has {0}", "the options' help: a setting not as in the original game ({0}: its choice)");

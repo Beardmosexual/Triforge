@@ -7,7 +7,7 @@
 public class QuestLog : ModHdScreen
 ```
 
-The quests on a page: those that go on, those to take on, those done; the steps, what they ask for and what there is to win. Open it with [QuestRegistry.OpenLog](QuestRegistry), from a menu, or with a control. Derive from it for a look of your own.
+The quests on a page: those that go on, those to take on, those that are over; the steps, what they ask for and what there is to win. Open it with [QuestRegistry.OpenLog](QuestRegistry), from a menu, or with a control. Derive from it for a look of your own.
 
 ```csharp
 ctx.AddMenu("Quests", () => new QuestLog { Which = q => q.Mod == ctx.Mod });
@@ -29,7 +29,7 @@ ctx.AddMenu("Quests", () => new QuestLog { Which = q => q.Mod == ctx.Mod });
 | `string Empty { get; set; }` | What it says when there is none. |
 | `override bool KeepsSound { get; }` | The music goes on. |
 | `IReadOnlyList<Quest> Quests { get; }` | The quests it lists, in the order it lists them. |
-| `bool ShowsDone { get; set; }` | Those done are listed too (true). |
+| `bool ShowsDone { get; set; }` | Those that are over are listed too (true). |
 | `override bool ShowsGame { get; }` | The game shows behind it, darker. |
 | `string Title { get; set; }` | The page's title. |
 | `Func<Quest, bool> Which { get; set; }` | Which quests it lists, besides those not to be seen yet. Null: all. |
@@ -39,7 +39,7 @@ ctx.AddMenu("Quests", () => new QuestLog { Which = q => q.Mod == ctx.Mod });
 | Member | What it does |
 |---|---|
 | `override void Draw(UiPainter p)` | The page. |
-| `protected virtual void DrawQuest(UiPainter p, Quest q, Rectangle area)` | One quest's side of the page: change it to show more or less. |
+| `protected virtual void DrawQuest(UiPainter p, Quest q, Rectangle area)` | One quest's side of the page, over its buttons: change it to show more or less. |
 | `override void Update(UiInput input)` | Its keys. |
 
 **From [ModHdScreen](ModHdScreen):** `HasTouchBack`, `KeepsGameButtons`, `MadeForTouch`, `OpensInReplays`, `ShowsGame`

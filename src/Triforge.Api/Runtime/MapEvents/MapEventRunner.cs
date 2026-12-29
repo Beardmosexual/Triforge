@@ -858,6 +858,9 @@ internal sealed partial class MapEventRunner
         if (outNow) return;
         string map = MapNow();
         if (map != null && map != _map && Game.World.IsPlaying) Enter(map);
+#if TRIFORGE_ENGINE
+        if (map == null && RoomRelief.Behind) DrawHome();   // (a text, the item menu: the house's doors stay in the picture)
+#endif
         if (_map != null && map == _map)
         {
 #if TRIFORGE_ENGINE

@@ -111,7 +111,7 @@ public class Squad : Behavior
     public override void Update(Actor actor)
     {
         // (some shots are of their shooter's kind; and with a menu or a text open they are only drawn)
-        if (actor is not Sprite sprite || sprite.IsShot || ZeldaGame.Sprite.Sprite_ReturnIfPaused(sprite.Slot))
+        if (actor is not Sprite sprite || sprite.IsShot || ZeldaGame.Sprite.StandsStill(sprite.Slot))
         {
             actor.RunOriginal();
             return;

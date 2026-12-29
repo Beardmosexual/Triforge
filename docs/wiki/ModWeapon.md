@@ -24,7 +24,7 @@ spear.Equip();
 
 | Member | What it does |
 |---|---|
-| `bool Breaks { get; set; }` | It cuts bushes and grass, breaks pots and turns crystal switches (true). |
+| `bool Breaks { get; set; }` | It cuts bushes, grass and curtains, breaks pots, turns crystal switches and, once Link has the Master Sword, fells the castle's barrier (true). |
 | `Buttons? Button { get; }` | The button it is on; null: on none. |
 | `Func<Sprite, bool> CanHit { get; set; }` | Can it hit this one? Null: every enemy. |
 | `Func<bool> CanStrike { get; set; }` | May he strike now (magic, stamina, a place without weapons)? Null: always. |
@@ -60,7 +60,7 @@ spear.Equip();
 
 | Member | What it does |
 |---|---|
-| `void Equip(Buttons button = Buttons.B)` | Puts it on a button: B, in place of his sword, or another. The game's own use of that button waits until [ModWeapon.PutAway](ModWeapon). It is kept in the game file. What was there of a mod's is put away. |
+| `void Equip(Buttons button = Buttons.B)` | Puts it on a button: B, in place of his sword, or another. The game's own use of that button waits until [ModWeapon.PutAway](ModWeapon). It is kept in the game file. What was there of a mod's is put away. Called while the mod loads: every game file begins with it there, once. |
 | `void PutAway()` | Takes it off its button. |
 | `bool Strike(WeaponStroke stroke = null)` | Strikes at the coming frame, without a button: the next stroke, or one of its own or any other's. False: he cannot now. |
 | `override string ToString()` | Its full id. |

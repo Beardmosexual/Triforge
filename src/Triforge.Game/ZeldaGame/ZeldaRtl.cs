@@ -342,6 +342,8 @@ public static partial class ZeldaRtl
     // A linked field supplies a continuous camera in local map coordinates.
     // The native camera and its scrolling buffers still belong to the active field.
     internal static (int X,int Y,bool Left,bool Right,bool Up,bool Down)? RegionView;
+    /// <summary>Where the map played lies in its region (pixels; 0, 0 outside one): what drifts over the ground, the clouds' shadows and the waves, goes on from a map to the next.</summary>
+    internal static int RegionX, RegionY;
     internal static bool RegionLoading;
     internal static int WalkOffsetX,WalkOffsetY,WalkPose=-1;
 

@@ -96,6 +96,8 @@ public sealed partial class ModWorldRegistry
     {
         if (exit < 0 || exit >= ExitCount)
             throw new ArgumentOutOfRangeException(nameof(exit));
+        if (main_module_index == 7 && player_is_indoors != 0)
+            WorldRegistry.KeepRoom();   // (as the game's own ways out of a dungeon: its keys are there when he comes back)
         s_pending = (to, exit);
         s_arrivalFacing = null;
         ModHost.World.ModWorld ??= s_host;

@@ -88,7 +88,6 @@ internal static class ProgramRun
         }
         if (install)
             return Modding.ModPackages.InstallCommand(GameFolders.Mods);
-        Display.ListSizes();
         if (export >= 0 && export + 1 < args.Length)
             Presentation.Settings.SettingsExport.Export(args[export + 1]);
         if (set >= 0)

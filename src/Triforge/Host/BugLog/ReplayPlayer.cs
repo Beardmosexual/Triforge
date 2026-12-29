@@ -321,7 +321,13 @@ internal static class ReplayPlayer
         s_editedFrom = Edited ? Math.Min(s_editedFrom, done) : done;
         Edited = true;
         Total = done;
-        Add(at > 0 || here.GoesOn, here.Setup, here.From + at);
+        if (at == 0 && here.Begins != null)   // (its first frame: it still begins with that new game)
+        {
+            s_parts.Add(here.UpTo(0));
+            (s_part, s_at) = (s_parts.Count - 1, 0);
+        }
+        else
+            Add(at > 0 || here.GoesOn, here.Setup, here.From + at);
         GameLog.Log($"[REPLAY] another game from {Clock(done)}");
     }
 

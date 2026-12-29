@@ -27,14 +27,15 @@ game data of that profile.
 
 | What | Accepted |
 |---|---|
-| Extension | `.sfc` or `.smc`. The file picker shows only these, and a file dropped on the Welcome card must have one of them. |
+| Extension | `.sfc` or `.smc`. The patch of [Parallel Worlds](Parallel-Worlds) has its own: `.ips`, `.ups` or `.zip`. |
 | Size | From 512 KB to 8 MB. |
 | Copier header | A 512-byte header at the start of the file (common in `.smc` files) is removed before the ROM is read. |
 | Version | An unmodified ROM of one of the versions listed in [Supported game versions](Supported-Game-Versions). |
 
 The launcher identifies a ROM by its SHA-1, a fingerprint computed from the file's contents (without the copier
 header). The file's name does not matter. A ROM that was patched or changed in any way has another SHA-1 and is not
-recognised.
+recognised. One adventure made by fans is played too, from your USA ROM and its authors' patch: see
+[Parallel Worlds](Parallel-Worlds).
 
 A ROM inside an archive (a `.zip`, for example) must be unpacked first.
 
@@ -66,7 +67,7 @@ message is the list of playable versions.
 |---|---|
 | "This file is empty: it holds no game." | The file has no contents. |
 | "This file is not a ROM of A Link to the Past." | The file is too small or too big to be the game, or a dropped file does not end in `.sfc` or `.smc`. |
-| "This ROM is not one Triforge knows. It needs an unmodified A Link to the Past: USA, Germany, France, Canada (French), Europe, Japan 1.0, Japan 1.1 or Japan 1.2." | The ROM's SHA-1 is not one in Triforge's list: another game, a patched or changed ROM, or a damaged file. |
+| "This ROM is not one Triforge knows. It needs an unmodified A Link to the Past: USA, Germany, France, Canada (French), Europe, Russian translation, Japan 1.0, Japan 1.1 or Japan 1.2." | The ROM's SHA-1 is not one in Triforge's list: another game, a patched or changed ROM, or a damaged file. |
 | "This is A Link to the Past (Spanish translation). Triforge cannot play this version yet: choose USA, …" | The ROM is recognised, but it is a version Triforge cannot make game data from. The name in brackets is the version found. |
 | "The game's data could not be made from this ROM: …" | The ROM is a playable version, but making its data failed; the reason follows. |
 | "This file is no longer there." | The file chosen was moved or deleted before it was read. |

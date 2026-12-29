@@ -14,6 +14,8 @@ spear.Equip();                                                // on the sword bu
 context.RegisterItem(new WeaponItem(spear, context.LoadImage("spear-icon.png")));         // or in the item menu
 ```
 
+Called while your mod loads, `Equip` gives the spear to every game file, once: a player who puts it away does not get it back. Called later, from a chest or a person, it is for the game being played.
+
 `WeaponStroke.Slash`, `Thrust`, `Slam`, `Spin` and `Lash` are ready. Each has numbers of its own to set: `Frames`, `HitsFrom`, `HitsTo`, `Width`, `Cuts` (how hard), `Push`, `Gives` (an effect),
 `Deflects`, `Untouchable`, `Pose`, `Sound`, `Trail`.
 

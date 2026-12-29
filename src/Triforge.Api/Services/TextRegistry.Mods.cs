@@ -266,6 +266,9 @@ public sealed partial class TextRegistry
 
     private readonly Queue<int> s_pending = new();
 
+    /// <summary>A text still waits for Link to be free.</summary>
+    internal bool HasWaiting => s_pending.Count != 0;
+
     // One waiting text per frame, once Link walks around.
     internal void AfterFrame()
     {

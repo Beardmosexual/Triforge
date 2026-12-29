@@ -18,6 +18,7 @@ internal static class RoomPlayRunner
     private static RoomPlay s_play;
     private static bool s_partChanged;
     private static bool s_openParts;   // a room is ready: the doors of a big room's other parts are to be opened (its parts are there a frame or two into play)
+    private static readonly HashSet<int> s_nothingBelow = new();   // told once
     private static readonly HashSet<int> s_wonHere = new();   // the parts of the big room won since Link came in
 
     public static RoomPlay Current => s_play;
@@ -42,6 +43,7 @@ internal static class RoomPlayRunner
         EventHub.Instance.World.RoomChanged.Subscribe(_ => s_partChanged = true);
         EventHub.Instance.Player.Damaged.Subscribe(_ => { if (s_play is { State: RoomPlayState.Running } p) p.Hits++; });
         ModHost.World.ChestsHidden = room => TypesOf(room) is { } t && !IsWon(room, t) && !DungBigRoom.Active && RoomRegistry.Instance.BigRoomOf(room) == null
+                                             && (Get_save_dung_info(room) & 0xf0) == 0   // (one is open: it was won, they are all there)
                                              && t.Entries.Any(e => e.Type.All().Any(x => x.HidesChests));
     }
 
@@ -282,8 +284,17 @@ internal static class RoomPlayRunner
         return WalkMap.CanStand(new WalkMap.Walker(), x, y) && (!DungBigRoom.Active || DungBigRoom.Inside(x, y));
     }
 
+    // Where a hole of the room leads to: a room below, or it hurts and gives Link back (else he would fall into room 0).
+    private static bool HasBelow() => RoomStore.CurTravelHi[0] >= 0 || Get_dung_hdr_travel_destinations(0) != 0 || GameDungeon.Dungeon_IsPitThatHurtsPlayer();
+
     public static bool Drop(RoomPlay play, int x, int y)
     {
+        if (play == s_play && !HasBelow())
+        {
+            if (s_nothingBelow.Add(play.Room.Number))
+                ModLog.Write("api", $"{play.Room}: its floor cannot fall away, nothing is below it (RoomDefinition.PitsHurt, or a room its holes lead to)");
+            return false;
+        }
         if (play != s_play || !WaveRunner.Playing || !IsWhole(x, y) || GameDungeon.DropFloor(x, y) is not { } was)
             return false;
         play.Fallen.Add((x, y, was));
@@ -349,5 +360,11 @@ internal static class RoomPlayRunner
         play.Fallen.AddRange(Pieces(k.Fallen));
         play.Mending.AddRange(Pieces(k.Mending));
         s_play = play;
+        if (parts.Count == 0)   // (the mod of its types is off now: nothing to reach, Link is not shut in)
+        {
+            if (play.State == RoomPlayState.Running)
+                play.OpenDoors();
+            play.State = RoomPlayState.Won;
+        }
     }
 }

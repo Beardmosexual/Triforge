@@ -15,13 +15,14 @@ Press **F7** (**Events**). The grid shows, and the mouse works the events instea
 | Drag | Moves it |
 | Double click on an event | Opens its window |
 | Double click on an empty tile | Makes an event there and opens its window |
+| Double click on a pot (in a room) | Chooses what it hides |
 | Right click | The menu (below) |
 
 The event layer holds two sorts of things:
 
 - **The game's own things**, put from the chipset, which lists them under headings: **Doors & ways** (entrances,
-  holes, ways out, whirlpools), **People**, **Enemies**, **Bosses**, **Traps**, **Things**, **Secrets** (what hides
-  under a bush or a rock). Choose one, then click the map. Their settings are in the Inspector (Enter).
+  holes, ways out, whirlpools), **People**, **Enemies**, **Bosses**, **Traps**, **Things**, **Secrets** ([what hides
+  under a bush, a rock or a pot](#secrets-bushes-rocks-and-pots)). Choose one, then click the map. Their settings are in the Inspector (Enter).
 - **Events with commands**, described on this page.
 
 ### The right-click menu
@@ -30,6 +31,7 @@ The event layer holds two sorts of things:
 |---|---|
 | **Open: …** | Opens the event on this tile |
 | **New event…** | An empty event on this tile |
+| **What this pot hides…** | On a pot of a room that hides nothing yet: chooses what comes out of it |
 | **Quick event** | An event ready-made in one click (below) |
 | **Cut**, **Copy**, **Paste**, **Duplicate**, **Delete**, **Select all** | The clipboard, on what is chosen |
 | **Set Link's start here** | Where a fresh game begins. On your own maps and in the rooms you made |
@@ -54,6 +56,27 @@ game itself lets him out of a house.
 
 To add a house with its room and its way out in one go, see
 [An entrance](GD-Editor-Maps#doors-and-entrances): the editor makes both ways.
+
+### Secrets: bushes, rocks and pots
+
+A bush, tall grass, a rock or a pot can hide something: a rupee, a heart, bombs, arrows, magic, a fairy, a bee, an enemy, an item at
+random. It comes out when Link lifts, cuts or bombs what is on that tile.
+
+| Where | How |
+|---|---|
+| On a map, your own or the game's | Choose a thing under **Secrets**, then click the tile of the bush or the rock. Or right click the tile: **Quick event › New secret here** |
+| In a room | Choose a thing under **Secrets**, then click a pot; where there is no pot, one is put. Or double click the pot |
+
+A **?** marks each secret. It is an event like the others: a double click changes it, a drag moves it, Delete takes it away. A pot moved
+keeps what it hides.
+
+Three things to know:
+
+- Paint the bush or the rock yourself: on a map, a secret under plain grass never comes out.
+- Outdoors, a secret comes out half the time, as in the game; from a pot, each time. The database (F8) changes it: **Drops**, then
+  **Bushes, pots and rocks**, **Outdoors**.
+- A pot can also hide a floor switch: the room's properties say what it opens (**What happens**). On the game's areas, a rock or a bush
+  can hide a hole, stairs or a cave; on a map of your own, use an event with a door for that.
 
 ### Set Link's start here
 

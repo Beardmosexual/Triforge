@@ -115,7 +115,7 @@ public sealed class HeldPerk
     public double this[string name]
     {
         get => Kept.GetValueOrDefault(name);
-        set { if (value == 0) Kept.Remove(name); else Kept[name] = value; }
+        set { if (value == 0 || !double.IsFinite(value)) Kept.Remove(name); else Kept[name] = value; }   // (no number: none is kept)
     }
 
     /// <summary>The perk's full id and how often.</summary>

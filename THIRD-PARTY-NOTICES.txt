@@ -144,8 +144,9 @@ WebView2 Loader (the launcher's window on Windows) - Copyright (C) Microsoft Cor
 Windows Implementation Library (in Photino's library for 32-bit Windows) - MIT License - https://github.com/microsoft/wil
 .NET 11 runtime and .NET for Android (in the Android app) - MIT License - https://github.com/dotnet/android
 .NET 9 runtime (in the self-contained packages) - MIT License - https://github.com/dotnet/runtime
-Fraunces, Nunito, Inter, Vollkorn (fonts) - SIL Open Font License 1.1 - their licence files are beside the fonts
-  (OFL-Fraunces.txt, OFL-Nunito.txt, Inter-OFL.txt, OFL-Vollkorn.txt)
+Fraunces, Nunito, Inter, Vollkorn, Noto Sans SC and Noto Serif SC (fonts) - SIL Open Font License 1.1 - their licence files
+  are beside the fonts (OFL-Fraunces.txt, OFL-Nunito.txt, Inter-OFL.txt, OFL-Vollkorn.txt, OFL-Noto.txt). HanText.ttf and
+  HanTitle.ttf are made from Inter, Fraunces and the two Noto (tools/han_fonts.py)
 
 
 Thunder recordings - Content/Sounds/thunder1-4.ogg

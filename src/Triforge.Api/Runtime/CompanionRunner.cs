@@ -28,7 +28,7 @@ internal sealed class CompanionBody : ModSpriteType
 /// <summary>Those who go with Link: their way, their fights, their health, their orders.</summary>
 internal static class CompanionRunner
 {
-    private const string kFile = "Companions";
+    private const string kFile = "Companions", kGiven = "CompanionsGiven";
     private const int kUnit = 16;   // (lengths of the trail: 1/16 pixel)
 
     /// <summary>What is a companion's own, all of it kept in save states.</summary>
@@ -49,11 +49,13 @@ internal static class CompanionRunner
 
     internal sealed record Kept(string Id, string Order, State S);
     internal sealed record Shot(string Who, int Attack, double X, double Y, double VX, double VY, int Floor, int Left, string For = null);
-    internal sealed record KeptAll(List<Kept> All, List<int[]> Trail, List<Shot> Shots, List<CompanionAim.Aim> Aims = null);
+    internal sealed record KeptAll(List<Kept> All, List<int[]> Trail, List<Shot> Shots, List<CompanionAim.Aim> Aims = null, int Held = 0, int Where = -1);
     private sealed record InFile(int Health, bool Down, string Order, int X, int Y, int Where, Dictionary<string, double> Own = null);
     private sealed record FileAll(List<string> With, Dictionary<string, InFile> All);
 
     private static readonly List<Companion> s_with = new();
+    private static readonly List<Companion> s_first = new();     // those who joined as the mods loaded: every game file begins with them
+    private static readonly HashSet<string> s_given = new();     // (those this game file began with already: who left does not come back)
     private static readonly List<(int X, int Y, int Floor, int Gone, bool Water)> s_trail = new();   // where Link went, the newest last
     private static readonly List<Shot> s_shots = new();
     private static FileAll s_unknown;   // of mods that are not here now
@@ -83,6 +85,12 @@ internal static class CompanionRunner
 
     public static void Join(Companion c, IPlaced from)
     {
+        if (ModLoader.IsBeforeFiles)
+        {
+            if (!s_first.Contains(c))
+                s_first.Add(c);
+            return;
+        }
         if (c.S.With)
             return;
         Reset(c);
@@ -100,6 +108,8 @@ internal static class CompanionRunner
 
     public static void Leave(Companion c)
     {
+        if (ModLoader.IsBeforeFiles)
+            s_first.Remove(c);
         if (!c.S.With)
             return;
         SpriteOf(c)?.Remove();
@@ -140,6 +150,24 @@ internal static class CompanionRunner
     }
 
     private static int Where() => player_is_indoors != 0 ? 0x10000 | RoomStore.PlayedAs(dungeon_room_index) : overworld_area_index;
+
+    // The place Link is in, or one he walks into without a door: a room joined with his, an area of the open world.
+    private static bool IsHere(int place)
+    {
+        int here = Where();
+        if (place == here)
+            return true;
+        if (place < 0 || (place ^ here) >= 0x10000)
+            return false;
+        if (place < 0x10000)
+            return OpenWorld.Active && place < 0x80 && here < 0x80 && ((place ^ here) & 0x40) == 0;
+        if (DungBigRoom.Of(dungeon_room_index) is not { } big)
+            return false;
+        for (int i = 0; i < big.w * big.h; i++)
+            if (RoomStore.PlayedAs(big.head + i % big.w + i / big.w * 16) == (place & 0xffff))
+                return true;
+        return false;
+    }
 
     // ---- orders
 
@@ -240,6 +268,10 @@ internal static class CompanionRunner
     {
         if (s_told > 0)
             s_told--;
+        if (s_first.Count != 0 && WorldRegistry.Instance.IsPlaying && link_player_handler_state != 0x16)   // (once Link is out of bed)
+            foreach (var c in s_first)
+                if (s_given.Add(c.FullId))
+                    Join(c, null);
         if (!Any)
         {
             s_trail.Clear();
@@ -248,18 +280,25 @@ internal static class CompanionRunner
         if (FightDrawing.Hidden)
             return;
         bool playing = WorldRegistry.Instance.IsPlaying && !ModHost.Enemies.AllHeld;
-        int where = Where();
-        if (where != s_where && playing)
+        if (playing)
         {
-            Arrived(where, s_where < 0);
-            s_where = where;
+            if (!IsHere(s_where))
+                Arrived(s_where < 0);
+            s_where = Where();
         }
         bool moved = Track();
         foreach (var c in s_with.ToArray())
         {
             var s = c.S;
-            if (IsAway(c, where))
+            if (!s.With || IsAway(c))
                 continue;
+            // (the open world has no other place to arrive in: whom Link leaves far behind there)
+            if (playing && (s.Down || s.Where >= 0) && !c.StaysBehind && player_is_indoors == 0 && OpenWorld.Active && c.DistanceTo(Game.Link) > kLeftBehind)
+            {
+                CatchUp(c);
+                if (!s.With)
+                    continue;
+            }
             // (between two rooms the game holds its sprites, while Link goes on: he goes with him)
             if (!playing && moved && s.OnTrail && !s.Down)
                 AlongTrail(c);
@@ -290,10 +329,12 @@ internal static class CompanionRunner
         DrawShots();
     }
 
-    private static bool IsAway(Companion c, int where) => c.StaysBehind && c.S.Where >= 0 && c.S.Where != where;
+    private const int kLeftBehind = 640;
+
+    private static bool IsAway(Companion c) => c.StaysBehind && c.S.Where >= 0 && !IsHere(c.S.Where);
 
     // Another room or area.
-    private static void Arrived(int where, bool first)
+    private static void Arrived(bool first)
     {
         s_shots.Clear();
         foreach (var c in s_with.ToArray())
@@ -301,30 +342,40 @@ internal static class CompanionRunner
             var s = c.S;
             s.Foe = -1;
             EndAttack(s);
-            if (IsAway(c, where))
+            if (IsAway(c))
             {
                 SpriteOf(c)?.Remove();
                 continue;
             }
-            if (c.StaysBehind && s.Where == where)
+            if (c.StaysBehind && s.Where >= 0)
             {
                 (s.X, s.Y, s.OnTrail, s.Seen) = (s.PlaceX, s.PlaceY, false, true);
                 continue;
             }
-            if (s.Where >= 0 && !first)
-                Give(c, CompanionOrder.Follow);
-            if (s.Down && !first)
-            {
-                if (!c.CatchesUp)
-                {
-                    Leave(c);
-                    continue;
-                }
-                Revive(c, null);
-            }
-            if (!s.OnTrail)
+            if (!first)
+                CatchUp(c);
+            else if (!s.OnTrail)
                 Beside(c);
         }
+    }
+
+    // Link went on without him: he follows again, whatever he was told, and gets up if he lay there (or stays there for good).
+    private static void CatchUp(Companion c)
+    {
+        var s = c.S;
+        if (s.Where >= 0)
+            Give(c, CompanionOrder.Follow);
+        if (s.Down)
+        {
+            if (!c.CatchesUp)
+            {
+                Leave(c);
+                return;
+            }
+            Revive(c, null);
+        }
+        if (s.With && !s.OnTrail)
+            Beside(c);
     }
 
     // Link's way: true when he went on.
@@ -432,7 +483,7 @@ internal static class CompanionRunner
     public static void Update(Companion c, Sprite body)
     {
         var s = c.S;
-        if (!s.With || IsAway(c, Where()))
+        if (!s.With || IsAway(c))
         {
             body.Remove();
             return;
@@ -787,10 +838,19 @@ internal static class CompanionRunner
         (s.X, s.Y) = (body.X, body.Y);
     }
 
+    // (two attacks may be alike in everything: the very one first)
+    private static int NumberOf(Companion c, CompanionAttack a)
+    {
+        for (int i = 0; i < c.Attacks.Count; i++)
+            if (ReferenceEquals(c.Attacks[i], a))
+                return i;
+        return c.Attacks.IndexOf(a);
+    }
+
     public static bool Use(Companion c, CompanionAttack a, Sprite foe)
     {
         var s = c.S;
-        int i = c.Attacks.IndexOf(a);
+        int i = NumberOf(c, a);
         if (i < 0 || s.Attack >= 0 || s.Down || !s.With)
             return false;
         if (s.Rests.Length != c.Attacks.Count)
@@ -849,7 +909,8 @@ internal static class CompanionRunner
     private static void Burst(Companion c, CompanionAttack a, double x, double y)
     {
         Strike(c, (int)x, (int)y, a.Blast, a.Damage, a.Gives, a.Push, null, a);
-        s_bursts.Add(new Burst_(c.FullId, c.Attacks.IndexOf(a), (int)x, (int)y, 0));
+        if (NumberOf(c, a) is >= 0 and var number)
+            s_bursts.Add(new Burst_(c.FullId, number, (int)x, (int)y, 0));
         GameSound.Instance.PlayEffect(SoundEffect.Explosion);
     }
 
@@ -1064,41 +1125,52 @@ internal static class CompanionRunner
 
     // ---- shots
 
+    // Each once, the newest first: what one does (a companion sent away by the mod) may take others out meanwhile.
     private static void Fly()
     {
-        for (int i = s_shots.Count - 1; i >= 0; i--)
+        var all = s_shots.ToArray();
+        for (int i = all.Length - 1; i >= 0; i--)
         {
-            var shot = s_shots[i];
-            if (shot.For != null)
-            {
-                if (ToFriend(ref shot)) s_shots.RemoveAt(i);
-                else s_shots[i] = shot;
+            var was = all[i];
+            if (PlaceOf(was) < 0)
                 continue;
-            }
-            var next = shot with { X = shot.X + shot.VX, Y = shot.Y + shot.VY, Left = shot.Left - 1 };
-            var c = CompanionRegistry.Instance.Find(shot.Who);
-            bool over = next.Left <= 0 || c == null || shot.Attack >= c.Attacks.Count
-                || !WalkMap.IsClear(new WalkMap.Walker { Floor = shot.Floor, OnePoint = true, Sees = true }, (int)shot.X - 8, (int)shot.Y - 8, (int)next.X - 8, (int)next.Y - 8);
-            if (!over)
+            var next = was;
+            bool over = was.For != null ? ToFriend(ref next) : Goes(ref next);
+            if (PlaceOf(was) is >= 0 and var at)
             {
-                var a = c.Attacks[shot.Attack];
-                foreach (var foe in PerkRunner.Foes(f => f.Floor == shot.Floor))
+                if (over) s_shots.RemoveAt(at);
+                else s_shots[at] = next;
+            }
+        }
+    }
+
+    private static int PlaceOf(Shot shot) => s_shots.FindIndex(s => ReferenceEquals(s, shot));
+
+    // A shot at a foe, a frame further: true when it is over.
+    private static bool Goes(ref Shot shot)
+    {
+        var was = shot;
+        var next = shot = was with { X = was.X + was.VX, Y = was.Y + was.VY, Left = was.Left - 1 };
+        if (CompanionRegistry.Instance.Find(was.Who) is not { } c || was.Attack >= c.Attacks.Count)
+            return true;
+        var a = c.Attacks[was.Attack];
+        bool over = next.Left <= 0
+            || !WalkMap.IsClear(new WalkMap.Walker { Floor = was.Floor, OnePoint = true, Sees = true }, (int)was.X - 8, (int)was.Y - 8, (int)next.X - 8, (int)next.Y - 8);
+        if (!over)
+            foreach (var foe in PerkRunner.Foes(f => f.Floor == was.Floor))
+            {
+                var b = Bodies.Of(foe);
+                if (next.X < b.X - 2 || next.X > b.X + b.Width + 2 || next.Y < b.Y - 2 || next.Y > b.Y + b.Height + 2)
+                    continue;
+                if (a.Blast > 0 || Blow(c, foe, a.Damage, a.Gives, a.Push, a))
                 {
-                    var b = Bodies.Of(foe);
-                    if (next.X < b.X - 2 || next.X > b.X + b.Width + 2 || next.Y < b.Y - 2 || next.Y > b.Y + b.Height + 2)
-                        continue;
-                    if (a.Blast > 0 || Blow(c, foe, a.Damage, a.Gives, a.Push, a))
-                    {
-                        over = true;
-                        break;
-                    }
+                    over = true;
+                    break;
                 }
             }
-            if (over && c != null && shot.Attack < c.Attacks.Count && c.Attacks[shot.Attack] is { Blast: > 0 } bursts)
-                Burst(c, bursts, next.X, next.Y);
-            if (over) s_shots.RemoveAt(i);
-            else s_shots[i] = next;
-        }
+        if (over && a.Blast > 0)
+            Burst(c, a, next.X, next.Y);
+        return over;
     }
 
     private readonly record struct Burst_(string Who, int Attack, int X, int Y, int Age);
@@ -1253,7 +1325,7 @@ internal static class CompanionRunner
     // ---- kept
 
     public static KeptAll Keep() => Any ? new KeptAll(s_with.Select(c => new Kept(c.FullId, c.Order.Id, c.S)).ToList(),
-        s_trail.Select(p => new[] { p.X, p.Y, p.Floor, p.Gone, p.Water ? 1 : 0 }).ToList(), s_shots.ToList(), CompanionAim.Keep()) : null;
+        s_trail.Select(p => new[] { p.X, p.Y, p.Floor, p.Gone, p.Water ? 1 : 0 }).ToList(), s_shots.ToList(), CompanionAim.Keep(), (int)s_held, s_where) : null;
 
     private static CompanionOrder OrderOf(Companion c, string id) =>
         c.Orders.Concat(new[] { CompanionOrder.Follow, CompanionOrder.Stay, CompanionOrder.GoTo, CompanionOrder.Attack }).FirstOrDefault(o => o.Id == id) ?? CompanionOrder.Follow;
@@ -1273,11 +1345,13 @@ internal static class CompanionRunner
         s_trail.AddRange(kept.Trail.Select(p => (p[0], p[1], p[2], p[3], p[4] != 0)));
         s_shots.AddRange(kept.Shots);
         CompanionAim.PutBack(kept.Aims);
-        s_where = Where();
+        (s_held, s_where) = ((Buttons)kept.Held, kept.Where);
     }
 
     public static void ToFileData()
     {
+        if (s_given.Count == 0) ModLoader.CoreFileData.Remove(kGiven);
+        else ModLoader.CoreFileData.Set(kGiven, s_given.Order(StringComparer.Ordinal).ToArray());
         if (!s_installed && s_unknown == null)
             return;
         var all = new Dictionary<string, InFile>(s_unknown?.All ?? new());
@@ -1300,6 +1374,8 @@ internal static class CompanionRunner
         s_where = -1;
         foreach (var c in CompanionRegistry.Instance)
             Reset(c);
+        s_given.Clear();
+        s_given.UnionWith(ModLoader.CoreFileData.Get<string[]>(kGiven, null) ?? Array.Empty<string>());
         var kept = ModLoader.CoreFileData.Get<FileAll>(kFile, null);
         var left = new FileAll(new(), new());
         foreach (string id in kept?.With ?? new())

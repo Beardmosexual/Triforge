@@ -52,7 +52,7 @@ public sealed partial class MainWindow
                 var label=Note("");
                 var s=Rates[index]=new Slider{Minimum=0,Maximum=100,TickFrequency=index==3?10:1,
                     IsSnapToTickEnabled=true,Height=25,Name="WorldRate"+index};
-                void Caption()=>label.Text=labels[index]+"  ·  "+(index==3?$"{(int)s.Value/10} per 32 × 32 tiles":$"{(int)s.Value}%");
+                void Caption()=>label.Text=labels[index]+"  ·  "+(index==3?$"{(int)s.Value/10} per map":$"{(int)s.Value}%");
                 s.ValueChanged+=(_,_)=>
                 {
                     Caption();

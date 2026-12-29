@@ -215,7 +215,7 @@ public sealed class ModShaders
 
     // ---- drawing
 
-    private static Vector2 Origin => new(HdScene.WorldLeft % 4096, HdScene.WorldTop % 4096);
+    private static Vector2 Origin => new(HdScene.DriftLeft, HdScene.DriftTop);
 
     /// <summary>A mod's pass ready to draw, reading <paramref name="input"/>; null: it failed, the picture goes on without it.</summary>
     public Effect Pass(string pass, Texture2D input, int outW, int outH, bool filtered, uint frame, int snesWidth, int snesHeight)

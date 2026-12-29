@@ -32,9 +32,11 @@ internal static class LootRunner
         var hub = EventHub.Instance;
         hub.Sprites.Died.Subscribe(e =>
         {
-            if (Any && e.Sprite is { Kind: ActorKind.Enemy or ActorKind.Boss, IsShot: false } s)
-                Happened(At(s.Kind == ActorKind.Boss ? LootSource.Boss : LootSource.Enemy) with { Sprite = s, X = s.X + 8, Y = s.Y + 16, Floor = s.Floor });
+            // (a boss of the game's: once, as its last part falls, below; a mod's own is one sprite)
+            if (Any && e.Sprite is { IsShot: false } s && (s.Kind == ActorKind.Enemy || s.Kind == ActorKind.Boss && s.ModType != null))
+                Fell(s, s.Kind == ActorKind.Boss ? LootSource.Boss : LootSource.Enemy);
         });
+        hub.Bosses.Defeated.Subscribe(e => { if (Any && e.Boss is { } b) Fell(b, LootSource.Boss); });
         hub.World.TerrainBroken.Subscribe(e => { if (Any) Happened(At(SourceOf(e.Kind)) with { X = e.X + 8, Y = e.Y + 16 }); });
         hub.World.GroundDug.Subscribe(e => { if (Any) Happened(At(LootSource.Digging) with { X = e.X, Y = e.Y }); });
         hub.World.WaveCleared.Subscribe(e => { if (Any) Happened(InFront(LootSource.Wave) with { Wave = e.Run }); });
@@ -43,6 +45,8 @@ internal static class LootRunner
         hub.World.RoomEntered.Subscribe(_ => Entered());
         hub.World.AreaEntered.Subscribe(_ => Entered());
     }
+
+    private static void Fell(Sprite s, LootSource source) => Happened(At(source) with { Sprite = s, X = s.X + 8, Y = s.Y + 16, Floor = s.Floor });
 
     public static void Changed() => s_rules = LootRegistry.Instance.SelectMany(t => t.Rules).ToList();
 
@@ -114,7 +118,10 @@ internal static class LootRunner
     public static LootRoll Roll(LootTable table, LootRoll at, GameRandom random)
     {
         var roll = at with { Table = table, Random = random ?? GameRandom.Instance, Got = new List<LootGot>() };
+        int before = s_draws;   // (a table may be drawn from while another is)
+        s_draws = 0;
         Draw(table, roll, 0);
+        s_draws = before;
         Safe(table, "Rolled", () => table.Rolled?.Invoke(roll));
         LootRegistry.Instance.Rolled.Raise(roll);
         foreach (var got in roll.Got)
@@ -122,17 +129,27 @@ internal static class LootRunner
         return roll;
     }
 
+    private const int kDraws = 1000;
+    private static int s_draws;   // how many so far of this roll, tables in tables too: a circle of them ends
+
+    private static bool TooMany(LootTable table)
+    {
+        if (++s_draws == kDraws)
+            ModLog.Write(table.Mod.Id, ModLogLevel.Warning, $"{table.FullId}: more than {kDraws} draws at once (tables in a circle?), the others are left out");
+        return s_draws >= kDraws;
+    }
+
     private static void Draw(LootTable table, LootRoll roll, int deep)
     {
-        if (deep > 8)
-            return;   // (tables in a circle)
+        if (deep > 8 || TooMany(table))
+            return;
         var entries = table.Entries.ToArray();
         foreach (var e in entries.Where(e => e.Always && CanCome(e, roll)))
             Come(e, roll, deep);
         int times = table.Rolls;
         Safe(table, "RollsFor", () => times = table.RollsFor?.Invoke(roll) ?? times);
         var gone = new HashSet<LootEntry>();
-        for (int i = 0; i < Math.Min(times, 100); i++)
+        for (int i = 0; i < Math.Min(times, 100) && !TooMany(table); i++)
         {
             var from = entries.Where(e => !e.Always && !gone.Contains(e) && CanCome(e, roll)).Select(e => (Entry: e, Weight: WeightOf(e, roll))).Where(e => e.Weight > 0).ToArray();
             double all = from.Sum(e => e.Weight) + Math.Max(0, table.Nothing);
@@ -220,6 +237,11 @@ internal static class LootRunner
     private static void Got(LootTable table, LootGot got)
     {
         Safe(table, "OnTaken", () => got.What.OnTaken(got));
+        Told(table, got);
+    }
+
+    private static void Told(LootTable table, LootGot got)
+    {
         Safe(table, "Taken", () => table.Taken?.Invoke(got));
         LootRegistry.Instance.Taken.Raise(got);
     }
@@ -277,7 +299,7 @@ internal static class LootRunner
             if (!Counts(rule, at))
                 continue;
             var roll = Roll(rule.Table, at, null);
-            if (held == null && rule.Replaces && (rule.AnyChest || IsRefill((ReceiptId)item)) && roll.Got.FirstOrDefault(g => g?.What is { FitsChest: true }) is { } first)
+            if (held == null && rule.Replaces && (rule.AnyChest && (ReceiptId)item is not (ReceiptId.SmallKey or ReceiptId.BigKey) || IsRefill((ReceiptId)item)) && roll.Got.FirstOrDefault(g => g?.What is { FitsChest: true }) is { } first)
             {
                 roll.Got.Remove(first);
                 held = Hold(rule.Table, first);
@@ -289,21 +311,17 @@ internal static class LootRunner
 
     private static byte Hold(LootTable table, LootGot got)
     {
-        if (got.What is ItemLoot item)
+        bool item = got.What is ItemLoot or ModItemLoot;   // (the first is what he holds up, the others come after it)
+        if (item) got.Count--;
+        Safe(table, "OnTaken", () => got.What.OnTaken(got));
+        if (item) got.Count++;
+        Told(table, got);
+        return got.What switch
         {
-            got.Count--;   // (this one he holds up, the others after it)
-            Got(table, got);
-            got.Count++;
-            return (byte)item.Item;
-        }
-        if (got.What is ModItemLoot mod)
-        {
-            Safe(table, "Taken", () => table.Taken?.Invoke(got));
-            LootRegistry.Instance.Taken.Raise(got);
-            return ModItemRegistry.HoldUp(mod.Item);
-        }
-        Got(table, got);
-        return ModItemRegistry.HoldUp(got.What.Picture ?? LootPictures.Bag, 0);
+            ItemLoot games => (byte)games.Item,
+            ModItemLoot mods => ModItemRegistry.HoldUp(mods.Item),
+            _ => ModItemRegistry.HoldUp(got.What.Picture ?? LootPictures.Bag, 0),
+        };
     }
 
     private static bool IsRefill(ReceiptId item) => item is ReceiptId.Bomb or ReceiptId.ThreeBombs or ReceiptId.TenBombs or ReceiptId.OneRupee or ReceiptId.FiveRupees or
@@ -410,6 +428,9 @@ internal static class LootRunner
 
     private static bool CanTake(LootOnGround l)
     {
+        // (what he holds up waits: not as a rabbit, not while he swims)
+        if (l.Got.What is ItemLoot or ModItemLoot { HeldUp: true } && (link_is_bunny_mirror != 0 || link_player_handler_state == 4))
+            return false;
         bool yes = true;
         if (l.Table.CanTake != null)
             Safe(l.Table, "CanTake", () => yes = l.Table.CanTake(l));

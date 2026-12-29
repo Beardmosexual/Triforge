@@ -60,6 +60,7 @@ public sealed partial class MainWindow
                     await using var stream=await file.OpenWriteAsync();
                     if(stream.CanSeek)stream.SetLength(0);
                     await stream.WriteAsync(bytes);
+                    _kept=_at;
                     _status.Text="Saved brushes, protection and locks.";
                 }
                 else

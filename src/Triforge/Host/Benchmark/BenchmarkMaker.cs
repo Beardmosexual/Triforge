@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Triforge.Api;
 using Triforge.Diagnostics;
 using Triforge.Modding;
+using Triforge.Engine.Achievements;
 using Triforge.Engine.Play;
 using Triforge.Engine.Settings;
 using Triforge.Presentation.Ui;
@@ -161,7 +162,8 @@ internal static class BenchmarkMaker
     /// </summary>
     public static void PlayNew()
     {
-        if (GameStarts.Here(out string why) is not { } start)
+        string why = BenchmarkRun.Refusal();
+        if ((why == null ? GameStarts.Here(out why) : null) is not { } start)
         {
             BenchmarkMenu.Tell(Language.Say("A section cannot start here"), why);
             return;
@@ -219,7 +221,7 @@ internal static class BenchmarkMaker
         var todo = parts.Where(p => p.Begins != null).ToList();
         if (todo.Count == 0)
             return;
-        var (own, foreign, imposed, shape) = (ZeldaRtl.CaptureState(), ZeldaRtl.ForeignGame, SettingsStore.Imposed, GameStartup.ImposedShape);
+        var (own, foreign, imposed, shape, clean) = (ZeldaRtl.CaptureState(), ZeldaRtl.ForeignGame, SettingsStore.Imposed, GameStartup.ImposedShape, AchievementBook.Cleanness);
         try
         {
             foreach (var p in todo)
@@ -237,6 +239,7 @@ internal static class BenchmarkMaker
                 if (!foreign)
                     ZeldaRtl.EndForeignGame();
                 ZeldaRtl.RestoreState(own);
+                AchievementBook.Cleanness = clean;
             }
         }
     }

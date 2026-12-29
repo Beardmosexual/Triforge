@@ -479,8 +479,9 @@ namespace Triforge.Snes
             int subIdx = sub ? 1 : 0;
             if (!IsScreenEnabled(subIdx, layer))
             {
-                if (layer == 0 && (extBgTiles != null || extRecolored != null) && (!sub || IsScreenEnabled(1, 1)))
-                    DrawColorTilesOnly(y, sub, zhi, zlo);   // port: the mods' foreground tiles where the game has no BG1
+                // port: the mods' foreground tiles where the game has no BG1 (gone with the ground: game over)
+                if (layer == 0 && (extBgTiles != null || extRecolored != null) && (IsScreenEnabled(1, 1) || !sub && IsScreenEnabled(0, 1)))
+                    DrawColorTilesOnly(y, sub, zhi, zlo);
                 return;
             }
             PpuWindows win = GetWindows(subIdx, layer);
@@ -2012,6 +2013,29 @@ namespace Triforge.Snes
             return (uint)(first + (inside < 0 ? inside + ((long)clouds << bits) : inside)) & (512u << bits) - 1;
         }
 
+        private readonly uint[] mode7Colors = new uint[256];
+
+        // Port: the plane's colors with the fixed color the console mixes in (the map of the opening's story): zoomed at a higher
+        // resolution, it keeps the game's colors. The C draws it without.
+        private uint[] Mode7Colors()
+        {
+            if ((mathEnabled & 0x21) == 0 || addSubscreen || halfColor || preventMathMode != 0 || (fixedColorR | fixedColorG | fixedColorB) == 0)
+                return colorMapRgb;
+            int sign = subtractColor ? -1 : 1;
+            for (int i = 0; i < 256; i++)
+            {
+                if ((mathEnabled & (i == 0 ? 0x20 : 1)) == 0)
+                {
+                    mode7Colors[i] = colorMapRgb[i];
+                    continue;
+                }
+                int c = cgram[i];
+                int r = Math.Max(0, (c & 0x1f) + sign * fixedColorR), g = Math.Max(0, (c >> 5 & 0x1f) + sign * fixedColorG), b = Math.Max(0, (c >> 10 & 0x1f) + sign * fixedColorB);
+                mode7Colors[i] = (uint)(brightnessMult[b] | brightnessMult[g] << 8 | brightnessMult[r] << 16);
+            }
+            return mode7Colors;
+        }
+
         private void DrawMode7Upsampled(int y)
         {
             int xCenter = (short)(m7matrix[4] << 3) >> 3;
@@ -2073,6 +2097,7 @@ namespace Triforge.Snes
                 }
                 if (!halfColor)
                 {
+                    uint[] colors = Mode7Colors();
                     for (int dst = dstLine; dst < dstEnd; )
                     {
                         for (int rep = 0; rep < 4 && dst < dstEnd; rep++)
@@ -2081,7 +2106,7 @@ namespace Triforge.Snes
                             uint tile = (uint)(vram[(ycur >> 25 & 0x7f) * 128 + (px >> 25 & 0x7f)] & 0xff);
                             uint pixel = (uint)(vram[tile * 64 + (ycur >> 22 & 7) * 8 + (px >> 22 & 7)] >> 8);
                             if ((px & 0x80000000) != 0) pixel = 0;
-                            uint color = m7Overlay ? 0 : colorMapRgb[pixel];   // port: the real world map draws the plane itself
+                            uint color = m7Overlay ? 0 : colors[pixel];   // port: the real world map draws the plane itself
                             if (m7Tiles != null && (px & 0x80000000) == 0 && Mode7TilePixel(px >> 22, ycur >> 22) is var mp && (mp & 0x8000) != 0)
                                 color = Rgb((ushort)(mp & 0x7fff)) | (overlayAlpha & 0xfe000000u);   // port: a mods' plane tile (254: not a sprite)
                             WriteUint32(renderBuffer, dst, color);
@@ -2504,7 +2529,7 @@ namespace Triforge.Snes
             {
                 int mainLayer = GetPixel(x, y, false, out r, out g, out b);
                 // Preserve the same text/HUD mask as the scanline renderer for active field effects.
-                if (FieldEffect != null) bgBuffers[0][kPpuExtraLeftRight + x] = (ushort)(mainLayer << 8);
+                if (FieldEffect != null) bgBuffers[0][roomSide + x] = (ushort)(mainLayer << 8);
                 bool colorWindowState = GetWindowState(5, x);
                 if (clipMode == 3 ||
                     (clipMode == 2 && colorWindowState) ||
@@ -3033,7 +3058,7 @@ namespace Triforge.Snes
                         uint bits = plane >> shift;
                         int pixel = (int)((bits >> 0) & 1 | (bits >> 7) & 2 | (bits >> 14) & 4 | (bits >> 21) & 8);
                         if (pixel != 0 && (objBuffer[dstIdx] & 0xff) == 0 &&
-                            (PassageCover==null || !UnderRoofExtra(ei,dstIdx-kPpuExtraLeftRight+viewShiftX,line)))
+                            (PassageCover==null || !UnderRoofExtra(ei,dstIdx-roomSide+viewShiftX,line)))
                         {
                             if (own != null && (own[pixel] & 0x8000) != 0)
                             {

@@ -11,7 +11,8 @@ A version is in one of two states:
 - **Recognised**: Triforge knows which version the ROM is and names it, but cannot make game data from it. The
   launcher refuses it and asks for a playable version.
 
-Any other ROM, including a playable version that was patched or changed, is not recognised at all.
+Any other ROM, including a playable version that was patched or changed, is not recognised at all, but for
+[Parallel Worlds](#parallel-worlds).
 
 ## Playable versions
 
@@ -38,6 +39,15 @@ One fan translation is playable as the USA version, with its own letters, texts 
 | Version | Language | Shown as | SHA-1 of the ROM |
 |---|---|---|---|
 | Russian translation (Chief-Net) | Russian | RU | `4A9ABC4A40A5B1B0D18E92D3976DE3AB54561E38` |
+
+### Parallel Worlds
+
+A whole new adventure made by fans from the USA version, played from your USA ROM and its authors' patch, version 1.23. How to add
+it, its saves and its mods: [Parallel Worlds](Parallel-Worlds).
+
+| Version | Language | Shown as | SHA-1 of the ROM once patched |
+|---|---|---|---|
+| Parallel Worlds 1.23 | English | PW | `2937534D2095436274FAF2BBAE1812CB4FC9B76E` |
 
 ## Recognised, not playable
 

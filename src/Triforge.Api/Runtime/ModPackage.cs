@@ -495,8 +495,8 @@ internal static class ModPackages
             CheckPicture(r, assetsDir, "icon.png", square: true);
             CheckPicture(r, assetsDir, "banner.png", square: false);
         }
-        // (one with states of the game: graphics and sounds of the original, wherever the mod keeps it)
-        foreach (string rel in files.Where(f => f.Key.EndsWith(Engine.Play.BenchmarkRecording.Extension, StringComparison.OrdinalIgnoreCase) && Engine.Play.ReplayFile.HasStates(File.ReadAllBytes(f.Value))).Select(f => f.Key).ToList())
+        // (a benchmark or a replay with states of the game: graphics and sounds of the original, whatever its name and wherever the mod keeps it)
+        foreach (string rel in files.Where(f => HoldsStates(f.Value)).Select(f => f.Key).ToList())
             r.Errors.Add($"{rel} holds moments of the original game, encrypted but there: it cannot be given. Take it out, and record it from a new game (Options, System, Benchmark, Record one from here)");
         foreach (var bad in files.Keys.Where(k => !SafePath(k)))
             r.Errors.Add($"a file name the package cannot hold: {bad}");
@@ -611,6 +611,15 @@ internal static class ModPackages
             File.WriteAllText(reportFile, JsonSerializer.Serialize(r, ModManifest.Json));
         }
         return r.Ok ? 0 : 1;
+    }
+
+    // Told by its first bytes, the rest is read only when it is one.
+    private static bool HoldsStates(string file)
+    {
+        var head = new byte[64];
+        using (var s = File.OpenRead(file))
+            Array.Resize(ref head, s.ReadAtLeast(head, head.Length, throwOnEndOfStream: false));
+        return Engine.Play.ReplayFile.Is(head) && Engine.Play.ReplayFile.HasStates(File.ReadAllBytes(file));
     }
 
     // A portable .pdb's first source path that is a real folder of this PC (C:\..., /home/...), null when it has

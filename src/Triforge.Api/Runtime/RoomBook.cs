@@ -130,6 +130,13 @@ internal sealed class RoomBook
     /// <summary>A room of the game data's own (read from the book).</summary>
     public static bool IsMade(int room) => s_rooms.ContainsKey(room);
 
+#if TRIFORGE_ENGINE
+    private static readonly HashSet<int> s_caves = new();
+
+    /// <summary>A room of a cave with walls of rock.</summary>
+    internal static bool RockWalls(int room) => s_caves.Contains(room);
+#endif
+
     /// <summary>
     /// Read beside the game data played: its rooms given to the game as a mod's, its dungeons made as a mod's (their
     /// keys, big key, map, compass; the map screen shows their floors). True when there are some.
@@ -163,6 +170,9 @@ internal sealed class RoomBook
         foreach (var r in book.Rooms)
         {
             s_rooms[r.Id] = r.Place;
+#if TRIFORGE_ENGINE
+            if (book.Places.Any(p => p.Id == r.Place && p.RockWalls)) s_caves.Add(r.Id);
+#endif
             s_floors[r.Id] = r.Floor;
             if (s_dungeons.TryGetValue(r.Place, out var d)) d.AddRoom((RoomId)r.Id, r.Floor);
         }
@@ -179,7 +189,8 @@ internal enum PlaceKind { Dungeon, House, Cave }
 internal sealed class BookPlace
 {
 #if TRIFORGE_ENGINE
-    public bool RockWalls {get;set;}
+    /// <summary>A cave with walls of rock, entered as the game's caves are (a place made before 1.0.9 keeps a house's).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool RockWalls { get; set; }
 #endif
     public int Id { get; set; }
     public string Name { get; set; }
@@ -202,8 +213,8 @@ internal sealed class BookFloor
 internal sealed class BookRoom
 {
 #if TRIFORGE_ENGINE
-    public RoomRelief Relief {get;set;}
-    public int Music {get;set;}
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomRelief Relief { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Music { get; set; }
 #endif
     public int Id { get; set; }
     public string Name { get; set; }

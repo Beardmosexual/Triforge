@@ -211,15 +211,20 @@ public sealed partial class SpritePalettes
     // The palettes the game loaded with the last entrance (its room's palette's): the game keeps them from room to
     // room; a room whose sprites take another room's (a boss moved: Game.Rules.Bosses) has those loaded as Link comes in, the
     // others those again.
-    private (int, int, int) s_entrance;
+    private (int, int, int)? s_entrance;
+
+    /// <summary>A state was loaded: Link came into its place by a door of its own.</summary>
+    internal void StateLoaded() => s_entrance = null;
 
     internal void RoomEntered(int room, bool loaded)
     {
+        int from = ModHost.Enemies.SpritePalettesFrom?.Invoke(room) ?? -1;
         if (loaded)
             s_entrance = Triforge.ZeldaGame.Dungeon.SpritePalettesOf(RoomRegistry.Instance.Get(room).Palette);
-        (int, int, int) want = s_entrance;
-        if (ModHost.Enemies.SpritePalettesFrom?.Invoke(room) is int from and >= 0)
-            want = Triforge.ZeldaGame.Dungeon.SpritePalettesOf(from);
+        // (after a state: those its room came back with, or in a room that takes another's those of the room behind the door)
+        s_entrance ??= from < 0 ? (Ram.palette_sp0l, Ram.palette_sp5l, Ram.palette_sp6l)
+            : Triforge.ZeldaGame.Dungeon.SpritePalettesOf(RoomRegistry.Instance.Get(Assets.GetAssetU16(Assets.kEntranceData_rooms_idx, Ram.which_entrance)).Palette);
+        (int, int, int) want = from >= 0 ? Triforge.ZeldaGame.Dungeon.SpritePalettesOf(from) : s_entrance.Value;
         if (want == (Ram.palette_sp0l, Ram.palette_sp5l, Ram.palette_sp6l))
             return;
         (Ram.palette_sp0l, Ram.palette_sp5l, Ram.palette_sp6l) = ((byte)want.Item1, (byte)want.Item2, (byte)want.Item3);

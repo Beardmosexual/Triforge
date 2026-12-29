@@ -77,7 +77,7 @@ public sealed class ModWeapon
     public StatusEffect Gives { get; set; }
     /// <summary>How long that lasts, frames; null: as long as the effect does.</summary>
     public int? GivesFrames { get; set; }
-    /// <summary>It cuts bushes and grass, breaks pots and turns crystal switches (true).</summary>
+    /// <summary>It cuts bushes, grass and curtains, breaks pots, turns crystal switches and, once Link has the Master Sword, fells the castle's barrier (true).</summary>
     public bool Breaks { get; set; } = true;
     /// <summary>Can it hit this one? Null: every enemy.</summary>
     public Func<Sprite, bool> CanHit { get; set; }
@@ -97,7 +97,7 @@ public sealed class ModWeapon
 
     /// <summary>
     /// Puts it on a button: B, in place of his sword, or another. The game's own use of that button waits until <see cref="PutAway"/>.
-    /// It is kept in the game file. What was there of a mod's is put away.
+    /// It is kept in the game file. What was there of a mod's is put away. Called while the mod loads: every game file begins with it there, once.
     /// </summary>
     public void Equip(Buttons button = Buttons.B) => WeaponRunner.Equip(this, button);
     /// <summary>Takes it off its button.</summary>

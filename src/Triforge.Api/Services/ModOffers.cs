@@ -64,8 +64,8 @@ public sealed class ModOffer
 internal static class ModOffers
 {
     private static readonly Dictionary<string, List<ModOffer>> s_of = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, object> s_events = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly Dictionary<string, object> s_changes = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, (object Made, bool Own)> s_events = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly Dictionary<string, (object Made, bool Own)> s_changes = new(StringComparer.OrdinalIgnoreCase);
 
     internal static IReadOnlyList<ModOffer> Of(string mod) => s_of.TryGetValue(mod ?? "", out var all) ? all : Array.Empty<ModOffer>();
 
@@ -78,16 +78,29 @@ internal static class ModOffers
         all.Add(new ModOffer(mod, name, target, method));
     }
 
-    internal static GameEvent<T> Event<T>(string name) => Shared<GameEvent<T>>(s_events, name, () => new GameEvent<T>(name));
-    internal static ModValue<T> Value<T>(string name) => Shared<ModValue<T>>(s_changes, name, () => new ModValue<T>(name));
+    // (own: the mod it is of asks. It says what its thing is, also when another asked before it for something else.)
+    internal static GameEvent<T> Event<T>(string name, bool own = false) => Shared<GameEvent<T>>(s_events, name, own, () => new GameEvent<T>(name));
+    internal static ModValue<T> Value<T>(string name, bool own = false) => Shared<ModValue<T>>(s_changes, name, own, () => new ModValue<T>(name));
 
-    private static TMade Shared<TMade>(Dictionary<string, object> all, string name, Func<TMade> make) where TMade : class
+    private static TMade Shared<TMade>(Dictionary<string, (object Made, bool Own)> all, string name, bool own, Func<TMade> make) where TMade : class
     {
         ArgumentException.ThrowIfNullOrEmpty(name);
-        if (!all.TryGetValue(name, out object is_))
-            all[name] = is_ = make();
-        return is_ as TMade ?? throw new InvalidOperationException(
-            $"\"{name}\" is of {is_.GetType().GetGenericArguments()[0].Name}, not of {typeof(TMade).GetGenericArguments()[0].Name}");
+        static string Of(Type t) => t.GetGenericArguments()[0].Name;
+        if (all.TryGetValue(name, out var is_))
+        {
+            if (is_.Made is TMade made)
+            {
+                if (own && !is_.Own)
+                    all[name] = (made, true);
+                return made;
+            }
+            if (!own || is_.Own)
+                throw new InvalidOperationException($"\"{name}\" is of {Of(is_.Made.GetType())}, not of {Of(typeof(TMade))}");
+            ModLog.Write(name.Split('.')[0], ModLogLevel.Warning, $"\"{name}\" is of {Of(typeof(TMade))}: a mod that took it for {Of(is_.Made.GetType())} is not told of it");
+        }
+        var mine = make();
+        all[name] = (mine, own);
+        return mine;
     }
 
     internal static ModOffer Find(string mod, string name, object[] given, out object[] args)

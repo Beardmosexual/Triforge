@@ -28,13 +28,15 @@ internal static class ModStates
                                 List<WaveRunner.Kept> Waves = null, RoomPlayRunner.Kept RoomPlay = null,
                                 int[] PicturesFrom = null, List<ScoreRunner.Kept> Scores = null,
                                 int[] MostHealth = null, List<ShopRunner.Kept> Bought = null, PerkRunner.KeptAll Perks = null,
-                                LootRunner.Kept[] Loot = null, WeaponRunner.Kept Weapons = null, CompanionRunner.KeptAll Companions = null, List<FloorRunner.Kept> Floors = null, List<int[]> Ways = null);
+                                Dictionary<string, int[]> Watches = null,
+                                LootRunner.Kept[] Loot = null, WeaponRunner.Kept Weapons = null, CompanionRunner.KeptAll Companions = null,
+                                List<FloorRunner.Kept> Floors = null, List<int[]> Ways = null);
 
     private static string PathOf(string statePath) => statePath + ".mods";
 
     internal static void Save(string statePath)
     {
-        try { File.WriteAllText(PathOf(statePath), JsonSerializer.Serialize(Build())); }
+        try { File.WriteAllText(PathOf(statePath), JsonSerializer.Serialize(Build() with { Watches = PlayWatches.Keep() })); }
         catch (IOException ex) { ModLog.Write("states", $"cannot write {PathOf(statePath)}: {ex.Message}"); }
     }
 
@@ -118,6 +120,7 @@ internal static class ModStates
     {
         State state;
         DungBigRoom.LoadState(null);   // a mod's big room: none unless the state has one
+        PlayWatches.Put(null);
         try
         {
             string p = PathOf(statePath);
@@ -130,6 +133,7 @@ internal static class ModStates
             ModLog.Write("states", $"cannot read the mods' part of {statePath}: {ex.Message}");
             return false;
         }
+        PlayWatches.Put(state?.Watches);
         return state != null && Apply(state);
     }
 
@@ -146,6 +150,7 @@ internal static class ModStates
         foreach (var d in ModLoader.FileStores)
             if (state.FileData != null && state.FileData.TryGetValue(d.Id, out var values))
                 d.Import(state.File, values);
+        FloorRunner.Remake(state.Floors);
         RoomRegistry.Instance.FlagsFromFileData();
         GameMap.Instance.FromState();
         RoomStore.RestoreObjects(state.Blocks, Rooms(state.Torches), Rooms(state.TorchHomes));
@@ -189,7 +194,8 @@ internal static class ModStates
         QuestRunner.FromFileData();
         FloorRunner.PutBack(state.Floors);
         CompanionRunner.PutBack(state.Companions);
-        ZeldaGame.ExtWalk.PutBack(state.Ways);
+        if (!exact || state.Ways != null)   // (an older state's are the port's own, put back already)
+            ZeldaGame.ExtWalk.PutBack(state.Ways);
         ZeldaGame.RoomPictures.Restore(state.PicturesFrom);
         if (!exact)
             ZeldaGame.OpenWorld.AfterStateLoad(state.OpenWorldSprites);   // the open world: the whole world's map built again for the place loaded

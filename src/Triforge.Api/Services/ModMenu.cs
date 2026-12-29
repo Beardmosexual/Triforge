@@ -94,7 +94,7 @@ public sealed class ModMenu
     public ModMenu Toggle(string label, Func<bool> get, Action<bool> set, string help = null, Func<bool> enabled = null) =>
         Add(new Line { Kind = Kind.Toggle, Label = label, GetBool = Need(get), SetBool = Need(set), Help = help, Enabled = enabled });
 
-    /// <summary>One of several choices (left / right go through them).</summary>
+    /// <summary>One of several choices, taken in a list that opens under the line (A / Enter / a click).</summary>
     public ModMenu Choice(string label, string[] choices, Func<int> get, Action<int> set, string help = null, Func<bool> enabled = null)
     {
         if (choices == null || choices.Length == 0)
@@ -111,8 +111,8 @@ public sealed class ModMenu
         Add(new Line { Kind = Kind.Entry, Label = label, Value = value, Help = help, Enabled = enabled });
 
     /// <summary>
-    /// One of several values, each shown by its name (an enum's members, a season or none...): left / right go through
-    /// them; a value that is none of them shows as the first.
+    /// One of several values, each shown by its name (an enum's members, a season or none...), taken in a list that opens
+    /// under the line; a value that is none of them shows as the first.
     /// As <c>.Choice("Clock", new[] { (ClockKind.H24, "24 hours"), (ClockKind.H12, "12 hours") }, () => Clock, v => Clock = v)</c>.
     /// </summary>
     public ModMenu Choice<T>(string label, (T Value, string Name)[] choices, Func<T> get, Action<T> set, string help = null, Func<bool> enabled = null)
@@ -127,7 +127,10 @@ public sealed class ModMenu
             i => set(choices[Math.Clamp(i, 0, choices.Length - 1)].Value), help, enabled);
     }
 
-    /// <summary>A number from min to max (left / right: step; a bar shows where it is). Format: how the value reads ("50 %").</summary>
+    /// <summary>
+    /// A number from min to max: a bar whose cursor is dragged, or moved a <paramref name="step"/> at a time by left / right.
+    /// <paramref name="format"/>: how the value reads ("50 %").
+    /// </summary>
     public ModMenu Slider(string label, int min, int max, Func<int> get, Action<int> set, int step = 1, string help = null,
                           Func<int, string> format = null, Func<bool> enabled = null)
     {

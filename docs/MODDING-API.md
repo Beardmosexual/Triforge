@@ -1346,7 +1346,7 @@ abstract class ModSpriteType
     abstract string Id { get; }            // unique inside the mod; FullId = "ModId.Id"
     virtual ActorKind Kind => ActorKind.Enemy;   // 14.5: Projectile, Pickup, Effect...: its list in Game.Actors (rules unchanged)
     virtual int Health => 4;
-    virtual int ContactDamage => 1;        // game damage class: 1 half heart, 2 one heart, 3 two hearts...
+    virtual int ContactDamage => 1;        // game damage class: 2 none, 1 half a heart, 3 one, 5 two, 6 four...
     virtual SpriteId RulesFrom => (SpriteId)0x8f;        // game type lending weapon damage table, hit box, drops. Some types keep
                                            // game rules of their own: not a boss (0x88 Mothula etc.: boss death, heart
                                            // container), not 0x13 / 0x26 (front guard), 0x0D (zaps a sword), 0x53 / 0x54 / 0x92 / 0x4A

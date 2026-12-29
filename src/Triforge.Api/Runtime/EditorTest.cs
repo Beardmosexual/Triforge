@@ -312,6 +312,43 @@ internal static class EditorTest
         Log(s_fromStart ? "testhere: a new file at the game's start" : $"testhere: a new file at the story's step {s_step}{(string.IsNullOrEmpty(s_kit) ? "" : ", with " + s_kit)}");
     }
 
+    /// <summary>The sprites of the place gone: Link alone, nothing to hurt him nor to push him away.</summary>
+    internal static void LinkAlone()
+    {
+        for (int k = 0; k < ActorTable.SlotCount; k++) sprite_state[k] = 0;
+    }
+
+    /// <summary>
+    /// The options' preview of the sprite limit (the program's SceneMaker): a row of soldiers across the picture in the
+    /// game's own sixteen places - more side by side than the console draws on a line.
+    /// </summary>
+    internal static void Crowd()
+    {
+        const int count = 16, step = 18, under = 32;
+        int left = BG2HOFS_copy2 + 128 - count * step / 2;   // (the middle of the picture)
+        for (int k = 0; k < count; k++)
+            ActorQuery.SpawnGameSprite((int)SpriteId.GreenSwordSoldier, left + k * step, Game.Link.Y + under);
+    }
+
+    /// <summary>
+    /// The options' preview of the soft shadows: four enemies of the sand around Link, some of those the game draws no
+    /// shadow for.
+    /// </summary>
+    internal static void EnemiesOfTheSand()
+    {
+        foreach (var (x, y) in stackalloc[] { (-30, -26), (26, -30), (-40, 12), (36, 8) })
+            ActorQuery.SpawnGameSprite((int)SpriteId.Leever, Game.Link.X + x, Game.Link.Y + y);
+    }
+
+    /// <summary>Those still under the sand come out of it at once.</summary>
+    internal static void OutOfTheSand()
+    {
+        const int attacking = 2;   // (Sprite_71_Leever: out of the sand, after Link)
+        for (int k = 0; k < ActorTable.SlotCount; k++)
+            if (sprite_state[k] == 9 && sprite_type[k] == (int)SpriteId.Leever && sprite_ai_state[k] < attacking)
+                (sprite_ai_state[k], sprite_delay_main[k]) = (attacking, 200);
+    }
+
     /// <summary>
     /// What Link starts the test with, written into the new file (its first 0x500 bytes, the game's save layout): the
     /// editor's <c>--TF_TESTKIT</c>, "name=value" separated by ";" - hearts (1-20), magic (0-128), rupees, bombs, arrows;
@@ -335,6 +372,7 @@ internal static class EditorTest
                 case "bombs": s[0x343] = (byte)Math.Clamp(n, 0, 50); break;
                 case "arrows": s[0x377] = (byte)Math.Clamp(n, 0, 70); break;
                 case "sword": s[0x359] = (byte)Math.Clamp(n, 0, 4); break;
+                case "mastersword": if (n > 0) { s[0x359] = Math.Max(s[0x359], (byte)2); s[0x300] |= 0x40; } break;   // (pulled out of its pedestal: the Lost Woods clear)
                 case "shield": s[0x35a] = (byte)Math.Clamp(n, 0, 3); break;
                 case "mail": s[0x35b] = (byte)Math.Clamp(n, 0, 2); break;
                 case "gloves": s[0x354] = (byte)Math.Clamp(n, 0, 2); break;

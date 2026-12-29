@@ -268,6 +268,7 @@ public static class ReplayFile
             byte[] salt = null;
             ReplaySetup setup = null;
             ReplayPart part = null;
+            int frames = 0;
             foreach (var (kind, bytes) in Pieces(file))
                 switch (kind)
                 {
@@ -290,7 +291,7 @@ public static class ReplayFile
                         r.Parts.Add(part = new ReplayPart(GameStart.FromBytes(bytes) ?? throw Damaged()) { Setup = setup?.Same == null ? throw Damaged() : setup });
                         break;
                     case 'I':
-                        ReadInputs(part ?? throw Damaged(), bytes);
+                        ReadInputs(part ?? throw Damaged(), bytes, ref frames);
                         break;
                     case 'C':
                         ReadControls(part ?? throw Damaged(), bytes);
@@ -329,11 +330,16 @@ public static class ReplayFile
     /// <summary>Whether a file holds states of the game, so graphics and sounds of the original: it is for its maker, not to be given with a mod.</summary>
     public static bool HasStates(byte[] file) => Is(file) && (file[Magic.Length] is not (Version or VersionStarts) || Pieces(file).Any(p => p.Kind == 'S'));
 
-    private static void ReadInputs(ReplayPart part, byte[] bytes)
+    private const int kLongest = 1 << 23;   // frames: more than a day and a half (a few bytes could ask for all the memory)
+
+    private static void ReadInputs(ReplayPart part, byte[] bytes, ref int frames)
     {
         var r = new BinaryReader(new MemoryStream(bytes));
         int Count(int most) => r.Read7BitEncodedInt() is var n && n >= 0 && n <= most ? n : throw Damaged();
-        for (int left = Count(1 << 24); left > 0;)
+        int all = Count(kLongest);
+        if ((frames += all) > kLongest)
+            throw Damaged();
+        for (int left = all; left > 0;)
         {
             ushort b = r.ReadUInt16();
             int run = Count(left);

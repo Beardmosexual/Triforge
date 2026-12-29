@@ -59,6 +59,8 @@ public sealed class UiInput
     public bool MouseDown { get; internal set; }
     /// <summary>What <see cref="Click"/> says came from a finger: it points at nothing between two touches.</summary>
     public bool Touch { get; internal set; }
+    /// <summary>The finger on the screen, or let go this frame, in its pixels (null: none).</summary>
+    internal Input.TouchPad.FingerState? Finger { get; set; }
     /// <summary>
     /// The pixels a finger dragged the page this frame (+ down), and those it runs on when let go: on a screen made for
     /// touch, take them from its scroll (<c>_scroll -= input.Drag</c>). 0 without a finger.
@@ -157,6 +159,9 @@ public abstract class UiScreen
     /// <summary>The screens under it are not drawn: the game alone behind it, not dimmed.</summary>
     internal virtual bool Alone => false;
 
+    /// <summary>It covers only a part of the screen under it (a question, a list that opened): that one shows, also beside the game.</summary>
+    internal virtual bool Over => false;
+
     /// <summary>The pixels of a drag that are one step of the wheel (0: the screen scrolls by the pixel, <see cref="UiInput.Drag"/>).</summary>
     internal virtual float DragStep => 0;
 }
@@ -199,7 +204,17 @@ internal static partial class UiScreens
     }
 
     /// <summary>Only the pause menu and the options are open: the game's own menus, that can be left at any time.</summary>
-    public static bool OnlyMenus => s_stack.TrueForAll(s => s is PauseScreen or OptionsScreen);
+    public static bool OnlyMenus => s_stack.TrueForAll(s => s is PauseScreen or OptionsScreen or ChoiceListScreen);
+
+    // The window takes another size or another place under a mouse that lies still: it is at another point of it, and has not moved.
+    private static double s_windowStill;
+    private static int s_windowUpdates;
+
+    /// <summary>The window has just taken another size or place.</summary>
+    internal static void WindowChanged() => (s_windowStill, s_windowUpdates) = (s_time + 0.5, 20);
+
+    /// <summary>The window is still taking its new size or place: the mouse points at nothing by itself.</summary>
+    internal static bool WindowMoving => s_windowUpdates > 0 || s_time < s_windowStill;
 
     /// <summary>How many screens are open, one over the other.</summary>
     public static int Count => s_stack.Count;
@@ -279,6 +294,8 @@ internal static partial class UiScreens
         s_time += seconds;
         foreach (var s in s_stack)
             s.Age += seconds;
+        if (s_windowUpdates > 0)
+            s_windowUpdates--;
         var top = Top;
         if (top == null)
             return;
@@ -317,7 +334,10 @@ internal static partial class UiScreens
     /// </summary>
     public static void Draw(SpriteBatch sb, GraphicsDevice gd, Rectangle gameView, int gameWidth, int gameHeight)
     {
-        WindowSize = new Point(gd.Viewport.Width, gd.Viewport.Height);
+        var size = new Point(gd.Viewport.Width, gd.Viewport.Height);
+        if (size != WindowSize)
+            WindowChanged();
+        WindowSize = size;
         s_keyAreas.Clear();
         if (s_stack.Count == 0)
             return;
@@ -636,7 +656,7 @@ internal static partial class UiScreens
             PrevTab = K(Keys.Q) || P(Input.SnesButton.L),
             NextTab = K(Keys.E) || P(Input.SnesButton.R),
             Mouse = mouse.Position,
-            MouseMoved = mouse.Position != s_prevMouse.Position,
+            MouseMoved = mouse.Position != s_prevMouse.Position && !WindowMoving,
             Click = mouse.LeftButton == ButtonState.Pressed && s_prevMouse.LeftButton == ButtonState.Released,
             RightClick = mouse.RightButton == ButtonState.Pressed && s_prevMouse.RightButton == ButtonState.Released,
             MouseDown = mouse.LeftButton == ButtonState.Pressed,
@@ -729,6 +749,8 @@ internal static partial class UiScreens
                 f = f with { At = f.At - room.Location.ToVector2(), Start = f.Start - room.Location.ToVector2() };
             if ((f.Down || f.Released) && _touched != top)
                 return;
+            if (f.Down || f.Released)
+                input.Finger = f;
             if (f.Down)
                 input.PressedAt = f.At.ToPoint();
             if (top.TakesDrag)

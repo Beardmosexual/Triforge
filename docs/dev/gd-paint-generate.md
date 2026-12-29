@@ -5,14 +5,14 @@ Start with a disposable project field on the visible, unlocked lower layer. Keep
 ## Try the workflows
 
 1. In **Stamp**, sample a block with a right drag and place it. Undo. The existing sample-based terrain tool is still available.
-2. Open **Paint** with T. Select Lake, choose Ellipse and drag. Check the shoreline while the pointer is down. With **Apply each stroke** off, subtract with a right drag and change between **Tool library** and **Canvas first**. The draft should stay put. Apply it, then undo.
-3. Pin a brush, switch to Canvas first and use Tab to hide or show its settings. The previews are examples drawn from local data. Placement, adjacent tiles and brush settings affect the final stroke.
+2. Open **Paint** with T. Select Lake, choose Ellipse and drag. Check the shoreline while the pointer is down. With **Apply each stroke** off, subtract with a right drag and change between **Side panel** and **Bar below**. The draft should stay put. Apply it, then undo.
+3. Pin a brush, switch to **Bar below** and use Tab to hide or show its settings. The previews are examples drawn from local data. Placement, adjacent tiles and brush settings affect the final stroke.
 4. Open **Generate**. Try Terrain with a fixed seed and change one layer while another is locked. Cancel and try World, Village, Encounters, Dungeon or Cave. Wilderness and Polish field use the map canvas in Generate.
 5. On a field with a tunnel through a ridge, use **Paint > Nature > Regions** to draw a mountain surface across the ridge. Check both entrances and the roof. Apply, undo, redo, save and reopen. In Test Play, check travel through the tunnel and across the roof separately.
 
 ## Code guide
 
-- The editor starts in MainWindow.Workflows.cs. PaintPanel, BrushSamples and ShapePaint handle selection, thumbnails and on-map previews. BlendSheet stores additional generated art in project-local tilesets.
+- The editor starts in MainWindow.Workflows.cs. PaintPanel, BrushSamples and ShapePaint handle selection, thumbnails and on-map previews. BlendSheet stores additional generated art in project-local tilesets, as `.tfblend` files (Triforge.Modding.BlendArt): which tiles of the player's own game each one is made of and what changes, readable only with that game's data. A project, a map's own file or a shared game never holds a picture of the game's tiles.
 - Generator, FieldRoutes, Continent, Village and Dungeons contain the generator entry points. TunnelMouth handles the arch artwork. FieldCrossings handles passage traversal at runtime.
 - By default, World creates regions and two-way roads. Check the preview with population off. Each biome starts at zero. Enable population and raise a rate to request buildings with linked interiors or native enemies. Villagers and shops require a separate choice. Open borders, a second world with paired portals, and changing the starting map are independent options.
 - Clearing existing scenery and connecting interiors in Structures and Village require explicit selection. Dungeon and cave sliders start with no enemies or treasure. Dungeon doors start open. Manually assigning a room purpose can add a guard or chest.

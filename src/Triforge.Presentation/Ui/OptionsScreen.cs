@@ -10,17 +10,21 @@ namespace Triforge.Presentation.Ui;
 
 /// <summary>
 /// The options (Select in the game, OPTIONS on the file select, Options in the pause menu): the tabs of
-/// <see cref="GameSettings"/> (Game, Video, Audio, System, Mods), the settings of the tab with their value as a
-/// switch, a choice between arrows or a button, and on the right the help of the selected one (what it does, when
-/// it applies, the original game's value). Keyboard, controller and mouse. Settings apply as they change (the ones
-/// waiting for a restart say so); the ini file is written when the screen closes.
+/// <see cref="GameSettings"/> (Game, Video, Audio, System, Mods), the settings of the tab with their value (two cases side
+/// by side, a list that opens, a bar with its cursor or a button: <see cref="ValueCell"/>), and on the right the help of the
+/// selected one (what it does, when it applies, the original game's value). Keyboard, controller, mouse and finger. Settings
+/// apply as they change (the ones waiting for a restart say so); the file is written when the screen closes.
 /// </summary>
 internal sealed class OptionsScreen : UiScreen
 {
     private int _tab, _row, _top, _visible = 8;
     private readonly List<Rectangle> _tabRects = new(), _rowRects = new();
-    private Rectangle _leftArrow, _rightArrow;
     private readonly List<int> _rowItems = new();   // the setting of each row drawn
+    private readonly Dictionary<int, Rectangle> _values = new();   // where the value of each is, in its row
+    private readonly Dictionary<int, (Rectangle First, Rectangle Second)> _cases = new();
+    private readonly BarDrag _bars = new();
+    private (ChoiceListScreen Screen, Setting Of)? _list;   // the list open over a line
+    private Point _window;
     private bool _showRow = true;                   // the chosen row is brought into view at the next drawing
 
     // A change of the window or the screen: what it was before (asked to keep a little after the last change).
@@ -33,6 +37,7 @@ internal sealed class OptionsScreen : UiScreen
 
     internal override bool TouchSized => true;
     internal override bool TouchBack => true;
+    internal override bool TakesDrag => _bars.Holds;
     internal override float DragStep => _rowStep;
     private float _rowStep = 60;
 
@@ -43,6 +48,17 @@ internal sealed class OptionsScreen : UiScreen
 
     private List<Setting> Items => GameSettings.Grouped(_tab).Select(g => g.Setting).ToList();
 
+    /// <summary>Where the picture of the chosen line was drawn last (empty: it has none).</summary>
+    internal Rectangle Preview { get; private set; }
+
+    /// <summary>That line chosen, in its tab.</summary>
+    internal void Show(int tab, Setting line)
+    {
+        SetTab(tab);
+        _row = Math.Max(0, Items.IndexOf(line));
+        _showRow = true;
+    }
+
     public override void OnClose() => GameSettings.Save();
 
     public override void Update(UiInput input)
@@ -50,11 +66,21 @@ internal sealed class OptionsScreen : UiScreen
         var items = Items;
         if (GameSettings.Unsaved && Age - _changedAt > 1)
             GameSettings.Save();   // a moment after the last change: the game stopped from outside keeps it
-        if (_displayBefore != null && (Age - _displayChangedAt > 0.8 || input.Back) && UiScreens.Top == this)
+        if (UiScreens.WindowSize != _window)   // (another size of the window: the chosen line stays in sight)
+            (_window, _showRow) = (UiScreens.WindowSize, true);
+        if (_displayBefore != null && (Age - _displayChangedAt > 0.25 && !UiScreens.WindowMoving || input.Back) && UiScreens.Top == this)
         {
-            AskKeepDisplay();
+            AskKeepDisplay();   // (once the new picture is there)
             return;
         }
+        if (_bars.Update(input) is var (line, notch) && line < items.Count)
+        {
+            _row = line;
+            if (notch != items[line].Current)
+                Choose(items[line], notch);
+        }
+        if (_bars.Holds)
+            return;
         if (input.Back)
         {
             Close();
@@ -71,11 +97,11 @@ internal sealed class OptionsScreen : UiScreen
         else if (input.PageDown)
             _row = Math.Min(items.Count - 1, _row + _visible);
         else if (input.Left || input.Right)
-            Change(items[_row], input.Right ? 1 : -1);
+            Step(items[_row], input.Right ? 1 : -1);
         else if (input.Confirm)
-            Change(items[_row], 1);
+            Use(items[_row]);
 
-        // Mouse: a tab, a row (pointing selects it), its arrows or the row itself (next value / its action), the wheel.
+        // Mouse: a tab, a row (pointing selects it), its value or the row itself (its list, its action), the wheel.
         if (input.Drag != 0 && _help.Contains(Input.TouchPad.Finger.Start))
             _helpRead -= input.Drag;
         else if (input.Wheel != 0)
@@ -98,15 +124,10 @@ internal sealed class OptionsScreen : UiScreen
                         if (box.Contains(input.Mouse) && choice != items[k].Current)
                             Choose(items[k], choice);
                 }
-                else if (input.Click && input.Touch)
-                {
-                    _row = k;
-                    Tap(items[k], _rowRects[i], input.Mouse.X);
-                }
                 else if (input.Click)
                 {
                     _row = k;
-                    Change(items[k], _leftArrow.Contains(input.Mouse) ? -1 : 1);
+                    Press(items[k], k, input);
                 }
             }
 
@@ -114,19 +135,20 @@ internal sealed class OptionsScreen : UiScreen
             _showRow = true;
     }
 
-    // A finger on a line: its name only shows its help; its value goes back (its left half) or on, a switch goes where it is touched.
-    private void Tap(Setting s, Rectangle row, int x)
+    // A click or a finger on a line: one of its two cases goes there; a finger on its name only shows its help.
+    private void Press(Setting s, int k, UiInput input)
     {
-        float at = (x - (row.X + row.Width * kNamePart)) / (row.Width * (1 - kNamePart));
-        if (at < 0 && s.Run == null)
+        bool onValue = _values.TryGetValue(k, out var v) && input.Mouse.X >= v.X;
+        if (input.Touch && !onValue && s.Run == null)
             return;
-        if (IsSwitch(s) && s.Available)
+        if (TwoCases(s) && onValue && _cases.TryGetValue(k, out var c))
         {
-            if (s.Current != (at < 0.5f ? 0 : 1))
-                Change(s, 1);
+            int to = input.Mouse.X < c.Second.X ? 0 : 1;
+            if (to != s.Current)
+                Take(s, to);
         }
         else
-            Change(s, at < 0.5f && s.Run == null ? -1 : 1);
+            Use(s);
     }
 
     private const float kNamePart = 0.55f;   // a line's width up to its value
@@ -138,18 +160,55 @@ internal sealed class OptionsScreen : UiScreen
         _row = _top = 0;
     }
 
-    // Left / right / A / a click: the next or previous value, or the line's action. A line that does not apply now
+    // A, Enter, a click: the line's action, its list opened, the other of its two cases. A line that does not apply now
     // (another it works with is off) does not change: its help says why.
-    private void Change(Setting s, int dir)
+    private void Use(Setting s)
     {
-        if (s.Value != null || !s.Available)
-            return;   // only shown, or not working now
-        if (s.Run != null)
-        {
-            s.Run();
+        if (s.Value != null || !s.Available || s.Bar)
             return;
+        if (s.Run != null)
+            s.Run();
+        else if (s.Cards || TwoCases(s))
+            Take(s, s.Next(1));
+        else
+            OpenList(s);
+    }
+
+    // Left / right: a notch of the bar, the case or the card beside; a list opens.
+    private void Step(Setting s, int dir)
+    {
+        if (s.Value != null || !s.Available || s.Run != null)
+            return;
+        if (s.Bar)
+        {
+            int v = Math.Clamp(s.Current + dir, 0, s.Choices.Length - 1);
+            if (v != s.Current)
+                Take(s, v);
         }
-        int v = s.Next(dir);
+        else if (s.Cards || TwoCases(s))
+            Take(s, s.Next(dir));
+        else
+            OpenList(s);
+    }
+
+    // The choices of a line in a list over it. One that its picture shows is tried as the player stops on it.
+    private void OpenList(Setting s)
+    {
+        int k = _row;
+        var there = Enumerable.Range(0, s.Choices.Length).Where(c => s.Has?.Invoke(c) != false).Select(c => (c, EngineTexts.Choice(s, c)));
+        bool shows = Hd.EffectPreviews.ViewOf(s.Key) != null && s.AskBefore == null && !s.NeedsRestart;
+        var screen = new ChoiceListScreen(() => _values.GetValueOrDefault(k), there, s.Current, v =>
+        {
+            if (v != s.Current)
+                Take(s, v);
+        }, shows ? v => Choose(s, v) : null);
+        _list = (screen, s);
+        screen.Closed += () => _list = null;
+        UiScreens.Open(screen);
+    }
+
+    private void Take(Setting s, int v)
+    {
         if (s.AskBefore?.Invoke(v) is { } q)
             UiScreens.Open(new ConfirmScreen(q, () =>
             {
@@ -200,7 +259,7 @@ internal sealed class OptionsScreen : UiScreen
         }));
     }
 
-    private static bool IsSwitch(Setting s) => s.Choices.Length == 2 && s.Choices[0] == "Off" && s.Choices[1] == "On";
+    private static bool TwoCases(Setting s) => s.Choices.Length == 2 && !s.Bar && !s.Cards && s.Has == null;
 
     private static bool IsReset(Setting s) => s.Key == "Reset" && s.Run != null;
 
@@ -305,7 +364,9 @@ internal sealed class OptionsScreen : UiScreen
         _visible = Math.Max(1, shown);
         _rowItems.Clear();
         _rowRects.Clear();
-        _leftArrow = _rightArrow = Rectangle.Empty;
+        _values.Clear();
+        _cases.Clear();
+        _bars.Clear();
         float ly = list.Y;
         int inset = Math.Max(1, (int)(2 * S));
         for (int l = _top; l < _top + shown && l < lines.Count; l++)
@@ -329,7 +390,7 @@ internal sealed class OptionsScreen : UiScreen
             if (items[k].Cards)
                 DrawCards(p, items[k], k == _row, row);
             else
-                DrawRow(p, items[k], k == _row, row, inset);
+                DrawRow(p, items[k], k, row, inset);
             _rowRects.Add(row);
             _rowItems.Add(k);
             ly += LineH(l);
@@ -347,14 +408,29 @@ internal sealed class OptionsScreen : UiScreen
         if (items.Count != 0)
             DrawHelp(p, items[_row], help);
 
-        // Controls; at the right, the changes waiting for the next start.
-        p.Hints(M, H - 42 * S, (EngineTexts.KeysUpDown, EngineTexts.HintChoose), (EngineTexts.KeysLeftRight, EngineTexts.HintChange),
-            (EngineTexts.KeysConfirm, EngineTexts.HintSelect), (EngineTexts.KeysTab, EngineTexts.HintTab), (EngineTexts.KeysBack, EngineTexts.HintBack));
+        // Controls, those of the chosen line; at the right, the changes waiting for the next start.
+        var hints = new List<(string, string)> { (EngineTexts.KeysUpDown, EngineTexts.HintChoose) };
+        if (_list != null)
+            hints.Add((EngineTexts.KeysConfirm, EngineTexts.HintSelect));
+        else
+        {
+            if (items.Count != 0 && Keys(items[_row]) is { } keys)
+                hints.Add(keys);
+            hints.Add((EngineTexts.KeysTab, EngineTexts.HintTab));
+        }
+        hints.Add((EngineTexts.KeysBack, EngineTexts.HintBack));
+        p.Hints(M, H - 42 * S, hints.ToArray());
         int pending = GameSettings.All.Count(x => x.WaitsForRestart);
         if (pending > 0)
             p.TextRight("◆  " + (pending == 1 ? EngineTexts.OptionsPendingOne.Text : EngineTexts.OptionsPendingMany.Format(pending)),
                 W - M, H - 42 * S, UiTheme.Warn, UiTextSize.Small);
     }
+
+    // What changes a line: left and right, or what opens its list or runs its action (null: nothing does now).
+    private static (string, string)? Keys(Setting s) =>
+        s.Value != null || !s.Available ? null
+        : s.Run != null ? (EngineTexts.KeysConfirm, EngineTexts.HintSelect)
+        : s.Bar || s.Cards || TwoCases(s) ? (EngineTexts.KeysLeftRight, EngineTexts.HintChange) : (EngineTexts.KeysConfirm, EngineTexts.HintOpen);
 
     // A setting whose choices are all shown, side by side: each a card with its name and a few words, the one in use gold.
     private void DrawCards(UiPainter p, Setting s, bool sel, Rectangle r)
@@ -387,10 +463,10 @@ internal sealed class OptionsScreen : UiScreen
     }
 
     // One setting's row: its label part, its value part (the right part, darker, inside the row).
-    private void DrawRow(UiPainter p, Setting s, bool sel, Rectangle r, int inset)
+    private void DrawRow(UiPainter p, Setting s, int k, Rectangle r, int inset)
     {
         float S = p.S;
-        bool live = s.Available;
+        bool live = s.Available, sel = k == _row;
         p.Fill(r, sel ? UiTheme.RowSel : UiTheme.Row);
         if (sel) p.Fill(new Rectangle(r.X, r.Y, Math.Max(2, (int)(4 * S)), r.Height), UiTheme.Gold);
         var v = new Rectangle(r.X + (int)(r.Width * kNamePart), r.Y + inset, (int)(r.Width * (1 - kNamePart)) - inset, r.Height - 2 * inset);
@@ -420,6 +496,7 @@ internal sealed class OptionsScreen : UiScreen
         p.Text(p.Ellipsis(EngineTexts.Label(s), v.X - labelX - 30 * S, UiTextSize.Normal), labelX, textY, labelInk);
         if (s.WaitsForRestart)
             p.Text("◆", v.X - 24 * S, textY, UiTheme.Warn, UiTextSize.Small);
+        _values[k] = v;
 
         if (s.Value != null)
         {
@@ -432,11 +509,7 @@ internal sealed class OptionsScreen : UiScreen
             // the reset line: how many settings it puts back, or nothing to put back
             int n = GameSettings.ChangedIn(_tab).Count;
             string label = n == 0 ? EngineTexts.OptionsResetNone.Text : EngineTexts.OptionsResetCount.Format(n);
-            bool lit = sel && n > 0;
-            p.Fill(v, lit ? UiTheme.Gold : UiTheme.Value);
-            if (lit) p.Ringed(v);
-            p.TextCentered(p.Ellipsis(label, v.Width - 20 * S, UiTextSize.Normal), v.Center.X, textY,
-                n == 0 ? UiTheme.Faint : lit ? UiTheme.ChosenText : UiTheme.Text);
+            ValueCell.Button(p, v, label, sel, n > 0);
         }
         else if (s.Run != null)
         {
@@ -450,51 +523,19 @@ internal sealed class OptionsScreen : UiScreen
                 p.Fill(c, new Color(LinkHeads.Rgba(sw)));
                 b = new Rectangle(c.Right + (int)(10 * S), v.Y, v.Right - c.Right - (int)(10 * S), v.Height);
             }
-            p.Fill(b, sel ? UiTheme.Gold : UiTheme.Value);
-            if (sel) p.Ringed(b);
-            p.TextCentered(p.Ellipsis(label, b.Width - 20 * S, UiTextSize.Normal), b.Center.X, textY,
-                error ? UiTheme.Bad : sel ? UiTheme.ChosenText : UiTheme.Text);
+            ValueCell.Button(p, b, label, sel, ink: error ? UiTheme.Bad : null);
         }
-        else if (IsSwitch(s))
+        else if (TwoCases(s))
+            _cases[k] = ValueCell.Cases(p, v, EngineTexts.Choice(s, 0), EngineTexts.Choice(s, 1), s.Current == 1, sel, live);
+        else if (s.Bar)
         {
-            // two cases side by side, the one in use lit and underlined in gold (chosen row: it orange, ringed)
-            p.Fill(v, UiTheme.Value);
-            int pad = Math.Max(2, (int)(3 * S));
-            for (int c = 0; c < 2; c++)
-            {
-                var cr = new Rectangle(v.X + pad + c * ((v.Width - 2 * pad) / 2), v.Y + pad, (v.Width - 2 * pad) / 2, v.Height - 2 * pad);
-                bool onCase = (s.Current != 0) == (c == 1);
-                if (sel && c == 0) _leftArrow = cr;
-                if (sel && c == 1) _rightArrow = cr;
-                bool gold = onCase && sel && live;
-                if (onCase) p.Fill(cr, gold ? UiTheme.Gold : UiTheme.CaseOn);
-                if (gold) p.Ringed(cr);
-                else if (onCase)
-                    p.Fill(new Rectangle(cr.X, cr.Bottom - Math.Max(2, (int)(3 * S)), cr.Width, Math.Max(2, (int)(3 * S))), live ? UiTheme.Gold : UiTheme.Faint);
-                p.TextCentered(EngineTexts.Choice(s, c), cr.Center.X, textY,
-                    !live ? UiTheme.Faint : onCase ? (gold ? UiTheme.ChosenText : UiTheme.CaseOnText) : UiTheme.Dim);
-            }
+            int last = s.Choices.Length - 1;
+            var track = ValueCell.Bar(p, v, s.Current / (float)last, EngineTexts.Choice(s, s.Current), EngineTexts.Choice(s, last), sel, live);
+            if (live)
+                _bars.Add(k, track, ValueCell.Grab(track, r, S), last);
         }
         else
-        {
-            // a choice: ◂ value ▸ across the value part (chosen row: orange, ringed)
-            bool gold = sel && live;
-            p.Fill(v, gold ? UiTheme.Gold : UiTheme.Value);
-            if (gold) p.Ringed(v);
-            float aw = 48 * S;
-            var la = new Rectangle(v.X, v.Y, (int)aw, v.Height);
-            var ra = new Rectangle(v.Right - (int)aw, v.Y, (int)aw, v.Height);
-            if (sel) { _leftArrow = la; _rightArrow = ra; }
-            var arrowCol = !live ? UiTheme.Faint : gold ? UiTheme.ChosenText : UiTheme.ArrowInk;
-            p.Triangle(new Vector2(la.Center.X, cy), -1, 15 * S, arrowCol);
-            p.Triangle(new Vector2(ra.Center.X, cy), 1, 15 * S, arrowCol);
-            // a long one in smaller letters, up to the arrows, rather than cut
-            string val = EngineTexts.Choice(s, s.Current);
-            var size = p.Measure(val, UiTextSize.Normal).X <= v.Width - 2 * aw - 8 * S ? UiTextSize.Normal : UiTextSize.Small;
-            float room = v.Width - 2 * aw + (size == UiTextSize.Small ? 22 * S : -8 * S);
-            float valY = textY + (p.LineHeight(UiTextSize.Normal) - p.LineHeight(size)) / 2;
-            p.TextCentered(p.Ellipsis(val, room, size), v.Center.X, valY, !live ? UiTheme.Faint : gold ? UiTheme.ChosenText : UiTheme.Text, size);
-        }
+            ValueCell.List(p, v, EngineTexts.Choice(s, s.Current), sel, live);
     }
 
     // The help of the chosen setting: its name, its picture (an HD effect), what it does, then together under it what
@@ -535,11 +576,11 @@ internal sealed class OptionsScreen : UiScreen
                      + (original ? note.Count * small + 8 * S : 0) + (choice ? 14 * S + (s.NeedsRestart ? normal : small) : 0);
 
         // the text whole: the picture smaller (down to about a quarter), then the text smaller, then no picture
-        string text = EngineTexts.Help(s);
-        var kind = Hd.EffectPreviews.Of(s.Key);
-        bool ofHud = Hd.EffectPreviews.OfHud(s.Key);
-        if (ofHud && Hd.EffectPreviews.StateOf(kind) == Hd.EffectPreviews.SceneState.None)
-            kind = null;
+        string text = EngineTexts.Help(s, _list is { } open && open.Of == s ? open.Screen.At : s.Current);
+        var view = Hd.EffectPreviews.ViewOf(s.Key);
+        var kind = view?.Scene;
+        if (view is { NeedsScene: true } && Hd.EffectPreviews.StateOf(kind) == Hd.EffectPreviews.SceneState.None)
+            kind = null;   // (nothing but its scene shows it)
         float room = bottom - hy - notesH - 12 * S;
         float ph = 0;
         var size = UiTextSize.Normal;
@@ -559,26 +600,27 @@ internal sealed class OptionsScreen : UiScreen
             }
             if (ph < 0) { size = UiTextSize.Small; ph = 0; kind = null; }
         }
+        Preview = kind == null ? Rectangle.Empty : new Rectangle((int)hx, (int)hy, (int)hw, (int)ph);
         bool sample = s.Key is "TouchOpacity" or "TouchSize";
         float least2 = sample ? hw * 0.25f + 14 * S : 0;
         if (kind == null && Need(size) + least2 > room)
             size = UiTextSize.Small;
         if (kind != null)
         {
-            var pr = new Rectangle((int)hx, (int)hy, (int)hw, (int)ph);
+            var pr = Preview;
             p.Fill(pr, UiTheme.Value);
             // the scene drawn live with the settings as they are; while it is made, a word; without one, the picture
             // the game took while playing, else where to play for it
-            Hd.EffectPreviews.Ask(kind, pr.Width, pr.Height);
+            Hd.EffectPreviews.Ask(view, pr.Width, pr.Height);
             var state = Hd.EffectPreviews.StateOf(kind);
             var live = state == Hd.EffectPreviews.SceneState.Ready ? Hd.EffectPreviews.PictureOf(kind) : null;
             if (live != null)
             {
-                p.Picture(live, pr, ofHud || kind == Hd.EffectPreviews.Map ? 0f : 0.15f, keepTop: ofHud);   // (the hearts and items left out above)
+                p.Picture(live, pr, view.X, view.Y, view.Closer);
                 string badge = EngineTexts.OptionsPreviewLive;
                 var bm = p.Measure(badge, UiTextSize.Small);
                 var br = new Rectangle(pr.X + (int)(10 * S), pr.Y + (int)(10 * S), (int)(bm.X + 16 * S), (int)(bm.Y + 6 * S));
-                if (ofHud)
+                if (view.Hud)
                     br.Y = pr.Bottom - br.Height - (int)(10 * S);   // (not over what it shows)
                 p.Fill(br, UiTheme.Panel);
                 p.Text(badge, br.X + 8 * S, br.Y + 3 * S, UiTheme.Section, UiTextSize.Small);

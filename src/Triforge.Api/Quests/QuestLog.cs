@@ -7,7 +7,7 @@ using Triforge.Presentation.Ui;
 namespace Triforge.Api;
 
 /// <summary>
-/// The quests on a page: those that go on, those to take on, those done; the steps, what they ask for and what there is to win. Open it with
+/// The quests on a page: those that go on, those to take on, those that are over; the steps, what they ask for and what there is to win. Open it with
 /// <see cref="QuestRegistry.OpenLog"/>, from a menu, or with a control. Derive from it for a look of your own.
 /// <code>
 /// ctx.AddMenu("Quests", () => new QuestLog { Which = q => q.Mod == ctx.Mod });
@@ -15,18 +15,19 @@ namespace Triforge.Api;
 /// </summary>
 public class QuestLog : ModHdScreen
 {
-    private int _at;
+    private Quest _quest;       // the one chosen
+    private int _at, _button;   // (where it is in the list, and the button chosen under it)
     private readonly List<(Rectangle Area, int Index)> _rows = new();
-    private Rectangle _button, _giveUp;
+    private readonly List<Rectangle> _buttons = new();
 
     /// <summary>The page's title.</summary>
-    public string Title { get; set; } = "Quests";
+    public string Title { get; set; } = Language.Say("Quests");
     /// <summary>Which quests it lists, besides those not to be seen yet. Null: all.</summary>
     public Func<Quest, bool> Which { get; set; }
-    /// <summary>Those done are listed too (true).</summary>
+    /// <summary>Those that are over are listed too (true).</summary>
     public bool ShowsDone { get; set; } = true;
     /// <summary>What it says when there is none.</summary>
-    public string Empty { get; set; } = "No quests yet.";
+    public string Empty { get; set; } = Language.Say("No quests yet.");
 
     /// <summary>The game shows behind it, darker.</summary>
     public override bool ShowsGame => true;
@@ -35,61 +36,94 @@ public class QuestLog : ModHdScreen
 
     /// <summary>The quests it lists, in the order it lists them.</summary>
     public IReadOnlyList<Quest> Quests => Game.Quests
-        .Where(q => q.State is QuestState.Active || q.State == QuestState.Done && !q.IsOpen && ShowsDone || q.State == QuestState.Failed && !q.IsOpen && ShowsDone || q.Offered && q.IsOpen)
+        .Where(q => q.State == QuestState.Active || (q.IsOpen ? q.Offered || q.State == QuestState.Failed : q.State != QuestState.New && ShowsDone))
         .Where(q => Which?.Invoke(q) != false)
         .OrderBy(q => q.State == QuestState.Active ? 0 : q.IsOpen ? 1 : 2).ThenBy(GroupOf, StringComparer.Ordinal).ToList();
 
     /// <summary>The one chosen; null: none.</summary>
-    public Quest Chosen => Quests is { Count: > 0 } all ? all[Math.Clamp(_at, 0, all.Count - 1)] : null;
+    public Quest Chosen => Find(Quests);
+
+    // The one chosen stays the one chosen as it begins, ends, goes to another part of the list.
+    private Quest Find(IReadOnlyList<Quest> all)
+    {
+        int at = all.ToList().IndexOf(_quest);
+        _at = at >= 0 ? at : Math.Clamp(_at, 0, Math.Max(0, all.Count - 1));
+        return _quest = all.Count > 0 ? all[_at] : null;
+    }
 
     private static string GroupOf(Quest q) => q.Group ?? q.Mod.Name;
-    private static string Under(Quest q) => q.State == QuestState.Active ? GroupOf(q) : q.IsOpen ? "To take on" : "Over";
+    private static string Under(Quest q) => q.State == QuestState.Active ? GroupOf(q) : q.IsOpen ? Language.Say("To take on") : Language.Say("Over");
+
+    // What the player can do with it: the buttons under it.
+    private static List<(string Text, Action Press)> ButtonsOf(Quest q)
+    {
+        var all = new List<(string, Action)>();
+        if (q == null)
+            return all;
+        if (q.State == QuestState.Active)
+        {
+            all.Add((q.IsTracked ? Language.Say("Hide on the HUD") : Language.Say("Show on the HUD"), () => q.IsTracked = !q.IsTracked));
+            if (q.CanGiveUp)
+                all.Add((Language.Say("Give up"), () => UiScreens.Open(new ConfirmScreen(
+                    new Question(q.Name, Language.Say("Give this quest up? What was done of it is lost."), Array.Empty<(string, string)>(), Language.Say("Give up"), EngineTexts.PauseBack.Text), q.Fail))));
+        }
+        else if (q.IsOpen)
+            all.Add((Language.Say("Take it on"), () =>
+            {
+                if (q.Start())
+                    q.IsTracked = true;
+            }));
+        return all;
+    }
 
     /// <summary>Its keys.</summary>
     public override void Update(UiInput input)
     {
+        ArgumentNullException.ThrowIfNull(input);
         var all = Quests;
-        _at = Math.Clamp(_at, 0, Math.Max(0, all.Count - 1));
-        int was = _at;
-        if (input.Up && all.Count > 0) _at = (_at + all.Count - 1) % all.Count;
-        if (input.Down && all.Count > 0) _at = (_at + 1) % all.Count;
-        bool main = input.Confirm, giveUp = input.Right && Chosen is { State: QuestState.Active, CanGiveUp: true } && _asks == Chosen;
-        if (input.Click)
+        Find(all);
+        var (was, wasButton) = (_at, _button);
+        if (all.Count > 0)
         {
-            int row = _rows.FindIndex(r => r.Area.Contains(input.Mouse));
-            if (row >= 0) _at = _rows[row].Index;
-            main |= _button.Contains(input.Mouse);
-            if (_giveUp.Contains(input.Mouse)) { giveUp = _asks == Chosen; _asks = Chosen; }
+            if (input.Up) _at = (_at + all.Count - 1) % all.Count;
+            if (input.Down) _at = (_at + 1) % all.Count;
+            _at = Math.Clamp(_at - input.Wheel, 0, all.Count - 1);
         }
-        else if (input.Left || input.Right)
-            _asks = _asks == null && input.Right && Chosen is { State: QuestState.Active, CanGiveUp: true } ? Chosen : giveUp ? _asks : null;
+        bool press = input.Confirm;
+        if (input.Click && _rows.FindIndex(r => r.Area.Contains(input.Mouse)) is >= 0 and var row)
+            _at = Math.Min(_rows[row].Index, Math.Max(0, all.Count - 1));
         if (_at != was)
+            _button = 0;
+        _quest = all.Count > 0 ? all[_at] : null;
+        var buttons = ButtonsOf(_quest);
+        _button = Math.Clamp(_button, 0, Math.Max(0, buttons.Count - 1));
+        if (buttons.Count > 0 && (input.Left || input.Right))
+            _button = (_button + (input.Left ? buttons.Count - 1 : 1)) % buttons.Count;
+        if ((input.Click || input.MouseMoved) && _at == was && _buttons.FindIndex(b => b.Contains(input.Mouse)) is >= 0 and var over && over < buttons.Count)
         {
-            _asks = null;
+            _button = over;
+            press |= input.Click;
+        }
+        if (press && buttons.Count > 0)
+        {
             GameSound.Instance.PlayEffect(SoundEffect.MenuCursor);
+            buttons[_button].Press();
         }
-        if (giveUp && Chosen is { } leave)
-        {
-            leave.Fail();
-            _asks = null;
-        }
-        else if (main && Chosen is { } q)
-        {
-            if (q.State == QuestState.Active) q.IsTracked = !q.IsTracked;
-            else if (q.IsOpen && q.Start()) q.IsTracked = true;
+        else if (_at != was || _button != wasButton)
             GameSound.Instance.PlayEffect(SoundEffect.MenuCursor);
-        }
         if (input.Back)
             Close();
     }
 
-    private Quest _asks;
-
     /// <summary>The page.</summary>
     public override void Draw(UiPainter p)
     {
-        float S = p.S, line = p.LineHeight(UiTextSize.Normal), small = p.LineHeight(UiTextSize.Small);
-        int w = (int)Math.Min(p.Width - 48 * S, 1040 * S), h = (int)Math.Min(p.Height - 40 * S, 600 * S);
+        ArgumentNullException.ThrowIfNull(p);
+        float S = p.S, small = p.LineHeight(UiTextSize.Small);
+        int w = (int)Math.Min(p.Width - 48 * S, 1040 * S), h = (int)Math.Min(p.Height - 40 * S, 600 * S), pad = (int)(24 * S);
+        bool narrow = p.Height > p.Width;   // (a phone held upright: the list, and the quest under it)
+        if (narrow)
+            h = (int)Math.Min(p.Height - 40 * S, 1100 * S);
         var box = new Rectangle((p.Width - w) / 2, (p.Height - h) / 2, w, h);
         p.Fill(box, UiTheme.Panel * 0.95f);
         p.Frame(box, UiTheme.GoldDark, Math.Max(1, (int)(2 * S)));
@@ -99,31 +133,44 @@ public class QuestLog : ModHdScreen
         float foot = box.Bottom - small - 16 * S;
         var all = Quests;
         _rows.Clear();
-        (_button, _giveUp) = (default, default);
+        _buttons.Clear();
         if (all.Count == 0)
         {
             p.TextCentered(Empty, box.Center.X, box.Center.Y, UiTheme.Dim);
-            p.Hints(box.X + 24 * S, foot, ("Back", "Close"));
+            p.Hints(box.X + pad, foot, (EngineTexts.KeysBack.Text, EngineTexts.HintBack.Text));
             return;
         }
-        _at = Math.Clamp(_at, 0, all.Count - 1);
-        int listWide = (int)(w * 0.36f);
-        List(p, all, new Rectangle(box.X + (int)(20 * S), (int)y, listWide, (int)(foot - 10 * S - y)));
-        float x = box.X + listWide + 44 * S, right = box.Right - 26 * S;
-        p.Fill(new Rectangle((int)(x - 14 * S), (int)y, Math.Max(1, (int)S), (int)(foot - 10 * S - y)), UiTheme.PanelLine);
-        DrawQuest(p, all[_at], new Rectangle((int)x, (int)y, (int)(right - x), (int)(foot - 10 * S - y)));
-        var chosen = all[_at];
-        var hints = new List<(string, string)> { ("Up/Down", "Choose") };
-        if (chosen.State == QuestState.Active) hints.Add(("Confirm", chosen.IsTracked ? "Hide on the HUD" : "Show on the HUD"));
-        else if (chosen.IsOpen) hints.Add(("Confirm", "Take it on"));
-        if (chosen is { State: QuestState.Active, CanGiveUp: true }) hints.Add(("Right", _asks == chosen ? "Again: give it up" : "Give up"));
-        hints.Add(("Back", "Close"));
-        p.Hints(box.X + 24 * S, foot, hints.ToArray());
+        var quest = Find(all);
+        int high = (int)(foot - 12 * S - y), gap = (int)(28 * S);
+        var list = new Rectangle(box.X + pad, (int)y, narrow ? w - 2 * pad : (int)(w * 0.36f), narrow ? (int)(high * 0.3f) : high);
+        var side = narrow ? new Rectangle(list.X, list.Bottom + gap, list.Width, high - list.Height - gap) : new Rectangle(list.Right + gap, list.Y, box.Right - pad - list.Right - gap, high);
+        List(p, all, list);
+        int thin = Math.Max(1, (int)S);
+        p.Fill(narrow ? new Rectangle(list.X, list.Bottom + gap / 2, list.Width, thin) : new Rectangle(list.Right + gap / 2, list.Y, thin, high), UiTheme.PanelLine);
+        var buttons = ButtonsOf(quest);
+        if (buttons.Count > 0)
+        {
+            _button = Math.Clamp(_button, 0, buttons.Count - 1);
+            int between = (int)(12 * S), each = (side.Width - between * (buttons.Count - 1)) / buttons.Count, tall = (int)ConfirmScreen.ButtonHeight(p);
+            bool stacked = buttons.Any(b => p.Measure(b.Text, UiTextSize.Normal).X > each - 16 * S);
+            int rows = stacked ? buttons.Count : 1, top = side.Bottom - rows * tall - (rows - 1) * between;
+            for (int i = 0; i < buttons.Count; i++)
+            {
+                _buttons.Add(stacked ? new Rectangle(side.X, top + i * (tall + between), side.Width, tall) : new Rectangle(side.X + i * (each + between), top, each, tall));
+                ConfirmScreen.Button(p, _buttons[i], buttons[i].Text, i == _button);
+            }
+            side.Height = top - (int)(16 * S) - side.Y;
+        }
+        DrawQuest(p, quest, side);
+        var hints = new List<(string, string)> { ((buttons.Count > 1 ? EngineTexts.KeysArrows : EngineTexts.KeysUpDown).Text, EngineTexts.HintChoose.Text) };
+        if (buttons.Count > 0) hints.Add((EngineTexts.KeysConfirm.Text, EngineTexts.HintSelect.Text));
+        hints.Add((EngineTexts.KeysBack.Text, EngineTexts.HintBack.Text));
+        p.Hints(box.X + pad, foot, hints.ToArray());
     }
 
     private void List(UiPainter p, IReadOnlyList<Quest> all, Rectangle area)
     {
-        float S = p.S, line = p.LineHeight(UiTextSize.Normal), row = line + 12 * S, head = p.LineHeight(UiTextSize.Small) + 10 * S;
+        float S = p.S, line = p.LineHeight(UiTextSize.Normal), row = Math.Max(44 * S, line + 12 * S), head = p.LineHeight(UiTextSize.Small) + 10 * S;
         // the chosen one in view
         float before = 0;
         string last = null;
@@ -147,10 +194,10 @@ public class QuestLog : ModHdScreen
             var r = new Rectangle(area.X, (int)y, area.Width, (int)(row - 4 * S));
             if (y + row > area.Y && y < area.Bottom)
             {
-                _rows.Add((r, i));
+                _rows.Add((Rectangle.Intersect(r, area), i));
                 p.Fill(r, i == _at ? UiTheme.RowSel : UiTheme.Row);
-                if (i == _at) p.Frame(r, UiTheme.Gold, Math.Max(1, (int)(2 * S)));
-                float tx = r.X + 10 * S;
+                if (i == _at) p.Fill(new Rectangle(r.X, r.Y, Math.Max(2, (int)(4 * S)), r.Height), UiTheme.Gold);
+                float tx = r.X + 12 * S;
                 if (q.IsTracked)
                 {
                     QuestRunner.Mark(p, new Vector2(tx + 6 * S, r.Center.Y), 6 * S, q.Color, 1);
@@ -164,7 +211,7 @@ public class QuestLog : ModHdScreen
         p.Clip(null);
     }
 
-    /// <summary>One quest's side of the page: change it to show more or less.</summary>
+    /// <summary>One quest's side of the page, over its buttons: change it to show more or less.</summary>
     protected virtual void DrawQuest(UiPainter p, Quest q, Rectangle area)
     {
         ArgumentNullException.ThrowIfNull(p);
@@ -201,7 +248,7 @@ public class QuestLog : ModHdScreen
                 string text = g.ToString();
                 if (text.Length == 0)
                     continue;
-                p.Text(p.Ellipsis(text + (g.Optional ? " (if you like)" : ""), area.Width - 40 * S, UiTextSize.Normal), x + 40 * S, y, g.IsDone ? UiTheme.Ok : UiTheme.Teal);
+                p.Text(p.Ellipsis(text + (g.Optional ? " " + Language.Say("(if you like)") : ""), area.Width - 40 * S, UiTextSize.Normal), x + 40 * S, y, g.IsDone ? UiTheme.Ok : UiTheme.Teal);
                 y += line + 2 * S;
                 if (g.Needed > 1)
                 {
@@ -212,14 +259,10 @@ public class QuestLog : ModHdScreen
                 }
             }
         }
-        if (q.State == QuestState.Active || q.IsOpen)
-        {
-            _button = q.IsOpen || q.State == QuestState.Active ? new Rectangle(area.X, area.Y, area.Width, (int)(44 * S)) : default;
-        }
         if (rewards <= 0)
             return;
         y = area.Bottom - rewards;
-        p.Text("Reward", x, y, UiTheme.Section, UiTextSize.Small);
+        p.Text(Language.Say("Reward"), x, y, UiTheme.Section, UiTextSize.Small);
         y += line * 1.1f;
         foreach (var e in q.Table.Entries)
         {

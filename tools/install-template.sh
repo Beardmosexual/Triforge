@@ -5,6 +5,7 @@
 R=$(cd "$(dirname "$0")/.." && pwd)
 cd "$R" || exit 1
 rm -rf local/templates
+sed -i.bak 's/\r$//' tools/ModTemplate/Triforge.Setup.sh && rm -f tools/ModTemplate/Triforge.Setup.sh.bak   # (bash reads it: never with Windows' line ends)
 # a version of its own each time: Visual Studio keeps a template's picture until its package changes version
 dotnet pack tools/TemplatePack -c Release -o local/templates -v q -nologo -p:Version=1.0.0-dev.$(date +%Y%m%d%H%M%S) || exit 1
 dotnet new uninstall "$(cygpath -w "$R/tools/ModTemplate" 2> /dev/null || echo "$R/tools/ModTemplate")" > /dev/null 2>&1

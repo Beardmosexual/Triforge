@@ -131,6 +131,15 @@ public sealed partial class WorldRegistry
     /// <summary>Game frames since start (wraps at 256 like the game's counter: use Events for long timings).</summary>
     public int FrameCounter => frame_counter;
 
+    // Link taken out of a room by a mod: the dungeon's keys and what was done in that room are kept, as when a hand takes him
+    // back to the door (Misc.WallMaster_SendPlayerToLastEntrance)
+    internal static void KeepRoom()
+    {
+        ZeldaGame.Dungeon.SaveDungeonKeys();
+        if (!RoomRegistry.Instance.TakeForgotten())
+            ZeldaGame.Dungeon.Dungeon_FlagRoomData_Quadrants();
+    }
+
     /// <summary>
     /// Takes Link through entrance <paramref name="entrance"/> (the game's 0-132 or one from Game.World.Entrances) as if he
     /// stepped into its door, now: the view closes and he arrives in its room. He must be walking around outdoors
@@ -145,11 +154,8 @@ public sealed partial class WorldRegistry
         if (IsIndoors)
         {
             // From a room too (a mod's stairs, a warp): the room loads at once (module 06), best with
-            // the screen dark already (a fade). The keys and what was done in the room he leaves are kept, as when a
-            // hand takes him back to the door (Misc.WallMaster_SendPlayerToLastEntrance)
-            ZeldaGame.Dungeon.SaveDungeonKeys();
-            if (!RoomRegistry.Instance.TakeForgotten())
-                ZeldaGame.Dungeon.Dungeon_FlagRoomData_Quadrants();
+            // the screen dark already (a fade)
+            KeepRoom();
             which_entrance = (byte)(int)entrance;
             RoomStore.EntranceHi = (int)entrance >> 8;
             link_auxiliary_state = 0;

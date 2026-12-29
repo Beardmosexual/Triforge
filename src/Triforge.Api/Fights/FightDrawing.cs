@@ -292,6 +292,9 @@ internal static class FightDrawing
 
     private static float Zoom(UiPainter p, float high) => high / p.LineHeight(UiTextSize.Normal) * 1.15f;
     internal static float TextWide(UiPainter p, string text, float high) => p.Measure(text, UiTextSize.Normal).X * Zoom(p, high);
+    // It on as many lines as it needs in that width, so many at most.
+    internal static List<string> Wrapped(UiPainter p, string text, float high, float wide, int most) =>
+        string.IsNullOrEmpty(text) ? new() : most > 1 ? p.Wrap(text, wide / Zoom(p, high), UiTextSize.Normal, most) : new() { p.Ellipsis(text, wide / Zoom(p, high), UiTextSize.Normal) };
 
     // A text that many pixels high with a dark edge, readable on anything; from: 0 its left at x, 0.5 its middle.
     internal static void Written(UiPainter p, string text, float x, float y, float high, Color color, float from)

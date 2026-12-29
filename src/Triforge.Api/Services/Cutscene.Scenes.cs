@@ -77,7 +77,7 @@ public sealed partial class Cutscene
         ArgumentNullException.ThrowIfNull(part);
         _steps.Add(() =>
         {
-            void Begin() => _side.Add(Part(part));
+            void Begin() => Host._side.Add(Part(part));
             return new Step { Update = _ => { Begin(); return true; }, Skip = Begin };
         });
         return this;
@@ -105,10 +105,11 @@ public sealed partial class Cutscene
 
     private void Insert(Action<Cutscene> steps)
     {
-        var part = new Cutscene();
+        var host = Host;
+        var part = new Cutscene { _root = Root, _host = host };
         steps(part);
-        _steps.InsertRange(_index + 1, part._steps);
-        _put.Add((_index + 1, part._steps.Count));
+        host._steps.InsertRange(host._index + 1, part._steps);
+        host._put.Add((host._index + 1, part._steps.Count));
     }
 
     private void TakeOut()
@@ -122,6 +123,8 @@ public sealed partial class Cutscene
     public Cutscene Ask(string question, params (string Answer, Action<Cutscene> Then)[] answers)
     {
         ArgumentNullException.ThrowIfNull(answers);
+        if (answers.Length is < 2 or > 3)
+            throw new ArgumentException("two or three answers", nameof(answers));
         _steps.Add(() =>
         {
             int? picked = null;
@@ -138,13 +141,13 @@ public sealed partial class Cutscene
                         Insert(then);
                     return true;
                 },
-                Skip = () => { if (answers.Length > 0 && answers[0].Then is { } then) Insert(then); },
+                Skip = () => { if (answers[0].Then is { } then) Insert(then); },
             };
         });
         return this;
     }
 
-    // ---- who plays in it
+    // ---- who plays in it (one who is gone in the middle of it, an enemy beaten: it goes on without him)
 
     /// <summary>Somebody walks straight there (his top left, world pixels), at so many 1/16 pixels a frame. Link: his own way of walking.</summary>
     public Cutscene Walk(SceneActor who, int x, int y, int speed = 16)
@@ -185,6 +188,8 @@ public sealed partial class Cutscene
         {
             Update = _ =>
             {
+                if (!who.IsThere)
+                    return true;
                 if (!begun)
                     Begin();
                 gone = Math.Min(length, gone + Math.Max(1, speed));
@@ -251,6 +256,8 @@ public sealed partial class Cutscene
         {
             Update = f =>
             {
+                if (!who.IsThere)
+                    return true;
                 double t = Math.Min(1, f / (double)Math.Max(1, frames));
                 Has(who);
                 who.Lead(false, (int)Math.Round(4 * height * t * (1 - t)));
@@ -300,7 +307,11 @@ public sealed partial class Cutscene
     /// Black bars at the top and the bottom, each that part of the picture's height (0.12), as in a film; the HUD goes away with them.
     /// 0: gone again. They go by themselves when the scene is over. It does not wait for them.
     /// </summary>
-    public Cutscene Bars(double height = 0.12, int frames = 30) => Do(() => SceneStage.Bars.To(Math.Clamp(height, 0, 0.45), frames));
+    public Cutscene Bars(double height = 0.12, int frames = 30) => Do(() =>
+    {
+        SceneStage.Show();
+        SceneStage.Bars.To(Math.Clamp(height, 0, 0.45), frames);
+    });
 
     /// <summary>The world goes into a color, 1 all of it, 0 as it was, and it waits until it has. Texts stay to be read.</summary>
     /// <param name="to">How much of the color: 0 to 1.</param>
@@ -308,7 +319,12 @@ public sealed partial class Cutscene
     /// <param name="color">0xAABBGGRR; black when left out.</param>
     public Cutscene Fade(double to = 1, int frames = 40, uint color = 0xff000000)
     {
-        void Set(int over) => (SceneStage.Color, _) = (color, SceneStage.Fade.To(Math.Clamp(to, 0, 1), over));
+        void Set(int over)
+        {
+            SceneStage.Show();
+            SceneStage.Color = color;
+            SceneStage.Fade.To(Math.Clamp(to, 0, 1), over);
+        }
         _steps.Add(() => new Step
         {
             Update = f =>

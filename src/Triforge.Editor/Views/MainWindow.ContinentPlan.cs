@@ -259,7 +259,7 @@ public sealed partial class MainWindow
             }
             void Track(PixelPoint p)
             {
-                a.Road.Add(p);
+                if(!a.Road.Add(p))return;
                 // A route on an existing field may cross the outer sea buffer.
                 // Keep both lanes on dry ground right through the transfer.
                 if(single)z[p.Y,p.X]=Math.Max(z[p.Y,p.X],.21);

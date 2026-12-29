@@ -14,7 +14,7 @@ Somebody who plays in a [Cutscene](Cutscene): Link ([SceneActor.Link](SceneActor
 | Member | What it does |
 |---|---|
 | `bool IsThere { get; }` | He is there now. |
-| `(int, int) Place { get; }` | Where he is, world pixels (his top left). |
+| `(int, int) Place { get; }` | Where he is, world pixels (his top left); once he is gone: where he was. |
 | `static SceneActor Link { get; }` | Link himself. He walks as the player walks him: with walls, on his own legs. |
 
 **Methods**

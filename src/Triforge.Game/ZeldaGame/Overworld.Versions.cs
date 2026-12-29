@@ -82,11 +82,12 @@ public static partial class Overworld
     }
 
     /// <summary>A mosaic transition's start: the music fades except on a fixed list of screens (the woods, the
-    /// pedestal, the castle's...) once the Master Sword is out. Japan 1.0: 02:AD6C.</summary>
-    private static void MosaicTransition_FadeSongByRules()
+    /// pedestal, the castle's...) once the Master Sword is out. Japan 1.0: 02:AD6C.
+    /// port: <paramref name="always"/>, the open world: Link walks over the woods' edge, no transition runs.</summary>
+    internal static void MosaicTransition_FadeSongByRules(bool always = false)
     {
         byte sc = (byte)overworld_screen_index;
-        if (submodule_index != 0x0d && sc == 0)
+        if (submodule_index != 0x0d && sc == 0 && !always)
             return;
         if (sc == 0x2d || sc == 0x0f || sc == 0x81)
             return;
@@ -99,39 +100,22 @@ public static partial class Overworld
     /// <summary>A mosaic transition's end: song 2 (light world) or 9 (dark); in the woods 0x0D (dark), 5 before the
     /// Master Sword is drawn, else none; the pedestal's screen keeps its music (and from Japan 1.1 on the haunted
     /// grove's and 0x0F's: <see cref="CodeDifference.MosaicKeepsSongOnGroveAndFalls"/>). Japan 1.0: 02:B021.</summary>
-    private static void MosaicTransition_SongByRules()
+    internal static void MosaicTransition_SongByRules()
     {
         byte sc = (byte)overworld_screen_index;
         if (sc == 0x80)
             return;
         if ((sc == 0x2a || sc == 0x0f) && GameCode.Has(CodeDifference.MosaicKeepsSongOnGroveAndFalls) && !GameHost.World.SongsByPlace)
             return;
-        music_control = MosaicSongByRules(sc);
-    }
-
-    private static byte MosaicSongByRules(byte sc)
-    {
+        music_control = (byte)(sc < 0x40 ? 2 : 9);
         if ((sc & 0x3f) != 0)
-            return (byte)(sc < 0x40 ? 2 : 9);
+            return;
         if (savegame_is_darkworld != 0)
-            return 0x0d;
-        return (byte)((savegame_has_master_sword_flags & 0x40) != 0 ? 0 : 5);
-    }
-
-    /// <summary>port: the open world: Link walked over the woods' edge, where the C has a mosaic transition. The song
-    /// fades if the area he is in now has another one.</summary>
-    internal static void WoodsEdge_FadeSongByRules()
-    {
-        byte song = MosaicSongByRules((byte)overworld_screen_index);
-        if (song != 0 && !Audio.ZeldaIsPlayingMusicTrack(song) && GameHost.World.SongAt(SongMoment.AreaDissolving, 0xf1) is not 0 and var fade)
-            music_control = (byte)fade;
-    }
-
-    /// <summary>port: the open world: the song of the area Link walked into, once the last one has faded.</summary>
-    internal static byte WalkedInSongByRules()
-    {
-        byte sc = (byte)overworld_screen_index;
-        return sc < 0x40 && (sc != 0 || MosaicSongByRules(sc) == 0) ? OverworldSongByRules() : MosaicSongByRules(sc);
+            music_control = 0x0d;
+        else if ((savegame_has_master_sword_flags & 0x40) != 0)
+            music_control = 0;
+        else
+            music_control = 5;
     }
 
     /// <summary>After the mirror: song 4 in the dark world without the moon pearl, 9 in the dark world, 7 in Kakariko

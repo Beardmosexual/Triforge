@@ -24,7 +24,7 @@ public sealed partial class MainWindow
         var save = new Button { Content = "Make stamp from selection    J", HorizontalAlignment = HorizontalAlignment.Stretch };
         save.Click += (_,_) => _ = CaptureGroup();
         var panel = new StackPanel { Spacing = 4, Margin = new Thickness(4,0,4,4), Children = {
-            save, Muted("Select (V), then Shift-drag around room pieces. Stamps use the active layer."), SortBox() } };
+            save, Muted("Select (V), then Shift-drag around room pieces. Stamps use the active layer."), SortBox(true) } };
         foreach (var group in _decor.Groups.Where(g => g.Style == _props.Header(_open.Id)[2]))
         {
             var b = new Button { Content = new TextBlock { Text = group.Name, TextTrimming = TextTrimming.CharacterEllipsis }, HorizontalAlignment = HorizontalAlignment.Stretch };

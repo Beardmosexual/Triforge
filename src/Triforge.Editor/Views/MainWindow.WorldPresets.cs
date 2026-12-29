@@ -99,7 +99,7 @@ public sealed partial class MainWindow
 
         private void Restore(WorldPreset p,bool seed)
         {
-            Across.SelectedIndex=p.Columns-2;Down.SelectedIndex=p.Rows-2;Extent.SelectedIndex=p.Size;
+            Across.SelectedIndex=p.Columns-2;Down.SelectedIndex=p.Rows-2;Extent.SelectedIndex=Math.Clamp(p.Size,0,Extent.ItemCount-1);
             if(seed)Seed.Value=p.Seed;
 
             _layoutLock=p.Land.Shape?.LayoutLock??0;

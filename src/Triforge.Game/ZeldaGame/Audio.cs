@@ -206,6 +206,7 @@ public static partial class Audio
 
     public static void ZeldaPlayMsuAudioTrack(byte music_ctrl)
     {
+        AudioMix.OnMusicControl(music_ctrl);   // port: the open world's songs come up from silence
         if (ModMusicHoldsTrack(music_ctrl) || ReplacedTrack(music_ctrl) || PackTrack(music_ctrl))
             return;   // port: a mod's music is playing, the mod replaced this track, or a mod's music pack has it
         MsuPlayer mp = g_msu_player;
@@ -593,15 +594,16 @@ public static partial class Audio
         ZeldaApuLock();
         ZeldaPopApuState();
         AudioBus.BeforeRender(ZeldaRtl.Env.player);         // port (modding): the sound buses' send levels
+        int level = AudioMix.MusicLevel;                    // port: a song that comes up from silence (the chip's own: Dsp.MusicLevel)
         ZeldaRtl.Env.player.SpcPlayer_GenerateSamples();
         ZeldaRtl.Env.player.Dsp.GetSamples(audio_buffer, samples, channels);
         bool buses = AudioBus.Live != 0;
         if (buses)
             AudioBus.FromChip(ZeldaRtl.Env.player.Dsp, samples);
         // port (modding): with a bus taking the music, the music files are mixed apart first, then into both; with the
-        // music off, apart and left there
-        bool musicOff = AudioMix.MusicOff;
-        bool musicApart = channels == 2 && (musicOff || buses && AudioBus.MusicSent());
+        // music off, apart and left there; coming up from silence, apart too (a pack with a fade of its own does it itself)
+        bool musicOff = AudioMix.MusicOff, rises = level != AudioMix.FullLevel && !(PackMixing && s_transition != PackTransition.Cut);
+        bool musicApart = channels == 2 && (musicOff || rises || buses && AudioBus.MusicSent());
         short[] music = musicApart ? AudioBus.MusicBuffer(samples, channels) : audio_buffer;
         if (g_msu_player.f != null && channels == 2)
             MsuPlayer_Mix(g_msu_player, music, 0, samples);
@@ -609,6 +611,8 @@ public static partial class Audio
             ModMusicMix(music, samples, channels);   // port: a mod's music
         if (PackMixing)
             PackMix(music, samples, channels);       // port: a mod's music pack
+        if (musicApart && rises)
+            AudioMix.Rise(music, samples, level);
         if (musicApart && !musicOff)
             AudioBus.AddMusic(audio_buffer, music, samples, channels);
         if (s_voices.Count != 0)
@@ -641,6 +645,7 @@ public static partial class Audio
 
     public static void ZeldaRestoreMusicAfterLoad_Locked(bool is_reset)
     {
+        AudioMix.OnStateLoaded();   // port
         // Restore spc variables from the ram dump.
         ZeldaRtl.Env.player.SpcPlayer_CopyVariablesFromRam();
         // This is not stored in the snapshot

@@ -1892,7 +1892,18 @@ public static partial class Player
             return;
         }
         if (link_incapacitated_timer != 0) Link_HandleRecoilAndTimer(false);
-        else { link_direction = (byte)(GameHost.Player.SpinPace > 0 ? joypad1H_last & kJoypadH_AnyDir : 0); /* port: a mod lets him walk on */ Link_HandleVelocity(); Link_HandleCardinalCollision(); link_player_handler_state = kPlayerState_SpinAttacking; fallhole_var1 = 0; HandleIndoorCameraAndDoors(); }
+        else
+        {
+            link_direction = (byte)(GameHost.Player.SpinPace > 0 ? joypad1H_last & kJoypadH_AnyDir : 0);   // port: a mod lets him walk on
+            byte state = link_player_handler_state;
+            Link_HandleVelocity(); Link_HandleCardinalCollision();
+            if (link_player_handler_state != state && GameHost.Player.SpinPace > 0)
+            {   // port: he walked into a hole, into water, off a ledge: the spin is over
+                SpinWalkedOff();
+                return;
+            }
+            link_player_handler_state = kPlayerState_SpinAttacking; fallhole_var1 = 0; HandleIndoorCameraAndDoors();
+        }
         if (!sign8(--link_delay_timer_spin_attack)) return;
         step_counter_for_spin_attack++;
         if (step_counter_for_spin_attack == 2)
@@ -4033,9 +4044,9 @@ public static partial class Player
         }
         byte vel = (byte)(link_speed_modifier + kSpeedMod[r0]);
         if (GameHost.Player.LinkPace is var pace && pace != 100 && vel < 128)   // port: a mod's effect on him
-            vel = (byte)Math.Clamp(vel * pace / 100, Math.Min((int)vel, 1), 127);
+            vel = (byte)Math.Clamp(vel * pace / 100, Math.Min((int)vel, 1), Math.Max((int)vel, 64));   // (never past a dash: walls and doors stop no more than that)
         if (link_player_handler_state == kPlayerState_SpinAttacking && GameHost.Player.SpinPace is var spin and > 0 && vel < 128)   // port
-            vel = (byte)Math.Clamp(vel * spin / 100, 1, 127);
+            vel = (byte)Math.Clamp(vel * spin / 100, 1, Math.Max((int)vel, 64));
         if ((link_direction & 3) != 0) link_actual_vel_x = (byte)((link_direction & 2) != 0 ? -vel : vel);
         if ((link_direction & 0xC) != 0) link_actual_vel_y = (byte)((link_direction & 8) != 0 ? -vel : vel);
         link_actual_vel_z = 0xff; link_z_coord = 0xffff; link_subpixel_z = 0;

@@ -21,7 +21,11 @@ public static class GameDataBuilder
     /// <summary>The data of a ROM in <paramref name="language"/> made by that version of the builder is the one it makes
     /// now: what changed since is in other versions of the game only (their players' alone is made again).</summary>
     public static bool IsCurrent(int madeBy, string language) =>
-        madeBy == Version || madeBy == 20 && (language is "us" or "en");
+        madeBy == VersionOf(language) || madeBy == 20 && (language is "us" or "en");
+
+    /// <summary>The way that version's data is made: Parallel Worlds has a number the Triforge before it does not take (it
+    /// would play its data as the USA's, in the game's own saves: a folder shared by two computers).</summary>
+    public static int VersionOf(string language) => language == "pw" ? 22 : Version;
 
     /// <summary>
     /// The game's data made from that ROM; <paramref name="dialogueRoms"/>: other versions whose dialogue (and its

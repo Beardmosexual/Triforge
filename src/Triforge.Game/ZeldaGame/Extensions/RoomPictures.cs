@@ -87,8 +87,9 @@ public static class RoomPictures
     {
         int header = RoomStore.Header(room);
         int set = (byte)(Assets.GetAssetU8(Assets.kDungeonRoomHeaders_idx, header + 3) + 0x40);   // (Dungeon_LoadHeader)
-        var (sp0, sp5, sp6) = Dungeon.SpritePalettesOf(Assets.GetAssetU8(Assets.kDungeonRoomHeaders_idx, header + 1));
-        if (VersionTables.Bytes("kRoomSpritePalettes", null) is { } own && room * 3 + 2 < own.Length)
+        int from = GameHost.Enemies.PalettesFrom(room);   // (a mod's room whose sprites take another palette's colors: a boss moved)
+        var (sp0, sp5, sp6) = Dungeon.SpritePalettesOf(from >= 0 ? from : Assets.GetAssetU8(Assets.kDungeonRoomHeaders_idx, header + 1));
+        if (from < 0 && VersionTables.Bytes("kRoomSpritePalettes", null) is { } own && room * 3 + 2 < own.Length)
             (sp0, sp5, sp6) = (own[room * 3], own[room * 3 + 1], own[room * 3 + 2]);   // a hack whose rooms each name their sprites' colors
         if (!colors || (sp0, sp5, sp6) == (palette_sp0l, palette_sp5l, palette_sp6l))
             sp0 = sp5 = sp6 = -1;

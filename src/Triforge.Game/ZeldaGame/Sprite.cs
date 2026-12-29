@@ -741,6 +741,9 @@ public static partial class Sprite
         flag_unk1 != 0 || submodule_index != 0 ||
         ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0) || DungBigRoom.Asleep(k) || GameHost.Enemies.IsHeld(k);
 
+    /// <summary>Port (mods): nobody moves: a menu or a text is open, its room is not entered yet, or something holds it. Out of the picture it goes on.</summary>
+    public static bool StandsStill(int k) => flag_unk1 != 0 || submodule_index != 0 || DungBigRoom.Asleep(k) || GameHost.Enemies.IsHeld(k);
+
     // C: sprite_main.c:7904 Sprite_ReturnIfBossFinished
     public static bool Sprite_ReturnIfBossFinished(int k)
     {
@@ -1698,6 +1701,7 @@ public static partial class Sprite
             if (sprite_type[k] == 0x23) sprite_type[k] = 0x24;
             return;
         }
+        SpriteAim.End();   // port: what a mod does with a blow goes by where Link is
         sprite_give_damage[k] = GameHost.Enemies.DamageTo(k, sprite_give_damage[k]);   // port: a mod may change it
         int tt = sprite_health[k] - sprite_give_damage[k];
         sprite_health[k] = (byte)tt;
@@ -1771,7 +1775,6 @@ public static partial class Sprite
             if (sprite_state[j] == 0)
             {
                 DungBigRoom.Spawned(j);   // port: a mod's big room: of the part of the sprite that makes it
-                RoomPictures.Spawned(j, k);
                 SetUpSpawned(j, k, what, ref info);
                 break;
             }
@@ -1800,6 +1803,7 @@ public static partial class Sprite
         sprite_die_action[j] = 0;
         sprite_subtype[j] = 0;
         SpriteMakers.Set(j, k);   // port: who made it (mods)
+        RoomPictures.Spawned(j, k);
     }
 
     public static void Sprite_SetSpawnedCoordinates(int k, ref SpriteSpawnInfo info)
@@ -2386,16 +2390,17 @@ public static partial class Sprite
         ReadOnlySpan<byte> kTab1 = [
             4, 4, 3, 3, 3, 2, 2, 2, 12, 12, 13, 13, 13, 14, 14, 14,
             4, 4, 5, 5, 5, 6, 6, 6, 12, 12, 11, 11, 11, 10, 10, 10,
-            // port: past the table (up and left, both speeds 32 or more: a Chain Chomp's jump at Link), what the console reads
-            // there, the first bytes of its own code (1D:F614)
-            0x8b, 0x4b, 0xab, 0xa5, 0x00, 0x0a, 0x2a, 0x85, 0x08, 0xa5, 0x01, 0x0a, 0x2a, 0x0a, 0x05, 0x08, 0x29, 0x03, 0x0a, 0x0a, 0x0a,
-            0x85, 0x0a, 0xa5, 0x01,
         ];
         int s = ((y >> 7) + (x >> 7) * 2) * 8;
         if (Sign8(x)) x = (byte)(-(sbyte)x);
         if (Sign8(y)) y = (byte)(-(sbyte)y);
         if (x >= y) return (y >> 2) + s is var i && i < kTab0.Length ? kTab0[i] : kTab1[i - kTab0.Length];   // (the tables lie one after the other)
-        else return kTab1[(x >> 2) + s];
+        int at = (x >> 2) + s;
+        if (at < kTab1.Length) return kTab1[at];
+        // port: past the table (up and left, both speeds 32 or more: a Chain Chomp's jump at Link), what the version's ROM has
+        // after it (1D:F614), else the table's last
+        byte[] past = VersionTables.Bytes("kVelocityToAngle_Past", []);
+        return at - kTab1.Length < past.Length ? past[at - kTab1.Length] : kTab1[^1];
     }
 
     // --- Kill Self ---
@@ -2460,6 +2465,7 @@ public static partial class Sprite
 
     public static void Sprite_ApplyRecoilToLink(int k, byte vel)
     {
+        SpriteAim.End();   // port: mods, away from where Link is, whoever it was after
         ProjectSpeedRet pt = Sprite_ProjectSpeedTowardsLink(k, vel);
         link_actual_vel_x = pt.x;
         link_actual_vel_y = pt.y;
@@ -3338,6 +3344,7 @@ public static partial class Sprite
         }
         if (sprite_type[k] != 0x6a) sprite_F[k] = kSprite_Func1_Tab[Misc.GetRandomNumber() & 7];
         link_incapacitated_timer = kSprite_Func1_Tab2[Misc.GetRandomNumber() & 7];
+        SpriteAim.End();   // port: mods, away from Link
         ProjectSpeedRet pt = Sprite_ProjectSpeedTowardsLink(k, (byte)(Sign8((byte)(button_b_frames - 9)) ? 32 : 24));
         sprite_x_recoil[k] = (byte)(-(sbyte)pt.x); sprite_y_recoil[k] = (byte)(-(sbyte)pt.y);
         Sprite_ApplyRecoilToLink(k, (byte)(Sign8((byte)(button_b_frames - 9)) ? 8 : 16));
@@ -3661,7 +3668,7 @@ public static partial class Sprite
         }
         if (type == 0x45 && GameHost.Story.WorldStep() == 2 && (byte)overworld_area_index == 0x18) music_control = 7;
         byte drop_item = sprite_die_action[k];
-        if (drop_item != 0)
+        if (drop_item != 0 && !(drop_item == 3 && GameHost.Items.NoPrize(k)))   // port: mods (a loot table in place of a stunned one's rupee)
         {
             sprite_subtype[k] = sprite_N[k]; sprite_N[k] = 255;
             byte arg = (byte)((drop_item == 1) ? 0xe4 : (drop_item == 3) ? GameHost.PrizeOr(0xd9, GameHost.Items.StunPrize) : 0xe5);   // port: Game.ItemFunctions
@@ -3839,7 +3846,7 @@ public static partial class Sprite
         }
         if (GameHost.Enemies.HitBoxScale(k) is var s && s != 1000)
             return ExtSpriteSize.TouchesLink(k, s);   // port: a mod's size for this sprite
-        return (ushort)(link_x_coord - cur_sprite_x + 11) < 23 && (ushort)(link_y_coord - cur_sprite_y + sprite_z[k] + 16) < 24;
+        return (ushort)(SpriteAim.LinkX - cur_sprite_x + 11) < 23 && (ushort)(SpriteAim.LinkY - cur_sprite_y + sprite_z[k] + 16) < 24;
     }
     public static void SpriteExplode_SpawnEA(int k)
     {
@@ -4080,6 +4087,7 @@ public static partial class Sprite
         }
         else
         {
+            SpriteAim.End();   // port: mods, away from Link
             ProjectSpeedRet pt = Sprite_ProjectSpeedTowardsLink(k, (byte)(Sign8((byte)(button_b_frames - 9)) ? 0x50 : 0x40));
             sprite_x_recoil[k] = (byte)(-(sbyte)pt.x); sprite_y_recoil[k] = (byte)(-(sbyte)pt.y);
             Sprite_CalculateSwordDamage(k, (byte)pt.y);

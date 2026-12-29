@@ -116,8 +116,8 @@ public static partial class Overworld
     private static readonly ushort[] kSpecialSwitchArea_Map8 = { 0x105, 0x1e4, 0xad, 0xb9 };
     private static ushort[] kSpecialSwitchArea_Screen => VersionTables.Words("kSpecialSwitchArea_Screen", kSpecialSwitchArea_Screen_Own);
     private static readonly ushort[] kSpecialSwitchArea_Screen_Own = { 0, 45, 15, 129 };
-    private static ushort[] kSpecialSwitchArea_Direction => VersionTables.Words("kSpecialSwitchArea_Direction", kSpecialSwitchArea_Direction_Own);
-    private static readonly ushort[] kSpecialSwitchArea_Direction_Own = { 8, 2, 8, 8 };
+    private static byte[] kSpecialSwitchArea_Direction => VersionTables.LowBytes("kSpecialSwitchArea_Direction", kSpecialSwitchArea_Direction_Own);
+    private static readonly byte[] kSpecialSwitchArea_Direction_Own = { 8, 2, 8, 8 };
     private static readonly ushort[] kSpecialSwitchArea_Exit = { 0x180, 0x181, 0x182, 0x189 };
 
     public static readonly byte[] kVariousPacks = {
@@ -2447,7 +2447,7 @@ public static partial class Overworld
             if (kSpecialSwitchArea_Map8[i] == a && kSpecialSwitchArea_Screen[i] == overworld_screen_index)
             {
                 dungeon_room_index = kSpecialSwitchArea_Exit[i];
-                g_ram[0x410] = g_ram[0x416] = link_direction = (byte)kSpecialSwitchArea_Direction[i];
+                g_ram[0x410] = g_ram[0x416] = link_direction = kSpecialSwitchArea_Direction[i];
                 ushort dirEnum = (ushort)DirToEnum(link_direction);
                 // WORD(byte_7E069C) = WORD(overworld_screen_transition) = DirToEnum(link_direction)
                 BitConverter.TryWriteBytes(g_ram.AsSpan(0x418), dirEnum);

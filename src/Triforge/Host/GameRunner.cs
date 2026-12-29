@@ -112,13 +112,17 @@ public sealed class GameRunner
             int inputs = given ? Engine.Play.Replay.Frame(0) : 0;
             if (!given)
                 ZeldaRtl.MusicPlayingGiven = 1;   // (the same on every device, whatever its sound does)
-            Modding.ModHooks.InFrame = true;
-            if (Modding.ModHooks.Started)
-                inputs = Modding.ModHooks.BeforeFrame(inputs);
-            ZeldaRtl.RunFrame(inputs);
-            if (Modding.ModHooks.Started)
-                Modding.ModHooks.AfterFrame();
-            Modding.ModHooks.InFrame = false;
+            (Modding.ModHooks.InFrame, Engine.Play.Replay.Aside) = (true, true);
+            try
+            {
+                if (Modding.ModHooks.Started)
+                    inputs = Modding.ModHooks.BeforeFrame(inputs);
+                ZeldaRtl.RunFrame(inputs);
+                if (Modding.ModHooks.Started)
+                    Modding.ModHooks.AfterFrame();
+            }
+            finally { (Modding.ModHooks.InFrame, Engine.Play.Replay.Aside) = (false, false); }
+            Api.ModScreens.Instance.CloseNotShown();   // (what a mod opened then: nobody is there to answer)
             ZeldaRtl.MusicPlayingGiven = -1;
         }
     }

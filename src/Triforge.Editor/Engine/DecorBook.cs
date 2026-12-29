@@ -67,9 +67,16 @@ public sealed class DecorBook
         int OffsetX, int OffsetY, RmChest Chest = null, RmSecret Pot = null);
     public sealed record Group(string Name, int Width, int Height, List<Part> Parts, int Style);
     public sealed record Run(int Start, int Foot, int[] Bytes);
-    public Dictionary<string, Dictionary<int, Mark>> Depth { get; set; } = new();
-    public List<Group> Groups { get; set; } = new();
-    public Dictionary<string, List<Run>> Runs { get; set; } = new();
+    [JsonIgnore] public Dictionary<string, Dictionary<int, Mark>> Depth { get; set; } = new();
+    [JsonIgnore] public List<Group> Groups { get; set; } = new();
+    [JsonIgnore] public Dictionary<string, List<Run>> Runs { get; set; } = new();
+    // (in the file: only what is there, a project without them stays as it was)
+    [JsonPropertyName("Depth"), JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal Dictionary<string, Dictionary<int, Mark>> DepthKept { get => Depth.Count > 0 ? Depth : null; set => Depth = value ?? new(); }
+    [JsonPropertyName("Groups"), JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal List<Group> GroupsKept { get => Groups.Count > 0 ? Groups : null; set => Groups = value ?? new(); }
+    [JsonPropertyName("Runs"), JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    internal Dictionary<string, List<Run>> RunsKept { get => Runs.Count > 0 ? Runs : null; set => Runs = value ?? new(); }
     public sealed record RoomPair(int Light,int Dark,int LightPlace,int DarkPlace);
     public sealed record Pair(int Light,int Dark,int Outbound,int Return)
     {
@@ -81,7 +88,8 @@ public sealed class DecorBook
 
     private static readonly JsonSerializerOptions s_json = new() { WriteIndented = true };
 
-    public string ToJson() => JsonSerializer.Serialize(this, s_json);
+    // (the marks of a painted world are hundreds of thousands: each on a line of its own, the file would be twice as long)
+    public string ToJson() => JsonSerializer.Serialize(this, Depth.Count > 0 || Runs.Count > 0 ? null : s_json);
 
     public static DecorBook FromJson(string json) => string.IsNullOrWhiteSpace(json) ? new DecorBook() : JsonSerializer.Deserialize<DecorBook>(json) ?? new DecorBook();
 

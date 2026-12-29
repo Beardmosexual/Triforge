@@ -341,7 +341,8 @@ public sealed partial class MainWindow
             }
             int cleared=Output.Keys.Union(Canopy.Keys).Count();
             int changes=0;
-            int Home(string id)=>saved.TryGetValue(id,out var group)?group.Values.First().Design.Home:0;
+            // (rooms deleted since: the building has none any more, and may be given new ones)
+            int Home(string id)=>saved.TryGetValue(id,out var group) && group.Values.First().Design.Home is var home && _w._ro.Has(home)?home:0;
             InteriorLot LotFor(House h,int floors)=>new(h.Id,h.X+h.Entry,h.Front,h.Kind,floors,h.Finish,Home(h.Id));
             foreach(var (key,h) in old)
             {

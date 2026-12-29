@@ -226,7 +226,7 @@ internal sealed class Bridge
             // ------------------------------------------------------------ a profile's ROM (GameData)
             case "rom.pick":
             {
-                return Chosen(_window.OpenFiles(Language.Say("Your A Link to the Past ROM"), false, (Language.Say("SNES ROM, or a patch"), new[] { "*.sfc", "*.smc", "*.ips", "*.zip" })));
+                return Chosen(_window.OpenFiles(Language.Say("Your A Link to the Past ROM"), false, (Language.Say("SNES ROM, or a patch"), new[] { "*.sfc", "*.smc", "*.ips", "*.ups", "*.zip" })));
             }
             case "rom.add":
             {
@@ -380,6 +380,7 @@ internal sealed class Bridge
                 ProfileStore.Select(ProfileOf(a));
                 return State.Of(_playing, true);
             case "play.before":
+                ReadCatalogue();   // (behind the page, when it was not read lately: for the next time)
                 return ModsBridge.BeforePlay(ProfileOf(a));
             case "play":
             {

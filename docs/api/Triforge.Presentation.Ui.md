@@ -163,10 +163,11 @@ Drawing of the HD screens at the window's size: the theme's background, panels, 
 | `void TextRight(string text, float right, float y, Color color, UiTextSize size = UiTextSize.Normal)` | Text with its top right at (right, y). |
 | `Rectangle Toggle(float right, float y, bool on, bool focused)` | An on / off switch with its knob, its right edge at x, centerd on y. |
 | `void Triangle(Vector2 c, int dir, float size, Color color)` | A small solid triangle pointing left (-1) or right (+1), centred at c (the values' arrows). |
-| `float UnderAchievement(float y)` | The height `y`, or lower while the card of an achievement shows at the top of the picture: what a mod draws there over the game goes down under that card as it comes, and back. |
+| `float UnderAchievement(float y)` | The height `y` of what a mod draws at the top of the picture's middle, or lower while the card of an achievement reaches it (it shows at the right, under the HUD: a narrow picture only): it goes down under that card, and back. |
+| `float UnderAchievement(float y, float left, float right)` | The height `y` of what a mod draws between `left` and `right` (window pixels), or lower while the card of an achievement shows there: it goes down under that card as it comes, and back. |
 | `void Veil(int w, int h, Color[] colors, Rectangle dest)` | A veil over a rectangle: `w` x `h` colors spread evenly over it, row after row, each going softly into the next: a darkness with holes of light, a fog, the light of a whole room, drawn at once whatever their number. The colors are those of every drawing here: `Color.Black * 0.6f` darkens what is under it, and one without opacity (`new Color(40, 25, 5, 0)`) adds its light to it. |
 | `Rectangle WhereShown(Rectangle drawn)` | Where a box of this drawing shows in the window, moved by the player or not, at any size: for what is clicked or tapped on it. `drawn`: The box as the mod draws it, window pixels. |
-| `List<string> Wrap(string text, float width, UiTextSize size, int maxLines = 2147483647)` | The text cut into lines no wider than `width`, at spaces (a word wider than that, a folder's path, goes on over the next lines); a line break in the text starts a new line. Past `maxLines` the rest is dropped and the last line kept ends with "…". |
+| `List<string> Wrap(string text, float width, UiTextSize size, int maxLines = 2147483647)` | The text cut into lines no wider than `width`, at spaces (a word wider than that, a folder's path, goes on over the next lines; between any two characters in Chinese); a line break in the text starts a new line. Past `maxLines` the rest is dropped and the last line kept ends with "…". |
 
 <a id="uiscreen"></a>
 ## UiScreen

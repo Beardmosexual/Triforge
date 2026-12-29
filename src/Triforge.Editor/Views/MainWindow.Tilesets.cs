@@ -16,9 +16,17 @@ public sealed partial class MainWindow
     /// <summary>The tilesets' pictures not yet beside the game data (made since the last save): where they are.</summary>
     private readonly Dictionary<int, string> _tilesetSources = new();
 
-    /// <summary>Where a tileset's picture is now (made since the save: its PNG; else beside the game data).</summary>
-    internal string TilesetFile(BookTileset ts) => _tilesetSources.TryGetValue(ts.Id, out var src) ? src
-        : _data?.DataPath is { } dp && ts.Picture is { Length: > 0 } ? Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dp)) ?? "", ts.Picture) : null;
+    /// <summary>Where a tileset's picture is now (made since the save: its PNG; else beside the game data; a painted
+    /// map's: made again from what the project keeps of it).</summary>
+    internal string TilesetFile(BookTileset ts)
+    {
+        if (_tilesetSources.TryGetValue(ts.Id, out var src)) return src;
+        if (_data?.DataPath is not { } dp || ts.Picture is not { Length: > 0 }) return null;
+        string file = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dp)) ?? "", ts.Picture);
+        if (!BlendArt.Is(file)) return file;
+        // (taken away by a save while the edit was undone: still known here)
+        return File.Exists(file) ? BlendPicture(File.ReadAllBytes(file)) : _blendNamed.GetValueOrDefault(ts.Picture);
+    }
 
     /// <summary>A tileset's tiles (RGBA 16 x 16, row after row of its picture); empty when its picture cannot be read.</summary>
     internal static List<uint[]> CutTiles(string file)
@@ -54,6 +62,8 @@ public sealed partial class MainWindow
             catch (Exception ex) { throw new InvalidDataException("Cannot reconstruct local surface tiles: " + ex.Message, ex); }
         }
         else tiles = CutTiles(TilesetFile(ts));
+        // (a painted map's sheet: its last row is filled with empty tiles, which are not of the set)
+        if (BlendArt.Is(ts.Picture) && ts.Types != null && ts.Types.Length < tiles.Count) tiles.RemoveRange(ts.Types.Length, tiles.Count - ts.Types.Length);
         return new OwnTileset(string.IsNullOrWhiteSpace(ts.Name) ? $"{ts.Id}" : ts.Name, tiles, ts.Types ?? new int[tiles.Count]);
     }
 
@@ -113,10 +123,12 @@ public sealed partial class MainWindow
             if (ts.Surfaces != null) continue;
             string to = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(dataPath)) ?? "", ts.Picture);
             keep.Add(Path.GetFileName(to));
-            if (_tilesetSources.TryGetValue(ts.Id, out var src) && File.Exists(src) && !string.Equals(Path.GetFullPath(src), Path.GetFullPath(to), StringComparison.OrdinalIgnoreCase))
+            if (!_tilesetSources.TryGetValue(ts.Id, out var src) && BlendArt.Is(to) && !File.Exists(to)) src = TilesetFile(ts);
+            if (File.Exists(src) && !string.Equals(Path.GetFullPath(src), Path.GetFullPath(to), StringComparison.OrdinalIgnoreCase))
             {
                 Directory.CreateDirectory(dir);
-                File.Copy(src, to, true);
+                if (BlendArt.Is(to)) { File.WriteAllBytes(to, BlendKept(ts, src)); _blendNamed[ts.Picture] = src; }
+                else File.Copy(src, to, true);
             }
         }
         if (Directory.Exists(dir))

@@ -317,13 +317,17 @@ internal sealed partial class FieldTerrain
                Stops(x+8,y+9) || Stops(x+8,y+15);
     }
 
+    // The field is in the picture (not the title, the file select, the credits; nor game over, that hides the ground).
+    internal static bool Shown=>(TM_copy&2)!=0 && main_module_index is not (<6 or 0x14 or 0x19 or 0x1a);
+
     internal static void Draw()
     {
-        if(Fields.Count==0 || Game.World.IsIndoors || ModWorldRegistry.Instance.Current is not {} world)return;
+        if(Fields.Count==0 || !Shown || Game.World.IsIndoors || ModWorldRegistry.Instance.Current is not {} world)return;
         int phase=(int)(ModHooks.Frame/ShoreMotion.Ticks)&7;
+        int reach=RegionScroll.Reach;
         if(RegionScroll.Visible is {} view)
             foreach(var n in view)
-                if(n.X-BG2HOFS_copy2<=640 && n.X+n.Map.Width*16-BG2HOFS_copy2>=-384 &&
+                if(n.X-BG2HOFS_copy2<=256+reach && n.X+n.Map.Width*16-BG2HOFS_copy2>=-reach &&
                    n.Y-BG2VOFS_copy2<=416 && n.Y+n.Map.Height*16-BG2VOFS_copy2>=-192 &&
                    Fields.TryGetValue(n.World,out var adjacent))
                     DrawScenery(adjacent,n.World,n.X,n.Y,phase);
@@ -340,9 +344,11 @@ internal sealed partial class FieldTerrain
             foreach(var wave in field._waves)
                 Game.World.Tiles.AdvanceBank(world,wave.X,wave.Y,wave.Image,phase);
         }
+        int reach=RegionScroll.Reach;
         foreach(var item in field._props)
         {
-            if(item.X+dx-BG2HOFS_copy2 is < -384 or > 640 || item.Y+dy-BG2VOFS_copy2 is < -240 or > 464)continue;
+            int left=item.X+dx-BG2HOFS_copy2;
+            if(left>256+reach || left+item.Image.Width<-reach || item.Y+dy-BG2VOFS_copy2 is < -240 or > 464)continue;
             int x=item.X+dx,y=item.Y+dy;
             Game.Graphics.DrawWorldStanding(item.Image,item.Image.FrameCount>1?phase:0,x,y,item.Base+dy);
         }
@@ -352,10 +358,11 @@ internal sealed partial class FieldTerrain
     {
         // Read the live map rather than infer a pickup from the player's
         // position. The same test handles a cut bush or an area re-entry.
+        int reach=RegionScroll.Reach;
         foreach(var obj in field._liftables.Values)
         {
             int x=obj.X*16,y=obj.Y*16;
-            if(x-BG2HOFS_copy2 is < -64 or > 320 || y-BG2VOFS_copy2 is < -64 or > 288)continue;
+            if(x-BG2HOFS_copy2+16<-reach || x-BG2HOFS_copy2>256+reach || y-BG2VOFS_copy2 is < -64 or > 288)continue;
             // The newly selected world's map can still be decoding.
             if(obj.X>=64 && obj.X>=Triforge.ZeldaGame.OwBigArea.TilesWide ||
                obj.Y>=64 && obj.Y>=Triforge.ZeldaGame.OwBigArea.TilesHigh)continue;

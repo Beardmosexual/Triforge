@@ -59,7 +59,8 @@ public sealed partial class MainWindow
         var closed=new HashSet<int>();
         // Link a field entrance uses the middle of the bottom wall. Reserve
         // that one face without reserving the entire room below it.
-        if(existing==null || floor==0 && _places.Room(look)?.Name=="Entrance")closed.Add(1);
+        if(existing==null || floor==0 && _places.Room(look)?.Name=="Entrance" ||
+           _book.Events.Any(e=>e.Map==EventBook.MapKey(true,look) && e.Name.StartsWith("Leave · ",StringComparison.Ordinal)))closed.Add(1);
         if(existing!=null)
         {
             if(!saved.Remove(anchor)){_state.Text="Open a room on this floor first.";return;}

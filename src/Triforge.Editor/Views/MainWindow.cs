@@ -175,14 +175,13 @@ public sealed partial class MainWindow : Window
         body.Children.Add(mapArea);
 
         var root = new DockPanel { Background = Ui.Bg };
-        root.Children.Add(Docked(MenuBar(), Dock.Top));
         root.Children.Add(Docked(_paintBar = new Panel { Children={ ToolStrip() } }, Dock.Top));
         root.Children.Add(Docked(StatusBar(), Dock.Bottom));
-        root.Children.Insert(1,Docked(WorkflowBar(), Dock.Top));
         root.Children.Add(Docked(_shelf,Dock.Bottom));
         root.Children.Add(body);
-        _paintChrome = [_tourTargets["menu"], root.Children[3], ..mapArea.Children.Skip(1)];
-        Content = new Panel { Children = { EditorPages(root), BrowserLayer(), TourLayer() } };
+        var title = MenuBar();
+        _paintChrome = [_tourTargets["menu"], root.Children[1], ..mapArea.Children.Skip(1)];
+        Content = new Panel { Children = { EditorPages(title, WorkflowBar(), root), BrowserLayer(), TourLayer() } };
         _tourTargets["map"] = mapArea;
         _tourTargets["go"] = _where;
 
@@ -194,6 +193,7 @@ public sealed partial class MainWindow : Window
         KeyUp += OnKeyUp;
         Closing += OnClosing;
         Closed += (_, _) => ReleaseBlends();
+        _ = Task.Run(ForgetOldBlends);
         Closed += (_, _) => StopTest();   // (a test still running closes with the editor)
         Closed += (_, _) => { ReleaseLock(); _autosave?.Stop(); try { if (_testGame is { HasExited: false }) _testGame.Kill(); } catch { } };
         UpdateButtons();
@@ -731,7 +731,7 @@ public sealed partial class MainWindow : Window
     private bool _closeAsked;
     private async void OnClosing(object sender, WindowClosingEventArgs e)
     {
-        if(PaintingOnMap){ e.Cancel=true; LeavePaint(); return; }
+        if(PaintingOnMap){ e.Cancel=true; _=AskCancelDraft(); return; }
         if(Shapes?.Studio==true){ e.Cancel=true; FinishGenerator(false); return; }
         if (!Unsaved || _closeAsked) return;
         e.Cancel = true;
@@ -960,7 +960,12 @@ public sealed partial class MainWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
-        if(_overview!=null){if(e.Key==Key.Escape)ShowEditor();return;}
+        if(_overview!=null)
+        {
+            if(e.Key==Key.Escape)ShowEditor();
+            else if(e.Key==Key.S && e.KeyModifiers.AsCtrl()==KeyModifiers.Control){_=SaveAsk();e.Handled=true;}
+            return;
+        }
         if(GeneratorsOpen && Shapes==null && e.Key==Key.Escape){ HideGenerators(); e.Handled=true; return; }
         if(PaintingOnMap) { PaintKey(e); return; }
         if(Shapes?.Studio==true)

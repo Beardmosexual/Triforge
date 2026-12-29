@@ -1597,7 +1597,8 @@ public static partial class LoadGfx
 
         // (a PAL version's own steps and goals: VersionTables, as words)
         spotlight_var1 = (byte)(spotlight_var1 + (short)VersionTables.Words("kSpotlight_delta_size", kSpotlight_delta_size_Words)[spotlight_var2 >> 1]);
-        if (spotlight_var1 != (byte)VersionTables.Words("kSpotlight_goal", kSpotlight_goal_Words)[spotlight_var2 >> 1]) return;
+        if (!(ZeldaRtl.RegionLoading && main_module_index == 16 && submodule_index == 1)   // port: a border of a project's world crossed on foot: no circle opens
+            && spotlight_var1 != (byte)VersionTables.Words("kSpotlight_goal", kSpotlight_goal_Words)[spotlight_var2 >> 1]) return;
 
         if (spotlight_var2 == 0) INIDISP_copy = 0x80;
         else IrisSpotlight_ResetTable();
@@ -1632,6 +1633,7 @@ public static partial class LoadGfx
     public static ushort IrisSpotlight_CalculateCircleValue(byte a)
     {
         byte t = (byte)(snes_divide((ushort)(a << 8), (byte)spotlight_var1) >> 1);
+        if (t >= kConfigureSpotlightTable_Helper_Tab.Length) return 0xff;   // port: Link far out of the screen (the C reads past its table)
         byte r10 = kConfigureSpotlightTable_Helper_Tab[t];
         ushort p = (ushort)(2 * (byte)(r10 * (byte)spotlight_var1 >> 8));
         if (r10 == 0) return 0xff;

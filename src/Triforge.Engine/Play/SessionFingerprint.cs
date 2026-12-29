@@ -103,7 +103,7 @@ public sealed class SessionFingerprint
     public List<string> ModDifferences(SessionFingerprint other)
     {
         var d = new List<string>();
-        if (Code != other.Code)
+        if (Code != other.Code || (Language == kHack) != (other.Language == kHack))
             d.Add("Another version of the game");
         var mine = Mods.ToDictionary(m => m.Id);
         var them = other.Mods.ToDictionary(m => m.Id);
@@ -115,6 +115,8 @@ public sealed class SessionFingerprint
             d.Add($"{m.Name} {them[m.Id].Version} needed (yours {m.Version})");
         return d;
     }
+
+    private const string kHack = "pw";   // (Parallel Worlds: a game of its own, whatever the mods)
 
     private static string Show(string language) => string.IsNullOrEmpty(language) ? "unknown" : language;
 

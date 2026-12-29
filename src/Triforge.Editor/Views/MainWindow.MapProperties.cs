@@ -345,16 +345,16 @@ public sealed partial class MainWindow
             }
 
             var entrances = Enumerable.Range(0, _tables.Entrances.Count).Where(x => _tables.Entrances.Get(E + "rooms", x) == r).ToList();
-            if (!_placesBroken && _places.Room(r) is {} custom)
+            var custom = _placesBroken ? null : _places.Room(r);
+            var mu = custom != null || entrances.Count > 0 ? w.Page("Music") : null;
+            if (custom != null)
             {
-                var music=w.Page("Music");
-                var choices=new List<(int,string)>{(0,"Use the entrance music")};
-                choices.AddRange(Triforge.Modding.RoomBook.Indoor.Select(t=>((int)t,Events.Words(t.ToString()))));
-                music.Children.Add(EventWindow.Row("Room theme",w.Choice(choices,custom.Music,value=>custom.Music=value)));
+                var choices = new List<(int, string)> { (0, "The entrance's music") };
+                choices.AddRange(Triforge.Modding.RoomBook.Indoor.Select(t => ((int)t, Events.Words(t.ToString()))));
+                mu.Children.Add(EventWindow.Row("The room's own", w.Choice(choices, custom.Music, value => custom.Music = value)));
             }
-            else if (entrances.Count > 0)
+            if (entrances.Count > 0)
             {
-                var mu = w.Page("Music");
                 mu.Children.Add(EventWindow.Note("The music each entrance into the room starts."));
                 foreach (int x in entrances)
                     mu.Children.Add(EventWindow.Row(Events.EntranceName(x), w.Choice(MusicChoices, _tables.Entrances.Get(E + "musicTrack", x), v => _tables.Entrances.Set(E + "musicTrack", x, v))));

@@ -188,7 +188,10 @@ public sealed partial class MainWindow
             await tool.Pending;
             if(!tool.ApplyButton.IsEnabled || tool.VillageDoors.Count==0 || tool.HomeLots.Count==0)return 0;
             if(roads.Any(p=>tool.Output.TryGetValue(p,out var mark) && mark.Design!=null))return 0;
-            var homes=await PlanHomes(tool,group);
+            InteriorEdit homes;
+            // A village whose houses find no room is skipped, not the whole world.
+            try{homes=await PlanHomes(tool,group);}
+            catch(InvalidOperationException){return 0;}
             var blend=PrepareBlend(tool);
             if(blend.After!=null)RestoreSheet(blend.After);
             var before=_places.Places.Select(p=>p.Id).ToHashSet();

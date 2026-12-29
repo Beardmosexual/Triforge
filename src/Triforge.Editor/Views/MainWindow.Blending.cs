@@ -101,6 +101,11 @@ public sealed partial class MainWindow
         private Dictionary<PixelPoint,DecorBook.Mark> _known;
         private int Fallback => Has(52) && _ground.Contains(52)?52:_base;
 
+        // The game's trees, bushes and rocks of several tiles, trees first, the largest first.
+        private IEnumerable<int[,]> NativeStamps()=>
+            _trees.Concat(_shrubs).Concat(_w._openPicture.Objects.Where(o=>o.Kind=="Trees & big things" || o.Kind=="Bushes & rocks").Select(o=>o.Stamp))
+                .Where(a=>a.Length>1 && a.Length<=64).Distinct().OrderByDescending(a=>_trees.Contains(a)).ThenByDescending(a=>a.Length);
+
         private void FindProps()
         {
             var map=_w.Painted;
@@ -127,8 +132,7 @@ public sealed partial class MainWindow
             // Projects saved before stamp identities: match exact patterns.
             // For a damaged tree require a matching saved foot and an overlap
             // with tagged terrain at the missing squares.
-            foreach(var a in _trees.Concat(_shrubs).Concat(_w._openPicture.Objects.Where(o=>o.Kind=="Trees & big things" || o.Kind=="Bushes & rocks").Select(o=>o.Stamp))
-                .Where(a=>a.Length>1 && a.Length<=64).Distinct().OrderByDescending(a=>_trees.Contains(a)).ThenByDescending(a=>a.Length))
+            foreach(var a in NativeStamps())
             {
                 int h=a.GetLength(0),w=a.GetLength(1);
                 bool tree=_trees.Contains(a);

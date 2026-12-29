@@ -11,12 +11,12 @@ public sealed partial class MainWindow
     private List<ScriptEvent> DungeonLanding(int room,int way)
     {
         if(way!=1 || _bookBroken || _places.Room(room) is not {} r ||
-            _places.Place(r.Place) is not {Kind:Triforge.Modding.PlaceKind.Dungeon} place)return [];
+            _places.Place(r.Place) is not {Kind:Triforge.Modding.PlaceKind.Dungeon or Triforge.Modding.PlaceKind.Cave})return [];
         int old=WayOf(room,way);
         if(old<0)return [];
         string map=EventBook.MapKey(true,room);
         return _book.Events.Where(e=>e.Map==map && e.X is 21 or 22 && e.Y is 8 or 11 &&
-            e.Name==(e.Y==11?"Up · ":"Down · ")+place.Name &&
+            e.Name.StartsWith(e.Y==11?"Up · ":"Down · ",StringComparison.Ordinal) &&
             e.Pages is [{Trigger:EventTrigger.Touch,Priority:EventPriority.Below,Sprite:<0,Commands:[{Op:"transfer"} c]}] &&
             c.N.SequenceEqual(new[]{2,old,e.X,e.Y==11?6:13,1,1})).ToList();
     }

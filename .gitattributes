@@ -1,2 +1,0 @@
-# run by bash on Linux and macOS, wherever the mod template was packed
-tools/ModTemplate/Triforge.Setup.sh text eol=lf

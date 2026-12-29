@@ -62,18 +62,24 @@ public static class HudView
         var now = ppu.vram.AsSpan(kMap, Size);
         if (s_sent && now.SequenceEqual(s_shown.AsSpan(0, Size)))
             return true;
-        // (a display as high as the picture: a message's box may be on its lower rows, those above are as they were)
-        bool high = Size > kTopRows + kColumns;
-        if (high && s_sent && main_module_index >= 6 && now[..kTopRows].SequenceEqual(s_shown.AsSpan(0, kTopRows)))
-            return true;
+        if (main_module_index < 6)
+            return false;
         // a state loaded brought its own: as the game's buffer says
         var tiles = new ushort[Size];
         for (int i = 0; i < Size; i++)
             tiles[i] = Get_hud_tile_indices_buffer(i);
         if (GameHost.Menus.LaysOutHud)
             GameHost.Menus.LayoutHud(tiles);
-        if (main_module_index < 6 || !(high ? now[..kTopRows].SequenceEqual(tiles.AsSpan(0, kTopRows)) : now.SequenceEqual(tiles)))
-            return false;
+        if (!now.SequenceEqual(tiles))
+        {
+            // (a display as high as the picture: a message's box may be on its lower rows, those above are as they were)
+            if (Size <= kTopRows + kColumns)
+                return false;
+            if (s_sent && now[..kTopRows].SequenceEqual(s_shown.AsSpan(0, kTopRows)))
+                return true;
+            if (!now[..kTopRows].SequenceEqual(tiles.AsSpan(0, kTopRows)))
+                return false;
+        }
         Sent(tiles);
         return true;
     }

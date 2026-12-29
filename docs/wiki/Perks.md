@@ -24,6 +24,9 @@ gifts.Offer("after the boss");
 `n` is how often Link has the perk, so it can get stronger each time. `Most` is how often he can take it. `gifts.End()` ends the run: all his perks of that set are gone, and the
 normal game never sees them.
 
+Start the set and offer its cards while a game is played (`Game.Events.Game.FileStarted`, a boss beaten, a word with someone): `Load` runs before any game file, and what is given
+there is gone when one starts.
+
 ## The choice of cards
 
 `Offer` puts up cards by chance (`Cards`: how many, `Perk.Weight`: how likely each is). They come once Link stands quietly. Everything stands still until he takes one with left, right

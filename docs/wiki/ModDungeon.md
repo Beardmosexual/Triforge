@@ -9,7 +9,7 @@ public sealed class ModDungeon
 
 A mod's dungeon: its own small keys, big key, map and compass, as the game's dungeons have (the HUD shows them, key doors take its keys, big key doors and chests need its big key). Its rooms belong to it through their entrances: give [ModDungeon.DungeonId](ModDungeon) as the dungeon of [EntranceRegistry.AddLike](EntranceRegistry). Kept with each game file. X in it opens its map screen (floors, rooms seen, and with its map all the rooms given by [ModDungeon.AddRoom](ModDungeon); with its compass the boss's room and the rooms with chests left).
 
-**Reached with** `Game.World.Dungeons.CurrentMod`
+**Reached with** `Game.World.Dungeons.CurrentMod`, `Game.Floors.Current.Floor.Dungeon`
 
 **Properties**
 

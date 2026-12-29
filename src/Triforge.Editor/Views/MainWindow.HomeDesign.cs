@@ -165,7 +165,6 @@ public sealed partial class MainWindow
                     var previous=picture.Source;
                     var exit=level==0?new HomeExit(HomeWidth(kind)*4,HomeHeight(kind)*8-64):null;
                     var shown=CaveGrowth.Preview(room.Picture,new RoomRelief("home",[]){Home=doors},front:exit);
-                    if(level==0 && kind<2)
                     picture.Source=Bitmaps.Crop(shown,16,16,example.LayoutByte==0?224:480,example.LayoutByte==28?480:224);
                     (previous as IDisposable)?.Dispose();
                     caption.Text="Example  ·  "+(kind>1?(kind==2?"Castle":"Temple"):HomeStyles[RoomStyle(HomeVariation,finish,level,HomePlanIndex)])+(doors?.Lock>=0?" · Key":"");

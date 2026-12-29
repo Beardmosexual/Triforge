@@ -19,16 +19,21 @@ public sealed partial class MainWindow
     internal readonly ToggleButton OverviewTab=new(){Content="World Overview"};
     internal OverviewPanel _overview;
     private Panel _pages;
+    private Control _mapTools;
 
-    private Control EditorPages(Control editor)
+    // The title stays over both pages (the window is moved and closed by it), then one row: the pages, and the map's tools.
+    private Control EditorPages(Control title,Control tools,Control editor)
     {
         _pages=new Panel{Children={editor}};
-        var tabs=new StackPanel{Orientation=Orientation.Horizontal,Spacing=5,Margin=new Thickness(6,4),
+        var tabs=new StackPanel{Orientation=Orientation.Horizontal,Spacing=5,Margin=new Thickness(10,4,6,4),
             Children={_editorTab,OverviewTab}};
+        ToolTip.SetTip(OverviewTab,"All the maps side by side, as they join each other");
+        _mapTools=tools;
         _editorTab.Click+=(_,_)=>ShowEditor();
         OverviewTab.Click+=(_,_)=>ShowOverview();
         Closed+=(_,_)=>_overview?.Stop();
-        return new DockPanel{Background=Ui.Head,Children={Docked(tabs,Dock.Top),_pages}};
+        var row=new DockPanel{Children={Docked(tabs,Dock.Left),tools}};
+        return new DockPanel{Background=Ui.Head,Children={Docked(title,Dock.Top),Docked(row,Dock.Top),_pages}};
     }
     internal void ShowOverview()
     {
@@ -39,13 +44,16 @@ public sealed partial class MainWindow
             _editorTab.IsChecked=false;
             _overview=new OverviewPanel(this);
             _pages.Children[0].IsVisible=false;
+            _mapTools.IsVisible=false;
+            _tourTargets["menu"].IsEnabled=false;   // (they work on the open map)
             _pages.Children.Add(_overview);
             _overview.Start();
     }
     internal void ShowEditor()
     {
-        if(_overview!=null){_overview.Stop();_pages.Children.Remove(_overview);_overview=null;}
+        if(_overview!=null){_overview.Stop();_pages.Children.Remove(_overview);_overview=null;_tourTargets["menu"].IsEnabled=true;}
         _pages.Children[0].IsVisible=true;
+        _mapTools.IsVisible=true;
         _editorTab.IsChecked=true;OverviewTab.IsChecked=false;
     }
 
@@ -301,7 +309,7 @@ public sealed partial class MainWindow
             PaintWorld.IsEnabled=supported && world.Maps.All(m=>m.Image!=null);
             ToolTip.SetTip(PaintWorld,supported?"Sketch across map borders and preview before applying":
                 Draft!=null?"This preview is read-only. Open the generator to sketch terrain.":"Choose a generated project world first.");
-            _status.Text=$"{count} maps    ·    Drag to pan    ·    Scroll to zoom"+(View.Selected.Node!=null?"    ·    Double-click to edit":"    ·    Terrain preview only");
+            _status.Text=$"{count} {(count==1?"map":"maps")}    ·    Drag to pan    ·    Scroll to zoom"+(View.Selected.Node!=null?"    ·    Double-click to edit":"    ·    Terrain preview only");
             Inspect();
         }
         private async void Edit(Sheet m)

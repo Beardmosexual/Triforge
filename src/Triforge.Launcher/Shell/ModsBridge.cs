@@ -48,11 +48,10 @@ internal static class ModsBridge
     /// <summary>
     /// What to ask about before a profile is played: its mods turned on that have an update - not one the player skipped, nor
     /// one that needs a mod that cannot be had - with what it brings, and those the game will not load that no update mends.
-    /// The catalogue is read again if it was not lately, for a moment only: with no internet, what is known is enough.
+    /// With what is known of the catalogue: a game never waits for the internet. With no internet, only the library's.
     /// </summary>
     public static object BeforePlay(Profile p)
     {
-        System.Threading.Tasks.Task.Run(() => Catalog.Refresh()).Wait(2500);
         var lib = Library.All();
         var on = p.Mods.Where(m => !m.Off).ToList();
         var updates = on.Select(m => (m, to: UpdateFor(p, m, lib)?.Version, stuck: GameApi.Loads(m.Api) == false))
@@ -82,9 +81,11 @@ internal static class ModsBridge
             .OrderByDescending(v => v.Version, Comparer<string>.Create(Versions.Compare)).Select(v => (object)new { version = v.Version, changes = v.Changes }).ToArray();
     }
 
-    // whether everything that version of a mod needs can be had
+    // whether that version of a mod and everything it needs can be had
     private static bool CanHave(string id, string version)
     {
+        if (Library.Find(id, version) == null && Catalog.Offline)
+            return false;
         if (Catalog.Find(id) is not { } m || m.Find(version) is not { } v)
             return true;
         Catalog.Plan(m, v, out var missing, out var newer);
@@ -605,7 +606,7 @@ internal static class ModsBridge
         if (update.FromCatalogue)
         {
             try { Fetch(installed.Id, update.Version, tell); }
-            catch (InvalidDataException ex) { return ex.Message; }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { return ex.Message; }
             m = Library.Find(installed.Id, update.Version);
         }
         else

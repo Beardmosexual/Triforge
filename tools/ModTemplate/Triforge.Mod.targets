@@ -195,6 +195,6 @@
   <!-- the same file on Linux and macOS, for dotnet run and the editors that read it (written by the script: there,
        MSBuild makes a / of every \ it writes) -->
   <Target Name="TriforgeLaunchSettingsHere" AfterTargets="_CheckForInvalidConfigurationAndPlatform" Condition="'$(_TfWindows)' != 'true' and '$(DesignTimeBuild)' != 'true'">
-    <Exec Command="$(_TfSetup) --mode launch" EnvironmentVariables="TRIFORGE_LAUNCH_EXE=$(TriforgeExe);TRIFORGE_LAUNCH_ARGS=$(TriforgeArgs)" />
+    <Exec Command="$(_TfSetup) --mode launch --exe &quot;$(TriforgeExe)&quot; --mods &quot;$(TriforgeModsDir.TrimEnd($(_TfS)))&quot; --build &quot;$(TriforgeBuild)&quot; --config &quot;$(Configuration)&quot;" />
   </Target>
 </Project>

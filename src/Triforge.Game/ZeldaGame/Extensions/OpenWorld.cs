@@ -32,6 +32,7 @@ public static class OpenWorld
     private static bool s_building, s_switching;
     private static readonly bool[] s_dirty = new bool[64];   // an area's part of s_map holds its live changes (cut bushes...)
     private static int s_musicIn = -1;        // frames before the new area's song starts (as Overworld_FinalizeEntryOntoScreen)
+    private static bool s_songByWoods;        // ... Link having crossed the woods' edge: by the rules of the C's other transition
 
     /// <summary>A fade between two areas that do not look alike runs (the C's mosaic transition, without its mosaic).</summary>
     public static bool PlainFade;
@@ -1223,23 +1224,26 @@ public static class OpenWorld
             sound_effect_ambient = 0x80;
         g_ram[0x8A] = (byte)to;    // BYTE(overworld_screen_index)
         g_ram[0x40A] = (byte)to;   // BYTE(overworld_area_index)
+        // The woods are entered and left by the C's other transition (the picture breaks up), which has rules of its own for the music.
+        bool byWoods = (oldScreen & 0x3f) == 0 || (to & 0x3f) == 0;
         if (Overworld.MusicByRules)   // (a version with no song list, or a mod that chooses by the place)
         {
             Overworld.OverworldTransition_SongByRules(oldScreen, (byte)to);
-            // The woods' edge is a mosaic transition in the C, and these rules change the song only there.
-            if ((from & 0x3f) == 0 || (to & 0x3f) == 0)
-                Overworld.WoodsEdge_FadeSongByRules();
-            s_musicIn = music_control == 0xf1 ? 48 : s_musicIn;
+            if (byWoods)
+                Overworld.MosaicTransition_FadeSongByRules(always: true);
+            if (byWoods || music_control == 0xf1)
+                (s_musicIn, s_songByWoods) = (kSongLeaves, byWoods);
         }
-        else if (!GameHost.IsBunnyWorld(savegame_is_darkworld != 0) || GameHost.StoryAnswer(GameHost.kStoryMoonPearl, link_item_moon_pearl != 0))
+        else
         {
             byte music = Get_overworld_music(to);
-            if ((music & 0xf0) == 0)
+            bool hears = !GameHost.IsBunnyWorld(savegame_is_darkworld != 0) || GameHost.StoryAnswer(GameHost.kStoryMoonPearl, link_item_moon_pearl != 0);
+            if (hears && (music & 0xf0) == 0)
                 sound_effect_ambient = 5;
-            if (!Audio.ZeldaIsPlayingMusicTrack((byte)(music & 0xf)))
+            if ((hears || byWoods) && !Audio.ZeldaIsPlayingMusicTrack((byte)(music & 0xf)))
             {
                 music_control = 0xf1;
-                s_musicIn = 48;
+                s_musicIn = kSongLeaves;
             }
         }
         Overworld.Overworld_LoadGFXAndScreenSize();
@@ -1301,21 +1305,34 @@ public static class OpenWorld
         Tagalong.Follower_Disable();
     }
 
+    private const int kSongLeaves = 48;   // the frames the song of the area left fades out for
+
     private static void TickMusic()
     {
         if (s_musicIn < 0 || --s_musicIn > 0)
             return;
         s_musicIn = -1;
+        byte before = music_control;
         if (Overworld.MusicByRules)   // (a version with no song list, or a mod that chooses by the place)
         {
-            if (music_unk1 == 0xf1)
-                music_control = Overworld.WalkedInSongByRules();
-            return;
+            if (s_songByWoods)
+            {
+                last_music_control = music_unk1;   // (as Module09_FadeBackInFromMosaic)
+                Overworld.MosaicTransition_SongByRules();
+            }
+            else if (music_unk1 == 0xf1)
+                music_control = Overworld.OverworldSongByRules();
         }
-        byte m = Get_overworld_music((byte)overworld_screen_index);
-        sound_effect_ambient = (byte)(m >> 4);
-        if (music_unk1 == 0xf1)
-            music_control = (byte)(m & 0xf);
+        else
+        {
+            byte m = Get_overworld_music((byte)overworld_screen_index);
+            sound_effect_ambient = (byte)(m >> 4);
+            if (music_unk1 == 0xf1)
+                music_control = (byte)(m & 0xf);
+        }
+        // no change of picture hides its first notes: it comes up from silence, as the other one left
+        if (music_unk1 == 0xf1 && music_control != before && music_control is not 0 and < 0xf0)
+            AudioMix.RaiseSong(music_control);
     }
 
     // An area left with its changes (cut bushes...) gets its fresh map back once the view no longer shows it, as the

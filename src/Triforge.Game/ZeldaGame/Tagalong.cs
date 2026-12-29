@@ -715,8 +715,8 @@ public static partial class Tagalong
 
         int spr_offs =
             (link_y_coord == yin && (ain & 3) == 0 || link_y_coord < yin) ?
-                kTagalongDraw_SprOffs0[sort_sprites_setting] >> 2 :
-                kTagalongDraw_SprOffs1[sort_sprites_setting] >> 2;
+                kTagalongDraw_SprOffs0[PlayerOam.SpriteSort] >> 2 :
+                kTagalongDraw_SprOffs1[PlayerOam.SpriteSort] >> 2;
         oam_ext_cur_ptr = (ushort)(0xa20 + spr_offs);
         oam_cur_ptr = (ushort)(0x800 + spr_offs * 4);
 

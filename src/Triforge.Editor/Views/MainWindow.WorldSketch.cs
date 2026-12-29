@@ -145,7 +145,7 @@ public sealed partial class MainWindow
             if(!Live)
             {
                 Keep.UnionWith(Base.Approaches);Keep.UnionWith(Base.Road);
-                foreach(var h in Base.Hubs)Guard(h,2);
+                foreach(var h in Base.Hubs)Guard(h,3);
                 foreach(var p in Base.Ramps)Guard(p,1);
                 return;
             }
@@ -255,7 +255,7 @@ public sealed partial class MainWindow
             int next=1+world.Tilesets.Max(t=>t.Id);
             sources[next]=WriteRegion(plan,n,canvas,map,world,decor,next,patch);
             // Keep shared sheets and any sheet referenced by another map.
-            if(!world.Maps.Any(m=>m.Tileset==old) && world.Tilesets.Any(t=>t.Id==old && t.Picture==$"{BookTileset.Folder}/blend-{map.Id}-{old}.png"))
+            if(!world.Maps.Any(m=>m.Tileset==old) && world.Tilesets.Any(t=>t.Id==old && t.Picture==BookTileset.BlendOf(map.Id,old)))
                 world.Tilesets.RemoveAll(t=>t.Id==old);
         }
         var step=Begin("Paint world terrain",["world","decor"],MapNode.None,session:false);

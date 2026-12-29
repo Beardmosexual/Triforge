@@ -24,8 +24,15 @@ public sealed class Rom
     /// <summary>The ROM a hack's patch was put on (<see cref="Patched"/>); null for a ROM as it is.</summary>
     public Rom Base { get; private init; }
 
-    /// <summary>A hack of the game: <paramref name="original"/> with its patch (IPS) put on it, in memory.</summary>
-    public static Rom Patched(Rom original, byte[] ips) => new(Ips.Apply(original._rom, ips)) { Base = original };
+    /// <summary>The file is a patch <see cref="Patched"/> can put on a ROM.</summary>
+    public static bool IsPatch(ReadOnlySpan<byte> file) => Ips.Is(file) || Ups.Is(file);
+
+    /// <summary>The ends of these files' names.</summary>
+    public static readonly string[] PatchExtensions = { ".ips", ".ups" };
+
+    /// <summary>A hack of the game: <paramref name="original"/> with its patch (IPS or UPS) put on it, in memory.</summary>
+    public static Rom Patched(Rom original, byte[] patch) =>
+        new(Ups.Is(patch) ? Ups.Apply(original._rom, patch) : Ips.Apply(original._rom, patch)) { Base = original };
 
     /// <summary>Its bytes, without a copier's header.</summary>
     public byte[] ToArray() => (byte[])_rom.Clone();

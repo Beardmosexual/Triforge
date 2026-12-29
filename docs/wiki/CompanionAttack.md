@@ -13,7 +13,7 @@ One thing a [Companion](Companion) does to a foe, or for Link: a blow, a shot, a
 var fairy = ctx.AddCompanion("fairy", "Fairy");
 fairy.Attacks.Add(CompanionAttack.Heal(hearts: 1));
 // sleep dust: no blow at all, all within reach fall asleep
-fairy.Attacks.Add(new CompanionAttack { Range = 40, Rest = 300, Does = (c, foe) => foe.Statuses.Give(Game.Statuses.Frozen) });
+fairy.Attacks.Add(new CompanionAttack { Range = 40, Rest = 300, Does = (c, foe) => foe?.Statuses.Give(Game.Statuses.Frozen) });
 ```
 
 **Reached with** `Game.Companions.Fell[...].Attacking`

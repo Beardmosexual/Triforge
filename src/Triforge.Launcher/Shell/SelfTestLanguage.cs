@@ -58,6 +58,9 @@ internal static class SelfTestLanguage
             var some = new List<Language.Choice> { new("es", "Español", ""), new("pt-BR", "Português (Brasil)", "") };
             check("the system's language, or a close one", Language.For(some, "es-MX")?.Code == "es" && Language.For(some, "pt-br")?.Code == "pt-BR"
                                                              && Language.For(some, "pt")?.Code == "pt-BR" && Language.For(some, "fr-FR") == null);
+            some.Add(new("es-419", "Español (Latinoamérica)", ""));
+            check("the Spanish of Latin America, for its countries", Language.For(some, "es-MX")?.Code == "es-419" && Language.For(some, "es-419")?.Code == "es-419"
+                                                                       && Language.For(some, "es-ES")?.Code == "es" && Language.For(some, "es")?.Code == "es");
             Languages.Choose("zz");
             Languages.RemoveOwn();
             check("the language added, taken away", !Languages.All.Exists(c => c.Code == "zz") && LauncherSettings.Current.Language == null);

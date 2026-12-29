@@ -12,6 +12,9 @@ quest.Reward(LootThing.Item(ReceiptId.OneHundredRupees));
 quest.Start();
 ```
 
+Called while your mod loads, `Start` begins the quest in every game file, once. Call it later, when Link speaks to someone or finds something, for a quest that begins there. With `Offered`, the player takes it on
+from the quests' page.
+
 ## Goals
 
 | Goal | Done when |
@@ -24,7 +27,8 @@ quest.Start();
 | `On` | An event of the game or of a mod comes, so many times |
 | `When`, `Own` | Your own rule, or your own count |
 
-A goal can be `Optional` or `Hidden`. With `Any` one goal of a step is enough. `QuestStep.Next` names the step that follows, so a quest can split.
+A goal can be `Optional` or `Hidden`. With `Any` one goal of a step is enough. `QuestStep.Next` names the step that follows, so a quest can split. Give each step an `Id`: the game file keeps the step a player is at by that name, so you can put another one before it in a later version of your
+mod. Without one it is kept by its number.
 
 ## The quest itself
 

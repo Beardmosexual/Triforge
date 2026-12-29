@@ -35,6 +35,7 @@ public sealed class TriforgeEngine : Game
     private readonly Host.TestCover _testCover = new();   // the GD Editor's test getting ready: a loading screen over the game
     private readonly AutoTest _autoTest = AutoTest.FromCommandLine();
     private readonly TestRun _testRun = new();
+    private readonly OptionsTour _optionsTour = OptionsTour.Asked();
     private readonly DeterminismTest _determinism = new();   // --TF_DETERMINISM
     private uint _pictures;   // pictures drawn (the tests' --TF_SHOTPICTURES)
     private readonly SceneMaker _sceneMaker = SceneMaker.Requested();   // --TF_PREVIEWSCENE: this run makes a preview's scene
@@ -191,11 +192,12 @@ public sealed class TriforgeEngine : Game
         BugReport.FromCommandLine();
     }
 
-    private SpeedTest NewSpeedTest() => new(GraphicsDevice, _display, _audio.Lock, ApplyLiveSettings, () => _scenes?.Making != true);
+    private SpeedTest NewSpeedTest() => new(GraphicsDevice, _display, _audio.Lock, ApplyLiveSettings, () => _scenes?.Making != true)
+        { TestSlow = LaunchArgs.Get("TF_SPEEDTEST")?.Split(',') is [_, var slow] ? slow : null };
     private BenchmarkRun NewBenchmark(Api.Benchmark benchmark, Api.BenchmarkOptions options, Api.BenchmarkTarget tried) =>
         new(benchmark, options, GraphicsDevice, _display, _audio.Lock, ApplyLiveSettings, () => _scenes?.Making != true, tried);
     private long _drawing;   // when the picture was begun (the speed test's, a benchmark's)
-    private uint? _speedAt = uint.TryParse(LaunchArgs.Get("TF_SPEEDTEST"), out uint frame) ? frame : null;
+    private uint? _speedAt = uint.TryParse(LaunchArgs.Get("TF_SPEEDTEST")?.Split(',')[0], out uint frame) ? frame : null;
 
     // Escape: the pause menu (HD), saving, resetting and quitting through the game's own paths.
     // ask: "Reset" / "Quit" opens it on that question (Ctrl+R, closing the window).
@@ -447,7 +449,7 @@ public sealed class TriforgeEngine : Game
         // the editor's test getting ready (a loading screen over it): the game's start and the way there run at once
         bool covered = Host.TestCover.Hiding && !_testRun.Active;
         if (covered || _sceneMaker != null)
-            _clock.GameFrames = maxFrames = 120;
+            _clock.GameFrames = maxFrames = _sceneMaker?.Frames ?? 120;
         _testCover.Update();
         bool readying = SpeedTest.Running?.Readying == true;   // (the way to a place of the speed test, unseen)
         if (readying)
@@ -469,17 +471,19 @@ public sealed class TriforgeEngine : Game
             if (_sceneMaker != null)
                 inputs = _input.GameButtons(_sceneMaker.Buttons(_runner.FrameCount));
             RunGameFrame(inputs, speed, covered || skipped || readying || _sceneMaker != null || _clock.Rate < 1);
+            if (_sceneMaker != null)
+            {
+                _sceneMaker.AfterFrame(_runner.FrameCount, _display.SnesWidth, _display.SnesHeight);
+                if (_sceneMaker.Done)
+                    break;
+            }
         }
         if (ran != 0)
             _sidePanel.AfterFrames();
-        if (_sceneMaker != null)
+        if (_sceneMaker is { Done: true })
         {
-            _sceneMaker.AfterFrames(_runner.FrameCount, _display.SnesWidth, _display.SnesHeight);
-            if (_sceneMaker.Done)
-            {
-                _exitConfirmed = true;
-                Exit();
-            }
+            _exitConfirmed = true;
+            Exit();
         }
         if (ran == maxFrames && _clock.GameFrames > 1)
             _clock.GameFrames = 1;   // too slow to keep up: drop the backlog instead of running in bursts
@@ -598,6 +602,11 @@ public sealed class TriforgeEngine : Game
                 TestRun.SavePicture(GraphicsDevice, shot);
                 _panel.ShotSaved(shot);
             }
+        }
+        if (_optionsTour?.Drawn(GraphicsDevice) == true)
+        {
+            _exitConfirmed = true;
+            Exit();
         }
         // (--TF_SHOTPICTURES=1: the shots' numbers count the pictures drawn, the game's paused frames too: a screen over it)
         _pictures++;

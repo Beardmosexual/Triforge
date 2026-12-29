@@ -8,12 +8,15 @@ namespace Triforge.Api;
 /// Floors that are different each time: the mod gives rooms and rules, and gets a floor of them, all connected, with a way from the start to the
 /// exit, locked doors whose keys can always be reached first, and side rooms. Stepping on the exit leads to the next one.
 /// <code>
+/// using Microsoft.Xna.Framework.Input;
+///
 /// var floor = ctx.AddRandomFloor("cellar", Game.World.Rooms.NewId(0x14));
 /// floor.LookLike(Game.World.Rooms[RoomId.KakarikoElderHouseWest]);
 /// floor.Add("hall");
 /// floor.Add("vault", room => room.Torches.Add(new RoomTorch(30, 30))).Part = FloorPart.DeadEnd;
 /// floor.Locks = 1;
-/// floor.Begin();      // Link is on the first one
+/// ctx.AddControl("cellar", "Go down to the cellar", "Floors that are never the same.", ControlInput.OfKey(Keys.G), null)
+///     .Pressed.Subscribe(() => floor.Begin());      // Link is on the first one
 /// </code>
 /// Every step can be the mod's: which rooms fit where, the plan before it is built, each room as it is built, the exit, the map.
 /// </summary>
@@ -28,7 +31,12 @@ public sealed class RandomFloor
     /// <summary>The mod's id and its own: "MyMod.cellar".</summary>
     public string FullId => Mod == null ? Id : $"{Mod.Id}.{Id}";
     /// <summary>Its name to show.</summary>
-    public string Name { get; set; }
+    public string Name { get => _name; set { _name = value; if (Dungeon != null) Dungeon.Name = value; } }
+    private string _name;
+    /// <summary>
+    /// The dungeon its rooms are of: small keys, big key, map and compass of its own, and the map X opens. Each new floor begins with none of them.
+    /// </summary>
+    public ModDungeon Dungeon { get; internal set; }
     /// <summary>The first of the new rooms it uses: <see cref="Width"/> across and <see cref="Height"/> down from there are its own.</summary>
     public RoomId TopLeft { get; }
 
@@ -151,8 +159,12 @@ public sealed class RandomFloor
     public RandomFloorPlan Make(long? seed = null, int level = 1) => FloorRunner.Make(this, seed ?? (long)(GameRandom.Instance.NextDouble() * int.MaxValue), level, asNew: true);
 
     /// <summary>A run begins: the first floor is made, and Link is at its start.</summary>
+    /// <param name="seed">What it is made of; null: the game's dice.</param>
+    /// <exception cref="InvalidOperationException">Link is not walking around: there is no game yet while the mod loads.</exception>
     public RandomFloorPlan Begin(long? seed = null)
     {
+        if (!WorldRegistry.Instance.IsPlaying)
+            throw new InvalidOperationException($"the random floor '{FullId}' begins while Link walks around, not before");
         var plan = Make(seed);
         Enter();
         return plan;
@@ -201,9 +213,15 @@ public sealed class RandomFloorRegistry : IEnumerable<RandomFloor>
         if (Find(f.FullId) != null)
             throw new ArgumentException($"the random floor '{f.FullId}' was already added", nameof(id));
         FloorRunner.Install();
+        f.Dungeon = DungeonRegistry.Instance.Create(mod, "Floor_" + id);
+        f.Dungeon.Name = f.Name;
         _all.Add(f);
         return f;
     }
+
+    // The one a room is of; null: of none.
+    internal RandomFloor Of(int room) => _all.FirstOrDefault(f => room >> 8 == (int)f.TopLeft >> 8 && (room & 15) - ((int)f.TopLeft & 15) is >= 0 and var x && x < f.Width &&
+        (room >> 4 & 15) - ((int)f.TopLeft >> 4 & 15) is >= 0 and var y && y < f.Height);
 
     /// <summary>Every one.</summary>
     public IEnumerator<RandomFloor> GetEnumerator() => _all.GetEnumerator();

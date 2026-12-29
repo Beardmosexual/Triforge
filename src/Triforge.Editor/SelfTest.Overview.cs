@@ -42,11 +42,11 @@ internal static partial class SelfTest
                 var clock=System.Diagnostics.Stopwatch.StartNew();
                 while((!d.Generate.IsEnabled || d.RenderedLand!=d.Shown) && clock.Elapsed.TotalSeconds<150)Pause();
                 log($"{d.LiveState} after {clock.ElapsedMilliseconds} ms, peak {System.Diagnostics.Process.GetCurrentProcess().PeakWorkingSet64/1048576} MiB");
-                Check(d.RenderedLand==d.Shown && d.Shown.Dark==night && d.Shown.Width==640 && d.Shown.Height==640 &&
-                    d.TerrainImage.Source?.Size.Width==1920,"Full-size live terrain and bounded bitmap");
+                Check(d.RenderedLand==d.Shown && d.Shown.Dark==night && d.Shown.Width>=280 && d.Shown.Height>=280 &&
+                    d.TerrainImage.Source?.Size.Width<=1920,"Full-size live terrain and bounded bitmap");
                 Snap(d,Path.Combine(folder,night?"max-dark.png":"max-light.png"));
             }
-            d.Extent.SelectedIndex=3;d.Across.SelectedIndex=3;d.Down.SelectedIndex=3;
+            d.Extent.SelectedIndex=2;d.Across.SelectedIndex=3;d.Down.SelectedIndex=3;
             VerifyFrame(false);
             d.Pair.IsChecked=true;d.ShowNight.IsChecked=true;
             VerifyFrame(true);

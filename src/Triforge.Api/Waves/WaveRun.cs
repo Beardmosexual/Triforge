@@ -25,6 +25,7 @@ public sealed class WaveRun
     internal readonly List<int> Pending = new();     // entries of the wave (or the budget's choices) still to come
     internal readonly List<Comer> Coming = new();    // announced where they appear
     internal readonly List<(int Entry, Sprite Sprite)> There = new();
+    internal readonly HashSet<Sprite> Far = new();   // alive and out of sight the frame before
     internal int Came, Wait, Room, AreaNumber;
 
     internal WaveRun(WaveSet waves, int number) => (Waves, Number) = (waves, number);

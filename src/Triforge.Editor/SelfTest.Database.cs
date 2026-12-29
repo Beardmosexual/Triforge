@@ -247,6 +247,11 @@ internal static partial class SelfTest
             var tf = Triforge.Editor.Engine.TablesFile.Read(Path.ChangeExtension(assets, ".tables"));
             bool same = tf.Tables.TryGetValue("kSpriteTilesets", out var tb) && Enumerable.Range(0, 144).All(i => Enumerable.Range(0, 4).All(k => tb[i * 4 + k] == sm.Sets[i][k]));
             Log($"sets: saved: zelda3_assets.tables {(File.Exists(Path.ChangeExtension(assets, ".tables")) ? "written" : "missing")}, language {tf.Language}, code {tf.Code}, its kSpriteTilesets = the editor's {same}");
+            // (the data opened again: the sets changed are there, not the game's own)
+            Pump(GameEngine.Start(assets));
+            var again = Triforge.Editor.Engine.SpriteSetsModel.Load();
+            Pump(again);
+            Log($"sets: opened again: as saved {Enumerable.Range(0, 144).All(i => again.Result.Sets[i].SequenceEqual(sm.Sets[i]))}");
         }
         Log($"database: saved {saved}; read back: {spr.Name} {sprOk} ({sprA[spr.Index].Length} bytes), {hud.Name} {hudOk} ({sprA[hud.Index].Length} bytes, compressed), {bg.Name} {bgOk} ({bgA[bg.Index].Length} bytes, compressed); the other sheets untouched {othersSame}");
     }

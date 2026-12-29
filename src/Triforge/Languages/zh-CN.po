@@ -148,8 +148,40 @@ msgid "File {0}"
 msgstr "存档 {0}"
 
 #. the launcher
-msgid "Not for this version of Triforge"
-msgstr "与此版本的 Triforge 不兼容"
+msgid "Needs an update from its author"
+msgstr ""
+
+#. the launcher
+msgid "Needs a newer Triforge"
+msgstr ""
+
+#. the launcher
+msgid "{0} will not load: it needs an update from its author."
+msgstr ""
+
+#. the launcher
+msgid "{0} will not load: it needs a newer Triforge."
+msgstr ""
+
+#. the launcher
+msgid "{0} mods will not load with this version of Triforge."
+msgstr ""
+
+#. the launcher
+msgid "Press Play to choose what to do, or turn it off."
+msgstr ""
+
+#. the launcher
+msgid "Press Play to choose what to do, or turn them off."
+msgstr ""
+
+#. the launcher
+msgid "{0} {1} will not load with this version of Triforge."
+msgstr ""
+
+#. the launcher
+msgid "Off with {0}: this mod is made for the original game."
+msgstr ""
 
 #. the launcher
 msgid "From the catalogue"
@@ -194,6 +226,10 @@ msgstr "取消"
 #. the launcher
 msgid "That did not work"
 msgstr "操作失败"
+
+#. the launcher
+msgid "Or a patch of the USA version, .ips, .ups or .zip"
+msgstr ""
 
 #. the launcher
 msgid "Your ROM, a file on this phone"
@@ -496,6 +532,10 @@ msgid "Swedish"
 msgstr "瑞典语"
 
 #. the launcher
+msgid "Russian"
+msgstr ""
+
+#. the launcher
 msgid "Portuguese"
 msgstr "葡萄牙语"
 
@@ -639,6 +679,14 @@ msgstr "我的模组"
 msgid "Browse"
 msgstr "浏览"
 
+#. the launcher; a benchmark's results: a tab
+msgid "Settings"
+msgstr "设置"
+
+#. the launcher
+msgid "Back to {0}"
+msgstr "返回 {0}"
+
 #. the launcher
 msgid "Minimize"
 msgstr "最小化"
@@ -654,10 +702,6 @@ msgstr "关闭"
 #. the launcher
 msgid "Pages"
 msgstr "页面导航"
-
-#. the launcher; a benchmark's results: a tab
-msgid "Settings"
-msgstr "设置"
 
 #. the launcher
 msgid "Playing…"
@@ -676,8 +720,8 @@ msgid "No game file yet: a new adventure starts."
 msgstr "还没有存档，可以开始新的冒险。"
 
 #. the launcher
-msgid "Last game: file {0} “"
-msgstr "上次游玩：存档 {0}“"
+msgid "Last game: file {0}"
+msgstr "上次游玩：存档 {0}"
 
 #. the launcher
 msgid "See what is new"
@@ -700,6 +744,14 @@ msgid "Update"
 msgstr "更新"
 
 #. the launcher
+msgid "Downloading…"
+msgstr "下载中…"
+
+#. the launcher
+msgid "{0} is installed next."
+msgstr ""
+
+#. the launcher
 msgid "Close the game first"
 msgstr "先关闭游戏"
 
@@ -712,16 +764,116 @@ msgid "Updating to Triforge {0}"
 msgstr "正在将 Triforge 更新至 {0}"
 
 #. the launcher
-msgid "Downloading…"
-msgstr "下载中…"
-
-#. the launcher
 msgid "Triforge was not updated"
 msgstr "Triforge 未更新"
 
 #. the launcher
 msgid "Open the download page"
 msgstr "打开下载页面"
+
+#. the launcher
+msgid "No newer Triforge was found. Check your internet connection, or try again later."
+msgstr ""
+
+#. the launcher
+msgid "Your profiles, game files and mods stay as they are."
+msgstr "你的配置、游戏存档和模组都会保持原样。"
+
+#. the launcher
+msgid "Get it from its download page."
+msgstr ""
+
+#. the launcher
+msgid "Update Triforge"
+msgstr ""
+
+#. the launcher
+msgid "This mod cannot be installed"
+msgstr ""
+
+#. the launcher
+msgid "{0} {1} uses modding API {2}, which this Triforge no longer supports."
+msgstr ""
+
+#. the launcher
+msgid "It needs an update from its author."
+msgstr ""
+
+#. the launcher
+msgid "Update Triforge to install this mod"
+msgstr ""
+
+#. the launcher
+msgid "{0} {1} was made for a newer Triforge than yours ({2})."
+msgstr ""
+
+#. the launcher
+msgid "Made for a newer Triforge than yours."
+msgstr ""
+
+#. the launcher
+msgid "{0} will not load"
+msgstr ""
+
+#. the launcher
+msgid "Some mods will not load"
+msgstr "部分模组无法加载"
+
+#. the launcher
+msgid "Play with it off"
+msgstr ""
+
+#. the launcher
+msgid "Play with them off"
+msgstr ""
+
+#. the launcher
+msgid "One of your mods has an update"
+msgstr ""
+
+#. the launcher
+msgid "{0} of your mods have updates"
+msgstr ""
+
+#. the launcher
+msgid "Skip these versions"
+msgstr ""
+
+#. the launcher
+msgid "Play without updating"
+msgstr ""
+
+#. the launcher
+msgid "Update and play"
+msgstr ""
+
+#. the launcher
+msgid "What is new"
+msgstr "更新内容"
+
+#. the launcher
+msgid "Playing online? Everyone needs the same versions of each mod."
+msgstr ""
+
+#. the launcher
+msgid "Will not load until it is updated."
+msgstr ""
+
+#. the launcher
+msgid "Updating the mods"
+msgstr "正在更新模组"
+
+#. the launcher
+msgid "Updated, with problems"
+msgstr "更新完成，部分模组遇到问题"
+
+#. the launcher
+msgid "The mods could not be updated"
+msgstr "无法更新模组"
+
+#. the launcher; a game file saved with other mods
+msgid "Play anyway"
+msgstr "继续游戏"
 
 #. the launcher
 msgid "✓ Triforge {0} is installed"
@@ -750,10 +902,6 @@ msgstr "立即更新"
 #. the launcher
 msgid "You have the Triforge made for old 32-bit computers. Yours can run the 64-bit one: faster, and with room for more mods."
 msgstr "你当前使用的是为旧款 32 位电脑制作的 Triforge。你的电脑可以运行 64 位版本：速度更快，也能容纳更多模组。"
-
-#. the launcher
-msgid "Your profiles, game files and mods stay as they are."
-msgstr "你的配置、游戏存档和模组都会保持原样。"
 
 #. the launcher
 msgid "Your profiles' folder cannot be found."
@@ -1011,10 +1159,6 @@ msgstr "当前保留版本：{0}"
 msgid "Update available: {0}"
 msgstr "有可用更新：{0}"
 
-#. the launcher
-msgid "What is new"
-msgstr "更新内容"
-
 #. the launcher; the options: turning the debug mode on
 msgid "Turn on"
 msgstr "开启"
@@ -1034,18 +1178,6 @@ msgstr "此配置中没有模组。"
 #. the launcher
 msgid "It plays the original game, as it was. Find mods in Browse, or install one you already have from My mods."
 msgstr "按原样游玩原版游戏。可在“浏览”中查找模组，或从“我的模组”安装已有模组。"
-
-#. the launcher
-msgid "{0} Look for an update, or turn {1} off."
-msgstr "{0} 请检查是否有更新，或关闭 {1}。"
-
-#. the launcher
-msgid "{0} was made for another version of Triforge and will not load."
-msgstr "{0} 是为其他版本的 Triforge 制作的，因此无法加载。"
-
-#. the launcher
-msgid "{0} mods were made for another version of Triforge and will not load."
-msgstr "{0} 个模组是为其他版本的 Triforge 制作的，因此无法加载。"
 
 #. the launcher
 msgid "Search this profile's mods"
@@ -1228,10 +1360,6 @@ msgid "This mod"
 msgstr "此模组"
 
 #. the launcher
-msgid "Back to {0}"
-msgstr "返回 {0}"
-
-#. the launcher
 msgid "(installed with it)"
 msgstr "（与其一同安装）"
 
@@ -1314,14 +1442,6 @@ msgstr "安装旧版本可让配置继续使用该版本，方便加入使用同
 #. the launcher
 msgid "No notes about its versions."
 msgstr "没有关于其版本的说明。"
-
-#. the launcher
-msgid "{0} {1} was made for another version of Triforge and will not load.{2}"
-msgstr "{0} {1} 是为其他版本的 Triforge 制作的，因此无法加载。{2}"
-
-#. the launcher
-msgid "Look for another version in the Versions tab."
-msgstr "在“版本”选项卡中查找其他版本。"
 
 #. the launcher
 msgid "Picture {0}, bigger"
@@ -1498,10 +1618,6 @@ msgstr "你的配置位于此电脑上"
 #. the launcher
 msgid "Still open on another computer?"
 msgstr "仍在另一台电脑上打开？"
-
-#. the launcher; a game file saved with other mods
-msgid "Play anyway"
-msgstr "继续游戏"
 
 #. the launcher
 msgid "Look again"
@@ -1700,16 +1816,12 @@ msgid "New games"
 msgstr "新存档"
 
 #. the launcher
+msgid "Original game"
+msgstr "原版游戏"
+
+#. the launcher
 msgid "Reading the game's options…"
 msgstr "正在读取游戏选项…"
-
-#. the launcher
-msgid "{0}: previous choice"
-msgstr "{0}：上一个选项"
-
-#. the launcher
-msgid "{0}: next choice"
-msgstr "{0}：下一个选项"
 
 #. the launcher
 msgid "Not the original game's"
@@ -1734,18 +1846,6 @@ msgstr "适用于新的游戏存档。"
 #. the launcher
 msgid "Back to the original game's"
 msgstr "恢复原版设置"
-
-#. the launcher
-msgid "Updating the mods"
-msgstr "正在更新模组"
-
-#. the launcher
-msgid "Updated, with problems"
-msgstr "更新完成，部分模组遇到问题"
-
-#. the launcher
-msgid "The mods could not be updated"
-msgstr "无法更新模组"
 
 #. the launcher
 msgid "✓ Updated: {0}"
@@ -1799,7 +1899,7 @@ msgstr "已添加“{0}”"
 msgid "Play it in this profile? (It can be chosen in any profile, as its game data.)"
 msgstr "要在此配置中游玩吗？也可以在其他配置中选择此游戏数据。"
 
-#. the launcher
+#. the launcher; the question where the controller's buttons are
 msgid "Not now"
 msgstr "暂不"
 
@@ -1824,18 +1924,22 @@ msgid "It can be added again from its ROM.{0}"
 msgstr "可通过其 ROM 再次添加。{0}"
 
 #. the launcher
-msgid "{0} {1} will not load"
-msgstr "无法加载 {0} {1}"
+msgid "{0} {1} needs a newer Triforge"
+msgstr ""
 
 #. the launcher
-msgid "Install anyway"
-msgstr "仍然安装"
+msgid "Install {0} instead"
+msgstr ""
 
 #. the launcher
-msgid "{0} {1} was made for another version of Triforge and will not load."
-msgstr "{0} {1} 是为其他版本的 Triforge 制作的，无法加载。"
+msgid "You have Triforge {0}. {1} {2} is the last one made for it."
+msgstr ""
 
-#. the launcher; the pause menu
+#. the launcher
+msgid "{0} needs {1}, made for a newer Triforge than yours ({2})."
+msgstr ""
+
+#. the launcher; the game; the pause menu
 msgid "Continue"
 msgstr "继续游戏"
 
@@ -1938,18 +2042,6 @@ msgstr "此页的所有选项都会恢复为原版设置。"
 #. the launcher; the touch screen's buttons moved (options, Touch)
 msgid "Reset"
 msgstr "重置"
-
-#. the launcher
-msgid "A mod will not load"
-msgstr "有一个模组无法加载"
-
-#. the launcher
-msgid "Some mods will not load"
-msgstr "部分模组无法加载"
-
-#. the launcher
-msgid "Look for an update among the profile's mods."
-msgstr "检查此配置中的模组是否有更新。"
 
 #. the launcher
 msgid "Create"
@@ -2335,7 +2427,7 @@ msgstr "上次备份：{0}"
 msgid "Where you are, what is next…"
 msgstr "记下当前进度和下一步计划…"
 
-#. the launcher
+#. the launcher; the game
 msgid "Choose one"
 msgstr "选择封面"
 
@@ -2448,10 +2540,6 @@ msgid "Original game: {0}."
 msgstr "原版设置：{0}。"
 
 #. the launcher
-msgid "Original game"
-msgstr "原版游戏"
-
-#. the launcher
 msgid "Add a .tfmod file"
 msgstr "导入 .tfmod 文件"
 
@@ -2518,14 +2606,6 @@ msgstr "模组类别：{0}"
 #. the launcher
 msgid "Mod"
 msgstr "模组"
-
-#. the launcher
-msgid "This mod was made for another version of Triforge and will not load.{0}"
-msgstr "此模组是为其他版本的 Triforge 制作的，无法加载。{0}"
-
-#. the launcher
-msgid "Another version may be in its versions, below."
-msgstr "可在下方的版本列表中寻找兼容版本。"
 
 #. the launcher
 msgid "Versions"
@@ -2692,6 +2772,10 @@ msgid "Your last game on another computer has not come here yet. Wait for your c
 msgstr "你在另一台电脑上进行的上一场游戏尚未同步到这里。请等待云盘完成同步。"
 
 #. the launcher
+msgid "{0} will not load with this version of Triforge. Press Play to choose what to do."
+msgstr ""
+
+#. the launcher
 msgid "This game data is no longer there."
 msgstr "此游戏数据已不存在。"
 
@@ -2702,6 +2786,22 @@ msgstr "无法读取此游戏数据。"
 #. the launcher
 msgid "The game data of your ROM could not be made."
 msgstr "无法从此 ROM 提取游戏数据。"
+
+#. the launcher
+msgid "This is a patch: it changes the USA version of A Link to the Past. Add your USA ROM first, then this file."
+msgstr ""
+
+#. the launcher
+msgid "This patch is not one Triforge knows, or it is damaged. Triforge plays: {0}."
+msgstr ""
+
+#. the launcher
+msgid "This .zip could not be read: it may be damaged. Download it again."
+msgstr ""
+
+#. the launcher
+msgid "There is no patch (.ips or .ups) in this .zip. If your ROM is in it, take it out first."
+msgstr ""
 
 #. the launcher
 msgid "This file is empty: it holds no game."
@@ -2900,8 +3000,8 @@ msgid "Your A Link to the Past ROM"
 msgstr "你的《塞尔达传说：众神的三角力量》ROM"
 
 #. the launcher
-msgid "SNES ROM"
-msgstr "超级任天堂 ROM"
+msgid "SNES ROM, or a patch"
+msgstr ""
 
 #. the launcher
 msgid "A game shared with the GD Editor"
@@ -3044,6 +3144,14 @@ msgid "The catalogue does not list this version."
 msgstr "模组目录中没有此版本。"
 
 #. the launcher
+msgid "{0} {1} needs a newer Triforge."
+msgstr ""
+
+#. the launcher
+msgid "{0} {1} needs an update from its author."
+msgstr ""
+
+#. the launcher
 msgid "this file is too big to be a mod"
 msgstr "此文件过大，无法作为模组"
 
@@ -3128,6 +3236,78 @@ msgid "Another version of the game"
 msgstr "游戏的另一个版本"
 
 #. the game
+msgid "Quests"
+msgstr ""
+
+#. the game
+msgid "No quests yet."
+msgstr ""
+
+#. the game
+msgid "To take on"
+msgstr ""
+
+#. the game
+msgid "Over"
+msgstr ""
+
+#. the game
+msgid "Hide on the HUD"
+msgstr ""
+
+#. the game
+msgid "Show on the HUD"
+msgstr ""
+
+#. the game
+msgid "Give up"
+msgstr ""
+
+#. the game
+msgid "Give this quest up? What was done of it is lost."
+msgstr ""
+
+#. the game
+msgid "Take it on"
+msgstr ""
+
+#. the game
+msgid "(if you like)"
+msgstr ""
+
+#. the game
+msgid "Reward"
+msgstr ""
+
+#. the game
+msgid "Link has to be standing or walking somewhere: in a room or outdoors, with no message open."
+msgstr ""
+
+#. the game
+msgid "The game cannot start in this place by itself (the Master Sword's glade, Zora's Domain). Go outside it and start there."
+msgstr ""
+
+#. the game
+msgid "Quest done"
+msgstr ""
+
+#. the game
+msgid "Quest failed"
+msgstr ""
+
+#. the game
+msgid "New best!"
+msgstr ""
+
+#. the game
+msgid "Best so far"
+msgstr ""
+
+#. the game
+msgid "Total"
+msgstr ""
+
+#. the game
 msgid "Where to?"
 msgstr "要去哪里？"
 
@@ -3156,8 +3336,36 @@ msgid "The hero as in the original game."
 msgstr "英雄形象与原版游戏相同。"
 
 #. the game
+msgid "Hold {0} to skip"
+msgstr ""
+
+#. the game
 msgid "Press Start"
 msgstr "按下 Start"
+
+#. the game
+msgid "A section cannot start here"
+msgstr ""
+
+#. the game
+msgid "The game makes a new game file with the items you have now and puts Link where he stands. Play the section, then press L3 or Tab: you can cut it and save it. The file holds the place, the items and the buttons you press, nothing of the game itself, so it can be part of a mod."
+msgstr ""
+
+#. the game
+msgid "Your own game ends here: go back and save it first if you want to keep it."
+msgstr "你的游戏进度会在此处结束：如果想保留进度，请先返回并保存。"
+
+#. the game
+msgid "Record a benchmark from here"
+msgstr ""
+
+#. the game
+msgid "Begin"
+msgstr ""
+
+#. the game
+msgid "A new benchmark"
+msgstr ""
 
 #. the game
 msgid "Choose a replay or a benchmark"
@@ -3186,10 +3394,6 @@ msgstr "在进度条上标出要播放的片段，剪去不需要的部分，然
 #. the game
 msgid "Not the same here as when it was recorded, so Link may go another way; look at each section before you save:"
 msgstr "此处的情况与录制时不同，因此林克可能会走另一条路线；保存前请查看每个片段："
-
-#. the game
-msgid "Your own game ends here: go back and save it first if you want to keep it."
-msgstr "你的游戏进度会在此处结束：如果想保留进度，请先返回并保存。"
 
 #. the game
 msgid "Close the benchmark editor?"
@@ -3236,6 +3440,10 @@ msgid "Making the benchmark:"
 msgstr "正在生成基准测试："
 
 #. the game
+msgid "These sections cannot be given to others"
+msgstr ""
+
+#. the game
 msgid "Save the benchmark"
 msgstr "保存基准测试"
 
@@ -3252,12 +3460,12 @@ msgid "Save"
 msgstr "保存"
 
 #. the game
-msgid "Saved in {0}:"
-msgstr "已保存到 {0}："
+msgid "A section of a mod's benchmark has to begin with a new game, so that the file holds nothing of the original one. In the benchmark editor, go to the place, press New game here, and play the section from there."
+msgstr ""
 
 #. the game
-msgid "Saved in this profile's benchmarks folder:"
-msgstr "已保存到此配置的基准测试文件夹："
+msgid "Saved in {0}:"
+msgstr "已保存到 {0}："
 
 #. the game
 msgid "The benchmark was not saved"
@@ -3266,6 +3474,18 @@ msgstr "基准测试未保存"
 #. the game
 msgid "No section is long enough: a second at least."
 msgstr "没有足够长的片段：至少需要 1 秒。"
+
+#. the game
+msgid "The benchmark was not made"
+msgstr ""
+
+#. the game
+msgid "Look at it before you give it"
+msgstr ""
+
+#. the game
+msgid "The game did not play these sections as you did: a mod may use chances of its own. Try it, and see whether Link goes the way you want."
+msgstr ""
 
 #. the game
 msgid "Not made."
@@ -3412,6 +3632,10 @@ msgid "New section"
 msgstr "新建片段"
 
 #. the game
+msgid "New game here"
+msgstr ""
+
+#. the game
 msgid "Try it"
 msgstr "试试看"
 
@@ -3462,6 +3686,10 @@ msgstr "无法播放此回放"
 #. the game
 msgid "Going to that moment..."
 msgstr "正在跳转到该时刻…"
+
+#. the game
+msgid "Play the section. L3 or Tab: done, back to the editor"
+msgstr ""
 
 #. the game
 msgid "The game is yours. L3 or Tab: back to the replay"
@@ -3891,6 +4119,10 @@ msgstr "速度过慢"
 msgid "{0}: {1} of 60 pictures a second at worst, {2} long pauses"
 msgstr "{0}：最低帧率为 {1}/60 帧/秒，长时间停顿 {2} 次"
 
+#. the speed test: a result, a picture quality that was not tried ({0}: the lighter one that was too slow)
+msgid "Too slow, as {0} is already"
+msgstr ""
+
 #. the speed test's results: a button
 msgid "Copy the details"
 msgstr "复制详情"
@@ -3920,12 +4152,20 @@ msgid "Make one"
 msgstr "创建测试"
 
 #. the benchmarks: a button
+msgid "Record one from here"
+msgstr ""
+
+#. the benchmarks: a button's help
+msgid "Go where a section should begin, then come here: the game makes a new game with your items in that place, and you play it. The file holds only the place, the items and the buttons, so this is the kind a mod can bring."
+msgstr ""
+
+#. the benchmarks: a button
 msgid "From what you just played"
 msgstr "根据刚才的游玩过程"
 
 #. the benchmarks: a button's help
-msgid "All that you played since you opened the game is there: play the places to measure, then come here. The benchmark editor opens: mark the sections to play, cut out what is not needed, save."
-msgstr "自打开游戏以来的游玩记录都在这里：先游玩要测量的场景，再回到这里。打开性能测试编辑器后，选中要测试的片段，删去不需要的部分，然后保存。"
+msgid "All that you played since you opened the game is there: play the places to measure, then come here. The benchmark editor opens: mark the sections to play, cut out what is not needed, save. It is for yourself: moments of the game are in the file."
+msgstr ""
 
 #. the benchmarks: a button
 msgid "From a replay file…"
@@ -4379,6 +4619,10 @@ msgstr "仅在帧率上限高于 60 时生效。"
 msgid "Works only with the Real world or the Parchment map."
 msgstr "仅在使用实景地图或羊皮纸地图时生效。"
 
+#. the options' help: a line for what Parallel Worlds does by itself
+msgid "Parallel Worlds always does this."
+msgstr ""
+
 #. the options' help: Wide camera
 msgid "Works only with a wide or taller screen."
 msgstr "仅在宽屏或加高画面时生效。"
@@ -4527,6 +4771,10 @@ msgstr "生命值"
 msgid "Floor, big bomb"
 msgstr "楼层／大炸弹倒计时"
 
+#. a piece of the HUD, its name: Parallel Worlds writes there where Link is (options, Video, Move the HUD)
+msgid "Name of the place"
+msgstr ""
+
 #. a piece of the HUD, its name: the mods' cards at the right (options, Video, Move the HUD)
 msgid "Messages of what is found"
 msgstr "物品发现提示"
@@ -4610,6 +4858,34 @@ msgstr "{0} 已保留给“{1}”，请选择其他输入。"
 #. the buttons (options, Controls, Change buttons)
 msgid "{0}: {1}. {2} gets {3} instead."
 msgstr "{0}：{1}。{2} 将改为绑定 {3}。"
+
+#. the question where the controller's buttons are
+msgid "Your controller's buttons"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "A, B, X and Y are not at the same places on every controller. Two presses, and the game knows where yours are."
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "Press the button on the right"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "Now the one at the bottom"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "That was another one. Press the button on the right"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "Done! This is where the game's buttons are"
+msgstr ""
+
+#. the question where the controller's buttons are
+msgid "It can be done later in the options, Controls: Find the button layout."
+msgstr ""
 
 #. the buttons (options, Controls, Change buttons)
 msgid "Up"
@@ -5523,6 +5799,22 @@ msgstr "可取消飞行"
 msgid "While choosing where the bird flies Link with the flute, pressing X cancels the trip and leaves Link where he was."
 msgstr "使用笛子选择小鸟的飞行地点时，按 X 可取消行程，让林克留在原地。"
 
+#. the options, tab GAME FILE, "Automatic translation"
+msgid "Automatic translation"
+msgstr ""
+
+#. the options, tab GAME FILE, "Automatic translation"
+msgid "Once Link has the Book of Mudora, press A to read the ancient Hylian texts, whatever item he has equipped. It works just as if he used the book: the Desert Palace opens, and the tablets of Ether and Bombos give their magic if he has the Master Sword. In the original game, the book must be equipped."
+msgstr ""
+
+#. the options, tab GAME FILE, "Left-handed Link"
+msgid "Left-handed Link"
+msgstr ""
+
+#. the options, tab GAME FILE, "Left-handed Link"
+msgid "Link always holds his sword and items in his left hand, and his shield on his right arm. In the original game, he swaps hands when he faces right. With the sword held out to the right, his shield now blocks from below instead of from above."
+msgstr ""
+
 #. the options, tab GAME FILE, "Achievements"
 msgid "Achievements are unlocked as this game file is played: the game's own and those of the mods. Each game file has its own. Off, nothing is unlocked and nothing pops up. They are listed in the pause menu."
 msgstr "游玩此游戏存档时会解锁成就，包括游戏本身和模组的成就。每个游戏存档的成就各自独立。关闭后不会解锁成就，也不会弹出提示。成就会列在暂停菜单中。"
@@ -6322,6 +6614,14 @@ msgstr "快进速度"
 #. the options, tab CONTROLS, "Turbo speed"
 msgid "How much faster the game runs while the turbo key is held. Two four or eight times the normal speed. The sound plays faster too like a fast forward."
 msgstr "按住加速键时游戏提速的幅度。可设为正常速度的 2、4 或 8 倍，声音也会像快进一样加快。"
+
+#. the options, tab CONTROLS, "Find the button layout"
+msgid "Find the button layout"
+msgstr ""
+
+#. the options, tab CONTROLS, "Find the button layout"
+msgid "Asks for two buttons of your controller, by their place, and sets Swap A/B and X/Y for it. For when A and B, or X and Y, are not where the game says, or after a change of controller."
+msgstr ""
 
 #. the options, tab CONTROLS, "Swap A/B and X/Y"
 msgid "Swap A/B and X/Y"
@@ -7446,6 +7746,10 @@ msgstr "德国"
 #. a version of the game
 msgid "Canada"
 msgstr "加拿大"
+
+#. a version of the game
+msgid "Parallel Worlds"
+msgstr ""
 
 #. the buttons (options, Controls, Change buttons)
 msgid "Choose a line, then press the new key or button. An input another button had moves to it."

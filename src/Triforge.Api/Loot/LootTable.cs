@@ -132,7 +132,9 @@ public sealed class LootTable
 
     private LootEntry Add(LootThing what, LootTable from, double weight, string id)
     {
-        id ??= Entries.Count.ToString();
+        for (int n = Entries.Count; id == null; n++)   // (its number, or the next one free after some were taken out)
+            if (Entry(n.ToString()) == null)
+                id = n.ToString();
         if (Entry(id) != null)
             throw new ArgumentException($"{FullId} has an entry '{id}' already");
         var e = new LootEntry(this, id, what, from, weight);

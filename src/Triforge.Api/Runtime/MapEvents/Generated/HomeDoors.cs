@@ -57,7 +57,6 @@ internal sealed partial class MapEventRunner
         if(_home==null && _street==null)return;
         var (ox,oy)=Origin(_map);
         int x=link_x_coord+8-ox,y=link_y_coord+16-oy;
-        void Paint(ModImage art,int u,int v)=>Game.Graphics.DrawWorldStanding(art,0,ox+u,oy+v,oy+v+20);
         if(_street!=null)
         {
             // The normal transfer still owns both walk-on squares. A door is
@@ -70,9 +69,23 @@ internal sealed partial class MapEventRunner
             if(near && _streetSwing==0 && !first)Game.Sound.PlayEffect(SoundEffect.DoorOpen);
             if(_streetHold>0)_streetHold--;
             else _streetSwing=Math.Clamp(_streetSwing+(near?1:-1),0,6);
-            _street.Draw(Paint,_streetSwing);
         }
-        if(_home==null)return;
+        if(_home!=null)OpenHomeDoors(first,x,y);
+        DrawHome();
+    }
+
+    // Also behind a text or the item menu, where nothing of it moves.
+    private void DrawHome()
+    {
+        if(_map==null || _homeRoom!=dungeon_room_index)return;
+        var (ox,oy)=Origin(_map);
+        void Paint(ModImage art,int u,int v)=>Game.Graphics.DrawWorldStanding(art,0,ox+u,oy+v,oy+v+20);
+        _street?.Draw(Paint,_streetSwing);
+        _home?.Draw(frame_counter,Paint,_homeOpened,_homeKey,_homeSwing);
+    }
+
+    private void OpenHomeDoors(bool first,int x,int y)
+    {
         if(_blocking==null && Game.World.IsPlaying && !_home.Arches)
         {
             bool take=!_homeKey && _home.Collect(x,y);
@@ -95,6 +108,5 @@ internal sealed partial class MapEventRunner
             if(_homeSwing[i]>=4)clear|=1<<i;
         }
         if(!_home.Arches)SetHomeDoors(_home,_homeOriginal,clear);
-        _home.Draw(frame_counter,Paint,_homeOpened,_homeKey,_homeSwing);
     }
 }

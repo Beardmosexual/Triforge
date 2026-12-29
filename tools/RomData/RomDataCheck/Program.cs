@@ -9,7 +9,7 @@ using Triforge.RomData;
 // RomDataCheck --versions <rom A> <rom B> [outB.dat]: the data of two versions side by side, how much of each asset is
 // the same (another version's RomLayout is right where its data is the USA's; what differs is its own: text, colours...).
 // RomDataCheck <rom> x <dir> --dump-music: the sound banks' texts (the tool's sound_*.txt, sfx.txt).
-// RomDataCheck --patched <original rom> <patch.ips, or a .zip holding one> <out.dat>: the data of a hack (Rom.Patched).
+// RomDataCheck --patched <original rom> <patch.ips or .ups, or a .zip holding one> <out.dat>: the data of a hack (Rom.Patched).
 string repo = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", ".."));
 string refDir = Path.Combine(repo, "external", "zelda3-reference");
 
@@ -104,7 +104,7 @@ if (args.Length >= 4 && args[0] == "--patched")
     if (args[2].EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
     {
         using var zip = System.IO.Compression.ZipFile.OpenRead(args[2]);
-        using var entry = zip.Entries.Single(e => e.Name.EndsWith(".ips", StringComparison.OrdinalIgnoreCase)).Open();
+        using var entry = zip.Entries.Single(e => Rom.PatchExtensions.Any(x => e.Name.EndsWith(x, StringComparison.OrdinalIgnoreCase))).Open();
         var ms = new MemoryStream();
         entry.CopyTo(ms);
         patch = ms.ToArray();

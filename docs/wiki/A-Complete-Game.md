@@ -171,7 +171,7 @@ public sealed class Warden : ModSpriteType
 
     public override string Id => "Warden";
     public override int Health => Full;
-    public override int ContactDamage => 2;
+    public override int ContactDamage => 3;   // one heart (the game's damage class)
     public override HitBoxShape? HitBoxShape => Triforge.Api.HitBoxShape.Box32x28;
     public override bool StaysOffScreen => true;
 

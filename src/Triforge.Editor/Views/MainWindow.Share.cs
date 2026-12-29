@@ -17,6 +17,7 @@ public sealed partial class MainWindow
     internal string TestSharePath;   // (the self test: the file chosen)
 
     private static readonly JsonSerializerOptions kShareJson = new() { WriteIndented = true, DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull };
+    private static readonly JsonSerializerOptions kShareLong = new(kShareJson) { WriteIndented = false };   // (a map with marks: thousands of lines)
 
     /// <summary>A map in a file of its own.</summary>
     internal sealed class SharedMap
@@ -46,6 +47,10 @@ public sealed partial class MainWindow
         /// <summary>The tileset its own tiles are of (blended surfaces: their recipes), and its picture (a PNG, base 64).</summary>
         public BookTileset Tileset { get; set; }
         public string TilesetPicture { get; set; }
+        /// <summary>The same for a map painted with Paint, Build or Generate: its tiles as <see cref="BlendArt"/> keeps them (base 64), without the game's.</summary>
+        public string TilesetBlend { get; set; }
+        /// <summary>What Paint, Build and Generate know of its tiles, on its two layers (<see cref="DecorBook.Depth"/>).</summary>
+        public Dictionary<int, DecorBook.Mark>[] Marks { get; set; }
         /// <summary>The project's own maps its events' doors lead to: their names, by their numbers.</summary>
         public Dictionary<int, string> Doors { get; set; }
     }
@@ -121,11 +126,13 @@ public sealed partial class MainWindow
         m.Map = JsonSerializer.Deserialize<BookMap>(JsonSerializer.Serialize(mine));
         m.Map.Folder = 0;
         m.UpperSolid = SolidOf(mine.Upper);
+        if (HasMarks(mine)) m.Marks = new[] { CopyMarks(MarksOf(mine, 0)) ?? new(), CopyMarks(MarksOf(mine, 1)) ?? new() };
         if (_project.Tilesets?.FirstOrDefault(t => t.Id == mine.Tileset) is not { } ts) return m;
         string picture = ts.Surfaces == null ? TilesetFile(ts) : null;
         if (ts.Surfaces == null && (picture == null || !File.Exists(picture))) return m;   // (its picture lost: its tiles are not shown here either)
         m.Tileset = JsonSerializer.Deserialize<BookTileset>(JsonSerializer.Serialize(ts));
-        m.TilesetPicture = picture == null ? null : Convert.ToBase64String(File.ReadAllBytes(picture));
+        if (picture != null && BlendArt.Is(ts.Picture)) m.TilesetBlend = Convert.ToBase64String(BlendKept(ts, picture));
+        else m.TilesetPicture = picture == null ? null : Convert.ToBase64String(File.ReadAllBytes(picture));
         return m;
     }
 
@@ -146,7 +153,7 @@ public sealed partial class MainWindow
     {
         if (ShareOpen() is not { } m) { await Tell("Export the map", "Open a map first: it is the one written to a file."); return; }
         if (await SharePath(true, "Export the map", FileName(m.Name), "tfmap") is not { } path) return;
-        File.WriteAllText(path, JsonSerializer.Serialize(m, kShareJson));
+        File.WriteAllText(path, JsonSerializer.Serialize(m, m.Marks != null ? kShareLong : kShareJson));
         _state.Text = $"{m.Name}: written to {Path.GetFileName(path)}.";
     }
 
@@ -181,6 +188,9 @@ public sealed partial class MainWindow
             if (m?.Kind is not ("area" or "room" or "map" or "events")) return null;
             if (m.Kind == "area" && (m.Tiles?.Length != (m.Large ? 64 : 32) || m.Tiles.Any(r => r?.Length != m.Tiles.Length))) return null;
             if (m.Kind == "map" && (m.Map == null || m.Map.Width is < WorldBook.MinWidth or > WorldBook.MaxSize || m.Map.Height is < WorldBook.MinHeight or > WorldBook.MaxSize)) return null;
+            if (m.Marks != null)
+                m.Marks = m.Kind != "map" ? null : m.Marks.Take(2).Select(l => (l ?? new()).Where(k => k.Value != null && k.Key >= 0 && (k.Key & 65535) < m.Map.Width && k.Key >> 16 < m.Map.Height)
+                    .ToDictionary(k => k.Key, k => k.Value)).ToArray();
             if (m.Tileset?.Surfaces is { } s && (s.Count is < 1 or > SurfaceRecipe.MaxTiles || s.Any(r => r is not { Valid: true }))) return null;
             m.Events?.RemoveAll(e => e?.Pages == null || e.Pages.Any(p => p?.Commands == null || p.Commands.Any(c => c?.N == null)));
             return m;
@@ -327,11 +337,13 @@ public sealed partial class MainWindow
             int look = m.Area >= 0 ? m.Area : Enumerable.Range(0, 0x80).Where(a => MapCatalog.AreaName(a) == m.Name).Append(LookArea).First();
             from = new BookMap { Width = m.Tiles.Length, Height = m.Tiles.Length, Look = look & 0x7f, Upper = m.Upper };
             from.SetTiles(m.Tiles.SelectMany(r => r).ToArray());
+            from.Secrets = m.Secrets;
         }
         SyncWorldTiles();
         bool isNew = to == ImportTo.New;
         var mine = isNew ? null : _project.Map(_open.Id);
         var parts = new List<string> { "world", "book" };
+        if (m.Marks != null || !isNew && AnyMarks([mine.Id])) parts.Add("decor");
         if (!isNew) parts.AddRange(new[] { $"tiles:{FieldKey(mine.Id)}", $"upper:{FieldKey(mine.Id)}" });
         var s = Begin(isNew ? $"{m.Name} imported" : $"{mine.Name}: {m.Name} imported", parts, isNew ? MapNode.None : null);
         if (isNew)
@@ -340,13 +352,17 @@ public sealed partial class MainWindow
             if (EmptyProject && _project.Start == null) _project.Start = new BookStart { Map = mine.Id, X = mine.Width / 2, Y = mine.Height / 2 };
         }
         int key = FieldKey(mine.Id);
+        if (!isNew) DropMarks([mine.Id]);
         mine.Width = from.Width; mine.Height = from.Height; mine.Look = from.Look & 0x7f;
         mine.Music = from.Music; mine.Weather = from.Weather;
-        mine.Tileset = TakeTileset(m, mine.Name, out int own);
+        mine.Secrets = SecretsOfMine(from.Secrets, from.Width, from.Height);
+        mine.Tileset = TakeTileset(m, mine, out int own);
         DropLostSurfaces();
         mine.SetTiles(Known(from.GetTiles(), own, AreaGround(mine.Look), out int lost));
         mine.Upper = BookUpper.Encode(Known(BookUpper.Decode(from.Upper, from.Width * from.Height), own, -1, out _));
         TakeSolid(m.UpperSolid);
+        for (int l = 0; l < 2; l++)
+            if (m.Marks?.ElementAtOrDefault(l) is { Count: > 0 } marks) _decor.Depth[MarksKey(mine.Id, l, mine.Width, mine.Height)] = CopyMarks(marks);
         _work.Remove(key); _upper.Remove(key);
         _drawn.Remove((MapKind.Field, mine.Id)); _thumbs.Remove((MapKind.Field, mine.Id));
         if (_project.Start is { Room: null } st && st.Map == mine.Id) { st.X = Math.Min(st.X, mine.Width - 1); st.Y = Math.Min(st.Y, mine.Height - 1); }
@@ -356,16 +372,29 @@ public sealed partial class MainWindow
         FieldsInTree();
         if (isNew && Find(Maps, MapKind.Field, mine.Id) is { } node) { Select(node); ShowInTree(node); }
         else await Refresh(s, true);
-        bool things = m.Kind == "area" && ((m.Sprites?.Any(l => l is { Count: > 0 }) ?? false) || m.Secrets is { Count: > 0 });
+        bool things = m.Kind == "area" && (m.Sprites?.Any(l => l is { Count: > 0 }) ?? false);
         return (isNew ? $"\"{mine.Name}\" is a map of your own now" : $"{m.Name} put on {mine.Name}") + (events.Length > 0 ? ", " + events : "") + Lost(lost)
-            + (things ? "; the game's characters and secrets stay with its areas" : "") + " (Ctrl+Z takes it back).";
+            + (things ? "; the game's characters stay with its areas" : "") + " (Ctrl+Z takes it back).";
     }
 
     /// <summary>The tileset a shared map brings, among the project's (the same one already there: that one); 0: none. How many tiles it has.</summary>
-    private int TakeTileset(SharedMap m, string map, out int count)
+    private int TakeTileset(SharedMap m, BookMap mine, out int count)
     {
         count = 0;
+        string map = mine.Name;
         if (m.Tileset is not { } ts) return 0;
+        if (m.TilesetBlend is { Length: > 0 })
+        {
+            string drawn;
+            try { drawn = BlendPicture(Convert.FromBase64String(m.TilesetBlend)); } catch (FormatException) { return 0; }
+            count = Math.Min(ts.Types?.Length ?? 0, CutTiles(drawn).Count);
+            if (count == 0) return 0;
+            _project.Tilesets ??= new();
+            int id = _project.Tilesets.Select(t => t.Id).DefaultIfEmpty().Max() + 1;
+            _project.Tilesets.Add(new BookTileset { Id = id, Name = "Terrain blends · " + map, Picture = BookTileset.BlendOf(mine.Id, id), Types = ts.Types[..count] });
+            _tilesetSources[id] = drawn;
+            return id;
+        }
         if (ts.Surfaces != null)
         {
             _project.Tilesets ??= new();

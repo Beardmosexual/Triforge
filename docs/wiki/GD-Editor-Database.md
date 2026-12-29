@@ -54,7 +54,7 @@ of its own does not have that limit.
 | Page | What it edits |
 |---|---|
 | **Items** | Your own items; the magic each magic item takes; the damage of each weapon by kind of enemy; **What Link carries** (the most hearts, magic, rupees, bombs and arrows); **Items Link gets** (each item's name, its text, the picture Link holds up) |
-| **Drops** | What beaten enemies leave: the game's seven prize packs, and how often |
+| **Drops** | What beaten enemies leave: the game's seven prize packs, and how often; what bushes, pots and rocks give |
 | **Shops** | What each shop sells, and at what price |
 
 ### World

@@ -23,6 +23,7 @@
     <Compile Include="..\..\src\Triforge.Api\Runtime\GameDatabase.cs" Link="GameDatabase.cs" />
     <Compile Include="..\..\src\Triforge.Api\Runtime\WorldBook.cs" Link="WorldBook.cs" />
     <Compile Include="..\..\src\Triforge.Api\Runtime\SurfaceRecipe.cs" Link="SurfaceRecipe.cs" />
+    <Compile Include="..\..\src\Triforge.Api\Runtime\BlendArt.cs" Link="BlendArt.cs" />
     <Compile Include="..\..\src\Triforge.Api\Runtime\RegionMaterial.cs" Link="RegionMaterial.cs" />
     <Compile Include="..\..\src\Triforge.Api\Runtime\BiomeMaterial.cs" Link="BiomeMaterial.cs" />
     <Compile Include="..\..\src\Triforge.Api\Runtime\RoomBook.cs" Link="RoomBook.cs" />

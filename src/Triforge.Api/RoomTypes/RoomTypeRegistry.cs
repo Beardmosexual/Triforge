@@ -121,9 +121,14 @@ public sealed class RoomTypeRegistry : IEnumerable<RoomType>
 
     private static WaveSet WavesOf(RoomPart p)
     {
-        string id = p.Get<string>("waves") ?? throw new InvalidOperationException("the room type \"waves\" needs the setting \"waves\"");
-        return WaveRegistry.Instance.Find(id) ?? throw new InvalidOperationException($"no waves \"{id}\"");
+        string id = p.Get<string>("waves");
+        var waves = id == null ? null : WaveRegistry.Instance.Find(id);
+        if (waves == null && s_noWaves.Add($"{p.Play.Room.Number} {id}"))   // (nothing to beat: the room is won, Link is not shut in)
+            ModLog.Write(p.Type.Mod?.Id ?? "api", id == null ? $"{p.Play.Room}: the room type \"waves\" needs the setting \"waves\"" : $"{p.Play.Room}: no waves \"{id}\"");
+        return waves;
     }
+
+    private static readonly HashSet<string> s_noWaves = new();
 
     private static int[] OrderOf(RoomPart p) => p.Get<int[]>("order") ?? Enumerable.Range(0, RoomPlayRunner.Torches().Count).ToArray();
 

@@ -39,5 +39,5 @@ public sealed class EngineServices : IHostServices
     public bool HudLargeNumbers => Presentation.Ui.HudPlaces.LargeNumbers;
     public HudSpot HudPlace(HudPiece piece) => Presentation.Ui.HudPlaces.SpotOf(piece);
     public HudSpot HudPicturePlace(int x, int y, int width, int height, string of) => Presentation.Ui.HudPlaces.PictureSpot(x, y, width, height, of);
-    public bool HudAway => SidePanel.HasHud;
+    public bool HudAway => PreviewScenes.WithHud is { } hud ? !hud : SidePanel.HasHud;   // (a preview's scene: its own say)
 }

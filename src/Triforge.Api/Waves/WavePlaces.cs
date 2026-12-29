@@ -71,7 +71,8 @@ public sealed class WavePlaces
             if (run.Alive.Any(s => Math.Abs(s.X - x) < 16 && Math.Abs(s.Y - y) < 16))
                 continue;
             s_way.Clear();
-            if (WalkMap.Find(walker, x, y, Game.Link.X, Game.Link.Y, 384, s_way))
+            // (Link's body starts 8 pixels under his place: against a wall over him, his place is in the wall)
+            if (WalkMap.Find(walker, x, y, Game.Link.X, Game.Link.Y + 8, 384, s_way))
                 return (x, y);
         }
         return null;

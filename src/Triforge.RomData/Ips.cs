@@ -17,7 +17,32 @@ public static class Ips
     {
         if (patch.Length < 8 || !Is(patch))
             throw new InvalidDataException("This is not an IPS patch.");
-        byte[] r = (byte[])rom.Clone();
+        // the records are gone through twice: how long the ROM becomes, then what they write
+        int length = rom.Length;
+        Walk(patch, (at, count, _, _) => length = Math.Max(length, at + count));
+        if (length > LongestRom)
+            throw new InvalidDataException("This IPS patch makes a file too long to be a ROM.");
+        byte[] r = new byte[length];
+        rom.CopyTo(r, 0);
+        int cut = Walk(patch, (at, count, from, fill) =>
+        {
+            if (from < 0)
+                r.AsSpan(at, count).Fill(fill);
+            else
+                patch.AsSpan(from, count).CopyTo(r.AsSpan(at));
+        });
+        if (cut >= 0 && cut < length)
+            Array.Resize(ref r, cut);
+        return r;
+    }
+
+    /// <summary>The largest ROM a patch may make: 8 MB, the SNES's largest.</summary>
+    internal const int LongestRom = 0x800000;
+
+    // Each record in turn: where it writes, how many bytes, where they are in the patch (-1: a run of the last one). Gives
+    // the length the file is cut to, or -1.
+    private static int Walk(byte[] patch, Action<int, int, int, byte> record)
+    {
         int p = 5;
         int Next(int n)
         {
@@ -34,27 +59,17 @@ public static class Ips
             if (at == 0x454f46)   // "EOF"
                 break;
             int count = Next(2);
-            bool run = count == 0;
-            int fill = 0;
-            if (run)
+            if (count == 0)
             {
                 count = Next(2);
-                fill = Next(1);
+                record(at, count, -1, (byte)Next(1));
+                continue;
             }
-            else if (p + count > patch.Length)
+            if (p + count > patch.Length)
                 throw new InvalidDataException("The IPS patch ends too early.");
-            if (at + count > r.Length)
-                Array.Resize(ref r, at + count);
-            if (run)
-                r.AsSpan(at, count).Fill((byte)fill);
-            else
-            {
-                patch.AsSpan(p, count).CopyTo(r.AsSpan(at));
-                p += count;
-            }
+            record(at, count, p, 0);
+            p += count;
         }
-        if (patch.Length - p == 3)
-            Array.Resize(ref r, Next(3));
-        return r;
+        return patch.Length - p == 3 ? Next(3) : -1;
     }
 }

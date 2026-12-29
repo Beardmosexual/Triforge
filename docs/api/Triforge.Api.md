@@ -2541,7 +2541,7 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `void Give(CompanionOrder order)` | Tells him what to do. |
 | `bool GoBeside(FoeNow foe, int gap = 6, int? speed = null)` | For scripts: he goes to a side of it, that near, around the others. |
 | `void GoTo(int x, int y)` | Tells him to go there (the top left of his 16 x 16 body, world pixels) and to stay. |
-| `void Join(IPlaced from = null)` | He goes with Link from now on, well again; he comes from where `from` is, or from beside Link. |
+| `void Join(IPlaced from = null)` | He goes with Link from now on, well again; he comes from where `from` is, or from beside Link. Called while the mod loads: every game file begins with him, once. |
 | `void Leave()` | He no longer goes with Link. |
 | `void LookAt(FoeNow foe)` | For scripts: he looks at it. |
 | `void Revive(int? health = null)` | Gets him up; `health` null: [Companion.ReviveHealth](#companion). |
@@ -2565,7 +2565,7 @@ One thing a [Companion](#companion) does to a foe, or for Link: a blow, a shot, 
 var fairy = ctx.AddCompanion("fairy", "Fairy");
 fairy.Attacks.Add(CompanionAttack.Heal(hearts: 1));
 // sleep dust: no blow at all, all within reach fall asleep
-fairy.Attacks.Add(new CompanionAttack { Range = 40, Rest = 300, Does = (c, foe) => foe.Statuses.Give(Game.Statuses.Frozen) });
+fairy.Attacks.Add(new CompanionAttack { Range = 40, Rest = 300, Does = (c, foe) => foe?.Statuses.Give(Game.Statuses.Frozen) });
 ```
 
 **Constructors**
@@ -11324,7 +11324,7 @@ Something a loot table can give: one of the game's pickups or items, a mod's ite
 | `static LootThing Item(ModItemType item, bool heldUp = true)` | A mod's item. `item`: Which. `heldUp`: True: Link holds it up with the fanfare. |
 | `static LootThing Own(string name, ModImage picture, Action<LootGot> taken)` | Anything: say what happens when Link gets it. `name`: What it is called. `picture`: Its picture; null: a small bag. `taken`: What Link gets. |
 | `static LootThing Perk(PerkSet set, Perk perk = null)` | A perk, for a run that goes on ([PerkSet](#perkset)). Without one he gets nothing. `set`: Of which set. `perk`: Which; null: the choice of cards comes. |
-| `static LootThing Pickup(SpriteId pickup)` | One of the game's pickups, which works as it does in the game: a heart, a rupee, a fairy, a bee... `pickup`: Which. |
+| `static LootThing Pickup(SpriteId pickup)` | One of the game's pickups, which works as it does in the game: a heart, a rupee, a fairy, a bee... A key or the shield is [LootThing.Item](#lootthing): the game's own pickups of these are of one room. `pickup`: Which. |
 
 <a id="magicmetercolor"></a>
 ## MagicMeterColor
@@ -12639,13 +12639,13 @@ ctx.AddMenu("Settings", () => new ModMenu("My mod")
 | | |
 |---|---|
 | `ModMenu Button(string label, Action press, string help = null, Func<bool> enabled = null)` | A button: A / Enter / a click runs the action. |
-| `ModMenu Choice(string label, string[] choices, Func<int> get, Action<int> set, string help = null, Func<bool> enabled = null)` | One of several choices (left / right go through them). |
-| `ModMenu Choice<T>(string label, (T, string)[] choices, Func<T> get, Action<T> set, string help = null, Func<bool> enabled = null)` | One of several values, each shown by its name (an enum's members, a season or none...): left / right go through them; a value that is none of them shows as the first. As `.Choice("Clock", new[] { (ClockKind.H24, "24 hours"), (ClockKind.H12, "12 hours") }, () => Clock, v => Clock = v)`. |
+| `ModMenu Choice(string label, string[] choices, Func<int> get, Action<int> set, string help = null, Func<bool> enabled = null)` | One of several choices, taken in a list that opens under the line (A / Enter / a click). |
+| `ModMenu Choice<T>(string label, (T, string)[] choices, Func<T> get, Action<T> set, string help = null, Func<bool> enabled = null)` | One of several values, each shown by its name (an enum's members, a season or none...), taken in a list that opens under the line; a value that is none of them shows as the first. As `.Choice("Clock", new[] { (ClockKind.H24, "24 hours"), (ClockKind.H12, "12 hours") }, () => Clock, v => Clock = v)`. |
 | `ModMenu Entry(string label, Func<string> value = null, string help = null, Func<bool> enabled = null)` | A line to read, chosen like the others to show its `help` beside it, that does nothing (a list of things: a journal's pages, a collection): its label, and at its right `value` when given (read each time: "x3", "Day 4"). |
 | `ModMenu Header(string text)` | A section title. |
 | `ModMenu Image(ModImage image, int frame = 0, int height = 128)` | A frame of a picture of the mod, enlarged to fit (sharp pixels), up to `height` design pixels high. |
 | `ModMenu Screen(string label, Action open, string help = null, Func<bool> enabled = null)` | A line that opens one of the mod's own screens (`Game.Ui.Screens.Open`), closing it comes back here: a button with the arrow of a [ModMenu.Submenu](#modmenu). |
-| `ModMenu Slider(string label, int min, int max, Func<int> get, Action<int> set, int step = 1, string help = null, Func<int, string> format = null, Func<bool> enabled = null)` | A number from min to max (left / right: step; a bar shows where it is). Format: how the value reads ("50 %"). |
+| `ModMenu Slider(string label, int min, int max, Func<int> get, Action<int> set, int step = 1, string help = null, Func<int, string> format = null, Func<bool> enabled = null)` | A number from min to max: a bar whose cursor is dragged, or moved a `step` at a time by left / right. `format`: how the value reads ("50 %"). |
 | `ModMenu Submenu(string label, Func<ModMenu> open, string help = null, Func<bool> enabled = null)` | Opens another menu over this one (built when chosen); closing it comes back here. |
 | `ModMenu Text(string text)` | A paragraph (wrapped); the function form is read each time it is drawn (a value that changes). |
 | `ModMenu Text(Func<string> text)` | A line of text made each time it is drawn. |
@@ -12860,7 +12860,7 @@ A kind of sprite added by a mod (an enemy, a boss, a person, an object). Derive 
 |---|---|
 | `virtual Abilities Abilities { get; }` | What it can do besides walking and touching, for the strategies that go by it ([Squad](#squad)). |
 | `virtual Box? Body { get; }` | Its body for touching, of any size, instead of one of the game's shapes: a box from the sprite's place (0, 0: the top left of its 16 x 16 body; as [Sprite.Body](#sprite)). A boss 96 wide and 80 high standing on its feet: `new Box(-40, -64, 96, 80)`. Null: the game's. |
-| `virtual int ContactDamage { get; }` | Damage dealt to Link on contact, as the game's damage classes: 0 = none... 1 = half a heart (green soldier), 2 = one heart, 3 = two hearts, 4 = four hearts... Lowered by Link's mail like the game's enemies. |
+| `virtual int ContactDamage { get; }` | Damage dealt to Link on contact ([Sprite.CheckContactWithLink](#sprite)): one of the game's ten damage classes, which are not in order. 2 = none, 0 = a quarter of a heart, 1 = half a heart (green soldier), 3 = one heart, 5 = two hearts, 8 = three, 6 = four, 9 = eight; Link's mail lowers all of them but 1. 4 = one heart, 7 = four, that the mail lowers less or not at all. The exact numbers, and other ones: [EnemyRules](#enemyrules). |
 | `string FullId { get; }` | "ModId.TypeId". |
 | `virtual int Health { get; }` | Health when spawned (the fighter sword takes 2, the master sword 4...). |
 | `virtual HitBoxShape? HitBoxShape { get; }` | The game hit box shape instead of the borrowed type's: [HitBoxShape.Box16x16](#hitboxshape) on the body, [HitBoxShape.Box24x24](#hitboxshape) around it, [HitBoxShape.Box32x28](#hitboxshape) (a 32 x 32 picture drawn by Sprite.Draw), [HitBoxShape.Box48x48](#hitboxshape). Null: keep it. |
@@ -12966,7 +12966,7 @@ spear.Equip();
 
 | | |
 |---|---|
-| `bool Breaks { get; set; }` | It cuts bushes and grass, breaks pots and turns crystal switches (true). |
+| `bool Breaks { get; set; }` | It cuts bushes, grass and curtains, breaks pots, turns crystal switches and, once Link has the Master Sword, fells the castle's barrier (true). |
 | `Buttons? Button { get; }` | The button it is on; null: on none. |
 | `Func<Sprite, bool> CanHit { get; set; }` | Can it hit this one? Null: every enemy. |
 | `Func<bool> CanStrike { get; set; }` | May he strike now (magic, stamina, a place without weapons)? Null: always. |
@@ -13002,7 +13002,7 @@ spear.Equip();
 
 | | |
 |---|---|
-| `void Equip(Buttons button = Buttons.B)` | Puts it on a button: B, in place of his sword, or another. The game's own use of that button waits until [ModWeapon.PutAway](#modweapon). It is kept in the game file. What was there of a mod's is put away. |
+| `void Equip(Buttons button = Buttons.B)` | Puts it on a button: B, in place of his sword, or another. The game's own use of that button waits until [ModWeapon.PutAway](#modweapon). It is kept in the game file. What was there of a mod's is put away. Called while the mod loads: every game file begins with it there, once. |
 | `void PutAway()` | Takes it off its button. |
 | `bool Strike(WeaponStroke stroke = null)` | Strikes at the coming frame, without a button: the next stroke, or one of its own or any other's. False: he cannot now. |
 | `override string ToString()` | Its full id. |
@@ -13740,7 +13740,7 @@ The places of the overworld's sprites, secrets, doors and holes of a game data, 
 
 | | |
 |---|---|
-| `public static readonly int[] SecretCodes` | The secret codes the editor offers. |
+| `public static readonly int[] SecretCodes` | The secret codes the editor offers: things to take, creatures, one at random, the game's second ways of the same (a bomb, a heart that does not hop out), what opens. |
 
 **Methods**
 
@@ -15338,7 +15338,7 @@ quest.Start();
 | `void GoTo(QuestStep step)` | Goes on with a step. |
 | `void Reset()` | As if it had never been: new, nothing counted. |
 | `Quest Reward(LootThing what, int count = 1)` | Something Link gets for it, for sure. The quest itself, for more. |
-| `bool Start()` | Starts it. False: it goes on already, was done and does not repeat, or [Quest.CanStart](#quest) refuses. |
+| `bool Start()` | Starts it. False: it goes on already, was done and does not repeat, or [Quest.CanStart](#quest) refuses. Called while the mod loads: every game file begins with it, once, as soon as [Quest.CanStart](#quest) lets it. |
 | `QuestStep Step(string text, params QuestGoal[] goals)` | One more step. `text`: What the player reads. `goals`: What it asks for; none: the mod's code ends it. |
 | `override string ToString()` | Its full id. |
 
@@ -15406,7 +15406,7 @@ quest.Step("Be back with 100 rupees", QuestGoal.When("Carry 100 rupees", () => G
 public class QuestLog : ModHdScreen
 ```
 
-The quests on a page: those that go on, those to take on, those done; the steps, what they ask for and what there is to win. Open it with [QuestRegistry.OpenLog](#questregistry), from a menu, or with a control. Derive from it for a look of your own.
+The quests on a page: those that go on, those to take on, those that are over; the steps, what they ask for and what there is to win. Open it with [QuestRegistry.OpenLog](#questregistry), from a menu, or with a control. Derive from it for a look of your own.
 
 ```csharp
 ctx.AddMenu("Quests", () => new QuestLog { Which = q => q.Mod == ctx.Mod });
@@ -15426,7 +15426,7 @@ ctx.AddMenu("Quests", () => new QuestLog { Which = q => q.Mod == ctx.Mod });
 | `string Empty { get; set; }` | What it says when there is none. |
 | `override bool KeepsSound { get; }` | The music goes on. |
 | `IReadOnlyList<Quest> Quests { get; }` | The quests it lists, in the order it lists them. |
-| `bool ShowsDone { get; set; }` | Those done are listed too (true). |
+| `bool ShowsDone { get; set; }` | Those that are over are listed too (true). |
 | `override bool ShowsGame { get; }` | The game shows behind it, darker. |
 | `string Title { get; set; }` | The page's title. |
 | `Func<Quest, bool> Which { get; set; }` | Which quests it lists, besides those not to be seen yet. Null: all. |
@@ -15436,7 +15436,7 @@ ctx.AddMenu("Quests", () => new QuestLog { Which = q => q.Mod == ctx.Mod });
 | | |
 |---|---|
 | `override void Draw(UiPainter p)` | The page. |
-| `protected virtual void DrawQuest(UiPainter p, Quest q, Rectangle area)` | One quest's side of the page: change it to show more or less. |
+| `protected virtual void DrawQuest(UiPainter p, Quest q, Rectangle area)` | One quest's side of the page, over its buttons: change it to show more or less. |
 | `override void Update(UiInput input)` | Its keys. |
 
 <a id="questplace"></a>
@@ -15563,12 +15563,15 @@ public sealed class RandomFloor
 Floors that are different each time: the mod gives rooms and rules, and gets a floor of them, all connected, with a way from the start to the exit, locked doors whose keys can always be reached first, and side rooms. Stepping on the exit leads to the next one.
 
 ```csharp
+using Microsoft.Xna.Framework.Input;
+
 var floor = ctx.AddRandomFloor("cellar", Game.World.Rooms.NewId(0x14));
 floor.LookLike(Game.World.Rooms[RoomId.KakarikoElderHouseWest]);
 floor.Add("hall");
 floor.Add("vault", room => room.Torches.Add(new RoomTorch(30, 30))).Part = FloorPart.DeadEnd;
 floor.Locks = 1;
-floor.Begin();      // Link is on the first one
+ctx.AddControl("cellar", "Go down to the cellar", "Floors that are never the same.", ControlInput.OfKey(Keys.G), null)
+    .Pressed.Subscribe(() => floor.Begin());      // Link is on the first one
 ```
 
 Every step can be the mod's: which rooms fit where, the plan before it is built, each room as it is built, the exit, the map.
@@ -15581,6 +15584,7 @@ Every step can be the mod's: which rooms fit where, the plan before it is built,
 | `Action<FloorCell, RoomDefinition> Building { get; set; }` | Changes any of its rooms as it is built, after the room's own [FloorRoom.Building](#floorroom). |
 | `RandomFloorPlan Current { get; }` | The floor there is now; null: none was made. |
 | `Action<RandomFloorPlan, int, int, bool> DrawExit { get; set; }` | Draws the exit in place of the ready light: the plan, its middle in the world, and whether it is open. |
+| `ModDungeon Dungeon { get; }` | The dungeon its rooms are of: small keys, big key, map and compass of its own, and the map X opens. Each new floor begins with none of them. |
 | `Func<RandomFloorPlan, bool> Ended { get; set; }` | Link stepped on the exit. True: the mod sees to what comes. False, or null: the next floor. |
 | `Func<RandomFloorPlan, bool> ExitOpens { get; set; }` | The exit may be used (null: always): once its enemies are beaten, for one. |
 | `string FullId { get; }` | The mod's id and its own: "MyMod.cellar". |
@@ -15613,7 +15617,7 @@ Every step can be the mod's: which rooms fit where, the plan before it is built,
 |---|---|
 | `FloorRoom Add(string name, RoomDefinition room)` | One more room to choose from: a mod's own, or a copy of one of the game's. |
 | `FloorRoom Add(string name, Action<RoomDefinition> fill = null)` | One more room to choose from: an empty one of the whole size, looking as [RandomFloor.LookLike](#randomfloor) says. `name`: Its name. `fill`: What is in it. |
-| `RandomFloorPlan Begin(long? seed = null)` | A run begins: the first floor is made, and Link is at its start. |
+| `RandomFloorPlan Begin(long? seed = null)` | A run begins: the first floor is made, and Link is at its start. `seed`: What it is made of; null: the game's dice. |
 | `void End()` | It is over: no map, no exit. Its rooms stay until others take their place. |
 | `void Enter()` | Link is taken to the start of the floor there is. |
 | `FloorRoom Find(string name)` | One of its rooms by name; null: there is none. |
@@ -17766,7 +17770,7 @@ Somebody who plays in a [Cutscene](#cutscene): Link ([SceneActor.Link](#sceneact
 | | |
 |---|---|
 | `bool IsThere { get; }` | He is there now. |
-| `(int, int) Place { get; }` | Where he is, world pixels (his top left). |
+| `(int, int) Place { get; }` | Where he is, world pixels (his top left); once he is gone: where he was. |
 | `static SceneActor Link { get; }` | Link himself. He walks as the player walks him: with walls, on his own legs. |
 
 **Methods**

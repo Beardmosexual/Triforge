@@ -30,6 +30,10 @@ public static class SpriteMakers
     /// <summary>The type its maker had, -1 with none.</summary>
     public static int TypeOf(int k) => SlotOf(k) == kNone ? kNone : s_type[k];
 
+    /// <summary><see cref="SlotOf"/> and <see cref="TypeOf"/> of one that is just gone too (a shot as it hits).</summary>
+    public static int LastSlotOf(int k) => s_slot[k] != 0 && s_made[k] == sprite_type[k] ? s_slot[k] - 1 : kNone;
+    public static int LastTypeOf(int k) => LastSlotOf(k) == kNone ? kNone : s_type[k];
+
     /// <summary>What sprite k is was made by none (the game put it there).</summary>
     public static void Forget(int k) => (s_slot[k], s_waits[k]) = (0, false);
 

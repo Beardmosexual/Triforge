@@ -341,7 +341,7 @@ public abstract class MoveBehavior : Behavior
             actor.RunOriginal(move: false);
         if (!actor.Exists)
             return;
-        if (actor is Sprite sprite && ZeldaGame.Sprite.Sprite_ReturnIfPaused(sprite.Slot))   // (a menu or a text is open: only drawn)
+        if (actor is Sprite sprite && ZeldaGame.Sprite.StandsStill(sprite.Slot))   // (a menu or a text is open: only drawn)
             return;
         var d = Data<MoveData>(actor);
         Steer(actor, d, d.Blocked);

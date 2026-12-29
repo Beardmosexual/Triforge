@@ -236,7 +236,7 @@ public sealed partial class MainWindow
     private void StartAutosave()
     {
         _autosave = new DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
-        _autosave.Tick += (_, _) => { if (Unsaved && !_painting) KeepRecovery(); };
+        _autosave.Tick += (_, _) => { if (Unsaved && !_painting && WorldDialog?.Busy != true) KeepRecovery(); };
         _autosave.Start();
     }
 

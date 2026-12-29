@@ -69,8 +69,9 @@ room.Types.WhenLost = RoomLoss.StayLost;     // instead of starting over after t
 ```
 
 The room starts once Link is well inside. It is **won** when every goal is reached, and **lost** as soon as one type says so. With a type that shuts them
-(`Clear`, `Waves`, `Survive`), its shutters shut until then: doors of the kind `RoomDoorType.Shutters`. Chests stay hidden until it is won when one of its types has
-`HidesChests`. Say what a hole in the floor does with [`RoomDefinition.PitsHurt`](RoomDefinition): hurt Link, or let him fall to the room below.
+(`Clear`, `Waves`, `Survive`), its shutters shut until then: doors of the kind `RoomDoorType.Shutters`. A room that starts over keeps the enemies Link has
+beaten away: `Clear` is then won with those that are left. Chests stay hidden until it is won when one of its types has
+`HidesChests`. Say what a hole in the floor does with [`RoomDefinition.PitsHurt`](RoomDefinition): hurt Link, or let him fall to the room below. With neither, the floor of `FallingFloor` stays.
 
 In [joined rooms](Joined-Rooms), each room has its own types. They start when Link walks into that room, and move its doors only. While one is going on, the others wait.
 

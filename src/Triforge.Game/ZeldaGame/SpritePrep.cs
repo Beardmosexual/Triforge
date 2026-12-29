@@ -894,9 +894,10 @@ public static partial class SpritePrep
     // C: sprite_main.c:7950 SpritePrep_Lanmolas
     private static void Prep_Lanmolas(int k)
     {
-        ReadOnlySpan<byte> kDelay = [128, 192, 255, 0xbf];   // port: a fourth slot (Parallel Worlds has another sprite before them in room 1D) reads the opcode after the table, as the console does (05:A37A)
+        ReadOnlySpan<byte> kDelay = [128, 192, 255];
         if (Sprite.Sprite_ReturnIfBossFinished(k)) return;
-        sprite_delay_main[k] = kDelay[k];
+        // port: in a fourth place (Parallel Worlds has another sprite before them in room 1D), what the version's ROM has after the table (05:A37A)
+        sprite_delay_main[k] = k < kDelay.Length ? kDelay[k] : VersionTables.Byte("kPrepLanmolas_Past", kDelay[^1]);
         sprite_z[k] = unchecked((byte)-1);
         for (int i = 0; i < 64; i++) beamos_x_hi[k * 0x40 + i] = 0xff;
         garnish_y_lo[k] = 7;

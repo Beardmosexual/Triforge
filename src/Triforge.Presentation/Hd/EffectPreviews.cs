@@ -4,21 +4,38 @@ using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Triforge.Engine.Settings;
+using Triforge.ZeldaGame;
 
 namespace Triforge.Presentation.Hd;
 
 /// <summary>
-/// The previews of the HD effects shown in the options' help. Each kind has a scene of the game (water, a room lit by
-/// torches, the world outdoors, the Dark World, the world map), made once from the player's own game data by a run of
-/// the game of its own, hidden and silent (the program's Host/PreviewScenes), and kept in the player's saves folder
-/// (saves/previews): never made with the game, never shared. The options draw it live, with the settings as they are
-/// now: a setting changed shows at once. Without one (being made, or it could not be) the picture the player's game
-/// took while playing (Host/PreviewShots) is shown, else where to play for it.
+/// The previews shown in the options' help. Each kind has a scene of the game (water, a room lit by torches, the world
+/// outdoors, the Lost Woods, the Dark World, a full HUD, a crowd, the world map, the opening's map), made once from the
+/// player's own game data by a run of the game of its own, hidden and silent (the program's Host/PreviewScenes), and
+/// kept in the player's saves folder (saves/previews): never made with the game, never shared. The options draw it
+/// live, with the settings as they are now, and look closely at what the chosen one changes (<see cref="View"/>): a
+/// setting changed shows at once. Without a scene (being made, or it could not be) the picture the player's game took
+/// while playing (Host/PreviewShots) is shown, else where to play for it. A setting whose preview does not show what it
+/// does is a fault: --TF_OPTIONSTOUR looks at every one (Host/DevTools/OptionsTour).
 /// </summary>
 public static class EffectPreviews
 {
-    /// <summary>What a picture shows, and where to play for it.</summary>
+    /// <summary>What a picture shows, and where to play for it (null: only its scene shows it).</summary>
     public sealed record Kind(string Name, string Where);
+
+    /// <summary>What the help of a setting shows: a scene, the part of it looked at and whether the game's HUD is in it.</summary>
+    /// <param name="Scene">The scene.</param>
+    /// <param name="X">The middle of the part shown, across the scene: 0 its left side, 1 its right one.</param>
+    /// <param name="Y">The same, down the scene.</param>
+    /// <param name="Closer">How much closer than the whole scene (1: all its width).</param>
+    /// <param name="Hud">The setting is one of the game's HUD: it is in the picture.</param>
+    /// <param name="Names">The setting is the map's names: the map they show on.</param>
+    /// <param name="Live">Only the scene drawn live shows it, not the picture the player's game took.</param>
+    internal sealed record View(Kind Scene, float X = 0.5f, float Y = 0.5f, float Closer = 1f, bool Hud = false, bool Names = false, bool Live = false)
+    {
+        /// <summary>Nothing to show without its scene.</summary>
+        public bool NeedsScene => Live || Scene.Where == null;
+    }
 
     /// <summary>The picture of the water effects; taken near water.</summary>
     public static readonly Kind Water = new("water", Language.Say("Play near water (a lake, a river, the sea) and its picture appears here."));
@@ -30,26 +47,46 @@ public static class EffectPreviews
     public static readonly Kind DarkWorld = new("darkworld", Language.Say("Play outdoors in the Dark World and its picture appears here."));
     /// <summary>The picture of the world map; taken while the map is open.</summary>
     public static readonly Kind Map = new("map", Language.Say("Open the world map (X) and its picture appears here."));
+    /// <summary>The Lost Woods once clear, where the mist floats.</summary>
+    internal static readonly Kind Woods = new("woods", null);
+    /// <summary>A sandy room with enemies the game draws no shadow for.</summary>
+    internal static readonly Kind Sand = new("sand", null);
+    /// <summary>A place with a full HUD: hearts, magic, an item, counters.</summary>
+    internal static readonly Kind Hud = new("hud", null);
+    /// <summary>More characters side by side than the console draws on a line.</summary>
+    internal static readonly Kind Crowd = new("crowd", null);
+    /// <summary>The map the opening's story flies over.</summary>
+    internal static readonly Kind Story = new("story", null);
 
-    /// <summary>Every kind of picture.</summary>
+    /// <summary>Every kind of picture the player's game takes.</summary>
     public static IReadOnlyList<Kind> All { get; } = new[] { Water, Lights, Outdoors, DarkWorld, Map };
 
-    private static readonly Dictionary<string, Kind> s_byKey = new()
+    private static readonly Dictionary<string, View> s_byKey = new()
     {
-        ["Quality"] = Water, ["EnhWater"] = Water, ["EnhWaterSurface"] = Water, ["EnhWaterFoam"] = Water, ["EnhWaterMist"] = Water,
-        ["EnhReflections"] = Water, ["EnhWaterStyle"] = Water, ["EnhSkyReflection"] = Water, ["EnhWaterGlints"] = Water, ["EnhCaustics"] = Water,
-        ["EnhLights"] = Lights, ["EnhAmbience"] = Lights, ["LightStrength"] = Lights, ["Brightness"] = Lights,
-        ["EnhCloudShadows"] = Outdoors, ["EnhAtmosphere"] = Outdoors, ["EnhShadows"] = Outdoors, ["NoSpriteLimits"] = Outdoors,
-        ["HudSize"] = Outdoors, ["LargeNumbers"] = Outdoors, ["HudAtEdges"] = Outdoors,
-        ["EnhDarkMiasma"] = DarkWorld,
-        ["WorldMap"] = Map, ["MapNames"] = Map, ["EnhancedMode7"] = Map,
+        ["Quality"] = new(Water), ["EnhWater"] = new(Water), ["EnhWaterSurface"] = new(Water), ["EnhWaterStyle"] = new(Water),
+        ["EnhWaterFoam"] = new(Water), ["EnhWaterMist"] = new(Water), ["EnhSkyReflection"] = new(Water),
+        ["EnhReflections"] = new(Water, 0.5f, 0.62f, 3), ["EnhWaterGlints"] = new(Water, 0.72f, 0.78f, 3), ["EnhCaustics"] = new(Water, 0.51f, 0.61f, 4),
+        ["EnhLights"] = new(Lights), ["EnhAmbience"] = new(Lights), ["LightStrength"] = new(Lights), ["Brightness"] = new(Lights),
+        ["EnhCloudShadows"] = new(Outdoors), ["EnhAtmosphere"] = new(Woods), ["NoSpriteLimits"] = new(Crowd, 0.5f, 0.7f, 1.3f),
+        ["Filter"] = new(Outdoors, 0.5f, 0.55f, 3, Live: true), ["ScreenEffect"] = new(Outdoors, 0.5f, 0.55f, 3, Live: true),
+        ["HudSize"] = new(Hud, Y: 0, Hud: true), ["HudAtEdges"] = new(Hud, Y: 0, Hud: true),
+        ["LargeNumbers"] = new(Hud, 0.45f, 0, 2.6f, Hud: true),
+        ["EnhDarkMiasma"] = new(DarkWorld), ["EnhShadows"] = new(Sand, 0.515f, 0.53f, 3),
+        ["WorldMap"] = new(Map), ["MapNames"] = new(Map, Names: true), ["EnhancedMode7"] = new(Story, 0.5f, 0.35f, 2),
     };
 
     /// <summary>The picture a setting shows (its key), null for one with none.</summary>
-    public static Kind Of(string key) => key != null && s_byKey.TryGetValue(key, out var k) ? k : null;
+    public static Kind Of(string key) => ViewOf(key)?.Scene;
 
-    /// <summary>A setting of the game's HUD: only a scene drawn with it shows it, its top too.</summary>
-    internal static bool OfHud(string key) => key is "HudSize" or "LargeNumbers" or "HudAtEdges";
+    // Parallel Worlds': the bombs and the arrows counted at the foot of the item's box, on the right; another pond
+    private static readonly Dictionary<string, View> s_inParallelWorlds = new()
+    {
+        ["LargeNumbers"] = new(Hud, 0.72f, 0, 2.6f, Hud: true), ["EnhWaterGlints"] = new(Water, 0.84f, 0.17f, 4.5f),
+    };
+
+    /// <summary>What the help of a setting shows (its key), null for one with no picture.</summary>
+    internal static View ViewOf(string key) =>
+        key == null ? null : ParallelWorlds.On && s_inParallelWorlds.TryGetValue(key, out var own) ? own : s_byKey.GetValueOrDefault(key);
 
     /// <summary>The folder of the pictures (the player's saves).</summary>
     public static string Folder => Path.Combine(SettingsStore.Folder, "saves", "previews");
@@ -65,18 +102,18 @@ public static class EffectPreviews
     /// <summary>What the program can show for a kind's scene.</summary>
     internal enum SceneState { None, Making, Ready }
 
-    private static Kind s_asked;
+    private static View s_asked;
     private static Point s_askedSize;
     private static long s_askedAt = long.MinValue;
 
-    /// <summary>The options' help shows the scene of <paramref name="k"/> in a box of that size (asked each picture).</summary>
-    internal static void Ask(Kind k, int width, int height)
+    /// <summary>The options' help shows <paramref name="v"/> in a box of that size (asked each picture).</summary>
+    internal static void Ask(View v, int width, int height)
     {
-        (s_asked, s_askedSize, s_askedAt) = (k, new Point(width, height), Environment.TickCount64);
+        (s_asked, s_askedSize, s_askedAt) = (v, new Point(width, height), Environment.TickCount64);
     }
 
-    /// <summary>The scene asked in the last moments (a quarter of a second), or null: the program draws it then.</summary>
-    internal static Kind Asked(out Point size)
+    /// <summary>What was asked in the last moments (a quarter of a second), or null: the program draws its scene then.</summary>
+    internal static View Asked(out Point size)
     {
         size = s_askedSize;
         return Environment.TickCount64 - s_askedAt < 250 ? s_asked : null;
@@ -89,5 +126,5 @@ public static class EffectPreviews
     internal static Func<Kind, Texture2D> PictureOf = _ => null;
 
     /// <summary>The picture is there (taken once, never again).</summary>
-    public static bool Taken(Kind k) => System.IO.File.Exists(File(k));
+    public static bool Taken(Kind k) => k.Where != null && System.IO.File.Exists(File(k));
 }

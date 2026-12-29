@@ -179,7 +179,7 @@ public sealed partial class MainWindow
                 if(_mute || Board.Selected==Plan.Start || !Plan.Rooms.Contains(Board.Selected) || Role.SelectedIndex<0)return;
                 Remember();Plan.Paint(Board.Selected,-1,(DungeonDraft.Purpose)Role.SelectedIndex);Refresh();
             };
-            right.Children.Add(Note("Inspect any room to choose its challenge. Trap art appears in Test Play and this preview."));
+            right.Children.Add(Note("Inspect any room to choose its challenge."));
             right.Children.Add(Note(extend?"IN is the room you’re extending. Existing rooms stay intact. Only new doors are added at IN.":
                 "IN marks the entrance. Select a gold stair and choose Follow stairs to see where it leads."));
             void Place(Control part,int col){Grid.SetColumn(part,col);_body.Children.Add(part);}

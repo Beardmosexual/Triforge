@@ -42,7 +42,6 @@ internal static class ScoreRunner
         }));
         EventHub.Instance.Player.Healed.Subscribe(e => Each(r => r.Tally.Healed += e.Amount));
         EventHub.Instance.Player.ShieldStopped.Subscribe(_ => Each(r => r.Tally.Blocked++));
-        EventHub.Instance.Player.Died.Subscribe(_ => { foreach (var r in s_runs.ToArray()) Stop(r); });
         EventHub.Instance.Sprites.Damaged.Subscribe(e => { if (IsFoe(e.Sprite)) Each(r => r.Tally.DamageDealt += e.Amount); });
         EventHub.Instance.Sprites.Died.Subscribe(e =>
         {
@@ -86,6 +85,7 @@ internal static class ScoreRunner
             return null;
         Stop(run);
         var card = run.Card;
+        card.Title = run.For switch { WaveSet w => w.Name, Room => null, _ => run.Fight };
         var had = Best(run.Scoring, run.Fight);
         card.BestBefore = had;
         if (had == null || card.Share > (had.Value.Most == 0 ? 0 : (double)had.Value.Points / had.Value.Most))
@@ -214,7 +214,7 @@ internal static class ScoreRunner
     {
         if (s_results is not { } r)
             return;
-        if (main_module_index is 0 or 1 or 0x12)
+        if (main_module_index is 0 or 1 or 5)
             s_results = null;
         else if (r.Wait > 0)
             s_results = (r.Card, r.Wait - 1);
@@ -236,7 +236,7 @@ internal static class ScoreRunner
         ShowResults();
         if (s_runs.Count == 0)
             return;
-        if (main_module_index is 0 or 1)
+        if (main_module_index is 0 or 1 or 5)   // (he goes on after his last heart, or leaves: a fairy brings him back into the fight)
         {
             foreach (var r in s_runs.ToArray())
                 Stop(r);

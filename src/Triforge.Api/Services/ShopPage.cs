@@ -62,7 +62,7 @@ public sealed partial class GameShops
     {
         ArgumentNullException.ThrowIfNull(page);
         if (page.Offers.Count == 0) throw new ArgumentException("a shop needs goods", nameof(page));
-        if (!WorldRegistry.Instance.IsPlaying)
+        if (!WorldRegistry.Instance.IsPlaying || Triforge.ZeldaGame.Ram.link_player_handler_state != 0)   // (nor swimming, nor as a rabbit: he could not hold up what he buys)
             return false;
         ModScreens.Instance.Open(new ShopScreen(page, ModLoader.OwnerOf(Assembly.GetCallingAssembly())));
         return true;
@@ -73,6 +73,7 @@ public sealed partial class GameShops
 internal sealed class ShopScreen : ModHdScreen
 {
     private readonly ShopPage _page;
+    private readonly ShopOffer[] _offers;   // as the page opened
     private readonly int[] _sold;
     private readonly List<ShopOffer> _bought = new();
     private readonly Mod _mod;
@@ -83,14 +84,14 @@ internal sealed class ShopScreen : ModHdScreen
     private Rectangle _list;
     private float _row;
 
-    public ShopScreen(ShopPage page, Mod mod) => (_page, _mod, _sold, _says) = (page, mod, new int[page.Offers.Count], page.Greeting);
+    public ShopScreen(ShopPage page, Mod mod) => (_page, _mod, _offers, _sold, _says) = (page, mod, page.Offers.ToArray(), new int[page.Offers.Count], page.Greeting);
 
     public override bool ShowsGame => true;
     public override bool KeepsSound => true;
 
     private bool IsSoldOut(int i)
     {
-        var o = _page.Offers[i];
+        var o = _offers[i];
         return o.Stock is { } n && _sold[i] >= n || o.ModItem != null && (ModItemRegistry.Instance.Has(o.ModItem) || ShopRunner.Waits(o.ModItem)) || !Can(o);
     }
 
@@ -102,7 +103,7 @@ internal sealed class ShopScreen : ModHdScreen
 
     public override void Update(UiInput input)
     {
-        int n = _page.Offers.Count, was = _at;
+        int n = _offers.Length, was = _at;
         if (input.Up) _at = (_at + n - 1) % n;
         if (input.Down) _at = (_at + 1) % n;
         if (input.PageUp) _at = Math.Max(0, _at - _shown);
@@ -118,7 +119,7 @@ internal sealed class ShopScreen : ModHdScreen
 
     private void Buy(int i)
     {
-        var o = _page.Offers[i];
+        var o = _offers[i];
         var link = PlayerCharacter.Instance;
         if (IsSoldOut(i)) { Say(GameShops.Instance.SoldOutText, true); return; }
         if (link.Rupees < o.Price) { Say(GameShops.Instance.NotEnoughText, true); return; }
@@ -168,16 +169,16 @@ internal sealed class ShopScreen : ModHdScreen
         float foot = p.Touching ? 0 : 40 * S, side = (right - x) * 0.4f;
         _row = Math.Max(52 * S, line * 1.5f);
         int room = Math.Max(1, (int)((box.Bottom - 16 * S - foot - y) / _row));
-        _shown = Math.Min(room, _page.Offers.Count);
-        _top = Math.Clamp(_top, Math.Max(0, _at - _shown + 1), Math.Min(_at, _page.Offers.Count - _shown));
+        _shown = Math.Min(room, _offers.Length);
+        _top = Math.Clamp(_top, Math.Max(0, _at - _shown + 1), Math.Min(_at, _offers.Length - _shown));
         _list = new Rectangle((int)x, (int)y, (int)(right - x - side - 20 * S), (int)(_shown * _row));
         for (int i = 0; i < _shown; i++)
             Row(p, _top + i, new Rectangle(_list.X, (int)(y + i * _row), _list.Width, (int)(_row - 5 * S)), S);
-        if (_shown < _page.Offers.Count)
+        if (_shown < _offers.Length)
         {
             var track = new Rectangle(_list.Right + (int)(6 * S), _list.Y, Math.Max(2, (int)(4 * S)), _list.Height);
             p.Fill(track, UiTheme.ScrollTrack);
-            p.Fill(new Rectangle(track.X, track.Y + track.Height * _top / _page.Offers.Count, track.Width, track.Height * _shown / _page.Offers.Count), UiTheme.Scroll);
+            p.Fill(new Rectangle(track.X, track.Y + track.Height * _top / _offers.Length, track.Width, track.Height * _shown / _offers.Length), UiTheme.Scroll);
         }
         Chosen(p, new Rectangle((int)(right - side), (int)y, (int)side, (int)(box.Bottom - 16 * S - foot - y)), S);
         p.Hints(x, box.Bottom - 34 * S, (EngineTexts.KeysUpDown, EngineTexts.HintChoose), (EngineTexts.KeysConfirm, EngineTexts.HintSelect), (EngineTexts.KeysBack, EngineTexts.HintBack));
@@ -185,7 +186,7 @@ internal sealed class ShopScreen : ModHdScreen
 
     private void Row(UiPainter p, int i, Rectangle r, float S)
     {
-        var o = _page.Offers[i];
+        var o = _offers[i];
         bool sold = IsSoldOut(i), poor = PlayerCharacter.Instance.Rupees < o.Price;
         p.Fill(r, i == _at ? UiTheme.RowSel : UiTheme.Row);
         if (i == _at)
@@ -206,7 +207,7 @@ internal sealed class ShopScreen : ModHdScreen
 
     private void Chosen(UiPainter p, Rectangle r, float S)
     {
-        var o = _page.Offers[_at];
+        var o = _offers[_at];
         p.Fill(r, UiTheme.Value);
         float x = r.X + 18 * S, w = r.Width - 36 * S, y = r.Y + 16 * S;
         int big = (int)Math.Min(w, r.Height * 0.36f);

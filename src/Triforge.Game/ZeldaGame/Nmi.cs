@@ -147,9 +147,10 @@ public static partial class Nmi
             Audio.ApuWrite(1, Ram.sound_effect_ambient);
             Ram.sound_effect_ambient = 0;
         }
-        Audio.SendEffects(Ram.sound_effect_1, Ram.sound_effect_2);
+        byte effect1 = Ram.sound_effect_1, effect2 = Ram.sound_effect_2;
         Ram.sound_effect_1 = 0;
         Ram.sound_effect_2 = 0;
+        Audio.SendEffects(effect1, effect2);   // (port: told to the mods last, one may ask for another in its place: the next frame's)
     }
 
     // C: Interrupt_NMI (lines 138-153)

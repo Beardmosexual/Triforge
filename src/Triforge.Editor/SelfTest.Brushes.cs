@@ -5,6 +5,7 @@ using Avalonia.Interactivity;
 using Triforge.Editor.Engine;
 using Triforge.Editor.Views;
 using Triforge.Editor.Controls;
+using Triforge.RomData;
 
 namespace Triforge.Editor;
 
@@ -139,6 +140,13 @@ internal static partial class SelfTest
             Check(w.Save(),"Save refined field");
             return;
         }
+        // As the editor opens: a stamp is flat ground, a drag paints at every tile.
+        int marked = w.DecorModel.Depth.Count;
+        w.TestSetBrush(new[,] { { 2,3,4 }, { 5,6,7 }, { 8,9,10 } });
+        Drag(map,9,8,10,8);
+        Check(w.DecorModel.Depth.Count==marked && w.OpenTiles[8,9]==2 && w.OpenTiles[8,10]==2 && w.OpenTiles[10,12]==10, "The pencil stamps flat ground, at every tile");
+        Pump(w.UndoStep(true));
+        w.SpaceCopies = w.PencilDepth = true;
         if (w.EmptyProject)
         {
             // Seed the sample rectangle with valid local tiles on the otherwise blank field.
@@ -445,9 +453,14 @@ internal static partial class SelfTest
                 var reopened=new MainWindow(new GameDataChoice("Test","",assets)){ Width=1400,Height=860 };
                 reopened.Show();Pump(reopened.Ready);Pump(reopened.Open(reopened.OpenNode));Pause();
                 Check(reopened.OpenTiles.Cast<int>().SequenceEqual(w.OpenTiles.Cast<int>()) && reopened.OpenUpper.Cast<int>().SequenceEqual(w.OpenUpper.Cast<int>()),"Reopen generated tiles and depth overlay");
-                var savedFile=Directory.GetFiles(Path.Combine(Path.GetDirectoryName(assets),"zelda3_tilesets"),"blend-*.png").Single();
-                Check(MainWindow.CutTiles(savedFile).Count>over.Cast<int>().Max()-65536,"Reopen saved blend sheet");
+                var savedFile=Directory.GetFiles(Path.Combine(Path.GetDirectoryName(assets),"zelda3_tilesets")).Single();
+                var savedSet=reopened.World.Tilesets.Single();
+                var kept=MainWindow.CutTiles(reopened.TilesetFile(savedSet));
+                Check(savedFile.EndsWith(".tfblend") && kept.Count>over.Cast<int>().Max()-65536,"Reopen saved blend sheet");
+                var made=w.OpenPicture.TilePictures.Where(t=>t.Key is >=65536 and <0x20000).ToArray();
+                Check(made.Length>0 && made.All(t=>kept[t.Key-65536].AsSpan().SequenceEqual(t.Value)),"The blended tiles come back pixel for pixel, no picture in the project");
                 Snap(reopened,Path.Combine(folder,"reload.png"));reopened.Close();
+                GivenToOthers(w,folder,made,Check,Pause);
                 return;
             }
             if(Environment.GetCommandLineArgs().Contains("--corners"))
@@ -567,5 +580,44 @@ internal static partial class SelfTest
             Pump(w.UndoStep(true));Pause();Check(w.RoomModel.Get(room.Id).Objects[0].Count==initial+4,"Undo room stamp");
         }
         log("BRUSH TEST COMPLETE");
+    }
+
+    // A map with blended tiles copied, widened, in a file of its own, then the whole game shared and received: the same
+    // tiles each time, and never a picture of them.
+    private static void GivenToOthers(MainWindow w,string folder,KeyValuePair<int,uint[]>[] made,Action<bool,string> check,Action pause)
+    {
+        bool Shown(MainWindow m,int[,] tiles,int[,] upper)
+        {
+            for(int y=0;y<tiles.GetLength(0);y++)for(int x=0;x<tiles.GetLength(1);x++)
+                if(m.OpenTiles[y,x]!=tiles[y,x] || m.OpenUpper[y,x]!=upper[y,x])return false;
+            return made.All(t=>m.OpenPicture.TilePictures.TryGetValue(t.Key,out var p) && p.AsSpan().SequenceEqual(t.Value));
+        }
+        void Go(MainWindow m,int map){var n=FindNode(m,MapKind.Field,map);m.Select(n);Pump(m.Open(n));pause();}
+        var tiles=(int[,])w.OpenTiles.Clone();var upper=(int[,])w.OpenUpper.Clone();
+        int maps=w.World.Maps.Count,from=w.World.Maps.Single(m=>m.Tileset!=0).Id;
+        int copy=w.CopyField(from);pause();Go(w,copy);
+        check(w.World.Tilesets.Count==1 && Shown(w,tiles,upper),"A copied map keeps its blended tiles");
+        var c=w.World.Map(copy);int width=c.Width+9;
+        w.ChangeField(copy,c.Name,c.Folder,width,c.Height+5,c.Look,c.Music,c.Weather);pause();Go(w,copy);
+        check(w.World.Map(copy).Width==width && Shown(w,tiles,upper),"Widened, it keeps them where they were");
+        w.TestSharePath=Path.Combine(folder,"blend.tfmap");
+        Pump(w.TestExportMap());
+        var alone=MainWindow.ReadShared(w.TestSharePath);w.TestSharePath=null;
+        check(alone is {TilesetPicture:null,TilesetBlend.Length:>0},"The map's own file carries them, no picture");
+        Pump(w.Import(alone,MainWindow.ImportTo.New));pause();
+        check(w.World.Maps.Count==maps+2 && w.World.Tilesets.Count==2 && Shown(w,tiles,upper),"Imported as a new map: the same tiles");
+        w.TestShareGamePath=Path.Combine(folder,"blend.tfgame");
+        Pump(w.ShareMyGame());pause();
+        using(var z=System.IO.Compression.ZipFile.OpenRead(w.TestShareGamePath))
+        {
+            var names=z.Entries.Select(e=>e.FullName).ToArray();
+            check(names.Count(n=>n.EndsWith(".tfblend"))==2 && !names.Any(n=>n.EndsWith(".png") || n.EndsWith(".dat")),"The shared game holds the blended tiles, no picture nor game data");
+        }
+        string game=Path.Combine(folder,"roms","ROOT"),into=Path.Combine(folder,"blend-received");
+        SharedGame.Install(w.TestShareGamePath,Path.Combine(game,"zelda3_assets.dat"),Path.Combine(game,"zelda3_assets.tables"),into,"zelda3_assets.dat","zelda3_assets.tables");
+        var again=new MainWindow(new GameDataChoice("Received","",Path.Combine(into,"zelda3_assets.dat"))){Width=1400,Height=860};
+        again.Show();Pump(again.Ready);Go(again,from);
+        check(Shown(again,tiles,upper),"Received by another player: the same map");
+        again.Close();
     }
 }

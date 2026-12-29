@@ -28,9 +28,18 @@ public abstract class LootThing
     /// <summary>False: it is never put into a chest's place (<see cref="LootRule.Replaces"/>), it falls beside it.</summary>
     public virtual bool FitsChest => true;
 
-    /// <summary>One of the game's pickups, which works as it does in the game: a heart, a rupee, a fairy, a bee...</summary>
+    /// <summary>
+    /// One of the game's pickups, which works as it does in the game: a heart, a rupee, a fairy, a bee... A key or the shield is
+    /// <see cref="Item(ReceiptId)"/>: the game's own pickups of these are of one room.
+    /// </summary>
     /// <param name="pickup">Which.</param>
-    public static LootThing Pickup(SpriteId pickup) => new PickupLoot(pickup);
+    public static LootThing Pickup(SpriteId pickup) => pickup switch
+    {
+        SpriteId.SmallKey => new ItemLoot(ReceiptId.SmallKey),
+        SpriteId.BigKey => new ItemLoot(ReceiptId.BigKey),
+        SpriteId.FighterShield => new ItemLoot(ReceiptId.FightersShield),
+        _ => new PickupLoot(pickup),
+    };
     /// <summary>One of the game's items: Link holds it up with the fanfare, as from a chest.</summary>
     /// <param name="item">Which.</param>
     public static LootThing Item(ReceiptId item) => new ItemLoot(item);
@@ -86,12 +95,14 @@ internal sealed class ItemLoot(ReceiptId item) : LootThing
 internal sealed class ModItemLoot(ModItemType item, bool heldUp) : LootThing
 {
     public ModItemType Item => item;
+    public bool HeldUp => heldUp;
     public override string Name => item.Name;
     public override ModImage Picture => item.Icon;
     public override void OnTaken(LootGot got)
     {
-        if (heldUp) ShopRunner.Bring(item);
-        else ModItemRegistry.Instance.Give(item);
+        for (int i = 0; i < got.Count; i++)
+            if (heldUp) ShopRunner.Bring(item);
+            else ModItemRegistry.Instance.Give(item);
     }
 }
 

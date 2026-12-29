@@ -92,7 +92,7 @@ public sealed partial class MainWindow
         decor.Depth[$"{FieldKey(map.Id)}/0/{width}/{height}"]=marks;
         int cols=Math.Min(32,art.Count),rows=(art.Count+cols-1)/cols;
         var pixels=new uint[cols*rows*256];
-        var types=new int[cols*rows];
+        var types=new int[art.Count];
         for(int i=0;i<art.Count;i++)
         {
             types[i]=kinds[i];
@@ -102,7 +102,7 @@ public sealed partial class MainWindow
         Png.Write(tmp,pixels,cols*16,rows*16);
         map.Tileset=setId;
         world.Tilesets.Add(new BookTileset{Id=setId,Types=types,Name="Terrain blends · "+map.Name,
-            Picture=$"{BookTileset.Folder}/blend-{map.Id}-{setId}.png"});
+            Picture=BookTileset.BlendOf(map.Id,setId)});
         return tmp;
     }
 
@@ -220,7 +220,7 @@ public sealed partial class MainWindow
         internal readonly NumericUpDown Seed=new(){Minimum=1,Maximum=999999,Increment=1,FormatString="0",Value=Random.Shared.Next(1,999999)};
         internal readonly ComboBox Across=new(){ItemsSource=new[]{"2 wide","3 wide","4 wide","5 wide"},SelectedIndex=1,MinWidth=110};
         internal readonly ComboBox Down=new(){ItemsSource=new[]{"2 tall","3 tall","4 tall","5 tall"},SelectedIndex=1,MinWidth=110};
-        internal readonly ComboBox Extent=new(){ItemsSource=new[]{"Classic  ·  32 × 32","Varied  ·  40–72 tiles","Vast  ·  56–88 tiles","Expansive  ·  128 × 128"},SelectedIndex=1,HorizontalAlignment=HorizontalAlignment.Stretch};
+        internal readonly ComboBox Extent=new(){ItemsSource=new[]{"Classic  ·  32 × 32","Varied  ·  40–72 tiles","Vast  ·  56–88 tiles"},SelectedIndex=1,HorizontalAlignment=HorizontalAlignment.Stretch};
         internal readonly CheckBox Move=new(){Content="Start new games here"};
         internal readonly TextBox TitleBox=new(){Watermark="World name",MaxLength=54};
         internal readonly CheckBox Pair=new(){Content="Also create Dark World",IsChecked=false};
@@ -393,22 +393,26 @@ public sealed partial class MainWindow
             Extent.SelectionChanged+=(_,_)=>Preview();
             Across.SelectionChanged+=(_,_)=>Preview();Down.SelectionChanged+=(_,_)=>Preview();
             Seed.ValueChanged+=(_,_)=>Preview();
-            cancel.Click+=(_,_)=>Close();
-            Closing+=(_,e)=>{if(Busy)e.Cancel=true;};
+            // While the world is made: stopped at its next step, everything put back.
+            bool stop=false;
+            void Stop(){stop=true;status.Text="Stopping…";}
+            cancel.Click+=(_,_)=>{if(Busy)Stop();else Close();};
+            Closing+=(_,e)=>{if(Busy){e.Cancel=true;Stop();}};
             Closed+=(_,_)=>{_liveClosed=true;_worldSources.Clear();(map.Source as WriteableBitmap)?.Dispose();maker.CanvasMap.Bitmap?.Dispose();maker.Close();};
             Generate.Click+=async (_,_)=>{
                 if(Busy || !Generate.IsEnabled)return;
-                Busy=true;Failure=null;Generate.IsEnabled=cancel.IsEnabled=left.IsEnabled=options.IsEnabled=ShowNight.IsEnabled=false;
+                Busy=true;stop=false;Failure=null;Generate.IsEnabled=left.IsEnabled=options.IsEnabled=ShowNight.IsEnabled=false;
                 try
                 {
-                    await w.MakeContinent(Plan, TitleBox.Text, Move.IsChecked == true, (int)_scenery.Value, t=>status.Text=t,
+                    await w.MakeContinent(Plan, TitleBox.Text, Move.IsChecked == true, (int)_scenery.Value,
+                        t=>{if(stop)throw new OperationCanceledException("Stopped. Nothing was changed.");status.Text=t;},
                         RequestsFor(Plan), Night, Night == null ? null : RequestsFor(Night),
                         WalkEdges.IsChecked == true);
                     Busy=false;Close();
                 }
                 catch(Exception e)
                 {
-                    Busy=false;Generate.IsEnabled=cancel.IsEnabled=left.IsEnabled=options.IsEnabled=ShowNight.IsEnabled=true;
+                    Busy=false;Generate.IsEnabled=left.IsEnabled=options.IsEnabled=ShowNight.IsEnabled=true;
                     status.Text=e.Message;
                     Failure=e;
                 }

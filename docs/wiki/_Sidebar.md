@@ -5,6 +5,7 @@
 - [Installing](Installing)
 - [First start and your ROM](First-Start-and-Your-ROM)
 - [Supported game versions](Supported-Game-Versions)
+- [Parallel Worlds](Parallel-Worlds)
 - [Profiles](Profiles)
 - [Game data](Game-Data)
 - [Installing and updating mods](Installing-Mods)
@@ -22,6 +23,7 @@
 **Create**
 - [The GD Editor](GD-Editor)
 - [Maps](GD-Editor-Maps)
+- [Paint, Build, Generate](GD-Editor-Paint-and-Generate)
 - [Events](GD-Editor-Events)
 - [The database](GD-Editor-Database)
 - [Testing and sharing](GD-Editor-Testing-and-Sharing)

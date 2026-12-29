@@ -110,9 +110,11 @@ public static class UiTheme
     {
         if (Ready)
             return;
-        TextFont = content.Load<SpriteFont>("Fonts/LoadingText");
+        // (Chinese characters: fonts of their own, loaded for that language only; tools/han_fonts.py)
+        bool han = Language.Writes('\u4e00', '\u9fff');
+        TextFont = content.Load<SpriteFont>(han ? "Fonts/HanText" : "Fonts/LoadingText");
         // (Fraunces has no Cyrillic letters: with them, every title is in the other font, never half in each)
-        TitleFont = content.Load<SpriteFont>(Language.Writes('\u0400', '\u04FF') ? "Fonts/LoadingTitleCyrillic" : "Fonts/LoadingTitle");
+        TitleFont = content.Load<SpriteFont>(han ? "Fonts/HanTitle" : Language.Writes('\u0400', '\u04FF') ? "Fonts/LoadingTitleCyrillic" : "Fonts/LoadingTitle");
         Pixel = new Texture2D(gd, 1, 1);
         Pixel.SetData(new[] { Color.White });
         Dot = MakeDot(gd, 64);

@@ -14,8 +14,8 @@ internal static class FloorRunner
 {
     private const string kFile = "Floors";
 
-    // (the plan is made again from its seed: only what happened on it is kept)
-    internal sealed record Kept(string Id, long Seed, int Level, int[] Entered, bool On, int Leaving);
+    // (the plan is made again from its seed and the rules it was made by: only what happened on it is kept; Next: the rules for the one after)
+    internal sealed record Kept(string Id, long Seed, int Level, int[] Entered, bool On, int Leaving, int[] Rules = null, int[] Next = null);
 
     private static bool s_installed;
     private static List<Kept> s_unknown = new();   // of mods that are not here now
@@ -39,6 +39,14 @@ internal static class FloorRunner
 
     // ---- making one
 
+    internal static int[] RulesOf(RandomFloor f) => new[] { f.Width, f.Height, f.Least, f.Most, f.Winding, f.Loops, f.Locks, f.Halls, f.Joined ? 1 : 0, (int)f.Rules };
+
+    private static void SetRules(RandomFloor f, int[] r)
+    {
+        if (r is { Length: >= 10 })
+            (f.Width, f.Height, f.Least, f.Most, f.Winding, f.Loops, f.Locks, f.Halls, f.Joined, f.Rules) = (r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8] != 0, (BigRoomRules)r[9]);
+    }
+
     public static RandomFloorPlan Make(RandomFloor floor, long seed, int level, bool asNew)
     {
         var plan = FloorMaker.Plan(floor, seed, level);
@@ -60,6 +68,15 @@ internal static class FloorRunner
         else
             rooms.SetBigRoom(floor.TopLeft, 1, 1);
         (floor.Current, floor.Here) = (plan, null);
+        var dungeon = floor.Dungeon;
+        dungeon.ClearRooms();
+        foreach (var cell in plan._cells)
+            dungeon.AddRoom(cell.RoomNumber);
+        if (asNew)
+        {
+            (dungeon.Keys, dungeon.HasBigKey, dungeon.HasMap, dungeon.HasCompass) = (0, false, false, false);
+            dungeon.Visited.Clear();
+        }
         s_on.Add(floor);
         s_leaving.Remove(floor);
         if (asNew)
@@ -78,17 +95,17 @@ internal static class FloorRunner
             layer.Clear();
         foreach (var d in cell.Doors.Where(d => d.Open == 0))
             room.Doors[2].Add(new RoomDoor(cell.SideOf(d), DoorPlace(cell.SideOf(d)), d.From == cell ? d.Type : d.BackType));
-        for (int i = 0; i < cell.Keys; i++)
-        {
-            // (its chest comes after those the room has)
-            room.Objects[0].Add(new RoomObject(RoomSpecialObject.Chest, kind.KeyAt.X + i * 6, kind.KeyAt.Y));
-            room.Chests.Add(new RoomChest(ReceiptId.SmallKey));
-        }
         // (its dice as new: the same room when the floor is made again for a state)
         cell.Random.Seed = cell.Random.Seed;
         Call(floor, $"room {cell} Building", () => { kind.Building?.Invoke(cell, room); return true; });
         Call(floor, $"room {cell} Building", () => { floor.Building?.Invoke(cell, room); return true; });
         Call(floor, $"room {cell} Types", () => { kind.Types?.Invoke(cell, cell.Room.Types); return true; });
+        for (int i = 0; i < cell.Keys; i++)
+        {
+            // (its chest comes after all those the room has: AllTaken and KeyChest count on it)
+            room.Objects[0].Add(new RoomObject(RoomSpecialObject.Chest, kind.KeyAt.X + i * 6, kind.KeyAt.Y));
+            room.Chests.Add(new RoomChest(ReceiptId.SmallKey));
+        }
         cell._keysAt.Clear();
         if (cell.Shape is { } shape)
         {
@@ -193,8 +210,12 @@ internal static class FloorRunner
 
     // ---- the map
 
+    /// <summary>Where the small map ends on the HUD, window pixels (0: it is not there).</summary>
+    public static float MapBottom { get; private set; }
+
     private static void OnHud(UiPainter p)
     {
+        MapBottom = 0;
         if (FightDrawing.Hidden || RandomFloorRegistry.Instance.Current is not { Floor: { ShowsMap: true } floor } plan)
             return;
         float u = p.GameScale * HudDrawings.Instance.Size;
@@ -206,6 +227,7 @@ internal static class FloorRunner
         }
         const int kWide = 11, kHigh = 9, kGap = 3;
         int x0 = plan._cells.Min(c => c.X), x1 = plan._cells.Max(c => c.X), y0 = plan._cells.Min(c => c.Y);
+        MapBottom = top + (plan._cells.Max(c => c.Y) - y0 + 1) * (kHigh + kGap) * u;
         float left = right - (x1 - x0 + 1) * (kWide + kGap) * u;
         void Box(float x, float y, float w, float h, Color color) => p.Fill(new Rectangle((int)(left + x * u), (int)(top + y * u), Math.Max(1, (int)(w * u)), Math.Max(1, (int)(h * u))), color);
         bool Known(FloorCell c) => floor.ShowsAll || c.WasEntered || c.Doors.Any(d => d.Other(c).WasEntered);
@@ -284,8 +306,26 @@ internal static class FloorRunner
     public static List<Kept> Keep()
     {
         var all = RandomFloorRegistry.Instance.Where(f => f.Current != null).Select(f => new Kept(f.FullId, f.Current.Seed, f.Current.Level,
-            Enumerable.Range(0, f.Current._cells.Count).Where(i => f.Current._cells[i].WasEntered).ToArray(), s_on.Contains(f), s_leaving.GetValueOrDefault(f))).Concat(s_unknown).ToList();
+            Enumerable.Range(0, f.Current._cells.Count).Where(i => f.Current._cells[i].WasEntered).ToArray(), s_on.Contains(f), s_leaving.GetValueOrDefault(f),
+            f.Current.Rules, RulesOf(f))).Concat(s_unknown).ToList();
         return all.Count == 0 ? null : all;
+    }
+
+    /// <summary>The floors a state or a game file has, their rooms made again where others are there now. Before what is kept of the rooms is put back.</summary>
+    public static void Remake(List<Kept> kept, bool ofState = true)
+    {
+        foreach (var k in kept ?? new())
+        {
+            if (RandomFloorRegistry.Instance.Find(k.Id) is not { } floor)
+                continue;
+            var rules = RulesOf(floor);   // (a file leaves the mod's own as it set them)
+            if (floor.Current is not { } now || now.Seed != k.Seed || now.Level != k.Level || k.Rules != null && !k.Rules.SequenceEqual(now.Rules))
+            {
+                SetRules(floor, k.Rules);
+                Call(floor, "made again", () => Make(floor, k.Seed, k.Level, asNew: false));
+            }
+            SetRules(floor, ofState ? k.Next ?? rules : rules);
+        }
     }
 
     public static void PutBack(List<Kept> kept)
@@ -302,9 +342,7 @@ internal static class FloorRunner
                 s_unknown.Add(k);
                 continue;
             }
-            if (floor.Current is not { } now || now.Seed != k.Seed || now.Level != k.Level)
-                Call(floor, "made again", () => Make(floor, k.Seed, k.Level, asNew: false));
-            if (floor.Current is not { } plan)
+            if (floor.Current is not { } plan || plan.Seed != k.Seed || plan.Level != k.Level)   // (it could not be made: told)
                 continue;
             for (int i = 0; i < plan._cells.Count; i++)
                 plan._cells[i].WasEntered = k.Entered.Contains(i);
@@ -329,5 +367,7 @@ internal static class FloorRunner
         else ModLoader.CoreFileData.Remove(kFile);
     }
 
+    /// <summary>A game file starts. Its floors are made before the rooms' flags are read (<see cref="RoomRegistry.FlagsFromFileData"/>).</summary>
+    public static void RemakeFromFileData() => Remake(ModLoader.CoreFileData.Get<List<Kept>>(kFile, null), ofState: false);
     public static void FromFileData() => PutBack(ModLoader.CoreFileData.Get<List<Kept>>(kFile, null));
 }
