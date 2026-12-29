@@ -289,8 +289,9 @@ public sealed partial class MainWindow : Window
         {
             _npcStudio = Environment.GetCommandLineArgs().Contains("--npc-studio");
             var entry = _npcStudio ? _book.Events.FirstOrDefault(e => NpcRole(e) == "Shopkeeper") : _book.Events.FirstOrDefault();
-            await Open(_npcStudio ? first : StoryMap(entry?.Map) ?? first);
-            ShowStory(entry?.Id ?? 0);
+            bool puzzleStart = Environment.GetCommandLineArgs().Contains("--room-puzzles");
+            await Open(_npcStudio || puzzleStart ? first : StoryMap(entry?.Map) ?? first);
+            ShowStory(entry?.Id ?? 0, puzzleStart);
             return;
         }
         if (!SelfTesting && Environment.GetCommandLineArgs().Contains("--world-overview") &&

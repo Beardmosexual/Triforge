@@ -89,6 +89,7 @@ public static partial class GameEngine
         s_entrances.Clear();
         Config.ParseConfigFile(null);
         Assets.LoadAssets(assetsPath);
+        Triforge.Api.Game.World.Rooms.ForgetEditorTables();
         VersionTables.LoadBeside(assetsPath);   // (its version's own colours and tile sets, and the graphics sets changed here)
         GameFolders.UseAssets(assetsPath);   // (what the game reads beside its data: the database's pictures, the events' files)
         // a sprite's pictures taken where the original game puts it (not where this data's changes put it: a boss put in

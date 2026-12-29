@@ -14,9 +14,9 @@ public sealed partial class MainWindow
         label.StartsWith("Route /") || label.StartsWith("Place /") ? RouteInk : Ui.Ok;
 
     private Control StoryCanvas(List<ScriptEvent> nodes, List<(int From, int To, string Label)> edges,
-        int selected, Action<int> select, Action<int> edit)
+        int selected, Action<int> select, Action<int> edit, Dictionary<int,string> captions = null)
     {
-        var view = new StoryGraph(nodes, edges, selected, select, edit) { Name = "StoryGraphView" };
+        var view = new StoryGraph(nodes, edges, selected, select, edit, captions) { Name = "StoryGraphView" };
         var tools = new WrapPanel { Margin = new Thickness(6) };
         void Tool(object title, Action action)
         {
@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         Tool("−", () => view.Zoom(0.8));
         Tool("+", () => view.Zoom(1.25));
         Tool(Ui.WithText(Ui.Fit, "Fit", 15), view.Fit);
-        tools.Children.Add(new TextBlock { Text = "Drag to pan · Wheel to zoom · Double-click to edit",
+        tools.Children.Add(new TextBlock { Text = captions != null ? "Click to inspect  /  Double-click to open room" : "Drag to pan · Wheel to zoom · Double-click to edit",
             Margin = new Thickness(6), Foreground = Ui.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center });
         Grid.SetRow(tools, 1);
         return new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Children = { view, tools } };
@@ -43,6 +43,7 @@ public sealed partial class MainWindow
         private readonly Dictionary<int, Rect> _boxes = new();
         private readonly List<ScriptEvent> _nodes;
         private readonly List<(int From, int To, string Label)> _edges;
+        private readonly Dictionary<int,string> _captions;
         private int _selected;
         private double _zoom = 1;
         private Point _offset;
@@ -50,8 +51,9 @@ public sealed partial class MainWindow
         private Point? _drag;
 
         public StoryGraph(List<ScriptEvent> nodes, List<(int From, int To, string Label)> edges,
-            int selected, Action<int> select, Action<int> edit)
+            int selected, Action<int> select, Action<int> edit, Dictionary<int,string> captions = null)
         {
+            _captions = captions;
             _nodes = nodes;
             _selected = selected;
             ClipToBounds = true;
@@ -210,7 +212,7 @@ public sealed partial class MainWindow
                 if (!box.Intersects(viewport)) continue;
                 bool on = n.Id == _selected;
                 dc.DrawRectangle(on ? Ui.Sel : Ui.Island, new Pen(on ? Ui.Gold : Ui.Line, on ? 2 : 1), box, 9 * _zoom, 9 * _zoom);
-                Text($"{StoryKey(n.Id)} · {n.Pages.FirstOrDefault()?.Trigger}", Shift(box.TopLeft, 11, 8), 12, 160, Ui.Gold);
+                Text(_captions?.GetValueOrDefault(n.Id) ?? $"{StoryKey(n.Id)} · {n.Pages.FirstOrDefault()?.Trigger}", Shift(box.TopLeft, 11, 8), 12, 160, Ui.Gold);
                 Text(string.IsNullOrWhiteSpace(n.Name) ? "Untitled event" : n.Name, Shift(box.TopLeft, 11, 27), 16, 160, Ui.Cream);
                 Text(n.Map, Shift(box.TopLeft, 11, 52), 12, 160, Ui.Muted);
             }

@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Triforge.Api;
 using Triforge.Editor.Engine;
 using Triforge.Editor.Views;
@@ -92,6 +93,61 @@ internal static partial class SelfTest
         w2.ShowStory(crystal.Id);
         for (int i = 0; i < 20; i++) Pump(Task.Delay(15));
         Snap(w2, Path.Combine(folder, "original-scenes.png"));
+        void PressPuzzle(string name)
+        {
+            var b=w2.GetVisualDescendants().OfType<Button>().Single(x=>x.Name==name);
+            b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            for(int i=0;i<15;i++)Pump(Task.Delay(15));
+        }
+        var propsBefore=w2.PropsModel.Snapshot();
+        var headersBefore=Enumerable.Range(0,MapCatalog.RoomCount).Select(w2.PropsModel.Header).ToArray();
+        bool OriginalHeaders(MainWindow window)=>headersBefore.Select((h,r)=>h.SequenceEqual(window.PropsModel.Header(r))).All(x=>x);
+        PressPuzzle("RoomPuzzles");
+        int puzzleId=w2._puzzleRoom, offset=5+w2._puzzleSlot;
+        var oldHeader=w2.PropsModel.Header(puzzleId);
+        Check("Puzzle browser reads existing tag",oldHeader[offset]!=0 && MapProperties.Same(propsBefore,w2.PropsModel.Snapshot()),$"{puzzleId:X3} tag {oldHeader[offset]}");
+        var testLights=w2.GetVisualDescendants().OfType<CheckBox>().Where(x=>x.Name?.StartsWith("PuzzleTorch")==true).ToList();
+        Check("Original torch inputs",testLights.Count>=4);
+        if(testLights.Count>=4)
+        {
+            var signal=w2.GetVisualDescendants().OfType<TextBlock>().Single(x=>x.Name=="PuzzleSignal");
+            foreach(var light in testLights)light.IsChecked=false;
+            foreach(var light in testLights.Take(4))light.IsChecked=true;
+            Check("Four torches send open",signal.Text.Contains("Open signal"));
+            testLights[0].IsChecked=false;
+            Check("Extinguishing closes shutters",signal.Text.Contains("Close signal"));
+        }
+        Pump(Task.Delay(100));
+        Snap(w2,Path.Combine(folder,"room-puzzles.png"));
+        void TryRecipe()
+        {
+            var picker=w2.GetVisualDescendants().OfType<ComboBox>().Single(x=>x.Name=="PuzzleRecipe");
+            picker.SelectedIndex=picker.Items.Cast<string>().ToList().IndexOf("Hold switch / shutters");
+            for(int i=0;i<10;i++)Pump(Task.Delay(15));
+        }
+        TryRecipe();
+        PressPuzzle("PuzzleCancel");
+        Check("Puzzle cancel preserves both tags",MapProperties.Same(propsBefore,w2.PropsModel.Snapshot()));
+        TryRecipe();
+        PressPuzzle("PuzzleApply");
+        var changedHeader=oldHeader.ToArray();
+        changedHeader[offset]=22;
+        Check("Puzzle apply changes only chosen slot",changedHeader.SequenceEqual(w2.PropsModel.Header(puzzleId)));
+        Pump(w2.UndoStep(true));
+        Check("Puzzle undo restores room and leaves events alone",OriginalHeaders(w2) && w2.BookModel.ToJson()==originalBook);
+        Pump(w2.UndoStep(false));
+        Check("Puzzle redo restores recipe",changedHeader.SequenceEqual(w2.PropsModel.Header(puzzleId)));
+        Check("Save puzzle in disposable project",w2.Save());
+        var reopenedPuzzle=new MainWindow(new GameDataChoice("A Link to the Past", "", w2.DataPath));
+        reopenedPuzzle.Show();
+        Pump(reopenedPuzzle.Ready);
+        Check("Reopened puzzle retains chosen slot",changedHeader.SequenceEqual(reopenedPuzzle.PropsModel.Header(puzzleId)));
+        reopenedPuzzle.Close();
+        Pump(w2.UndoStep(true));
+        Check("Restore all room headers after save",OriginalHeaders(w2) && w2.Save());
+        var savedProps=new MapProperties(new GameDataFile(w2.DataPath));
+        Check("All original headers restored on disk",headersBefore.Select((h,r)=>h.SequenceEqual(savedProps.Header(r))).All(x=>x));
+        w2.ShowStory(crystal.Id);
         Check("scene calls refused without altering the book", !w2.LinkStory(uncle.Id, crystal.Id, 0) && !w2.LinkStory(crystal.Id, uncle.Id, 0) && originalBook == w2.BookModel.ToJson());
         w2.ShowEditor();
         // the uncle's scene on its map, its page in the event window

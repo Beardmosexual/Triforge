@@ -118,7 +118,7 @@ public sealed partial class MainWindow
         return true;
     }
 
-    internal void ShowStory(int id)
+    internal void ShowStory(int id, bool puzzles = false)
     {
         if (_openPicture == null || _painting || _picking || _committingPaint || PaintingOnMap || Shapes != null)
         {
@@ -132,6 +132,7 @@ public sealed partial class MainWindow
         _editorTab.IsChecked = false;
         _storyTab.IsChecked = true;
         _tourTargets["menu"].IsEnabled = false;
+        if (puzzles) { BuildRoomPuzzles(); return; }
         var events = StoryNodes();
         ScriptEvent Node(int key) => events.FirstOrDefault(e => e.Id == key);
         var edges = StoryEdges();
@@ -281,6 +282,9 @@ public sealed partial class MainWindow
         });
         roster.Name = "NpcToggle";
         bar.Children.Add(roster);
+        var puzzlesButton = ActionButton("Puzzles", () => ShowStory(_storyId, true));
+        puzzlesButton.Name = "RoomPuzzles";
+        bar.Children.Add(puzzlesButton);
         if (!_npcStudio) bar.Children.Add(focus);
         focus.IsCheckedChanged += (_, _) => { _focusStory = focus.IsChecked; DrawGraph(); };
         var add = ActionButton(_npcStudio ? "+ Villager" : "+ Place event", () => Place(_npcStudio ? -2 : -1));
