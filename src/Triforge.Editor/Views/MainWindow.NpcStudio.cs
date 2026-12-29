@@ -47,15 +47,16 @@ public sealed partial class MainWindow
                 TextWrapping = TextWrapping.Wrap, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis };
             title.Children.Add(Line(EventTitle(e), Ui.Cream));
             title.Children.Add(Line($"{role}  ·  #{e.Id}", Ui.Gold));
+            if (VoiceOf(e) is { } voice) title.Children.Add(Line(voice.Name, Ui.Ok));
             int sprite = e.Pages.FirstOrDefault(p => p.Sprite >= 0)?.Sprite ?? -1;
             var head = new DockPanel();
             if (sprite >= 0) head.Children.Add(Docked(SpritePictureControl(sprite), Dock.Left));
             head.Children.Add(title);
             panel.Children.Add(head);
             panel.Children.Add(Line($"{home}  ·  {e.X}, {e.Y}", Ui.Muted));
-            if (speech != null) panel.Children.Add(Line(speech.Op == "text" ? speech.T : EventCommands.Describe(speech, _book, Word), Ui.Cream));
+            if (speech != null) panel.Children.Add(Line(!string.IsNullOrWhiteSpace(speech.T) ? speech.T : EventCommands.Describe(speech, _book, Word), Ui.Cream));
             var card = new Button { Name = $"NpcCard{e.Id}", Content = panel, Margin = new Thickness(4),
-                Background = e.Id == _storyId ? Ui.Sel : Ui.Island, Padding = new Thickness(12), Height = 160 };
+                Background = e.Id == _storyId ? Ui.Sel : Ui.Island, Padding = new Thickness(12), Height = 176 };
             card.Click += (_, _) => pick(e.Id);
             cards.Children.Add(card);
         }

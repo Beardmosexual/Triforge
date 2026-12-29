@@ -38,6 +38,17 @@ public sealed partial class MainWindow
         if (_storyDraft != null || _storyView == null || source == null || source.Pages.Count == 0) return;
         bool shared = source.Id < 0;
         var pages = source.Pages.Select(p => PageFrom(PageJson(p))).ToList();
+        var voice = VoiceOf(source);
+        var voicePage = pages.FirstOrDefault(p => p.Commands.Any(c => ReadVoice(c) != null));
+        voicePage?.Commands.RemoveAll(c => ReadVoice(c) != null);
+        var profile = new TextBlock { Foreground = Ui.Gold, FontSize = 13, TextWrapping = TextWrapping.Wrap };
+        void Profile(Voice v)
+        {
+            voice = v;
+            profile.IsVisible = v != null;
+            profile.Text = v == null ? "" : $"{v.Name}  /  {v.Habit}";
+        }
+        Profile(voice);
         int index = 0;
         var name = new TextBox { Name = "DraftName", Text = source.Name, PlaceholderText = "Event name" };
         var body = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 10, 0) };
@@ -55,6 +66,7 @@ public sealed partial class MainWindow
         header.Children.Add(Label(shared ? "Common event  ·  available everywhere" :
             $"{StoryMap(source.Map)?.Name ?? source.Map}  ·  tile {source.X}, {source.Y}", Ui.Gold));
         header.Children.Add(name);
+        header.Children.Add(profile);
         var tabs = new WrapPanel();
         if (!shared) header.Children.Add(new ScrollViewer { Content = tabs, MaxHeight = 90 });
         static TextBlock Label(string text, IBrush brush) => new()
@@ -104,6 +116,7 @@ public sealed partial class MainWindow
             {
                 if (fresh) { source.Id = id = _book.NewEventId(); _book.Events.Add(source); }
                 source.Name = name.Text.Trim();
+                if (voice != null) RememberVoice(voicePage ?? pages[0], voice);
                 source.Pages = pages;
             }
             End(step);
@@ -241,6 +254,8 @@ public sealed partial class MainWindow
                     line.TextChanged += (_, _) => c.T = line.Text ?? "";
                     if (c.Op is "shop" or "inn") card.Children.Add(Label("Customer greeting", Ui.Muted));
                     card.Children.Add(line);
+                    if (!scene && !shared && (c.Op == "shop" || c.Op == "text" && (p.Sprite >= 0 || NpcRole(source) != null)))
+                        card.Children.Add(VoicePicker(c, line, voice, Profile));
                 }
                 void Set(int j, int value)
                 {

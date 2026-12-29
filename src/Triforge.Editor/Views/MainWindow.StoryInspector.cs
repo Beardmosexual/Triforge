@@ -103,6 +103,7 @@ public sealed partial class MainWindow
             return body;
         }
         body.Children.Add(Line(EventTitle(s), Ui.Gold, 18));
+        if (VoiceOf(s) is { } voice) body.Children.Add(Line($"{voice.Name}  /  {voice.Habit}", Ui.Ok));
         body.Children.Add(Line(s.Id < 0 ? $"Common event C{-s.Id}" : $"#{s.Id} · {s.Map} · ({s.X}, {s.Y})", Ui.Muted, 12));
         var open = new Button { Name = "StoryEdit", Content = Ui.WithText(Ui.Edit, "Advanced", 15), Margin = new Thickness(0, 0, 6, 4) };
         var find = new Button { Name = "StoryLocate", Content = Ui.WithText(Ui.Map, "Locate", 15) };
@@ -185,6 +186,7 @@ public sealed partial class MainWindow
             for (int j = 0; j < page.Commands.Count; j++)
             {
                 var c = page.Commands[j];
+                if (ReadVoice(c) != null) continue;
                 int indent = depth - (c.Op is "else" or "when" or "end" ? 1 : 0);
                 var cmd = Line($"{j + 1}.  {EventCommands.Describe(c, _book, Word)}", Ui.Cream);
                 cmd.Margin = new Thickness(Math.Clamp(indent, 0, 5) * 9, 0, 0, 0);

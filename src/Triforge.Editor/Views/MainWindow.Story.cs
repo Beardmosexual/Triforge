@@ -157,13 +157,19 @@ public sealed partial class MainWindow
             return b;
         }
         var scope = new ComboBox { Name = "StoryScope", ItemsSource = _npcStudio ? roles : new[] { "All events", "Game scenes", "Common events", "Map events" }, SelectedIndex = _npcStudio ? _npcRole : _storyScope, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var visibleNpcs = new List<ScriptEvent>();
+        var voices = ActionButton("Give voices", () => VillageVoices(visibleNpcs));
+        voices.Name = "VoiceBatch";
         void Filter()
         {
             list.Children.Clear();
             if (_npcStudio)
             {
                 var matches = npcs.Where(e => (_npcRole == 0 || roles[_npcRole] == NpcRole(e)) &&
-                    $"{e.Name} {NpcRole(e)} {NpcHome(e)} {e.Map} #{e.Id}".Contains(_npcSearch, StringComparison.OrdinalIgnoreCase)).ToList();
+                    $"{e.Name} {NpcRole(e)} {NpcHome(e)} {VoiceOf(e)?.Name} {e.Map} #{e.Id}".Contains(_npcSearch, StringComparison.OrdinalIgnoreCase)).ToList();
+                visibleNpcs = matches;
+                voices.IsEnabled = matches.Any(UntouchedResident);
+                ToolTip.SetTip(voices, "Preview names and lines for visible residents who still have default dialogue and names.");
                 graph.Content = NpcRoster(matches, Pick);
                 foreach (var npc in matches)
                 {
@@ -277,6 +283,7 @@ public sealed partial class MainWindow
         shared.IsEnabled = !_npcStudio || CanEditEvents;
         shared.Name = "StoryNewCommon";
         bar.Children.Add(shared);
+        if (_npcStudio) bar.Children.Add(voices);
         bar.Children.Add(ActionButton("Undo", () => _ = History(true)));
         bar.Children.Add(ActionButton("Redo", () => _ = History(false)));
         bar.Children.Add(stop);

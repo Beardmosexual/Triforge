@@ -143,6 +143,42 @@ internal static partial class SelfTest
                 Field<TextBox>("DraftText0").Text="Mira sells supplies near the square.";
                 Wait();Click("DraftApply");w.ShowEditor();Wait();
                 Check(w.BookModel.Events.Any(e=>e.Name=="Rowan" && e.Pages[0].Commands[0].T.StartsWith("Mira")),"Edit generated villager");
+                w.ShowStory(shop.Id);Wait();
+                string custom=w.BookModel.ToJson();
+                Click("VoiceBatch");
+                Check(w.BookModel.ToJson()==custom,"Voice preview does not change the book");
+                Wait();Snap(w,Path.Combine(folder,"voice-batch.png"));
+                Click("VoiceBatchCancel");
+                Check(w.BookModel.ToJson()==custom,"Cancel village voices");
+                Click("VoiceBatch");Click("VoiceBatchApply");
+                var cast=w.BookModel.Events.Where(e=>MainWindow.NpcRole(e)!=null).ToArray();
+                Check(cast.Length==6 && cast.Select(e=>e.Name).Distinct().Count()==6 &&
+                    cast.Count(e=>e.Pages[0].Commands.Any(c=>c.Op=="comment"))==4,"Four distinct voices for untouched residents");
+                Check(cast.Single(e=>e.Id==shop.Id).Pages[0].Commands.Single().T=="Need supplies?" &&
+                    cast.Single(e=>e.Id==villager.Id).Pages[0].Commands.Single().T.StartsWith("Mira"),"Protect custom merchant and villager");
+                string generated=w.BookModel.ToJson();
+                Pump(w.UndoStep(true));Wait();Check(w.BookModel.ToJson()==custom,"Undo entire voice batch");
+                Pump(w.UndoStep(false));Wait();Check(w.BookModel.ToJson()==generated,"Redo keeps the same lines");
+                w.ShowStory(shop.Id);Wait();Click("StoryQuick");
+                void ExpandVoice(){Field<Expander>("VoicePanel").IsExpanded=true;Wait();}
+                ExpandVoice();
+                Field<ComboBox>("VoiceChoice").SelectedIndex=2;
+                Wait();
+                var firstLine=Field<TextBlock>("VoicePreview").Text;
+                Click("VoiceRoll");
+                Check(firstLine!=Field<TextBlock>("VoicePreview").Text && Field<TextBox>("DraftText0").Text=="Need supplies?","Reroll preserves existing greeting");
+                Click("VoiceUse");
+                var greeting=Field<TextBox>("DraftText0").Text;
+                Check(w.BookModel.ToJson()==generated && greeting!="Need supplies?","Voice stays in inspector draft");
+                Snap(w,Path.Combine(folder,"personality.png"));
+                Click("DraftApply");
+                var updated=w.BookModel.Events.Single(e=>e.Id==shop.Id).Pages[0].Commands;
+                Check(updated[0].T==greeting && updated[0].N.SequenceEqual(sale.N) && updated.Any(c=>c.Op=="comment" && c.T.EndsWith("Playful")),"Voice keeps both products and prices");
+                var saved=w.BookModel.ToJson();
+                Click($"NpcCard{villager.Id}");Click("StoryQuick");ExpandVoice();Click("VoiceShuffle");Click("VoiceUse");Click("DraftCancel");
+                Check(w.BookModel.ToJson()==saved,"Discard a villager personality and line");
+                Snap(w,Path.Combine(folder,"cast.png"));
+                w.ShowEditor();Wait();
                 Check(Doors()==doors,"Preserve every generated door and transfer");
                 Open();Draw(11,1,0,0,29,29);
                 Check(d.HomeLots.Count==0 && !d.ApplyButton.IsEnabled,"Renamed residents prevent duplicate population");
