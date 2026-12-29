@@ -22,8 +22,13 @@ internal static class ModStates
                                 byte[] BigRoom = null, byte[] Doors = null, long Frame = -1, int PrevButtons = 0,
                                 int[] Seen = null, string SeenWorld = null, Dictionary<string, byte[]> Entrance = null,
                                 byte[] OpenWorldSprites = null, Dictionary<string, ushort[]> TorchHomes = null,
-                                Dictionary<string, ushort> Pots = null, Dictionary<string, ushort> Beaten = null,
-                                ushort[] ChestPlaces = null, int[] Travel = null, LinkMoves.Kept Move = null);
+                                Dictionary<string, ushort> Pots = null, Dictionary<string, ushort> Beaten = null, Dictionary<string, ulong> MorePots = null,
+                                ushort[] ChestPlaces = null, int[] Travel = null, LinkMoves.Kept Move = null,
+                                List<TraitRunner.Kept> Traits = null, StatusRunner.KeptAll OnLink = null,
+                                List<WaveRunner.Kept> Waves = null, RoomPlayRunner.Kept RoomPlay = null,
+                                int[] PicturesFrom = null, List<ScoreRunner.Kept> Scores = null,
+                                int[] MostHealth = null, List<ShopRunner.Kept> Bought = null, PerkRunner.KeptAll Perks = null,
+                                LootRunner.Kept[] Loot = null, WeaponRunner.Kept Weapons = null, CompanionRunner.KeptAll Companions = null, List<FloorRunner.Kept> Floors = null, List<int[]> Ways = null);
 
     private static string PathOf(string statePath) => statePath + ".mods";
 
@@ -75,6 +80,12 @@ internal static class ModStates
         LinkWornGear.Instance.ToFileData();
         GameRandom.Instance.ToFileData();
         BottleHolds.Instance.ToFileData();
+        PerkRunner.ToFileData();
+        LootRunner.ToFileData();
+        WeaponRunner.ToFileData();
+        QuestRunner.ToFileData();
+        CompanionRunner.ToFileData();
+        FloorRunner.ToFileData();
         var state = new State(ExtSpriteSlots.Snapshot(), ModSpriteRunner.Instance.SaveSlots(), ModLoader.CoreFileData.File,
                               ModLoader.FileStores.ToDictionary(d => d.Id, d => d.Export()),
                               RoomStore.SaveBlocks(), Hex(RoomStore.Torches),
@@ -82,8 +93,12 @@ internal static class ModStates
                               OwBigArea.SaveState(), DungBigRoom.SaveState(), ZeldaGame.DoorSlots.Snapshot(),
                               Entrance: EntranceRegistry.Instance.Record(RoomStore.Entrance),
                               OpenWorldSprites: ZeldaGame.OpenWorld.SaveSprites(), TorchHomes: Hex(RoomStore.TorchHomes),
-                              Pots: Hex(RoomStore.ExtPots), Beaten: Hex(Ram.sprite_where_in_room.Ext),
-                              ChestPlaces: RoomStore.ExtChestLocations.ToArray(), Travel: (int[])RoomStore.CurTravelHi.Clone(), Move: LinkMoves.Keep());
+                              Pots: Hex(RoomStore.ExtPots), Beaten: Hex(Ram.sprite_where_in_room.Ext), MorePots: Hex(RoomStore.MorePots),
+                              ChestPlaces: RoomStore.ExtChestLocations.ToArray(), Travel: (int[])RoomStore.CurTravelHi.Clone(), Move: LinkMoves.Keep(), Traits: TraitRunner.Keep(),
+                              OnLink: StatusRunner.KeepLink(), Waves: WaveRunner.Keep(), RoomPlay: RoomPlayRunner.Keep(),
+                              PicturesFrom: ZeldaGame.RoomPictures.Save(), Scores: ScoreRunner.Keep(),
+                              MostHealth: HealthRunner.Keep(), Bought: ShopRunner.Keep(), Perks: PerkRunner.Keep(),
+                              Loot: LootRunner.Keep(), Weapons: WeaponRunner.Keep(), Companions: CompanionRunner.Keep(), Floors: FloorRunner.Keep(), Ways: ZeldaGame.ExtWalk.Keep());
         return state;
     }
 
@@ -136,6 +151,7 @@ internal static class ModStates
         RoomStore.RestoreObjects(state.Blocks, Rooms(state.Torches), Rooms(state.TorchHomes));
         // the mods' rooms since Link came into the dungeon: pots lifted, enemies beaten (none known in a state of before 1.0.6)
         Put(RoomStore.ExtPots, state.Pots);
+        Put(RoomStore.MorePots, state.MorePots);
         Put(Ram.sprite_where_in_room.Ext, state.Beaten);
         // the room he is in: its chests past the game's 6, where its stairs and holes lead
         if (state.ChestPlaces != null)
@@ -160,6 +176,21 @@ internal static class ModStates
         ZeldaGame.DoorSlots.Restore(state.Doors);   // a mod's room's door slots past the game's 16
         DungBigRoom.LoadState(state.BigRoom);   // a mod's big room: its parts' copies, its sprites' parts
         LinkMoves.PutBack(state.Move);
+        TraitRunner.PutBack(state.Traits);
+        StatusRunner.PutBackLink(state.OnLink);
+        WaveRunner.PutBack(state.Waves);
+        RoomPlayRunner.PutBack(state.RoomPlay);
+        ScoreRunner.PutBack(state.Scores);
+        HealthRunner.PutBack(state.MostHealth);
+        ShopRunner.PutBack(state.Bought);
+        PerkRunner.PutBack(state.Perks);
+        LootRunner.PutBack(state.Loot);
+        WeaponRunner.PutBack(state.Weapons);
+        QuestRunner.FromFileData();
+        FloorRunner.PutBack(state.Floors);
+        CompanionRunner.PutBack(state.Companions);
+        ZeldaGame.ExtWalk.PutBack(state.Ways);
+        ZeldaGame.RoomPictures.Restore(state.PicturesFrom);
         if (!exact)
             ZeldaGame.OpenWorld.AfterStateLoad(state.OpenWorldSprites);   // the open world: the whole world's map built again for the place loaded
         return true;

@@ -31,8 +31,9 @@ A mod's wares in the game's shops. [GameShops.Wares](GameShops) is asked as a sh
 |---|---|
 | `bool Open(string question, IReadOnlyList<ShopOffer> offers, Action<ShopOffer> done = null)` | Opens a shop anywhere: the question, then one or two offers and "Nothing"; Link pays and gets what he buys (not enough rupees: the shopkeeper says so). `done` gets the offer bought, or null. Only while Link walks around: false otherwise. |
 | `bool OpenInn(int price, Action<bool> done = null, string question = null)` | Opens an inn anywhere: asked, then the screen goes dark, Link's hearts and magic come back. `done` gets whether he rested. Only while Link walks around: false otherwise. |
+| `bool OpenPage(ShopPage page)` | Opens a page of goods ([ShopPage](ShopPage)), the game paused behind it. What is bought is paid at once: a game's item or a mod's is held up once the page is closed, anything else is done right away ([ShopOffer.Bought](ShopOffer)). Only while Link walks around: false otherwise. |
 | `void ResetAllStock()` | Every shop back to what the game puts out. |
 | `void ResetStock(RoomId room, AreaId area)` | The shop of that room and area back to what the game puts out. |
 | `void SetStock(RoomId room, AreaId area, ShopSlot left, ShopSlot middle, ShopSlot right)` | What a game shop puts out, by its room and the overworld area Link came in from: its three places, left to right ([ShopSlot](ShopSlot)). A mod's own wares ([GameShops.Wares](GameShops)) still come first. |
 
-**Types used here:** [AreaId](AreaId), [RoomId](RoomId), [ShopOffer](ShopOffer), [ShopPlace](ShopPlace), [ShopSlot](ShopSlot), [ShopWare](ShopWare)
+**Types used here:** [AreaId](AreaId), [RoomId](RoomId), [ShopOffer](ShopOffer), [ShopPage](ShopPage), [ShopPlace](ShopPlace), [ShopSlot](ShopSlot), [ShopWare](ShopWare)

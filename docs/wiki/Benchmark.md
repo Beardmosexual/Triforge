@@ -7,7 +7,7 @@
 public sealed class Benchmark
 ```
 
-A benchmark the player can run: a playthrough in sections (a .tfbench file), made in the benchmark editor from a replay.
+A benchmark the player can run: a playthrough in sections (a .tfbench file), made in the benchmark editor.
 
 **Reached with** `Game.Benchmarks.Running`, `Game.Benchmarks.Started[...]`
 

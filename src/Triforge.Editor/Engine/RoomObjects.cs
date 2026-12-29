@@ -66,6 +66,7 @@ public static class RoomObjectBytes
 public sealed class RoomShape
 {
     public byte FloorByte, LayoutByte;
+    internal bool RockWalls; // Entrance graphics, carried by the place rather than the encoded room bytes.
     public readonly List<RoomObject>[] Objects = { new(), new(), new() };
     public readonly List<RoomDoor>[] Doors = { new(), new(), new() };
     public List<ushort> Blocks = new();
@@ -73,7 +74,7 @@ public sealed class RoomShape
 
     public RoomShape Clone()
     {
-        var c = new RoomShape { FloorByte = FloorByte, LayoutByte = LayoutByte, Blocks = Blocks.ToList(), Torches = Torches.ToList() };
+        var c = new RoomShape { FloorByte = FloorByte, LayoutByte = LayoutByte, RockWalls = RockWalls, Blocks = Blocks.ToList(), Torches = Torches.ToList() };
         for (int l = 0; l < 3; l++) { c.Objects[l].AddRange(Objects[l]); c.Doors[l].AddRange(Doors[l]); }
         return c;
     }

@@ -9,7 +9,7 @@ public sealed class LinkSprite
 
 A look for Link: his sprite sheet (0x7000 bytes of 4-bit tiles, the game's layout), his four mail palettes (green, blue, red, bunny: 4 x 15 colors) and the two glove colors. Read from a .zspr file (the format of the randomizer community's Link sprites) or made by a mod.
 
-**Reached with** `Game.Graphics.Link.Current`, `Game.Graphics.Link.Original`
+**Reached with** `Game.Graphics.Link.Current`, `Game.Graphics.Link.Original`, `Game.Companions.Fell[...].LinkLook.Sprite`
 
 **Constructors**
 

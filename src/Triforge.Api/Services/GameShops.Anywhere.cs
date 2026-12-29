@@ -47,6 +47,13 @@ public sealed class ShopOffer
     /// <summary>It can be bought now (null: always); false: the shopkeeper says so (<see cref="GameShops.SoldOutText"/>).</summary>
     public Func<bool> CanBuy { get; init; }
 
+    /// <summary>On a shop's page (<see cref="GameShops.OpenPage"/>): its picture, any size; null: the item's own, where there is one.</summary>
+    public ModImage Picture { get; init; }
+    /// <summary>On a shop's page: what it is, beside its picture.</summary>
+    public string Description { get; init; }
+    /// <summary>On a shop's page: how many there are, each time the page opens; null: no end of them.</summary>
+    public int? Stock { get; init; }
+
     internal static string Spaced(string id) => string.Concat(id.Select((c, i) => i > 0 && char.IsUpper(c) && !char.IsUpper(id[i - 1]) ? " " + c : c.ToString()));
 }
 

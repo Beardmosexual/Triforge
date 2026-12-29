@@ -110,7 +110,8 @@ public class Squad : Behavior
     /// <summary>One frame of a member: what it sees, whom it goes for, its strategy.</summary>
     public override void Update(Actor actor)
     {
-        if (actor is not Sprite sprite || sprite.IsShot)   // (some shots are of their shooter's kind)
+        // (some shots are of their shooter's kind; and with a menu or a text open they are only drawn)
+        if (actor is not Sprite sprite || sprite.IsShot || ZeldaGame.Sprite.Sprite_ReturnIfPaused(sprite.Slot))
         {
             actor.RunOriginal();
             return;
@@ -219,13 +220,17 @@ public class Squad : Behavior
         if (ChooseTarget != null)
             return ChooseTarget(me) ?? Game.Link;
         IPlaced best = Game.Link;
-        if (!Game.Feuds.Any)
+        bool friends = CompanionRunner.Any && PerkRunner.IsFoe(me.Sprite);   // (Link's companions)
+        if (!Game.Feuds.Any && !friends)
             return best;
         // (the one it is after is worth a little more, not to turn from one to the other)
         int nearest = Distance(best);
         foreach (var foe in Game.Feuds.FoesOf(me.Sprite))
             if (Distance(foe) is var d && d < nearest && me.Sprite.DistanceTo(foe) <= Range && foe.Floor == me.Sprite.Floor)
                 (best, nearest) = (foe, d);
+        if (friends)
+            if (best is PlayerCharacter && CompanionAim.Of(me.Sprite.Slot)?.Sprite is { } there)
+                best = there;
         return best;
 
         int Distance(IPlaced one) => (int)(me.Sprite.DistanceTo(one) * (Equals(one, me.Target) ? 0.75 : 1) / (one is PlayerCharacter ? 1 : Math.Max(0.1, Hatred)));
@@ -277,10 +282,12 @@ public sealed class Fighter
     public ActorType Type => Sprite.Type;
     /// <summary>It is of one of these kinds.</summary>
     public bool Is(params EnemyId[] kinds) => Sprite.ModType == null && Array.IndexOf(kinds, (EnemyId)(int)Sprite.GameType) >= 0;
-    /// <summary>What its kind can do (<see cref="CreatureType.Abilities"/>).</summary>
-    public Abilities Abilities => Sprite.CreatureType.Abilities;
-    /// <summary>Its kind can do all of these.</summary>
+    /// <summary>What it can do: its kind, with its traits (<see cref="Sprite.Abilities"/>).</summary>
+    public Abilities Abilities => Sprite.Abilities;
+    /// <summary>It can do all of these.</summary>
     public bool Can(Abilities what) => (Abilities & what) == what;
+    /// <summary>It has this trait: <c>me => me.Has(Game.Traits.Elite)</c>.</summary>
+    public bool Has(Trait trait) => Sprite.Traits.Has(trait);
 
     /// <summary>Whom it goes for: Link, or one it hates. A strategy may set another; it holds until it thinks again.</summary>
     public IPlaced Target
@@ -438,7 +445,8 @@ public sealed class Fighter
             p.Floor = floor;
             SpriteMakers.Set(p.Slot, Sprite.Slot);
             projectile.MakeReady(p);
-            p.SetVelocityToward(x, y, speed);
+            var (ox, oy) = Behaviors.BodyFrom(p, Target);
+            p.SetVelocityToward(x + ox, y + oy, speed);
             p.FaceMovement();
             onReady?.Invoke(p);
         });

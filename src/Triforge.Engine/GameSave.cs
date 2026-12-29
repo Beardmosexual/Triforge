@@ -18,7 +18,7 @@ public static class GameSave
     {
         int mod = main_module_index == 14 ? saved_module_for_menu : main_module_index;
         bool idle = main_module_index == 14 || submodule_index == 0;
-        return sram_progress_indicator != 0 && (mod == 7 || mod == 9 || mod == 11) && idle && (srm_var1 >> 1) is >= 1 and <= 3;
+        return (sram_progress_indicator != 0 || Triforge.ZeldaGame.ParallelWorlds.On) && (mod == 7 || mod == 9 || mod == 11) && idle && (srm_var1 >> 1) is >= 1 and <= 3;
     }
 
     /// <summary>The played game file has changed since it was last saved (WRAM save area vs the SRAM slot).</summary>

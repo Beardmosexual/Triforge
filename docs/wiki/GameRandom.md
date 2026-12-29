@@ -14,7 +14,7 @@ if (Game.Random.Chance(25)) Game.Link.Rupees += 5;
 var way = Game.Random.Pick(new[] { Facing.Up, Facing.Down, Facing.Left, Facing.Right });
 ```
 
-**Reached with** `Game.Random`
+**Reached with** `Game.Random`, `Game.Loot.Rolled[...].Random`, `Game.Floors.Current.Exit.Random`
 
 **Properties**
 

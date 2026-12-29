@@ -19,7 +19,7 @@ public readonly record struct TrackPoint(int Place, int X, int Y)
     public bool Near(TrackPoint other, int pixels) => Place == other.Place && Math.Abs(X - other.X) <= pixels && Math.Abs(Y - other.Y) <= pixels;
 }
 
-/// <summary>A section of a benchmark: a stretch of a game, played from a state of its own.</summary>
+/// <summary>A section of a benchmark: a part of a game, played from a state of its own, or within a stretch that begins with a new game (<see cref="BenchmarkRecording.Stretches"/>).</summary>
 public sealed class BenchmarkSection
 {
     public string Name { get; set; } = "";
@@ -30,14 +30,25 @@ public sealed class BenchmarkSection
     /// <summary>Where Link was after every <see cref="ReplayFile.HashEvery"/> of its frames.</summary>
     public List<TrackPoint> Track { get; init; } = new();
 
+    /// <summary>The stretch it is in, -1: none, it has <see cref="Parts"/> of its own.</summary>
+    public int Stretch { get; init; } = -1;
+    /// <summary>The first of the stretch's frames that is measured, and how many are.</summary>
+    public int From { get; init; }
+    public int Length { get; init; }
+
     /// <summary>All its frames, those not measured too.</summary>
-    public int Frames => Parts.Sum(p => p.Frames.Count);
+    public int Frames => Stretch >= 0 ? Lead + Length : Parts.Sum(p => p.Frames.Count);
     public int Measured => Frames - Lead;
 }
 
 /// <summary>
 /// A benchmark's playthrough (.tfbench): its sections, one after the other. The file is a replay (<see cref="ReplayFile"/>: the
 /// states encrypted the same way) with one piece more, 'B', that says which of its parts are whose and where Link went.
+/// <para>
+/// One that is given with a mod, or with Triforge, holds nothing of the original game: its parts are stretches that each begin with a
+/// new game made by the game itself (<see cref="GameStart"/>), and its sections are frames of them. Its states are made on the
+/// device that plays it, before it is measured.
+/// </para>
 /// </summary>
 public sealed class BenchmarkRecording
 {
@@ -45,10 +56,10 @@ public sealed class BenchmarkRecording
     /// <summary>A section does not begin at the very frame its state is of: so many are played first.</summary>
     public const int MostLead = 60;
 
-    private const int kVersion = 1;
+    private const int kVersion = 2;   // (2: with stretches)
 
     private sealed record About(int Version, string Name, string Text, SectionAbout[] Sections, bool Nameless = false);
-    private sealed record SectionAbout(string Name, int Parts, int Lead, int[] Track);
+    private sealed record SectionAbout(string Name, int Parts, int Lead, int[] Track, int Stretch = -1, int From = 0, int Length = 0);
 
     public string Name { get; set; } = "";
     /// <summary>What its maker says of it.</summary>
@@ -58,6 +69,16 @@ public sealed class BenchmarkRecording
     /// <summary>What it was made with.</summary>
     public ReplayAbout Made { get; set; } = new();
     public List<BenchmarkSection> Sections { get; init; } = new();
+
+    /// <summary>The stretches its sections are in, each from a new game; none: every section has a state of its own.</summary>
+    public List<ReplayPart> Stretches { get; init; } = new();
+    /// <summary>It holds nothing of the original game: it can be given with a mod or with Triforge.</summary>
+    public bool CanBeGiven => Stretches.Count != 0;
+    /// <summary>What it was made with.</summary>
+    public ReplaySetup Setup => CanBeGiven ? Stretches[0].Setup : Sections[0].Parts[0].Setup;
+
+    /// <summary>It, its sections given states of their own (made here from its stretches).</summary>
+    public BenchmarkRecording With(IEnumerable<BenchmarkSection> sections) => new() { Name = Name, Text = Text, Nameless = Nameless, Made = Made, Id = Id, Sections = sections.ToList() };
 
     public int Measured => Sections.Sum(s => s.Measured);
 
@@ -69,10 +90,10 @@ public sealed class BenchmarkRecording
         var r = new ReplayRecording
         {
             About = Made,
-            Benchmark = JsonSerializer.SerializeToUtf8Bytes(new About(kVersion, Name, Text,
-                Sections.Select(s => new SectionAbout(s.Name, s.Parts.Count, s.Lead, s.Track.SelectMany(p => new[] { p.Place, p.X, p.Y }).ToArray())).ToArray(), Nameless)),
+            Benchmark = JsonSerializer.SerializeToUtf8Bytes(new About(CanBeGiven ? kVersion : 1, Name, Text,
+                Sections.Select(s => new SectionAbout(s.Name, s.Parts.Count, s.Lead, s.Track.SelectMany(p => new[] { p.Place, p.X, p.Y }).ToArray(), s.Stretch, s.From, s.Length)).ToArray(), Nameless)),
         };
-        r.Parts.AddRange(Sections.SelectMany(s => s.Parts));
+        r.Parts.AddRange(CanBeGiven ? Stretches : Sections.SelectMany(s => s.Parts));
         return r.ToBytes();
     }
 
@@ -88,12 +109,16 @@ public sealed class BenchmarkRecording
             if (about.Version > kVersion)
                 throw new InvalidDataException("a benchmark of a newer version of the game");
             var b = new BenchmarkRecording { Name = about.Name ?? "", Text = about.Text ?? "", Nameless = about.Nameless, Made = r.About ?? new(), Id = Convert.ToHexString(SHA256.HashData(file))[..16] };
+            if (about.Sections.Any(s => s.Stretch >= 0))
+                b.Stretches.AddRange(r.Parts);
             int at = 0;
             foreach (var s in about.Sections)
             {
-                var section = new BenchmarkSection { Name = s.Name ?? "", Parts = r.Parts.GetRange(at, s.Parts), Lead = s.Lead };
+                var section = new BenchmarkSection { Name = s.Name ?? "", Parts = r.Parts.GetRange(at, s.Parts), Lead = s.Lead, Stretch = s.Stretch, From = s.From, Length = s.Length };
                 for (int i = 0; i + 2 < s.Track.Length; i += 3)
                     section.Track.Add(new(s.Track[i], s.Track[i + 1], s.Track[i + 2]));
+                if (b.CanBeGiven && (s.Parts != 0 || s.Stretch < 0 || r.Parts[s.Stretch].Begins == null || s.Lead > s.From || s.From + (long)s.Length > r.Parts[s.Stretch].Frames.Count))
+                    throw new InvalidDataException("the file is damaged");
                 if (s.Lead < 0 || section.Measured <= 0)
                     throw new InvalidDataException("the file is damaged");
                 b.Sections.Add(section);

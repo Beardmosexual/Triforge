@@ -126,7 +126,7 @@ the C library stays the system's, as AppImage's own list of excluded libraries s
   notarization (macOS).
 - **Which mods come with it**: none.
 - **Where**: a GitHub release with the archives, the mod template (`Triforge.Templates.<version>.nupkg`, also in
-  Windows' package: `ModKit\`, `docs/release/MODKIT.txt` as its README) and `SHA256SUMS.txt`.
+  Windows', Linux' and macOS' packages: `ModKit/`, `docs/release/MODKIT.txt` as its README) and `SHA256SUMS.txt`.
 
 ## Checking a package
 

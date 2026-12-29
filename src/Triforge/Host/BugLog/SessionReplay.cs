@@ -98,7 +98,7 @@ internal sealed class SessionReplay
         }
         bool music = ZeldaRtl.MusicPlayingGiven >= 0 ? ZeldaRtl.MusicPlayingGiven != 0 : ZeldaRtl.MusicPlayingHeard;
         ZeldaRtl.MusicPlayingGiven = music ? 1 : 0;   // the frame takes what was kept (the sound goes on beside it)
-        _frames.Add(new FrameInput((ushort)buttons, music, Replay.Controls, Replay.Pointer));
+        _frames.Add(new FrameInput((ushort)buttons, music, Replay.Controls, Replay.Pointer, Replay.Others));
         _since++;
     }
 
@@ -159,6 +159,20 @@ internal sealed class SessionReplay
         Ram.irq_flag = 0;
         ulong h = ZeldaRtl.StateHash();
         Ram.irq_flag = irq;
+        return h;
+    }
+
+    /// <summary>
+    /// The same without the console's list of sprites to draw: played unseen, the areas around are not drawn, and their sprites are not in
+    /// it. For what is played seen once and unseen another time.
+    /// </summary>
+    public static ulong HashOfPlay()
+    {
+        var list = Ram.g_ram.AsSpan(0x800, 0x220);
+        byte[] was = list.ToArray();
+        list.Clear();
+        ulong h = Hash();
+        was.CopyTo(list);
         return h;
     }
 }

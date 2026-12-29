@@ -25,6 +25,8 @@ the application only.
 No mod comes with Triforge: add the mods you download (.tfmod files) in the launcher (My mods), then install those
 you want into a profile.
 
+Making mods: the ModKit folder, beside Triforge.app, has the mod template and its README.
+
 LICENSE.txt is Triforge's license (MIT); THIRD-PARTY-NOTICES.txt lists the work Triforge is built on and its
 licenses. Triforge is not affiliated with Nintendo.
 
@@ -54,6 +56,8 @@ de Triforge ne remplace que l'application.
 
 Aucun mod n'est livré avec Triforge : ajouter les mods téléchargés (fichiers .tfmod) dans le launcher (My mods),
 puis installer ceux que l'on veut dans un profil.
+
+Créer des mods : le dossier ModKit, à côté de Triforge.app, contient le modèle de mod et son README.
 
 LICENSE.txt est la licence de Triforge (MIT) ; THIRD-PARTY-NOTICES.txt liste les travaux sur lesquels Triforge est
 bâti et leurs licences. Triforge n'est pas affilié à Nintendo.

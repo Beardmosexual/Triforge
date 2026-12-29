@@ -79,7 +79,7 @@ public sealed partial class WorldRegistry
         get
         {
             var ppu = ZeldaRtl.Env.ppu;
-            return (BG2HOFS_copy2 + ppu.viewShiftX - ppu.extraLeftRight, BG2VOFS_copy2 - ppu.viewShiftY,
+            return (Triforge.ZeldaGame.FarObjects.ViewX + ppu.viewShiftX - ppu.extraLeftRight, Triforge.ZeldaGame.FarObjects.ViewY - ppu.viewShiftY,
                     256 + 2 * ppu.extraLeftRight, 224 + ppu.extraBottomMax);
         }
     }

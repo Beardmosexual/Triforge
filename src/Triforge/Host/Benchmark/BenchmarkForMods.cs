@@ -14,6 +14,7 @@ namespace Triforge.Host;
 internal static class BenchmarkForMods
 {
     private const string kNo = "Not weighed";
+    private const string kStates = "It cannot be published: moments of the original game are in its file. Take it out, and record another from a new game (Benchmark, Record one from here).";
 
     private static IEnumerable<ModContext> Makers => ModLoader.Contexts.Where(c => ModPackages.IsMakersBuild(c.Folder)).OrderBy(c => c.Mod.Name, StringComparer.OrdinalIgnoreCase);
 
@@ -101,7 +102,7 @@ internal static class BenchmarkForMods
         menu.Header("Its benchmarks");
         var its = GameBenchmarks.Instance.All.Where(b => b.Mod == of.Mod?.Mod && b.IsTriforges == (of.Mod == null)).ToList();
         foreach (var b in its)
-            menu.Submenu(b.Name, () => Its(of, b), of.Older(b) is { } old ? $"Made {(old == "" ? "without the mod" : $"with version {old} of {of.It}")}: update its replay for version {of.Version}." : BenchmarkMenu.Length(b) + ".");
+            menu.Submenu(b.Name, () => Its(of, b), b.Recording is { CanBeGiven: false } ? kStates : of.Older(b) is { } old ? $"Made {(old == "" ? "without the mod" : $"with version {old} of {of.It}")}: update its replay for version {of.Version}." : BenchmarkMenu.Length(b) + ".");
         if (its.Count == 0)
             menu.Text($"None yet: the players of {(of.Mod == null ? "Triforge" : "this mod")} have nothing to run.");
         menu.Submenu("Add one of yours", () => Add(of), $"Puts a benchmark you made in {of.It}.").Header("When it is published");
@@ -131,18 +132,18 @@ internal static class BenchmarkForMods
     private static ModMenu Add(Place of)
     {
         var menu = new ModMenu("Add one of yours", of.Name);
-        var own = GameBenchmarks.Instance.All.Where(b => b.Mod == null && !b.IsTriforges && b.Problem == null).ToList();
+        var own = GameBenchmarks.Instance.All.Where(b => b.Mod == null && !b.IsTriforges && b.Problem == null).OrderBy(b => !b.Recording.CanBeGiven).ToList();
         foreach (var b in own)
             menu.Button(b.Name, () => Try(of.Name, () => Add(of, b)),
-                $"Puts a copy in {of.It}, called {Free(of)}: everyone who has {(of.Mod == null ? "it" : "the mod")} finds it in their list. {BenchmarkMenu.Length(b)}. The game you recorded is in it, without the name of its file.");
-        return own.Count == 0 ? menu.Text("Make a benchmark first: Benchmark, From what you just played.") : menu;
+                !b.Recording.CanBeGiven ? "For yourself only: moments of the original game are in its file." : $"Puts a copy in {of.It}, called {Free(of)}: everyone who has {(of.Mod == null ? "it" : "the mod")} finds it in their list. {BenchmarkMenu.Length(b)}. It holds the places, Link's items and the buttons, nothing of the original game.");
+        return own.Count == 0 ? menu.Text("Make a benchmark first: Benchmark, Record one from here.") : menu;
     }
 
     private static void Add(Place of, Benchmark b)
     {
-        if (!b.Recording.Nameless)
+        if (!b.Recording.CanBeGiven)
         {
-            BenchmarkMenu.Tell("Save it again first", "It was made by an earlier version, and the name of your game's file is still in it. Open it with Edit in the list of benchmarks, save it, then add it here.");
+            BenchmarkMenu.Tell("It is for yourself only", "Moments of the original game are in its file, so it cannot be given to others. " + BenchmarkMaker.Why);
             return;
         }
         var copy = Engine.Play.BenchmarkRecording.Read(File.ReadAllBytes(b.FilePath));   // (the player's own keeps its name)

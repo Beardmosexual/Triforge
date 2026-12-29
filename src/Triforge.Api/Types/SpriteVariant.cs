@@ -31,6 +31,8 @@ public sealed class SpriteVariant
     public IReadOnlyList<int> Colors { get; set; }
     /// <summary>Its look of its own (null: the game's pictures).</summary>
     public ILook Look { get; set; }
+    /// <summary>Its traits (<see cref="Trait"/>), on top of its numbers.</summary>
+    public IList<Trait> Traits { get; } = new List<Trait>();
 
     /// <summary>The game sprite of its base type at tile (x, y) of a room (16-pixel tiles, 0-31) is this variant.</summary>
     public void PlaceInRoom(RoomId room, int x, int y) => PlaceInRoom((int)room, x, y);

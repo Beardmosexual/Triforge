@@ -23,6 +23,6 @@ An item about to be given to Link: [PlayerEvents.ItemGiving](EventHub.PlayerEven
 | `int PictureFrame { get; set; }` | The frame of [ItemGivingArgs.Picture](ItemGivingArgs) held up. |
 | `bool PictureHd { get; set; }` | The picture drawn in HD at the game item's size (16 game pixels high, its width in proportion, on the item's middle and bottom), a finer drawing (32 x 32...) staying sharp. |
 | `string PicturePhoto { get; set; }` | Or a picture file (PNG) held up instead of the item's look, in its true colors and smoothed (UiPainter.Photo), 16 game pixels high, its width in proportion, on the item's middle and bottom. |
-| `ItemSource Source { get; }` | Where it comes from. |
+| `ItemSource Source { get; set; }` | Where it comes from. A mod whose room or chest stands for another one may set it (`e.Source = e.Source with { Room = ... }`): the handlers after its own are told that, and [PlayerEvents.ItemReceived](EventHub.PlayerEvents) and the open chests' events too. |
 
 **Types used here:** [ItemSource](ItemSource), [ModImage](ModImage), [ModItemType](ModItemType), [ReceiptId](ReceiptId)

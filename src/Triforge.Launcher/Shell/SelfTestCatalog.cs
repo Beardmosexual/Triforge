@@ -115,6 +115,9 @@ internal static class SelfTestCatalog
             GameApi.Loads("14.0", game) == true && GameApi.Loads("14.2", game) == true && GameApi.Loads("14.3", game) == false
             && GameApi.Loads("13.9", game) == false && GameApi.Loads("15.0", game) == false
             && GameApi.Loads(null, game) == null && GameApi.Loads("soon", game) == null && GameApi.Loads("14.0", null) == null);
+        check("API rule: what a mod that does not load waits for: a newer Triforge, or its author; one that loads or is not known: nothing",
+            GameApi.Wants("14.3", game) == "triforge" && GameApi.Wants("15.0", game) == "triforge" && GameApi.Wants("13.9", game) == "author"
+            && GameApi.Wants("14.2", game) == null && GameApi.Wants(null, game) == null && GameApi.Wants("15.0", null) == null);
         check("a library never given the API's version (1.0.0.0) is not known: no warning; 14.0.0.0 is API 14.0",
             GameApi.Known(new Version(1, 0, 0, 0)) == null && GameApi.Known(new Version(14, 0, 0, 0)) == new Version(14, 0));
         check("versions compared by their numbers", Versions.Compare("1.10.0", "1.9.0") > 0 && Versions.Same("1.2", "1.2.0") && Versions.Compare("0.9", "1.0.0") < 0);
@@ -384,6 +387,51 @@ internal static class SelfTestCatalog
         offered = JsonSerializer.SerializeToNode(ModsBridge.Offer(new[] { notMod }, temp: false), State.Json)!;
         check("by hand: a file that is no mod is said so, nothing asked", offered["problems"]!.AsArray().Count == 1 && offered["asked"]!.AsArray().Count == 0);
 
+        // a mod this game does not load: never added nor installed; kept for a newer Triforge when the player gets it
+        if (GameApi.Version is { } api)
+        {
+            string soon = MakePackage(work, "SelfTestSoon", "1.0.0", Array.Empty<string>(), $"{api.Major}.{api.Minor + 1}"), past = MakePackage(work, "SelfTestPast", "1.0.0", Array.Empty<string>(), $"{api.Major - 1}.0");
+            JsonNode Offered(string f) => JsonSerializer.SerializeToNode(ModsBridge.Offer(new[] { f }, temp: false), State.Json)!["asked"]![0]!;
+            var early = Offered(soon);
+            string token = (string)early["token"];
+            check("by hand: a mod made for a newer Triforge waits for it, one of an older API for its author",
+                (string)early["wants"] == "triforge" && (string)Offered(past)["wants"] == "author");
+            var forced = JsonSerializer.SerializeToNode(ModsBridge.Confirm((string)Offered(soon)["token"], true), State.Json)!;
+            check("by hand: such a mod is not added even when asked to: " + (string)forced["problems"]![0], forced["added"]!.AsArray().Count == 0 && Library.Find("SelfTestSoon") == null);
+
+            var nextBefore = LauncherSettings.Current.Next;
+            ModsBridge.KeepForNewer(null, null, token);
+            check("after an update: nothing is gone on with by the same Triforge, what waits is still there", ModsBridge.Next() == null && LauncherSettings.Current.Next?.File == Path.GetFileName(soon));
+            LauncherSettings.Current.Next.From = "0.0.1";
+            var next = JsonSerializer.SerializeToNode(ModsBridge.Next(), State.Json);
+            check("after an update: the newer Triforge offers the file again, once",
+                (string)next?["offer"]?["asked"]?[0]?["name"] == "SelfTestSoon" && ModsBridge.Next() == null && !Directory.Exists(Path.Combine(ProfileStore.LauncherFolder, "waiting")));
+            ModsBridge.Confirm((string)next!["offer"]!["asked"]![0]!["token"], false);
+            ModsBridge.KeepForNewer(real.Id, "1.2.3", null);
+            LauncherSettings.Current.Next.From = "0.0.1";
+            next = JsonSerializer.SerializeToNode(ModsBridge.Next(), State.Json);
+            check("after an update: the catalogue's mod asked for is gone on with", (string)next?["id"] == real.Id && (string)next["version"] == "1.2.3");
+            ModsBridge.KeepForNewer(real.Id, null, null);
+            LauncherSettings.Current.Next.From = "0.0.1";
+            LauncherSettings.Current.Next.At = DateTime.UtcNow.AddDays(-2);
+            check("after an update: what was asked days ago is forgotten", ModsBridge.Next() == null && LauncherSettings.Current.Next == null);
+            LauncherSettings.Current.Next = nextBefore;
+            LauncherSettings.Current.Save();
+
+            string before = File.ReadAllText(indexFile);
+            File.WriteAllText(indexFile, "{ \"format\": 1, \"mods\": [ " + M("SelfTestSoon", V("1.0.0", "x.tfmod", new string('d', 64), 10, $"{api.Major}.{api.Minor + 1}")) + ", "
+                + M("SelfTestOnSoon", V("1.0.0", "y.tfmod", new string('e', 64), 10, deps: "\"SelfTestSoon\"")) + " ] }");
+            Catalog.Refresh(now: true);
+            bool refusedSoon = false;
+            try { ModsBridge.Fetch("SelfTestSoon", "1.0.0", null); }
+            catch (InvalidDataException) { refusedSoon = true; }
+            check("catalogue: a version made for a newer Triforge is not downloaded", refusedSoon && Library.Find("SelfTestSoon") == null);
+            Catalog.Plan(Catalog.Find("SelfTestOnSoon"), Catalog.Find("SelfTestOnSoon").Latest(), out var absent, out var newerOnes);
+            check("catalogue: a mod needed that asks for a newer Triforge is told from one that is not listed", absent.Count == 0 && newerOnes.Count == 1);
+            File.WriteAllText(indexFile, before);
+            Catalog.Refresh(now: true);
+        }
+
         // a piece of a dropped file that is not base64, a file past the size a mod may have: answered, nothing kept
         bool dropRefused = false;
         try { ModsBridge.Drop(new JsonObject { ["token"] = "selftest", ["name"] = "x.tfmod", ["data"] = "***", ["last"] = true }); }
@@ -460,6 +508,40 @@ internal static class SelfTestCatalog
                 loadable ? update is { FromCatalogue: true } && update.Value.Version == newer.Version : update == null);
             if (loadable)
             {
+                JsonArray Asked(string what) => JsonSerializer.SerializeToNode(ModsBridge.BeforePlay(p), State.Json)![what]!.AsArray();
+                var one = Asked("updates").FirstOrDefault(x => (string)x!["id"] == real.Id);
+                check("before playing: the update is asked about, with its size and what it brings",
+                    (string)one?["to"] == newer.Version && (long)one["size"] == new FileInfo(tfmod2).Length && one["versions"]!.AsArray().Count == 1 && Asked("stuck").Count == 0);
+                p.Skip(real.Id, newer.Version);
+                check("before playing: a version skipped is not asked about again, its Update button stays",
+                    !Asked("updates").Any(x => (string)x!["id"] == real.Id) && ModsBridge.UpdateFor(p, installed, Library.All()) != null);
+                p.Skip(real.Id, real.Version);
+                check("before playing: a newer one than the version skipped is", Asked("updates").Any(x => (string)x!["id"] == real.Id));
+                p.SetOn(installed, false);
+                check("before playing: a mod turned off is not asked about, nor updated with the others",
+                    !Asked("updates").Any(x => (string)x!["id"] == real.Id)
+                    && JsonSerializer.SerializeToNode(ModsBridge.UpdateAll(p, null, new[] { Path.GetFileName(installed.Folder) }), State.Json)!["done"]!.AsArray().Count == 0);
+                p.SetOn(p.Mods.First(x => x.Id == real.Id), true);
+                installed = p.Mods.First(x => x.Id == real.Id);
+                // the same mod, installed, that says another API: the game will not load it
+                string manifest = Path.Combine(installed.Folder, "mod.json"), said = File.ReadAllText(manifest);
+                var changedApi = JsonNode.Parse(said)!;
+                changedApi["api"] = "99.0";
+                File.WriteAllText(manifest, changedApi.ToJsonString());
+                p.Keep(real.Id, real.Version);
+                var left = p.NotLoading;
+                check("before playing: a mod that does not load and has no update offered is told of, with what it waits for", GameApi.Version == null
+                    || left.Count == 1 && Asked("stuck").Count == 1 && (string)Asked("stuck")[0]!["wants"] == "triforge" && !p.PlaysWithout(left[0]));
+                bool direct = GameApi.Version == null || DirectStart.Play(p.Id, out string why) == null && why.Contains(real.Name);
+                check("a shortcut: the window opens for a mod that does not load", direct);
+                p.Without = new Dictionary<string, string> { [real.Id] = real.Version };
+                check("a shortcut: not again once the player chose to play without it", GameApi.Version == null || p.PlaysWithout(left[0]));
+                p.Keep(real.Id, null);
+                check("before playing: with an update that mends it, it is among the updates, skipped before or not", GameApi.Version == null
+                    || Asked("stuck").Count == 0 && (string)Asked("updates")[0]!["wants"] == "triforge");
+                p.Without = null;
+                File.WriteAllText(manifest, said);
+
                 p.Keep(real.Id, real.Version);
                 check("updates: a mod kept at its version is offered none, \"Update all\" leaves it",
                     ModsBridge.UpdateFor(p, installed, Library.All()) == null
@@ -488,12 +570,12 @@ internal static class SelfTestCatalog
     }
 
     // A package made here: a zip with only a mod.json (enough for the launcher, which never installs it itself).
-    private static string MakePackage(string folder, string id, string version, string[] dependencies)
+    private static string MakePackage(string folder, string id, string version, string[] dependencies, string api = "14.0")
     {
         string file = Path.Combine(folder, $"{id}-{version}.tfmod");
         using var zip = ZipFile.Open(file, ZipArchiveMode.Create);
         using var s = zip.CreateEntry("mod.json").Open();
-        s.Write(JsonSerializer.SerializeToUtf8Bytes(new { format = 1, id, name = id, version, author = "Self test", api = "14.0", dependencies, files = new Dictionary<string, string>() }));
+        s.Write(JsonSerializer.SerializeToUtf8Bytes(new { format = 1, id, name = id, version, author = "Self test", api, dependencies, files = new Dictionary<string, string>() }));
         return file;
     }
 

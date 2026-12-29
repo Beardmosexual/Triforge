@@ -21,7 +21,13 @@ The mods running with this one, the mod itself included. A mod that builds on an
 
 | Member | What it does |
 |---|---|
+| `IDisposable Change<T>(string name, Func<T, T> change, HandlerOrder order = HandlerOrder.Normal)` | Changes a value of another mod's each time it asks for it ([ModContext.Ask](ModContext)): given the value, gives the new one back. Several mods may change the same one, one after the other. Disposing what it returns ends it. `Game.Mods.Change<int>("Towers.Price", price => price / 2);` `name`: The mod's id and the value's name: "Towers.Price". `change`: Is given the value, gives the new one. `order`: Before or after the other mods. |
+| `GameEvent<T> Event<T>(string name)` | An event of another mod's by its name, "Towers.FloorCleared" ([ModContext.OfferEvent](ModContext)). It may be subscribed to before that mod has loaded; when it does not run, the event never happens. |
 | `Mod Find(string id)` | The mod of that id ([Mod.Id](Mod)), null when it does not run. |
+| `T Get<T>(string id)` | What another mod offers, as an interface of this mod's own: it names the members it wants, as the other mod has them, and needs no reference to that mod. Null when the mod does not run or lacks one of them (the log says which), so this mod goes on without. `public interface ITowers { int FloorNow { get; } void AddGift(string name, Action take); }` `var towers = Game.Mods.Get<ITowers>("Towers"); // from PostLoad on if (towers != null) towers.AddGift("Feather", () => Game.Link.Health = 24);` Things of the game, of .NET and of the API pass as they are; an enum of a mod's own passes by its value, an object of its own as another interface that names its members. `id`: The other mod ([Mod.Id](Mod)). |
 | `bool IsRunning(string id, Version atLeast = null)` | The mod of that id runs, in that version at least when one is given. |
+| `IReadOnlyList<ModOffer> OfferedBy(string id)` | All that a mod offers, to look at. |
+| `bool TryCall(string id, string name, params object[] given)` | The same for one that gives nothing back, or when that does not matter. |
+| `bool TryCall<T>(string id, string name, out T back, params object[] given)` | Calls one thing another mod offers, by its name. False: that mod does not run, or offers nothing of that name that takes this. `if (Game.Mods.TryCall("Towers", "FloorNow", out int floor)) context.Log($"on floor {floor}");` |
 
-**Types used here:** [Mod](Mod)
+**Types used here:** [GameEvent&lt;T&gt;](GameEvent-T), [HandlerOrder](HandlerOrder), [Mod](Mod), [ModOffer](ModOffer)

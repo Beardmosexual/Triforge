@@ -60,14 +60,14 @@ public static class GameDataBuilder
         var rawDialogues = L.OwnText != null ? null : languages.Select(l => Text.UsesRomEuropeanCodes(l.Lang) ? Text.ReadRawMessages(l.Rom, l.Lang) : null).ToList();
         var fonts = L.OwnText != null ? null : languages.Select(l => Font.Decode(l.Rom, l.Lang)).ToList();
         Step("music");
-        var music = Music.Songs.ToDictionary(s => s, s => Music.Extract(rom, L, s));
+        var music = L.RawSoundBanks ? null : Music.Songs.ToDictionary(s => s, s => Music.Extract(rom, L, s));
         var map32 = ExtractMap32ToMap16(rom, L);
         byte[] linkPicture = DecodeLinkSprites(rom, L);
 
         // the compilation (compile_resources.print_all)
         Step("music");
         foreach (string song in Music.Songs)
-            assets.Uint8("kSoundBank_" + song, Music.Compile(song, music[song]));
+            assets.Uint8("kSoundBank_" + song, music == null ? Music.RawBank(rom, L, song) : Music.Compile(song, music[song]));
         Step("dungeons");
         Dungeon.CompileRooms(assets, rom, L, dungeons);
         assets.Uint8("kEnemyDamageData", Decompress.Run(rom, L.EnemyDamageData, true, out _));

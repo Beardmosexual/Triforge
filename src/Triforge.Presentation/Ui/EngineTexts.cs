@@ -329,8 +329,10 @@ internal static class EngineTexts
     public static readonly EngineText BenchMine = Add("bench.mine", "Your own", "the benchmarks: those the player made or was given");
     public static readonly EngineText BenchNone = Add("bench.none", "There is no benchmark yet. Mods can bring their own, and you can make one from what you just played.", "the benchmarks, when there are none");
     public static readonly EngineText BenchNew = Add("bench.new", "Make one", "the benchmarks: the title over what makes one");
+    public static readonly EngineText BenchMakeHere = Add("bench.make.here", "Record one from here", "the benchmarks: a button");
+    public static readonly EngineText BenchMakeHereHelp = Add("bench.make.here.help", "Go where a section should begin, then come here: the game makes a new game with your items in that place, and you play it. The file holds only the place, the items and the buttons, so this is the kind a mod can bring.", "the benchmarks: a button's help");
     public static readonly EngineText BenchMakeNow = Add("bench.make.now", "From what you just played", "the benchmarks: a button");
-    public static readonly EngineText BenchMakeNowHelp = Add("bench.make.now.help", "All that you played since you opened the game is there: play the places to measure, then come here. The benchmark editor opens: mark the sections to play, cut out what is not needed, save.", "the benchmarks: a button's help");
+    public static readonly EngineText BenchMakeNowHelp = Add("bench.make.now.help", "All that you played since you opened the game is there: play the places to measure, then come here. The benchmark editor opens: mark the sections to play, cut out what is not needed, save. It is for yourself: moments of the game are in the file.", "the benchmarks: a button's help");
     public static readonly EngineText BenchMake = Add("bench.make", "From a replay file…", "the benchmarks: a button");
     public static readonly EngineText BenchMakeHelp = Add("bench.make.help", "Opens a replay (.tfreplay) in the benchmark editor, one sent with a bug report for example.", "the benchmarks: a button's help");
     public static readonly EngineText BenchForMods = Add("bench.formods", "For mod makers", "the benchmarks: a button");
@@ -463,6 +465,7 @@ internal static class EngineTexts
     public static readonly EngineText OptionsNeedsLine = Add("options.needs.line", "Works only with {0} on.", "the options' help: a line that works with another ({0}: its name)");
     public static readonly EngineText OptionsNeedsFps = Add("options.needs.fps", "Works only with an FPS limit above 60.", "the options' help: Motion smoothing");
     public static readonly EngineText OptionsNeedsMap = Add("options.needs.map", "Works only with the Real world or the Parchment map.", "the options' help: Place names");
+    public static readonly EngineText OptionsAlwaysSo = Add("options.needs.alwaysso", "This game always does it.", "the options' help: a line for what Parallel Worlds does by itself");
     public static readonly EngineText OptionsNeedsWide = Add("options.needs.wide", "Works only with a wide or taller screen.", "the options' help: Wide camera");
     public static readonly EngineText OptionsNeedsWideOnly = Add("options.needs.wideonly", "Works only with a wide screen: see Aspect ratio.", "the options' help: Spread the HUD");
     public static readonly EngineText OptionsChangedNote = Add("options.changed", "Changed: the original game has {0}", "the options' help: a setting not as in the original game ({0}: its choice)");
@@ -511,6 +514,7 @@ internal static class EngineTexts
     public static readonly EngineText HudKeys = Add("hud.keys", "Keys", "a piece of the HUD, its name (options, Video, Move the HUD)");
     public static readonly EngineText HudLife = Add("hud.life", "Life", "a piece of the HUD, its name (options, Video, Move the HUD)");
     public static readonly EngineText HudFloor = Add("hud.floor", "Floor, big bomb", "a piece of the HUD, its name: a dungeon's floor, the big bomb's countdown (options, Video, Move the HUD)");
+    public static readonly EngineText HudPlaceName = Add("hud.placename", "Name of the place", "a piece of the HUD, its name: Parallel Worlds writes there where Link is (options, Video, Move the HUD)");
     public static readonly EngineText HudNotifications = Add("hud.notifications", "Messages of what is found", "a piece of the HUD, its name: the mods' cards at the right (options, Video, Move the HUD)");
     public static readonly EngineText HudItemLine = Add("hud.itemline", "Line of items", "a piece of the HUD, its name: the items in a line while L or R is held");
     public static readonly EngineText HudButtonItems = Add("hud.buttonitems", "Items on L, R and X", "a piece of the HUD, its name (options, Video, Move the HUD)");
@@ -537,6 +541,14 @@ internal static class EngineTexts
     public static readonly EngineText ButtonsReserved = Add("buttons.reserved", "{0} is kept for {1}: choose another input.", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsSet = Add("buttons.set", "{0}: {1}.", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsSwapped = Add("buttons.swapped", "{0}: {1}. {2} gets {3} instead.", "the buttons (options, Controls, Change buttons)");
+    public static readonly EngineText PadLayoutTitle = Add("padlayout.title", "Your controller's buttons", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutWhy = Add("padlayout.why", "A, B, X and Y are not at the same places on every controller. Two presses, and the game knows where yours are.", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutRight = Add("padlayout.right", "Press the button on the right", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutBottom = Add("padlayout.bottom", "Now the one at the bottom", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutRightAgain = Add("padlayout.right.again", "That was another one. Press the button on the right", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutDone = Add("padlayout.done", "Done! This is where the game's buttons are", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutLater = Add("padlayout.later", "Not now", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutWhere = Add("padlayout.where", "It can be done later in the options, Controls: Find the button layout.", "the question where the controller's buttons are");
     public static readonly EngineText ButtonsUp = Add("buttons.up", "Up", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsDown = Add("buttons.down", "Down", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsLeft = Add("buttons.left", "Left", "the buttons (options, Controls, Change buttons)");

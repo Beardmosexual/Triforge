@@ -92,6 +92,7 @@ internal static class BenchmarkMenu
         if (all.Count == 0)
             menu.Text(EngineTexts.BenchNone);
         menu.Header(EngineTexts.BenchNew);
+        menu.Button(EngineTexts.BenchMakeHere, BenchmarkMaker.PlayNew, EngineTexts.BenchMakeHereHelp);
         menu.Button(EngineTexts.BenchMakeNow, BenchmarkMaker.ThisSession, EngineTexts.BenchMakeNowHelp);
         menu.Screen(EngineTexts.BenchMake, BenchmarkMaker.Choose, EngineTexts.BenchMakeHelp);
         return BenchmarkForMods.Any ? menu.Submenu(EngineTexts.BenchForMods, BenchmarkForMods.Mods, EngineTexts.BenchForModsHelp) : menu;

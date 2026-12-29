@@ -341,7 +341,7 @@ public sealed class DebugOverlay
         var mb = new Block { Title = "Mods" };
         mb.Fields.Add(("Running", mods.Count(e => e.Loaded).ToString(), T));
         foreach (var e in mods.Where(e => !e.Loaded))
-            mb.Fields.Add((e.Mod?.Name ?? System.IO.Path.GetFileName(e.Folder), $"not loaded: {e.Problem}", UiTheme.Bad));
+            mb.Fields.Add((e.Mod?.Name ?? System.IO.Path.GetFileName(e.Folder), $"not loaded: {e.Problem}", e.StaysOff ? UiTheme.Dim : UiTheme.Bad));
         right.Add(mb);
 
         foreach (var s in GameNet.Instance.Sessions.Where(s => s.IsConnected))

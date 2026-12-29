@@ -9,6 +9,8 @@ public enum MailColor
 
 The color of Link's mail (his tunic): the game's levels 0-2.
 
+**Reached with** `Game.Companions.Fell[...].LinkLook.Mail`
+
 | Value | Number | What it is |
 |---|---|---|
 | `Green` | 0 |  |

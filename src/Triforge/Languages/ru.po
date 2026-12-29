@@ -148,8 +148,36 @@ msgid "File {0}"
 msgstr "Файл {0}"
 
 #. the launcher
-msgid "Not for this version of Triforge"
-msgstr "Не для этой версии Triforge"
+msgid "Needs an update from its author"
+msgstr "Нужно обновление от автора"
+
+#. the launcher
+msgid "Needs a newer Triforge"
+msgstr "Нужна новая версия Triforge"
+
+#. the launcher
+msgid "{0} will not load: it needs an update from its author."
+msgstr "{0} не загрузится: нужно обновление от автора мода."
+
+#. the launcher
+msgid "{0} will not load: it needs a newer Triforge."
+msgstr "{0} не загрузится: нужна более новая версия Triforge."
+
+#. the launcher
+msgid "{0} mods will not load with this version of Triforge."
+msgstr "Модов, которые не загрузятся с этой версией Triforge: {0}."
+
+#. the launcher
+msgid "Press Play to choose what to do, or turn it off."
+msgstr "Нажмите «Играть», чтобы выбрать, что делать, или выключите его."
+
+#. the launcher
+msgid "Press Play to choose what to do, or turn them off."
+msgstr "Нажмите «Играть», чтобы выбрать, что делать, или выключите их."
+
+#. the launcher
+msgid "{0} {1} will not load with this version of Triforge."
+msgstr "{0} {1} не загрузится с этой версией Triforge."
 
 #. the launcher
 msgid "From the catalogue"
@@ -500,10 +528,6 @@ msgid "Russian"
 msgstr "Русский"
 
 #. the launcher
-msgid "Russian"
-msgstr ""
-
-#. the launcher
 msgid "Portuguese"
 msgstr "Португальский"
 
@@ -708,6 +732,14 @@ msgid "Update"
 msgstr "Обновить"
 
 #. the launcher
+msgid "Downloading…"
+msgstr "Загрузка…"
+
+#. the launcher
+msgid "{0} is installed next."
+msgstr "Затем будет установлено: {0}."
+
+#. the launcher
 msgid "Close the game first"
 msgstr "Сначала закройте игру"
 
@@ -720,16 +752,116 @@ msgid "Updating to Triforge {0}"
 msgstr "Обновление до Triforge {0}"
 
 #. the launcher
-msgid "Downloading…"
-msgstr "Загрузка…"
-
-#. the launcher
 msgid "Triforge was not updated"
 msgstr "Triforge не обновлён"
 
 #. the launcher
 msgid "Open the download page"
 msgstr "Открыть страницу загрузки"
+
+#. the launcher
+msgid "No newer Triforge was found. Check your internet connection, or try again later."
+msgstr "Новая версия Triforge не найдена. Проверьте подключение к интернету или попробуйте позже."
+
+#. the launcher
+msgid "Your profiles, game files and mods stay as they are."
+msgstr "Ваши профили, сохранения и моды останутся как есть."
+
+#. the launcher
+msgid "Get it from its download page."
+msgstr "Скачайте её на странице загрузки."
+
+#. the launcher
+msgid "Update Triforge"
+msgstr "Обновить Triforge"
+
+#. the launcher
+msgid "This mod cannot be installed"
+msgstr "Этот мод нельзя установить"
+
+#. the launcher
+msgid "{0} {1} uses modding API {2}, which this Triforge no longer supports."
+msgstr "{0} {1}: мод использует API модов {2}, который эта версия Triforge больше не поддерживает."
+
+#. the launcher
+msgid "It needs an update from its author."
+msgstr "Нужно обновление от автора мода."
+
+#. the launcher
+msgid "Update Triforge to install this mod"
+msgstr "Обновите Triforge, чтобы установить этот мод"
+
+#. the launcher
+msgid "{0} {1} was made for a newer Triforge than yours ({2})."
+msgstr "{0} {1}: мод сделан для более новой версии Triforge, чем ваша ({2})."
+
+#. the launcher
+msgid "Made for a newer Triforge than yours."
+msgstr "Сделан для более новой версии Triforge, чем ваша."
+
+#. the launcher
+msgid "{0} will not load"
+msgstr "{0} не загрузится"
+
+#. the launcher
+msgid "Some mods will not load"
+msgstr "Некоторые моды не загрузятся"
+
+#. the launcher
+msgid "Play with it off"
+msgstr "Играть без него"
+
+#. the launcher
+msgid "Play with them off"
+msgstr "Играть без них"
+
+#. the launcher
+msgid "One of your mods has an update"
+msgstr "Для одного из ваших модов есть обновление"
+
+#. the launcher
+msgid "{0} of your mods have updates"
+msgstr "Модов с обновлениями: {0}"
+
+#. the launcher
+msgid "Skip these versions"
+msgstr "Пропустить эти версии"
+
+#. the launcher
+msgid "Play without updating"
+msgstr "Играть без обновления"
+
+#. the launcher
+msgid "Update and play"
+msgstr "Обновить и играть"
+
+#. the launcher
+msgid "What is new"
+msgstr "Что нового"
+
+#. the launcher
+msgid "Playing online? Everyone needs the same versions of each mod."
+msgstr "Играете по сети? У всех должны быть одинаковые версии модов."
+
+#. the launcher
+msgid "Will not load until it is updated."
+msgstr "Не загрузится, пока не будет обновлён."
+
+#. the launcher
+msgid "Updating the mods"
+msgstr "Обновление модов"
+
+#. the launcher
+msgid "Updated, with problems"
+msgstr "Обновлено, но с ошибками"
+
+#. the launcher
+msgid "The mods could not be updated"
+msgstr "Моды не удалось обновить"
+
+#. the launcher; a game file saved with other mods
+msgid "Play anyway"
+msgstr "Всё равно играть"
 
 #. the launcher
 msgid "✓ Triforge {0} is installed"
@@ -758,10 +890,6 @@ msgstr "Обновить сейчас"
 #. the launcher
 msgid "You have the Triforge made for old 32-bit computers. Yours can run the 64-bit one: faster, and with room for more mods."
 msgstr "У вас Triforge для старых 32-битных компьютеров. Ваш может запускать 64-битный: он быстрее и вмещает больше модов."
-
-#. the launcher
-msgid "Your profiles, game files and mods stay as they are."
-msgstr "Ваши профили, сохранения и моды останутся как есть."
 
 #. the launcher
 msgid "Your profiles' folder cannot be found."
@@ -1019,10 +1147,6 @@ msgstr "Закреплена версия {0}"
 msgid "Update available: {0}"
 msgstr "Есть обновление: {0}"
 
-#. the launcher
-msgid "What is new"
-msgstr "Что нового"
-
 #. the launcher; the options: turning the debug mode on
 msgid "Turn on"
 msgstr "Включить"
@@ -1042,18 +1166,6 @@ msgstr "В этом профиле нет модов."
 #. the launcher
 msgid "It plays the original game, as it was. Find mods in Browse, or install one you already have from My mods."
 msgstr "Он запускает оригинальную игру, какой она была. Моды можно найти в каталоге или установить из раздела «Мои моды»."
-
-#. the launcher
-msgid "{0} Look for an update, or turn {1} off."
-msgstr "{0} Поищите обновление или выключите."
-
-#. the launcher
-msgid "{0} was made for another version of Triforge and will not load."
-msgstr "{0}: мод сделан для другой версии Triforge и не загрузится."
-
-#. the launcher
-msgid "{0} mods were made for another version of Triforge and will not load."
-msgstr "Модов для другой версии Triforge, которые не загрузятся: {0}."
 
 #. the launcher
 msgid "Search this profile's mods"
@@ -1324,14 +1436,6 @@ msgid "No notes about its versions."
 msgstr "О версиях ничего не сказано."
 
 #. the launcher
-msgid "{0} {1} was made for another version of Triforge and will not load.{2}"
-msgstr "{0} {1}: мод сделан для другой версии Triforge и не загрузится.{2}"
-
-#. the launcher
-msgid "Look for another version in the Versions tab."
-msgstr "Поищите другую версию на вкладке «Версии»."
-
-#. the launcher
 msgid "Picture {0}, bigger"
 msgstr "Картинка {0}, крупнее"
 
@@ -1506,10 +1610,6 @@ msgstr "Ваши профили на этом компьютере"
 #. the launcher
 msgid "Still open on another computer?"
 msgstr "Ещё открыт на другом компьютере?"
-
-#. the launcher; a game file saved with other mods
-msgid "Play anyway"
-msgstr "Всё равно играть"
 
 #. the launcher
 msgid "Look again"
@@ -1744,18 +1844,6 @@ msgid "Back to the original game's"
 msgstr "Вернуть как в оригинале"
 
 #. the launcher
-msgid "Updating the mods"
-msgstr "Обновление модов"
-
-#. the launcher
-msgid "Updated, with problems"
-msgstr "Обновлено, но с ошибками"
-
-#. the launcher
-msgid "The mods could not be updated"
-msgstr "Моды не удалось обновить"
-
-#. the launcher
 msgid "✓ Updated: {0}"
 msgstr "✓ Обновлено: {0}"
 
@@ -1807,7 +1895,7 @@ msgstr "“{0}”: добавлено"
 msgid "Play it in this profile? (It can be chosen in any profile, as its game data.)"
 msgstr "Играть в неё в этом профиле? (Её можно выбрать в любом профиле как данные игры.)"
 
-#. the launcher
+#. the launcher; the question where the controller's buttons are
 msgid "Not now"
 msgstr "Не сейчас"
 
@@ -1832,16 +1920,20 @@ msgid "It can be added again from its ROM.{0}"
 msgstr "Данные можно снова создать из ROM.{0}"
 
 #. the launcher
-msgid "{0} {1} will not load"
-msgstr "{0} {1} не загрузится"
+msgid "{0} {1} needs a newer Triforge"
+msgstr "{0} {1}: нужна более новая версия Triforge"
 
 #. the launcher
-msgid "Install anyway"
-msgstr "Всё равно установить"
+msgid "Install {0} instead"
+msgstr "Установить {0}"
 
 #. the launcher
-msgid "{0} {1} was made for another version of Triforge and will not load."
-msgstr "{0} {1}: мод сделан для другой версии Triforge и не загрузится."
+msgid "You have Triforge {0}. {1} {2} is the last one made for it."
+msgstr "У вас Triforge {0}. Последняя подходящая версия: {1} {2}."
+
+#. the launcher
+msgid "{0} needs {1}, made for a newer Triforge than yours ({2})."
+msgstr "{0}: нужен мод {1}, сделанный для более новой версии Triforge, чем ваша ({2})."
 
 #. the launcher; the pause menu
 msgid "Continue"
@@ -1946,18 +2038,6 @@ msgstr "Все настройки этой страницы станут как 
 #. the launcher; the touch screen's buttons moved (options, Touch)
 msgid "Reset"
 msgstr "Сбросить"
-
-#. the launcher
-msgid "A mod will not load"
-msgstr "Один мод не загрузится"
-
-#. the launcher
-msgid "Some mods will not load"
-msgstr "Некоторые моды не загрузятся"
-
-#. the launcher
-msgid "Look for an update among the profile's mods."
-msgstr "Поищите обновление среди модов профиля."
 
 #. the launcher
 msgid "Create"
@@ -2528,14 +2608,6 @@ msgid "Mod"
 msgstr "Мод"
 
 #. the launcher
-msgid "This mod was made for another version of Triforge and will not load.{0}"
-msgstr "Этот мод сделан для другой версии Triforge и не загрузится.{0}"
-
-#. the launcher
-msgid "Another version may be in its versions, below."
-msgstr "Возможно, подойдёт другая версия из списка ниже."
-
-#. the launcher
 msgid "Versions"
 msgstr "Версии"
 
@@ -2698,6 +2770,10 @@ msgstr "Этот профиль ещё открыт на другом компь
 #. the launcher
 msgid "Your last game on another computer has not come here yet. Wait for your cloud drive to finish."
 msgstr "Последняя игра с другого компьютера ещё не пришла. Дождитесь, пока облачный диск закончит."
+
+#. the launcher
+msgid "{0} will not load with this version of Triforge. Press Play to choose what to do."
+msgstr "{0} не загрузится с этой версией Triforge. Нажмите «Играть», чтобы выбрать, что делать."
 
 #. the launcher
 msgid "This game data is no longer there."
@@ -3052,6 +3128,14 @@ msgid "The catalogue does not list this version."
 msgstr "Этой версии нет в каталоге."
 
 #. the launcher
+msgid "{0} {1} needs a newer Triforge."
+msgstr "{0} {1}: нужна более новая версия Triforge."
+
+#. the launcher
+msgid "{0} {1} needs an update from its author."
+msgstr "{0} {1}: нужно обновление от автора мода."
+
+#. the launcher
 msgid "this file is too big to be a mod"
 msgstr "этот файл слишком большой для мода"
 
@@ -3167,6 +3251,98 @@ msgstr "Герой, как в оригинальной игре."
 msgid "Press Start"
 msgstr "Нажмите Start"
 
+#. the game; the inspector
+msgid "Pause"
+msgstr "Пауза"
+
+#. the game; the buttons (options, Controls, Change buttons); the options: the header of a group
+msgid "Buttons"
+msgstr "Кнопки"
+
+#. the game
+msgid "Play from here"
+msgstr "Играть отсюда"
+
+#. the game
+msgid "Start here"
+msgstr "Начало здесь"
+
+#. the game
+msgid "End here"
+msgstr "Конец здесь"
+
+#. the game
+msgid "Split here"
+msgstr "Разделить здесь"
+
+#. the game
+msgid "New section"
+msgstr "Новый участок"
+
+#. the game
+msgid "Try it"
+msgstr "Проверить"
+
+#. the game
+msgid "Save benchmark"
+msgstr "Сохранить бенчмарк"
+
+#. the game
+msgid "Undo"
+msgstr "Отменить"
+
+#. the game; the pause menu
+msgid "Save"
+msgstr "Сохранить"
+
+#. the game
+msgid "10 seconds"
+msgstr "10 секунд"
+
+#. the game
+msgid "1 frame"
+msgstr "1 кадр"
+
+#. the game
+msgid "Start, end"
+msgstr "Начало, конец"
+
+#. the game
+msgid "Split"
+msgstr "Разделить"
+
+#. the game
+msgid "Hide"
+msgstr "Скрыть"
+
+#. the game; the options: the header of a group
+msgid "Speed"
+msgstr "Скорость"
+
+#. the game
+msgid "Differs from the recording"
+msgstr "Отличается от записи"
+
+#. the game
+msgid "Going there..."
+msgstr "Переход..."
+
+#. the game
+msgid "This replay cannot be played"
+msgstr "Этот повтор нельзя показать"
+
+#. the game
+msgid "Going to that moment..."
+msgstr "Переход к этому моменту..."
+
+#. the game
+msgid "The game is yours. L3 or Tab: back to the replay"
+msgstr "Игра ваша. L3 или Tab: назад к повтору"
+
+#. the game
+msgid "L3 or Tab: controls"
+msgstr "L3 или Tab: управление"
+
 #. the game
 msgid "Choose a replay or a benchmark"
 msgstr "Выберите повтор или бенчмарк"
@@ -3254,10 +3430,6 @@ msgstr "Его название"
 #. the game
 msgid "What it is for, if you want to say it"
 msgstr "Для чего он, если хотите пояснить"
-
-#. the game; the pause menu
-msgid "Save"
-msgstr "Сохранить"
 
 #. the game
 msgid "Saved in {0}:"
@@ -3391,94 +3563,6 @@ msgstr "Сначала выйдите из совместной игры."
 msgid "A mod is recording or playing a replay: end it first."
 msgstr "Мод записывает или показывает повтор: сначала закончите его."
 
-#. the game; the inspector
-msgid "Pause"
-msgstr "Пауза"
-
-#. the game; the buttons (options, Controls, Change buttons); the options: the header of a group
-msgid "Buttons"
-msgstr "Кнопки"
-
-#. the game
-msgid "Play from here"
-msgstr "Играть отсюда"
-
-#. the game
-msgid "Start here"
-msgstr "Начало здесь"
-
-#. the game
-msgid "End here"
-msgstr "Конец здесь"
-
-#. the game
-msgid "Split here"
-msgstr "Разделить здесь"
-
-#. the game
-msgid "New section"
-msgstr "Новый участок"
-
-#. the game
-msgid "Try it"
-msgstr "Проверить"
-
-#. the game
-msgid "Save benchmark"
-msgstr "Сохранить бенчмарк"
-
-#. the game
-msgid "Undo"
-msgstr "Отменить"
-
-#. the game
-msgid "10 seconds"
-msgstr "10 секунд"
-
-#. the game
-msgid "1 frame"
-msgstr "1 кадр"
-
-#. the game
-msgid "Start, end"
-msgstr "Начало, конец"
-
-#. the game
-msgid "Split"
-msgstr "Разделить"
-
-#. the game
-msgid "Hide"
-msgstr "Скрыть"
-
-#. the game; the options: the header of a group
-msgid "Speed"
-msgstr "Скорость"
-
-#. the game
-msgid "Differs from the recording"
-msgstr "Отличается от записи"
-
-#. the game
-msgid "Going there..."
-msgstr "Переход..."
-
-#. the game
-msgid "This replay cannot be played"
-msgstr "Этот повтор нельзя показать"
-
-#. the game
-msgid "Going to that moment..."
-msgstr "Переход к этому моменту..."
-
-#. the game
-msgid "The game is yours. L3 or Tab: back to the replay"
-msgstr "Игра ваша. L3 или Tab: назад к повтору"
-
-#. the game
-msgid "L3 or Tab: controls"
-msgstr "L3 или Tab: управление"
-
 #. the game
 msgid "Zoom in"
 msgstr "Ближе"
@@ -3608,8 +3692,8 @@ msgid "Return to title screen"
 msgstr "На титульный экран"
 
 #. the pause menu
-msgid "Quit to desktop"
-msgstr "Выйти на рабочий стол"
+msgid "Quit the game"
+msgstr "Выйти из игры"
 
 #. the pause menu, once saved
 msgid "Saved"
@@ -3648,8 +3732,8 @@ msgid "Return to the title screen?"
 msgstr "Вернуться на титульный экран?"
 
 #. the pause menu's question
-msgid "Quit to desktop?"
-msgstr "Выйти на рабочий стол?"
+msgid "Quit the game?"
+msgstr "Выйти из игры?"
 
 #. the pause menu: its title
 msgid "Paused"
@@ -4618,6 +4702,34 @@ msgstr "{0} занята: {1}. Выберите другую кнопку."
 #. the buttons (options, Controls, Change buttons)
 msgid "{0}: {1}. {2} gets {3} instead."
 msgstr "{0}: {1}. {2} получает {3}."
+
+#. the question where the controller's buttons are
+msgid "Your controller's buttons"
+msgstr "Кнопки вашего геймпада"
+
+#. the question where the controller's buttons are
+msgid "A, B, X and Y are not at the same places on every controller. Two presses, and the game knows where yours are."
+msgstr "На разных геймпадах A, B, X и Y стоят по-разному. Нажмите две кнопки, и игра узнает, где они у вас."
+
+#. the question where the controller's buttons are
+msgid "Press the button on the right"
+msgstr "Нажмите правую кнопку"
+
+#. the question where the controller's buttons are
+msgid "Now the one at the bottom"
+msgstr "Теперь нижнюю"
+
+#. the question where the controller's buttons are
+msgid "That was another one. Press the button on the right"
+msgstr "Это была другая кнопка. Нажмите правую"
+
+#. the question where the controller's buttons are
+msgid "Done! This is where the game's buttons are"
+msgstr "Готово! Вот где теперь кнопки игры"
+
+#. the question where the controller's buttons are
+msgid "It can be done later in the options, Controls: Find the button layout."
+msgstr "Это можно сделать и позже: «Настройки», «Управление», «Раскладка кнопок»."
 
 #. the buttons (options, Controls, Change buttons)
 msgid "Up"
@@ -6347,6 +6459,14 @@ msgstr "Скорость турбо"
 msgid "How much faster the game runs while the turbo key is held. Two four or eight times the normal speed. The sound plays faster too like a fast forward."
 msgstr "Во сколько раз быстрее идёт игра, пока держите турбо: в два, четыре или восемь раз. Звук тоже ускоряется, как при перемотке."
 
+#. the options, tab CONTROLS, "Find the button layout"
+msgid "Find the button layout"
+msgstr "Раскладка кнопок"
+
+#. the options, tab CONTROLS, "Find the button layout"
+msgid "Asks for two buttons of your controller, by their place, and sets Swap A/B and X/Y for it. For when A and B, or X and Y, are not where the game says, or after a change of controller."
+msgstr "Просит нажать две кнопки геймпада по их месту и сама настраивает «Поменять A/B и X/Y». Пригодится, если A и B или X и Y стоят не там, где говорит игра, или если вы сменили геймпад."
+
 #. the options, tab CONTROLS, "Swap A/B and X/Y"
 msgid "Swap A/B and X/Y"
 msgstr "Поменять A/B и X/Y"
@@ -6452,16 +6572,16 @@ msgid "Quit to the launcher"
 msgstr "Выйти в лаунчер"
 
 #. the pause menu
-msgid "Quit the game"
-msgstr "Выйти из игры"
+msgid "Quit to desktop"
+msgstr "Выйти на рабочий стол"
 
 #. the pause menu's question
 msgid "Quit to the launcher?"
 msgstr "Выйти в лаунчер?"
 
 #. the pause menu's question
-msgid "Quit the game?"
-msgstr "Выйти из игры?"
+msgid "Quit to desktop?"
+msgstr "Выйти на рабочий стол?"
 
 #. the options: the header of a group
 msgid "This game file"

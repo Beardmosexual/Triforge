@@ -33,7 +33,7 @@ public static class Backups
     /// <summary>Makes a copy of the profile's game files now (none when it has none); the oldest beyond <see cref="Kept"/> go.</summary>
     public static Copy Make(Profile p, bool trim = true)
     {
-        if (!Directory.Exists(p.SavesFolder) || !Directory.EnumerateFiles(p.SavesFolder, "*", SearchOption.AllDirectories).Any())
+        if (!Directory.Exists(p.AllSavesFolder) || !Directory.EnumerateFiles(p.AllSavesFolder, "*", SearchOption.AllDirectories).Any())
             return null;
         string dir = FolderOf(p);
         Directory.CreateDirectory(dir);
@@ -52,12 +52,12 @@ public static class Backups
     public static void Write(Profile p, Stream to)
     {
         using var zip = new ZipArchive(to, ZipArchiveMode.Create, true);
-        if (!Directory.Exists(p.SavesFolder))
+        if (!Directory.Exists(p.AllSavesFolder))
             return;
-        foreach (string f in Directory.EnumerateFiles(p.SavesFolder, "*", SearchOption.AllDirectories))
+        foreach (string f in Directory.EnumerateFiles(p.AllSavesFolder, "*", SearchOption.AllDirectories))
         {
             using var src = new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            var e = zip.CreateEntry(Path.GetRelativePath(p.SavesFolder, f).Replace('\\', '/'), CompressionLevel.Optimal);
+            var e = zip.CreateEntry(Path.GetRelativePath(p.AllSavesFolder, f).Replace('\\', '/'), CompressionLevel.Optimal);
             using var dst = e.Open();
             src.CopyTo(dst);
         }
@@ -70,16 +70,16 @@ public static class Backups
     public static void Restore(Profile p, Stream from)
     {
         using var zip = new ZipArchive(from, ZipArchiveMode.Read);
-        if (zip.GetEntry("sram.dat") == null)
+        if (!zip.Entries.Any(e => e.Name == "sram.dat"))
             throw new InvalidDataException("these are not Triforge game files (no sram.dat in it)");
         Make(p, trim: false);   // (the copy being brought back may be the oldest: none goes now)
-        string root = Path.GetFullPath(p.SavesFolder) + Path.DirectorySeparatorChar;
-        if (Directory.Exists(p.SavesFolder))
-            Directory.Delete(p.SavesFolder, true);
-        Directory.CreateDirectory(p.SavesFolder);
+        string root = Path.GetFullPath(p.AllSavesFolder) + Path.DirectorySeparatorChar;
+        if (Directory.Exists(p.AllSavesFolder))
+            Directory.Delete(p.AllSavesFolder, true);
+        Directory.CreateDirectory(p.AllSavesFolder);
         foreach (var e in zip.Entries.Where(e => !e.FullName.EndsWith('/')))
         {
-            string to = Path.GetFullPath(Path.Combine(p.SavesFolder, e.FullName));
+            string to = Path.GetFullPath(Path.Combine(p.AllSavesFolder, e.FullName));
             if (!to.StartsWith(root, StringComparison.Ordinal))
                 continue;
             Directory.CreateDirectory(Path.GetDirectoryName(to));

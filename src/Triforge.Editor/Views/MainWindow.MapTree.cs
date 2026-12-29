@@ -158,6 +158,11 @@ public sealed partial class MainWindow
             int folder = _project.Map(n.Id)?.Folder ?? 0;
             Item("Open", () => Select(n));
             Item("Map properties…", () => _ = FieldProperties(n.Id));
+            if(TerrainTools)BorderMenu(n.Id,0,(text,click)=>Item(text,click));
+            if(TerrainTools)Item("Set world music…",()=>_ = OfferWorldMusic(n.Id));
+            int twin = OppositeField(n.Id);
+            if (TerrainTools && twin > 0) Item("Open paired map", () => { var other = Find(Maps, MapKind.Field, twin); if (other != null) { Select(other); ShowInTree(other); } });
+            else if (TerrainTools) Item("Generate Dark World…", () => _ = PairMaps([n.Id]));
             Item("Shift map…", () => _ = OpenThen(n, ShiftMapAsk));
             l.Add(new Separator());
             Item("New map…", () => _ = NewMapWindow(folder));
@@ -171,6 +176,12 @@ public sealed partial class MainWindow
         {
             Item("New map…", () => _ = NewMapWindow(n.Id));
             Item("New folder", () => NewFolder(n.Id));
+            if (TerrainTools)
+            {
+                var fields = All(n).Where(m => m.Kind == MapKind.Field && OppositeField(m.Id) == 0).Select(m => m.Id).ToArray();
+                Item("Generate missing Dark Worlds…", () => _ = PairMaps(fields), fields.Length > 0);
+                if(n.Id!=0)BorderMenu(0,n.Id,(text,click)=>Item(text,click));
+            }
             l.Add(new Separator());
             Item(n.Id == 0 ? "Rename the project…" : "Rename…", () => _ = RenameNode(n));
             if (n.Id != 0) Item("Delete", () => _ = DeleteNode(n));
@@ -326,7 +337,7 @@ public sealed partial class MainWindow
         SyncWorldTiles();
         var step = Begin($"Copy {m.Name}", new[] { "world" }, MapNode.None, session: false);
         var c = _project.AddMap(NewName(m.Name + " (copy)", _project.Maps.Select(x => x.Name)), m.Folder, m.Width, m.Height, m.Look, 0);
-        c.Tiles = m.Tiles; c.Music = m.Music; c.Weather = m.Weather; c.Tileset = m.Tileset; c.Own = m.Own; c.Looks = m.Looks; c.Upper = m.Upper;
+        c.Tiles = m.Tiles; c.Music = m.Music; c.Weather = m.Weather; c.Overlay = m.Overlay; c.Tileset = m.Tileset; c.Own = m.Own; c.Looks = m.Looks; c.Upper = m.Upper;
         OwnSurfaces(c);
         End(step);
         FieldsInTree();
@@ -358,18 +369,24 @@ public sealed partial class MainWindow
         if (IsPlaceRow(n))
         {
             int rooms = _places.Rooms.Count(r => r.Place == n.Place);
-            if (!SelfTesting && await Dialogs.Ask(this, "Delete", $"Delete \"{n.Name}\" and its {rooms} room(s)? (Ctrl+Z brings it back.)", "Delete", "Cancel") != 0) return;
+            if (!SelfTesting && await Dialogs.Ask(this, "Delete", $"Delete \"{n.Name}\", its {rooms} room(s) and their events? (Ctrl+Z brings it back.)", "Delete", "Cancel") != 0) return;
             DeletePlace(n.Place);
             return;
         }
         var maps = n.Kind == MapKind.Field ? new List<int> { n.Id } : All(n).Where(c => c.Kind == MapKind.Field).Select(c => c.Id).ToList();
         var folders = n.Kind == MapKind.Field ? new List<int>() : All(n).Where(c => c.OwnFolder).Select(c => c.Id).Append(n.Id).ToList();
         var keys = maps.Select(EventBook.FieldKey).ToHashSet();
-        int events = _book.Events.Count(e => keys.Contains(e.Map));
         var places = n.Kind == MapKind.Field ? new() : All(n).Where(IsPlaceRow).Select(c => _places.Place(c.Place)).Where(p => p != null).ToList();
+        var placeIds = places.Select(p => p.Id).ToHashSet();
+        var roomKeys = _places.Rooms.Where(r => placeIds.Contains(r.Place)).Select(r => EventBook.MapKey(true, r.Id)).ToHashSet();
+        int events = _book.Events.Count(e => keys.Contains(e.Map) || roomKeys.Contains(e.Map));
         string what = n.Kind == MapKind.Field ? $"\"{n.Name}\"" : $"the folder \"{n.Name}\", its {maps.Count} map(s){(places.Count > 0 ? $" and its {places.Count} dungeon(s), house(s) or cave(s)" : "")}";
         if (!SelfTesting && await Dialogs.Ask(this, "Delete", $"Delete {what}{(events > 0 ? $" and the {events} event(s) on it" : "")}? (Ctrl+Z brings it back.)", "Delete", "Cancel") != 0) return;
-        var step = Begin($"Delete {n.Name}", places.Count > 0 ? new[] { "world", "book", "rooms" } : new[] { "world", "book" }, MapNode.None, session: false);
+        var parts = new List<string> { "world", "book" };
+        if (places.Count > 0) parts.Add("rooms");
+        if (_decor.WorldPairs?.Any(p => maps.Contains(p.Light) || maps.Contains(p.Dark)) == true) parts.Add("decor");
+        var step = Begin($"Delete {n.Name}", parts.ToArray(), MapNode.None, session: false);
+        DropWorldPairs(maps);
         foreach (var p in places) DropPlace(p);
         _project.Maps.RemoveAll(m => maps.Contains(m.Id));
         DropLostSurfaces();
@@ -459,7 +476,7 @@ public sealed partial class MainWindow
         ToolTip.SetTip(setBox, "Tiles of your own (a PNG: Database › Tilesets), painted from the palette's first section, over the area's");
         int weather = edit?.Weather ?? 0;
         var weathers = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        foreach (var (v, t) in new[] { (0, "None"), (1, "Rain"), (2, "Snow") })
+        foreach (var (v, t) in new[] { (0, "None"), (1, "Rain"), (2, "Snow"), (3, "Storm") })
         {
             var b = new ToggleButton { Content = t, Classes = { "pill" }, IsChecked = v == weather, Padding = new Thickness(14, 5) };
             int vv = v;
@@ -500,11 +517,15 @@ public sealed partial class MainWindow
             },
         };
         if (isNew) form.Children.Add(Row("Kind", kinds));
+        var night = new CheckBox { Content = "Generate a Dark World map with a two-way portal", IsChecked = false };
+        if (isNew && TerrainTools) form.Children.Add(Row("Companion", night));
         form.Children.Add(Row("Size", new StackPanel { Spacing = 6, Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { width, new TextBlock { Text = "×", VerticalAlignment = VerticalAlignment.Center }, height, new TextBlock { Text = "tiles (one tile = 16 pixels)", Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center } } }, sizes } }));
         form.Children.Add(Row("Tiles", new StackPanel { Spacing = 4, Children = { lookCards, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "or any area:", Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center }, lookBox } } } }));
         form.Children.Add(Row("Own tileset", setBox));
         form.Children.Add(Row("Music", musicBox));
         form.Children.Add(Row("Weather", weathers));
+        var overlay = new OverlayEditor(w, edit?.Overlay, OverlaySample(144, 78), edit != null && _open?.Kind == MapKind.Field && _open.Id == edit.Id);
+        form.Children.Add(Row("Screen overlay", overlay));
         w.Content = new DockPanel
         {
             Margin = new Thickness(22),
@@ -522,8 +543,12 @@ public sealed partial class MainWindow
             int fw = (int)(width.Value ?? 30), fh = (int)(height.Value ?? 30), mus = music[Math.Max(0, musicBox.SelectedIndex)].Item1;
             int into = folderList[Math.Max(0, folderBox.SelectedIndex)].Id;
             int set = sets[Math.Max(0, setBox.SelectedIndex)].Item1;
-            if (isNew) MakeField(name.Text.Trim(), into, fw, fh, look, mus, weather, set);
-            else ChangeField(edit.Id, name.Text.Trim(), into, fw, fh, look, mus, weather, set);
+            if (isNew)
+            {
+                int id = MakeField(name.Text.Trim(), into, fw, fh, look, mus, weather, set, overlay.Value);
+                if (night.IsChecked == true) _ = PairMaps([id], true);
+            }
+            else ChangeField(edit.Id, name.Text.Trim(), into, fw, fh, look, mus, weather, set, overlay.Value);
         }
         _mapWindow = w;
         if (SelfTesting) { w.Closed += (_, _) => { Done(); _mapWindow = null; }; w.Show(this); await Task.Delay(1); return; }
@@ -540,11 +565,12 @@ public sealed partial class MainWindow
     }
 
     /// <summary>A new map of the project's, all of its tiles' ground, opened.</summary>
-    internal int MakeField(string name, int folder, int width, int height, int look, int music = 0, int weather = 0, int tileset = 0)
+    internal int MakeField(string name, int folder, int width, int height, int look, int music = 0, int weather = 0, int tileset = 0, FieldOverlay overlay = null)
     {
         var step = Begin($"New map {name}", new[] { "world" }, MapNode.None, session: false);
         var m = _project.AddMap(name, folder, width, height, look, AreaGround(look));
         m.Music = music; m.Weather = weather; m.Tileset = tileset;
+        m.Overlay = overlay?.Enabled == true ? overlay : null;
         if (_project.Start == null) _project.Start = new BookStart { Map = m.Id, X = m.Width / 2, Y = m.Height / 2 };   // (the first map: Link starts in its middle)
         End(step);
         _treeOpen.Add("own:" + folder);
@@ -555,13 +581,15 @@ public sealed partial class MainWindow
     }
 
     /// <summary>A map's properties changed: its size (its tiles kept from the top left), look, music, weather, name, folder.</summary>
-    internal void ChangeField(int id, string name, int folder, int width, int height, int look, int music, int weather, int tileset = -1)
+    internal void ChangeField(int id, string name, int folder, int width, int height, int look, int music, int weather, int tileset = -1, FieldOverlay overlay = null)
     {
         if (_project.Map(id) is not { } m) return;
         if (tileset < 0) tileset = m.Tileset;
+        overlay ??= m.Overlay; // Non-dialog edits, e.g. a rename, keep the map's atmosphere.
+        if (overlay?.Enabled != true) overlay = null;
         width = Math.Clamp(width, WorldBook.MinWidth, WorldBook.MaxSize);
         height = Math.Clamp(height, WorldBook.MinHeight, WorldBook.MaxSize);
-        if (m.Name == name && m.Folder == folder && m.Width == width && m.Height == height && m.Look == look && m.Music == music && m.Weather == weather && m.Tileset == tileset) return;
+        if (m.Name == name && m.Folder == folder && m.Width == width && m.Height == height && m.Look == look && m.Music == music && m.Weather == weather && m.Tileset == tileset && m.Overlay == overlay) return;
         SyncWorldTiles();
         var step = Begin($"Change the properties of {m.Name}", new[] { "world" }, MapNode.None, session: false);
         if (m.Width != width || m.Height != height)
@@ -580,6 +608,7 @@ public sealed partial class MainWindow
         if (m.Look != look && _project.Tilesets?.FirstOrDefault(t => t.Id == tileset) is { Surfaces: not null } own) own.Surfaces = own.Surfaces.Select(r => r with { Look = look & 0x7f }).ToList();
         m.Name = name; m.Folder = folder; m.Look = look; m.Music = music; m.Weather = weather; m.Tileset = tileset;
         DropLostSurfaces();
+        m.Overlay = overlay;
         End(step);
         _drawn.Remove((MapKind.Field, id));
         _thumbs.Remove((MapKind.Field, id));
@@ -599,7 +628,8 @@ public sealed partial class MainWindow
             ("Size", Wrap($"{m.Width} × {m.Height} tiles")),
             ("Look", Wrap(MapCatalog.AreaName(m.Look))),
             ("Music", Wrap(Music())),
-            ("Weather", Wrap(new[] { "None", "Rain", "Snow" }[Math.Clamp(m.Weather, 0, 2)])),
+            ("Weather", Wrap(new[] { "None", "Rain", "Snow", "Storm" }[Math.Clamp(m.Weather, 0, 3)])),
+            ("Screen overlay", Wrap(OverlayEditor.Describe(m.Overlay))),
             ("Own tileset", Wrap(_project.Tilesets?.FirstOrDefault(t => t.Id == m.Tileset)?.Name ?? "None")),
             ("Link starts", Wrap(_project.Start is { Room: null } s && s.Map == m.Id ? $"here, tile {s.X}, {s.Y}" : "on another map (right click a tile: Link starts here)"))));
     }
