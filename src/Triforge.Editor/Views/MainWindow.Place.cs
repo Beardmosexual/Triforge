@@ -28,7 +28,7 @@ public sealed partial class MainWindow
 
     private PlaceBrush _placing;
     private readonly StackPanel _editHost = new() { Spacing = 6, Margin = new Thickness(10, 10, 10, 12) };
-    private readonly TextBox _search = new() { Classes = { "search" }, Watermark = "Search: tree, door, soldier, chest...", Margin = new Thickness(0, 6, 0, 4) };
+    private readonly TextBox _search = new() { Classes = { "search" }, Watermark = "Find tiles and objects...", Margin = new Thickness(0, 6, 0, 4) };
     private readonly HashSet<string> _closedFamilies = new() { "Bosses", "Traps", "Things", "Secrets" };
     private readonly List<Recent> _recent = new();
     private (MapKind, int)? _paletteFor;
@@ -686,6 +686,7 @@ public sealed partial class MainWindow
                 draft.CanvasMap.EndDraft(c);
                 if(draft.VisitRoom>0 && Find(Maps,MapKind.Room,draft.VisitRoom) is {} room)
                 {
+                    if(draft.NeedsReview) { _state.Text="Apply or cancel this preview before opening the interior."; return; }
                     LeavePaint();
                     _=Open(room);
                     return;

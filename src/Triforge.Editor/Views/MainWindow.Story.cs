@@ -160,18 +160,33 @@ public sealed partial class MainWindow
             return b;
         }
         var scope = new ComboBox { Name = "StoryScope", ItemsSource = _npcStudio ? roles : new[] { "All events", "Game scenes", "Common events", "Map events" }, SelectedIndex = _npcStudio ? _npcRole : _storyScope, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var resultCount = new TextBlock { Name = "StoryListCount", Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
+        var reset = ActionButton("Clear list filters", () =>
+        {
+            scope.SelectedIndex = 0;
+            finder.Text = "";
+        });
+        reset.Name = "StoryResetFilters";
+        var graphCount = new TextBlock { Name = "StoryGraphCount", Foreground = Ui.Cream, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 2) };
+        var showAll = ActionButton("Show all nodes", () => focus.IsChecked = false);
+        showAll.Name = "StoryShowAll";
+        ToolTip.SetTip(focus, "Limit the graph to the selected event and its direct connections. Search only filters the list.");
         var visibleNpcs = new List<ScriptEvent>();
         var voices = ActionButton("Give voices", () => VillageVoices(visibleNpcs));
         voices.Name = "VoiceBatch";
         void Filter()
         {
             list.Children.Clear();
+            reset.IsVisible = scope.SelectedIndex > 0 || !string.IsNullOrWhiteSpace(finder.Text);
             if (_npcStudio)
             {
                 var matches = npcs.Where(e => (_npcRole == 0 || roles[_npcRole] == NpcRole(e)) &&
                     $"{e.Name} {NpcRole(e)} {NpcHome(e)} {VoiceOf(e)?.Name} {e.Map} #{e.Id}".Contains(_npcSearch, StringComparison.OrdinalIgnoreCase)).ToList();
                 visibleNpcs = matches;
+                resultCount.Text = $"Roster · {matches.Count} of {npcs.Count}";
+                Inspect();
                 voices.IsEnabled = matches.Any(UntouchedResident);
+                voices.Content = $"Give voices ({matches.Count(UntouchedResident)})";
                 ToolTip.SetTip(voices, "Preview names and lines for visible residents who still have default dialogue and names.");
                 graph.Content = NpcRoster(matches, Pick);
                 foreach (var npc in matches)
@@ -196,10 +211,22 @@ public sealed partial class MainWindow
                 ToolTip.SetTip(row, ev.Id < 0 ? "Common event" : $"{ev.Map}  ({ev.X}, {ev.Y})");
                 list.Children.Add(row);
             }
+            resultCount.Text = $"List · {list.Children.Count} of {events.Count}";
+            if (list.Children.Count == 0 && events.Count > 0) list.Children.Add(Wrap("No matches. Clear the list filters to see all events."));
         }
         void Inspect()
         {
             info.Children.Clear();
+            if (_npcStudio && visibleNpcs.Count == 0)
+            {
+                info.Children.Add(Wrap(npcs.Count > 0 ? "Clear the filters or search for another person." : "Choose + Villager or + Shopkeeper and click a tile on the map."));
+                return;
+            }
+            if (_npcStudio && !visibleNpcs.Any(e => e.Id == _storyId))
+            {
+                info.Children.Add(Wrap("The selected person is outside this filter. Select a visible person or clear the filters."));
+                return;
+            }
             var s = Node(_storyId);
             var inspector = StoryInspector(s, edges, Pick, () => _ = EditStory(s.Id), () => _ = LocateStory(s.Id));
             info.Children.Add(inspector);
@@ -207,7 +234,7 @@ public sealed partial class MainWindow
             if (_npcStudio) info.Children.Insert(0, Wrap($"{NpcRole(s)}  /  {NpcHome(s)}"));
             var extra = new WrapPanel();
             if (s.Id > 0 && s.Map?.StartsWith("room:") == false)
-                extra.Children.Add(ActionButton("World", () => { if (!ShowStoryOnWorld(s.Id)) ShowStory(s.Id); }));
+                extra.Children.Add(ActionButton("Show in world", () => { if (!ShowStoryOnWorld(s.Id)) ShowStory(s.Id); }));
             if (!_npcStudio && s.Pages.Any(p => p.Trigger != EventTrigger.Scene) && events.Count > 1)
             {
                 var pages = new ComboBox { ItemsSource = Enumerable.Range(1, s.Pages.Count).Select(n => $"Page {n}").ToArray(), SelectedIndex = 0 };
@@ -241,13 +268,19 @@ public sealed partial class MainWindow
                 notice.Text = $"After {Node(from)?.Name} (page {page + 1}), run the active commands of {Node(target)?.Name} here. This does not move the player.";
                 return;
             }
+            if (_npcStudio && !visibleNpcs.Any(e => e.Id == target))
+            {
+                _npcStudio = false;
+                ShowStory(target);
+                return;
+            }
             _storyId = target;
             Filter();
-            Inspect();
+            if (!_npcStudio) Inspect();
             if (!_npcStudio && focus.IsChecked == true) DrawGraph();
             else HighlightStoryNode(graph.Content as Control, target);
         }
-        const string help = "Gold calls run commands. Green shows possible state or arrival links. Blue shows routes and places.";
+        const string help = "Gold calls run commands. Green state links and blue routes are inferred. Select a card to inspect its links.";
         void StopLink()
         {
             HighlightStoryNode(graph.Content as Control, _storyId);
@@ -263,7 +296,7 @@ public sealed partial class MainWindow
             SetLayer(EditLayer.Events);
             _placing = new PlaceBrush(PlaceKind.Script, kind, "Story event");
             SetTool(PaintTool.Pencil);
-            _state.Text = "Click a tile to place a story event.";
+            _state.Text = kind switch { -2 => "Click a tile to place a villager.", -3 => "Click a tile to place a shopkeeper.", _ => "Click a tile to place a story event." };
         }
         async Task History(bool undo)
         {
@@ -274,6 +307,8 @@ public sealed partial class MainWindow
         left.Children.Add(scope);
         scope.SelectionChanged += (_, _) => { if (scope.SelectedIndex < 0) return; if (_npcStudio) _npcRole = scope.SelectedIndex; else _storyScope = scope.SelectedIndex; Filter(); };
         left.Children.Add(finder);
+        left.Children.Add(resultCount);
+        left.Children.Add(reset);
         finder.TextChanged += (_, _) => { if (_npcStudio) _npcSearch = finder.Text?.Trim() ?? ""; else _storySearch = finder.Text?.Trim() ?? ""; Filter(); };
         var roster = ActionButton(_npcStudio ? "Story graph" : "NPC Studio", () =>
         {
@@ -285,7 +320,7 @@ public sealed partial class MainWindow
         var puzzlesButton = ActionButton("Puzzles", () => ShowStory(_storyId, true));
         puzzlesButton.Name = "RoomPuzzles";
         bar.Children.Add(puzzlesButton);
-        if (!_npcStudio) bar.Children.Add(focus);
+        if (!_npcStudio) { bar.Children.Add(focus); bar.Children.Add(showAll); }
         focus.IsCheckedChanged += (_, _) => { _focusStory = focus.IsChecked; DrawGraph(); };
         var add = ActionButton(_npcStudio ? "+ Villager" : "+ Place event", () => Place(_npcStudio ? -2 : -1));
         add.IsEnabled = CanEditEvents;
@@ -312,7 +347,8 @@ public sealed partial class MainWindow
         StopLink();
         var rail = new DockPanel { Width = 218, Margin = new Thickness(10), Children = { Docked(left, Dock.Top), new ScrollViewer { Content = list } } };
         var right = new ScrollViewer { Width = 404, Content = info };
-        var center = new DockPanel { Background = Ui.MapBack, Children = { Docked(bar, Dock.Top), Docked(notice, Dock.Top), graph } };
+        graphCount.IsVisible = !_npcStudio;
+        var center = new DockPanel { Background = Ui.MapBack, Children = { Docked(bar, Dock.Top), Docked(graphCount, Dock.Top), Docked(notice, Dock.Top), graph } };
         _storyView = new DockPanel { Background = Ui.Bg, Children = { Docked(rail, Dock.Left), Docked(right, Dock.Right), center } };
         _pages.Children.Add(_storyView);
         void DrawGraph()
@@ -322,12 +358,17 @@ public sealed partial class MainWindow
             var links = near ? edges.Where(e => e.From == _storyId || e.To == _storyId).ToList() : edges;
             var ids = links.SelectMany(e => new[] { e.From, e.To }).Append(_storyId).ToHashSet();
             var shown = near && links.Count > 0 ? events.Where(e => ids.Contains(e.Id)).ToList() : events;
+            showAll.IsVisible = shown.Count < events.Count;
+            focus.IsEnabled = connecting == null && events.Count > 0;
+            graphCount.Text = $"Graph · {shown.Count} of {events.Count}" + (near && events.Count > 0
+                ? (links.Count > 0 ? $" · Links to {EventTitle(Node(_storyId))}" : " · No direct links, showing all events")
+                : "");
             graph.Content = events.Count == 0 ? Empty("Place an event on the current map to start your story.") :
                 StoryCanvas(shown, near && links.Count == 0 ? edges : links, _storyId, Pick,
                     target => { if (connecting == null) StoryForm(Node(target)); });
         }
         DrawGraph();
         Filter();
-        Inspect();
+        if (!_npcStudio) Inspect();
     }
 }

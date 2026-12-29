@@ -95,10 +95,10 @@ public sealed partial class MainWindow
         if(Shapes is {Inline:true} draft)
         {
             if(mode==3 && draft.BuildWorkspace || mode==1 && !draft.AreaGenerator && !draft.BuildWorkspace){ArrangeWorkspace();return;}
-            if(mode==2 && draft.AreaGenerator){CancelDraft();return;}
-            if(draft.HasDraft)
+            if(mode==2 && draft.AreaGenerator){ArrangeWorkspace();return;}
+            if(draft.NeedsReview)
             {
-                _state.Text="Apply or cancel this draft first. You can switch layouts at any time.";
+                _state.Text="Preview still open. Apply it or choose Cancel to leave this tool.";
                 ArrangeWorkspace();
                 return;
             }
@@ -108,14 +108,14 @@ public sealed partial class MainWindow
         if(mode==1)
         {
             if(!CanPaint && !InRoomObjects || EventsOn || _after || _typesView || _mirrorView)
-                _state.Text="Choose a visible tile layer to paint.";
+                _state.Text="Paint needs visible tiles. Press F5 for ground and close any comparison view.";
             else StartPaint();
         }
         if(mode==3)
         {
             if(_open?.Kind==MapKind.Field && !UpperPainting && !EventsOn && CanPaint && !_worldBroken)
                 StartPaint("Structures",build:true);
-            else _state.Text="Open the lower layer of a project field to build.";
+            else _state.Text=_open?.Kind==MapKind.Field?"Build on ground. Press F5 to leave Events or the upper layer.":"Choose a project field in Maps or create an outside map to build.";
         }
         if(mode==2) ShowGenerators();
         ArrangeWorkspace();
@@ -161,7 +161,7 @@ public sealed partial class MainWindow
                     chip.Tag=style;
                     _pinsRow.Children.Add(chip);
                 }
-                var more=new Button{Content="+ Brushes"};
+                var more=new Button{Content="All brushes"};
                 more.Click+=(_,_)=>{_collapsed=false;ArrangeWorkspace();Shapes.BrowseBrushes();};
                 _pinsRow.Children.Add(more);
                 _shelf.Child=_pinScroll??=new ScrollViewer{Content=_pinsRow,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,
@@ -212,7 +212,7 @@ public sealed partial class MainWindow
             panel.Children.Add(group);
             return group;
         }
-        var group=Group("Landscape");
+        var group=Group("Edit this field");
         void Add(string name,(string,bool) icon,string detail,Func<Task> run,bool field=true)
         {
             var button=new Button{Width=240,Padding=new Thickness(10,8),HorizontalContentAlignment=HorizontalAlignment.Left,
@@ -241,13 +241,13 @@ public sealed partial class MainWindow
             group.Children.Add(button);
             GeneratorButtons[name]=button;
         }
-        Add("Terrain",Ui.Terrain,"Generate the whole field from a seed",()=>{OpenGenerator();return Task.CompletedTask;});
+        Add("Terrain",Ui.Terrain,"Preview the entire field from a seed",()=>{OpenGenerator();return Task.CompletedTask;});
         Add("Wilderness",Ui.Blend,"Paint a landscape inside a shape",()=>{StartPaint("Wilderness");return Task.CompletedTask;});
         group=Group("Add to a field");
-        Add("Village",Ui.LayerUpper,"Place streets, homes and interiors",()=>ShapePaint("Generate village"));
+        Add("Village",Ui.LayerUpper,"Place homes with optional interiors",()=>ShapePaint("Generate village"));
         Add("Encounters",Ui.LayerEvents,"Place enemies and patrols",()=>ShapePaint("Populate enemies"));
-        group=Group("Map tools");
-        Add("World",Ui.Map,"Plan connected regions and roads",OpenContinent);
+        group=Group("World and cleanup");
+        Add("World",Ui.Map,"Add or replace connected maps",OpenContinent);
         Add("Polish field",Ui.Grid,"Refresh shores, paths and cliffs",()=>{StartPaint("Polish field");return Task.CompletedTask;});
         if(!fieldReady || !_decor.Depth.TryGetValue(DepthKey,out var marks) ||
             !marks.Values.Any(m=>m.Terrain is "auto:lake" or "auto:cliff" or "auto:path"))
@@ -256,7 +256,7 @@ public sealed partial class MainWindow
             polish.IsEnabled=false;
             ToolTip.SetTip(polish,"Paint a lake, path or cliff on this field first.");
         }
-        group=Group("Interiors");
+        group=Group("Create linked rooms");
         Add("Dungeon",Ui.Grid,"Design floors, rooms and locks",()=>{StartDungeonSketch();return DungeonFinished;},false);
         Add("Cave",Ui.LayerLower,"Draw passages and an entrance",()=>{StartCaveSketch();return DungeonFinished;},false);
         _recipes=new ScrollViewer{Content=panel,Background=Ui.Island,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};

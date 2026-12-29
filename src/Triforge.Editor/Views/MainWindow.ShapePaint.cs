@@ -168,6 +168,7 @@ public sealed partial class MainWindow
         private readonly bool _worldCanvas;
         internal ShapeWindow(MainWindow w,bool studio=false,bool village=false,bool encounters=false,Continent continent=null,bool inline=false,string generator=null,bool build=false)
         {
+            if (!inline && !studio && continent == null) ProtectWindow(this,()=>Accepted,"Your preview and settings");
             Inline=inline; BuildWorkspace=build; _w=w; _room=w.InRoomObjects; _cell=_room?8:16;
             _original=w._openPicture.Picture;
             _worldCanvas=continent?.Hubs.Length>1;
@@ -223,7 +224,7 @@ public sealed partial class MainWindow
             ApplyButton=ActionButton("Apply shape",()=>{ if (ApplyButton.IsEnabled) { if (Inline) _w.ApplyPaint(false); else { Accepted=true; Close(); } } });
             ApplyButton.Classes.Add("accent"); ApplyButton.Content=new TextBlock { Text="Apply shape", Foreground=Ui.GoldInk, FontWeight=FontWeight.Bold };
             ApplyButton.IsEnabled=false;
-            var cancel=ActionButton("Cancel",()=>{ if(Inline)_w.CancelDraft();else Close(); }); cancel.IsCancel=!Inline;
+            var cancel=ActionButton("Cancel",()=>{ if(Inline)_=_w.AskCancelDraft();else Close(); }); cancel.IsCancel=!Inline;
             var biomeTools=BiomeTools();
             var tools=new StackPanel { Spacing=5, Margin=new Thickness(0,0,12,0), Children={
                 title,subtitle,Head("Paint with"),Material,ResetFloor,BlendScope,EraseKind,BankStyle,DarkCollection,biomeTools,RegionPicker,HillTool,FallTool,CrossTool,AutoBridge,StructureTools(),FurnitureTools(),_note,_drawTitle,Shape,_dimensions,_size,_amount,_density,ShowSlopes,

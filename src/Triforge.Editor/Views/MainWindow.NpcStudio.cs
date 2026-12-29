@@ -60,7 +60,7 @@ public sealed partial class MainWindow
             card.Click += (_, _) => pick(e.Id);
             cards.Children.Add(card);
         }
-        return cards.Children.Count == 0 ? Empty("No matching NPCs. Place a villager or shopkeeper on the current map.") :
+        return cards.Children.Count == 0 ? Empty(_npcRole != 0 || _npcSearch.Length > 0 ? "No matching NPCs. Try a different name or clear the filters." : "Place a villager or shopkeeper on the current map.") :
             new ScrollViewer { Content = cards };
     }
 

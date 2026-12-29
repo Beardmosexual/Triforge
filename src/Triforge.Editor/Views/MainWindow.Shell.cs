@@ -199,6 +199,7 @@ public sealed partial class MainWindow
             Item("Test play", () => _ = TestPlay(), "F9"));
         var help = Top("_Help",
             Item("Keys...", ShowKeys, "F1"),
+            Item("Guided edit...", StartFirstSteps),
             Item("Guided tour", StartTour));
         var menu = new Menu { Items = { file, edit, view, mode, map, tools, game, help }, VerticalAlignment = VerticalAlignment.Center };
         _tourTargets["menu"] = menu;
@@ -265,7 +266,7 @@ public sealed partial class MainWindow
 
         foreach (var (l, icon, text, key, tip) in new[]
         {
-            (EditLayer.Lower, Ui.LayerLower, "Lower layer", "F5", "The lower layer (F5): the ground, painted with the chipset's tiles"),
+            (EditLayer.Lower, Ui.LayerLower, "Lower layer", "F5", "The lower layer (F5): the ground, painted with the selected tiles"),
             (EditLayer.Upper, Ui.LayerUpper, "Upper layer", "F6", "The upper layer (F6): tiles drawn over Link - roofs, tree tops, arches; in a room its layer 3 (on top)"),
             (EditLayer.Events, Ui.LayerEvents, "Events", "F7", "The events (F7): doors, people, enemies, chests, secrets, events with commands; a double click opens one or makes one"),
         })
@@ -288,7 +289,7 @@ public sealed partial class MainWindow
         foreach (var (tool, icon, tip) in new[]
         {
             (PaintTool.Select, Ui.Marquee, "Select (S): in a layer of tiles, a rectangle of the map to copy, cut, paste or drag; in a room, its pieces"),
-            (PaintTool.Pencil, Ui.Pencil, "Pencil (B): the chipset's tiles where you click and drag (Shift+click: a straight line)"),
+            (PaintTool.Pencil, Ui.Pencil, "Pencil (B): the selected tiles where you click and drag (Shift+click: a straight line)"),
             (PaintTool.Rectangle, Ui.Rectangle, "Rectangle (R): drag to fill a rectangle"),
             (PaintTool.Ellipse, Ui.Ellipse, "Ellipse (O): drag to fill an ellipse"),
             (PaintTool.Fill, Ui.Fill, "Fill (G): the tiles alike that touch the one clicked"),
@@ -299,6 +300,7 @@ public sealed partial class MainWindow
         {
             var b = Toggle(Ui.Icon(icon, 17), tip, () => SetTool(tool));
             b.IsChecked = tool == _tool;
+            Avalonia.Automation.AutomationProperties.SetName(b, tip.Split(':')[0]);
             _toolButtons[tool] = b;
             tools.Add(b);
         }
@@ -312,7 +314,7 @@ public sealed partial class MainWindow
         resources.MinHeight = 32;
         resources.Padding = new Thickness(10, 5);
 
-        var test = _testButton = Ui.IconButton(Ui.Play, "Test play", "Play the game with your changes, a new game: Link begins on his start tile (the gold S; right click a tile: Set Link's start here). F9. Your saves are not touched.", () => _ = TestPlay(), "play");
+        var test = _testButton = Ui.IconButton(Ui.Play, "Test play", "F9 starts a new game with your applied changes, including unsaved ones. On your maps, the gold star marks the start. Use Events (F7) and right-click to move it. Player saves stay separate.", () => _ = TestPlay(), "play");
         test.MinHeight = 32;
         test.Padding = new Thickness(12, 5);
         _tourTargets["test"] = test;
@@ -332,6 +334,10 @@ public sealed partial class MainWindow
         };
         _tourTargets["layers"] = left.Children[1];
         _tourTargets["tools"] = left.Children[3];
+        Avalonia.Automation.AutomationProperties.SetName(_saveButton, "Save project (Ctrl+S)");
+        Avalonia.Automation.AutomationProperties.SetName(_undoButton, "Undo (Ctrl+Z)");
+        Avalonia.Automation.AutomationProperties.SetName(_redoButton, "Redo (Ctrl+Y)");
+        Avalonia.Automation.AutomationProperties.SetName(_gridButton, "Show grid (Ctrl+G)");
         var right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { test } };
         var bar = new DockPanel { Margin = new Thickness(8, 6) };
         bar.Children.Add(Docked(right, Dock.Right));
@@ -354,6 +360,16 @@ public sealed partial class MainWindow
         palette.Children.Add(_paletteDim);
         _tourTargets["tabs"] = palette;
         var tree = MapsPanel();
+        if (tree is DockPanel maps)
+        {
+            var find = new Button { Content = "Find map...", Classes = { "flat" }, FontSize = 12, MinHeight = 23, Padding = new Thickness(8, 2), Margin = new Thickness(4, 3, 6, 2), HorizontalAlignment = HorizontalAlignment.Right };
+            ToolTip.SetTip(find, "Search maps by name or browse thumbnails (Ctrl+O)");
+            find.Click += (_, _) => OpenBrowser();
+            var header = maps.Children[0];
+            maps.Children.RemoveAt(0);
+            var row = new DockPanel { Children = { Docked(find, Dock.Right), header } };
+            maps.Children.Insert(0, Docked(row, Dock.Top));
+        }
         var grid = new Grid { RowDefinitions = new RowDefinitions("3*,Auto,2*"), Width = 300, Background = Ui.Island };
         grid.Children.Add(palette);
         var split = new GridSplitter { Height = 5, Background = Ui.Bg, ResizeDirection = GridResizeDirection.Rows };
@@ -490,7 +506,7 @@ public sealed partial class MainWindow
         {
             EditLayer.Events => InRoomObjects || _open?.Kind == MapKind.Room ? "Events · put in the room" : "Events · put on the map",
             _ when InRoomObjects => "Room pieces · " + (_layer == EditLayer.Upper ? "Upper layer" : "Lower layer"),
-            _ => "Chipset · " + (_layer == EditLayer.Upper ? "Upper layer" : "Lower layer"),
+            _ => "Tiles · " + (_layer == EditLayer.Upper ? "Upper layer" : "Lower layer"),
         };
     }
 
@@ -521,6 +537,7 @@ public sealed partial class MainWindow
             TitleChrome.Use(_inspector, top);
             var root = new DockPanel();
             root.Children.Add(Docked(top, Dock.Top));
+            root.Children.Add(Docked(InspectorContext(), Dock.Top));
             root.Children.Add(new Border { Background = Ui.Island2, Child = _inspectScroll });
             _inspector.Content = root;
             _inspector.Closed += (_, _) => { _inspector = null; _inspectScroll.Content = null; };

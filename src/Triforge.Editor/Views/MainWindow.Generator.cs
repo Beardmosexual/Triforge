@@ -22,6 +22,8 @@ public sealed partial class MainWindow
         var w=Shapes=new ShapeWindow(this,true);
         var host=(Panel)Content;
         _generatorView=w.GeneratorView();
+        _terrainTouched=false;
+        WatchPreview(_generatorView,()=>_terrainTouched=true);
         host.Children.Add(_generatorView);
         host.Children[0].IsEnabled=false;
         w.Climate.Focus();
@@ -233,7 +235,7 @@ public sealed partial class MainWindow
                 Row(all,defaults,unlock)}};
             ApplyButton.Classes.Add("accent");
             ApplyButton.Content=new TextBlock{Text="Apply terrain",Foreground=Ui.GoldInk,FontWeight=FontWeight.Bold};
-            var cancel=ActionButton(_w.GeneratorsOpen?"Back to Generate":"Cancel",()=>_w.FinishGenerator(false));
+            var cancel=ActionButton(_w.GeneratorsOpen?"Back to Generate":"Cancel",()=>_=_w.LeaveTerrain());
             var footer=new StackPanel{Margin=new Thickness(0,6,8,0),Children={GeneratorStatus,Row(ApplyButton,cancel)}};
             var left=new Border{Width=348,Padding=new Thickness(12,12,3,12),Background=Ui.Head,Child=
                 new DockPanel {Children={Docked(header,Dock.Top),Docked(footer,Dock.Bottom),

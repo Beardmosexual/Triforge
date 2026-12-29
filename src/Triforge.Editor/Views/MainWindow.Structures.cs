@@ -15,6 +15,8 @@ public sealed partial class MainWindow
         internal readonly CheckBox People=new(){Content="Add villagers and shops",IsChecked=false};
         private void ResidentOption()
         {
+            MakeHomes.Content=MakeHomes.IsChecked==true?"Enterable · create interiors":"Exterior only · add interiors";
+            ToolTip.SetTip(MakeHomes,"Check to create rooms and connect their entrances. Unchecked buildings are decorative.");
             People.IsEnabled=MakeHomes.IsChecked==true || !Village && HouseTool.SelectedIndex==9;
             ToolTip.SetTip(People,"Add people at home and outside, plus two items for sale per shop. Requires interiors.");
         }

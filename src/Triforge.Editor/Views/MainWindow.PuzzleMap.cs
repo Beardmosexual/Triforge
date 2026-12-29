@@ -132,7 +132,7 @@ public sealed partial class MainWindow
             void DrawGroup()
             {
                 void Note(string s, IBrush color) => controls.Children.Add(new TextBlock { Text = s, Foreground = color, TextWrapping = TextWrapping.Wrap });
-                Note("Independent door", Ui.Gold);
+                Note("One door · independent group", Ui.Gold);
                 controls.Children.Add(title);
                 Note("Pick torches, floor switches or movable blocks, then one shutter or key door. Click again to deselect an input.", Ui.Cream);
                 foreach (var (p, b) in marks)
@@ -159,7 +159,7 @@ public sealed partial class MainWindow
                     {
                         Name = "GroupCount",
                         HorizontalAlignment = HorizontalAlignment.Stretch,
-                        ItemsSource = Enumerable.Range(1, n).Select(i => i == n ? $"All {n} active" : i == 1 ? "Any one active" : $"At least {i} of {n} active").ToArray(),
+                        ItemsSource = Enumerable.Range(1, n).Select(i => n == 1 ? "This input active" : i == n ? $"All {n} active" : i == 1 ? "Any one active" : $"At least {i} of {n} active").ToArray(),
                         SelectedIndex = count - 1
                     };
                     threshold.SelectionChanged += (_, _) => { if (threshold.SelectedIndex >= 0) { count = threshold.SelectedIndex + 1; all = count == n; } };
@@ -190,7 +190,7 @@ public sealed partial class MainWindow
                 save.Classes.Add("gold");
                 save.IsEnabled = n > 0 && output != null;
                 controls.Children.Add(save);
-                if (!pins.Any(p => IsGate(shape, p))) Note("Place a regular shutter first.", Ui.Bad);
+                if (!pins.Any(p => IsGate(shape, p))) Note("Place a regular shutter or a small or big key door first.", Ui.Bad);
                 foreach (var p in pins.Where(p => IsInput(p) || IsGate(shape, p)))
                     controls.Children.Add(ButtonFor($"{numbers[p]}   {p.Detail} / {p.Where}", "Choose" + numbers[p], () => Pick(p)));
             }
@@ -223,7 +223,11 @@ public sealed partial class MainWindow
                     b.Width = 26; b.Height = 24; b.MinHeight = 0; b.MinWidth = 0; b.FontSize = 11;
                     b.Padding = new Thickness(0); b.HorizontalContentAlignment = HorizontalAlignment.Center;
                     b.BorderThickness = new Thickness(2);
-                    ToolTip.SetTip(b, p.Detail + " / " + p.Where);
+                    string description = $"{code} · {p.Detail} / {p.Where}";
+                    ToolTip.SetTip(b, description);
+                    ToolTip.SetTip(badge, description);
+                    Avalonia.Automation.AutomationProperties.SetName(b, description);
+                    Avalonia.Automation.AutomationProperties.SetName(badge, description);
                     Canvas.SetLeft(b, Math.Clamp(p.X - 5, 0, 486)); Canvas.SetTop(b, Math.Clamp(p.Y - 4, 0, 488));
                     marks[p] = b;
                     board.Children.Add(b);

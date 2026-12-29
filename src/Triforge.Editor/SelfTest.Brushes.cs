@@ -310,6 +310,9 @@ internal static partial class SelfTest
                 }
                 ClickMode(w.GeneratorButtons["Wilderness"]);
                 Check(w.Shapes is {Inline:true,AreaGenerator:true} && w.Shapes.Style=="Wilderness" && w.GenerateMode.IsChecked==true,"Wilderness stays in Generate");
+                var wilderness=w.Shapes;
+                ClickMode(w.GenerateMode);
+                Check(w.Shapes==wilderness && w.GenerateMode.IsChecked==true,"Clicking Generate again keeps the wilderness preview");
                 w.TestKey(Avalonia.Input.Key.Escape);Pause();
                 Check(w.GeneratorButtons.Count>0 && w.GenerateMode.IsChecked==true,"Return from Wilderness to Generate");
                 ClickMode(w.StampMode);
@@ -345,6 +348,16 @@ internal static partial class SelfTest
                 Snap(w,Path.Combine(folder,"drag.png"));
                 var live=dialog.Output.Keys.ToHashSet();
                 map.TestRelease(new(21,12)); Pump(dialog.Pending);
+                int prompts=0;
+                MainWindow.TestDiscardChoice=()=>{prompts++;return Task.FromResult(false);};
+                try
+                {
+                    w.TestKey(Avalonia.Input.Key.Escape);Pause();
+                    Check(prompts==1 && w.Shapes==dialog && live.SetEquals(dialog.Output.Keys),"Keep editing preserves preview on Escape");
+                    ClickMode(dialog.CancelPreviewButton);
+                    Check(prompts==2 && w.Shapes==dialog && live.SetEquals(dialog.Output.Keys),"Cancel button protects the same preview");
+                }
+                finally {MainWindow.TestDiscardChoice=null;}
                 ClickMode(w.CanvasLayout);
                 Check(w.Shapes==dialog && live.SetEquals(dialog.Output.Keys) && w.CanvasLayout.IsChecked==true,"Layout switch retains live stroke");
                 Snap(w,Path.Combine(folder,"canvas.png"));

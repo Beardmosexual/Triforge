@@ -82,7 +82,9 @@ public sealed partial class MainWindow
             B("New independent group", () => edit(null), "GroupNew");
             void Note(string s, IBrush ink) => info.Children.Add(new TextBlock { Text = s, TextWrapping = TextWrapping.Wrap, Foreground = ink });
             Note(g.Name, Ui.Gold);
-            Note($"Needs {g.Required} of {g.Inputs.Length} inputs. " + (g.CompletionId == Guid.Empty ? "While active." : "Remembered per save file."), Ui.Cream);
+            string effect = g.KeyType == 0 ? "opens this shutter" : "enables this lock";
+            string condition = g.Inputs.Length == 1 ? "One active input" : $"Activating {g.Required} of {g.Inputs.Length} inputs";
+            Note($"{condition} {effect}. " + (g.CompletionId == Guid.Empty ? "The condition must stay active." : "The solution is remembered per save file."), Ui.Cream);
             if (g.KeyType != 0) Note("Solve first, then use the matching key.", Ui.Gold);
             foreach (var n in nodes.Where(n => owner[n.Id] == g && captions[n.Id] != "Trigger group"))
                 Note(n.Name + " / " + n.Map, n.Name.StartsWith("Missing") ? Ui.Bad : Ui.Muted);

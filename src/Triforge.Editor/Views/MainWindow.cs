@@ -747,7 +747,7 @@ public sealed partial class MainWindow : Window
     {
         if (_storyDraft != null) { e.Cancel = true; _ = Dialogs.Ask(this, "Event draft", "Apply or cancel your event before closing.", "OK"); return; }
         if(PaintingOnMap){ e.Cancel=true; _=AskCancelDraft(); return; }
-        if(Shapes?.Studio==true){ e.Cancel=true; FinishGenerator(false); return; }
+        if(Shapes?.Studio==true){ e.Cancel=true; _=LeaveTerrain(); return; }
         if (!Unsaved || _closeAsked) return;
         e.Cancel = true;
         int a = await Dialogs.Ask(this, "Save the changes?", $"\"{_data.Name}\" has changes that are not saved.", "Save", "Don't save", "Cancel");
@@ -986,7 +986,7 @@ public sealed partial class MainWindow : Window
         if(PaintingOnMap) { PaintKey(e); return; }
         if(Shapes?.Studio==true)
         {
-            if(e.Key==Key.Escape) { FinishGenerator(false); e.Handled=true; }
+            if(e.Key==Key.Escape) { _=LeaveTerrain(); e.Handled=true; }
             return;
         }
         // the guided tour: its own keys only

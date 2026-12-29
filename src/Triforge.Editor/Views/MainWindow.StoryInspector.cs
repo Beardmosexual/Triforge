@@ -90,10 +90,19 @@ public sealed partial class MainWindow
         var buttons = new WrapPanel();
         var quick = new Button { Name = "StoryQuick", Content = "Edit", Classes = { "gold" }, Margin = new Thickness(0, 0, 4, 4) };
         quick.Click += (_, _) => { if (_storyView == null) ShowStory(s.Id); StoryForm(s); };
+        ToolTip.SetTip(quick, "Edit this event in the inspector. Apply changes to update the project, then save.");
+        ToolTip.SetTip(open, "Open the full command editor for branches, movement routes and complex actions.");
+        ToolTip.SetTip(find, "Show this event on its map.");
         buttons.Children.Add(quick);
         buttons.Children.Add(open);
         buttons.Children.Add(find);
         body.Children.Add(buttons);
+        if (s.Pages.Any(p => p.Trigger == EventTrigger.Scene))
+            body.Children.Add(Line("Original scene · The game controls timing and movement. Edit the story updates here. Original dialogue and gifts may be shared.", Ui.Gold));
+        else if (s.Id < 0)
+            body.Children.Add(Line("Shared event · Changes affect every call to this event.", Ui.Gold));
+        else if (NpcRole(s) is string role)
+            body.Children.Add(Line(role == "Shopkeeper" ? "Edit this shop’s greeting, stock and prices. Locate shows its map." : "Edit this person’s dialogue and actions. Locate shows their map.", Ui.Cream));
 
         var byId = StoryNodes().ToLookup(e => e.Id);
         var connected = edges.Where(x => x.From == s.Id || x.To == s.Id).ToList();

@@ -9,7 +9,7 @@ namespace Triforge.Editor.Views;
 
 /// <summary>
 /// Test play (F9, the green button), as RPG Maker's: the game played the normal way, a new game from its start, Link on
-/// the project's "Link starts here" tile (the gold S: right click a tile of a map, Set Link's start here). A project
+/// the project's "Link starts here" tile (the gold star: right click a tile of a map, Set Link's start here). A project
 /// with no start (or one on a map gone, or off its map) is refused with why, before anything is made; a project of the
 /// real game with no start of its own starts where the game does (its own starting points). The game data being changed,
 /// with every change not saved yet, is written as a copy for the test (the game's LauncherData\editor-test\data, its
@@ -18,7 +18,7 @@ namespace Triforge.Editor.Views;
 /// touched, nor the game data open): the game's own Triforge.Modding.EditorTest (--TF_TESTHERE=start). The editor follows
 /// the test (testhere.log, the game's errors): once Link is there it says so; when he cannot be, or the game closes or
 /// stalls first, it says why. A test still running is closed for the new one, and with the editor.
-/// (<see cref="TestHere"/>, Link put on a tile of the map open: only the self tests and tools/editor-play use it.)
+/// (<see cref="TestHere"/>, Link put on a tile of the map open: also available from the map context menu.)
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -47,7 +47,7 @@ public sealed partial class MainWindow
 
     private static string TestRoot => Path.Combine(PlayerFiles, "LauncherData", "editor-test");
 
-    /// <summary>Where Link starts a self test's TestHere: the map open's tile (16 pixels) asked, under the mouse, or its middle.</summary>
+    /// <summary>Where Link starts a temporary test: the map open's tile (16 pixels) asked, under the mouse, or its middle.</summary>
     internal (bool Room, int Map, int X, int Y) TestTarget()
     {
         bool room = _open.Kind == MapKind.Room;
@@ -97,7 +97,7 @@ public sealed partial class MainWindow
         var s = _project.Start;
         if (s == null)
             return EmptyProject
-                ? "no map of the project holds Link's start. Open a map, right click the tile where the game begins: Set Link's start here (the gold S)."
+                ? "no map of the project holds Link's start. Open a map, right click the tile where the game begins: Set Link's start here (the gold star)."
                 : null;   // (the real game's project: the game's own start)
         if (s.Room is int room)
             return _places.Room(room) != null ? null

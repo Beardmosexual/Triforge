@@ -60,6 +60,7 @@ public sealed partial class MainWindow
         var apply = ButtonFor("Apply changes", "DraftApply", () => _ = Apply());
         apply.Classes.Add("gold");
         actions.Children.Add(apply);
+        ToolTip.SetTip(apply, "Update the project. Use Save to keep the changes on disk.");
         actions.Children.Add(ButtonFor("Cancel", "DraftCancel", () => Finish(_storyId)));
         footer.Children.Add(problem);
         footer.Children.Add(actions);
@@ -167,6 +168,7 @@ public sealed partial class MainWindow
                 }));
             var p = pages[index];
             bool scene = p.Trigger == EventTrigger.Scene;
+            if (shared && !scene) body.Children.Add(Label("Shared event · Changes apply wherever this event is called.", Ui.Gold));
             if (scene)
             {
                 body.Children.Add(Label(GameScenes.Of(p.Scene)?.Words ?? p.Scene, Ui.Gold));

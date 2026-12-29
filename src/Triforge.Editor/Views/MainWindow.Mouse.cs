@@ -411,6 +411,8 @@ public sealed partial class MainWindow
         Item("Delete", () => DeleteSelection(), "Delete", chosen);
         Item("Select all", SelectAll, "Ctrl+A");
         l.Add(new Separator());
+        if (_openPicture != null && _open?.Kind is MapKind.Field or MapKind.Area or MapKind.Room)
+            Item($"Play from here ({ec.X}, {ec.Y})", () => _ = TestHere(ec));
         if (CanStartHere) Item("Set Link's start here", () => SetStart(ec));
         else Item("Set Link's start here (on your own maps)", () => { }, null, false);
         Item("Test play", () => _ = TestPlay(), "F9");

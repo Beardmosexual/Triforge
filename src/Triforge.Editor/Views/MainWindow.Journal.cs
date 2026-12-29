@@ -137,6 +137,7 @@ public sealed partial class MainWindow
     /// <summary>The marks (the maps' dots, the title's star) and the buttons as the journal says.</summary>
     private void Changed()
     {
+        _practiceChanged?.Invoke();
         RefreshMarks();
         ShowTitle();
         UpdateButtons();

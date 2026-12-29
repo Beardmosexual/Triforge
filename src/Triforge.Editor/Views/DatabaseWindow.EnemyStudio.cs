@@ -40,7 +40,9 @@ public sealed partial class DatabaseWindow
         var summary = new TextBlock { Foreground = Ui.Muted, FontSize = 13, TextWrapping = TextWrapping.Wrap };
         void Refresh()
         {
-            summary.Text = $"Uses {source.Name} behavior. Find this copy under Enemies in the Place panel.";
+            summary.Text = $"Variant of {source.Name} · Changes affect every placement of this variant. Duplicate for a different version, then place it from Enemies.";
+            ToolTip.SetTip(duplicate, "Create a separate variant. Existing placements keep their current enemy.");
+            ToolTip.SetTip(remove, $"Remove this variant. Its map placements revert to {source.Name}.");
             if (_enemyCards.TryGetValue(s, out var card)) card.Health.Text = HealthWords(s, true) + " · own";
         }
         Refresh();

@@ -49,9 +49,13 @@ internal static partial class SelfTest
         Check("30 x 30 tiles, all the grass of the Light World", t0 != null && t0.GetLength(0) == 30 && t0.GetLength(1) == 30 && t0.Cast<int>().All(v => v == ground), $"{t0?.GetLength(1)}x{t0?.GetLength(0)} ground {ground:X}");
         Check("the tree: the project's folder and its map, no game map", string.Join("|", w.TreeRows) == "My game|Field", string.Join("|", w.TreeRows));
         var start = w.OpenEvents.FirstOrDefault(e => e.Kind == EventKind.GameStart);
-        Check("Link's start: the gold S in its middle", start != null && start.X == 15 && start.Y == 15, $"{start?.X},{start?.Y}");
+        Check("Link's start: the gold star in its middle", start != null && start.X == 15 && start.Y == 15, $"{start?.X},{start?.Y}");
         Snap(w, Path.Combine(folder, "projects_empty.png"));
 
+        w.StartFirstSteps();
+        string Guide() { Pump(Task.Delay(320)); return Find<TextBlock>(w, b => b.Name == "FirstEditHint")?.Text ?? ""; }
+        Check("guide attached", Guide().Length > 0);
+        Snap(w, Path.Combine(folder, "guided.png"));
         // ---------------------------------------------------------------- the palette; painting, undo, redo
         w.ShowTab(SideTab.Place); w.SetZoom(2); Settle();
         w.ShowPalette(false); Settle();
@@ -60,10 +64,16 @@ internal static partial class SelfTest
         int brush = w.Brush?[0, 0] ?? -1;
         w.SetTool(PaintTool.Pencil);
         Click(new PixelPoint(3, 3));
+        Check("guide offers undo", Guide().Contains("Ctrl+Z"));
         Check("the pencil paints the field", w.OpenTiles[3, 3] == brush && brush != ground, $"{w.OpenTiles[3, 3]:X} brush {brush:X}");
         Pump(w.UndoStep(true)); Settle();
+        Check("guide offers redo", Guide().Contains("Ctrl+Y"));
         Check("undo: the grass again", w.OpenTiles[3, 3] == ground);
         Pump(w.UndoStep(false)); Settle();
+        string restored = Guide();
+        Check("guide offers play after redo", restored.Contains("F9"), restored);
+        Press(Find<Button>(w, b => b.Content as string == "End guide" || b.Content as string == "Finish"));
+        Check("guide closes", Guide() == "");
         Check("redo: painted again", w.OpenTiles[3, 3] == brush);
 
         // ---------------------------------------------------------------- Link starts here (the right click, in the events' layer)
@@ -71,9 +81,10 @@ internal static partial class SelfTest
         w.SetTool(PaintTool.Select);
         Click(new PixelPoint(5, 6), MouseButton.Right);
         Check("the right click offers \"Link starts here\"", w.LastMenu.Contains("Set Link's start here"), string.Join(", ", w.LastMenu));
+        Check("play from the clicked tile", w.LastMenu.Any(x => x.StartsWith("Play from here")));
         w.TestMenuClick("Set Link's start here"); Settle();
         start = w.OpenEvents.FirstOrDefault(e => e.Kind == EventKind.GameStart);
-        Check("Link starts on the tile clicked: the S moved", w.TestStartText == "1:5,6" && start?.X == 5 && start?.Y == 6, w.TestStartText);
+        Check("Link starts on the tile clicked: the star moved", w.TestStartText == "1:5,6" && start?.X == 5 && start?.Y == 6, w.TestStartText);
         Pump(w.UndoStep(true)); Settle();
         Check("undo: the start in the middle again", w.TestStartText == "1:15,15", w.TestStartText);
         Pump(w.UndoStep(false)); Settle();

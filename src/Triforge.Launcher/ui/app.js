@@ -575,7 +575,7 @@ function toolsPage() {
 function toolData(tool) {
   const roms = S.data.roms;
   let tab = 'new', base = (roms.find(r => !r.edited) || roms[0] || {}).sha1, pick = (roms.find(r => r.edited) || roms[0] || {}).sha1;
-  let kind = 'empty', fw = 30, fh = 30, find = '';
+  let kind = 'empty', fw = '30', fh = '30', find = '', draftName = 'My game', named = false;
   const originals = roms.filter(r => !r.edited);
   // the Open tab: cards in two groups (the player's projects first, then the original game data), newest first,
   // a search when there are many; the list scrolls inside the window, the buttons stay in sight
@@ -597,72 +597,121 @@ function toolData(tool) {
     const bg = document.createElement('div');
     bg.className = 'dlg-bg';
     const body = () => tab === 'new'
-      ? `<label class="tlabel" for="tname">Name</label><input type="text" id="tname" maxlength="60" value="${esc(bg.querySelector('#tname')?.value ?? 'My game')}">
+      ? `<label class="tlabel" for="tname">Name</label><input type="text" id="tname" maxlength="60" value="${esc(draftName)}">
          <div class="pkinds three">
-           <button data-kind="empty" class="${kind === 'empty' ? 'on' : ''}"><i class="pk-field"></i><b>Empty game</b>
-             <span>One field of grass, ${fw} × ${fh}. Link stands in the middle with nothing. No story, no one around. All the game's tiles, sprites, music and sounds are yours.</span></button>
-           <button data-kind="game" class="${kind === 'game' ? 'on' : ''}"><i class="pk-game"></i><b>The real game</b>
-             <span>A Link to the Past whole: its maps, its people, its dungeons, ready to change like an RPG Maker project. It plays the same.</span></button>
-           <button data-kind="example" class="${kind === 'example' ? 'on' : ''}"><i class="pk-example"></i><b>An example</b>
-             <span>“The Lost Gem”: a small game made with the GD Editor from an empty one: two maps of its own tiles, an elder, a cave, a chest, an item of its own. Open it to see how it is done.</span></button>
+           <button data-kind="empty" class="${kind === 'empty' ? 'on' : ''}"><i class="pk-field"></i><b>Start blank</b>
+             <span>Start on a grass field with Link in the middle. Paint a path or build a house using the game’s artwork.</span></button>
+           <button data-kind="game" class="${kind === 'game' ? 'on' : ''}"><i class="pk-game"></i><b>Edit a copy</b>
+             <span>Start with the complete game. Change its maps, characters and story in a separate project.</span></button>
+           <button data-kind="example" class="${kind === 'example' ? 'on' : ''}"><i class="pk-example"></i><b>Learn with The Lost Gem</b>
+             <span>Try a short two-map adventure. Press F9 to play, then explore how the elder, cave and chest work.</span></button>
          </div>
          ${kind === 'empty' ? `<div class="psize"><span class="tlabel">First map</span><input type="number" id="tw" aria-label="First map: width in tiles" min="16" max="256" value="${fw}"><span>×</span><input type="number" id="th" aria-label="First map: height in tiles" min="15" max="256" value="${fh}"><span class="muted">tiles (one tile = 16 pixels)</span></div>` : ''}
          ${originals.length > 1 ? `<label class="tlabel" for="tbase">From your copy of the game</label><select id="tbase" class="tsel">${originals.map(r => `<option value="${esc(r.sha1)}" ${r.sha1 === base ? 'selected' : ''}>${esc(r.name)} · ${txt(dataKind(r))}</option>`).join('')}</select>` : ''}
-         <p class="tnote">The project is a copy: your game data stays as it is.</p>`
+         <p class="tnote">Your changes stay in the new project. The original stays safe.</p>`
       : openBody();
-    // the first map's size typed (kept between drawings, within what the editor allows)
-    const readSize = () => {
-      const w = bg.querySelector('#tw'), h = bg.querySelector('#th');
-      if (w) fw = Math.min(256, Math.max(16, parseInt(w.value, 10) || 30));
-      if (h) fh = Math.min(256, Math.max(15, parseInt(h.value, 10) || 30));
+    // Store the draft independently of the tab's replaceable DOM, including partial input.
+    const readDraft = () => {
+      const field = id => bg.querySelector('#' + id)?.value;
+      draftName = field('tname') ?? draftName;
+      fw = field('tw') ?? fw;
+      fh = field('th') ?? fh;
+      base = field('tbase') ?? base;
+    };
+    const selected = () => roms.find(r => r.sha1 === pick);
+    const updateActions = () => {
+      const original = tab === 'open' && !selected()?.edited;
+      const goButton = bg.querySelector('[data-go1]');
+      goButton.disabled = tab === 'open' && !bg.querySelector('[data-r].on');
+      goButton.textContent = tab === 'new' ? 'Create and open' : original ? 'Make a copy…' : 'Open project';
+      bg.querySelector('[data-original]').hidden = !original || goButton.disabled;
+      bg.querySelector('.tfoot').textContent = goButton.disabled ? 'Select a project or original to continue.' :
+        original ? 'Make a copy to keep the original safe. Editing the original changes its game data directly.' : '';
     };
     const draw = () => {
       bg.querySelector('.tabs').innerHTML = `<button role="tab" aria-selected="${tab === 'new'}" class="${tab === 'new' ? 'on' : ''}" data-tab="new">New project</button><button role="tab" aria-selected="${tab === 'open'}" class="${tab === 'open' ? 'on' : ''}" data-tab="open">Open a project or game data</button>`;
       const tb = bg.querySelector('.tbody'), top = tb.scrollTop, typing = document.activeElement?.id === 'dfind';
       tb.innerHTML = body();
       if (tab === 'open') tb.scrollTop = top;
-      bg.querySelector('.tfoot').innerHTML = tab === 'open' && !(roms.find(r => r.sha1 === pick) || {}).edited
-        ? '<p class="tnote warn">An original game data: your changes go into it. Make a new project to keep it as it is.</p>' : '';
-      bg.querySelector('[data-go1]').textContent = tab === 'new' ? 'Create and open' : 'Open';
-      if (typing) { const i = bg.querySelector('#dfind'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+      updateActions();
+      if (typing && tab === 'open') { const i = bg.querySelector('#dfind'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
     };
     bg.innerHTML = `<div class="dlg romdlg tooldlg"><div class="thead"><h2>${esc(tool)}</h2>
       <div class="explain"><b>A project is a game of your own</b>, made from your copy of A Link to the Past, as in RPG Maker.
         The tool changes only the project you open; to play it, choose it as the game data when you press Play.</div>
       <div class="tabs" role="tablist"></div></div><div class="tbody"></div><div class="tfoot"></div>
-      <div class="btns"><button class="btn" data-cancel="1">Cancel</button><button class="btn gold" data-go1="1"></button></div></div>`;
+      <div class="btns"><button class="btn" data-cancel="1">Cancel</button><button class="btn" data-original hidden>Edit original…</button><button class="btn gold" data-go1="1"></button></div></div>`;
     let release = () => {};
     const done = v => { bg.remove(); document.removeEventListener('keydown', key, true); release(); resolve(v); };
     const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } };
     const go = async () => {
-      if (tab === 'open') return done(pick);
-      const name = bg.querySelector('#tname').value.trim();
-      readSize();
-      const r = await run('data.createProject', { base: originals.some(o => o.sha1 === base) ? base : (originals[0] || roms[0]).sha1, name, kind, width: fw, height: fh });
+      if (tab === 'open') {
+        if (!bg.querySelector('[data-r].on')) return;
+        if (selected()?.edited) return done(pick);
+        base = pick;
+        tab = 'new';
+        kind = 'game';
+        if (!named) draftName = 'My game';
+        draw();
+        bg.querySelector('#tname').select();
+        return;
+      }
+      readDraft();
+      const name = draftName.trim();
+      const width = Math.min(256, Math.max(16, parseInt(fw, 10) || 30));
+      const height = Math.min(256, Math.max(15, parseInt(fh, 10) || 30));
+      const r = await run('data.createProject', { base: originals.some(o => o.sha1 === base) ? base : (originals[0] || roms[0]).sha1, name, kind, width, height });
       if (!r) return;
       setState(r.state);
       toast(`✓ Made: ${r.name}`);
       done(r.sha1);
     };
+    const editOriginal = async () => {
+      const source = selected();
+      if (tab !== 'open' || !source || source.edited || !bg.querySelector('[data-r].on') || bg.inert) return;
+      // The confirmation owns Escape and Tab until the author decides.
+      release();
+      document.removeEventListener('keydown', key, true);
+      bg.inert = true;
+      const answer = await ask({ title: 'Edit original game data?', text: `Saving will change “${source.name}” directly. To keep it unchanged, go back and make a copy.`,
+        buttons: ['Go back', 'Edit original'], main: 0 });
+      bg.inert = false;
+      if (answer === 1) return done(source.sha1);
+      document.addEventListener('keydown', key, true);
+      release = modal(bg);
+      bg.querySelector('[data-go1]').focus();
+    };
     bg.addEventListener('click', e => {
+      if (e.target.closest('[data-original]')) return editOriginal();
       if (e.target.closest('[data-cancel]')) return done(null);
       if (e.target.closest('[data-go1]')) return go();
       const t = e.target.closest('[data-tab]');
-      if (t) { tab = t.dataset.tab; return draw(); }
+      if (t) {
+        readDraft();
+        tab = t.dataset.tab;
+        draw();
+        bg.querySelector('[data-tab].on').focus();
+        return;
+      }
       const k = e.target.closest('[data-kind]');
       if (k) {
-        readSize();
-        const nm = bg.querySelector('#tname');
-        if (nm && k.dataset.kind === 'example' && (nm.value.trim() === '' || nm.value === 'My game')) nm.value = 'The Lost Gem';
-        else if (nm && k.dataset.kind !== 'example' && nm.value === 'The Lost Gem') nm.value = 'My game';
-        kind = k.dataset.kind; return draw();
+        readDraft();
+        kind = k.dataset.kind;
+        if (!named) draftName = kind === 'example' ? 'The Lost Gem' : 'My game';
+        draw();
+        bg.querySelector('[data-kind].on').focus({ preventScroll: true });
+        return;
       }
       const r = e.target.closest('[data-r]');
-      if (r) { if (tab === 'new') base = r.dataset.r; else pick = r.dataset.r; draw(); }
+      if (tab === 'open' && r) {
+        pick = r.dataset.r;
+        bg.querySelectorAll('[data-r]').forEach(card => card.classList.toggle('on', card === r));
+        updateActions();
+      }
     });
-    bg.addEventListener('input', e => { if (e.target.id === 'dfind') { find = e.target.value; draw(); } });
+    bg.addEventListener('input', e => { if (e.target.id === 'tname') named = true; if (e.target.id === 'dfind') { find = e.target.value; draw(); } });
     bg.addEventListener('change', e => { if (e.target.id === 'tbase') base = e.target.value; });
-    bg.addEventListener('dblclick', e => { if (tab === 'open' && e.target.closest('[data-r]')) done(pick); });
+    bg.addEventListener('dblclick', e => { if (tab === 'open' && e.target.closest('[data-r]')?.dataset.r === pick) go(); });
     bg.addEventListener('mousedown', e => { if (e.target === bg) done(null); });
     document.addEventListener('keydown', key, true);
     document.body.appendChild(bg);

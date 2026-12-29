@@ -58,11 +58,11 @@ public sealed partial class MainWindow
     /// <summary>Esc or the window's cross on a draft: asked first when something is drawn and not on the map yet.</summary>
     private async Task AskCancelDraft()
     {
-        if (!SelfTesting && Shapes is { Inline:true, Instant:false } draft && draft.Output.Count>0)
+        if (Shapes is { Inline:true, NeedsReview:true } draft)
         {
             if (_askingDraft) return;
             _askingDraft=true;
-            try { if (await Dialogs.Ask(this,"Throw this draft away?","What you have drawn is not on the map yet.","Throw it away","Keep drawing")!=0 || Shapes!=draft) return; }
+            try { if (!await ConfirmPreview(this,"Your unapplied preview") || Shapes!=draft) return; }
             finally { _askingDraft=false; }
         }
         CancelDraft();
@@ -158,11 +158,14 @@ public sealed partial class MainWindow
         internal readonly Control PaintPanel;
         internal Control PaintBar;
         private readonly List<ToggleButton> _modes=new();
-        private Button _closePaint, _redoPaint, _savePaint;
+        private Button _closePaint, _redoPaint, _savePaint, _undoPaint;
+        internal Button CancelPreviewButton=>_closePaint;
+        private readonly TextBlock _commitHint=new(){FontSize=12,Foreground=Ui.Cream,TextWrapping=TextWrapping.Wrap};
         private readonly TextBlock _paintingWith=Head("");
         private readonly Dictionary<string,Action<bool>> _tints=new();
         internal readonly CheckBox _instant=new(){Content="Apply each stroke",IsChecked=true};
         internal readonly Dictionary<string,ToggleButton> _quick=new();
+        internal bool NeedsReview => HasDraft || Output.Count>0 && !Instant;
         internal bool Instant=>_instant.IsVisible && _instant.IsChecked==true && !Refining;
         internal string MapHint=>Building && HouseTool.SelectedIndex>=13?"Drag to build · Right-drag to remove pieces · Enter apply · Esc cancel":Building?"Click to place · Drag to size · Right-click to remove · Enter apply · Esc cancel":
             Polishing?"Review the field · Enter apply · Esc cancel":Instant ? $"{BrushLabel} · Drag to paint · Ctrl+Z undo · Esc finish" :
@@ -245,6 +248,10 @@ public sealed partial class MainWindow
             _paintingWith.Text=Finishing || Cleaning?_symbols[Style].Label:AreaGenerator || BuildWorkspace?Style:(Instant?"Direct  /  ":"Draft  /  ")+BrushLabel;
             ToolTip.SetTip(_paintingWith,MapHint);
             _closePaint.Content=Instant?"Done":"Cancel";
+            _commitHint.Text=Instant?"Release to apply. Undo reverses a stroke. Save writes to your project.":
+                "Preview only. Apply changes the map. Save the project afterwards.";
+            ToolTip.SetTip(_undoPaint,Instant && _undo.Count==0?"Undo last map edit (Ctrl+Z)":"Undo preview stroke (Ctrl+Z)");
+            ToolTip.SetTip(_closePaint,Instant?"Finish painting and keep applied strokes":"Leave this preview without applying it");
             ApplyButton.IsVisible=!Instant;
             _savePaint.IsVisible=Instant;
             _redoPaint.IsVisible=Instant;
@@ -347,7 +354,7 @@ public sealed partial class MainWindow
             };
             bar.Children.Add(PreviousDraft=ActionButton("Previous",()=>RollDraft(-1)));
             bar.Children.Add(RerollDraft=ActionButton("Reroll",()=>RollDraft(1)));
-            bar.Children.Add(Ui.IconButton(Ui.Undo,"Undo","Ctrl+Z",UndoPaint));
+            bar.Children.Add(_undoPaint=Ui.IconButton(Ui.Undo,"Undo","Ctrl+Z",UndoPaint));
             _redoPaint=Ui.IconButton(Ui.Redo,"Redo","Ctrl+Y",()=>_w.PaintCommit=_w.FinishPaint(true,false,true));
             bar.Children.Add(_redoPaint);
             _savePaint=Ui.IconButton(Ui.Save,"Save","Save the map (Ctrl+S)",()=>_=_w.SaveAsk());
@@ -387,6 +394,7 @@ public sealed partial class MainWindow
             };
             _instant.IsVisible=false;
             var sample=ActionButton("Sample tiles from map",()=>{
+                if (NeedsReview) { _count.Text="Apply or cancel this preview before sampling tiles."; return; }
                 _w.LeavePaint();
                 _w.SetTool(PaintTool.Terrain);
             });
@@ -399,7 +407,7 @@ public sealed partial class MainWindow
             ApplyButton.MinWidth=138;
             tools.Children.Remove(_count);
             ApplyButton.Foreground=Ui.GoldInk;
-            var footer=new StackPanel{Spacing=5,Children={_instant,new ScrollViewer{Content=_count,MaxHeight=96,
+            var footer=new StackPanel{Spacing=5,Children={_instant,_commitHint,new ScrollViewer{Content=_count,MaxHeight=96,
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled},Row(cancel,ApplyButton)}};
             footer.Margin=new Thickness(0,8,0,0);
             return new Border { Width=304,Padding=new Thickness(10),Background=Ui.Island,Child=new DockPanel {
