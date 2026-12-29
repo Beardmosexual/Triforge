@@ -101,8 +101,11 @@ public abstract class Actor : IActor
         }
     }
 
-    /// <summary>The size it is drawn at: its own <see cref="Scale"/>, else its type's, else 1.</summary>
-    public double ActiveScale => _scale ?? Type?.Scale ?? 1;
+    /// <summary>The size it is drawn at: its own <see cref="Scale"/>, else its type's, else 1; a sprite's traits make it bigger or smaller still.</summary>
+    public double ActiveScale => TraitScale == 1 ? _scale ?? Type?.Scale ?? 1 : Math.Clamp((_scale ?? Type?.Scale ?? 1) * TraitScale, 0.25, 4);
+
+    // how many times as big its traits make it
+    internal virtual double TraitScale => 1;
 
     /// <summary>It is drawn bigger or smaller than the game's (<see cref="ActiveScale"/> not 1).</summary>
     internal bool IsScaled => Math.Abs(ActiveScale - 1) > 0.004;
@@ -263,6 +266,10 @@ public abstract class Creature : Actor, ICreature
     public abstract void Damage(int amount);
     /// <inheritdoc/>
     public abstract void Kill();
+
+    /// <summary>The effects on it: burning, frozen, poisoned... (<see cref="StatusEffect"/>), to give, take away and ask for.</summary>
+    public StatusSet Statuses => _statuses ??= new StatusSet(this);
+    private StatusSet _statuses;
 
     /// <summary>This one lost health (Amount: how much).</summary>
     public GameEvent<ActorEventArgs> Damaged => _damaged ??= new("Damaged");

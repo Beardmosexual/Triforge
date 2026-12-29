@@ -112,8 +112,9 @@ public sealed partial class MainWindow
         _upperPic = new Picture(w * 16, h * 16);
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
-                if (u[y, x] >= 0) GameEngine.BlitClear(_upperPic, UpperPixels(u[y, x]), x * 16, y * 16);
+                if (u[y, x] >= 0) GameEngine.BlitClear(_upperPic, FieldPixels(new(x,y),u[y,x]), x * 16, y * 16);
         _upperBmp = Bitmaps.From(_upperPic);
+        _bankMotion=LakePixels(null,u);
         _map.Upper = _upperBmp;
         _map.Dim = UpperPainting ? 0.45 : 0;
         ShowSolidMarks();
@@ -149,7 +150,7 @@ public sealed partial class MainWindow
         {
             if (u[y, x] == tile) continue;
             u[y, x] = tile;
-            GameEngine.BlitClear(_upperPic, UpperPixels(tile), x * 16, y * 16);
+            GameEngine.BlitClear(_upperPic, FieldPixels(new(x,y),tile), x * 16, y * 16);
             minX = Math.Min(minX, x); minY = Math.Min(minY, y); maxX = Math.Max(maxX, x); maxY = Math.Max(maxY, y);
         }
         if (maxX < 0) return;

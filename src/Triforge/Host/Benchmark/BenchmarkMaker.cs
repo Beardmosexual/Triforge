@@ -775,7 +775,7 @@ internal static class BenchmarkMaker
             s_section.Parts.Add(s_part = new ReplayPart(NameLanguages.WithoutNames(ZeldaRtl.CaptureState).ToBytes()) { From = s_section.Frames, GoesOn = s_part != null && !s_jumped, Setup = setup });
             s_jumped = false;
         }
-        s_part.Frames.Add(new FrameInput((ushort)inputs, ZeldaRtl.MusicPlayingGiven == 1, Replay.Controls));
+        s_part.Frames.Add(new FrameInput((ushort)inputs, ZeldaRtl.MusicPlayingGiven == 1, Replay.Controls, Replay.Pointer, Replay.Others));
     }
 
     /// <summary>It was played.</summary>

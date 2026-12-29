@@ -86,10 +86,10 @@ paints 3 x 3 tiles, and going over an older patch with this sample mends its cor
 It paints a surface on a map of your own, with edges that blend into what is beside it: the ground, or another surface.
 
 1. Choose **Blend surfaces**, beside **Terrain brush**. A list appears above the palette.
-2. Pick a surface in it: dirty grass, dry dirt, rocky ground, gravel, sand or mud.
+2. Pick a surface in it: dirty grass, dry dirt, rocky ground, gravel, sand or mud, or a regional floor such as mountain stone, marsh grass, desert sand, shaded forest, Dark World shale or volcanic basalt.
 3. Drag over the ground. The brush paints 3 x 3 tiles, and the edges are made again as you go.
 
-**Restore local ground**, the last of the list, puts the plain ground back. One drag is one step to undo.
+**Restore local ground** puts the plain ground back. One drag is one step to undo.
 
 **A surface of your choice.** With **Sampled ground and surface**, the first of the list, click a tile of the palette (one that is
 not animated): it is painted with a shaded edge into the ground. To choose the ground too, right drag over two tiles side by side:

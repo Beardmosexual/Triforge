@@ -34,6 +34,17 @@ public sealed partial class GameSound
         else if (sound_effect_2 == 0) sound_effect_2 = (byte)id;
     }
 
+    /// <summary>
+    /// Takes back a sound effect that the game or a mod asked for in this frame: it is not heard. True when it was asked for. Also from
+    /// Game.Events.Frame.Ended, for what the game asked as it ran. To keep one away whenever it comes, or to have another in its place:
+    /// <c>Game.Events.Sound.EffectPlaying</c>.
+    /// </summary>
+    public bool CancelEffect(SoundEffect effect)
+    {
+        var (channel, id) = Split(effect);
+        return Audio.TakeBackEffect(channel, id);
+    }
+
     /// <summary>The player has the sound effects on (the options' Sound effects). The mods' sounds are silent by themselves when
     /// they are off: this is for one that need not be made then.</summary>
     public bool AreEffectsOn => !AudioMix.EffectsOff;

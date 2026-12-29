@@ -30,6 +30,17 @@ public sealed record PictureStyle
     public double? PivotX { get; set; }
     /// <summary>The same from its top. Null: its middle (its height: a thing that grows from the ground).</summary>
     public double? PivotY { get; set; }
+    /// <summary>
+    /// Where it stands, in pixels of the screen under the place it is drawn at: what stands lower on the screen is in front of it, what stands
+    /// higher is behind. A thing in the air stands on the ground under it (a leap, a bird: its height and the picture's), the parts of one body can
+    /// stand one before the other. Its size and turn do not change it. Null: at the picture's bottom, resized with it.
+    /// </summary>
+    public double? FootY { get; set; }
+    /// <summary>
+    /// It stands among the game's sprites too (Link, people, enemies): in front of those whose feet are above its foot, behind those below, as
+    /// <see cref="GraphicsRegistry.DrawWorldStanding"/>. False: the foot counts among the mods' pictures only.
+    /// </summary>
+    public bool Stands { get; set; }
     /// <summary>Its colors multiplied by this one (0xAABBGGRR, alpha left out): white, the default, leaves them as they are.</summary>
     public uint Tint { get; set; } = 0xffffffff;
     /// <summary>0-3 as the game's sprites: 2 in front of most scenery (the default), 3 of all of it, 0-1 behind some walls and roofs.</summary>

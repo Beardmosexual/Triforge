@@ -14,7 +14,7 @@ Game.Items[ItemId.Hookshot].Give();
 Game.Items[Equipment.Sword].Level = 3;   // the tempered sword, seen at once
 ```
 
-**Reached with** `Game.Items.Equipped`
+**Reached with** `Game.Items.Equipped`, `Game.Items.Shovel`
 
 **Properties**
 

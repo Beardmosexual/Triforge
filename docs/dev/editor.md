@@ -392,7 +392,7 @@ yellow; the chosen one gold).
   stairs tile), named by their piece, and its holes (its pits), each "leads to" a room of the place; stairs given a room
   whose stairs lead nowhere yet get the way back. Test here into a room made enters it by an entrance of its dungeon (a
   house's or cave's: like Link's house's).
-- **The floor plan** (Tab, or the top bar's Floor plan; Controls/FloorPlan.cs, Views/MainWindow.Plan.cs): the open
+- **The floor plan** (Tab, or the top bar's Floor plan; Controls/RandomFloorPlan.cs, Views/MainWindow.Plan.cs): the open
   room's dungeon floor whole - its rooms at their places on the game's grid, each drawn by the game, the doors between
   rooms that touch drawn over the walls they cross, the stairs and holes to other floors as badges (▲ 2F, ▼ B1: a click
   shows that floor), the floors' buttons; a click on a room opens it; Tab or Esc back to the room. A room on no
@@ -1122,6 +1122,8 @@ maps with a PNG tileset are left alone. One stroke is one undo.
   surface. The recipes from before keep their numbers; past half of `SurfaceRecipe.MaxTiles` they are all numbered again.
 - **The undo's part `surfaces:ID`** holds the lists themselves, which no stroke changes: 220 large strokes on a map of 120 x 120
   take 125 MB (1.5 GB with the whole book in text).
+
+The fourteen regional floor choices extend the same picker: mountain stone/grass, marsh grass/reeds, rippled/packed sand, shaded forest/clearing, five Dark World treatments and volcanic basalt. Original regional accents and dusky recolours are reconstructed from cross-area local tile references. Algorithm 3 recipes keep the full deterministic variation and blend with algorithm 2 surfaces; existing recipes render unchanged. This adds floor materials, not regional scenery or generators.
 
 ### Tiles that keep another area's look
 

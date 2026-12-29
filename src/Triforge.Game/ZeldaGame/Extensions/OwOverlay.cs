@@ -37,6 +37,7 @@ public static class OwOverlay
 
     /// <summary>The overlay an area has now (Overworld_LoadOverlays2), 0x96: none.</summary>
     private static int OverlayOf(int area) =>
+        ParallelWorlds.On ? kNone :   // (other areas have them there: OpenWorld.OverlayKind)
         IsWoods(area) ? (area & 0x40) == 0 && (Get_save_ow_event_info(0x80) & 0x40) != 0 ? kCanopy : kFog
         : IsSwamp(area) && (Get_save_ow_event_info(0x70) & 0x20) == 0 ? kRain : kNone;
 

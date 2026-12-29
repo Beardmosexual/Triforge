@@ -71,7 +71,20 @@ public sealed partial class TileRegistry
     {
         var key = (world, x >> 3, y >> 3);
         if (behavior is TileBehavior b) s_outdoors[key] = (byte)b; else s_outdoors.Remove(key);
-        ModHost.World.OverworldTileAttr = s_outdoors.Count == 0 ? null : OutdoorsAttr;
+        UpdateOutdoorProbe();
+    }
+
+    // A plain field can have a road puzzle without a single custom tile.
+    // Keep its dynamic collision installed for the lifetime of that map.
+    private bool _roadCollisions;
+    internal void RoadCollisions(bool enabled)
+    {
+        _roadCollisions=enabled;
+        UpdateOutdoorProbe();
+    }
+    private void UpdateOutdoorProbe()
+    {
+        ModHost.World.OverworldTileAttr = s_outdoors.Count == 0 && !_roadCollisions ? null : OutdoorsAttr;
     }
 
     /// <summary>
@@ -194,6 +207,17 @@ public sealed partial class TileRegistry
         return s_bigMaps = m;
     }
 
+    /// <summary>The tiles of BG1 and BG2 put in a room, to change (TiledPlace).</summary>
+    internal Dictionary<long, Ppu.ExtBgTile>[] RoomTiles(int room)
+    {
+        s_bigHead = -1;
+        return s_roomPictures.TryGetValue(room, out var maps) ? maps : s_roomPictures[room] = NewMaps();
+    }
+
+    /// <summary>The tiles of BG1 and BG2 put outdoors, to change (TiledPlace).</summary>
+    internal Dictionary<long, Ppu.ExtBgTile>[] OutdoorTiles(ModWorld world, bool darkWorld) =>
+        s_outPictures.TryGetValue((world, darkWorld), out var maps) ? maps : s_outPictures[(world, darkWorld)] = NewMaps();
+
     private Dictionary<long, Ppu.ExtBgTile>[] NewMaps() => [new(), new()];
 
     private void Place(Dictionary<long, Ppu.ExtBgTile>[] maps, int x, int y, ModImage image, int frame, TileLayer layer)
@@ -210,6 +234,18 @@ public sealed partial class TileRegistry
                     Array.Copy(px.Pixels, (sy + ty * 8 + r) * px.Width + sx + tx * 8, t.Pixels, r * 8, 8);
                 map[Ppu.ExtBgKey((x >> 3) + tx, (y >> 3) + ty)] = t;
             }
+    }
+
+    // Reuse the four 8px buffers instead of allocating new ones every tick.
+    internal void AdvanceBank(ModWorld world, int x, int y, ModImage image, int frame)
+    {
+        if (!s_outPictures.TryGetValue((world, false), out var maps)) return;
+        for (int j=0;j<2;j++) for (int i=0;i<2;i++)
+        {
+            if (!maps[0].TryGetValue(Ppu.ExtBgKey((x>>3)+i,(y>>3)+j),out var tile) || tile.High) continue;
+            for (int r=0;r<8;r++)
+                Array.Copy(image.Pixels.Pixels,frame*256+(j*8+r)*16+i*8,tile.Pixels,r*8,8);
+        }
     }
 
     private void Clear(Dictionary<long, Ppu.ExtBgTile>[] maps, int x, int y, int w, int h)
@@ -244,6 +280,13 @@ public sealed partial class TileRegistry
             s_roomShown = -1;
             s_outPictures.TryGetValue((ModWorldRegistry.Instance.Current, savegame_is_darkworld != 0), out maps);
         }
+        if(RegionScroll.Visible!=null && player_is_indoors==0)
+        {
+            if(maps==null)
+                s_outPictures[(ModWorldRegistry.Instance.Current,false)]=maps=NewMaps();
+            DrawNeighbors(maps);
+        }
+        else ClearNeighbors();
         ppu.extBgTiles = maps;
         if (maps == null)
             return;
@@ -270,7 +313,7 @@ public sealed partial class TileRegistry
     }
 
     private byte OutdoorsAttr(int x, int y, byte attr) =>
-        s_outdoors.TryGetValue((ModWorldRegistry.Instance.Current, x >> 3, y >> 3), out byte b) ? b : attr;
+        FieldTerrain.CrossingAttr(x,y,s_outdoors.TryGetValue((ModWorldRegistry.Instance.Current, x >> 3, y >> 3), out byte b) ? b : attr);
 
     private int s_pendingRoom = -1;
 

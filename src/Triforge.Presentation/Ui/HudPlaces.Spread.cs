@@ -24,12 +24,25 @@ internal static partial class HudPlaces
     // Where a piece left at its place shows: with its part of the HUD; a mod's elsewhere in the picture, from its nearest side.
     private static HudSpot Spread(Piece p, Rectangle usual, float size) => p switch
     {
+        { OfGame: { } piece } when Hud.StatusIsHigh => SpreadHigh(piece, usual, size),
         { OfGame: HudPiece.Magic or HudPiece.ItemBox } => Spread(Part.Left),
         { OfGame: HudPiece.Life or HudPiece.Floor } => Spread(Part.Right),
         { OfGame: not null } => Spread(Part.Middle),
         Found { InHd: true } => HudSpot.Usual,   // (drawn from the picture's sides already)
-        _ => usual.Center.Y >= 0 && usual.Center.Y < (p is Found ? kUnderHud : kUnderItems) && usual.Width <= kWidest ? Spread(PartAt(usual.Center.X)) : FromSide(usual, size),
+        Found when Hud.StatusIsHigh && usual.Center.Y is > 32 and < kUnderHud && usual.Width <= kWidest => UnderHigh(PartAt(usual.Center.X, usual.Center.Y), size),
+        _ => usual.Center.Y >= 0 && usual.Center.Y < (p is Found ? kUnderHud : kUnderItems) && usual.Width <= kWidest ? Spread(PartAt(usual.Center.X, usual.Center.Y)) : FromSide(usual, size),
     };
+
+    // A display with parts at the picture's foot too (Parallel Worlds): the item and the place's name, that ends under it, at the
+    // right, the rest at the left; what is at the foot grows and shrinks from there.
+    private static HudSpot SpreadHigh(HudPiece piece, Rectangle usual, float size)
+    {
+        var spot = Spread(piece is HudPiece.ItemBox or HudPiece.Floor or HudPiece.PlaceName ? Part.Right : Part.Left);
+        return usual.Y > 112 ? spot with { Y = Picture.Bottom * (1 - size) } : spot;
+    }
+
+    // What a mod draws under the game's counters or hearts: under the high display's magic, that is lower than they are.
+    private static HudSpot UnderHigh(Part part, float size) => Spread(part) is var spot ? spot with { Y = spot.Y + 9 * size } : spot;
 
     private static HudSpot FromSide(Rectangle box, float size)
     {
@@ -39,13 +52,14 @@ internal static partial class HudPlaces
         return new(size, x * (1 - size), place.SideY == 'B' ? pic.Bottom * (1 - size) : 0);
     }
 
-    private static Part PartAt(int x) => x < kCounters ? Part.Left : x < Math.Max(kHearts, BoxOf(HudPiece.Life).X) ? Part.Middle : Part.Right;
+    // (under the hearts and the magic nothing of the high display is at the left: a mod's line there stays one)
+    private static Part PartAt(int x, int y) => Hud.StatusIsHigh ? x < (y > 32 ? kCounters - 4 : 104) ? Part.Left : x < 200 ? Part.Middle : Part.Right : x < kCounters ? Part.Left : x < Math.Max(kHearts, BoxOf(HudPiece.Life).X) ? Part.Middle : Part.Right;
 
     // The box of what is seen of a piece in its tiles.
     private static Rectangle SeenOf(HudPiece piece)
     {
         var box = BoxOf(piece);
-        if (box.IsEmpty)
+        if (box.IsEmpty || Hud.StatusIsHigh)
             return box;
         var (left, right) = piece switch { HudPiece.Magic => (5, 4), HudPiece.ItemBox => (-3, 5), HudPiece.Life => (1, box.Width - HeartsWide(box.Width)), _ => (0, 1) };
         return new Rectangle(box.X + left, box.Y, box.Width - left - right, box.Height);
@@ -72,10 +86,11 @@ internal static partial class HudPlaces
             // where the game has it: bigger, as one from the middle, that nothing covers another; smaller, each part at its own end
             return size > 1 ? new(size, 128 * (1 - size), down)
                 : new(size, (part switch { Part.Left => 0, Part.Middle => kCountersMiddle, _ => 256 }) * (1 - size), 0);
-        var left = SeenOf(HudPiece.Magic, HudPiece.ItemBox);
-        var right = SeenOf(HudPiece.Life);
+        bool high = Hud.StatusIsHigh;
+        var left = high ? SeenOf(HudPiece.Life, HudPiece.Magic, HudPiece.Rupees, HudPiece.Keys) : SeenOf(HudPiece.Magic, HudPiece.ItemBox);
+        var right = high ? SeenOf(HudPiece.ItemBox, HudPiece.PlaceName) : SeenOf(HudPiece.Life);
         // (the keys are counted in the dungeons only)
-        var middle = Ram.link_num_keys != 0xff ? SeenOf(HudPiece.Rupees, HudPiece.Bombs, HudPiece.Arrows, HudPiece.Keys) : SeenOf(HudPiece.Rupees, HudPiece.Bombs, HudPiece.Arrows);
+        var middle = high ? Rectangle.Empty : Ram.link_num_keys != 0xff ? SeenOf(HudPiece.Rupees, HudPiece.Bombs, HudPiece.Arrows, HudPiece.Keys) : SeenOf(HudPiece.Rupees, HudPiece.Bombs, HudPiece.Arrows);
         bool touch = TouchPad.Shown && TouchPad.Column == 0;
         var now = (size, side, View, touch, left, middle, right);
         if (s_buttonsMoved || s_spreadFor != now)

@@ -17,7 +17,7 @@ public sealed partial class MainWindow
 
     private static int[][][] GameMapMarks() => Triforge.ZeldaGame.Messaging.GameMapMarks();
     private static List<(int, int, int, string)> GameMapNames() =>
-        Enumerable.Range(0, 2).SelectMany(w => Triforge.Presentation.Hd.MapPlaceNames.Game[w].Select(n => (w, n.X, n.Y, n.Name))).ToList();
+        Enumerable.Range(0, 2).SelectMany(w => Triforge.Presentation.Hd.MapPlaceNames.Usual[w].Select(n => (w, n.X, n.Y, n.Name))).ToList();
 
     public async Task EditWorldMap()
     {

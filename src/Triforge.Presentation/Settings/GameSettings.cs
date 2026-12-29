@@ -148,7 +148,7 @@ internal static class GameSettings
         ("AUDIO", "Quality", new[] { "AudioFrequency" }),
         ("CONTROLS", "Buttons", new[] { "Buttons" }),
         ("CONTROLS", "Speed", new[] { "GameSpeed", "TurboKey", "TurboSpeed" }),
-        ("CONTROLS", "Controller", new[] { "SwapButtons", "StickAsDpad", "Deadzone", "ControllerInBackground", "Vibration" }),
+        ("CONTROLS", "Controller", new[] { "PadLayout", "SwapButtons", "StickAsDpad", "Deadzone", "ControllerInBackground", "Vibration" }),
         ("SYSTEM", "The game", new[] { "Autosave", "SkipIntroOnKeypress", "BugLog", "DebugMenu" }),
         ("SYSTEM", "Comfort", new[] { "DimFlashes" }),
         ("SYSTEM", "This device", new[] { "SpeedTest", "Benchmark" }),
@@ -546,8 +546,9 @@ internal static class GameSettings
             "While the turbo key or button is held, the game runs faster, as set by Turbo speed. The key is the one left of the one key until you choose another under Change buttons, where a controller button can do it too. On a French keyboard, it is the square key under Escape. Holding it while a game file is played means the achievements earned after it are not marked clean until the game file is opened again."),
         Pick("CONTROLS", "TurboSpeed", "Turbo speed", new[] { "x2", "x4", "x8" }, new[] { 2, 4, 8 }, () => G.Controls.TurboSpeed, v => G.Controls.TurboSpeed = v,
             (Input.TouchPad.Exists ? "How much faster the game runs with the fast-forward button. Two four" : "How much faster the game runs while the turbo key is held. Two four") + " or eight times the normal speed. The sound plays faster too like a fast forward.", original: 1),
+        PadLayoutLine(),
         Toggle("CONTROLS", "SwapButtons", "Swap A/B and X/Y", () => G.Controls.SwapButtons,
-            v => { G.Controls.SwapButtons = v; Triforge.Presentation.Input.InputBindings.Told(); },
+            v => { G.Controls.SwapButtons = v; G.Controls.LayoutAsked = true; Triforge.Presentation.Input.InputBindings.Told(); },
             "On your controller, A and B change places, and so do X and Y. Turn it on if they are the wrong way round, as they can be on a Nintendo or a Super Nintendo style controller.", original: -1),
         Toggle("CONTROLS", "StickAsDpad", "Stick moves Link", () => G.Controls.StickAsDpad,
             v => { G.Controls.StickAsDpad = v; Triforge.Presentation.Input.InputBindings.StickAsDpad = v; },
@@ -590,6 +591,15 @@ internal static class GameSettings
             : "The keyboard key and the controller button of each Super Nintendo button. Also what opens the pause menu and what saves and quits at once (several held together), and what confirms and goes back in the menus only. Every connected controller uses the same buttons. In the menus the arrows, Enter, Escape, Q and E always work too.",
     };
 
+    // Where the controller's four buttons are: two presses, and the line under it is set.
+    private static Setting PadLayoutLine() => new Setting
+    {
+        Tab = "CONTROLS", Key = "PadLayout", Label = "Find the button layout", Choices = new[] { "Open" },
+        Get = () => 0, Set = v => { },
+        Run = PadLayoutScreen.Show,
+        Help = "Asks for two buttons of your controller, by their place, and sets Swap A/B and X/Y for it. For when A and B, or X and Y, are not where the game says, or after a change of controller.",
+    };
+
     // The lines that only work with another one (or a choice of another): their parent's key, or a test of their own.
     private static Setting WithNeeds(Setting s)
     {
@@ -600,6 +610,13 @@ internal static class GameSettings
             s.IsDependent = true;
             s.Applies = () => keys.All(On);
             s.Needs = () => EngineTexts.OptionsNeedsLine.Format(EngineTexts.Label(Line(keys[^1])));
+        }
+        // (what Parallel Worlds does by itself, whatever the line says)
+        if (ParallelWorlds.On && s.Key is "CollectItemsWithSword" or "BreakPotsWithSword" or "BreakPotsWithFirstSword" or "CarryMoreRupees")
+        {
+            s.Applies = () => false;
+            s.Needs = () => EngineTexts.OptionsAlwaysSo.Text;
+            return s;
         }
         switch (s.Key)
         {

@@ -301,7 +301,7 @@ internal static class ReplayPlayer
             Add(goesOn: true, s_parts[s_part].Setup, s_parts[s_part].From + s_at);
         bool music = ZeldaRtl.MusicPlayingHeard;
         ZeldaRtl.MusicPlayingGiven = music ? 1 : 0;   // the frame takes what is kept
-        s_parts[s_part].Frames.Add(new FrameInput((ushort)buttons, music, Replay.Controls, Replay.Pointer));
+        s_parts[s_part].Frames.Add(new FrameInput((ushort)buttons, music, Replay.Controls, Replay.Pointer, Replay.Others));
         Total++;
         return buttons;
     }

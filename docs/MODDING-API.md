@@ -201,6 +201,7 @@ public abstract class Mod
     public virtual string Website => "";
     public Version ApiVersion { get; }   // read from the mod's library (the API it was built with): refused if major differs or minor is newer
     public virtual string[] Dependencies => [];   // "Id" or "Id>=1.2", loaded first; missing, older, broken or circular stops this mod
+    public virtual bool? OriginalGameOnly => null;   // 14.31: true: off with a hack (Parallel Worlds), launcher and log say so; false or null: runs
     public ModContext Context { get; }            // set before Load
     public abstract void Load(ModContext context);          // initialization: events, sprites, items, rooms, worlds...
     public virtual void LoadContent(ModContext context) { } // content: pictures, sounds, data files
@@ -480,6 +481,23 @@ only), then their steering, `Step()`, `FaceMovement()`; write one with `Steer(ac
   `Rest`; or `Choose`): `Tactics.Rush/Flank/Surround/KeepBack/Retreat/Hide/Guard/March`, `Tactic.From(behavior | function)` or a class.
   `Sight`, `CallRange`, `Callers`, `Alert`: lookouts. `Game.Feuds`: creatures that hate each other. `Sprite.Body`: a body of any size.
   The guide: docs/wiki/Enemies-That-Think.md.
+- 14.23: `Trait`s on any creature (`Sprite.Traits`, `CreatureType.Traits`): `Game.Traits.Flying/Huge/Tiny/Elite/Fire/Ice/Magic`, a mod's own by
+  `ModContext.AddTrait`; `ModContext.AddBreed`: a kind made of a type and traits. The guide: docs/wiki/Enemy-Traits.md.
+- 14.24: effects on creatures and Link (`Creature.Statuses`): `Game.Statuses.Burning/Frozen/Slowed/Shocked/Poisoned`, a mod's own by `ModContext.AddStatus`; given by
+  code, weapons (`Game.Statuses.OnWeapon`) or traits (`Trait.Inflict`). `Game.Elements` for strengths and weaknesses. The guide: docs/wiki/Elements-and-Effects.md.
+- 14.25: fights in waves (`ModContext.AddWaves`, `WaveSet`, `WaveBudget`, `WavePlaces`) and types of rooms (`Room.Types`): `Game.RoomTypes.Clear/Waves/Survive/
+  TimeLimit/NoHits/TorchesInOrder/FallingFloor`, a mod's own by `ModContext.AddRoomType`. The guide: docs/wiki/Waves-and-Room-Types.md.
+- 14.26: `BigRoomRules.OwnPictures/OwnColors`, `Sprite.PicturesFrom` (sprites drawn as in another room), `Room.PutObjectsBack()`,
+  `Game.Events.Sound.EffectPlaying`, `Game.Sound.CancelEffect`. The guides: docs/wiki/Joined-Rooms.md, docs/wiki/Sound.md.
+- 14.28: fight scores (`ModContext.AddScoring`, `Scoring`, `ScoreRule`, `FightTally`, `ScoreCard`; `WaveSet.Scoring`, `Room.Scoring`, `Scoring.Start`,
+  `World.FightScored`), types of rooms in every room of a big room. The guide: docs/wiki/Fight-Scores.md.
+- 14.29: `ModContext.AddHealthBars` (`BarsFor`, `BarsPlace`, `BarPart`), `AddDamageNumbers`, `AddWaveCounter`; `ResultsScreen`, `Scoring.ResultsAfter`; `ShopPage`,
+  `Game.Shops.OpenPage`. `PictureStyle.FootY/Stands`, a mod's own `GameEvent<T>`, `Raise`. The guide: docs/wiki/Fight-Screens.md.
+- 14.30: perks (`ModContext.AddPerk`, `Perk`, `PerkPart`), their sets and the choice of cards (`ModContext.AddPerkSet`, `PerkSet`), the numbers they change (`Game.Perks`,
+  `ModContext.AddPerkNumber`), `DamageArgs.Sword` (`SwordBlow`). The guide: docs/wiki/Perks.md.
+- 14.32: loot tables (`ModContext.AddLootTable`), weapons (`AddWeapon`, `WeaponStroke`), quests (`AddQuest`, `QuestGoal`), companions (`AddCompanion`, `AddCompanionClass`), random
+  floors (`AddRandomFloor`, `FloorShape`), things mods offer each other (`Offer`, `Game.Mods.TryCall`), bigger cutscenes (`Cutscene.Together`, `SceneActor`), pictures and shapes of Tiled's
+  tiles, `Game.Events.Input.Player`. The guides: docs/wiki/Loot-Tables.md, Weapons-of-Your-Own.md, Quests.md, Companions.md, Random-Floors.md, Mods-Working-Together.md.
 - `All(params parts)` (each frame in order, the game's look once), `When(test, then, otherwise = Original)`,
   `Near(range, near, far = Original, target)`.
 ```csharp
@@ -635,7 +653,7 @@ trailing commas are allowed; numbers may be written `"0x5C"`; colors `"#RRGGBB"`
 ```json
 {
   "types": {
-    "Octorok": { "health": 12, "touchDamage": 2,
+    "Octorok": { "health": 12, "contactDamage": 2,
                  "look": { "image": "Content/slime.png", "frameWidth": 16, "frameHeight": 16, "frameTime": 10,
                            "frames": [0, 1], "offsetX": 0, "offsetY": 0, "mirror": true, "shadow": false },
                  "behavior": { "chase": { "speed": 16 } } },
@@ -654,7 +672,7 @@ trailing commas are allowed; numbers may be written `"0x5C"`; colors `"#RRGGBB"`
 }
 ```
 - `types`: a game sprite type (its id name or its name in words), an ancilla type, or a mod's sprite type (full id,
-  or this mod's enemy's id): `health` and `touchDamage` (the game's sprite types), `look`, `behavior`.
+  or this mod's enemy's id): `health` and `contactDamage` (the game's sprite types), `look`, `behavior`.
 - `enemies`: this mod's new sprite types (`ModSpriteType`s made from the file: `health`, `contactDamage`, `rulesFrom`,
   `hitBoxShape`, `staysOffScreen`, `look` - give one: the type draws nothing itself -, `behavior`; with no behavior it
   stays in place, hurting and hurt as the game's). Their full id is `<ModId>.<id>`.
@@ -662,6 +680,8 @@ trailing commas are allowed; numbers may be written `"0x5C"`; colors `"#RRGGBB"`
   `chase {speed}`, `flee {speed}`, `keepDistance {min, max, speed}`, `wander {speed, radius, turnEvery}`,
   `patrol {speed, loop, points: [[x, y], ...]}`, `shoot {type, every, speed, range}`, `all {parts: [...]}`,
   `near {range, near, far}`; the moving ones take `gameLook` (true: the game's look and fight kept).
+- `look`: `image` may be a drawing of Aseprite, with `tag` and `layers` in place of the frames' numbers.
+- `maps`: maps of Tiled, `{ "file": "Maps/cellar.tmx", "room": "LinksHouse", "x": 0, "y": 0 }`, or `area` (`TiledMap`; see `wiki/Tiled-and-Aseprite.md`).
 - `spawns`: a sprite type put in a room (`x`, `y` in the room's pixels) or an area (in the area's pixels from its top
   left) each time Link comes in.
 - `texts` (the text box's messages by number), `engineTexts` (the engine's texts by key), `palettes` (by name: color
@@ -1428,6 +1448,8 @@ Game.Graphics
     // behind every layer of the game, where it shows its backdrop color (later drawn = in front):
     void DrawBackdrop(ModImage, int frame, int x, int y, bool flipX = false, bool flipY = false);   // screen position
     void DrawBackdropWorld(ModImage, int frame, int x, int y);
+    void DrawBackdropStill(ModImage, int frame, int x, int y);   // 14.31: keeps its place on the screen between two frames too (motion smoothing)
+    void DrawWindowInFront(ModImage, int srcX, int srcY, int width, int height, int x, int y);   // 14.31: a window in the room onto a still picture
     void DrawBackdropTiled(ModImage, int frame, int offsetX, int offsetY);   // fills the view (parallax: -CameraX / 2)
     void HideGameLayers(bool background /*BG2*/, bool foreground /*BG1*/);   // this frame; tiles still collide
 }
@@ -1568,6 +1590,9 @@ asks to change a button (what is held then is ignored), then `Listen` every upda
 The pause menu's inputs are kept in settings.json as `keyboardMenu` / `gamepadMenu` = "A & B"; a single input already
 on a SNES button is refused (it can be part of a combination: Select + Start, the game also sees it).
 
+Another player's controller, read apart from Link's (ModApi 14.22): `ctx.AddPlayer(2..4)`, a `PlayerController`. See
+[Other players on this computer](wiki/Other-Players.md).
+
 ## Game data (Game.Data)
 
 ```csharp
@@ -1593,7 +1618,7 @@ sealed class RoomDefinition
     List<RoomObject>[] Objects;   // 3 layers          List<RoomDoor>[] Doors;   // after each layer
     bool SortsSpritesByFloor; List<RoomSprite> Sprites; List<RoomSecret> Secrets; List<RoomChest> Chests;
     List<RoomModSprite> ModSprites;   // mods' sprites spawned at each entry: (ModSpriteType, x, y room pixels)
-    List<RoomBlock> Blocks; List<RoomTorch> Torches;   // new rooms: up to 16 together (the room's object slots)
+    List<RoomBlock> Blocks; List<RoomTorch> Torches;   // up to 64 together, the pots with them (the room's object slots)
     ushort Telepathy; bool PitsHurt; RoomDefinition Clone();
 }
 new RoomObject(RoomObjectId, x, y, sizeX, sizeY) / new RoomObject(RoomSingleObject, x, y) / new RoomObject(RoomSpecialObject, x, y) / Chest / BigChest / Pot
@@ -1680,12 +1705,15 @@ Game.World.Entrances { int Count; EntranceId AddLike(EntranceId existing, room, 
     view first glides into Link's part (4 pixels a frame, Link held), then the game's transition runs; falls,
     the mirror and continuing after a game over leave once the screen is dark. Holes lead to the room below as
     from any room; pits that hurt put Link back where he came into the big room.
+  - Each part read and changed as he plays (ModApi 14.20): `Game.World.BigRoom` (null outside one), `BigRoomPart`: tiles, pushed blocks, fallen
+    floor, doors, locks, shutters, ways, sprites. `SetBigRoom(..., openSeams, BigRoomRules)`: what each part does by itself as Link goes to another.
+    See `docs/wiki/Joined-Rooms.md`.
   - `Game.Events.World.RoomEntered` is raised once, for the part entered (its mods' sprites and every other part's spawn
     then); `Game.World.Room` is the current part (usually the one Link's center is in). Kill-all tags count the enemies of
     the whole big room. A room is part of one big room at a time (a new one over it replaces the old).
 - Object ids and names: `docs/MODDING-ROOM-OBJECTS.md`. Build from a game room: `Get` it, change, `Set` it.
-- Limits learned on the tower (mods/ExtendedPlus/Tower/Floors): at most 16 pots + blocks + torches together in a room
-  (dung_misc_objs: past that the game's tables overflow into other memory); a room tag needs its pieces (a "clear the
+- Limits learned on the tower (mods/ExtendedPlus/Tower/Floors): at most 64 pots + blocks + torches together in a room
+  (dung_misc_objs: 16 before 14.22; what is past the 64th is only a picture); a room tag needs its pieces (a "clear the
   room for a chest" tag 0x32 with no chest and no enemy corrupts memory as the room loads); the torch door (tag 0x33)
   opens with four torches lit; no new room id ending in 00 (low byte 0 is Ganon's room for some of the game's tests);
   a room's floor stairs (0x12D / 0x12E) follow its header's stair destinations (SetStairDestination); teleporting Link

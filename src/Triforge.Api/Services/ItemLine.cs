@@ -31,7 +31,7 @@ internal static class ItemLine
         for (int i = 1; i <= left; i++)
             Item(items[^i], 128 - Beside - Small - (i - 1) * Step);
         g.DrawHud(s_chosen ??= Box(Large, white, gold), 0, 128 - Large / 2, Top);
-        g.DrawHud(bag.HudItemIcon(items[0]), 0, 128 - 8, Top + (Large - 16) / 2);
+        g.DrawHud(bag.HudLineIcon(items[0]), 0, 128 - 8, Top + (Large - 16) / 2);
         if (others > 0)
         {
             g.DrawHud(s_left ??= Arrow(-1), 0, 128 - Large / 2 - 8, Top + Large / 2 - 5);
@@ -49,7 +49,7 @@ internal static class ItemLine
         void Item(int item, int x)
         {
             g.DrawHud(s_box ??= Box(Small, grey, 0), 0, x, Top + (Large - Small) / 2);
-            g.DrawHud(bag.HudItemIcon(item), 0, x + 2, Top + (Large - 16) / 2);
+            g.DrawHud(bag.HudLineIcon(item), 0, x + 2, Top + (Large - 16) / 2);
         }
     }
 

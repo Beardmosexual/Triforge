@@ -14,6 +14,8 @@ var slime = ModImage.Load(ctx.PathOf("Content/slime.png"), 16, 16);
 Game.Enemies[EnemyId.Octorok].Look = new Look(slime) { FrameTime = 10, MirrorWhenFacingLeft = true };
 ```
 
+**Its kinds** [AsepriteLook](AsepriteLook)
+
 **Constructors**
 
 | Member | What it does |

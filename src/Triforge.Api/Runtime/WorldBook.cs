@@ -150,6 +150,9 @@ internal sealed class WorldBook
         if (book.IsEmpty) return false;
         int solid = SolidTile();
         string folder = Path.GetDirectoryName(Path.GetFullPath(assetsFile)) ?? "";
+#if TRIFORGE_ENGINE
+        var terrain = FieldTerrain.Read(folder);
+#endif
         var sets = new Dictionary<int, (ModImage Image, int[] Types)>();
         foreach (var ts in book.Tilesets ?? new())
             try
@@ -172,9 +175,16 @@ internal sealed class WorldBook
                     foreach (var (x, y, t) in UpperCells(m.Upper, m.Width, m.Height))
                         PutUpper(s_worlds[m.Id], x * 16, y * 16, t, m.Look, own, book.UpperSolid, false);
                 }
+#if TRIFORGE_ENGINE
+                var sheet=sets.GetValueOrDefault(m.Tileset);
+                FieldTerrain.Attach(terrain,m,s_worlds[m.Id],sheet.Image,book.UpperSolid,sheet.Types);
+#endif
             }
             catch (Exception e) { Game.Log.Error("World", $"Map {m.Id} ({m.Name}): " + e.Message); }
         }
+#if TRIFORGE_ENGINE
+        OpenBorders.Load(book,MapEventRunner.Instance.Book,terrain);
+#endif
         // the game's own areas' upper layers
         foreach (var u in book.AreaUppers ?? new())
             try
@@ -262,11 +272,30 @@ internal sealed class WorldBook
     /// </summary>
     public static void AfterFrame()
     {
+#if TRIFORGE_ENGINE
+        if(s_maps.Count==0 && !RoomBook.HasEffects)return;
+        if(RoomRelief.Any && Game.Memory.main_module_index==7 && Game.Memory.submodule_index==0)
+            RoomRelief.Frame(Game.Memory.dungeon_room_index);
+#else
         if (s_maps.Count == 0) return;
+#endif
+#if TRIFORGE_ENGINE
+        RegionScroll.Camera();
+        FieldTerrain.Draw();
+#endif
         string now = MapEventRunner.MapNow();
         if (now == s_in || now == null || !Game.World.IsPlaying) return;
         s_in = now;
         BookMap m = now.StartsWith("map:") && s_maps.TryGetValue(Convert.ToInt32(now[4..], 16), out var mm) ? mm : null;
+#if TRIFORGE_ENGINE
+        if(now.StartsWith("room:"))
+        {
+            int room=Convert.ToInt32(now[5..],16);
+            FieldAtmosphere.Use(RoomBook.EffectAt(room));
+            RoomBook.PlayTheme(room);
+        }
+        else FieldAtmosphere.Use(m?.Overlay);
+#endif
         if (m != null && m.Music > 0) Game.Sound.PlayMusic((MusicTrack)m.Music);
         if (m != null && m.Weather != 0)
         {
@@ -355,6 +384,12 @@ internal sealed class BookUpper
 
 internal sealed class BookMap
 {
+#if TRIFORGE_ENGINE
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public RegionAddress Region {get;set;}
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public FieldOverlay Overlay {get;set;}
+#endif
     public int Id { get; set; }
     public string Name { get; set; }
     /// <summary>The folder it is in (0: the top).</summary>

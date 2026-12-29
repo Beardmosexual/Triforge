@@ -147,8 +147,7 @@ public static partial class Nmi
             Audio.ApuWrite(1, Ram.sound_effect_ambient);
             Ram.sound_effect_ambient = 0;
         }
-        Audio.ApuWrite(2, Ram.sound_effect_1);
-        Audio.ApuWrite(3, Ram.sound_effect_2);
+        Audio.SendEffects(Ram.sound_effect_1, Ram.sound_effect_2);
         Ram.sound_effect_1 = 0;
         Ram.sound_effect_2 = 0;
     }
@@ -273,13 +272,13 @@ public static partial class Nmi
             {
                 // port: the HUD's parts moved or hidden (the editor's database): laid out on the way to the screen, the
                 // game's own buffer untouched
-                var tiles = new ushort[165];
-                for (int i = 0; i < 165; i++) tiles[i] = Ram.Get_hud_tile_indices_buffer(i);
+                var tiles = new ushort[Hud.StatusDisplayTiles];
+                for (int i = 0; i < tiles.Length; i++) tiles[i] = Ram.Get_hud_tile_indices_buffer(i);
                 GameHost.Menus.LayoutHud(tiles);
-                for (int i = 0; i < 165; i++) Env.vram[Ram.word_7E0219 + i] = tiles[i];
+                for (int i = 0; i < tiles.Length; i++) Env.vram[Ram.word_7E0219 + i] = tiles[i];
             }
             else
-                CopyToVram(Ram.word_7E0219, Ram.kRam_HudTileIndicesBuffer, 165 * 2);
+                CopyToVram(Ram.word_7E0219, Ram.kRam_HudTileIndicesBuffer, Hud.StatusDisplayTiles * 2);
             if (Ram.word_7E0219 == 0x6040)
                 HudView.Sent(Env.vram.AsSpan(0x6040, HudView.Size));   // port: what the HUD's pieces are drawn from
         }
