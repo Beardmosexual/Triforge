@@ -228,7 +228,7 @@ public sealed partial class MainWindow
         {
             ShowEditor();
             SetLayer(EditLayer.Events);
-            _placing = new PlaceBrush(PlaceKind.Script, 0, "Story event");
+            _placing = new PlaceBrush(PlaceKind.Script, -1, "Story event");
             SetTool(PaintTool.Pencil);
             _state.Text = "Click a tile to place a story event.";
         }
@@ -246,7 +246,9 @@ public sealed partial class MainWindow
         add.IsEnabled = CanEditEvents;
         add.Classes.Add("gold");
         bar.Children.Add(add);
-        bar.Children.Add(ActionButton("Common events", () => _ = EditStory(_storyId < 0 ? _storyId : -1)));
+        var shared = ActionButton("+ Common", NewSharedStory);
+        shared.Name = "StoryNewCommon";
+        bar.Children.Add(shared);
         bar.Children.Add(ActionButton("Undo", () => _ = History(true)));
         bar.Children.Add(ActionButton("Redo", () => _ = History(false)));
         bar.Children.Add(stop);
@@ -262,12 +264,12 @@ public sealed partial class MainWindow
         };
         StopLink();
         var rail = new DockPanel { Width = 218, Margin = new Thickness(10), Children = { Docked(left, Dock.Top), new ScrollViewer { Content = list } } };
-        var right = new ScrollViewer { Width = 314, Content = info };
+        var right = new ScrollViewer { Width = 404, Content = info };
         var center = new DockPanel { Background = Ui.MapBack, Children = { Docked(bar, Dock.Top), Docked(notice, Dock.Top), graph } };
         _storyView = new DockPanel { Background = Ui.Bg, Children = { Docked(rail, Dock.Left), Docked(right, Dock.Right), center } };
         _pages.Children.Add(_storyView);
         graph.Content = events.Count == 0 ? Empty("Place an event on the current map to start your story.") :
-            StoryCanvas(events, edges, _storyId, Pick, target => { if (connecting == null) _ = EditStory(target); });
+            StoryCanvas(events, edges, _storyId, Pick, target => { if (connecting == null) StoryForm(Node(target)); });
         Filter();
         Inspect();
     }

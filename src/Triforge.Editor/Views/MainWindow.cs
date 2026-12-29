@@ -738,6 +738,7 @@ public sealed partial class MainWindow : Window
     private bool _closeAsked;
     private async void OnClosing(object sender, WindowClosingEventArgs e)
     {
+        if (_storyDraft != null) { e.Cancel = true; _ = Dialogs.Ask(this, "Event draft", "Apply or cancel your event before closing.", "OK"); return; }
         if(PaintingOnMap){ e.Cancel=true; _=AskCancelDraft(); return; }
         if(Shapes?.Studio==true){ e.Cancel=true; FinishGenerator(false); return; }
         if (!Unsaved || _closeAsked) return;
@@ -967,6 +968,7 @@ public sealed partial class MainWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
+        if (_storyDraft != null) return;
         if(_overview!=null || _storyView != null)
         {
             if(e.Key==Key.Escape)ShowEditor();

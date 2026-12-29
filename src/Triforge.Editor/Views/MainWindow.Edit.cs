@@ -468,6 +468,9 @@ public sealed partial class MainWindow
     private void ScriptEdit(MapEvent ev, ScriptEvent e)
     {
         if (e.Pages.Count == 0) e.Pages.Add(new EventPage());   // (an event always has a page)
+        var quick = new Button { Content = "Edit in Story Studio", HorizontalAlignment = HorizontalAlignment.Stretch };
+        quick.Click += (_, _) => { ShowStory(e.Id); StoryForm(e); };
+        _editHost.Children.Add(quick);
         var story = new Button { Content = "Show in Story Overview", HorizontalAlignment = HorizontalAlignment.Stretch };
         story.Click += (_, _) => ShowStory(e.Id);
         _editHost.Children.Add(story);

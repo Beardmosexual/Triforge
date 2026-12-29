@@ -104,12 +104,18 @@ public sealed partial class MainWindow
         }
         body.Children.Add(Line(EventTitle(s), Ui.Gold, 18));
         body.Children.Add(Line(s.Id < 0 ? $"Common event C{-s.Id}" : $"#{s.Id} · {s.Map} · ({s.X}, {s.Y})", Ui.Muted, 12));
-        var open = new Button { Name = "StoryEdit", Content = Ui.WithText(Ui.Edit, "Edit event", 15), Classes = { "gold" }, Margin = new Thickness(0, 0, 6, 4) };
+        var open = new Button { Name = "StoryEdit", Content = Ui.WithText(Ui.Edit, "Advanced", 15), Margin = new Thickness(0, 0, 6, 4) };
         var find = new Button { Name = "StoryLocate", Content = Ui.WithText(Ui.Map, "Locate", 15) };
         find.IsVisible = s.Id > 0;
         open.Click += (_, _) => edit();
         find.Click += (_, _) => locate();
-        body.Children.Add(new WrapPanel { Children = { open, find } });
+        var buttons = new WrapPanel();
+        var quick = new Button { Name = "StoryQuick", Content = "Edit", Classes = { "gold" }, Margin = new Thickness(0, 0, 4, 4) };
+        quick.Click += (_, _) => { if (_storyView == null) ShowStory(s.Id); StoryForm(s); };
+        buttons.Children.Add(quick);
+        buttons.Children.Add(open);
+        buttons.Children.Add(find);
+        body.Children.Add(buttons);
 
         var byId = StoryNodes().ToLookup(e => e.Id);
         var connected = edges.Where(x => x.From == s.Id || x.To == s.Id).ToList();
@@ -161,7 +167,7 @@ public sealed partial class MainWindow
                     var previous = new StackPanel { Spacing = 4 };
                     foreach (var command in original)
                         previous.Children.Add(Line(EventCommands.Describe(command, _book, Word), Ui.Muted, 12));
-                    previous.Children.Add(Line("To restore this list, open Edit event and choose Back to the game's.", Ui.Cream, 12));
+                    previous.Children.Add(Line("To restore this list, open Advanced and choose Back to the game's.", Ui.Cream, 12));
                     lines.Children.Add(new Expander { Header = "Compare original", Content = previous });
                 }
             }

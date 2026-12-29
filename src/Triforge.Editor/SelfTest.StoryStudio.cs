@@ -117,5 +117,62 @@ internal static partial class SelfTest
         finally { w.TestPropertiesWindow = null; }
         Check(selected && mixed == w.BookModel.ToJson(), "common editor opens selected row and cancel preserves book");
         Check(w.Save() && EventBook.Beside(w.DataPath).ToJson() == mixed, "mixed links persist");
+        T Field<T>(string key) where T : Control => w.GetVisualDescendants().OfType<T>().Single(t => t.Name == key);
+        void ApplyDraft()
+        {
+            Click("DraftApply");
+            for (int i = 0; i < 20 && w.GetVisualDescendants().Any(c => c is Button b && b.Name == "DraftApply"); i++) Settle();
+            Check(!w.GetVisualDescendants().Any(c => c is Button b && b.Name == "DraftApply"), "inspector returned to graph");
+        }
+        w.ShowStory(gate); Settle();
+        Click("StoryQuick");
+        Field<TextBox>("DraftName").Text = "Uncommitted";
+        Click("DraftAdditem");
+        Click("DraftCancel");
+        Check(mixed == w.BookModel.ToJson(), "inspector cancel preserves commands and names");
+        Click("StoryQuick");
+        Field<TextBox>("DraftName").Text = "Hill gate";
+        Field<ComboBox>("DraftTrigger").SelectedIndex = 1; Settle();
+        Click("DraftAction0");
+        Field<TextBox>("DraftText0").Text = "The beacon is lit. Follow the trail!";
+        Settle();
+        Snap(w, Path.Combine(folder, "inspector.png"));
+        Click("DraftAddrupees");
+        Field<NumericUpDown>("DraftArg2_0").Value = 25;
+        ApplyDraft();
+        var edited = w.BookModel.Events.Single(e => e.Id == gate);
+        var changed = edited.Pages[0];
+        Check(edited.Name == "Hill gate" && changed.Trigger == EventTrigger.Touch && changed.Switch1 == 1 &&
+            changed.Commands[0].T.StartsWith("The beacon") && changed.Commands[2].Arg(0) == 25 && Linked(gate, guide),
+            "inline trigger, dialogue and reward preserve condition and call");
+        Pump(w.UndoStep(true)); Settle();
+        Check(w.BookModel.ToJson() == mixed, "one undo for inspector edits");
+        Pump(w.UndoStep(false)); Settle();
+        w.ShowStory(-gate); Settle();
+        Click("StoryQuick"); Click("DraftAddtext");
+        Field<TextBox>("DraftText1").Text = "Shared dialogue";
+        Settle(); ApplyDraft();
+        Check(w.BookModel.Common.Single(c => c.Id == gate).Commands.Last().T == "Shared dialogue", "edit shared event inline");
+        w.ShowEditor();
+        Pump(w.Put(new MainWindow.PlaceBrush(MainWindow.PlaceKind.Script, -1, "Story event"), new Avalonia.PixelPoint(7, 8)));
+        Settle();
+        Field<TextBox>("DraftName").Text = "Village welcome";
+        Click("DraftAddtext");
+        Field<TextBox>("DraftText0").Text = "Welcome to the village.";
+        Settle(); Click("DraftOnce"); ApplyDraft();
+        var welcome = w.BookModel.Events.Single(e => e.Name == "Village welcome");
+        Check(welcome.Pages.Count == 2 && welcome.Pages[1].SelfSwitch == "A" && welcome.Pages[0].Commands.Last().Op == "selfswitch", "run once creates follow-up page");
+        Check(w.BookModel.Events.Any(e => e.Name == "Village welcome" && e.X == 7 && e.Y == 8), "place and author a map event inline");
+        Click("StoryNewCommon");
+        Field<TextBox>("DraftName").Text = "Return home";
+        var menu = Field<ComboBox>("DraftLibrary");
+        menu.SelectedIndex = menu.Items.Cast<string>().ToList().FindIndex(x => x.Contains("Transfer Link"));
+        Settle();
+        Field<ComboBox>("DraftDestination").SelectedIndex = 2; Settle();
+        Field<NumericUpDown>("DraftX").Value = 5;
+        ApplyDraft();
+        var warp = w.BookModel.Common.Single(e => e.Name == "Return home").Commands.Single();
+        Check(warp.Op == "transfer" && warp.Arg(0) == 2 && warp.Arg(2) == 5, "new common event with room transfer");
+        Check(w.Save() && EventBook.Beside(w.DataPath).ToJson() == w.BookModel.ToJson(), "inline changes persist");
     }
 }
