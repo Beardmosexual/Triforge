@@ -539,6 +539,14 @@ internal static class EngineTexts
     public static readonly EngineText ButtonsReserved = Add("buttons.reserved", "{0} is kept for {1}: choose another input.", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsSet = Add("buttons.set", "{0}: {1}.", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsSwapped = Add("buttons.swapped", "{0}: {1}. {2} gets {3} instead.", "the buttons (options, Controls, Change buttons)");
+    public static readonly EngineText PadLayoutTitle = Add("padlayout.title", "Your controller's buttons", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutWhy = Add("padlayout.why", "A, B, X and Y are not at the same places on every controller. Two presses, and the game knows where yours are.", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutRight = Add("padlayout.right", "Press the button on the right", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutBottom = Add("padlayout.bottom", "Now the one at the bottom", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutRightAgain = Add("padlayout.right.again", "That was another one. Press the button on the right", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutDone = Add("padlayout.done", "Done! This is where the game's buttons are", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutLater = Add("padlayout.later", "Not now", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutWhere = Add("padlayout.where", "It can be done later in the options, Controls: Find the button layout.", "the question where the controller's buttons are");
     public static readonly EngineText ButtonsUp = Add("buttons.up", "Up", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsDown = Add("buttons.down", "Down", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsLeft = Add("buttons.left", "Left", "the buttons (options, Controls, Change buttons)");

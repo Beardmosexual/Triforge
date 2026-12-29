@@ -180,6 +180,33 @@ internal static class InputDevice
         return null;
     }
 
+    /// <summary>The controller with a button or the cross pressed now: the name the system gives it; null: none.</summary>
+    public static string Pressed()
+    {
+        try
+        {
+            for (int p = 0; p < 4; p++)
+            {
+                var gp = GamePad.GetState(p);
+                if (gp.IsConnected && (gp.Buttons != default || gp.DPad != default))
+                    return GamePad.GetCapabilities(p).DisplayName ?? "";
+            }
+        }
+        catch (Exception) { }   // no controller support
+        return null;
+    }
+
+    /// <summary>
+    /// Its name is enough to know where its A, B, X and Y are: a PlayStation's shapes and an Xbox's letters never move. (Not on
+    /// Android: a console's own buttons often have an Xbox controller's name there, and a Nintendo's letters.)
+    /// </summary>
+    public static bool PlacesKnown(string name)
+    {
+        string n = (name ?? "").ToLowerInvariant();
+        return StyleOf(name) == GlyphStyle.PlayStation
+            || !OperatingSystem.IsAndroid() && (n.Contains("xbox") || n.Contains("x-box") || n.Contains("xinput") || n.Contains("steam deck"));
+    }
+
     /// <summary>A controller's kind from the name the system gives it.</summary>
     public static GlyphStyle StyleOf(string name)
     {

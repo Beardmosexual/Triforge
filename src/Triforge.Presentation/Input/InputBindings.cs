@@ -623,6 +623,18 @@ internal static class InputBindings
         PadInput.A => PadInput.B, PadInput.B => PadInput.A, PadInput.X => PadInput.Y, PadInput.Y => PadInput.X, _ => p,
     };
 
+    /// <summary>A, B, X and Y are on the controller's buttons the game came with: the player moved none.</summary>
+    public static bool FaceButtonsAsTheyCame
+    {
+        get
+        {
+            foreach (var b in new[] { SnesButton.A, SnesButton.B, SnesButton.X, SnesButton.Y })
+                if (Controller[(int)b] != DefaultController[(int)b])
+                    return false;
+            return true;
+        }
+    }
+
     private static bool IsDown(GamePadState gp, PadInput p) => OnPad(p) switch
     {
         PadInput.A => gp.Buttons.A == ButtonState.Pressed,
