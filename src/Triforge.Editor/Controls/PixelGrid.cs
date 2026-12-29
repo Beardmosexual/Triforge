@@ -84,6 +84,8 @@ public class PixelGrid : Control
     public PixelPoint? Hover => _hover;
 
     /// <summary>The brush shown see-through under the mouse: its picture and its place from the cell's top left (picture pixels).</summary>
+    internal bool HidePlacedGhost { get; set; }
+    private PixelPoint? _lastPlaced;
     public IImage Ghost { get; set; }
     public Rect GhostRect { get; set; }
     /// <summary>The arrow's choice being drawn or made (cells): dashed.</summary>
@@ -371,6 +373,7 @@ public class PixelGrid : Control
         }
         if (_hover is { } h && !_pressed && !_panning)
         {
+            if (HidePlacedGhost && _lastPlaced==h)return;
             if (Ghost != null)
             {
                 // the brush itself, see-through, where it will go
@@ -429,6 +432,7 @@ public class PixelGrid : Control
     private void Moved(PixelPoint? c)
     {
         if (c == _hover) { InvalidateVisual(); return; }
+        _lastPlaced=null;
         _hover = c;
         HoverChanged?.Invoke(c);
         if (_pressed && c is { } d) CellDragged?.Invoke(d);
@@ -538,6 +542,7 @@ public class PixelGrid : Control
         if (_swallow) { if (!anyDown) _swallow = false; return; }
         if (!_pressed) return;
         _pressed = false;
+        _lastPlaced=c??_hover;
         CellReleased?.Invoke(c ?? _hover ?? new PixelPoint(0, 0));
         InvalidateVisual();
     }
@@ -552,7 +557,7 @@ public class PixelGrid : Control
 
     public void TestPress(PixelPoint c, bool right) { Modifiers = KeyModifiers.None; _pressed = true; _hover = c; CellPressed?.Invoke(c, right); }
     public void TestDrag(PixelPoint c) { _hover = c; CellDragged?.Invoke(c); }
-    public void TestRelease(PixelPoint c) { _pressed = false; CellReleased?.Invoke(c); }
+    public void TestRelease(PixelPoint c) { _pressed = false; _lastPlaced=c; CellReleased?.Invoke(c); }
 
     // the test's whole mouse: a button (pressed and released apart), the keys held, a move, the wheel, a double click
     public void TestButton(MouseButton b, PixelPoint c, KeyModifiers keys = KeyModifiers.None)

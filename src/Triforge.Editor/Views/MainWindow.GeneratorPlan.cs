@@ -167,12 +167,12 @@ public sealed partial class MainWindow
 
         // Open a patch around its interior. Keep every selected component
         // attached to a core so one-tile flecks don't become square ledges.
-        private HashSet<PixelPoint> Patches(HashSet<PixelPoint> free,double fraction,int salt,double scale,double rough,int min)
+        private HashSet<PixelPoint> Patches(HashSet<PixelPoint> free,double fraction,int salt,double scale,double rough,int min,int? cleanupOverride=null)
         {
             if(fraction<=0 || free.Count==0)return new();
             var selected=free.OrderBy(p=>PatchNoise(p,salt,scale,rough)).Take((int)(fraction*free.Count)).ToHashSet();
             var mask=new HashSet<PixelPoint>();
-            int cleanup=Studio?Dial("Cleanup"):52;
+            int cleanup=cleanupOverride??(Studio?Dial("Cleanup"):52);
             foreach(var p in selected)
             {
                 int count=0;

@@ -36,12 +36,13 @@ public sealed partial class MainWindow
 
         private Control PopulationOptions(Action update,Action replan)
         {
-            var stack=new StackPanel{Spacing=7};
+            var stack=new StackPanel{Spacing=7,Margin=new Thickness(0,0,9,0)};
             TextBlock Note(string s)=>new(){Text=s,FontSize=12,TextWrapping=TextWrapping.Wrap};
             var edit=new StackPanel{Spacing=5};
             stack.Children.Add(new TextBlock{Text="Population",Classes={"title"},FontSize=16});
             stack.Children.Add(Populate);
-            stack.Children.Add(Note("Each map uses its main land biome. Switch previews to edit the other world."));
+            var help=Note("Optional. Each map uses its main land biome. Switch previews to edit the other world.");
+            stack.Children.Add(help);
             stack.Children.Add(edit);
             edit.Children.Add(Biomes);edit.Children.Add(_selection);
             string[] labels=["Villages","Caves","Dungeons","Enemy density"];
@@ -72,7 +73,8 @@ public sealed partial class MainWindow
                 _loadingRates=true;
                 for(int i=0;i<4;i++)Rates[i].Value=_chances[Slot][i];
                 _loadingRates=false;
-                edit.IsEnabled=Populate.IsChecked==true;
+                edit.IsVisible=Populate.IsChecked==true;
+                help.IsVisible=!edit.IsVisible;
                 if(redraw)update();
             }
             _loadBiome=()=>Load(false);
@@ -82,7 +84,7 @@ public sealed partial class MainWindow
             Residents.IsCheckedChanged+=(_,_)=>update();
             Biomes.SelectionChanged+=(_,_)=>{if(!_loadingRates)Load();};
             Load();
-            return new ScrollViewer{Content=stack,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled};
+            return stack;
         }
 
         private static int RegionAt(Image map,Point point,Continent land)
@@ -99,7 +101,11 @@ public sealed partial class MainWindow
             if(Busy || Shown==null)return;
             int n=RegionAt(map,point,Shown);
             if(Requests==null)return;
-            if(n>=0)Biomes.SelectedIndex=Array.IndexOf(Kinds,Requests[n].Biome)-_offset;
+            if(n>=0)
+            {
+                _showPopulation();
+                Biomes.SelectedIndex=Array.IndexOf(Kinds,Requests[n].Biome)-_offset;
+            }
         }
 
         private WorldRequest[] _displayed;

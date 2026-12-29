@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Triforge.Editor.Engine;
+using Triforge.Editor.Controls;
 using Triforge.Modding;
 
 namespace Triforge.Editor.Views;
@@ -10,7 +11,7 @@ public sealed partial class MainWindow
     internal sealed partial class ShapeWindow
     {
         private bool Building=>Style=="Structures";
-        internal readonly ComboBox HouseTool=Options("Village house","Shop","Castle","Temple","Village block","Change height","Remove building","Change finish","Woodland hut","Add interiors","Open interior","Add villagers");
+        internal readonly ComboBox HouseTool=Options(["Village house","Shop","Castle","Temple","Village block","Change height","Remove building","Change finish","Woodland hut","Add interiors","Open interior","Add villagers","Change roof",..PieceNames]);
         internal readonly CheckBox People=new(){Content="Add villagers and shops",IsChecked=false};
         private void ResidentOption()
         {
@@ -44,7 +45,10 @@ public sealed partial class MainWindow
 
         private StackPanel StructureTools()
         {
-            HouseTool.SelectionChanged+=(_,_)=>Settings();
+            HouseTool.SelectionChanged+=(_,_)=>{
+                if(HouseTool.SelectedIndex>=13){_size.Value=1;Shape.SelectedIndex=HouseTool.SelectedIndex is 15 or 16 or 17 or 21?1:0;}
+                Settings();
+            };
             FinishChoice.SelectionChanged+=(_,_)=>Settings();
             ClearSite.IsCheckedChanged+=(_,_)=>{if(Building)Refresh();};
             ToolTip.SetTip(ClearSite,"Clear whole trees, brush and rocks from the lot and doorway. Turn off to keep existing scenery.");
@@ -63,16 +67,21 @@ public sealed partial class MainWindow
             int k=HouseTool.SelectedIndex;
             ShowHomeControls();
             Dedication.IsVisible=k==3;
-            Storeys.IsVisible=k is not (6 or 7 or 9 or 10 or 11);
-            ClearSite.IsVisible=k is not (6 or 7 or 9 or 10 or 11);
+            Storeys.IsVisible=k is not (6 or 7 or 9 or 10 or 11 or 12);
+            ClearSite.IsVisible=k is not (6 or 7 or 9 or 10 or 11 or 12);
             MakeHomes.IsVisible=k is 0 or 1 or 2 or 3 or 4 or 8;
             People.IsVisible=MakeHomes.IsVisible || k==9;
             ResidentOption();
-            FinishChoice.IsVisible=k is not (5 or 6 or 8 or 9 or 10 or 11);
-            RoofChoice.IsVisible=k is 0 or 1 or 4 && FinishChoice.SelectedIndex is not (1 or 2);
+            FinishChoice.IsVisible=k is not (5 or 6 or 8 or 9 or 10 or 11 or 12);
+            RoofChoice.IsVisible=k==12 || k is 0 or 1 or 4 && FinishChoice.SelectedIndex is not (1 or 2);
             EntryChoice.IsVisible=k is 0 or 1 or 8;
+            if(k>=13)Storeys.IsVisible=ClearSite.IsVisible=FinishChoice.IsVisible=false;
             _density.IsVisible=_amount.IsVisible=_shuffle.IsVisible=_protect.IsVisible=false;
             _note.Text=k switch {
+                25=>"Place the two walkable doorstep tiles just below a door.",
+                18=>"Place a two-tile door below a roof to fit its eaves. Doors are decorative.",
+                22=>"Place the village arch over a path. Allow six tiles across and two high. The centre stays open.",
+                >=13=>"Click or drag to build. Right-drag removes pieces. Open arches and paving are walkable. Doors are decorative.",
                 4=>"Draw a neighbourhood. Houses and shops face clear lanes. Height sets the tallest house.",
                 5=>"Pick a height, then touch a building. Its entrance and footprint stay in place.",
                 6=>"Touch a building to remove it and reveal its original ground.",
@@ -80,11 +89,12 @@ public sealed partial class MainWindow
                 8=>"Click for a woodland hut or drag for a wider lodge. Extra floors grow above the door.",
                 9=>"Draw over existing buildings to furnish and connect any that lack interiors.",
                 10=>"Click a linked building to edit its ground floor. Apply any new buildings first.",
+                12=>"Brush houses and shops to change just their roofs. Timber-only finishes keep their roofs.",
                 11=>"Draw over buildings to add residents and stock shops. Creates missing interiors and leaves existing residents alone.",
                 2=>"Click for a keep or drag a 12 × 7 lot or larger. Towers and a gate fit the span.",
                 3=>"Click for a shrine or drag an 8 × 6 lot or larger. The aisles grow with the temple.",
                 _=>"Click for a standard building or drag to size it. Extra floors grow upwards from the same foundation."};
-            _help.Text=k==6?"Removing a building unlinks its door. Its rooms are kept in the map tree.":
+            _help.Text=k>=13?"Right-drag removes a complete door, pillar or gate.":k==6?"Removing a building unlinks its door. Its rooms are kept in the map tree.":
                 k==10?"Use the floor buttons in the room to visit the other storeys or go outside.":
                 "Step onto a doorstep in Test play. To edit a building later, choose Open interior.";
         }
@@ -103,7 +113,7 @@ public sealed partial class MainWindow
                 if(!Inline)Close();return;
             }
             if(record)_townUndo.Push(_plots.ToArray());
-            _plots.Add(new(_regionErase?6:HouseTool.SelectedIndex,Storeys.SelectedIndex+1,
+            _plots.Add(new(_regionErase?(HouseTool.SelectedIndex>=13?99:6):HouseTool.SelectedIndex,Storeys.SelectedIndex+1,
                 RoofChoice.SelectedIndex,EntryChoice.SelectedIndex,FinishChoice.SelectedIndex,new(_mask),_lotId??Guid.NewGuid().ToString("N")));
             _mask.Clear();
         }
@@ -143,6 +153,32 @@ public sealed partial class MainWindow
             return best;
         }
 
+        private bool _lotWarning;
+        private void ClearLotWarning()
+        {
+            if(!_lotWarning)return;
+            _lotWarning=false;
+            var old=CanvasMap.Overlay;
+            CanvasMap.Overlay=null;
+            (old as IDisposable)?.Dispose();
+            _count.ClearValue(TextBlock.ForegroundProperty);
+        }
+
+        private void ShowLotWarning(IEnumerable<PixelPoint> footprint,PixelPoint? obstruction)
+        {
+            var mask=new Picture(_width,_height);
+            foreach(var p in footprint)
+            {
+                if((uint)p.X>=_width || (uint)p.Y>=_height)continue;
+                int at=(p.Y*_width+p.X)*4;
+                mask.Bgra[at]=36;mask.Bgra[at+1]=44;mask.Bgra[at+2]=245;
+                mask.Bgra[at+3]=(byte)(p==obstruction?236:110);
+            }
+            CanvasMap.Overlay=Bitmaps.From(mask);
+            _count.Foreground=Ui.Bad;
+            _lotWarning=true;
+        }
+
         private void PlanStructures()
         {
             HomeLots.Clear();
@@ -180,17 +216,25 @@ public sealed partial class MainWindow
                 if(m?.Design==null)return m??new(map[p.Y,p.X],0);
                 return m with {Tile=m.Under,Foot=0,Terrain=m.Design.Ground,Stamp=null,Under=-1,Crown=-1,Design=null};
             }
+            string reason=null;
+            PixelPoint? obstruction=null;
+            bool Reject(string message){reason=message;return false;}
             bool Place(House h)
             {
-                if(h.X<0 || h.X+h.Width>_width || h.Top<0 || h.Front+1>=_height)return false;
+                reason=null;
+                obstruction=null;
+                if(h.X<0 || h.X+h.Width>_width || h.Top<0 || h.Front+1>=_height)
+                    return Reject($"Move inward. Allow {h.Width} × {h.Front-h.Top} tiles plus two rows for the entrance.");
                 var site=new SiteWork();
                 int rise=Ground(new(h.X,h.Front-1)).Rise;
                 foreach(var p in Reserve(h))
                 {
+                    obstruction=p;
                     bool retainedDoor=old.TryGetValue(h.Id,out var prior) && p.Y>=prior.Front && prior.Step(p.X);
-                    if(occupied.Contains(p) || blocked.Contains(p) && !retainedDoor)return false;
+                    if(occupied.Contains(p) || blocked.Contains(p) && !retainedDoor)return Reject("Blocked by a building, event, crossing or start point.");
                     var m=Ground(p);
-                    if(m.Rise!=rise || m.Surface>0 || m.Crossing!=null || m.Cascade!=null)return false;
+                    if(m.Rise!=rise || m.Ramp && !m.Trail)return Reject("Choose flat ground away from slopes.");
+                    if(m.Surface>0 || m.Crossing!=null || m.Cascade!=null)return Reject("Move away from water, cliffs and crossings.");
                     bool replacing=_known.GetValueOrDefault(p)?.Design!=null;
                     if(ClearSite.IsChecked==true && !replacing)
                     {
@@ -214,6 +258,7 @@ public sealed partial class MainWindow
                 PlanVillage(blocked,occupied,upper,natural,present,sites,Place,Reserve);
             else foreach(var b in _plots)
             {
+                if(b.Kind>=13)continue;
                 int kind=b.Kind==8?0:b.Kind;missed=0;
                 int Finish(int k,int x,int y)
                 {
@@ -222,12 +267,18 @@ public sealed partial class MainWindow
                     int pick=Fleck(x,y,81)%4;
                     return k switch {1=>pick==0?3:4,2=>pick==0?6:pick==1?5:8,3=>pick==0?6:pick==1?5:7,_=>pick};
                 }
-                if(kind is 5 or 6 or 7 or 9 or 11)
+                if(kind is 5 or 6 or 7 or 9 or 11 or 12)
                 {
                     var touched=present.Values.Where(h=>h.Cells().Any(b.Area.Contains)).ToArray();
                     foreach(var h in touched)
                     {
                         if(kind is 9 or 11){connect.Add(h.Id);if(kind==11)populate.Add(h.Id);continue;}
+                        if(kind==12)
+                        {
+                            if(h.Kind<2 && h.Finish is not (1 or 2))
+                                present[h.Id]=h with{Roof=b.Roof>0?b.Roof:1+Fleck(h.X,h.Front,19)%3};
+                            continue;
+                        }
                         present.Remove(h.Id);occupied.ExceptWith(Reserve(h));
                         if(kind==6)continue;
                         var replacement=kind==7?h with {Finish=Finish(h.Kind,h.X,h.Front)}:h with {Floors=b.Floors};
@@ -273,7 +324,11 @@ public sealed partial class MainWindow
                     int left=click?r.X-w/2:r.X;
                     int front=click?r.Y:r.Y+depth;
                     var h=new House(left,front,span,depth,kind,b.Floors,Roof(left,front),kind>=2?0:b.Door,b.Key,Finish(kind,left,front));
-                    if(!Place(h))missed++;
+                    if(!Place(h))
+                    {
+                        missed++;
+                        if(Inline && b==_plots[^1])ShowLotWarning(Reserve(h),obstruction);
+                    }
                 }
             }
             // Only final, accepted buildings spend their clearing work. A
@@ -343,11 +398,15 @@ public sealed partial class MainWindow
             if(cleared>0)_structureStatus+=$"\nClears {cleared} tile{(cleared==1?"":"s")} of scenery.";
             int inside=HomeLots.Sum(h=>h.Floors);
             if(inside>0)_structureStatus+=$"\n{inside} linked interior floor{(inside==1?"":"s")}";
-            if(missed>0)_structureStatus+=ClearSite.IsChecked!=true
+            if(_lotWarning)
+                _structureStatus=(reason??(ClearSite.IsChecked==true?"Choose open ground with a clear doorway.":"Enable Clear site to replace scenery."))+
+                    (changes>0?" Earlier buildings can still be applied.":"");
+            else if(missed>0)_structureStatus+=ClearSite.IsChecked!=true
                 ?"\nTurn on Clear site to replace trees, bushes and rocks."
                 :_plots.LastOrDefault()?.Kind==4
                     ?$"\nSkipped {missed} blocked lot{(missed==1?"":"s")}. Entrances need clear ground."
                     :"\nLeave level ground at the front and space above the roof.";
+            if(_plots.Any(b=>b.Kind>=13))PlanPieces(occupied,blocked,map,upper);
         }
     }
 }

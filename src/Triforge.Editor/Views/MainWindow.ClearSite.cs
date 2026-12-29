@@ -63,6 +63,7 @@ public sealed partial class MainWindow
         {
             var map=_w.Painted;
             var at=_known.GetValueOrDefault(p);
+            if(at?.Piece!=null)return false;
             int above=upper[p.Y,p.X];
             if(above>=0 && !work.Tops.ContainsKey(p) && above!=at?.Crown && above!=at?.Detail)
             {

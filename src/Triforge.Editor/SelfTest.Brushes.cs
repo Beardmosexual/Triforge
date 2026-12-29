@@ -96,6 +96,18 @@ internal static partial class SelfTest
         }
         if(Environment.GetCommandLineArgs().Contains("--refine"))
         {
+            if(Environment.GetCommandLineArgs().Contains("--legacy-edges"))
+            {
+                // Simulate older block-filled terrain in a disposable, saved blend field.
+                var legacyMarks=w.DecorModel.Depth.Values.Single(m=>m.Values.Any(v=>v.Terrain=="auto:lake"));
+                foreach(var (key,mark) in legacyMarks.ToArray())
+                {
+                    if(mark.Terrain is not ("auto:lake" or "auto:path"))continue;
+                    int tile=mark.Terrain=="auto:lake"?717:198;
+                    w.OpenTiles[key>>16,key&65535]=tile;
+                    legacyMarks[key]=mark with{Tile=tile};
+                }
+            }
             foreach(string style in new[]{"Lake","Dirt path"})
             {
                 var originalMap=(int[,])w.OpenTiles.Clone();
@@ -221,6 +233,8 @@ internal static partial class SelfTest
             w.SetLayer(EditLayer.Upper); w.SetTool(PaintTool.Eraser); Drag(map,0,2,12,2); Drag(map,0,3,12,3); Drag(map,0,4,12,4); w.SetLayer(EditLayer.Lower);
             w.TestSetBrush(new[,]{{52}}); w.SetTool(PaintTool.Rectangle); Drag(map,0,0,29,29); w.SetTool(PaintTool.Pencil);
             var original=(int[,])w.OpenTiles.Clone();
+            if(Environment.GetCommandLineArgs().Contains("--darkart")) { DarkArtTest(w,folder,assets,log);return; }
+            if(Environment.GetCommandLineArgs().Contains("--overview")) { OverviewTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--replace-world")) { ReplaceWorldTest(w,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--darkworld")) { DarkWorldTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--continents")) { ContinentTest(w,folder,assets,log);return; }
@@ -278,14 +292,31 @@ internal static partial class SelfTest
                     Check(w.GenerateMode.IsChecked==true && w.Shapes==null && w.WorldDialog==null && w.DungeonTool==null,"Return from "+tool);
                 }
                 ClickMode(w.GeneratorButtons["Wilderness"]);
-                Check(w.Shapes is {Inline:true} && w.Shapes.Style=="Wilderness","Wilderness opens landscape painting");
+                Check(w.Shapes is {Inline:true,AreaGenerator:true} && w.Shapes.Style=="Wilderness" && w.GenerateMode.IsChecked==true,"Wilderness stays in Generate");
                 w.TestKey(Avalonia.Input.Key.Escape);Pause();
+                Check(w.GeneratorButtons.Count>0 && w.GenerateMode.IsChecked==true,"Return from Wilderness to Generate");
                 ClickMode(w.StampMode);
                 w.TestKey(Avalonia.Input.Key.T); Pause(); var dialog=w.Shapes;
                 Check(dialog is {Inline:true} && !dialog.IsVisible && map.PaintDraft==dialog.CanvasMap,"T opens the material panel on the map");
                 Pump(dialog.SamplesReady);
                 var missing=dialog.Material.Items.Cast<string>().Except(dialog.Samples.Keys).ToList();
                 Check(missing.Count==0 && dialog.Samples.Count>=10,"Paint samples cover all "+dialog.Samples.Count+" materials including stamps "+string.Join(",",missing));
+                foreach(string shortcut in new[]{"Saplings","Wildflowers","Ferns"})
+                {
+                    var tile=dialog._quick[shortcut];
+                    tile.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Pump(dialog.Pending);Pause();
+                    Check(dialog.Samples.ContainsKey(shortcut) && dialog.BrushKey==shortcut && tile.IsChecked==true &&
+                        dialog.Instant==(shortcut=="Saplings") && dialog.ApplyButton.IsVisible!=dialog.Instant,
+                        shortcut+" selects its material, sample and stroke mode");
+                }
+                ClickMode(w.CanvasLayout);
+                dialog.BrowseBrushes();Pause();
+                Check(dialog._quick["Saplings"].IsVisible,"Canvas first can browse Nature shortcuts");
+                dialog._quick["Saplings"].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Pump(dialog.Pending);Pause();
+                Check(dialog.Instant && !dialog._quick["Saplings"].IsEffectivelyVisible && dialog.MapHint.Contains("Saplings"),"Return to canvas with the selected brush");
+                ClickMode(w.LibraryLayout);
                 dialog._instant.IsChecked=false;
                 dialog.Material.SelectedItem="Dirt path";
                 dialog.Shape.SelectedIndex=0;

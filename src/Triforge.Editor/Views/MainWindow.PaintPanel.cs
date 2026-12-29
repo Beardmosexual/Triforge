@@ -19,7 +19,7 @@ public sealed partial class MainWindow
     internal Task PaintCommit = Task.CompletedTask;
     private string _lastMaterial = "Dirt path";
 
-    private void StartPaint(string style=null, ShapeWindow previous=null)
+    private void StartPaint(string style=null, ShapeWindow previous=null,bool build=false)
     {
         HideGenerators();
         if (!TerrainTools) { SetTool(PaintTool.Terrain); return; }
@@ -29,7 +29,7 @@ public sealed partial class MainWindow
             return;
         }
         if (Shapes!=null || _painting || _picking || !CanPaint || EventsOn || _after || _mirrorView || _typesView) return;
-        var draft = Shapes = new ShapeWindow(this,inline:true);
+        var draft = Shapes = new ShapeWindow(this,inline:true,build:build,generator:style is "Wilderness" or "Polish field"?style:null);
         draft.ConfigurePaint(style ?? _lastMaterial, previous);
         _paintBar.Children[0].IsVisible=false;
         _paintBar.Children.Add(draft.PaintBar);
@@ -48,10 +48,18 @@ public sealed partial class MainWindow
         UpdateHint();
     }
 
+    private void CancelDraft()
+    {
+        bool returnToGallery=Shapes is {AreaGenerator:true};
+        LeavePaint();
+        if(returnToGallery && Shapes==null)ShowGenerators();
+    }
+
     private void LeavePaint()
     {
         if (_committingPaint || Shapes is not { Inline:true } draft) return;
-        _lastMaterial=draft.Style;
+        draft.ClearBuildingPreview();
+        if(!draft.AreaGenerator && !draft.BuildWorkspace)_lastMaterial=draft.BrushKey;
         Shapes=null;
         _map.PaintDraft=null;
         (draft.CanvasMap.Overlay as IDisposable)?.Dispose();
@@ -74,7 +82,7 @@ public sealed partial class MainWindow
     {
         if (Shapes is not {Inline:true} draft || _committingPaint) return;
         if(e.Key==Key.Tab && _canvasFirst){_collapsed=!_collapsed;ArrangeWorkspace();}
-        else if(e.Key==Key.Escape) LeavePaint();
+        else if(e.Key==Key.Escape) CancelDraft();
         else if(e.Key==Key.Z && e.KeyModifiers.AsCtrl()==KeyModifiers.Control) draft.UndoPaint();
         else if(e.Key==Key.Y && e.KeyModifiers.AsCtrl()==KeyModifiers.Control && draft.Instant) PaintCommit=FinishPaint(true,false,true);
         else if(e.Key==Key.S && e.KeyModifiers.AsCtrl()==KeyModifiers.Control && draft.Instant) _=SaveAsk();
@@ -113,7 +121,7 @@ public sealed partial class MainWindow
 
     internal sealed partial class ShapeWindow
     {
-        internal readonly bool Inline;
+        internal readonly bool Inline,AreaGenerator;
         internal readonly Control PaintPanel;
         internal Control PaintBar;
         private readonly List<ToggleButton> _modes=new();
@@ -123,8 +131,9 @@ public sealed partial class MainWindow
         internal readonly CheckBox _instant=new(){Content="Apply each stroke",IsChecked=true};
         internal readonly Dictionary<string,ToggleButton> _quick=new();
         internal bool Instant=>_instant.IsVisible && _instant.IsChecked==true && !Refining;
-        internal string MapHint=>Instant ? $"{Style} · Drag to paint · Ctrl+Z undo · Esc finish" :
-            $"{Style} · Drag to add · Right-drag to subtract · Enter apply · Esc cancel";
+        internal string MapHint=>Building && HouseTool.SelectedIndex>=13?"Drag to build · Right-drag to remove pieces · Enter apply · Esc cancel":Building?"Click to place · Drag to size · Right-click to remove · Enter apply · Esc cancel":
+            Polishing?"Review the field · Enter apply · Esc cancel":Instant ? $"{BrushLabel} · Drag to paint · Ctrl+Z undo · Esc finish" :
+            $"{BrushLabel} · Drag to add · Right-drag to subtract · Enter apply · Esc cancel";
 
         internal void UndoPaint()
         {
@@ -135,9 +144,19 @@ public sealed partial class MainWindow
         internal void ConfigurePaint(string style,ShapeWindow previous)
         {
             SamplesReady=PrepareSamples(previous);
-            if(_styles.Contains(style))Material.SelectedItem=style;
+            if(!BuildWorkspace && !AreaGenerator && NatureBrushes.ContainsKey(style) && CanPick(style))PickBrush(style);
+            else if(_styles.Contains(style))Material.SelectedItem=style;
             if(previous!=null)
             {
+                if(style=="Biome brush")
+                {
+                    DarkCollection.SelectedIndex=previous.DarkCollection.SelectedIndex;
+                    Species.SelectedIndex=previous.Species.SelectedIndex;
+                    GrovePicker.SelectedIndex=previous.GrovePicker.SelectedIndex;
+                    ReplaceCover.IsChecked=previous.ReplaceCover.IsChecked;
+                    ClosePlanting.IsChecked=previous.ClosePlanting.IsChecked;
+                }
+                _instant.IsChecked=previous._instant.IsChecked;
                 Shape.SelectedIndex=previous.Shape.SelectedIndex;
                 _size.Value=previous._size.Value;
                 _density.Value=previous._density.Value;
@@ -152,13 +171,14 @@ public sealed partial class MainWindow
 
         private void UpdatePaintPanel()
         {
-            _instant.IsVisible=Style is "Dirt path" or "Lake" or "Cliff" or "Grove" or "Meadow" or "Bushes & rocks" or "Local ground" or "Tile pattern" or "Water only";
+            _instant.IsVisible=Style=="Biome brush" && Species.SelectedIndex is 27 or 28 or 29 or 31 || Style is "Dirt path" or "Lake" or "Cliff" or "Grove" or "Meadow" or "Bushes & rocks" or "Local ground" or "Tile pattern" or "Water only";
             foreach(var (name,button) in _quick)
             {
-                button.IsChecked=Style==name;
-                _tints[name](Style==name);
+                button.IsChecked=BrushKey==name;
+                _tints[name](BrushKey==name);
             }
-            _paintingWith.Text=Style;
+            _paintingWith.Text=AreaGenerator || BuildWorkspace?Style:(Instant?"Direct  /  ":"Draft  /  ")+BrushLabel;
+            ToolTip.SetTip(_paintingWith,MapHint);
             _closePaint.Content=Instant?"Done":"Cancel";
             ApplyButton.IsVisible=!Instant;
             _savePaint.IsVisible=Instant;
@@ -179,7 +199,7 @@ public sealed partial class MainWindow
                 _w._map.HoverOffset=new PixelPoint(-n/2,-n/2);
                 _w._map.InvalidateVisual();
             }
-            _help.Text=Instant?"Drag to paint. Turn off Apply each stroke to combine shapes or subtract with right-drag.":_help.Text;
+            _help.Text=Instant?"Release to apply. Ctrl+Z undoes a stroke. Turn off Apply each stroke to work in a draft.":_help.Text;
             if(_w.Shapes==this) _w.UpdateHint();
         }
 
@@ -188,7 +208,7 @@ public sealed partial class MainWindow
             var quick=new Grid { ColumnDefinitions=new("*,*,*"),RowDefinitions=new("Auto,Auto,Auto,Auto,Auto,Auto") };
             void Add(string style,string caption,string path,string color)
             {
-                if(!_styles.Contains(style))return;
+                if(!CanPick(style))return;
                 _symbols[style]=(path,caption);
                 var tint=new SolidColorBrush(Color.Parse(color));
                 var symbol=Ui.Icon((path,true),20,tint);
@@ -199,7 +219,7 @@ public sealed partial class MainWindow
                 Grid.SetColumn(b,_quick.Count%3);
                 Grid.SetRow(b,_quick.Count/3);
                 ToolTip.SetTip(b,style);
-                b.Click+=(_,_)=>{Material.SelectedItem=style;b.IsChecked=true;_w._map.Focus();};
+                b.Click+=(_,_)=>PickBrush(style);
                 _quick.Add(style,b);
                 quick.Children.Add(b);
             }
@@ -209,6 +229,9 @@ public sealed partial class MainWindow
             Add("Grove","Grove","M12 2 L4 12 H8 L2 18 H22 L16 12 H20 Z M12 18 V23","#80d9a0");
             Add("Meadow","Meadow","M4 20 Q6 12 2 8 Q10 11 11 18 Q11 9 17 3 L15 15 L22 10 L18 20 Z","#c0db76");
             Add("Biome brush","Biome","M3 20 L2 6 L9 3 L16 6 L22 3 V18 L16 21 L9 18 Z M9 3 V18 M16 6 V21","#c3adff");
+            Add("Saplings","Saplings","M12 22V10M12 14Q2 14 2 4Q12 4 12 14M12 17Q22 17 22 7Q12 7 12 17","#91dc83");
+            Add("Wildflowers","Flowers","M12 22V12M12 12Q0 13 5 5Q10 0 12 9Q14 0 19 5Q24 13 12 12","#ffb4df");
+            Add("Ferns","Ferns","M12 22V2M12 18L3 12M12 18L21 12M12 12L5 6M12 12L19 6","#8bd791");
             Add("Hills & ramps","Hills / ramps","M1 20L9 5L14 12L18 8L23 20ZM6 11L9 12L12 10","#c4da89");
             Add("Waterfalls","Falls","M2 3H17V14L22 19H16Q13 16 10 19T3 19M6 3V14L3 16M12 4V13","#80deff");
             Add("Bridges & tunnels","Crossings","M2 8Q12 3 22 8M2 12Q12 7 22 12M4 7V16M20 7V16M8 6V10M15 6V10M2 20Q6 17 10 20T18 20","#e6b485");
@@ -251,8 +274,20 @@ public sealed partial class MainWindow
             _sketchRow.Children.RemoveAt(0);
             tools.Children.RemoveAt(0);
             tools.Children.RemoveAt(0);
-            LibraryControls(tools,quick);
-            tools.Children.Insert(tools.Children.IndexOf(_protect),_instant);
+            if(BuildWorkspace)
+            {
+                tools.Children.RemoveAt(0);
+                tools.Children.Remove(Material);
+                tools.Children.Insert(0,BuildCatalog());
+            }
+            else if(AreaGenerator)
+            {
+                tools.Children.RemoveAt(0); // Paint with
+                tools.Children.Remove(Material);
+                tools.Children.Insert(0,Head("Generate  /  "+Style));
+            }
+            else LibraryControls(tools,quick);
+            ToolTip.SetTip(_instant,"On applies when you release. Off lets you combine strokes and right-drag to subtract before Apply.");
             _instant.IsCheckedChanged+=(_,_)=>{
                 if(_instant.IsChecked==true && _undo.Count>0)
                 {
@@ -267,14 +302,17 @@ public sealed partial class MainWindow
                 _w.LeavePaint();
                 _w.SetTool(PaintTool.Terrain);
             });
-            sample.IsVisible=_w.CanTerrain;
+            sample.IsVisible=!BuildWorkspace && !AreaGenerator && _w.CanTerrain;
             ToolTip.SetTip(sample,"Right-drag a 3 × 3 or 5 × 3 tile block, then drag to grow connected terrain.");
             tools.Children.Add(sample);
             tools.Margin=new Thickness(0,0,6,0);
             cancel.MinWidth=102;
             ApplyButton.Content="Apply";
             ApplyButton.MinWidth=138;
-            var footer=Row(cancel,ApplyButton);
+            tools.Children.Remove(_count);
+            ApplyButton.Foreground=Ui.GoldInk;
+            var footer=new StackPanel{Spacing=5,Children={_instant,new ScrollViewer{Content=_count,MaxHeight=96,
+                HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled},Row(cancel,ApplyButton)}};
             footer.Margin=new Thickness(0,8,0,0);
             return new Border { Width=304,Padding=new Thickness(10),Background=Ui.Island,Child=new DockPanel {
                 Children={ Docked(footer,Dock.Bottom), new ScrollViewer { Content=tools,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled } }

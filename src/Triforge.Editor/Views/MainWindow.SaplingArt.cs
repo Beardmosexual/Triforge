@@ -12,6 +12,7 @@ public sealed partial class MainWindow
         // sprigs and newly drawn stems. Only the centre bottom tile is solid.
         internal uint[] Sapling(int family,int variant)
         {
+            if(ClassicDark && family>=8)return ClassicTree(48,48);
             var key=(family,2,variant);
             if(_groveImages.TryGetValue(key,out var cached))return cached;
             var parent=RegionalTree(family,variant,crownOnly:true);

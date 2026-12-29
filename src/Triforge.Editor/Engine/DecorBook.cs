@@ -55,7 +55,10 @@ public sealed class DecorBook
         [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] int RefineBase=0,
         [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] Triforge.Modding.BookWaterfall Cascade=null,
         [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] Building Design=null,
-        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] byte[] TreeDepth=null);
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] byte[] TreeDepth=null,
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] bool ClassicDark=false,
+        [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] Module Piece=null);
+    public sealed record Module(int Type,int Ground,int Panel=0);
     public sealed record Building(int Kind,int Floors,int Roof,int Door,int Depth,string Ground,
         [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] int Finish=0,
         [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] int Home=0);
@@ -73,7 +76,8 @@ public sealed class DecorBook
         [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public List<RoomPair> Interiors {get;set;}
     }
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public List<Pair> WorldPairs { get; set; }
-    [JsonIgnore] public bool IsEmpty => Objects.Count == 0 && Terrain.Count == 0 && Groups.Count == 0 && Depth.Count == 0 && Runs.Count == 0 && !(WorldPairs?.Count>0);
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] public Dictionary<string,int[]> WorldGuards { get; set; }
+    [JsonIgnore] public bool IsEmpty => Objects.Count == 0 && Terrain.Count == 0 && Groups.Count == 0 && Depth.Count == 0 && Runs.Count == 0 && !(WorldPairs?.Count>0) && !(WorldGuards?.Count>0);
 
     private static readonly JsonSerializerOptions s_json = new() { WriteIndented = true };
 

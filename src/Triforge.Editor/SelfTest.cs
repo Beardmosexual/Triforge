@@ -84,6 +84,23 @@ internal static partial class SelfTest
                 foreach (var c in root.Children.Take(4)) Log($"   {c.Name}" + (c.Children.Count > 0 ? $" ({string.Join(", ", c.Children.Take(6).Select(x => x.Name))})" : ""));
             }
             Snap(w, Path.Combine(folder, "win_start.png"));
+            if(Environment.GetCommandLineArgs().Contains("--overview-native"))
+            {
+                Pump(w.Open(w.Maps[0].Children[0].Children.First(m=>m.Kind==MapKind.Area)));
+                w.OverviewTab.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Avalonia.Controls.Button.ClickEvent));
+                var overview=w._overview;
+                for(int world=0;world<2;world++)
+                {
+                    overview.Picker.SelectedIndex=world;
+                    Pump(overview.Pending);Pump(Task.Delay(120));
+                    var sheets=overview.View.World.Maps;
+                    Snap(w,Path.Combine(folder,"native-"+world+".png"));
+                    Log(overview.View.World.Name+" rendered "+sheets.Count(m=>m.Image!=null)+" / "+sheets.Count);
+                    foreach(var m in sheets.Where(m=>m.Image==null))Log(m.Title+" "+string.Join(" ",m.Warnings));
+                    if(sheets.Any(m=>m.Image==null) || sheets.Sum(m=>m.Box.Width*m.Box.Height)!=256*256)throw new Exception("Missing native artwork");
+                }
+                w.ShowEditor();
+            }
 
             // the editor's reading of the overworld = the game's (the engine's, of the file it loaded)
             {
@@ -382,12 +399,15 @@ internal static partial class SelfTest
     private static void Properties(MainWindow w, string folder, Action<string> Log)
     {
         void Settle() { for (int i = 0; i < 30; i++) Pump(Task.Delay(20)); }
-        void Pick(EventWindow win, string label, Func<string, bool> item, int nth = 0)
+        void Pick(EventWindow win, string label, Func<string, bool> item, int nth = 0, int? value = null)
         {
             var l = win.GetVisualDescendants().OfType<TextBlock>().Where(t => t.Text == label && t.Parent is Grid).ElementAt(nth);
             var box = ((Grid)l.Parent).Children.OfType<ComboBox>().First();
             var items = box.ItemsSource.Cast<string>().ToList();
-            box.SelectedIndex = items.FindIndex(x => item(x));
+            int pick=value is int id && win.TestChoiceIds.TryGetValue(box,out var ids)
+                ? Array.IndexOf(ids,id) : items.FindIndex(x=>item(x));
+            if(pick<0)throw new InvalidOperationException("Missing property choice: "+label);
+            box.SelectedIndex=pick;
             Dispatcher.UIThread.RunJobs();
         }
         var t = w.Tables;
@@ -398,7 +418,7 @@ internal static partial class SelfTest
         var model = new MapProperties(new GameDataFile(file));
         byte darkColours = model.Get("kOverworldBgPalettes", 0x5b), oldColours = model.Get("kOverworldBgPalettes", 0x2c);
         // cancelled: nothing changes
-        w.TestPropertiesWindow = win => { win.Show(); win.ShowTab(2); Dispatcher.UIThread.RunJobs(); Pick(win, "Colours", x => x.StartsWith($"Colours {darkColours} ")); win.Close(); };
+        w.TestPropertiesWindow = win => { win.Show(); win.ShowTab(2); Dispatcher.UIThread.RunJobs(); Pick(win, "Colours", null,value:darkColours); win.Close(); };
         Pump(w.EditProperties());
         Log($"properties: cancelled: colours {(w.PropsModel.Get("kOverworldBgPalettes", 0x2c) == oldColours ? "the same" : "CHANGED")}");
         SavePng(Bitmaps.From(w.OpenPicture.Picture), Path.Combine(folder, "props_area_before.png"));
@@ -407,11 +427,11 @@ internal static partial class SelfTest
             win.Show();
             for (int i = 0; i < win.TabCount; i++) { win.ShowTab(i); Snap(win, Path.Combine(folder, $"props_area_{i}.png")); }
             win.ShowTab(0); Dispatcher.UIThread.RunJobs();
-            Pick(win, "The signs say", x => x.StartsWith("020 "));
+            Pick(win, "The signs say", null,value:0x20);
             win.ShowTab(1); Dispatcher.UIThread.RunJobs();
             Pick(win, "Music", x => x == Engine.Events.Words(MusicTrack.Kakariko.ToString()));
             win.ShowTab(2); Dispatcher.UIThread.RunJobs();
-            Pick(win, "Colours", x => x.StartsWith($"Colours {darkColours} "));
+            Pick(win, "Colours", null,value:darkColours);
             win.TestOk();
         };
         Pump(w.EditProperties());
@@ -428,14 +448,14 @@ internal static partial class SelfTest
             for (int i = 0; i < win.TabCount; i++) { win.ShowTab(i); Snap(win, Path.Combine(folder, $"props_room_{i}.png")); }
             win.ShowTab(0); Dispatcher.UIThread.RunJobs();
             Checks(win).First(c => (c.Content as string)?.StartsWith("Dark") == true).IsChecked = true;
-            Pick(win, "Floor", x => x.StartsWith("Floor 3 "));
+            Pick(win, "Floor", null,value:3);
             win.ShowTab(1); Dispatcher.UIThread.RunJobs();
-            Pick(win, "Colours", x => x.StartsWith($"Colours {w.PropsModel.Header(0xc9)[1]} "));
+            Pick(win, "Colours", null,value:w.PropsModel.Header(0xc9)[1]);
             win.ShowTab(2); Dispatcher.UIThread.RunJobs();
             Checks(win).First().IsChecked = true;
-            Pick(win, "Telepathic tile says", x => x.StartsWith("020 "));
+            Pick(win, "Telepathic tile says", null,value:0x20);
             win.ShowTab(3); Dispatcher.UIThread.RunJobs();
-            Pick(win, "Leads to", x => x.Contains("(105)"));
+            Pick(win, "Leads to", null,value:5);
             win.TestOk();
             h = w.PropsModel.Header(0x104);
         };
@@ -469,6 +489,7 @@ internal static partial class SelfTest
         bool saved = w.Save();
         var back = new MapProperties(new GameDataFile(file));
         var backT = new EventTables(new GameDataFile(file));
+        if(!saved || back.Get("kOverworldBgPalettes",0x2c)!=darkColours)throw new Exception("Palette did not survive save and resize");
         Log($"properties: saved {saved}; read back: colours {back.Get("kOverworldBgPalettes", 0x2c) == darkColours}, music {(back.Get("kOwMusicSets", 0x2c) & 0xf) == (int)MusicTrack.Kakariko}, room header {back.Header(0x104).AsSpan().SequenceEqual(h)}, sign {backT.Signs.Get("kOverworld_SignText", 0x2c):X3}, layout of 2B {backT.Layout.Get("kOverworldMapIsSmall", 0x2b)}; open the saved file with --maps a:2a to see the game draw it");
     }
 

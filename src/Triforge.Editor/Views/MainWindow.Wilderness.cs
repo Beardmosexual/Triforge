@@ -18,6 +18,9 @@ public sealed partial class MainWindow
             MaxDropDownHeight=350,HorizontalAlignment=HorizontalAlignment.Stretch };
         internal readonly ComboBox Climate=Options("Mixed woodland","Birch forest","Cherry grove","Ancient forest","Marshland","Rocky uplands","Dry scrub","Flower meadow","Dark World · Skull Woods","Dark World · Death Mountain","Dark World · Misery Mire","Dark World · Crystal fen","Volcanic badlands");
         internal readonly ComboBox Species=Options("Birch","Cherry blossom","Ancient oak","Woodland tree","Bushes","Wildflowers","Ferns","Vines","Moss","Boulders","Lily pads","Cattails","Dirty grass","Dry dirt","Rocky ground","Gravel","Sand","Mud","Swamp water","Crystal growth","Magenta spring","Pink spectral flowers","Blue spectral flowers","Crystal seams","Giant mushrooms","Veined stones","Jewel bushes","Biome trees","Biome bushes","Biome stones","Cliff growth","Saplings","Lava pool");
+        internal readonly CheckBox ReplaceCover=new(){Content="Replace grass and flowers",IsChecked=true};
+        internal readonly CheckBox ClosePlanting=new(){Content="Allow closer planting"};
+        private string _plantReason;
         internal readonly ComboBox GrovePicker=Options("Match terrain");
         internal readonly ComboBox Scope=Options("Trees, plants and ground","Plants only","Trees only","Ground only","Bushes, stones and cliffs");
         private readonly RadioButton _whole=new(){Content="Whole field",IsChecked=true,GroupName="WildernessArea"};
@@ -89,8 +92,12 @@ public sealed partial class MainWindow
             _genPanel.Children.Add(_mode);
             GrovePicker.ItemsSource=Climate.Items.Cast<string>().Prepend("Match terrain").ToArray();
             GrovePicker.SelectedIndex=0;
+            ReplaceCover.IsCheckedChanged+=(_,_)=>Refresh();
+            ClosePlanting.IsCheckedChanged+=(_,_)=>Refresh();
+            ToolTip.SetTip(ReplaceCover,"Replace only generated, walkable ground cover under a new plant. Stamps, roads and structures stay protected.");
+            ToolTip.SetTip(ClosePlanting,"Allow planting beside rocks and banks. Keep paths, events and narrow crossings clear.");
             GrovePicker.SelectionChanged+=(_,_)=>{if(GrovePicker.SelectedIndex>=0){Settings();Refresh();}};
-            _biomePanel=new StackPanel{Spacing=3,Children={Species,GrovePicker,_genPanel}};
+            _biomePanel=new StackPanel{Spacing=3,Children={Species,GrovePicker,ReplaceCover,ClosePlanting,_genPanel}};
             Climate.SelectionChanged+=(_,_)=>{
                 if(Climate.SelectedIndex<0)return;
                 _updating=true;
@@ -113,7 +120,7 @@ public sealed partial class MainWindow
             WildSeed.ValueChanged+=(_,_)=>{if(!_updating){_treePass=_plantPass=_soilPass=_seamPass=0;Settings();Refresh();}};
             _whole.IsCheckedChanged+=(_,_)=>{Settings();if(!_dragging)Refresh();};
             Scope.SelectionChanged+=(_,_)=>{if(_updating)return;Settings();if(_refineMode)Refresh();};
-            Species.SelectionChanged+=(_,_)=>{if(Species.SelectedIndex==31)_size.Value=5;else if((Species.SelectedIndex<4 || Species.SelectedIndex is 24 or 27) && _size.Value<9)_size.Value=9;Settings();Refresh();};
+            Species.SelectionChanged+=(_,_)=>{if(Species.SelectedIndex==31)_size.Value=3;else if((Species.SelectedIndex<4 || Species.SelectedIndex is 24 or 27) && _size.Value<9)_size.Value=9;Settings();Refresh();};
             return _biomePanel;
         }
         private void BiomeSettings()
@@ -123,6 +130,7 @@ public sealed partial class MainWindow
             _genPanel.IsVisible=Generating;
             Species.IsVisible=!Generating;
             GrovePicker.IsVisible=!Generating && Species.SelectedIndex is >=27 and <=31;
+            ReplaceCover.IsVisible=ClosePlanting.IsVisible=UsingBiome && !Generating && Species.SelectedIndex is 27 or 28 or 29 or 31;
             if(UsingBiome)_protect.IsVisible=false;
             bool whole=Generating && _whole.IsChecked==true;
             _sketchRow.IsVisible=_drawTitle.IsVisible=Shape.IsVisible=!whole && !Polishing;
@@ -145,7 +153,7 @@ public sealed partial class MainWindow
                     27=>"Choose a biome or follow the ground. Paint a patch at least 4 × 5 tiles for a tree.",
                     28=>"Cut or lift a local shrub. Click once for one, or brush an area.",
                     29=>"Place a throwable stone. The usual glove rules apply.",
-                    31=>"Paint young trees on a 3 × 3 patch of open ground. Crystal fen grows little mushrooms.",
+                    31=>"Click to plant a 3 x 3 sapling or drag to scatter. Only the trunk blocks movement.",
                     30=>"Paint an exposed cliff or hill face. Ramps and crossings stay clear.",
                     20=>"Sticky poison drains magic first, then hearts. Heal to cure it or leave the pool for four seconds.",
                     32=>"Molten lava burns on contact. Dry banks and bridges are safe.",
@@ -181,6 +189,7 @@ public sealed partial class MainWindow
         }
         private void PlanBiome()
         {
+            _plantReason=null;
             bool all=Generating && _whole.IsChecked==true;
             if(!all && _mask.Count==0)return;
             if(_propsOnMap==null)FindProps();

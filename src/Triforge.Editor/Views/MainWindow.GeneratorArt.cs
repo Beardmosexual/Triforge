@@ -29,7 +29,12 @@ public sealed partial class MainWindow
             int seed=_seed;
             _seed=plan.WaterSeed;
             _density.Value=Math.Clamp(Dial("Blending"),10,100);
-            if(plan.Water.Count>0 && plan.WetClimate>=8)
+            if(plan.Water.Count>0 && plan.WetClimate>=8 && ClassicDark)
+            {
+                var shore=new Contour((x,y)=>plan.Water.Contains(new(x,y)),true);
+                foreach(var p in plan.Water)ClassicWater(p,shore,Ground(p));
+            }
+            else if(plan.Water.Count>0 && plan.WetClimate>=8)
             {
                 var shore=new Contour((x,y)=>plan.Water.Contains(new(x,y)) || _known.GetValueOrDefault(new(x,y)) is {Terrain:"dark:pool"} m && IsLava(m)==(plan.WetClimate==12),true);
                 foreach(var p in plan.Water)
@@ -95,7 +100,7 @@ public sealed partial class MainWindow
                 if(!Output.TryGetValue(p,out var m) || m.Terrain!="auto:hill" || m.Ramp || m.Surface<=0 ||
                     m.Crossing!=null || m.Stamp!=null || m.Detail>=0 || _landings.Contains(p))continue;
                 int family=FloraFamily(plan.PlantClimate);
-                bool crystal=family==11;
+                bool crystal=family==11 && !ClassicDark;
                 int power=crystal?Dial("Crystals"):vines;
                 if(Noise(p.X,p.Y,1334)>=power*(17+54*Region(p.X/4.7,p.Y/4.7,1263)))continue;
                 var next=m with {Plant=crystal?Seam:CliffHerb+family};
@@ -160,18 +165,17 @@ public sealed partial class MainWindow
             bool geo=!Frozen("Geology"),flora=!Frozen("Vegetation");
             double Abundance(PixelPoint p)=>Math.Clamp(1+(PatchNoise(p,331,scale)-.5)*cluster*.046,.02,2.3);
             var atlas=new Dictionary<(int,int),uint[]>();
-            _woodsMatte??=_regionTiles[15].ToHashSet();
             // Fit whole crowns before detailing the open gaps. Every trunk
             // receives a solid lower tile and shares a sorting base with its crown.
             foreach(var p in clear.OrderBy(p=>Noise(p.X,p.Y,381)))
             {
                 if(busy.Contains(p))continue;
                 int x=p.X,y=p.Y;
-                bool crystal=geo && Noise(x,y,303)<crystals*13;
+                bool crystal=geo && (!ClassicDark || biome<8) && Noise(x,y,303)<crystals*13;
                 if(!crystal && (!flora || Noise(x,y,382)>=power*19*Abundance(p)))continue;
                 int roll=Noise(x,y,383)%100;
                 int kind=crystal?19:biome switch{
-                    11=>Cap,8 when roll<45=>23,3 when roll<71=>2,0 when roll is >=45 and <60=>2,_=>3};
+                    11 when !ClassicDark=>Cap,>=8 when ClassicDark=>23,8 when roll<45=>23,3 when roll<71=>2,0 when roll is >=45 and <60=>2,_=>3};
                 bool young=IsYoung(p,381);
                 if(!crystal && kind!=Cap && (kind!=23 || young))
                 {
@@ -206,7 +210,7 @@ public sealed partial class MainWindow
                         for(int k=0;k<256;k++)
                         {
                             uint c=_regionTiles[28+j*4+i][k];
-                            if(!_woodsMatte.Contains(c))piece[k]=Tint(c,Gem(0x201840),22);
+                            piece[k]=DarkTreeInk(c);
                         }
                     }
                     else for(int r=0;r<16;r++)Array.Copy(art,((j*16+r)*w+i)*16,piece,r*16,16);
@@ -237,7 +241,7 @@ public sealed partial class MainWindow
                 if(rock && (keepClear.Contains(p) || !spacing.CanPlace(p,true)))rock=false;
                 int type=0;
                 if(rock)type=Flint;
-                else if(geo && Climate.SelectedIndex==11 && Noise(x,y,775)<crystals*14)type=Seam;
+                else if(geo && !ClassicDark && Climate.SelectedIndex==11 && Noise(x,y,775)<crystals*14)type=Seam;
                 else if(flora)
                 {
                     double n=Abundance(p);
@@ -254,6 +258,7 @@ public sealed partial class MainWindow
                 var art=type switch{
                     Seam=>Outcrop(p,Output.GetValueOrDefault(p)??new(map[y,x],0),ArtFor(Output.GetValueOrDefault(p)?.Tile??map[y,x])),
                     Flint or Bramble=>RegionalProp(FloraFamily(rock?Climate.SelectedIndex:biome),type,v),21 or 22=>SpectralFlower(type,v),_=>Flora(type,v)};
+                if(ClassicDark && type is 21 or 22)type=type==21?5:6;
                 Add(p,rock || type==Seam,new(HillPlant(art,Output.GetValueOrDefault(p),false,true),type,false));
             }
         }

@@ -10,6 +10,7 @@ namespace Triforge.Editor.Views;
 
 public sealed partial class MainWindow
 {
+    internal readonly ToggleButton BuildMode=new(){Content="Build"};
     private readonly StackPanel _modesRow=new(){Orientation=Orientation.Horizontal,Spacing=5};
     private readonly Border _shelf=new(){Background=Ui.Island,IsVisible=false};
     private ScrollViewer _pinScroll;
@@ -60,6 +61,8 @@ public sealed partial class MainWindow
         }
         StampMode.Click+=(_,_)=>SwitchWorkspace(0);
         PaintMode.Click+=(_,_)=>SwitchWorkspace(1);
+        BuildMode.Click+=(_,_)=>SwitchWorkspace(3);
+        ToolTip.SetTip(BuildMode,"Place buildings, bridges and tunnels on a project field");
         GenerateMode.Click+=(_,_)=>SwitchWorkspace(2);
         LibraryLayout.Click+=(_,_)=>ChangeLayout(false);
         CanvasLayout.Click+=(_,_)=>ChangeLayout(true);
@@ -67,7 +70,7 @@ public sealed partial class MainWindow
         ToolTip.SetTip(StampMode,"Use the tile palette and sample blocks from the map");
         ToolTip.SetTip(PaintMode,"Paint terrain directly on this map (T)");
         ToolTip.SetTip(GenerateMode,"Choose a generator and review its settings before creating anything");
-        foreach(var b in new Button[]{StampMode,PaintMode,GenerateMode,_inspectorToggle}) _modesRow.Children.Add(b);
+        foreach(var b in new Button[]{StampMode,PaintMode,BuildMode,GenerateMode,_inspectorToggle}) _modesRow.Children.Add(b);
         var layouts=new StackPanel{Orientation=Orientation.Horizontal,Spacing=4,Children={LibraryLayout,CanvasLayout}};
         var bar=new DockPanel{Margin=new Thickness(10,4),Children={Docked(layouts,Dock.Right),_modesRow}};
         ArrangeWorkspace();
@@ -87,7 +90,8 @@ public sealed partial class MainWindow
         if(_painting || _picking || _committingPaint || Shapes is {Inline:false}){ArrangeWorkspace();return;}
         if(Shapes is {Inline:true} draft)
         {
-            if(mode==1){ArrangeWorkspace();return;}
+            if(mode==3 && draft.BuildWorkspace || mode==1 && !draft.AreaGenerator && !draft.BuildWorkspace){ArrangeWorkspace();return;}
+            if(mode==2 && draft.AreaGenerator){CancelDraft();return;}
             if(draft.HasDraft)
             {
                 _state.Text="Apply or cancel this draft first. You can switch layouts at any time.";
@@ -103,6 +107,12 @@ public sealed partial class MainWindow
                 _state.Text="Choose a visible tile layer to paint.";
             else StartPaint();
         }
+        if(mode==3)
+        {
+            if(_open?.Kind==MapKind.Field && !UpperPainting && !EventsOn && CanPaint && !_worldBroken)
+                StartPaint("Structures",build:true);
+            else _state.Text="Open the lower layer of a project field to build.";
+        }
         if(mode==2) ShowGenerators();
         ArrangeWorkspace();
     }
@@ -111,14 +121,18 @@ public sealed partial class MainWindow
     {
         bool paint=Shapes is {Inline:true};
         StampMode.IsChecked=!paint && !GeneratorsOpen;
-        PaintMode.IsChecked=paint;
-        GenerateMode.IsChecked=GeneratorsOpen;
+        bool generating=paint && Shapes.AreaGenerator;
+        bool building=paint && Shapes.BuildWorkspace;
+        BuildMode.IsChecked=building;
+        BuildMode.IsEnabled=TerrainTools;
+        PaintMode.IsChecked=paint && !generating && !building;
+        GenerateMode.IsChecked=GeneratorsOpen || generating;
         PaintMode.IsEnabled=GenerateMode.IsEnabled=TerrainTools;
         LibraryLayout.IsChecked=!_canvasFirst;
         CanvasLayout.IsChecked=_canvasFirst;
-        _inspectorToggle.IsVisible=_canvasFirst && paint;
+        _inspectorToggle.IsVisible=_canvasFirst && paint && !generating && !building;
         _inspectorToggle.Content=_collapsed?"Show settings":"Hide settings";
-        bool bottom=_canvasFirst && (paint||GeneratorsOpen);
+        bool bottom=_canvasFirst && !building && !generating && (paint||GeneratorsOpen);
         _paintHost.IsVisible=!bottom || paint && !_collapsed;
         DockPanel.SetDock(_paintHost,bottom?Dock.Right:Dock.Left);
         _shelf.Child=null;
@@ -129,13 +143,13 @@ public sealed partial class MainWindow
             if(bottom)
             {
                 _pinsRow.Children.Clear();
-                foreach(string name in _favorites.Where(Shapes.HasMaterial))
+                foreach(string name in _favorites.Where(Shapes.CanPick))
                 {
                     string style=name;
-                    var chip=new ToggleButton{Content=Shapes.Chip(style),IsChecked=style==Shapes.Style};
+                    var chip=new ToggleButton{Content=Shapes.Chip(style),IsChecked=style==Shapes.BrushKey};
                     chip.Click+=(_,_)=>{
                         if(Shapes is not {Inline:true} p)return;
-                        p.Material.SelectedItem=style;
+                        p.PickBrush(style);
                         chip.IsChecked=true;
                         _map.Focus();
                     };
@@ -143,7 +157,7 @@ public sealed partial class MainWindow
                     _pinsRow.Children.Add(chip);
                 }
                 var more=new Button{Content="+ Brushes"};
-                more.Click+=(_,_)=>{_collapsed=false;ArrangeWorkspace();Shapes.Material.IsDropDownOpen=true;};
+                more.Click+=(_,_)=>{_collapsed=false;ArrangeWorkspace();Shapes.BrowseBrushes();};
                 _pinsRow.Children.Add(more);
                 _shelf.Child=_pinScroll??=new ScrollViewer{Content=_pinsRow,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,
                     VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,Margin=new Thickness(8,5)};
@@ -182,13 +196,21 @@ public sealed partial class MainWindow
         _paintBar.Children[0].IsVisible=false;
         bool fieldReady=_open.Kind==MapKind.Field && CanTerrain && !_worldBroken && !EventsOn;
         var info=new TextBlock{Margin=new Thickness(14,10),TextWrapping=TextWrapping.Wrap,
-            Text=fieldReady?"Choose a generator to preview changes.    Esc returns to Stamp.":
-            "Terrain, world, village and encounters need an editable project field on the lower layer.    Esc returns to Stamp."};
+            Text=fieldReady?$"Generate   /   {_open.Name}    ·    Choose a tool to configure and preview.     Esc returns to Stamp.":
+            "Field tools and World need an editable field on the lower layer.    Esc returns to Stamp."};
         _paintBar.Children.Add(info);
-        var panel=new WrapPanel{ItemSpacing=6,LineSpacing=6,Margin=new Thickness(8)};
+        var panel=new WrapPanel{ItemSpacing=12,LineSpacing=12,Margin=new Thickness(10)};
+        StackPanel Group(string heading)
+        {
+            var group=new StackPanel{Spacing=5,Width=240};
+            group.Children.Add(new TextBlock{Text=heading,Classes={"title"},FontSize=14});
+            panel.Children.Add(group);
+            return group;
+        }
+        var group=Group("Landscape");
         void Add(string name,(string,bool) icon,string detail,Func<Task> run,bool field=true)
         {
-            var button=new Button{Width=256,Padding=new Thickness(12,8),HorizontalContentAlignment=HorizontalAlignment.Left,
+            var button=new Button{Width=240,Padding=new Thickness(10,8),HorizontalContentAlignment=HorizontalAlignment.Left,
                 Content=new StackPanel{Spacing=3,Children={Ui.WithText(icon,name,18),
                     new TextBlock{Text=detail,FontSize=12,Opacity=.85,TextWrapping=TextWrapping.Wrap}}}};
             button.Click+=async (_,_)=>{
@@ -211,16 +233,27 @@ public sealed partial class MainWindow
                 }
             };
             button.IsEnabled=!field || fieldReady;
-            panel.Children.Add(button);
+            group.Children.Add(button);
             GeneratorButtons[name]=button;
         }
-        Add("Terrain",Ui.Terrain,"Climate, seed and landscape layers",()=>{OpenGenerator();return Task.CompletedTask;});
-        Add("World",Ui.Map,"Regions, roads and optional sites",OpenContinent);
-        Add("Village",Ui.LayerUpper,"Streets, homes and linked interiors",()=>ShapePaint("Generate village"));
-        Add("Encounters",Ui.LayerEvents,"Place ordinary enemies on clear ground",()=>ShapePaint("Populate enemies"));
-        Add("Dungeon",Ui.Grid,"Floors, room roles and locks",()=>{StartDungeonSketch();return DungeonFinished;},false);
-        Add("Cave",Ui.LayerLower,"Passages and a field entrance",()=>{StartCaveSketch();return DungeonFinished;},false);
-        Add("Wilderness",Ui.Blend,"Open Paint to draw a landscape",()=>{StartPaint("Wilderness");return Task.CompletedTask;});
+        Add("Terrain",Ui.Terrain,"Generate the whole field from a seed",()=>{OpenGenerator();return Task.CompletedTask;});
+        Add("Wilderness",Ui.Blend,"Paint a landscape inside a shape",()=>{StartPaint("Wilderness");return Task.CompletedTask;});
+        group=Group("Add to a field");
+        Add("Village",Ui.LayerUpper,"Place streets, homes and interiors",()=>ShapePaint("Generate village"));
+        Add("Encounters",Ui.LayerEvents,"Place enemies and patrols",()=>ShapePaint("Populate enemies"));
+        group=Group("Map tools");
+        Add("World",Ui.Map,"Plan connected regions and roads",OpenContinent);
+        Add("Polish field",Ui.Grid,"Refresh shores, paths and cliffs",()=>{StartPaint("Polish field");return Task.CompletedTask;});
+        if(!fieldReady || !_decor.Depth.TryGetValue(DepthKey,out var marks) ||
+            !marks.Values.Any(m=>m.Terrain is "auto:lake" or "auto:cliff" or "auto:path"))
+        {
+            var polish=GeneratorButtons["Polish field"];
+            polish.IsEnabled=false;
+            ToolTip.SetTip(polish,"Paint a lake, path or cliff on this field first.");
+        }
+        group=Group("Interiors");
+        Add("Dungeon",Ui.Grid,"Design floors, rooms and locks",()=>{StartDungeonSketch();return DungeonFinished;},false);
+        Add("Cave",Ui.LayerLower,"Draw passages and an entrance",()=>{StartCaveSketch();return DungeonFinished;},false);
         _recipes=new ScrollViewer{Content=panel,Background=Ui.Island,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         ArrangeWorkspace();
         UpdateHint();
@@ -231,6 +264,43 @@ public sealed partial class MainWindow
         internal bool HasDraft=>_dragging || _mask.Count>0 || _hillDraft.Count>0 || _regionDraft.Count>0 || _plots.Count>0 || ApplyButton.IsEnabled;
         internal bool HasMaterial(string name)=>_styles.Contains(name);
         private readonly Dictionary<string,(string Path,string Label)> _symbols=new();
+        private static readonly Dictionary<string,int> NatureBrushes=new()
+        {
+            ["Saplings"]=31,["Wildflowers"]=5,["Ferns"]=6
+        };
+        internal bool CanPick(string name)=>HasMaterial(name) || NatureBrushes.ContainsKey(name) && HasMaterial("Biome brush");
+        internal string BrushKey=>Style=="Biome brush" && Species.SelectedItem is string item && NatureBrushes.ContainsKey(item)?item:Style;
+        private string BrushLabel=>Style=="Biome brush" && Species.SelectedItem is string item?item:Style;
+        private bool _browsing;
+
+        internal void BrowseBrushes()
+        {
+            _browsing=true;
+            ArrangePalette(_w._canvasFirst);
+            _filter.Focus();
+            _filter.SelectAll();
+        }
+
+        internal void PickBrush(string name)
+        {
+            if(NatureBrushes.TryGetValue(name,out int species))
+            {
+                Material.SelectedItem="Biome brush";
+                Species.SelectedIndex=species;
+            }
+            else
+            {
+                Material.SelectedItem=name;
+                if(name=="Biome brush" && NatureBrushes.ContainsKey(BrushKey))Species.SelectedIndex=0;
+            }
+            _browsing=false;
+            _filter.Text="";
+            _category=GroupOf(name);
+            FilterLibrary();
+            ArrangePalette(_w._canvasFirst);
+            _w._map.Focus();
+        }
+
         private Grid _library;
         private Button _pin;
         private TextBox _filter;
@@ -238,7 +308,7 @@ public sealed partial class MainWindow
         private string _category="Terrain";
         private static string GroupOf(string name)=>name switch {
             "Structures"=>"Build",
-            "Meadow" or "Grove" or "Wilderness" or "Biome brush" or "Blend biomes" or "Bushes & rocks"=>"Nature",
+            "Saplings" or "Wildflowers" or "Ferns" or "Meadow" or "Grove" or "Wilderness" or "Biome brush" or "Blend biomes" or "Bushes & rocks"=>"Nature",
             _=>"Terrain"
         };
         private void FilterLibrary()
@@ -247,7 +317,9 @@ public sealed partial class MainWindow
             int i=0;
             foreach(var (name,b) in _quick)
             {
-                b.IsVisible=query.Length==0?GroupOf(name)==_category:name.Contains(query,StringComparison.OrdinalIgnoreCase);
+                b.IsVisible=query.Length==0?GroupOf(name)==_category:name.Contains(query,StringComparison.OrdinalIgnoreCase) ||
+                    _symbols[name].Label.Contains(query,StringComparison.OrdinalIgnoreCase) ||
+                    name=="Biome brush" && Species.Items.Cast<string>().Any(s=>s.Contains(query,StringComparison.OrdinalIgnoreCase));
                 if(!b.IsVisible)continue;
                 Grid.SetColumn(b,i%3);
                 Grid.SetRow(b,i++/3);
@@ -257,10 +329,11 @@ public sealed partial class MainWindow
 
         internal void ArrangePalette(bool canvas)
         {
-            _library.IsVisible=_filter.IsVisible=_categories.IsVisible=!canvas;
-            _pin.Content=_w._favorites.Contains(Style)?"★  Unpin brush":"☆  Pin brush";
+            if(AreaGenerator || BuildWorkspace)return;
+            _library.IsVisible=_filter.IsVisible=_categories.IsVisible=!canvas || _browsing;
+            _pin.Content=_w._favorites.Contains(BrushKey)?"★  Unpin brush":"☆  Pin brush";
             foreach(var button in _w._pinsRow.Children.OfType<ToggleButton>())
-                button.IsChecked=button.Tag as string==Style;
+                button.IsChecked=button.Tag as string==BrushKey;
         }
 
         private void LibraryControls(StackPanel tools,Grid quick)
@@ -276,10 +349,11 @@ public sealed partial class MainWindow
                 _categories.Children.Add(b);
             }
             _pin=ActionButton("Pin",()=>{
-                if(!_w._favorites.Remove(Style))_w._favorites.Insert(0,Style);
+                if(!_w._favorites.Remove(BrushKey))_w._favorites.Insert(0,BrushKey);
                 _w.StoreWorkspace();
                 _w.ArrangeWorkspace();
             });
+            Species.SelectionChanged+=(_,_)=>ArrangePalette(_w._canvasFirst);
             Material.SelectionChanged+=(_,_)=>{_category=GroupOf(Style);FilterLibrary();ArrangePalette(_w._canvasFirst);};
             tools.Children.Insert(1,_categories);
             tools.Children.Insert(2,_filter);

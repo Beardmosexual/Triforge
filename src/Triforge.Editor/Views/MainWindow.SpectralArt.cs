@@ -10,8 +10,9 @@ public sealed partial class MainWindow
         private bool DarkMode=>Generating?Climate.SelectedIndex>=8:Style=="Biome brush" && Species.SelectedIndex>=19;
         private static uint Gem(uint rgb)=>SpectralMotion.Ink(rgb);
         private readonly Dictionary<(int,int),uint[]> _shadowArt=new();
-        private uint[] ShadowFloor(int kind,int variant)
+        private uint[] ShadowFloor(int kind,int variant,bool? classic=null)
         {
+            if(classic??ClassicDark)return ClassicFloor(kind,variant);
             int v=variant%9;
             if(_shadowArt.TryGetValue((kind,v),out var cached))return cached;
             var src=_regionTiles;
@@ -61,6 +62,7 @@ public sealed partial class MainWindow
 
         private uint[] SpectralFlower(int kind,int variant)
         {
+            if(ClassicDark)return ClassicProp(kind==21?2:3);
             if(_shadowArt.TryGetValue((kind,variant),out var saved))return saved;
             var art=new uint[256];
             var src=_regionTiles;
@@ -112,8 +114,9 @@ public sealed partial class MainWindow
         // The earth-facing half, weight, outlines and highlights come from
         // the original little stone and the four-piece field boulder. Small
         // outcrops reuse the game's chipped diamond-shaped pieces.
-        private uint[] Formation(int size,int variant)
+        private uint[] Formation(int size,int variant,bool crystal=false)
         {
+            if(!crystal && ClassicDark && (Climate.SelectedIndex>=8 || !Generating || _classicOverride==true))return ClassicBoulder(size);
             if(_shadowArt.TryGetValue((30+size,variant),out var cached))return cached;
             int w=size*16;
             var art=new uint[w*w];

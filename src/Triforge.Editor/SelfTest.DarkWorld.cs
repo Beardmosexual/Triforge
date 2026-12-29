@@ -38,8 +38,9 @@ internal static partial class SelfTest
         {
             var a=trial.PlanContinent(c,r,77133+c*719+r*573+level,level,100-level);
             var b=trial.PlanNight(a);
-            var gates=Enumerable.Range(0,a.Hubs.Length).Select(i=>MainWindow.PortalPoint(a,b,i)).ToArray();
-            MainWindow.ReservePortals(a,gates);MainWindow.ReservePortals(b,gates);
+            // Reserve the approaches at the same stage as MakeContinent, after both plans exist.
+            MainWindow.ReservePortals(a,a,b);
+            MainWindow.ReservePortals(b,a,b);
             var seen=new HashSet<PixelPoint>{b.Hubs[b.Home]};
             var queue=new Queue<PixelPoint>(seen);
             while(queue.TryDequeue(out var p))
@@ -61,7 +62,7 @@ internal static partial class SelfTest
         d.Seed.Value=42173;d.Move.IsChecked=true;d.TitleBox.Text="Foxglove Coast";
         if(Environment.GetCommandLineArgs().Contains("--large-world")){d.Across.SelectedIndex=3;d.Down.SelectedIndex=3;}
         Check(d.Pair.IsChecked!=true && d.Night==null,"Dark World defaults off");
-        d.Pair.IsChecked=true;Pause();
+        d.DarkCollection.SelectedIndex=1;d.Pair.IsChecked=true;Pause();
         bool populated=Environment.GetCommandLineArgs().Contains("--populated-pairs");
         if(populated && !Environment.GetCommandLineArgs().Contains("--large-world")){d.Across.SelectedIndex=0;d.Down.SelectedIndex=0;}
         var light=d.Plan;var dark=d.Night;
@@ -158,6 +159,11 @@ internal static partial class SelfTest
                     t.Biome==land.Soil[p.Y,p.X] && land.Water.Contains(p)==(t.Terrain=="auto:lake");
                 if(land.Road.Contains(p) || q.X==e.X && q.Y>=e.Y && q.Y<=e.Y+3)
                     clear&=t.Rise==0 && t.Surface<=0 && top[i]<0 && t.Tile>=BookMap.OwnBase && sheet.Types[t.Tile-BookMap.OwnBase]==0;
+                if(!aligned || !clear)
+                {
+                    log($"First mismatch at {q.X},{q.Y} aligned={aligned} clear={clear} tile={t.Tile} top={top[i]} detail={t.Detail} crown={t.Crown} terrain={t.Terrain} biome={t.Biome}/{land.Soil[p.Y,p.X]} surface={t.Surface}");
+                    break;
+                }
                 if(t.Plant==19)crystals++;
                 if(t.Plant==23)trees++;
                 if(t.Plant is 21 or 22)flowers++;

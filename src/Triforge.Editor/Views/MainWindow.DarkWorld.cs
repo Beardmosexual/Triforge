@@ -71,6 +71,11 @@ public sealed partial class MainWindow
         (decor.WorldPairs??=new()).Add(new(light.Id,dark.Id,there,back));
     }
 
+    // Older private builds saved a misdecoded separator. Only write the canonical form.
+    private static bool GeneratedLabel(string name,string prefix)=>
+        name!=null && (name.StartsWith(prefix+" \u00b7 ",StringComparison.Ordinal) ||
+                       name.StartsWith(prefix+" \u00c2\u00b7 ",StringComparison.Ordinal));
+
     internal int OppositeField(int id)
     {
         var pair=_decor.WorldPairs?.Find(p=>p.Light==id || p.Dark==id);
@@ -119,7 +124,7 @@ public sealed partial class MainWindow
         if(!fresh && await Dialogs.Ask(this,"Generate Dark World",
             $"Create a twisted outdoor counterpart for each of {ids.Length} unpaired field(s)? Adds portals. Existing rooms and story events stay in place. Undo removes the new maps together.",
             "Generate","Cancel")!=0)return;
-        var status=new TextBlock{Text="Looking for clearings…",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(20)};
+        var status=new TextBlock{Text="Looking for clearings...",TextWrapping=TextWrapping.Wrap,Margin=new Thickness(20)};
         var progress=new Window{Title="GD Editor  ·  Dark World",ShowInTaskbar=false,Width=480,Height=142,
             WindowStartupLocation=WindowStartupLocation.CenterOwner,Content=status,CanResize=false};
         bool busy=true;
@@ -176,6 +181,38 @@ public sealed partial class MainWindow
         return a;
     }
 
+    private static (int From,int To,ScriptEvent E,EventCommand C)[] TwinRoads(EventBook book,Dictionary<int,Continent> seeds)
+    {
+        // Copy only ordinary two-way roads made by the world generator. Never
+        // duplicate a story command or route an old entrance into another world.
+        var routes=new List<(int From,int To,ScriptEvent E,EventCommand C)>();
+        foreach(var (id,land) in seeds)
+        foreach(var e in book.Events.Where(v=>v.Map==EventBook.FieldKey(id) && GeneratedLabel(v.Name,"Road")))
+        {
+            if(e.Pages.Count!=1 || e.Pages[0].Trigger!=EventTrigger.Touch || e.Pages[0].Commands.Count!=1)continue;
+            var c=e.Pages[0].Commands[0];
+            if(c.Op!="transfer" || c.Arg(0)!=3 || !seeds.TryGetValue(c.Arg(1),out var next) ||
+               (uint)e.X>=land.Width || (uint)e.Y>=land.Height || (uint)c.Arg(2)>=next.Width || (uint)c.Arg(3)>=next.Height)continue;
+            routes.Add((id,c.Arg(1),e,c));
+        }
+        return routes.Where(r=>r.From!=r.To && routes.Any(t=>t.To==r.From && t.From==r.To))
+            .DistinctBy(r=>(r.From,r.E.X,r.E.Y,r.To,r.C.Arg(2),r.C.Arg(3))).ToArray();
+    }
+
+    private static void AddTwinRoads(IEnumerable<(int From,int To,ScriptEvent E,EventCommand C)> roads,
+        EventBook book,Dictionary<int,BookMap> made)
+    {
+        foreach(var r in roads)
+        {
+            var exit=new ScriptEvent{Id=book.NewEventId(),Map=EventBook.FieldKey(made[r.From].Id),
+                Name="Road · "+made[r.To].Name,X=r.E.X,Y=r.E.Y};
+            exit.Pages[0].Priority=EventPriority.Below;
+            exit.Pages[0].Trigger=EventTrigger.Touch;
+            exit.Pages[0].Commands.Add(new EventCommand("transfer",null,3,made[r.To].Id,r.C.Arg(2),r.C.Arg(3),r.C.Arg(4),1));
+            book.Events.Add(exit);
+        }
+    }
+
     internal async Task<int> MakeDarkFields(int[] ids,Action<string> progress=null,bool fresh=false)
     {
         if(_worldBroken || _bookBroken || _open?.Kind!=MapKind.Field || _openPicture==null)
@@ -196,20 +233,8 @@ public sealed partial class MainWindow
             gates[id]=spot;
             seeds[id]=ReadField(field,spot);
         }
-        if(seeds.Count==0)throw new InvalidOperationException("No safe portal site. Leave a clear 3 × 5 patch of walkable ground away from events and the start, then try again.");
-        // Copy only ordinary two-way roads made by the world generator. Never
-        // duplicate a story command or route an old entrance into another world.
-        var routes=new List<(int From,int To,ScriptEvent E,EventCommand C)>();
-        foreach(var (id,land) in seeds)
-        foreach(var e in book.Events.Where(v=>v.Map==EventBook.FieldKey(id) && v.Name?.StartsWith("Road · ")==true))
-        {
-            if(e.Pages.Count!=1 || e.Pages[0].Trigger!=EventTrigger.Touch || e.Pages[0].Commands.Count!=1)continue;
-            var c=e.Pages[0].Commands[0];
-            if(c.Op!="transfer" || c.Arg(0)!=3 || !seeds.TryGetValue(c.Arg(1),out var next) ||
-               (uint)e.X>=land.Width || (uint)e.Y>=land.Height || (uint)c.Arg(2)>=next.Width || (uint)c.Arg(3)>=next.Height)continue;
-            routes.Add((id,c.Arg(1),e,c));
-        }
-        var roads=routes.Where(r=>routes.Any(t=>t.To==r.From && t.From==r.To)).ToArray();
+        if(seeds.Count==0)throw new InvalidOperationException("No safe portal site. Leave a clear 3 x 5 patch of walkable ground away from events and the start, then try again.");
+        var roads=TwinRoads(book,seeds);
         foreach(var r in roads)
         {
             seeds[r.From].Outlets.Add(new(r.E.X,r.E.Y));
@@ -240,15 +265,7 @@ public sealed partial class MainWindow
             }
             finally {canvas.CanvasMap.Bitmap?.Dispose();canvas.Close();}
         }
-        foreach(var r in roads)
-        {
-            var exit=new ScriptEvent{Id=book.NewEventId(),Map=EventBook.FieldKey(made[r.From].Id),
-                Name="Road · "+made[r.To].Name,X=r.E.X,Y=r.E.Y};
-            exit.Pages[0].Priority=EventPriority.Below;
-            exit.Pages[0].Trigger=EventTrigger.Touch;
-            exit.Pages[0].Commands.Add(new EventCommand("transfer",null,3,made[r.To].Id,r.C.Arg(2),r.C.Arg(3),r.C.Arg(4),1));
-            book.Events.Add(exit);
-        }
+        AddTwinRoads(roads,book,made);
         var open=fresh?world.Map(pending[0]):made.Values.First();
         var results=await CommitGeneratedWorld("Dark World",world,book,decor,sources,interiors,progress);
         _treeOpen.Add("own:"+open.Folder);
@@ -301,30 +318,41 @@ public sealed partial class MainWindow
         private void PopulateTwilight(Continent a,int n,int density)
         {
             if(density<=0)return;
-            var free=a.Cells(n).Where(p=>Output[p].Terrain=="wild:soil" && !a.Reserve.Contains(p) && !_poolMargin.Contains(p)).ToHashSet();
+            var free=a.Cells(n).Where(p=>Output[p].Terrain=="wild:soil" && !a.Reserve.Contains(p) && !_sparseWorld.Contains(p) && !_poolMargin.Contains(p)).ToHashSet();
             var roots=new HashSet<PixelPoint>();
-            var matte=_regionTiles[15].ToHashSet();
+            var buffer=new HashSet<PixelPoint>();
+            double detail=a.Geography.Detail/100d;
+            double scale=6.0*(a.Geography.Clusters/100d);
             bool Nearby(PixelPoint p)=>roots.Contains(p);
             void Claim(PixelPoint p)
             {
-                for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++)roots.Add(new(p.X+i,p.Y+j));
+                int gap=1+a.Geography.Spacing/35;
+                for(int j=-gap;j<=gap;j++)for(int i=-gap;i<=gap;i++)roots.Add(new(p.X+i,p.Y+j));
             }
             foreach(var p in free.OrderBy(p=>Noise(p.X,p.Y,848)).ToArray())
             {
                 if(!free.Contains(p))continue;
                 int kind=Output[p].Biome;
                 bool tree=kind==10 || kind==12 && Noise(p.X,p.Y,849)<2600;
-                int w=tree?4:2,h=tree?5:2;
-                int rate=tree?90:kind==14?13:kind==11?9:4;
-                if(Noise(p.X,p.Y,850)>=rate*density*(.3+Region(p.X/6.0,p.Y/6.0,851)))continue;
-                var foot=new PixelPoint(p.X+(tree?1:0),p.Y+h-1);
-                if(Nearby(foot) || Nearby(new(foot.X+1,foot.Y)))continue;
+                bool cap=!ClassicDark && kind==14 && Noise(p.X,p.Y,3096)<5200;
+                if((tree || cap) && Clearing(a,p,scale))continue;
+                bool young=(tree || cap) && YoungTree(a,p);
+                int w=cap?(young?2:3):young?3:tree?4:2,h=cap || young?3:tree?5:2;
+                int rate=tree && a.Forest.Contains(p)?220:tree?90:cap?65:kind==14?13:kind==11?9:4;
+                double grove=Region(p.X/scale,p.Y/scale,1851);
+                double cluster=1+detail*(a.Geography.Clumping/65d)*(Math.Clamp((grove-.31)*6,0,2.6)-1);
+                if(Noise(p.X,p.Y,850)>=cluster*rate*density*((tree || cap?a.Geography.Trees:a.Geography.Rocks)/100d)*(.3+Region(p.X/scale,p.Y/scale,851)))continue;
+                int v=Noise(p.X,p.Y,852)%6;
+                int stem=cap && young?v%2:tree || cap?1:0;
+                var foot=new PixelPoint(p.X+stem,p.Y+h-1);
+                if(Nearby(foot) || !young && !cap && Nearby(new(foot.X+1,foot.Y)))continue;
                 bool fits=true;
                 for(int j=0;j<h && fits;j++)for(int i=0;i<w;i++)
-                    if(!free.Contains(new(p.X+i,p.Y+j))){fits=false;break;}
+                    if((tree || cap) && buffer.Contains(new(p.X+i,p.Y+j)) || !free.Contains(new(p.X+i,p.Y+j))){fits=false;break;}
                 if(!fits)continue;
-                int v=Noise(p.X,p.Y,852)%6;
-                var art=tree?null:Formation(w,v);
+                if(tree && WorldStand(a,p,kind==12?10:8,young,free,buffer,Nearby,Claim))continue;
+                if(tree || cap)SpaceTrees(buffer,p,w,h,a.Geography.TreeGap);
+                var art=cap?Mushroom(w,v%4):young?Sapling(kind==12?10:8,v%4):tree?null:Formation(w,v);
                 string stamp=Guid.NewGuid().ToString("N");
                 for(int j=0;j<h;j++)for(int i=0;i<w;i++)
                 {
@@ -332,32 +360,41 @@ public sealed partial class MainWindow
                     free.Remove(q);
                     var piece=new uint[256];
                     for(int k=0;k<256;k++)
-                        if(tree)
+                        if(tree && !young)
                         {
                             uint c=_regionTiles[28+j*4+i][k];
-                            if(!matte.Contains(c))piece[k]=Tint(c,Gem(v%2==0?0x201840u:0x402048u),22);
+                            piece[k]=DarkTreeInk(c,v);
                         }
                         else piece[k]=art[(j*16+k/16)*16*w+i*16+k%16];
                     if(!piece.Any(c=>c!=0))continue;
                     var m=Output[q];
-                    bool solid=j==h-1 && (!tree || i is 1 or 2);
+                    bool solid=cap || young?j==2 && i==stem:j==h-1 && (!tree || i is 1 or 2);
                     if(solid)Claim(q);
-                    Output[q]=m with {Terrain="wild:tree",Stamp=stamp,Foot=p.Y+h,Under=m.Tile,Plant=tree?23:19,
+                    Output[q]=m with {Terrain="wild:tree",Stamp=stamp,Foot=p.Y+h,Under=m.Tile,Plant=cap?Cap:tree?23:ClassicDark?0:19,
                         Tile=solid?Variant(GroundPixels(m.Tile),1):m.Tile,Crown=Variant(piece)};
                 }
             }
+            if(detail>0)foreach(var p in a.Cells(n))
+                if(Output[p] is {Terrain:"auto:hill",Surface:0,Ramp:false,Detail:<0,Crown:<0,Cascade:null} &&
+                    !a.Reserve.Contains(p) && !_sparseWorld.Contains(p) && !_poolMargin.Contains(p))free.Add(p);
             foreach(var p in free)
             {
                 var m=Output[p];
                 int chance=m.Biome switch{10=>28,12=>32,14=>20,_=>12};
-                if(Noise(p.X,p.Y,853)>=chance*density*(.16+Region(p.X/5.5,p.Y/5.5,854)))continue;
                 int v=Noise(p.X,p.Y,855)%6;
-                bool solid=Noise(p.X,p.Y,856)<2400 && !Nearby(p);
+                bool solid=m.Rise==0 && Noise(p.X,p.Y,856)<2400 && !Nearby(p);
                 int plant=solid?(m.Biome is 10 or 12?Bramble:Flint):21+v%2;
+                int power=plant==Flint?a.Geography.Rocks:a.Geography.Plants;
+                double bed=Region(p.X/4.3,p.Y/4.3,1852);
+                double pattern=m.Rise>0?detail:1+a.Geography.Clumping/100d*(Math.Clamp((bed-.28)*6,0,3)-1);
+                pattern*=HabitatRate(a,p,plant);
+                if(Noise(p.X,p.Y,853)>=pattern*chance*density*(power/100d)*(.16+Region(p.X/5.5,p.Y/5.5,854)))continue;
                 var art=solid?RegionalProp(m.Biome==10?8:m.Biome==12?10:9,plant,v):SpectralFlower(plant,v);
+                if(ClassicDark && !solid)plant=plant==21?5:6;
+                if(m.Rise>0){Output[p]=m with{Plant=plant,Detail=Variant(art)};continue;}
                 if(solid)Claim(p);
                 Output[p]=m with {Terrain="wild:plant",Plant=plant,Under=m.Tile,
-                    Tile=solid?Variant(GroundPixels(m.Tile),1):m.Tile,Detail=Variant(art)};
+                    Tile=m.Tile,Detail=Variant(art)};
             }
         }
     }

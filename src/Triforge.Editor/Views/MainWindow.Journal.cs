@@ -344,6 +344,7 @@ public sealed partial class MainWindow
     private async Task Put(string part, object v)
     {
         if (part=="blends") { RestoreSheet((SheetState)v); return; }
+        if (part=="sketchMaps") { InvalidateSketch((int[])v); return; }
         if (part=="continentSheets") { RestoreContinentSheets((Dictionary<int,string>)v); return; }
         if (part.StartsWith("depth:")) { PutDepth(part[6..], (Dictionary<int,DecorBook.Mark>)v); return; }
         int colon = part.IndexOf(':');

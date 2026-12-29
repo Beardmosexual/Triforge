@@ -182,7 +182,7 @@ public sealed partial class MainWindow : Window
         root.Children.Add(Docked(_shelf,Dock.Bottom));
         root.Children.Add(body);
         _paintChrome = [_tourTargets["menu"], root.Children[3], ..mapArea.Children.Skip(1)];
-        Content = new Panel { Children = { root, BrowserLayer(), TourLayer() } };
+        Content = new Panel { Children = { EditorPages(root), BrowserLayer(), TourLayer() } };
         _tourTargets["map"] = mapArea;
         _tourTargets["go"] = _where;
 
@@ -285,6 +285,21 @@ public sealed partial class MainWindow : Window
         // the first area of the Light World opened, as RPG Maker opens the first map (a project begun empty: its first map)
         var light = Maps[0].Children.FirstOrDefault(c => c.Name == "Light World");
         var first = EmptyProject ? FirstField() : light?.Children.FirstOrDefault(c => c.Id == 0x2c) ?? light?.Children.FirstOrDefault() ?? FirstField();
+        if (!SelfTesting && Environment.GetCommandLineArgs().Contains("--world-overview") &&
+            _project.Maps.FirstOrDefault(m=>m.Region!=null && (m.Look==NightLook || !Environment.GetCommandLineArgs().Contains("--dark-overview"))) is {} source && Find(Maps,MapKind.Field,source.Id) is {} initial)
+        {
+            await Open(initial);
+            ShowOverview();
+            return;
+        }
+        if(!SelfTesting && first!=null && Environment.GetCommandLineArgs().Contains("--build-pieces"))
+        {
+            TerrainTools=true;
+            await Open(first);
+            SwitchWorkspace(3);
+            if(Shapes is {BuildWorkspace:true} builder)builder.HouseTool.SelectedIndex=13;
+            return;
+        }
         if (first != null) Select(first);
         Avalonia.Threading.Dispatcher.UIThread.Post(TourOnFirstStart, Avalonia.Threading.DispatcherPriority.Background);
     }
@@ -945,6 +960,7 @@ public sealed partial class MainWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
+        if(_overview!=null){if(e.Key==Key.Escape)ShowEditor();return;}
         if(GeneratorsOpen && Shapes==null && e.Key==Key.Escape){ HideGenerators(); e.Handled=true; return; }
         if(PaintingOnMap) { PaintKey(e); return; }
         if(Shapes?.Studio==true)

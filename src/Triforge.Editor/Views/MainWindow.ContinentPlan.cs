@@ -10,7 +10,7 @@ public sealed partial class MainWindow
     internal sealed partial class Continent
     {
         internal const int Size=32;
-        internal readonly int Columns,Rows,Seed,Scale;
+        internal readonly int Columns,Rows,Seed,Scale,LayoutSeed;
         private readonly int[] _x,_y;
         internal int Width=>_x[^1];
         internal int Height=>_y[^1];
@@ -31,9 +31,9 @@ public sealed partial class MainWindow
             return q.X>=2 && q.X<=Wide(n)-4 && q.Y>=2 && q.Y<=Tall(n)-4;
         }
         internal Continent(int columns,int rows,int seed,int fieldWidth=0,int fieldHeight=0,
-            int scale=0,bool passes=false,Continent echo=null)
+            int scale=0,bool passes=false,Continent echo=null,int? layoutSeed=null)
         {
-            Columns=columns;Rows=rows;Seed=seed;Scale=echo?.Scale??scale;
+            Columns=columns;Rows=rows;Seed=seed;LayoutSeed=layoutSeed??seed;Scale=echo?.Scale??scale;
             // Shared cut lines keep the entire river and both lanes of every
             // crossing aligned. Different axis lengths give every field its own size.
             int[] Cuts(int count,int fixedSize,int salt)
@@ -44,7 +44,7 @@ public sealed partial class MainWindow
                     for(int i=1;i<=count;i++)cuts[i]=128*i;
                     return cuts;
                 }
-                var rng=new Random(seed^salt);
+                var rng=new Random(LayoutSeed^salt);
                 var lengths=Enumerable.Range(0,count).Select(i=>Scale==0 || count==1?
                     (fixedSize>0?fixedSize:Size):(Scale==1?40:56)+8*(int)Math.Round(4.0*i/(count-1)))
                     .OrderBy(_=>rng.Next()).ToArray();
@@ -79,11 +79,13 @@ public sealed partial class MainWindow
             var o=Origin(n);
             for(int y=o.Y;y<o.Y+Tall(n);y++)for(int x=o.X;x<o.X+Wide(n);x++)yield return new(x,y);
         }
-        internal static string Biome(int kind)=>kind switch {
+        internal static string Biome(int kind)=>Biome(kind,false);
+        internal static string Biome(int kind,bool classic)=>classic && kind>=10?kind switch {
+            10=>"Skull Woods",11=>"Death Mountain",12=>"Misery Mire",13=>"Dark ruins",14=>"Dark field",_=>"Dark wasteland"}:kind switch {
             2=>"Crags",3=>"Highlands",4=>"Fen",5=>"Reedbeds",6=>"Dunes",7=>"Strand",8=>"Woods",10=>"Thornwood",11=>"Ash Peaks",12=>"The Mire",13=>"Ruins",14=>"Crystal Fen",15=>"Volcanic badlands",_=>"Meadows"};
         internal int ClimateOf(int n)=>Cells(n).Where(p=>!Water.Contains(p)).GroupBy(p=>Soil[p.Y,p.X])
             .OrderByDescending(g=>g.Count()).First().Key;
-        internal string Name(int n)=>$"{(char)('A'+n%Columns)}{1+n/Columns} · {Biome(ClimateOf(n))}";
+        internal string Name(int n)=>$"{(char)('A'+n%Columns)}{1+n/Columns} · {Biome(ClimateOf(n),Geography.ClassicDark)}";
         internal Picture Overview()
         {
             const int s=5;
@@ -99,9 +101,12 @@ public sealed partial class MainWindow
                 uint c=Water.Contains(p)?(HeightMap[y,x]>-.08?0x409ba7u:0x315881u):
                     Soil[y,x] switch {2=>0x978783u,3=>0x98ac72u,4=>0x457e73u,5=>0x5c9980u,
                         6=>0xc99758u,7=>0xe4c080u,8=>0x306340u,_=>0x79a557u};
-                if(Dark)c=Water.Contains(p)?0x263257u:Soil[y,x] switch {
+                if(Dark && Geography.ClassicDark)c=Water.Contains(p)?0x005b38u:Soil[y,x] switch {
+                    10=>0x94915au,11=>0x76643fu,12=>0x858948u,13=>0x746c50u,15=>0x9b874du,_=>0x929558u};
+                else if(Dark)c=Water.Contains(p)?0x263257u:Soil[y,x] switch {
                     10=>0x475342u,11=>0x746073u,12=>0x326267u,13=>0x935f58u,15=>0xbf4828u,_=>0x694783u};
-                if(Dark && Rise[y,x]>0)c=Soil[y,x]==15?(Rise[y,x]>1?0xffc24cu:0xef702du):Rise[y,x]>1?0xf094a2u:0xa5708du;
+                if(Rise[y,x]>=3)c=Dark?0xffcfdfu:0xfff2d9u;
+                else if(Dark && Rise[y,x]>0)c=Soil[y,x]==15?(Rise[y,x]>1?0xffc24cu:0xef702du):Rise[y,x]>1?0xf094a2u:0xa5708du;
                 else if(Rise[y,x]>0)c=Rise[y,x]>1?0xe0d3bcu:0xb29d83u;
                 if(Faults.ContainsKey(p) && !Water.Contains(p))c=Dark?0x512c49u:0x645362u;
                 if(Road.Contains(p))c=0xf9dc96;
@@ -125,13 +130,15 @@ public sealed partial class MainWindow
         {
             bool single=cols==1 && rows==1 && echo!=null;
             if(!single && (cols is <2 or >5 || rows is <2 or >5))throw new ArgumentOutOfRangeException();
-            _seed=seed;
             var style=landscape??echo?.Geography??WorldGeography.Standard;
-            var a=new Continent(cols,rows,seed,scale:scale,passes:passes,echo:echo){Dark=echo!=null,ExtraRoads=roads,Geography=style};
+            _seed=style.LayoutLock>0 && !single?style.LayoutLock^(echo==null?0:0x576b1):seed;
+            var a=new Continent(cols,rows,seed,scale:scale,passes:passes,echo:echo,layoutSeed:_seed){Dark=echo!=null,ExtraRoads=roads,Geography=style};
             var bias=style.Bias(a.Dark);
             double coast=1+(style.Coast-50)*.014,patch=Math.Pow(2,(style.Patches-50)/50d);
             double curves=style.Bends/50d;
-            double hillLine=.65-(style.Hills-50)*.008;
+            double contrast=single?0:style.Contrast/100d,detail=single?0:style.Detail/100d;
+            double hillScale=15*patch*(style.HillSize/100d);
+            double hillLine=.65-(style.Hills-50)*(.008+.005*contrast);
             int w=a.Width,h=a.Height;
             double[,] z=a.HeightMap;
             // A custom field can be 256 × 256 with just one 16K blend sheet.
@@ -142,6 +149,7 @@ public sealed partial class MainWindow
             bool Inside(int x,int y)=>(uint)x<w && (uint)y<h;
             var damp=new double[h,w];
             var uplift=new double[h,w];
+            double radians=style.Angle*Math.PI/180,cs=Math.Cos(radians),sn=Math.Sin(radians);
             double prevailing=Noise(0,0,994)<5000?1:-1;
             // A warped continental shelf, a rainy windward flank and a broken
             // mountain spine. Climate is continuous even across four-map joins.
@@ -151,11 +159,25 @@ public sealed partial class MainWindow
                 double dx=u+.24*coast*N(x/27.0,y/27.0,701),dy=v+.25*coast*N(x/27.0,y/27.0,702);
                 double noise=.49*N(x/21.0,y/21.0,704)+.19*N(x/8.0,y/8.0,705)+.075*N(x/3.0,y/3.0,706);
                 noise*=coast;
-                double spine=Math.Abs(u+.27*Math.Sin(v*4+seed%9)+.38*N(x/23.0,y/22.0,710));
-                uplift[y,x]=.60-spine*.82-v*.65+.56*N(x/(15*patch),y/(15*patch),711);
+                double axis=u*cs-v*sn,along=v*cs+u*sn;
+                double spine=Math.Abs(axis+.27*Math.Sin(along*4+_seed%9)+.38*N(x/23.0,y/22.0,710))/(style.RidgeWidth/100d);
+                uplift[y,x]=.60-spine*.82-along*.65+.56*N(x/hillScale,y/hillScale,711);
+                if(detail>0)
+                {
+                    double grain=Region(x/(hillScale*.53),y/(hillScale*.53),1710);
+                    uplift[y,x]+=(grain-.5)*.63*detail;
+                }
                 damp[y,x]=.52+u*.45*prevailing+.68*N(x/(24*patch),y/(24*patch),712)+.19*N(x/(8*patch),y/(8*patch),713)+(style.Rain-50)*.007;
+                damp[y,x]-=(style.Temperature-50)*.007;
                 double edge=Math.Min(Math.Min(x,w-1-x),Math.Min(y,h-1-y));
-                z[y,x]=Math.Min(.91-Math.Sqrt(dx*dx+dy*dy)+noise-(sea-50)*.0023,(edge-1.8)*.055);
+                double radius=Math.Sqrt(dx*dx+dy*dy);
+                double shelf=style.Landform switch {
+                    1=>.27-radius*.42+.27*Math.Cos(8*dx)*Math.Cos(7*dy),
+                    2=>Math.Min(1.12-radius,radius-.36),
+                    3=>Math.Max(.62-radius,.22-Math.Abs(dx-.18*Math.Sin(dy*4))-.26*Math.Max(0,-dy)),
+                    4=>1.18-radius,
+                    _=>.91-radius};
+                z[y,x]=Math.Min(shelf+noise-(sea-50)*(.0023+.003*contrast),(edge-1.8)*.055);
                 // Retain the continental shelf. Carve new inlets, flooded lowlands and
                 // high ridges with an independent, reproducible noise field.
                 if(echo!=null)
@@ -190,7 +212,7 @@ public sealed partial class MainWindow
                     if(d>0)z[y,x]=Math.Max(z[y,x],d*.042);
                 }
             }
-            foreach(var hub in a.Hubs)Raise(hub,6.7+a.Scale*2.5);
+            foreach(var hub in a.Hubs)Raise(hub,6.7+a.Scale*2.5+contrast*(1.6+a.Scale*1.2));
 
             // Choose one shared pass per possible border. A minimum spanning
             // tree reaches all sheets, optional loops give alternate routes.
@@ -241,7 +263,7 @@ public sealed partial class MainWindow
                 // A route on an existing field may cross the outer sea buffer.
                 // Keep both lanes on dry ground right through the transfer.
                 if(single)z[p.Y,p.X]=Math.Max(z[p.Y,p.X],.21);
-                Raise(p,3.1+3.1*Region(p.X/8.0,p.Y/8.0,758));
+                Raise(p,3.1+3.1*Region(p.X/8.0,p.Y/8.0,758)+contrast*(1+a.Scale)*2.6*Region(p.X/13d,p.Y/13d,1711));
             }
             void Join(int n,PixelPoint gate)
             {
@@ -266,14 +288,23 @@ public sealed partial class MainWindow
                         double drift=((x-gate.X)*vy-(y-gate.Y)*vx)/length-bend*4*t*(1-t);
                         double cost=prices[p]+(i*j!=0?1.41:1)*(a.Road.Contains(q)?.55:
                             .72+.97*Region(x/5.2,y/5.2,760)+Math.Max(0,.07-z[y,x])*19+
-                            Math.Max(0,uplift[y,x]-.6)*2+(.26+(curves<1?(1-curves)*.82:0))*drift*drift+(echo?.Road.Contains(q)==true?2.8:0));
+                            Math.Max(0,uplift[y,x]-.6)*2+(.26*(1-.87*contrast*Math.Min(curves,1))+(curves<1?(1-curves)*.82:0))*drift*drift+(echo?.Road.Contains(q)==true?2.8:0));
                         if(prices.GetValueOrDefault(q,double.MaxValue)<=cost)continue;
                         prices[q]=cost;before[q]=p;fringe.Enqueue(q,cost);
                     }
                 }
                 for(var p=home;;p=before[p])
                 {
-                    Track(p);Track(new(p.X+1,p.Y));Track(new(p.X,p.Y+1));Track(new(p.X+1,p.Y+1));
+                    int width=single?2:style.RoadWidth;
+                    int offset=(width-1)/2;
+                    for(int j=0;j<width;j++)for(int i=0;i<width;i++)
+                    {
+                        var q=new PixelPoint(p.X+i-offset,p.Y+j-offset);
+                        if(width<=2 || q.X>o.X+1 && q.Y>o.Y+1 && q.X<o.X+a.Wide(n)-2 && q.Y<o.Y+a.Tall(n)-2)
+                            Track(q);
+                    }
+                    if(width==1 && p!=gate && before[p].X!=p.X && before[p].Y!=p.Y)
+                        Track(new(p.X,before[p].Y));
                     if(p==gate)break;
                 }
             }
@@ -282,6 +313,22 @@ public sealed partial class MainWindow
                 int lead=a.Scale>0?10:4;
                 Join(side?link.A:link.B,a.Gate(link,side,lead));
                 for(int i=0;i<=lead;i++)for(int k=0;k<=1;k++)Track(a.Gate(link,side,i,k));
+            }
+            if(!single && style.Branches>0)
+            for(int n=0;n<a.Hubs.Length;n++)
+            {
+                var o=a.Origin(n);
+                int margin=a.Scale>0?10:4;
+                for(int i=0;i<style.Branches;i++)
+                {
+                    double angle=Noise(n,0,3155)*Math.PI/5000+i*Math.PI*2/style.Branches;
+                    double dx=Math.Cos(angle),dy=Math.Sin(angle);
+                    var targets=a.Cells(n).Where(p=>z[p.Y,p.X]>.04 && !a.Road.Contains(p) &&
+                        p.X>=o.X+margin && p.Y>=o.Y+margin && p.X<o.X+a.Wide(n)-margin && p.Y<o.Y+a.Tall(n)-margin);
+                    var end=targets.OrderByDescending(p=>(p.X-a.Hubs[n].X)*dx+(p.Y-a.Hubs[n].Y)*dy+
+                        4*Region(p.X/6d,p.Y/6d,3156+i)).FirstOrDefault();
+                    if(end!=default)Join(n,end);
+                }
             }
             if(single)
             {
@@ -311,6 +358,9 @@ public sealed partial class MainWindow
                 for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)a.Reserve.Add(new(p.X+i,p.Y+j));
             foreach(var hub in a.Hubs)
                 for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++)a.Reserve.Add(new(hub.X+i,hub.Y+j));
+            var night=a.Dark && contrast>0?new byte[h,w]:null;
+            if(contrast>0)ShapeDistricts(a,damp,uplift,contrast,detail,night);
+            if(!single && style.Lakes>0)InlandLakes(a,damp,uplift);
             if(style.Rivers!=0)DrainToSea(a,damp,uplift);
             // Drop detached specks of coast and fill single-cell pinholes.
             var land=new HashSet<PixelPoint>{a.Hubs[a.Home]};
@@ -324,7 +374,7 @@ public sealed partial class MainWindow
                 var p=new PixelPoint(x,y);
                 if(!land.Contains(p) && !(land.Contains(new(x-1,y)) && land.Contains(new(x+1,y)) &&
                    land.Contains(new(x,y-1)) && land.Contains(new(x,y+1))))a.Water.Add(p);
-                double m=damp[y,x],r=uplift[y,x];
+                double m=damp[y,x]+(style.Wetlands-50)*.009*Region(x/7d,y/7d,3157),r=uplift[y,x];
                 if(m<.27)m+=Math.Max(0,.42*N(x/8.0,y/8.0,777));
                 a.Soil[y,x]=z[y,x]<.076?(m>.68?Marsh:r>.69?Stone:Sand):
                     r>.81?Stone:r>.57?Upland:m<.235?Dunes:m<.32?Sand:m>.78 && z[y,x]<.23?Reeds:m>.60?Woods:Glade;
@@ -337,13 +387,24 @@ public sealed partial class MainWindow
                     bool hot=past==15 || r>.51 && m<.57 && z[y,x]>.05 && heat>0;
                     a.Soil[y,x]=hot?15:r>.91?11:z[y,x]<.08 || m>.71?12:
                         past is 6 or 7 or 13 || m<.25?13:r>.55 || past is 2 or 14?14:10;
+                    if(night!=null)
+                    {
+                        // Keep the tiled pyramid pavement local to built-up districts.
+                        if(style.ClassicDark && a.Soil[y,x]==13)a.Soil[y,x]=m<.25?15:14;
+                        if(night[y,x]!=0)a.Soil[y,x]=night[y,x];
+                    }
                     if(bias!=null)a.Soil[y,x]=WorldGeography.Choose(a.Soil[y,x],bias,z[y,x],m,r,true,past,heat);
                 }
                 else if(bias!=null)a.Soil[y,x]=WorldGeography.Choose(a.Soil[y,x],bias,z[y,x],m,r,false,0,0);
-                if(style.Hills>0 && !a.Reserve.Contains(p) && r>hillLine && z[y,x]>.107)
-                    a.Rise[y,x]=r>hillLine+.36?2:1;
+                if(style.Hills>0 && !a.Water.Contains(p) && !a.Reserve.Contains(p) && r>hillLine && z[y,x]>.107)
+                {
+                    int tier=1;
+                    while(tier<style.MaxTier && r>hillLine+.36*tier*(style.TierSpacing/100d))tier++;
+                    a.Rise[y,x]=tier;
+                }
             }
             // Smooth isolated ledges and provide a clear walk up each tier.
+            for(int pass=0;pass<style.Erosion;pass++)
             for(int y=1;y<h-1;y++)for(int x=1;x<w-1;x++)
             {
                 int level=a.Rise[y,x];
@@ -352,7 +413,7 @@ public sealed partial class MainWindow
                     a.Rise[y,x]=level-1;
             }
             var free=new HashSet<PixelPoint>();
-            for(int level=1;level<=2;level++)
+            for(int level=1;level<=style.MaxTier;level++)
             {
                 for(int y=1;y<h-1;y++)for(int x=1;x<w-1;x++)if(a.Rise[y,x]>=level)free.Add(new(x,y));
                 while(free.Count>0)
@@ -364,24 +425,43 @@ public sealed partial class MainWindow
                         foreach(var q in new PixelPoint[]{new(p.X-1,p.Y),new(p.X+1,p.Y),new(p.X,p.Y-1),new(p.X,p.Y+1)})
                             if(free.Remove(q))part.Add(q);
                     }
-                    var exit=part.Where(p=>a.RoomForRamp(p) &&
+                    var exits=part.Where(p=>a.RoomForRamp(p) &&
                         a.Rise[p.Y,p.X]==level && a.Rise[p.Y+1,p.X]==level-1 &&
                         a.Rise[p.Y,p.X+1]==level && a.Rise[p.Y+1,p.X+1]==level-1 &&
                         a.Rise[p.Y-1,p.X]>=level && a.Rise[p.Y-1,p.X+1]>=level &&
                         !a.Water.Contains(new(p.X,p.Y+1)) && !a.Water.Contains(new(p.X+1,p.Y+1)))
-                        .OrderByDescending(p=>Noise(p.X,p.Y,773)).FirstOrDefault();
-                    if(part.Count<13 || exit==default)
+                        .OrderByDescending(p=>Noise(p.X,p.Y,773)).ToArray();
+                    if(part.Count<style.MinHill || exits.Length==0)
                     {
                         foreach(var p in part)a.Rise[p.Y,p.X]=level-1;
                         continue;
                     }
-                    for(int i=0;i<=1;i++)for(int j=-1;j<=1;j++)
+                    var chosen=new List<PixelPoint>();
+                    foreach(var exit in exits)
                     {
-                        var p=new PixelPoint(exit.X+i,exit.Y+j);
-                        if(j==0)a.Ramps.Add(p);
-                        a.Reserve.Add(p);
+                        if(chosen.Any(q=>Math.Abs(q.X-exit.X)+Math.Abs(q.Y-exit.Y)<8))continue;
+                        chosen.Add(exit);
+                        for(int i=0;i<=1;i++)for(int j=-1;j<=1;j++)
+                        {
+                            var p=new PixelPoint(exit.X+i,exit.Y+j);
+                            if(j==0)a.Ramps.Add(p);
+                            a.Reserve.Add(p);
+                        }
+                        if(chosen.Count>=style.RampCount)break;
                     }
                 }
+            }
+            if(style.Cliffs>0)
+            {
+                var open=new HashSet<PixelPoint>();
+                for(int y=2;y<h-2;y++)for(int x=2;x<w-2;x++)
+                {
+                    var p=new PixelPoint(x,y);
+                    if(!a.Reserve.Contains(p) && !a.Water.Contains(p) && a.Rise[y,x]==0 &&
+                        Steps.All(d=>a.Rise[y+d.Y,x+d.X]==0 && !a.Reserve.Contains(Move(p,d))))open.Add(p);
+                }
+                foreach(var q in Patches(open,style.Cliffs*.0034,851,(4+style.Patches*.17)*.67,style.Weathering*.004,8,style.Cleanup))
+                    a.Rise[q.Y,q.X]=1;
             }
             return a;
         }
@@ -408,7 +488,7 @@ public sealed partial class MainWindow
             double best=0;
             var spring=new PixelPoint();
             var style=a.Geography;
-            bool custom=style.Rivers!=1 || style.Breadth!=100 || style.Coast!=50 || style.Rain!=50 ||
+            bool custom=a.Dark && a.Columns>1 || style.Rivers!=1 || style.Breadth!=100 || style.Coast!=50 || style.Rain!=50 ||
                 style.Patches!=50 || style.Bends!=50 || style.Hills!=50;
             var sources=style.Rivers>1?new List<(PixelPoint At,double Rank)>():null;
             while(fringe.TryDequeue(out var p,out double cost))

@@ -127,7 +127,7 @@ public sealed partial class MainWindow
         private readonly TextBlock _note=Muted("");
         private readonly TextBlock _help=Muted("");
         private Button _shuffle;
-        private readonly TextBlock _count=Muted("");
+        internal readonly TextBlock _count=Muted("");
         private readonly TextBlock _dimensions=Head("Stroke width  ·  5");
         private readonly TextBlock _amount=Head("Detail density  ·  70%");
         internal readonly Button ApplyButton;
@@ -159,9 +159,9 @@ public sealed partial class MainWindow
         }
 
         private readonly bool _worldCanvas;
-        internal ShapeWindow(MainWindow w,bool studio=false,bool village=false,bool encounters=false,Continent continent=null,bool inline=false)
+        internal ShapeWindow(MainWindow w,bool studio=false,bool village=false,bool encounters=false,Continent continent=null,bool inline=false,string generator=null,bool build=false)
         {
-            Inline=inline; _w=w; _room=w.InRoomObjects; _cell=_room?8:16;
+            Inline=inline; BuildWorkspace=build; _w=w; _room=w.InRoomObjects; _cell=_room?8:16;
             _original=w._openPicture.Picture;
             _worldCanvas=continent?.Hubs.Length>1;
             _width=continent?.Width??_original.Width/_cell; _height=continent?.Height??_original.Height/_cell;
@@ -174,7 +174,13 @@ public sealed partial class MainWindow
             CanvasMap.Bitmap=Bitmaps.From(_original);
             if (_room) RoomStyles(); else { if (w.UpperPainting) _=w.Painted; AreaStyles(); }
             if(!_room && CustomField)_styles.InsertRange(Math.Min(2,_styles.Count),["Hills & ramps","Waterfalls","Bridges & tunnels","Structures","Wilderness","Biome brush","Blend biomes"]);
+            if(inline)
+            {
+                AreaGenerator=generator!=null;
+                _styles.RemoveAll(name=>AreaGenerator?name!=generator:name is "Wilderness" or "Polish field");
+            }
             Material.ItemsSource=_styles; Material.SelectedIndex=0;
+            ConfigureDarkCollection();
             if(encounters)
             {
                 ApplyButton=ActionButton("Apply enemies",()=>{if(ApplyButton.IsEnabled){Accepted=true;Close();}});
@@ -210,10 +216,10 @@ public sealed partial class MainWindow
             ApplyButton=ActionButton("Apply shape",()=>{ if (ApplyButton.IsEnabled) { if (Inline) _w.ApplyPaint(false); else { Accepted=true; Close(); } } });
             ApplyButton.Classes.Add("accent"); ApplyButton.Content=new TextBlock { Text="Apply shape", Foreground=Ui.GoldInk, FontWeight=FontWeight.Bold };
             ApplyButton.IsEnabled=false;
-            var cancel=ActionButton("Cancel",()=>{ if(Inline)_w.LeavePaint();else Close(); }); cancel.IsCancel=!Inline;
+            var cancel=ActionButton("Cancel",()=>{ if(Inline)_w.CancelDraft();else Close(); }); cancel.IsCancel=!Inline;
             var biomeTools=BiomeTools();
             var tools=new StackPanel { Spacing=5, Margin=new Thickness(0,0,12,0), Children={
-                title,subtitle,Head("Paint with"),Material,BankStyle,biomeTools,RegionPicker,HillTool,FallTool,CrossTool,AutoBridge,StructureTools(),FurnitureTools(),_note,_drawTitle,Shape,_dimensions,_size,_amount,_density,ShowSlopes,
+                title,subtitle,Head("Paint with"),Material,BankStyle,DarkCollection,biomeTools,RegionPicker,HillTool,FallTool,CrossTool,AutoBridge,StructureTools(),FurnitureTools(),_note,_drawTitle,Shape,_dimensions,_size,_amount,_density,ShowSlopes,
                 _protect,Blends,Refine,Strays,Thin,(_sketchRow=Row(undo,clear,reroll)),_help,_count } };
             if(inline) PaintPanel=BuildPaintPanel(tools,cancel);
             else
@@ -253,11 +259,13 @@ public sealed partial class MainWindow
             _density.ValueChanged+=(_,_)=>{ Settings(); Refresh(); };
             KeyDown+=(_,e)=>{ if(e.Key==Key.Z && e.KeyModifiers==KeyModifiers.Control){UndoMask(); e.Handled=true;} };
             Closed+=(_,_)=>{ _generation++; CanvasMap.Bitmap?.Dispose(); };
+            if(AreaGenerator)EnterBiome();
             Settings(); Refresh();
         }
         internal void UndoMask() { if(Furnishing){UndoFurniture();return;} if(Building){UndoStructure();return;} if(Hills){UndoHills();return;} if(BlendingRegions){UndoRegions();return;} if (_undo.TryPop(out var prev)) { _mask=prev; Refresh(); } }
         private void Settings()
         {
+            DarkCollection.IsVisible=UsingBiome || BlendingRegions;
             Thin.IsVisible=Strays.IsVisible=Polishing;
             _protect.IsVisible=!_room && !_w.UpperPainting && !Polishing;
             Blends.IsVisible=(AutoTerrain || Style=="Grove") && CustomField;
@@ -267,6 +275,7 @@ public sealed partial class MainWindow
             bool frame=Style is "Walled chamber" or "Pillared hall";
             if(frame) Shape.SelectedIndex=1;
             Shape.IsEnabled=!frame && !Polishing;
+            _size.Minimum=Style=="Biome brush" && Species.SelectedIndex==31?3:1;
             _dimensions.IsVisible=_size.IsVisible=!Polishing && Shape.SelectedIndex==0;
             _dimensions.Text=$"Stroke width  ·  {(int)_size.Value}";
             _amount.Text=$"Detail density  ·  {(int)_density.Value}%";
@@ -309,10 +318,11 @@ public sealed partial class MainWindow
             if (Shape.SelectedIndex==0)
             {
                 int n=(int)_size.Value;
+                bool sapling=Style=="Biome brush" && Species.SelectedIndex==31 && n==3;
                 foreach (var q in LineCells(_last,p))
                 {
                     var r=new PixelRect(q.X-n/2,q.Y-n/2,n,n);
-                    for(int y=r.Y;y<r.Bottom;y++) for(int x=r.X;x<r.Right;x++) if(InEllipse(r,x,y)) Touch(x,y);
+                    for(int y=r.Y;y<r.Bottom;y++) for(int x=r.X;x<r.Right;x++) if(sapling || InEllipse(r,x,y)) Touch(x,y);
                 }
             }
             else
@@ -379,6 +389,7 @@ public sealed partial class MainWindow
 
         private async Task RenderPreview(int gen)
         {
+            ClearLotWarning();
             _trail.Clear();
             _extraTypes.Clear(); _wavePic=null; ApplyButton.IsEnabled=false; NewTiles.Clear(); TerrainPictures.Clear(); Extra.Clear(); Canopy.Clear(); _variants.Clear(); Output.Clear(); Batches=new(); Structural=false;
             _count.Text=Inline?"Drag on the map to begin.":"Draw on the preview to begin.";
@@ -437,6 +448,7 @@ public sealed partial class MainWindow
                         {
                             _regionTiles??=await LoadRegionTiles();
                             if(gen!=_generation)return;
+                            InstallDarkSwatches();
                             WithStroke(()=>PaintRegions());
                         }
                     }
@@ -444,6 +456,7 @@ public sealed partial class MainWindow
                     {
                         _regionTiles??=await LoadRegionTiles();
                         if(gen!=_generation)return;
+                        InstallDarkSwatches();
                         RouteSummary="";
                         PlanLayers();
                         if(Generating && !Studio && !_refineMode && (Routing || Cascades) &&
@@ -491,13 +504,13 @@ public sealed partial class MainWindow
                     if(Polishing && Spaced>0)_count.Text+=$"\n{Spaced} crowded groups removed";
                     if(Polishing && PathHoles>0)_count.Text+=$"\n{PathHoles} path tiles restored";
                     if(Polishing && StrayCount>0)_count.Text+=$"\n{StrayCount} stray water tiles cleared";
-                    if(UsingBiome)_count.Text=Output.Count==0?(Studio?"No changes. Check coverage and overwrite options.":"No open ground here. Try a larger shape."):$"{Output.Count} cells  ·  one undo step";
+                    if(UsingBiome)_count.Text=Output.Count==0?(Studio?"No changes. Check coverage and overwrite options.":_plantReason??"No open ground here. Try a larger shape."):$"{Output.Count} cells  ·  one undo step";
                     if(!Studio && Generating && RouteSummary.Length>0)_count.Text+="\n"+RouteSummary;
                     if(BlendingRegions && _regionDraft.Count>0)
                         _count.Text=Output.Count==0?"No open ground changed.":$"{Output.Count} cells  ·  one undo step";
                     if(passage)_count.Text=_crossStatus;
                     if(Waterfalls)_count.Text=_fallStatus;
-                    if(Building)_count.Text=Village?VillageStatus:_plots.Count==0?"Draw a footprint to begin.":_structureStatus;
+                    if(Building)_count.Text=Village?VillageStatus:_plots.Count==0 && !Drawing?HouseTool.SelectedIndex>=13?"Drag to assemble pieces.":"Click for a building or drag to size it. Leave room below the door.":_structureStatus;
                     if(Village && HomeLots.Count>0)_count.Text+=$"\n{HomeLots.Sum(h=>h.Floors)} linked interior floors";
                     if(Building && HomeLots.Any(h=>h.Populate))
                     {

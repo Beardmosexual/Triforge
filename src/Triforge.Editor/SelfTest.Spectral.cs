@@ -15,7 +15,7 @@ internal static partial class SelfTest
         void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         w.DecorModel.Depth.Clear();
         var original=(int[,])w.OpenTiles.Clone();
-        var action=w.ShapePaint();Wait();var d=w.Shapes;
+        var action=w.ShapePaint();Wait();var d=w.Shapes;d.DarkCollection.SelectedIndex=1;
         void Ready(){Pump(d.Pending);Wait();}
         void Capture(string name)=>Snap(d,Path.Combine(folder,name+".png"));
         void Stroke(int x,int y,int u,int v)
@@ -32,7 +32,7 @@ internal static partial class SelfTest
         }
         Capture("grounds");
         d.Close();Pump(action);Wait();
-        action=w.ShapePaint();Wait();d=w.Shapes;d.Material.SelectedItem="Biome brush";d.Shape.SelectedIndex=1;
+        action=w.ShapePaint();Wait();d=w.Shapes;d.DarkCollection.SelectedIndex=1;d.Material.SelectedItem="Biome brush";d.Shape.SelectedIndex=1;
         for(int i=19;i<=22;i++)
         {
             d.Species.SelectedIndex=i;Stroke(3,3,10,11);Capture("brush-"+i);
@@ -42,7 +42,7 @@ internal static partial class SelfTest
             if(i==20)Check(d.Output.Values.Any(m=>m.Surface==0x9999) && d.Output.Values.Any(m=>m.Surface!=0x9999),"Wading depth and banks");
         }
         d.Close();Pump(action);Wait();
-        action=w.ShapePaint();Wait();d=w.Shapes;d.Material.SelectedItem="Wilderness";Ready();
+        action=w.ShapePaint();Wait();d=w.Shapes;d.DarkCollection.SelectedIndex=1;d.Material.SelectedItem="Wilderness";Ready();
         for(int i=8;i<=11;i++)
         {
             d.Climate.SelectedIndex=i;Ready();Capture("dark-"+i);
@@ -69,13 +69,13 @@ internal static partial class SelfTest
         var reload=new MainWindow(new GameDataChoice("Test","",assets)){Width=1400,Height=860};
         reload.Show();Pump(reload.Ready);Pump(reload.Open(reload.OpenNode));Wait();
         Check(applied.Cast<int>().SequenceEqual(reload.OpenTiles.Cast<int>()) && over.Cast<int>().SequenceEqual(reload.OpenUpper.Cast<int>()),"Reopen both layers");
-        action=reload.ShapePaint();Wait();d=reload.Shapes;d.Material.SelectedItem="Wilderness";d.Climate.SelectedIndex=11;d.Scope.SelectedIndex=1;Click(d.Improve);Ready();
+        action=reload.ShapePaint();Wait();d=reload.Shapes;d.DarkCollection.SelectedIndex=1;d.Material.SelectedItem="Wilderness";d.Climate.SelectedIndex=11;d.Scope.SelectedIndex=1;Click(d.Improve);Ready();
         Check(d.Output.Count>0 && d.Output.Keys.All(p=>!wet.Contains(p) && !crystals.Contains(p)),"Saved blooms-only refinement");
         Check(d.WaveSample(0)!=d.WaveSample(4),"Animation survives reload");
         d.Close();Pump(action);Wait();reload.Close();
         void Again(string material)
         {
-            action=w.ShapePaint();Wait();d=w.Shapes;d.Material.SelectedItem=material;d.Shape.SelectedIndex=1;
+            action=w.ShapePaint();Wait();d=w.Shapes;d.DarkCollection.SelectedIndex=1;d.Material.SelectedItem=material;d.Shape.SelectedIndex=1;
         }
         void Commit()
         {

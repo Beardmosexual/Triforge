@@ -1,4 +1,5 @@
 using Avalonia;
+using Triforge.Api;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Triforge.Editor.Engine;
@@ -12,6 +13,32 @@ internal static partial class SelfTest
     {
         void Check(bool ok,string label){log((ok?"PASS ":"FAIL ")+label);if(!ok)throw new Exception(label);}
         void Wait()=>Pump(Task.Delay(125));
+        if(Environment.GetCommandLineArgs().Contains("--references"))
+        {
+            foreach(int area in new[]{24,27,19,34,44,20,41,16,35,49})
+            {
+                var task=GameEngine.Run(()=>{
+                    var grid=GameEngine.AreaMap(area);
+                    var pic=new Picture(grid.GetLength(1)*16,grid.GetLength(0)*16);
+                    var rows=new List<string>();
+                    for(int y=0;y<grid.GetLength(0);y++)
+                    {
+                        var ids=new List<int>();
+                        for(int x=0;x<grid.GetLength(1);x++)
+                        {
+                            ids.Add(grid[y,x]);
+                            GameEngine.Blit(pic,Game.Graphics.TilePixels((AreaId)area,grid[y,x],false),x*16,y*16);
+                        }
+                        rows.Add(string.Join(" ",ids));
+                    }
+                    File.WriteAllLines(Path.Combine(folder,area+".txt"),rows);
+                    return pic;
+                });
+                Pump(task);using var bmp=Controls.Bitmaps.From(task.Result);
+                SavePng(bmp,Path.Combine(folder,area+".png"));
+            }
+            return;
+        }
         w.DecorModel.Depth.Clear();
         Task action=null;MainWindow.ShapeWindow d=null;
         void Open(string style="Structures")
@@ -35,11 +62,96 @@ internal static partial class SelfTest
         void SnapAs(string name){Wait();Snap(d,Path.Combine(folder,name+".png"));}
         bool Same(int[,] a,int[,] b)=>a.Cast<int>().SequenceEqual(b.Cast<int>());
         var lower=(int[,])w.OpenTiles.Clone();var upper=(int[,])w.OpenUpper.Clone();var marks=w.DecorModel.ToJson();
+        if(Environment.GetCommandLineArgs().Contains("--kit"))
+        {
+            void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(w.BuildMode);Wait();d=w.Shapes;Pump(d.SamplesReady);Wait();
+            Click(d.PiecesTab);Wait();
+            Check(d.BuildWorkspace && d.Catalog[13].IsEffectivelyVisible && w.MapGrid.Ghost!=null,"Open Build pieces and show cursor art");
+            var grid=w.MapGrid;
+            void Piece(int type,int x,int y,int a,int b,bool erase=false)
+            {
+                Click(d.Catalog[type]);Wait();
+                grid.TestPress(new(x,y),erase);grid.TestDrag(new(a,b));Pump(d.Pending);
+                if(type==16 && a==12)
+                {
+                    log(d._count.Text);
+                    Check(d.Output.Values.Count(m=>m.Piece?.Type==16)==32 && !d.ApplyButton.IsEnabled,"Roof rendered during drag");
+                    Snap(w,Path.Combine(folder,"roof.png"));
+                }
+                grid.TestRelease(new(a,b));Pump(d.Pending);
+                log(type+" "+d._count.Text);
+            }
+            Piece(13,15,15,15,15);
+            Check(d.Output.Count==0 && !d.ApplyButton.IsEnabled,"Protect the player start from modular pieces");
+            d.UndoMask();Pump(d.Pending);
+            Piece(15,1,6,3,8);Piece(17,13,3,17,5);
+            Check(d.Output.Values.Any(m=>m.Piece?.Type==15) && d.Output.Values.Any(m=>m.Piece?.Type==17),"Place red and thatched roof sections");
+            d.UndoMask();Pump(d.Pending);d.UndoMask();Pump(d.Pending);
+            void MatchVillage(int type,int ox,int oy)
+            {
+                Piece(type,5,5,10,8);
+                Piece(13,5,9,10,9);Piece(14,6,9,6,9);Piece(14,9,9,9,9);
+                Piece(18,7,9,7,9);Piece(25,7,10,7,10);
+                var source=GameEngine.Run(()=>{
+                    var area=GameEngine.AreaMap(24);
+                    return (Game.Graphics.TilePixels((AreaId)24,52,false)[0],
+                        Enumerable.Range(0,36).Select(i=>Game.Graphics.TilePixels((AreaId)24,area[oy+i/6,ox+i%6],false)).ToArray());
+                });
+                Pump(source);
+                var (grass,original)=source.Result;
+                var comparison=new Picture(200,96);
+                int diff=0;
+                for(int i=0;i<36;i++)
+                {
+                    int x=i%6,y=i/6;
+                    if(y==5 && x is not (2 or 3))continue;
+                    var m=d.Output[new(x+5,y+5)];
+                    var tile=d.TerrainPictures[m.Crown].Select(c=>c==0?grass:c).ToArray();
+                    GameEngine.Blit(comparison,original[i],x*16,y*16);
+                    GameEngine.Blit(comparison,tile,104+x*16,y*16);
+                    diff+=tile.Where((c,j)=>c!=original[i][j]).Count();
+                }
+                using var pair=Controls.Bitmaps.From(comparison);
+                SavePng(pair,Path.Combine(folder,"village-"+type+".png"));
+                Check(diff==0,$"Village {type} roof, walls, windows, door and steps match source pixels ({diff} differences)");
+                Piece(18,7,9,7,9,true);
+                Check(!d.Output.ContainsKey(new(8,9)),"Remove both panels of the door together");
+                for(int i=0;i<7;i++){d.UndoMask();Pump(d.Pending);}
+            }
+            MatchVillage(15,10,19);MatchVillage(16,37,37);
+            Piece(16,5,5,12,8);
+            Piece(13,5,9,12,9);Piece(14,6,9,6,9);Piece(14,11,9,11,9);Piece(18,8,9,8,9);
+            Piece(21,8,11,9,14);Piece(25,8,10,8,10);Piece(20,4,13,13,13);Piece(22,8,13,8,13);
+            Piece(19,14,6,14,13);Piece(23,14,13,14,13);Piece(24,15,13,15,13);
+            Check(d.Output[new(6,9)].Piece.Type==14 && d.Output[new(9,9)].Piece.Type==18 && d.HomeLots.Count==0,"Combine window and door without creating interiors");
+            Check(d.Output[new(9,13)].Tile==lower[13,9] && d.Output[new(4,13)].Tile!=lower[13,4],"Arch walkable, fence solid");
+            Piece(13,6,9,6,9,true);
+            Check(!d.Output.ContainsKey(new(6,9)),"Right-click lifts one piece");
+            d.UndoMask();Pump(d.Pending);
+            Check(d.Output[new(6,9)].Piece.Type==14,"Undo erased window");
+            Snap(w,Path.Combine(folder,"kit.png"));
+            Click(d.ApplyButton);Pump(w.PaintCommit);Wait();
+            Check(w.OpenUpper[9,6]>=0 && w.Save(),"Apply and save custom structure");
+            var copy=new MainWindow(new GameDataChoice("Test","",assets)){Width=1400,Height=860};
+            copy.Show();Pump(copy.Ready);Pump(copy.Open(copy.OpenNode));Wait();
+            Check(copy.DecorModel.ToJson()==w.DecorModel.ToJson() && Same(copy.OpenUpper,w.OpenUpper),"Reopen kit with matching metadata and art");
+            w=copy;Open();Draw(13,1,0,8,6,8,6,1,true);
+            Check(d.Output[new(8,6)].Piece==null && d.Output.Values.Any(m=>m.Piece?.Type==16),"Rebuild neighboring eaves after removing one saved tile");
+            Cancel();Open();Draw(13,1,0,1,3,17,14,1,true);Commit();
+            Check(Same(lower,w.OpenTiles) && Same(upper,w.OpenUpper),"Removing pieces restores both original layers");
+            Pump(w.UndoStep(true));Wait();Check(w.OpenUpper[9,6]>=0,"Undo removal restores saved structure");
+            return;
+        }
         Open();Check(d.Style=="Structures" && d.Shape.SelectedIndex==1,"Structures opens in rectangle mode");
         Draw(2,1,0,7,10,7,10);Draw(3,1,0,21,10,21,10);Draw(1,1,1,5,21,5,21);
         d.EntryChoice.SelectedIndex=2;Draw(0,2,2,14,19,25,23);
         SnapAs("small");
         Check(Count()==4 && d.Output[new(22,24)].Design.Door==2,"Click presets and offset door on a resized house");
+        var existing=d.Output[new(22,24)];
+        Draw(12,1,1,22,22,22,22);
+        var restyled=d.Output[new(22,24)];
+        Check(restyled.Stamp==existing.Stamp && restyled.Design==existing.Design with{Roof=1} && existing.Design.Roof==2,"Roof edit preserves building, door and floors");
         Cancel();Open();Draw(2,3,0,8,2,8,2);Check(!d.ApplyButton.IsEnabled,"Reject roof beyond the map");
         Draw(1,1,0,14,17,14,17);Check(!d.ApplyButton.IsEnabled,"Protect the player start");Cancel();
         Open();Draw(0,1,1,1,1,12,10,2);Draw(3,2,0,17,6,26,12);

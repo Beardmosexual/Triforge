@@ -16,7 +16,7 @@ internal static partial class SelfTest
         Task action=null;MainWindow.ShapeWindow d=null;
         void Open(string style="Waterfalls",int mode=0)
         {
-            action=w.ShapePaint();Wait();d=w.Shapes;d.Material.SelectedItem=style;
+            action=w.ShapePaint();Wait();d=w.Shapes;d.DarkCollection.SelectedIndex=1;d.Material.SelectedItem=style;
             d.FallTool.SelectedIndex=mode;d._size.Value=1;Pump(d.Pending);
         }
         void Draw(int x,int y,int a,int b,int shape=1)

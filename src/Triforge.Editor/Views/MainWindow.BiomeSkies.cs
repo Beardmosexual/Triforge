@@ -31,14 +31,16 @@ public sealed partial class MainWindow
             new(A.Embers,78,27,113,A.Fog),      // volcanic badlands
         ];
 
-        internal static FieldOverlay Climate(int climate,int seed,bool dark=false)
+        internal static FieldOverlay Climate(int climate,int seed,bool dark=false,bool classic=false)
         {
             if((uint)climate>=Climates.Length)return null;
+            if(classic && climate>=8)return new(A.None,0,0,0){FromBiome=true};
             return Roll(Climates[climate],seed,climate,0,dark || climate is >=8 and <=11);
         }
 
-        internal static FieldOverlay Region(int ground,int seed,int index,bool dark)
+        internal static FieldOverlay Region(int ground,int seed,int index,bool dark,bool classic=false)
         {
+            if(dark && classic)return new(A.None,0,0,0){FromBiome=true};
             Sky sky=ground switch {
                 2=>Climates[5],3=>new(A.Leaves,27,62,115,A.Fog),4=>Climates[4],
                 5=>new(A.Spores,46,22,87,A.Fog),6=>Climates[6],
@@ -85,7 +87,7 @@ public sealed partial class MainWindow
             if(_skyTip==(land,n))return;
             _skyTip=(land,n);
             ToolTip.SetTip(map,n<0?null:land.Name(n)+$"   ·   {land.Wide(n)} × {land.Tall(n)}\n"+OverlayEditor.Label(
-                BiomeSkies.Region(land.ClimateOf(n),land.Seed,n,land.Dark)));
+                BiomeSkies.Region(land.ClimateOf(n),land.Seed,n,land.Dark,land.Geography.ClassicDark)));
         }
     }
 
@@ -96,7 +98,7 @@ public sealed partial class MainWindow
         private bool WholeSky=>Studio?(!Sliders.TryGetValue("Coverage",out var coverage) || coverage.Value>=100):
             Generating && !_refineMode && _whole.IsChecked==true;
         private FieldOverlay SkyForSeed()=>BiomeSkies.Climate(Climate.SelectedIndex,(int)(WildSeed.Value??0),
-            _w._decor.WorldPairs?.Any(p=>p.Dark==_w._open.Id)==true);
+            _w._decor.WorldPairs?.Any(p=>p.Dark==_w._open.Id)==true,ClassicDark);
         internal FieldOverlay PlannedSky=>_w._open.Kind==MapKind.Field && WholeSky && MatchSky.IsChecked==true &&
             Output.Count>0?SkyForSeed():null;
         private Control SkyOptions()
@@ -125,6 +127,7 @@ public sealed partial class MainWindow
         private void BiomePools(Continent plan)
         {
             _poolMargin.Clear();
+            if(ClassicDark)return; // Use only planned waterways in Classic.
             var cells=new HashSet<PixelPoint>();
             for(int n=0;n<plan.Hubs.Length;n++)
             {
@@ -160,7 +163,8 @@ public sealed partial class MainWindow
             var shape=new Contour((x,y)=>cells.Contains(new(x,y)),true);
             foreach(var p in cells)
             {
-                var m=Output[p];bool lava=m.Biome==15;
+                var m=Output[p];
+                bool lava=m.Biome==15;
                 int id=Variant(SpringTile(p,shape,GroundPixels(m.Tile),out int surface,lava));
                 Output[p]=m with{Terrain="dark:pool",Under=m.Tile,Detail=id,Surface=surface,Plant=PoolKind(lava),WaterArt=true};
             }

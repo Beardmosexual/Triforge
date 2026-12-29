@@ -14,7 +14,7 @@ internal static partial class SelfTest
         void Wait()=>Pump(Task.Delay(155));
         void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         w.DecorModel.Depth.Clear();
-        var action=w.ShapePaint();Wait();var d=w.Shapes;
+        var action=w.ShapePaint();Wait();var d=w.Shapes;d.DarkCollection.SelectedIndex=1;
         void Ready(){Pump(d.Pending);Wait();}
         void Capture(string name)=>SavePng(d.CanvasMap.Bitmap,Path.Combine(folder,name+".png"));
         void Stroke(int x,int y,int u,int v)
@@ -23,7 +23,7 @@ internal static partial class SelfTest
         }
         void Again(string style,int s=1)
         {
-            action=w.ShapePaint();Wait();d=w.Shapes;d.Material.SelectedItem=style;d.Shape.SelectedIndex=s;
+            action=w.ShapePaint();Wait();d=w.Shapes;d.DarkCollection.SelectedIndex=1;d.Material.SelectedItem=style;d.Shape.SelectedIndex=s;
         }
         void Commit()
         {

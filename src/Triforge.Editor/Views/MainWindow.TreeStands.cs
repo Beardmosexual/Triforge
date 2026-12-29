@@ -19,10 +19,10 @@ public sealed partial class MainWindow
         private void PlantStand(PixelPoint at,int family,int variant,bool young,bool giant,bool together,
             HashSet<PixelPoint> open,HashSet<PixelPoint> used,Spacing spacing,Func<PixelPoint,DecorBook.Mark> mark,
             HashSet<PixelPoint> roots,HashSet<PixelPoint> keepClear,HashSet<PixelPoint> fringe,
-            Action<PixelPoint,Growth> put,WalkMap access=null)
+            Action<PixelPoint,Growth> put,WalkMap access=null,WorldGeography atlas=null,Func<PixelPoint,bool> blocked=null)
         {
             if(family==11)return;
-            int x=at.X,y=at.Y,level=mark(at).Rise,gap=TreeGap;
+            int x=at.X,y=at.Y,level=mark(at).Rise,gap=atlas==null?TreeGap:atlas.TreeGap*20;
             var planted=new List<(int left,int top,int width,int height,int variant,int bottom)>();
             var trunks=new HashSet<PixelPoint>();
             bool Fits(int left,int top,int width,int v)
@@ -42,7 +42,7 @@ public sealed partial class MainWindow
                     bool solid=j+top>=bottom-depth && j+top<bottom && i>=stem && i<stem+thick;
                     if((!open.Contains(q) && (solid || fringe?.Contains(q)!=true)) || used.Contains(q) ||
                         mark(q).Rise!=level || roots!=null && Habitat(q)==13)return false;
-                    if(solid && (keepClear?.Contains(q)==true || !spacing.CanPlant(q,gap)))return false;
+                    if(solid && (keepClear?.Contains(q)==true || (blocked!=null?blocked(q):!spacing.CanPlant(q,gap))))return false;
                 }
                 if(access!=null && !access.CanBlock(anchor,thick,depth) ||
                     roots!=null && !ReserveRoots(open,roots,anchor,thick,depth))return false;
@@ -53,13 +53,13 @@ public sealed partial class MainWindow
             if(!(giant && Fits(0,0,6,variant)) && !Fits(0,0,young?3:4,variant))return;
             if(together)
             {
-                int density=Studio?Dial("Tree density"):Level(0);
+                int density=atlas==null?(Studio?Dial("Tree density"):Level(0)):atlas.Trees/2;
                 int target=2+Noise(x,y,638)%(gap<15?4:gap<35?3:2);
                 if(gap<20 && density>55)target+=(density-45)/15;
                 for(int n=1;n<target;n++)
                 {
                     int salt=673+n*137;
-                    bool small=IsYoung(at,salt);
+                    bool small=atlas==null?IsYoung(at,salt):Noise(at.X,at.Y,salt+218)<atlas.Saplings*100;
                     int width=small?3:4,v=(variant+1+Noise(x,y,salt+3)%3)%4;
                     int hand=Noise(x,y,salt+1)%2==0?1:-1,dir=Noise(x,y,salt+2)%2==0?1:-1;
                     bool added=false;
@@ -124,7 +124,7 @@ public sealed partial class MainWindow
                 }
                 bool solid=trunks.Contains(q);
                 put(q,new(part.px,family>=8?23:0,solid,foot,stamp,depth));
-                if(solid)spacing.TreeBase(q);
+                if(solid)spacing?.TreeBase(q);
             }
         }
 

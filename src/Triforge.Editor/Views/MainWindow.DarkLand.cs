@@ -8,17 +8,16 @@ public sealed partial class MainWindow
 {
     internal sealed partial class ShapeWindow
     {
-        private HashSet<uint> _woodsMatte;
         private void MakeDarkLand(bool all)
         {
+            if(ClassicDark && !Generating){PaintClassicDark();return;}
             int climate=Climate.SelectedIndex,brush=Generating?-1:Species.SelectedIndex;
             bool poolBrush=brush is 20 or 32, volcanic=Generating?climate==12:brush==32;
             bool refine=Generating && _refineMode,preview=refine && _previewWater!=null;
             bool saved=refine && !preview;
             var roots=new HashSet<PixelPoint>();
             bool selected(int mode)=>!refine || preview || Scope.SelectedIndex==0 || Scope.SelectedIndex==mode;
-            bool forest=Generating && climate==8,fen=Generating && climate==11;
-            _woodsMatte??=_regionTiles[15].ToHashSet();
+            bool forest=Generating && (ClassicDark || climate==8),fen=Generating && !ClassicDark && climate==11;
             bool large=Generating?selected(2):brush==19;
             bool blooms=Generating?selected(1):brush is 21 or 22;
             bool small=fen && selected(4), regional=Generating && !fen && selected(4);
@@ -70,7 +69,7 @@ public sealed partial class MainWindow
                 if(m?.Terrain=="wild:tree" && (!Generating || !large || m.Plant is not (19 or 23) && !(fen && m.Plant==Cap) ||
                     locked.Contains(m.Stamp) || top[y,x]!=m.Crown))continue;
                 if(m?.Terrain=="wild:plant" && (!Generating || top[y,x]!=m.Detail ||
-                    !(blooms && m.Plant is 21 or 22 || small && m.Plant is Seam or Flint or Bramble || regional && m.Plant is Flint or Bramble)))continue;
+                    !(blooms && (ClassicDark?m.Plant is 5 or 6:m.Plant is 21 or 22) || small && m.Plant is Seam or Flint or Bramble || regional && m.Plant is Flint or Bramble)))continue;
                 if(m==null && !OpenSoil(map[y,x]) || saved && fen && Habitat(p)==13)continue;
                 open.Add(p);
             }
@@ -122,10 +121,15 @@ public sealed partial class MainWindow
                     var m=Mark(p);
                     int under=m.Terrain=="dark:pool"?m.Under:m.Tile;
                     bool lava=fill.Contains(p)?volcanic:IsLava(m);
+                    if(ClassicDark)
+                    {
+                        ClassicWater(p,Edge(lava),Mark(p));
+                        continue;
+                    }
                     var px=SpringTile(p,lava?molten:spring,Pixels(under),out int surface,lava);
                     int detail=Canopy[p]=Variant(px);
                     Output[p]=new(under,0,"dark:pool",Under:under,Detail:detail,Surface:surface,WaterArt:true,
-                        Plant:PoolKind(lava),Biome:m.Biome,GroundSource:m.GroundSource);
+                        Plant:PoolKind(lava),Biome:m.Biome,ClassicDark:m.ClassicDark,GroundSource:m.GroundSource);
                 }
             }
             if(poolBrush)return;
@@ -173,7 +177,7 @@ public sealed partial class MainWindow
                             if(forest)
                             {
                                 var c=_regionTiles[28+j*4+i][k];
-                                if(!_woodsMatte.Contains(c))piece[k]=Tint(c,Gem(0x201840),22);
+                                piece[k]=DarkTreeInk(c);
                             }
                             else piece[k]=image[(j*16+k/16)*16*w+i*16+k%16];
                         }
@@ -182,7 +186,7 @@ public sealed partial class MainWindow
                         bool baseCell=j==h-1 && (!forest || i is 1 or 2);
                         int id=baseCell?Variant(Pixels(m.Tile),1):m.Tile;
                         int crown=Canopy[q]=Variant(piece);
-                        Output[q]=new(id,y+h,"wild:tree",stamp,m.Tile,crown,Plant:forest?23:19,Biome:m.Biome,GroundSource:m.GroundSource,Rise:m.Rise,HillBase:m.HillBase,Ramp:m.Ramp,Ivy:m.Ivy,Surface:m.Surface,RefineBase:m.RefineBase);
+                        Output[q]=new(id,y+h,"wild:tree",stamp,m.Tile,crown,Plant:forest?23:19,Biome:m.Biome,ClassicDark:m.ClassicDark,GroundSource:m.GroundSource,Rise:m.Rise,HillBase:m.HillBase,Ramp:m.Ramp,Ivy:m.Ivy,Surface:m.Surface,RefineBase:m.RefineBase);
                         occupied.Add(q);
                         if(baseCell){spacing.Accept(q,true);if(forest)spacing.TreeBase(q);}
                     }
@@ -208,7 +212,7 @@ public sealed partial class MainWindow
                 int kind=Generating?(Patch(p,salt+5)*.75+Noise(p.X,p.Y,91)*.000025<.5?21:22):brush;
                 var m=Mark(p);
                 int detail=Canopy[p]=Variant(SpectralFlower(kind,Noise(p.X,p.Y,salt+11)%6));
-                Output[p]=new(m.Tile,0,"wild:plant",Under:m.Tile,Detail:detail,Plant:kind,Biome:m.Biome,GroundSource:m.GroundSource,Rise:m.Rise,HillBase:m.HillBase,Ramp:m.Ramp,Ivy:m.Ivy,Surface:m.Surface,RefineBase:m.RefineBase);
+                Output[p]=new(m.Tile,0,"wild:plant",Under:m.Tile,Detail:detail,Plant:ClassicDark?kind==21?5:6:kind,Biome:m.Biome,ClassicDark:m.ClassicDark,GroundSource:m.GroundSource,Rise:m.Rise,HillBase:m.HillBase,Ramp:m.Ramp,Ivy:m.Ivy,Surface:m.Surface,RefineBase:m.RefineBase);
             }
         }
 

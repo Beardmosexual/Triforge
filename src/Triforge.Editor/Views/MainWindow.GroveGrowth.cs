@@ -12,7 +12,7 @@ public sealed partial class MainWindow
         private const int CliffHerb=80;
         private static bool OnRock(int plant)=>plant>=CliffHerb && plant<CliffHerb+11;
         // Scorched scrub shares the wind-blown mountain tree and stone family.
-        private static int FloraFamily(int climate)=>climate==12?9:climate;
+        private int FloraFamily(int climate)=>climate==12?9:ClassicDark && climate==11?8:climate;
         private int LocalFamily(PixelPoint p)
         {
             if(Generating)return FloraFamily(Climate.SelectedIndex);
@@ -20,7 +20,7 @@ public sealed partial class MainWindow
             return Habitat(p) switch {
                 Stone or Upland or 34 or 35=>5, Marsh or Reeds or 37=>4,
                 Sand or Dunes or 36=>6, Woods=>3, Glade=>7,
-                10=>8,11 or 15=>9,12=>10,14=>11,
+                10=>8,11 or 15=>9,12=>10,14=>ClassicDark?8:11,
                 _=>_w._project.Map(_w._open.Id).Look switch {
                     0 or 1 or 8 or 9=>3,3 or 4 or 5=>5,48 or 49 or 56 or 57=>6,
                     51 or 59 or 60=>4,64 or 65 or 72 or 73=>8,67 or 68 or 69=>9,
@@ -31,7 +31,7 @@ public sealed partial class MainWindow
         {
             var art=overlay==null?new uint[256]:(uint[])overlay.Clone();
             int family=m.Plant-CliffHerb;
-            var ink=GroveColors[family];
+            var ink=ClassicDark && family>=8?ClassicVines():GroveColors[family];
             int v=Fleck(p.X,p.Y,776+family);
             bool Solid(int q)=>(m.Surface>>(q*4)&15)==1;
             var sides=Enumerable.Range(0,4).Where(Solid).ToArray();
@@ -145,20 +145,47 @@ public sealed partial class MainWindow
             var upper=_w.UpperOf(_w.OpenKey);
             var map=_w.Painted;
             var open=new HashSet<PixelPoint>();
-            foreach(var p in _mask)
+            var cleared=new Dictionary<PixelPoint,DecorBook.Mark>();
+            var area=_mask;
+            if(brush==31 && Shape.SelectedIndex!=0 && _mask.Count==1)
+            {
+                area=new HashSet<PixelPoint>();
+                foreach(var center in _mask)
+                for(int y=center.Y-1;y<=center.Y+1;y++)for(int x=center.X-1;x<=center.X+1;x++)
+                    if((uint)x<_width && (uint)y<_height)area.Add(new(x,y));
+            }
+            bool cover=false,protectedCell=false,occupied=false;
+            foreach(var p in area)
             {
                 var m=_known.GetValueOrDefault(p);
-                if(safe.Contains(p) || upper[p.Y,p.X]>=0 || m?.Crossing!=null || m?.Stamp!=null ||
-                    m!=null && !Plateau(m) && m.Terrain!="wild:soil" || m==null && !OpenSoil(map[p.Y,p.X]))continue;
+                int top=upper[p.Y,p.X],tile=map[p.Y,p.X];
+                if(safe.Contains(p) || m?.Crossing!=null || m?.Design!=null || m?.Piece!=null ||
+                   m?.Stamp!=null || m?.Ramp==true || m?.Cascade!=null || m?.WaterArt==true ||
+                   m!=null && (m.Tile!=tile || m.Surface>0))
+                {protectedCell=true;continue;}
+                if(m is {Plant:>0,Detail:>=0,Crown:<0} && top==m.Detail &&
+                   (m.Terrain=="wild:plant" && m.Tile==m.Under || Plateau(m)) &&
+                   m.Plant is 5 or 6 or 7 or 8 or 21 or 22)
+                {
+                    if(ReplaceCover.IsChecked!=true){cover=true;continue;}
+                    cleared[p]=m with{Plant=0,Detail=-1,Terrain=Plateau(m)?m.Terrain:"wild:soil"};
+                }
+                else if(top>=0 || m!=null && !Plateau(m) && m.Terrain is not ("wild:soil" or null) ||
+                        (m==null || m.Terrain==null) && !OpenSoil(tile))
+                {occupied=true;continue;}
                 open.Add(p);
             }
-            DecorBook.Mark Mark(PixelPoint p)=>_known.GetValueOrDefault(p)??new(map[p.Y,p.X],0);
+            DecorBook.Mark Mark(PixelPoint p)=>cleared.GetValueOrDefault(p)??_known.GetValueOrDefault(p)??new(map[p.Y,p.X],0);
+            string size=brush==31?"3 x 3":brush==27?"4 x 5":"1 x 1";
+            _plantReason=power==0?"Raise density above zero.":cover?"Enable Replace grass and flowers to plant here.":
+                $"Needs a level {size} patch. "+(protectedCell?"Avoid paths, events, walls and crossings.":
+                occupied?"Check upper tiles and existing objects.":ClosePlanting.IsChecked!=true?"Try Allow closer planting.":"Keep the trunk clear of obstacles.");
             var used=new HashSet<PixelPoint>();
             var spacing=new Spacing(this,open);
             if(brush is 27 or 31)
             {
                 var fen=open.Where(p=>LocalFamily(p)==11).ToHashSet();
-                if(fen.Count>0){FenCaps(fen,used,spacing,Mark,power,null);open.ExceptWith(fen);}
+                if(!ClassicDark && fen.Count>0){FenCaps(fen,used,spacing,Mark,power,null);open.ExceptWith(fen);}
                 ScatterStands(open,used,spacing,Mark,null,power);
             }
             else RegionalShrubs(open,used,spacing,Mark,null,power,brush);

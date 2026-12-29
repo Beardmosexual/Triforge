@@ -62,21 +62,26 @@ public sealed partial class MainWindow
         // Borrow each texture from its own palette and graphics bank. Never switch
         // the active map's look, and never change the engine's cached source pixels.
         private static Task<uint[][]> LoadRegionTiles()=>GameEngine.Run(()=>{
-            uint[] Get(int area,int tile)=>Game.Graphics.TilePixels((AreaId)area,tile,false);
-            return new[]{Get(3,198),Get(3,52),Get(60,742),Get(51,894),Get(48,1767),Get(48,1710),
+            uint[] Get(int area,int tile,bool alpha=false)=>Game.Graphics.TilePixels((AreaId)area,tile,alpha);
+            var tiles=new[]{Get(3,198),Get(3,52),Get(60,742),Get(51,894),Get(48,1767),Get(48,1710),
                 Get(0,4),Get(0,52),Get(0,53),Get(60,748),Get(60,749),Get(48,1710).Reverse().ToArray(),Get(3,201),Get(59,450),
                 Get(0x40,52),Get(0x40,1990),Get(0x43,198),Get(0x70,742),Get(0x7c,894),Get(0x5b,2558),
                 Get(0x40,225),Get(0x40,226),Get(0x40,218),Get(0x40,53),Get(0x40,198),Get(0x43,52),
-                Get(0x43,201),Get(0x6c,54),Get(0x40,2112),Get(0x40,2113),Get(0x40,2084),Get(0x40,2085),
-                Get(0x40,2115),Get(0x40,1960),Get(0x40,1961),Get(0x40,2109),
-                Get(0x40,2031),Get(0x40,1967),Get(0x40,1968),Get(0x40,2074),
-                Get(0x40,1944),Get(0x40,2041),Get(0x40,2042),Get(0x40,2092),
-                Get(0x40,1955),Get(0x40,1981),Get(0x40,1982),Get(0x40,2396),
+                Get(0x43,201),Get(0x6c,54),Get(0x40,2112,true),Get(0x40,2113,true),Get(0x40,2084,true),Get(0x40,2085,true),
+                Get(0x40,2115,true),Get(0x40,1960,true),Get(0x40,1961,true),Get(0x40,2109,true),
+                Get(0x40,2031,true),Get(0x40,1967,true),Get(0x40,1968,true),Get(0x40,2074,true),
+                Get(0x40,1944,true),Get(0x40,2041,true),Get(0x40,2042,true),Get(0x40,2092,true),
+                Get(0x40,1955,true),Get(0x40,1981,true),Get(0x40,1982,true),Get(0x40,2396,true),
                 Get(44,52),Get(44,527),Get(44,877),Get(44,878),Get(44,884),Get(44,885),
                 Get(44,550),Get(44,551),Get(44,552),Get(44,553),Get(44,54),
                 Get(44,174),Get(44,175),Get(44,126),Get(44,127),Get(44,176),Get(44,20),Get(44,21),Get(44,168),
                 Get(44,137),Get(44,28),Get(44,29),Get(44,118),Get(44,241),Get(44,78),Get(44,79),Get(44,217),
-                Get(44,154),Get(44,155),Get(44,156),Get(44,149)};
+                Get(44,154),Get(44,155),Get(44,156),Get(44,149),
+                Get(0x6c,54,true),Get(0x6c,527,true),Get(0x6c,225,true),Get(0x6c,53,true),
+                Get(0x6c,877,true),Get(0x6c,878,true),Get(0x6c,884,true),Get(0x6c,885,true),
+                Get(0x6c,717),Get(0x6c,52)};
+            ExtractDarkTree(tiles);
+            return tiles;
         });
 
         // Fixed map-space variation makes a saved edge independent of the order
@@ -140,7 +145,8 @@ public sealed partial class MainWindow
             }
             var art=_regionTiles;
             int v=Fleck(p.X,p.Y,13);
-            if(kind is >=10 and <=15)return ShadowFloor(kind,v);
+            if(kind is >=40 and <=45)return ClassicFloor(kind-30,v);
+            if(kind is >=10 and <=15)return ShadowFloor(kind,v,false);
             if(kind is >=32 and <=37)return SurfaceArt(kind-20,v%6);
             if((kind==Stone && v<62) || (kind==Marsh && v>184) || (kind==Dunes && v<52))
                 return RegionAccent(kind,v%6);
@@ -201,7 +207,7 @@ public sealed partial class MainWindow
             {
                 var p=new PixelPoint(x,y);
                 var mark=_known.GetValueOrDefault(p);
-                int old=mark?.Biome>0?mark.Biome:Local;
+                int old=mark?.Biome>0?RegionIdentity(mark.Biome,mark.ClassicDark):Local;
                 if(CanResurface(p,mark,map[y,x],top[y,x]))attachments.Add(p);
                 else
                 {
@@ -213,7 +219,7 @@ public sealed partial class MainWindow
                     }
                     else if(mark.Terrain is not ("wild:tree" or "wild:plant" or "wild:soil" or "auto:hill"))continue;
                 }
-                int next=(sketch??_regionDraft).GetValueOrDefault(p,old);
+                int next=(sketch??_regionDraft).TryGetValue(p,out int wanted)?RegionIdentity(wanted,ClassicDark):old;
                 owners[y,x]=next;
                 if(old!=next)changed.Add(p);
             }
@@ -259,27 +265,29 @@ public sealed partial class MainWindow
                 }
                 bool back=current==Local && ground.AsSpan().SequenceEqual(Texture(Local));
                 int id=back?source:Variant(ground);
-                int code=back?0:current, origin=back?0:source;
+                bool classic=current is >=40 and <=45;
+                int code=back?0:classic?current-30:current, origin=back?0:source;
                 if(attached)
                 {
                     Resurface(p,m,id,code,origin,ground,paths,trail,IsLava(m)?lava:pool);
+                    if(Output.TryGetValue(p,out var surface))Output[p]=surface with {ClassicDark=classic};
                     continue;
                 }
-                if(id==old && (m?.Biome??0)==code)continue;
+                if(id==old && (m?.Biome??0)==code && (m?.ClassicDark??false)==classic)continue;
                 if(OnHill(m))
                 {
-                    Output[p]=m with {HillBase=id+1,Biome=code,GroundSource=origin};
+                    Output[p]=m with {HillBase=id+1,Biome=code,ClassicDark=classic,GroundSource=origin};
                     recolor[p]=Elevation(m);
                 }
                 else if(raised)
                 {
                     bool solid=m.Tile!=m.Under;
-                    var next=m with {Tile=solid?Variant(ground,1):id,Under=id,Biome=code,GroundSource=origin,RefineBase=0};
+                    var next=m with {Tile=solid?Variant(ground,1):id,Under=id,Biome=code,ClassicDark=classic,GroundSource=origin,RefineBase=0};
                     if(m.Plant==Seam && top[p.Y,p.X]==m.Detail)
                         next=next with {Detail=Canopy[p]=Variant(Outcrop(p,next,ground))};
                     Output[p]=next;
                 }
-                else Output[p]=new(id,0,back && source<BookMap.OwnBase?null:"wild:soil",Biome:code,GroundSource:origin);
+                else Output[p]=new(id,0,back && source<BookMap.OwnBase?null:"wild:soil",Biome:code,ClassicDark:classic,GroundSource:origin);
             }
             if(recolor.Count>0)PaintHills(recolor);
         }
@@ -323,7 +331,7 @@ public sealed partial class MainWindow
                 uint c=inks[a][pos],other=inks[b][pos];
                 // Both sides must agree on one lip even when they are from the
                 // same family (e.g. broken stone meeting gravel or shale).
-                static int Family(int k)=>k switch {
+                static int Family(int k)=>(k is >=40 and <=45?k-30:k) switch {
                     Stone or 11 or 13 or 14 or 15 or 34 or 35=>3,Marsh or Reeds or 12 or 37=>2,Dunes or Sand or 36=>1,_=>0};
                 int edge=Family(lo)>Family(hi)?lo:hi;
                 int family=Family(edge);

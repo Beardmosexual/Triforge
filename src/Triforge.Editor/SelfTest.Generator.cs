@@ -60,7 +60,7 @@ internal static partial class SelfTest
         d.Sliders["Coverage"].Value=0;Ready();
         Check(d.Output.Count==0 && !d.ApplyButton.IsEnabled,"Zero coverage leaves the map alone");
         d.Sliders["Coverage"].Value=100;
-        for(int i=0;i<12;i++)
+        d.DarkCollection.SelectedIndex=1;Ready();for(int i=0;i<12;i++)
         {
             d.Climate.SelectedIndex=i;Ready();
             Check(d.ApplyButton.IsEnabled,"Preset "+d.Climate.SelectedItem);

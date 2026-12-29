@@ -30,7 +30,7 @@ internal static partial class SelfTest
             Click(d.ApplyButton);Pump(action);Wait();
         }
         void Cancel(){d.Close();Pump(action);Wait();}
-        d.Material.SelectedItem="Wilderness";Ready();
+        d.DarkCollection.SelectedIndex=1;d.Material.SelectedItem="Wilderness";Ready();
         var images=new uint[4*104*3*96];
         var checks=new HashSet<string>[3]{new(),new(),new()};
         var rootMasks=new HashSet<string>();

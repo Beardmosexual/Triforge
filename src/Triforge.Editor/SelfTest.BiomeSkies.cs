@@ -71,7 +71,7 @@ internal static partial class SelfTest
         int id=w.OpenNode.Id;
         var original=w.World.Map(id).Overlay;
         w.DecorModel.Depth.Clear();
-        w.OpenGenerator();var d=w.Shapes;
+        w.OpenGenerator();var d=w.Shapes;d.DarkCollection.SelectedIndex=1;
         int seed=seeds.First(i=>Sky.Climate(10,i) is {Kind:A.Fog,Second:A.Wisps});
         d.Climate.SelectedIndex=10;d.WildSeed.Value=seed;Pump(d.Pending);Pause();
         var saved=Sky.Climate(10,seed);
@@ -119,7 +119,7 @@ internal static partial class SelfTest
         Check(reload.World.Map(id).Overlay==manual,"Both effects and amounts survive reopen");
         reload.Close();
         var maker=new MainWindow.ShapeWindow(w,studio:true);
-        var plan=maker.PlanContinent(3,3,chosen,50,50);var dark=maker.PlanNight(plan);maker.Close();
+        var plan=maker.PlanContinent(3,3,chosen,50,50,landscape:new(ClassicDark:false));var dark=maker.PlanNight(plan);maker.Close();
         var make=w.MakeContinent(plan,"Fire and mist",false,52,night:dark);
         Pump(make);Pause();
         var twins=w.DecorModel.WorldPairs.TakeLast(9).ToArray();

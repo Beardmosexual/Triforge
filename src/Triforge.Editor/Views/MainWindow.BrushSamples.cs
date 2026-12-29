@@ -49,14 +49,18 @@ public sealed partial class MainWindow
             {
                 if(_atlas.Squares==null)_atlas=await GameEngine.Squares(_w.LookArea);
                 if(_w.Shapes!=this)return;
-                static bool Regions(string name)=>name is "Wilderness" or "Biome brush" or "Blend biomes";
+                static bool Regions(string name)=>NatureBrushes.ContainsKey(name) || name is "Wilderness" or "Biome brush" or "Blend biomes";
                 foreach(var name in _quick.Keys.Union(_objects.Keys).OrderBy(n=>n=="Structures"?2:Regions(n)?1:0))
                 {
                     try
                     {
                         if(!Samples.TryGetValue(name,out var bitmap))
                         {
-                            if(name=="Structures")_masonry??=await LoadMasonry();
+                            if(name=="Structures")
+                            {
+                                _masonry??=await LoadMasonry();
+                                if(BuildWorkspace && _w.Shapes==this)FillCatalog();
+                            }
                             if(Regions(name))_regionTiles??=await LoadRegionTiles();
                             if(_w.Shapes!=this)return;
                             bitmap=Samples[name]=Bitmaps.From(SamplePicture(name));
@@ -93,6 +97,12 @@ public sealed partial class MainWindow
                 (cols,rows)=TreeSize(tree);
                 house=WildTree(tree,0);
             }
+            if(name=="Saplings")
+            {
+                cols=rows=3;
+                house=Sapling(_w._decor.WorldPairs?.Any(pair=>pair.Dark==_w._open.Id)==true?8:0,0);
+            }
+            if(name is "Wildflowers" or "Ferns")cols=rows=2;
             if(name=="Structures")
             {
                 cols=8;rows=6;
@@ -116,6 +126,7 @@ public sealed partial class MainWindow
                     int id=stamp[y%stamp.GetLength(0),x%stamp.GetLength(1)];
                     if(id>=0)px=Tile(id);
                 }
+                else if(name is "Wildflowers" or "Ferns")over=Flora(NatureBrushes[name],x+y*2);
                 else if(name=="Meadow")px=Tile(_grass[(y*3+x+1)%_grass.Length]);
                 else if(name=="Local ground" && _local.Length>0)px=Tile(_local[(x+y)%_local.Length]);
                 else if(name=="Water only")px=Tile(717);

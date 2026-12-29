@@ -24,7 +24,7 @@ public sealed partial class MainWindow
             _help.Text="Use stroke width for a trickle or a wide cascade. Ramps, crossings, events and scenery stay clear.";
         }
 
-        private void PlanFalls(Landscape generated=null)
+        private void PlanFalls(Landscape generated=null,Continent world=null)
         {
             bool auto=generated!=null;
             bool erase=!auto && FallTool.SelectedIndex==3;
@@ -32,7 +32,7 @@ public sealed partial class MainWindow
             if(!auto && _mask.Count==0)return;
             if(_propsOnMap==null)FindProps();
             var upper=SourceTop;
-            int Top(PixelPoint p)=>auto?Canopy.GetValueOrDefault(p,upper[p.Y,p.X]):upper[p.Y,p.X];
+            int Top(PixelPoint p)=>world!=null ? (RouteMark(p)?.Detail ?? -1) : auto?Canopy.GetValueOrDefault(p,upper[p.Y,p.X]):upper[p.Y,p.X];
             if(erase)
             {
                 var remove=_mask.Select(p=>_known.GetValueOrDefault(p)?.Cascade).Where(f=>f!=null)
@@ -46,15 +46,15 @@ public sealed partial class MainWindow
                 _fallStatus=remove.Count==0?"No waterfall here.":$"Remove {remove.Count}  ·  one undo step";
                 return;
             }
-            var reserved=_w._events.Select(e=>new PixelPoint(e.X,e.Y)).ToHashSet();
-            ReserveCrossings(reserved);
-            if(_w._project.Start is {Room:null} s && s.Map==_w._open.Id)reserved.Add(new(s.X,s.Y));
+            var reserved=world!=null?new HashSet<PixelPoint>(world.Reserve):_w._events.Select(e=>new PixelPoint(e.X,e.Y)).ToHashSet();
+            if(world==null)ReserveCrossings(reserved);
+            if(world==null && _w._project.Start is {Room:null} s && s.Map==_w._open.Id)reserved.Add(new(s.X,s.Y));
             DecorBook.Mark At(int x,int y)=>auto?RouteMark(new(x,y)):_known.GetValueOrDefault(new(x,y));
             int Height(int x,int y)=>Elevation(At(x,y)).Level;
             bool Free(PixelPoint p)
             {
                 var m=At(p.X,p.Y);
-                if(auto && (generated.RouteCells.Contains(p) || !FallAllowed(p,generated)))return false;
+                if(auto && (generated.RouteCells.Contains(p) || world==null && !FallAllowed(p,generated)))return false;
                 if(m==null || m.Crossing!=null || m.Cascade!=null || m.Ramp || m.Trail ||
                     m.Stamp!=null || m.Crown>=0 || m.Plant is not (0 or 20) && !(auto && OnRock(m.Plant)) || reserved.Contains(p))return false;
                 int top=Top(p);
@@ -78,6 +78,7 @@ public sealed partial class MainWindow
                     if(ledge.Terrain is not ("auto:hill" or "auto:cliff") || ledge.Surface==0 || !Free(new(x,row)))continue;
                     var pool=At(x,row+1);
                     bool wet=pool?.Terrain is "dark:pool" or "auto:lake";
+                    if(world!=null && !wet)continue;
                     if(auto && !wet && Height(x,row+1)<=0)continue;
                     if(wet && !Free(new(x,row+1)))continue;
                     int bottom=16*(row+1);
@@ -88,9 +89,9 @@ public sealed partial class MainWindow
                         if(Height(x,y)!=level || !Free(new(x,y)) || At(x,y).Terrain is not ("auto:hill" or "auto:cliff"))
                         {clear=false;break;}
                     if(!clear)continue;
-                    bool pink=auto?pool?.Terrain=="dark:pool" || !wet && Climate.SelectedIndex>=8:
+                    bool pink=auto?pool?.Terrain=="dark:pool" || !wet && !ClassicDark && Climate.SelectedIndex>=8:
                         FallTool.SelectedIndex==2 || FallTool.SelectedIndex==0 && pool?.Terrain=="dark:pool";
-                    bool lava=(auto || FallTool.SelectedIndex==0) && (IsLava(pool) || auto && !wet && Climate.SelectedIndex==12);
+                    bool lava=(auto || FallTool.SelectedIndex==0) && (IsLava(pool) || auto && !wet && !ClassicDark && Climate.SelectedIndex==12);
                     columns.Add((x,row,lip,foot,pink && !lava,wet,lava));
                     break;
                 }
@@ -120,6 +121,7 @@ public sealed partial class MainWindow
                     var cells=new List<PixelPoint>();
                     for(int x=start;x<=end;x++)
                         for(int y=(lip-7)>>4;y<=row+(wet?1:0);y++)cells.Add(new(x,y));
+                    if(world!=null && cells.Any(c=>world.At(c.X,c.Y)!=world.At(start,row) || world.Bare.Contains(c)))continue;
                     if(!auto && cells.Any(Output.ContainsKey))continue;
                     var span=new BookWaterfall(start*16,(end-start+1)*16,lip,foot,pink,-1,-1){Lava=lava};
                     foreach(var q in cells)

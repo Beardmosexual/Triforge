@@ -20,10 +20,13 @@ public sealed partial class MainWindow
             private readonly Dictionary<PixelPoint,string> _terrain=new();
             private readonly HashSet<PixelPoint> _fixed=new(),_treeBases=new();
             internal void TreeBase(PixelPoint p)=>_treeBases.Add(p);
+            private bool Closer=>_owner.ClosePlanting.IsVisible && _owner.ClosePlanting.IsChecked==true &&
+                !_owner.Generating && _owner.Style=="Biome brush" && _owner.Species.SelectedIndex is 27 or 28 or 29 or 31;
+
             internal bool CanPlant(PixelPoint p,int gap)
             {
                 if(!CanPlace(p,true,true,true))return false;
-                int radius=1+gap/20;
+                int radius=Closer?1:1+gap/20;
                 if(_treeBases.Count==0)return true;
                 for(int y=-radius;y<=radius;y++)for(int x=-radius;x<=radius;x++)
                     if(_treeBases.Contains(new(p.X+x,p.Y+y)))return false;
@@ -101,6 +104,8 @@ public sealed partial class MainWindow
                 }
                 // Never seal a narrow neck, surround a path or fence off a bank.
                 if((sides&3)==3 || (sides&12)==12 || obstacles>=3 || shores>=5 || paths>=5)return false;
+                if(Closer)
+                    return obstacles<2 && close<2;
                 if(paths>=3 && (big || obstacles>0 || _owner.Noise(p.X,p.Y,884)>5700))return false;
                 if(rock)return close<=(big?0:1) && rocks==0 && near<(big?4:5) && obstacles<2 && (!big || shores<3);
                 return close<3 && near<7 && (close==0 || _owner.Noise(p.X,p.Y,885)<(close==1?7600:3500));

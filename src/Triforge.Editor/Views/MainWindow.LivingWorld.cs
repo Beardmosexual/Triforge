@@ -32,7 +32,7 @@ public sealed partial class MainWindow
             foreach(var p in land.Cells(n))
             {
                 var m=Output[p];
-                if(m.Terrain!="wild:soil" || m.Detail>=0 || m.Crown>=0 || m.Rise>0 || _poolMargin.Contains(p) ||
+                if(_sparseWorld.Contains(p) || m.Terrain!="wild:soil" || m.Detail>=0 || m.Crown>=0 || m.Rise>0 || _poolMargin.Contains(p) ||
                     land.Reserve.Contains(p))continue;
                 bool garden=gardens.Contains(p);
                 double patch=Region(p.X/4.3,p.Y/4.3,913);
@@ -45,11 +45,14 @@ public sealed partial class MainWindow
                     near|=land.Road.Contains(q) || Output.TryGetValue(q,out var other) && other.Rise>0;
                 }
                 int roll=Noise(p.X,p.Y,917);
-                if(roll>density*(garden?117:(near||water?45:18)*Math.Max(0,(patch-.28)*2.1)))continue;
+                double chance=density*(garden?117:(near||water?45:18)*Math.Max(0,(patch-.28)*2.1));
                 int v=Noise(p.X,p.Y,915)%6;
                 int plant=land.Dark?21+v%2:m.Biome is Sand or Stone or Dunes?8:garden?5:
                     water && v<4?7:patch>.64 && v<3?5:6;
+                double weight=HabitatRate(land,p,plant)*land.Geography.Plants/100d;
+                if(roll>=chance*weight)continue;
                 var art=land.Dark?SpectralFlower(plant,v):Flora(plant,v);
+                if(land.Dark && ClassicDark)plant=plant==21?5:6;
                 Output[p]=m with {Under=m.Tile,Terrain="wild:plant",Plant=plant,Detail=Variant(art)};
             }
         }

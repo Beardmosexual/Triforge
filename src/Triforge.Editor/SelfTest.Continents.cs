@@ -46,20 +46,194 @@ internal static partial class SelfTest
             while(mouth.TryDequeue(out var p))
             foreach(var q in new PixelPoint[]{new(p.X-1,p.Y),new(p.X+1,p.Y),new(p.X,p.Y-1),new(p.X,p.Y+1)})
                 if(plan.Water.Contains(q) && sea.Add(q))mouth.Enqueue(q);
+            if(plan.Dark)log($"River {plan.River.Count}, inland {plan.River.Except(sea).Count()}, roads {seen.Count}/{plan.Road.Count}, floods {seen.Intersect(plan.Water).Count()}, hills on road {seen.Count(p=>plan.Rise[p.Y,p.X]!=0)}, climates {plan.Soil.Cast<int>().Distinct().Count()}");
             Check(plan.River.Count>0 && plan.River.IsSubsetOf(sea) && seen.SetEquals(plan.Road) && plan.Hubs.All(seen.Contains) && !seen.Overlaps(plan.Water) &&
                 seen.All(p=>plan.Rise[p.Y,p.X]==0) && plan.Soil.Cast<int>().Distinct().Count()>=4,
                 $"{plan.Columns} × {plan.Rows}  ·  seed {plan.Seed}  ·  connected roads, varied terrain and dry clearings");
         }
         var trial=new MainWindow.ShapeWindow(w,studio:true);
+        bool night=Environment.GetCommandLineArgs().Contains("--night-relief");
+        if(night || Environment.GetCommandLineArgs().Contains("--relief"))
+        {
+            var original=trial.PlanContinent(5,3,42173,50,40,landscape:new(Contrast:0,Detail:0));
+            var varied=trial.PlanContinent(5,3,42173,50,40);
+            int Raised(MainWindow.Continent world)=>Enumerable.Range(0,world.Hubs.Length)
+                .Count(n=>world.Cells(n).Any(p=>world.Rise[p.Y,p.X]>0));
+            Check(Raised(varied)>Raised(original),$"Spread hills across regions ({Raised(original)} to {Raised(varied)})");
+            var plain=trial.PlanContinent(5,3,42173,50,40,landscape:new(Hills:0,Contrast:100,Detail:100));
+            if(night)plain=trial.PlanNight(plain);
+            Check(!plain.Rise.Cast<int>().Any(v=>v>0),"Zero hill setting survives maximum local relief");
+            if(Environment.GetCommandLineArgs().Contains("--world-studio"))
+            {
+                var frozen=trial.PlanContinent(5,3,79241,50,40,landscape:new(LayoutLock:42173));
+                var target=night?trial.PlanNight(varied):varied;
+                if(night)frozen=trial.PlanNight(frozen);
+                Check(target.Road.SetEquals(frozen.Road) && target.Water.SetEquals(frozen.Water) &&
+                    target.Soil.Cast<int>().SequenceEqual(frozen.Soil.Cast<int>()) &&
+                    target.Rise.Cast<int>().SequenceEqual(frozen.Rise.Cast<int>()),"Hold terrain across scenery rolls");
+            }
+            int narrowRoad=0;
+            void Render(string name,MainWindow.WorldGeography style)
+            {
+                var land=trial.PlanContinent(5,3,42173,50,40,landscape:style);
+                if(night)
+                {
+                    var light=varied;
+                    var before=light.Overview().Bgra;
+                    land=trial.PlanContinent(5,3,light.Seed^0x576b1,50,40,light,landscape:style);
+                    Check(before.SequenceEqual(light.Overview().Bgra),"Dark relief preserves Light terrain");
+                    if(name=="default")Check(land.Overview().Bgra.SequenceEqual(trial.PlanNight(light).Overview().Bgra),"Reproducible night plan");
+                }
+                VerifyRoutes(land);
+                if(name=="narrow")narrowRoad=land.Road.Count;
+                if(name=="wide")Check(land.Road.Count>narrowRoad && land.Rise.Cast<int>().Any(v=>v>0),"Wide roads with isolated cliffs and no terraces");
+                if(name=="fen")
+                    foreach(var p in Enumerable.Range(0,land.Hubs.Length).SelectMany(land.Cells))
+                        if(!land.Water.Contains(p))land.Soil[p.Y,p.X]=14;
+                if(name=="lakes")
+                {
+                    var dry=night?trial.PlanContinent(5,3,land.Seed,50,40,varied,landscape:style with{Lakes=0}):
+                        trial.PlanContinent(5,3,land.Seed,50,40,landscape:style with{Lakes=0});
+                    Check(land.Water.Except(dry.Water).Count()>20,"Additional inland water with safe connections");
+                }
+                var draw=new MainWindow.ShapeWindow(w,studio:true,continent:land);
+                try
+                {
+                    Pump(draw.DrawContinent(land,65,_=>{}));
+                    if(night)
+                    {
+                        Check(draw.Output.All(k=>land.Water.Contains(k.Key)==(k.Value.Terrain=="auto:lake")),"Water covers exactly the planned channels");
+                        if(style.ClassicDark)Check(land.Water.All(p=>draw.Output[p].WaterArt && draw.Output[p].Detail>=0),"Classic water preserves native collision underneath its artwork");
+                    }
+                    if(name is not ("stands" or "narrow" or "wide" or "classic" or "fen" or "flowers" or "bare" or "lakes") && Environment.GetCommandLineArgs().Contains("--ages"))
+                    {
+                        var stands=draw.Output.Values.Where(m=>m.Terrain=="wild:tree" && m.Stamp!=null && (!night || m.Plant==23)).GroupBy(m=>m.Stamp).ToArray();
+                        int young=stands.Count(g=>g.Count(m=>m.Tile!=m.Under)==1);
+                        Check(stands.Length>0 && (style.Saplings==100?young==stands.Length:style.Saplings==0?young==0:young>0 && young<stands.Length),
+                            $"{name} sapling trunks {young} of {stands.Length} trees");
+                    }
+                    var cover=draw.Output.Values.Where(m=>m.Terrain=="wild:plant").ToArray();
+                    if(name=="stands")Check(draw.Output.Values.Any(m=>m.TreeDepth!=null && m.Stamp!=null),"Merged woodland preserves crown sorting");
+                    if(name=="narrow")Check(cover.Length==0 && draw.Output.Values.All(m=>m.Terrain!="wild:tree"),"Zero coverage keeps required routes without scenery");
+                    if(name=="wide")Check(draw.Output.Values.Any(m=>m.Plant==19 && m.Crown>=0 && m.Tile!=m.Under),"Crystal stamps have grounded bases");
+                    if(name=="classic")Check(!draw.Output.Values.Any(m=>m.Plant is 19 or 24 or 25),"Classic excludes crystal and fen artwork");
+                    if(name=="bare")Check(cover.Length==0,"Bare ground removes low plants including verges");
+                    if(name=="lakes")Check(cover.Length>0 && cover.All(m=>m.Plant is not (5 or 21)),"Flowers off retains underbrush");
+                    if(name=="flowers")Check(cover.Length>0 && cover.All(m=>m.Plant is 5 or 21),"Flower beds without underbrush or rocks");
+                    if(name=="fen")Check(draw.Output.Values.Any(m=>m.Plant==25 && m.Tile!=m.Under && m.Crown>=0),"Extended fen mushroom trunks and caps");
+                    int accents=draw.Output.Count(k=>k.Value.Rise>0 && k.Value.Plant>0);
+                    Check((style.Detail==0 || name is "bare" or "flowers" or "lakes" or "fen" or "narrow" or "wide" || accents>0) && !draw.Output.Any(k=>k.Value.Plant>0 && (land.Road.Contains(k.Key) || k.Value.Ramp)),$"Terrace details {accents} avoid ramps and roads");
+                    var mosaic=new Picture(land.Width*5,land.Height*5);
+                    for(int n=0;n<land.Hubs.Length;n++)
+                    {
+                        var o=land.Origin(n);
+                        var (art,_)=draw.PreviewRegion(land,new MainWindow.Sheet(n,"",0,0,land.Wide(n),land.Tall(n)));
+                        if(n==7 || n==1){using var full=Bitmaps.From(art);SavePng(full,Path.Combine(folder,name+n+".png"));}
+                        for(int y=0;y<land.Tall(n)*5;y++)for(int x=0;x<land.Wide(n)*5;x++)
+                            Array.Copy(art.Bgra,4*((y*16/5)*art.Width+x*16/5),mosaic.Bgra,4*((o.Y*5+y)*mosaic.Width+o.X*5+x),4);
+                        var cells=land.Cells(n).Where(p=>!land.Water.Contains(p)).ToList();
+                        log($"{name} {n} dry {cells.Count} raised {cells.Count(p=>land.Rise[p.Y,p.X]>0)} biomes {cells.Select(p=>land.Soil[p.Y,p.X]).Distinct().Count()} plants {cells.Count(p=>draw.Output[p].Plant>0)}");
+                    }
+                    using var bitmap=Bitmaps.From(mosaic);SavePng(bitmap,Path.Combine(folder,name+".png"));
+                }
+                finally{draw.CanvasMap.Bitmap?.Dispose();draw.Close();}
+            }
+            if(Environment.GetCommandLineArgs().Contains("--ages"))
+            {
+                Render("mature",new(Saplings:0,Clearings:0));
+                Render("young",new(Saplings:100,Clearings:0));
+                Render("glades",new(Saplings:100,Clearings:85));
+            }
+            if(Environment.GetCommandLineArgs().Contains("--habitats"))
+            {
+                Render("lakes",new(Lakes:100,LakeSize:90,Flowers:0));
+                Render("bare",new(BareGround:100));
+                Render("flowers",new(Flowers:200,Underbrush:0,Rocks:0));
+                if(night)Render("fen",new(ClassicDark:false,Trees:180));
+            }
+            if(Environment.GetCommandLineArgs().Contains("--world-studio"))
+            {
+                Render("stands",new(Trees:190,Stands:100));
+                Render("narrow",new(RoadWidth:1,Coverage:0,Blend:0));
+                Render("wide",new(RoadWidth:6,Branches:2,Hills:0,Cliffs:90,Crystals:85,ClassicDark:false,Spacing:20,Blend:100));
+                if(night)Render("classic",new(Crystals:100,ClassicDark:true));
+            }
+            Render("default",new());
+            if(night)Render("baseline",new(Contrast:0,Detail:0));
+            Render("high",new(Hills:90,HillSize:70,MaxTier:3,TierSpacing:65,Coast:85,Rain:75,Rivers:4,Plants:180,Trees:150));
+            return;
+        }
         for(int c=2;c<=5;c++)for(int r=2;r<=5;r++)foreach(int level in new[]{0,50,100})
             VerifyRoutes(trial.PlanContinent(c,r,c*1187+r*799+level,level,100-level));
+        var high=new MainWindow.WorldGeography(Hills:95,MaxTier:3,TierSpacing:50,RampCount:4,HillSize:130);
+        var peaks=trial.PlanContinent(3,3,42173,50,40,landscape:high);
+        VerifyRoutes(peaks);
+        Check(peaks.Rise.Cast<int>().Max()==3 && peaks.Ramps.Count>0,"Three accessible tiers with ramps");
+        var low=trial.PlanContinent(3,3,42173,50,40,landscape:high with {MaxTier=1});
+        Check(low.Rise.Cast<int>().Max()==1,"Cap the hills at one level");
+        var flat=trial.PlanContinent(3,3,42173,50,40,landscape:high with {Hills=0});
+        Check(flat.Rise.Cast<int>().All(i=>i==0) && flat.Ramps.Count==0,"Flat worlds have no natural ramps");
+        var sparse=trial.PlanContinent(3,3,42173,50,40,landscape:high with {RampCount=1});
+        Check(peaks.Ramps.Count>sparse.Ramps.Count,"Add spaced ramps where the terrace permits");
+        Check(System.Text.Json.JsonSerializer.Deserialize<MainWindow.WorldGeography>("{}")==MainWindow.WorldGeography.Standard,
+            "Older presets inherit standard terrain detail");
+        var bare=trial.PlanContinent(2,2,42173,45,40,landscape:high with {Trees=0,Plants=0,Rocks=0,Verge=0,Vines=0});
+        var canvas=new MainWindow.ShapeWindow(w,studio:true,continent:bare);
+        try
+        {
+            Pump(canvas.DrawContinent(bare,80,_=>{}));
+            Check(canvas.Output.Values.All(m=>m.Terrain is not ("wild:tree" or "wild:plant")),"Zero scenery groups leave terrain clear");
+            Check(canvas.Output.Values.Any(m=>m.Rise>0),"Terrain artwork preserves height with foliage off");
+        }
+        finally{canvas.CanvasMap.Bitmap?.Dispose();canvas.Close();}
+        for(int form=0;form<=4;form++)
+        {
+            var landscape=high with{Landform=form,Angle=45,RidgeWidth=120,Temperature=36,Erosion=2,Falls=true};
+            var island=trial.PlanContinent(3,3,42173,50,40,landscape:landscape);
+            Check(!island.Water.Overlaps(island.Road) && island.Hubs.All(island.Road.Contains),"Dry routes through landform "+form);
+        }
+        var falls=trial.PlanContinent(2,2,48888,50,50,landscape:new(Falls:true));
+        falls.Ramps.Clear();falls.Reserve.Clear();falls.Road.Clear();falls.Water.Clear();
+        for(int y=0;y<falls.Height;y++)for(int x=0;x<falls.Width;x++)
+        {
+            falls.Rise[y,x]=x>=6 && x<=20 && y>=8 && y<=15?1:0;
+            if(y is >=16 and <=21 && x is >=7 and <=19)falls.Water.Add(new(x,y));
+        }
+        var drop=new MainWindow.ShapeWindow(w,studio:true,continent:falls);
+        try
+        {
+            Pump(drop.DrawContinent(falls,0,_=>{}));
+            Check(drop.Output.Values.Any(m=>m.Cascade!=null),"World draws a waterfall where a raised shelf meets water");
+        }
+        finally{drop.CanvasMap.Bitmap?.Dispose();drop.Close();}
         trial.Close();
         launch=w.OpenContinent();Pause();d=w.WorldDialog;d.Extent.SelectedIndex=0;
-        d.Pair.IsChecked=false;
+        bool lab=Environment.GetCommandLineArgs().Contains("--night-lab");
+        d.Pair.IsChecked=lab;
+        if(lab){d.Across.SelectedIndex=3;d.Down.SelectedIndex=1;}
         bool large=Environment.GetCommandLineArgs().Contains("--large-world");
         if(large){d.Across.SelectedIndex=3;d.Down.SelectedIndex=3;}
+        if(Environment.GetCommandLineArgs().Contains("--five-wide"))d.Across.SelectedIndex=3;
+        bool studio=Environment.GetCommandLineArgs().Contains("--studio-lab");
+        if(studio)
+        {
+            Click(d.GetVisualDescendants().OfType<Button>().First(b=>b.Name=="WorldPageTerrain"));Pause();
+            d.WorldLocks["Stands"].Dial.Value=90;
+            d.WorldLocks["RoadWidth"].Dial.Value=1;
+            d.WorldLocks["RoadWidth"].Hold.IsChecked=true;
+            var reset=d.GetVisualDescendants().OfType<Button>().First(b=>b.Content as string=="Reset terrain, height & scenery");
+            Click(reset);Pause();
+            Check(d.WorldLocks["RoadWidth"].Dial.Value==1 && d.WorldLocks["Stands"].Dial.Value==0,"Reset retains locked values only");
+            d.WorldLocks["Stands"].Dial.Value=90;
+            d.WorldLocks["Trees"].Dial.Value=160;
+            d.WorldLocks["Cliffs"].Dial.Value=36;
+            d.WorldLocks["Branches"].Dial.Value=1;
+            d.WorldLocks["Wetlands"].Dial.Value=60;
+            Pause();Pause();Pause();
+        }
         d.Seed.Value=large?118002:42173;d.TitleBox.Text="Foxglove Coast";d.Move.IsChecked=true;
         a=d.Plan;VerifyRoutes(a);Pause();
+        if(studio)Check(a.Geography is {Branches:1,RoadWidth:1,Cliffs:36,Trees:160,Stands:90,Wetlands:60},"Preview inherits field controls");
         Snap(d,Path.Combine(folder,"world-dialog.png"));
         SavePng(Bitmaps.From(a.Overview()),Path.Combine(folder,"atlas.png"));
         Click(d.Generate);
@@ -67,6 +241,50 @@ internal static partial class SelfTest
         if(d.Failure!=null)throw d.Failure;
         Check(!d.Busy,"Finished drawing");Pump(launch);Pause();
         var maps=w.World.Maps.Skip(1).ToArray();
+        if(lab)
+        {
+            Check(maps.Length==30 && maps.All(m=>w.OppositeField(m.Id)!=m.Id && maps.Any(other=>other.Id==w.OppositeField(m.Id) && w.OppositeField(other.Id)==m.Id)),"15 paired regions");
+            Check(w.Save(),"Save paired terrain lab");
+            if(studio)
+            {
+                var reopened=new MainWindow(new GameDataChoice("Test","",assets)){Width=1400,Height=860};
+                reopened.Show();Pump(reopened.Ready);Pump(reopened.Open(reopened.OpenNode));Pause();
+                Check(reopened.TestWorldJson()==w.TestWorldJson() && reopened.BookModel.ToJson()==w.BookModel.ToJson() &&
+                    reopened.DecorModel.ToJson()==w.DecorModel.ToJson(),"Reopen paired maps, roads and tree stamps unchanged");
+                Check(reopened.DecorModel.Depth.Values.SelectMany(v=>v.Values).Any(m=>m.TreeDepth!=null),"Saved canopy depths");
+                reopened.Close();
+            }
+            if(Environment.GetCommandLineArgs().Contains("--sapling-world"))
+            {
+                var marksHere=w.DecorModel.Depth[$"{MainWindow.FieldBase+w.OpenNode.Id}/0/32/32"];
+                Click(w.PaintMode);Pause();
+                var brush=w.Shapes;
+                Click(brush._quick["Biome brush"]);Pause();
+                brush.Species.SelectedIndex=31;brush.Shape.SelectedIndex=0;
+                Check(brush._instant.IsVisible && brush._size.Value==3 && brush.ReplaceCover.IsChecked==true,"Sapling click defaults");
+                brush._instant.IsChecked=false;brush.ClosePlanting.IsChecked=true;
+                bool placed=false;
+                foreach(var pair in marksHere.Where(k=>k.Value is {Terrain:"wild:plant",Plant:5 or 6 or 7 or 8} && k.Value.Tile==k.Value.Under).ToArray())
+                {
+                    var pos=new PixelPoint(pair.Key&65535,(pair.Key>>16)-1);
+                    if(pos.X<2 || pos.Y<2 || pos.X>=30 || pos.Y>=30)continue;
+                    void Dab(){w.MapGrid.TestPress(pos,false);w.MapGrid.TestRelease(pos);Pump(brush.Pending);}
+                    brush.ReplaceCover.IsChecked=false;Dab();
+                    Check(brush.Output.Count==0,"Preserve cover on request");
+                    brush.ReplaceCover.IsChecked=true;Pump(brush.Pending);
+                    if(brush.Output.Count==0){log(brush._count.Text);brush.UndoMask();Pump(brush.Pending);continue;}
+                    Check(w.OpenUpper[pos.Y+1,pos.X]==pair.Value.Detail,"Preview preserves flower layer");
+                    brush.UndoMask();Pump(brush.Pending);
+                    brush._instant.IsChecked=true;Dab();Pump(w.PaintCommit);Pause();
+                    Check(w.Shapes.Species.SelectedIndex==31 && w.Shapes.ClosePlanting.IsChecked==true && w.OpenTiles[pos.Y+1,pos.X]!=pair.Value.Tile,"Click replaces cover with trunk and keeps brush");
+                    w.TestKey(Avalonia.Input.Key.Escape);Pause();Pump(w.UndoStep(true));
+                    Check(w.OpenUpper[pos.Y+1,pos.X]==pair.Value.Detail && w.OpenTiles[pos.Y+1,pos.X]==pair.Value.Tile,"Undo restores flower and collision");
+                    placed=true;break;
+                }
+                Check(placed,"Plant over generated cover");
+            }
+            return;
+        }
         Check(maps.Length==a.Hubs.Length && maps.All(m=>m.Folder==maps[0].Folder) && maps.Select(m=>m.Tileset).Distinct().Count()==maps.Length,"One new folder with editable fields and independent sheets");
         Check(w.World.Start.Map==maps[a.Home].Id && w.OpenNode.Id==maps[a.Home].Id,"Start and editor open in central clearing");
         Check(maps.All(m=>m.Overlay==null && m.Music==0 && m.Weather==0 && w.OppositeField(m.Id)==0) &&
@@ -153,19 +371,34 @@ internal static partial class SelfTest
         Check(older.Result==maps.Length,"Retrofit every field in a generated legacy folder");
         var nightMaps=maps.Select(m=>reload.OppositeField(m.Id)).ToArray();
         var retroRoads=reload.BookModel.Events.Where(e=>e.Name.StartsWith("Road · ") && nightMaps.Any(id=>EventBook.FieldKey(id)==e.Map)).ToList();
-        Check(retroRoads.Count==4*a.Links.Count,"All retrofitted roads are present");
+        Check(retroRoads.Count==4*a.Links.Count && retroRoads.DistinctBy(e=>(e.Map,e.X,e.Y)).Count()==retroRoads.Count,$"All {retroRoads.Count} retrofitted roads are present without duplicates");
         foreach(var road in retroRoads)
         {
             var command=road.Pages[0].Commands[0];
             int other=command.Arg(1);var dest=reload.DecorModel.Depth[$"{MainWindow.FieldBase+other}/0/32/32"];
             Check(nightMaps.Contains(other) && dest[command.Arg(3)<<16|command.Arg(2)].Terrain=="auto:path","Dark road arrives on a dark path");
         }
+        var anchor=nightMaps[0];
+        Check(reload.PlanDarkRoadRepair(anchor).Count==0,"A complete retrofit needs no repair");
+        reload.BookModel.Events.RemoveAll(e=>retroRoads.Contains(e));
+        var broken=reload.BookModel.ToJson();
+        var repair=reload.PlanDarkRoadRepair(anchor);
+        Check(repair.Count==retroRoads.Count && reload.BookModel.ToJson()==broken,"Review missing roads without editing");
+        Pump(reload.ApplyDarkRoadRepair(repair.Book));Pause();
+        Check(reload.PlanDarkRoadRepair(anchor).Count==0,"Repaired roads cannot duplicate");
+        Pump(reload.UndoStep(true));Pause();
+        Check(reload.BookModel.ToJson()==broken,"Undo road repair in one step");
+        Pump(reload.UndoStep(false));Pause();
+        Check(reload.Save(),"Save repaired roads");
         int firstId=reload.World.NextMapId;
         Pump(reload.NewMapWindow(0));Pause();
         var nw=reload.MapWindowShown;
         Check(nw.GetVisualDescendants().OfType<CheckBox>().Any(b=>b.Content?.ToString()?.Contains("Dark World")==true && b.IsChecked!=true),"New map keeps portals off");
         Click(nw.GetVisualDescendants().OfType<Button>().Single(t=>t.Content?.ToString()=="Create"));
-        Pause();Check(reload.OpenNode.Id==firstId && reload.OppositeField(firstId)==0,"New map creates a single field by default");
+        for(int i=0;i<90 && reload.World.Map(firstId)==null;i++)Pause();
+        Pause();
+        Check(reload.World.Map(firstId)!=null && reload.OppositeField(firstId)==0,"New map leaves Dark World and portals off by default");
+        Check(reload.OpenNode.Id==firstId,"New map dialog keeps the original in view");
         reload.Close();
         log("OK continents");
     }

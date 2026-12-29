@@ -21,18 +21,42 @@ public sealed partial class MainWindow
 
     // Store a compact, independent brush sheet on each map. Subsequent
     // painting can extend just that sheet, even after saving and reopening.
-    private string WriteRegion(Continent plan,int n,ShapeWindow canvas,BookMap map,WorldBook world,DecorBook decor,int setId)
+    private string WriteRegion(Continent plan,int n,ShapeWindow canvas,BookMap map,WorldBook world,DecorBook decor,int setId,HashSet<PixelPoint> patch=null)
     {
         int width=map.Width,height=map.Height;
         const int own=BookMap.OwnBase;
         var marks=new Dictionary<int,DecorBook.Mark>();
         var art=new List<uint[]>();
         var kinds=new List<int>();
+        if(patch!=null)
+        {
+            var current=OwnOf(map.Id)??throw new InvalidOperationException("Missing region tileset.");
+            art.AddRange(current.Pictures);
+            kinds.AddRange(current.Types.Take(art.Count));
+            while(kinds.Count<art.Count)kinds.Add(0);
+            marks=new(decor.Depth[$"{FieldKey(map.Id)}/0/{width}/{height}"]);
+        }
+        // Reuse identical artwork on subsequent regional edits without renumbering any saved tile.
+        static int Fingerprint(uint[] tile,int kind)
+        {
+            var h=new HashCode();h.Add(kind);
+            foreach(var px in tile)h.Add(px);
+            return h.ToHashCode();
+        }
+        var prior=new Dictionary<int,int>();
+        for(int i=0;i<art.Count;i++)
+            if(world.UpperSolid?.Contains(own+i)!=true)prior[Fingerprint(art[i],kinds[i])]=i;
         var references=new Dictionary<int,int>();
         int Tile(int id)
         {
             if(id<own)return id;
             if(references.TryGetValue(id,out var saved))return saved;
+            if(patch!=null)
+            {
+                var pixels=canvas.Extra[id-own];int kind=canvas._extraTypes.GetValueOrDefault(id-own);
+                if(prior.TryGetValue(Fingerprint(pixels,kind),out int at) && kinds[at]==kind && art[at].AsSpan().SequenceEqual(pixels))
+                    return references[id]=own+at;
+            }
             while(world.UpperSolid?.Contains(own+art.Count)==true)
             {
                 art.Add(new uint[256]);kinds.Add(0);
@@ -44,17 +68,24 @@ public sealed partial class MainWindow
             references[id]=next;
             return next;
         }
-        var lower=new int[width*height];
-        var upper=new int[width*height];
+        var lower=patch==null?new int[width*height]:map.GetTiles();
+        var upper=patch==null?new int[width*height]:BookUpper.Decode(map.Upper,width*height);
         foreach(var p in plan.Cells(n))
         {
+            if(patch!=null && !patch.Contains(p))continue;
             var q=plan.Local(n,p);
             int index=q.Y*width+q.X;
             var m=canvas.Output[p];
             var local=m with {Tile=Tile(m.Tile),Under=Tile(m.Under),Detail=Tile(m.Detail),Crown=Tile(m.Crown),
                 HillBase=m.HillBase>0?Tile(m.HillBase-1)+1:0,Foot=m.Foot>0?m.Foot-plan.Origin(n).Y:m.Foot};
+            if(m.Cascade is {} fall)
+            {
+                var o=plan.Origin(n);
+                local=local with {Cascade=fall with {Left=fall.Left-o.X*16,Lip=fall.Lip-o.Y*16,Foot=fall.Foot-o.Y*16,
+                    Art=Tile(fall.Art),Previous=Tile(fall.Previous)}};
+            }
             lower[index]=local.Tile;
-            upper[index]=local.Detail>=0?local.Detail:local.Crown;
+            upper[index]=local.Cascade?.Art??(local.Detail>=0?local.Detail:local.Crown);
             marks[q.Y<<16|q.X]=local;
         }
         map.SetTiles(lower);map.Upper=BookUpper.Encode(upper);
@@ -75,14 +106,18 @@ public sealed partial class MainWindow
         return tmp;
     }
 
-    internal static void ReservePortals(Continent land,PixelPoint[] gates)
+    internal static PixelPoint[] ReservePortals(Continent land,Continent plan,Continent night)
     {
+        var gates=night==null?Array.Empty<PixelPoint>():Enumerable.Range(0,plan.Hubs.Length)
+            .Select(n=>PortalPoint(plan,night,n)).ToArray();
         for(int g=0;g<gates.Length;g++)
         {
             var p=gates[g];
             for(int j=-1;j<=3;j++)for(int i=-1;i<=1;i++)land.Reserve.Add(new(p.X+i,p.Y+j));
+            for(int j=0;j<=3;j++)land.PortalLandings.Add(new(p.X,p.Y+j));
             land.Reserve.UnionWith(DiscoveryTrail(p,land.Hubs[g]));
         }
+        return gates;
     }
 
     internal async Task<int[]> MakeContinent(Continent plan,string title,bool moveStart,int density,Action<string> progress=null,
@@ -104,9 +139,7 @@ public sealed partial class MainWindow
             var canvas=new ShapeWindow(this,studio:true,continent:land);
             try
             {
-                var gates=night==null?Array.Empty<PixelPoint>():Enumerable.Range(0,plan.Hubs.Length)
-                    .Select(n=>PortalPoint(plan,night,n)).ToArray();
-                ReservePortals(land,gates);
+                var gates=ReservePortals(land,plan,night);
                 await canvas.DrawContinent(land,density,t=>progress?.Invoke((land.Dark?"Dark World  ·  ":"")+t));
                 for(int n=0;n<land.Hubs.Length;n++)
                     regions.Add(world.AddMap(land.Name(n),group.Id,land.Wide(n),land.Tall(n),look,52));
@@ -192,7 +225,7 @@ public sealed partial class MainWindow
         internal readonly TextBox TitleBox=new(){Watermark="World name",MaxLength=54};
         internal readonly CheckBox Pair=new(){Content="Also create Dark World",IsChecked=false};
         internal readonly CheckBox WalkEdges=new(){Content="Open borders",IsChecked=false};
-        internal readonly CheckBox ShowNight=new(){Content="Preview Dark World"};
+        internal readonly CheckBox ShowNight=new(){Content="Dark World"};
         internal Continent Plan,Night;
         internal Continent Shown=>ShowNight.IsChecked==true && Night!=null?Night:Plan;
         internal bool Busy;
@@ -202,7 +235,7 @@ public sealed partial class MainWindow
             Title="GD Editor  ·  Generate world";Width=1200;Height=754;MinWidth=950;MinHeight=600;
             ShowInTaskbar=false;WindowStartupLocation=WindowStartupLocation.CenterOwner;
             var maker=new ShapeWindow(w,studio:true);
-            var map=new Image{Stretch=Stretch.Uniform};
+            var map=TerrainImage;
             RenderOptions.SetBitmapInterpolationMode(map,BitmapInterpolationMode.None);
             var summary=new TextBlock {TextWrapping=TextWrapping.Wrap};
             var status=new TextBlock {TextWrapping=TextWrapping.Wrap};
@@ -222,29 +255,49 @@ public sealed partial class MainWindow
             Seed.Width=145;
             settings.Children.Add(new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={Seed,shuffle}});
             ToolTip.SetTip(WalkEdges,"Walk across adjoining dry land. Turn off for road exits only.");
+            var clearSketch=new Button{Content="Clear visible world sketch"};
+            settings.Children.Add(clearSketch);
             settings.Children.Add(Pair);
             settings.Children.Add(Move);
             settings.Children.Add(Label("Existing maps stay in place. Undo removes the whole world in one step."));
             var right=new Grid{RowDefinitions=new RowDefinitions("Auto,*,Auto,Auto"),RowSpacing=12};
-            right.Children.Add(new DockPanel{Children={Docked(ShowNight,Dock.Right),Head("World preview")}});
             Grid.SetRow(map,1);right.Children.Add(map);
             Grid.SetRow(summary,2);right.Children.Add(summary);
             var legend=Label("Pink diamond · central clearing     White · other clearings     Gold · roads\nFollow roads to cross between maps. Scenery is placed when you create the world.");
             Grid.SetRow(legend,3);right.Children.Add(legend);
-            var grid=new Grid{ColumnDefinitions=new ColumnDefinitions("258,*,248"),RowDefinitions=new RowDefinitions("*,Auto"),ColumnSpacing=20,RowSpacing=14,Margin=new Thickness(20)};
-            var left=WorldPages(settings,Preview);
-            grid.Children.Add(left);Grid.SetColumn(right,1);grid.Children.Add(right);
+            Grid.SetRow(_liveLegend,3);right.Children.Add(_liveLegend);
+            var impact=Label("");
+            impact.Foreground=Ui.Gold;
             var options=PopulationOptions(ShowPlan,Preview);
-            Grid.SetColumn(options,2);grid.Children.Add(options);
+            var left=WorldPages(settings,options,Preview);
+            var toolbar=new DockPanel{Children={
+                Docked(Artwork,Dock.Right),Docked(CompareSeeds,Dock.Right),
+                Docked(ShowNight,Dock.Right),
+                LiveTerrain}};
+            CompareSeeds.Click+=async (_,_)=>await CompareLand(maker);
+            ShowNight.Margin=new Thickness(0,0,16,0);
+            right.Children.Add(toolbar);
+            var grid=new Grid{ColumnDefinitions=new ColumnDefinitions("310,*"),RowDefinitions=new RowDefinitions("*,Auto"),
+                ColumnSpacing=18,RowSpacing=12,Margin=new Thickness(16)};
+            grid.Children.Add(new Border{Background=Ui.Island,Padding=new Thickness(10),CornerRadius=new CornerRadius(8),Child=left});
+            Grid.SetColumn(right,1);grid.Children.Add(right);
             var buttons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=8,Children={cancel,Generate}};
-            Grid.SetRow(buttons,1);grid.Children.Add(buttons);
-            Grid.SetColumn(status,1);Grid.SetColumnSpan(status,2);Grid.SetRow(status,1);grid.Children.Add(status);
-            Content=grid;
+            var footer=new DockPanel{Children={Docked(buttons,Dock.Right),new StackPanel{Spacing=3,Margin=new Thickness(0,0,12,0),Children={impact,status}}}};
+            Grid.SetRow(footer,1);Grid.SetColumnSpan(footer,2);grid.Children.Add(footer);
+            Content=new Grid{Children={grid}};
+            void Availability()
+            {
+                CompareSeeds.IsEnabled=Artwork.IsEnabled=Generate.IsEnabled;
+                map.Opacity=Generate.IsEnabled || RenderedLand!=null?1:.4;
+            }
+            Generate.PropertyChanged+=(_,e)=>{if(e.Property==IsEnabledProperty)Availability();};
             void Preview()
             {
                 if(Busy || _adjusting)return;
-                _geographyTimer.Stop();
+                ClearSliderQueue();
                 Generate.IsEnabled=false;
+                impact.Text="";
+                status.Text="Enter a seed from 1 to 999999.";
                 if(Seed.Value is not decimal value || value<1 || value>999999 || Across.SelectedIndex<0 || Down.SelectedIndex<0)return;
                 try
                 {
@@ -252,8 +305,26 @@ public sealed partial class MainWindow
                         scale:Extent.SelectedIndex,passes:false,landscape:ReadLandscape());
                 }
                 catch(InvalidOperationException error){status.Text=error.Message;return;}
-                Night=null;
+                clearSketch.IsVisible=Guides!=null;
+                SketchSource=null;
+                if(Guides!=null)
+                {
+                    if(Guides.Paint.Keys.Concat(Guides.Protected).Any(p=>Plan.At(p.X,p.Y)<0))
+                    {status.Text="The painted area extends past this size. Restore the size or clear the sketch.";return;}
+                    SketchSource=new Landscape(w,new Spread("Draft",[]),Plan.CopyLand(Plan.Seed),(int)_scenery.Value);
+                    Plan.Sculpt(Guides,SketchSource.Keep);
+                }
+                Night=null;_nightSource=null;
+                if(Pair.IsChecked==true && NightGuides!=null)
+                {
+                    Night=maker.PlanNight(Plan);
+                    if(NightGuides.Paint.Keys.Concat(NightGuides.Protected).Any(p=>Night.At(p.X,p.Y)<0))
+                    {status.Text="The Dark World sketch extends past this size. Restore its grid first.";return;}
+                    _nightSource=new Landscape(w,new Spread("Night draft",[]),Night.CopyLand(Night.Seed),(int)_scenery.Value);
+                    Night.Sculpt(NightGuides,_nightSource.Keep);
+                }
                 Generate.IsEnabled=true;
+                Remember(Plan.Seed);
                 ShowPlan();
             }
             void ShowPlan()
@@ -261,11 +332,15 @@ public sealed partial class MainWindow
                 if(Busy || _adjusting || Plan==null || !Generate.IsEnabled)return;
                 ShowNight.IsVisible=Pair.IsChecked==true;
                 if(ShowNight.IsVisible)Night??=maker.PlanNight(Plan);else Night=null;
+                clearSketch.IsVisible=(Shown.Dark?NightGuides:Guides)!=null;
+                impact.Text=$"Add {Plan.Hubs.Length*(Night==null?1:2)} maps  ·  "+(Night==null?"Light World":"Light + Dark Worlds")+
+                    (Move.IsChecked==true?"  ·  Move start here":"  ·  Keep current start")+"  ·  One undo step";
                 ReportLandscape();
                 var pic=Shown.Overview();
                 PreviewPopulation(pic);
-                var old=map.Source as WriteableBitmap;
-                map.Source=Bitmaps.From(pic);old?.Dispose();
+                legend.IsVisible=LiveTerrain.IsChecked!=true;
+                _liveLegend.IsVisible=!legend.IsVisible;
+                ScheduleTerrain(w,pic);
                 summary.Text=Night==null?$"{Plan.Hubs.Length} maps of 32 × 32 tiles  ·  {Plan.Links.Count} two-way roads":
                     $"{Plan.Hubs.Length*2} maps  ·  {Plan.Hubs.Length} portal pairs  ·  {Plan.Links.Count} light and {Night.Links.Count} dark roads";
                 if(Plan.Scale>0)
@@ -283,11 +358,33 @@ public sealed partial class MainWindow
                     legend.Text+="Walk across shared dry land. Water and cliffs still block travel.";
                 }
             }
+            clearSketch.Click+=(_,_)=>{if(Shown?.Dark==true)NightGuides=null;else Guides=null;Preview();};
+            Artwork.Click+=async (_,_)=>
+            {
+                var previous=status.Text;
+                while(true)
+                {
+                    _resizeDraft=null;
+                    await PreviewTerrain(w,t=>status.Text=t);
+                    if(Failure!=null || _resizeDraft==null)break;
+                    var (axis,step)=_resizeDraft.Value;
+                    int before=axis.SelectedIndex;
+                    axis.SelectedIndex=before+step;
+                    if(Generate.IsEnabled)continue;
+                    var reason=status.Text;
+                    axis.SelectedIndex=before;
+                    status.Text="Grid unchanged. "+reason;
+                    return;
+                }
+                if(SketchChanged){SketchChanged=false;Preview();}
+                else if(Failure==null){status.Text=previous;ShowPlan();}
+            };
+            LiveTerrain.IsCheckedChanged+=(_,_)=>ShowPlan();
             map.PointerMoved+=(_,e)=>SkyTip(map,e.GetPosition(map));
             map.PointerPressed+=(_,e)=>SelectBiome(map,e.GetPosition(map));
             Pair.IsCheckedChanged+=(_,_)=>
             {
-                ShowPlan();
+                if(NightGuides!=null)Preview();else ShowPlan();
             };
             Move.IsCheckedChanged+=(_,_)=>ShowPlan();
             WalkEdges.IsCheckedChanged+=(_,_)=>ShowPlan();
@@ -298,7 +395,7 @@ public sealed partial class MainWindow
             Seed.ValueChanged+=(_,_)=>Preview();
             cancel.Click+=(_,_)=>Close();
             Closing+=(_,e)=>{if(Busy)e.Cancel=true;};
-            Closed+=(_,_)=>{(map.Source as WriteableBitmap)?.Dispose();maker.CanvasMap.Bitmap?.Dispose();maker.Close();};
+            Closed+=(_,_)=>{_liveClosed=true;_worldSources.Clear();(map.Source as WriteableBitmap)?.Dispose();maker.CanvasMap.Bitmap?.Dispose();maker.Close();};
             Generate.Click+=async (_,_)=>{
                 if(Busy || !Generate.IsEnabled)return;
                 Busy=true;Failure=null;Generate.IsEnabled=cancel.IsEnabled=left.IsEnabled=options.IsEnabled=ShowNight.IsEnabled=false;

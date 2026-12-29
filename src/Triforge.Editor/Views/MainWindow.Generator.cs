@@ -132,7 +132,7 @@ public sealed partial class MainWindow
                     "Lake size"=>d[2],"Bare ground"=>d[3],"Region size"=>d[4],"Vines"=>b is 3 or 4 or 8 or 10?80:29,
                     "Hill frequency"=>b is 5 or 9 or 12?76:b is 4 or 7 or 10 or 11?13:38,
                     "Cliffs"=>b is 5 or 9 or 12?64:b is 4 or 7 or 10 or 11?0:14,"Rocks"=>b is 5 or 9 or 12?66:17,
-                    "Crystals"=>b>=9?d[0]+16:b==8?11:0,"Rivers"=>b==12?36:b is 4 or 10?30:0,
+                    "Crystals"=>ClassicDark?0:b>=9?d[0]+16:b==8?11:0,"Rivers"=>b==12?36:b is 4 or 10?30:0,
                     "Height"=>b is 5 or 9 or 12?3:2,_=>value};
             }
             if(!Frozen("Water"))BankStyle.SelectedIndex=b is 5 or 9 or 12?2:b==6?1:0;
@@ -228,7 +228,7 @@ public sealed partial class MainWindow
             });
             foreach(var b in new[]{all,defaults,unlock}){b.FontSize=12;b.Padding=new Thickness(9,5);}
             var header=new StackPanel{Spacing=5,Margin=new Thickness(0,0,8,8),Children={
-                new TextBlock{Text="Terrain generator",Classes={"title"},FontSize=21},Climate,
+                new TextBlock{Text="Terrain generator",Classes={"title"},FontSize=21},DarkCollection,Climate,
                 Row(new TextBlock{Text="Seed",VerticalAlignment=VerticalAlignment.Center},WildSeed,next,seedLock),
                 Row(all,defaults,unlock)}};
             ApplyButton.Classes.Add("accent");
