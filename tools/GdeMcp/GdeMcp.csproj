@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    An MCP server (stdio) for the GD Editor: a program that speaks MCP makes creatures, bosses, people, animations and spell
+    effects with it, sees what it made, and tries it in the game. Its own project: nothing of src/ knows of it. Every call into the
+    editor and the API goes through Bridge/EditorBridge.cs, so a change there is met in that one file. See README.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>gde-mcp</AssemblyName>
+    <RootNamespace>GdeMcp</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Triforge.Editor\Triforge.Editor.csproj" />
+    <!-- the code every mod made here gets (the public API only): compiled there, not here -->
+    <Compile Remove="Runtime\**;demo\**" />
+    <EmbeddedResource Include="Runtime\*.cs" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="docs\*.md" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
