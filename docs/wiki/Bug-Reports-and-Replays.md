@@ -61,7 +61,8 @@ writes it. A value that changes all the time is left out until it rests, then sh
 
 ### In the game
 
-1. Take the profile the bug belongs to, or make one with the mods the `.txt` lists, in the same versions.
+1. Take any profile. When its mods are not the replay's, Triforge lists which ones and offers to get the right ones, for that replay only:
+   your profile stays as it is. A version that is not in the mod browser cannot be had that way: ask for its `.tfmod` and add it on the **My mods** page.
 2. In the game, open the options, **SYSTEM**, and turn **Debug menu** on.
 3. Choose **Replay** and pick the `.tfreplay`.
 4. Read the question before you choose **Open**. It says what is not the same as on the player's side: another version of Triforge, a mod

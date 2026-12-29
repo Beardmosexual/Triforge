@@ -23,6 +23,8 @@ public static class Breakables
     {
         if (submodule_index != 0 || x < 0 || y < 0)
             return 0;
+        if (LooseThings.Here != null && LooseThings.Here.Covers(x, y, level))
+            return LooseThings.Here.KindAt(x, y, level);
         if (player_is_indoors != 0)
         {
             // (the part of the room that is loaded: a mod's big room has several)
@@ -49,6 +51,8 @@ public static class Breakables
             return 0;
         if (kind == Pot && FreePlaces() < 2)
             return 0;
+        if (LooseThings.Here != null && LooseThings.Here.Covers(x, y, level))
+            return LooseThings.Here.Break(x, y, level, rocks) ? kind : 0;
         // What the game's code reads of Link (his tool, how he stands, his level) and what it writes on its way: put back.
         var (hand, stance, lower) = (link_item_in_hand, link_position_mode, link_is_on_lower_level);
         var (tile, dug, s0, s1) = (index_of_interacting_tile, word_7E04B2, scratch_0, scratch_1);

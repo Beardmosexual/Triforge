@@ -56,6 +56,24 @@ internal static class LauncherGate
         return false;
     }
 
+    /// <summary>Whether the launcher of this player's folder is open (it holds LauncherData\launcher.lock: its OpenedFiles).</summary>
+    public static bool IsOpen
+    {
+        get
+        {
+            string file = Path.Combine(PlayerFolder.For(AppContext.BaseDirectory), "LauncherData", "launcher.lock");
+            if (!File.Exists(file))
+                return false;
+            try
+            {
+                using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) { }
+                return false;
+            }
+            catch (IOException) { return true; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+    }
+
     /// <summary>The launcher closed for the game (a Steam Deck: its Bridge.Play) and is opened again by it (--launcher-after).</summary>
     public static bool OpensAfter { get; set; }
 

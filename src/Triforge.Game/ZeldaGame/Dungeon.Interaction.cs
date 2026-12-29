@@ -11,6 +11,9 @@ public static partial class Dungeon
     // ========== Tile interaction ==========
     public static ushort Dungeon_CheckForAndIDLiftableTile()
     {
+        if (LooseThings.Here != null && LooseThings.Here.LiftableAt(link_x_coord + kDungeon_QueryIfTileLiftable_x[link_direction_facing >> 1],
+                link_y_coord + kDungeon_QueryIfTileLiftable_y[link_direction_facing >> 1], LooseThings.Level) is >= 0 and var loose)
+            return (ushort)(loose == 0 ? 0xffff : loose);   // port: tiles a mod brought
         ushort x = (ushort)((link_x_coord + kDungeon_QueryIfTileLiftable_x[link_direction_facing >> 1]) & 0x1f8);
         ushort y = (ushort)((link_y_coord + kDungeon_QueryIfTileLiftable_y[link_direction_facing >> 1]) & 0x1f8);
         ushort xy = (ushort)((y << 3) | (x >> 3) | (link_is_on_lower_level != 0 ? 0x1000 : 0x0));
@@ -141,6 +144,8 @@ public static partial class Dungeon
         ushort y = (ushort)(link_y_coord + kDungeon_QueryIfTileLiftable_y[link_direction_facing >> 1]);
         pt.x = x;
         pt.y = y;
+        if (LooseThings.Here != null && LooseThings.Here.Lift(x, y, LooseThings.Level, ref pt) is >= 0 and var loose)
+            return (byte)loose;   // port: tiles a mod brought
 
         R16 = y;
         R18 = x;
@@ -155,6 +160,7 @@ public static partial class Dungeon
 
         if ((rt & 0xf0f0) == 0x1010)
         {
+            LooseThings.Here?.GameLifted(pt.x, pt.y, LooseThings.Level);   // port
             dung_misc_objs_index = (ushort)(attr * 2);
             RevealPotItem(xy, Get_dung_object_tilemap_pos(attr));
             RoomDraw_16x16Single((byte)dung_misc_objs_index);
@@ -184,7 +190,7 @@ public static partial class Dungeon
     }
     public static byte HandleItemTileAction_Dungeon(ushort x, ushort y)
     {
-        if ((link_item_in_hand & 2) == 0 && !(ParallelWorlds.On && (value_computed_for_player_oam & 0x27) != 0))   // 21:FC70: its sword breaks pots
+        if ((link_item_in_hand & 2) == 0 && !(ParallelWorlds.Of123 && (value_computed_for_player_oam & 0x27) != 0))   // 21:FC70: its sword breaks pots
         {
             if ((enhanced_features0 & Features.kFeatures0_BreakPotsWithSword) == 0 ||
                 button_b_frames == 0 ||
@@ -209,7 +215,7 @@ public static partial class Dungeon
             }
             else if ((tile2 & 0xf0f0) == 0x1010)
             {
-                if (ParallelWorlds.On && link_player_handler_state == Player.kPlayerState_StartDash && link_direction_facing == 2)
+                if (ParallelWorlds.Of123 && link_player_handler_state == Player.kPlayerState_StartDash && link_direction_facing == 2)
                     link_y_coord -= 2;   // 21:FCC0
                 // Pot
                 dung_misc_objs_index = (ushort)(slot * 2);
@@ -1442,6 +1448,8 @@ public static partial class Dungeon
         y -= BG2VOFS_copy2 + 1;
         x -= BG2HOFS_copy2;
 
+        if (LooseThings.Here != null && LooseThings.Here.DrawBlock(i, x, y + 1))
+            return;   // port: with another look
         if (pushedblocks_some_index < 3)
         {
             int oam = oam_cur_ptr;

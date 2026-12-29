@@ -915,14 +915,17 @@ public static partial class LoadGfx
     public static void Palette_Load_LinkArmorAndGloves()
     {
         Palette_LoadMultiple_Arbitrary(Assets.kPalette_ArmorAndGloves_idx, link_armor * 15, kPal_ArmorGloves, 14);
-        LinkHair.Loaded((kPal_ArmorGloves >> 1) + LinkHair.kHairColor, link_armor);   // port: the hair color chosen
+        LinkColors.Loaded(kPal_ArmorGloves >> 1, link_armor);   // port: the colors chosen for Link
         Palette_UpdateGlovesColor();
     }
 
     public static void Palette_UpdateGlovesColor()
     {
         if (link_item_gloves != 0 && !ParallelWorlds.On)   // (1B:EE24)
+        {
             main_palette_buffer[0xfd] = aux_palette_buffer[0xfd] = kGlovesColor[link_item_gloves - 1];
+            LinkColors.GlovesLoaded(kPal_ArmorGloves >> 1, link_armor, link_item_gloves);   // port: the colors chosen for Link
+        }
         flag_update_cgram_in_nmi++;
     }
 
@@ -969,7 +972,7 @@ public static partial class LoadGfx
         Palette_LoadMultiple_Arbitrary(Assets.kPalette_Shield_idx, shieldIdx * 4, kPal_Shield, 3, ForMapOnly);
 
         Palette_LoadMultiple_Arbitrary(Assets.kPalette_ArmorAndGloves_idx, armor * 15, kPal_ArmorGloves, 14, ForMapOnly);
-        LinkHair.Loaded((kPal_ArmorGloves >> 1) + LinkHair.kHairColor, armor, ForMapOnly);   // port: the hair color chosen
+        LinkColors.Loaded(kPal_ArmorGloves >> 1, armor, ForMapOnly);   // port: the colors chosen for Link
         flag_update_cgram_in_nmi++;
     }
 
@@ -1887,7 +1890,8 @@ public static partial class LoadGfx
         }
         if (gloves != 0)
             aux_palette_buffer[k + 0x8d] = main_palette_buffer[k + 0x8d] = kGlovesColor[gloves - 1];
-        LinkHair.Loaded(k + 0x81 + LinkHair.kHairColor, armor);   // port: the hair color chosen
+        LinkColors.Loaded(k + 0x81, armor);   // port: the colors chosen for Link
+        LinkColors.GlovesLoaded(k + 0x81, armor, gloves);
     }
 
     private static void Palette_LoadForFileSelect_Sword(int k, byte sword)
@@ -1926,7 +1930,7 @@ public static partial class LoadGfx
         {
             if (m != 0xf2)
                 m = 0xf1;
-            else if (music_unk1 == 12 && !ParallelWorlds.On)   // (02:9A00)
+            else if (music_unk1 == 12 && !ParallelWorlds.Of123)   // (02:9A00)
                 m = 7;
             music_control = m;
         }

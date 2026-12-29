@@ -38,6 +38,7 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 
 | Member | What it does |
 |---|---|
+| `TilePatch Bring(RoomId from, int x, int y, int width, int height, int toX, int toY)` | A part of another room brought into this one, with what is in it: its chests with what they hold, its torches, its blocks and its pots are real here too, and all of it keeps the look of the room it is from. In tiles of 8 pixels (a room: 64 x 64). `Game.World.Rooms[RoomId.Sanctuary].Bring(RoomId.IcePalace1FEntrance, 20, 20, 16, 12, 24, 40);` `from`: The room it is cut from, as the game has it (a mod's: as it is defined now). `x`: Tiles from that room's left. `y`: Tiles from its top. `width`: In tiles. `height`: In tiles. `toX`: Where it goes in this room, tiles from the left. `toY`: Tiles from the top. Returns The ground of it, as it was laid. |
 | `void Change(Action<RoomDefinition> change)` | Changes it: its definition given to `change`, then the game loads that. |
 | `void ForgetState()` | Forgets what the game keeps of this new room (doors and chests opened, keys taken, pots lifted, enemies beaten, blocks pushed, torches lit, visited for the map): for rooms a mod builds again (a floor made anew each visit). |
 | `bool IsChestOpened(int chest)` | A chest of the room (0-5, in the room's order) was opened (the game file played). |
@@ -50,4 +51,4 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | `int WorldX(int x)` | The world x of the room's pixel column `x` (what actors' X are indoors); while Link is in a mod's room that is this one ([Room.StandsFor](Room)), there. |
 | `int WorldY(int y)` | The world y of the room's pixel row `y` (what actors' Y are indoors), as [Room.WorldX](Room). |
 
-**Types used here:** [Exit](Exit), [PlaceKind](PlaceKind), [PropertyBag](PropertyBag), [RoomChest](RoomChest), [RoomDefinition](RoomDefinition), [RoomId](RoomId), [RoomSprite](RoomSprite), [RoomTypeList](RoomTypeList), [Scoring](Scoring)
+**Types used here:** [Exit](Exit), [PlaceKind](PlaceKind), [PropertyBag](PropertyBag), [RoomChest](RoomChest), [RoomDefinition](RoomDefinition), [RoomId](RoomId), [RoomSprite](RoomSprite), [RoomTypeList](RoomTypeList), [Scoring](Scoring), [TilePatch](TilePatch)

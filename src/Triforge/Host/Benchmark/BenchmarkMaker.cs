@@ -317,7 +317,7 @@ internal static class BenchmarkMaker
             BugReport.Refuse($"{name}: {ex.Message}.");
             return;
         }
-        var differences = BugReport.Differences(replay.Parts[^1].Setup);
+        var differences = BugReport.Differences(replay.Parts[^1].Setup, withMods: true);
         string about = Language.Say("Mark the sections to play on the bar, cut out what is not needed, then save. Link's way is kept as this game plays it.");
         if (differences.Count != 0)
             about += "\n" + Language.Say("Not the same here as when it was recorded, so Link may go another way; look at each section before you save:") + " " + string.Join(" ", differences);

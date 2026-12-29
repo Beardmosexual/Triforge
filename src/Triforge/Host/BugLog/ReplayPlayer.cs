@@ -381,13 +381,13 @@ internal static class ReplayPlayer
         if (live)
         {
             if (title)
-                End();   // back on the title: the player's own game
+                Over();   // back on the title: the player's own game
             return;
         }
         if (s_at < p.Frames.Count)
         {
             if (title)
-                End();
+                Over();
             return;
         }
         if (s_part + 1 < s_parts.Count)
@@ -402,7 +402,21 @@ internal static class ReplayPlayer
         if (!Edited)
             GameLog.Log($"[REPLAY] played to its end{(s_parted < 0 && s_checked ? ", every second checked the same" : "")}");
         if (title)
-            End();
+            Over();
+    }
+
+    // The player is done with it.
+    private static void Over()
+    {
+        End();
+        LeaveOnly();
+    }
+
+    /// <summary>A run made for one replay (<see cref="ReplayMods.Only"/>) ends with it: the game under it is nobody's.</summary>
+    public static void LeaveOnly()
+    {
+        if (ReplayMods.Only)
+            GameHost.Services.Quit();
     }
 
     /// <summary>Once a picture, before the screens: what was asked meanwhile, and the inputs that open or close the controls.</summary>

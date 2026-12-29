@@ -72,6 +72,12 @@ never references the engine and talks to the game only through files and the gam
   `--TF_BUGTELL` the first-time pop-up in a `TF_SHOT` run; `--TF_BUGLOG=<seconds before the end>[,play][,fast]` skips the question; `zelda_debug.log` says whether every second was the same.
   `--TF_REPLAYLOG=<folder>` with it plays a file unattended and writes what the code did (`ReplayLog`), for
   `tools/scripts/compare_replays.py`. How to fix a bug with a report: `docs/wiki/Bug-Reports-and-Replays.md`.
+- **A replay with its own mods**: `ReplayMods` (the game) lists the mods that are not the replay's - missing, turned off, another version, another
+  build, not in it - and, when the launcher is there, offers to get them. The game installs nothing: on a yes it leaves `replay-asked.json` and
+  `replay-asked.tfreplay` in the profile and ends. The launcher (`Model/ReplayWithMods`), when the game ends or at its next start (the game opens it
+  when it is closed: `launcher.lock`), shows what each mod takes (the profile's, the library's, a download, or why it cannot be had) and does nothing
+  before a yes. The mods go in a profile of their own, `LauncherData\replay`, shown nowhere and made anew for each replay: the player's mods, versions
+  and game files stay as they are. The game is then started with `--bug-log <file> --only-replay`: it opens the replay at once and ends with it.
 - **The title screen filmed behind the page** gives way to the player: Play stops it (`GameInstall.StopFilming`), one game
   runs at a time in a folder.
 - The page is given whole to the web view (`LoadRawString`: index.html with app.css and app.js in it, all inside the
@@ -262,9 +268,9 @@ name, author, owner, description, license, website, tags and picture addresses f
 
 ## A hack given as a patch
 
-Parallel Worlds is added like a ROM: its `.ips` or `.ups`, or the `.zip` it is downloaded in, put on the USA ROM the player added
+Parallel Worlds and Parallel Remodel are added like a ROM: its `.ips` or `.ups`, or the `.zip` it is downloaded in, put on the USA ROM the player added
 before (`GameData`), or its ROM already patched. The result is known by its SHA-1, any other is refused with what to do.
-A profile can play both games: `Profile` counts the saves of the game it plays, the copies (`Backups`) hold them all.
+A profile can play them all: `Profile` counts the saves of the game it plays, the copies (`Backups`) hold them all.
 
 ## The controller
 

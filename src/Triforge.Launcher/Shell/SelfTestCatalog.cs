@@ -27,6 +27,7 @@ internal static class SelfTestCatalog
         NewsChecks(check);
         CrashChecks(check, p);
         UpdateChecks(check);
+        SelfTestReplay.Run(check, p);
         if (string.IsNullOrEmpty(tfmod))
             return;
         string work = Path.Combine(Path.GetTempPath(), $"tf_selftest_catalog_{Guid.NewGuid():N}");
