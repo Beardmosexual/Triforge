@@ -189,6 +189,8 @@ public sealed partial class MainWindow
         left.Children.Add(Box("Event graphic", GraphicOf(w, page)));
         var start = new StackPanel { Spacing = 6 };
         start.Children.Add(w.Choice(kTriggers, (int)page.Trigger, v => page.Trigger = (EventTrigger)v, true));
+        if (page.Trigger == EventTrigger.Hit)
+            start.Children.Add(w.Choice(HitChoices, (int)(page.HitBy ?? BlowKind.Any), v=>page.HitBy=(BlowKind)v, true));
         if (page.Trigger == EventTrigger.Scene) start.Children.Add(ScenePick(w, () => page.Scene, v => page.Scene = v, page.Commands));
         start.Children.Add(EventWindow.Note(page.Trigger switch
         {
@@ -197,6 +199,11 @@ public sealed partial class MainWindow
             EventTrigger.Autorun => "At once, Link held still; over and over while this page is at work: let a command change a switch.",
             EventTrigger.Parallel => "Over and over, the game going on meanwhile.",
             EventTrigger.Scene => "When the game's scene happens, wherever Link is (this page at work then).",
+            EventTrigger.Call => "When another event or a puzzle calls this page.",
+            EventTrigger.Hit => "When the selected attack touches the event.",
+            EventTrigger.BlockOn => "When a block comes to rest here.",
+            EventTrigger.SteppedOff => "When Link leaves this tile.",
+            EventTrigger.EnemiesBeaten => "When the last enemy falls.",
             _ => "Once, each time Link comes into the map.",
         }));
         left.Children.Add(Box("Trigger", start));
@@ -355,6 +362,11 @@ public sealed partial class MainWindow
         ((int)EventTrigger.Autorun, "Autorun"),
         ((int)EventTrigger.Parallel, "Parallel process"),
         ((int)EventTrigger.Enter, "When Link comes into the map"),
+        ((int)EventTrigger.Call, "Called by another event"),
+        ((int)EventTrigger.Hit, "Hit by a weapon or tool"),
+        ((int)EventTrigger.SteppedOff, "Player steps off"),
+        ((int)EventTrigger.BlockOn, "Block lands on tile"),
+        ((int)EventTrigger.EnemiesBeaten, "Last enemy defeated"),
         ((int)EventTrigger.Scene, "When a scene of the game's story happens"),
     };
 

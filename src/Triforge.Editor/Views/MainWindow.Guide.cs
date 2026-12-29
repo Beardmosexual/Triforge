@@ -1,4 +1,5 @@
 using Avalonia;
+using Triforge.Editor.Engine;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -83,6 +84,16 @@ public sealed partial class MainWindow
         new("Story", "Puzzles and doors", "Open a room, then Story Overview → Puzzles to inspect how environmental objects interact.",
             "Look for torches, switches and blocks. Identify the input and the door it should affect. Check each group separately when a room has multiple puzzles.",
             "Test the unsolved state, solve just one group and confirm only its intended door changes. For persistent puzzles, save in play and revisit the room."),
+        new("Story", "Read event thumbnails", "The large picture shows the first page’s sprite or an action from its commands. The small colored badge shows what starts that page.",
+            "Look for footprints for player touch, an arrow through a door for map entry, a speech bubble for Action and a sword for a hit. Type a trigger name into the event search field to narrow the list.",
+            "Select an event. Each page has its own picture and trigger. The last page whose conditions are met runs. Drag a divider to widen either side. Double-click a divider to reset both panels."),
+        new("Story", "Test a puzzle", "Make a group from a room’s torches, floor switches or movable blocks. Choose its shutter or key door and how many inputs must be active.",
+            "Select Blocks can hold floor switches to let a block count. Leave it off for a switch only Link can hold. Objects at the same coordinates on different floors are independent.",
+            "In the group graph choose Test this room. The game opens a temporary copy with a lamp, magic and keys. Watch the inputs here, then check the door. A solved lock still needs its key.",
+            "Stop the test and start a new one after edits. Each test begins with fresh saves. To check remembered solutions across sessions, play the project with the same save slot."),
+        new("Story", "Enemy traits", "Open Database, choose Enemies, then duplicate one into Enemy Studio. Scroll to Traits under Stats and drops.",
+            "Try Charging and Fire together. The summary shows how the traits multiply the base numbers. Huge and Tiny replace each other. Clear traits leaves stats and palettes alone.",
+            "Place your variant on a map and test the encounter in game. The comparison shows the base artwork. Tints and abilities take effect in play."),
         new("Story", "People and enemies", "Use the inspector to find an individual character. Use the database to review shared definitions.",
             "In Events select a villager or shopkeeper. Open NPC Studio from the available actions or Story Overview. Check the dialogue, personality and shop inventory.",
             "Open Database with F8 to review characters and enemy variants. Preview palettes, stats and drops. Check whether the edit affects a shared character before saving.",
@@ -165,6 +176,18 @@ public sealed partial class MainWindow
                 };
                 actions.Children.Add(practice);
                 page.Children.Add(Text("Practice uses your current map. Only your own edits change it.",13));
+            }
+            if (lesson.Title is "Test a puzzle" or "Puzzles and doors" or "Read event thumbnails" or "Enemy traits")
+            {
+                bool enemies = lesson.Title == "Enemy traits", puzzles = lesson.Title is "Test a puzzle" or "Puzzles and doors";
+                var go = new Button { Content = enemies ? "Open Database" : puzzles ? "Open Puzzles" : "Open Story Overview", Classes = { "gold" } };
+                go.Click += (_,_) =>
+                {
+                    if (enemies) { window.Close(); _ = EditDatabase(); return; }
+                    if (puzzles && _open?.Kind == MapKind.Room) _puzzleRoom = _open.Id;
+                    ShowStory(_storyId,puzzles);
+                };
+                actions.Children.Add(go);
             }
             var keys = new Button { Content = "Keyboard shortcuts" };
             keys.Click += (_,_) => ShowKeys();

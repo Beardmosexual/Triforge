@@ -16,7 +16,7 @@ public sealed partial class MainWindow
     private Control StoryCanvas(List<ScriptEvent> nodes, List<(int From, int To, string Label)> edges,
         int selected, Action<int> select, Action<int> edit, Dictionary<int,string> captions = null, bool doorGroups = false)
     {
-        var view = new StoryGraph(nodes, edges, selected, select, edit, captions, doorGroups) { Name = "StoryGraphView" };
+        var view = new StoryGraph(this,nodes, edges, selected, select, edit, captions, doorGroups) { Name = "StoryGraphView" };
         var tools = new WrapPanel { Margin = new Thickness(6) };
         void Tool(object title, Action action)
         {
@@ -50,9 +50,15 @@ public sealed partial class MainWindow
         private bool _fit = true;
         private Point? _drag;
 
-        public StoryGraph(List<ScriptEvent> nodes, List<(int From, int To, string Label)> edges,
+        private readonly MainWindow _owner;
+        public StoryGraph(MainWindow owner,List<ScriptEvent> nodes, List<(int From, int To, string Label)> edges,
             int selected, Action<int> select, Action<int> edit, Dictionary<int,string> captions = null, bool doorGroups = false)
         {
+            _owner = owner;
+            RenderOptions.SetBitmapInterpolationMode(this,Avalonia.Media.Imaging.BitmapInterpolationMode.None);
+            if (captions == null)
+                foreach (var sprite in nodes.Select(e=>e.Pages.FirstOrDefault()?.Sprite ?? -1).Where(id=>id>=0).Distinct())
+                    _ = owner.LoadPortrait(sprite,this);
             _captions = captions;
             _nodes = nodes;
             _selected = selected;
@@ -75,7 +81,7 @@ public sealed partial class MainWindow
                     var (id, level) = current;
                     if (_boxes.ContainsKey(id)) continue;
                     int row = rows.GetValueOrDefault(level);
-                    _boxes[id] = new Rect(level * 292, row * 138, 182, 78);
+                    _boxes[id] = new Rect(level * 292, row * 138, 222, 78);
                     rows[level] = row + 1;
                     foreach (int dest in outgoing[id]) todo.Enqueue((dest, level + 1));
                 }
@@ -86,8 +92,8 @@ public sealed partial class MainWindow
                 foreach (var gate in nodes.Where(n => incoming.Contains(n.Id) && outgoing.Contains(n.Id)))
                 {
                     double y = _edges.Where(e => e.To == gate.Id).Average(e => _boxes[e.From].Y);
-                    _boxes[gate.Id] = new Rect(292, y, 182, 78);
-                    foreach (int dest in outgoing[gate.Id]) _boxes[dest] = new Rect(584, y, 182, 78);
+                    _boxes[gate.Id] = new Rect(292, y, 222, 78);
+                    foreach (int dest in outgoing[gate.Id]) _boxes[dest] = new Rect(584, y, 222, 78);
                 }
             }
             // Pack unconnected hooks beside tall dependency chains.
@@ -98,7 +104,7 @@ public sealed partial class MainWindow
             int start = rows.Values.DefaultIfEmpty(0).Max(), count = 0;
             foreach (var n in nodes.Where(n => !_boxes.ContainsKey(n.Id)))
             {
-                _boxes[n.Id] = new Rect(startX + count % columns * 203, (beside ? 0 : start * 138) + count / columns * 99, 182, 78);
+                _boxes[n.Id] = new Rect(startX + count % columns * 242, (beside ? 0 : start * 138) + count / columns * 99, 222, 78);
                 count++;
             }
 
@@ -222,9 +228,15 @@ public sealed partial class MainWindow
                 if (!box.Intersects(viewport)) continue;
                 bool on = n.Id == _selected;
                 dc.DrawRectangle(on ? Ui.Sel : Ui.Island, new Pen(on ? Ui.Gold : Ui.Line, on ? 2 : 1), box, 9 * _zoom, 9 * _zoom);
-                Text(_captions?.GetValueOrDefault(n.Id) ?? $"{StoryKey(n.Id)} · {n.Pages.FirstOrDefault()?.Trigger}", Shift(box.TopLeft, 11, 8), 12, 160, Ui.Gold);
-                Text(string.IsNullOrWhiteSpace(n.Name) ? "Untitled event" : n.Name, Shift(box.TopLeft, 11, 27), 16, 160, Ui.Cream);
-                Text(n.Map, Shift(box.TopLeft, 11, 52), 12, 160, Ui.Muted);
+                var page = _captions == null ? n.Pages.FirstOrDefault() : null;
+                var caption = _captions?.GetValueOrDefault(n.Id);
+                var label = page == null ? "Event" : TriggerLabel(page.Trigger);
+                var thumb = new Rect(Shift(box.TopLeft,9,18),new Size(39*_zoom,39*_zoom));
+                _owner.DrawStoryTile(dc,thumb,page,n.Id<0,caption==null?null:PuzzleSymbol(caption,n.Name));
+                Text(caption ?? $"{StoryKey(n.Id)} · {label}" + (n.Pages.Count>1 ? $" +{n.Pages.Count-1}" : ""),
+                    Shift(box.TopLeft,59,8),12,155,page==null ? Ui.Gold : SymbolColor(page.Trigger.ToString()));
+                Text(string.IsNullOrWhiteSpace(n.Name) ? "Untitled event" : n.Name, Shift(box.TopLeft,59,27),15,155,Ui.Cream);
+                Text(n.Map, Shift(box.TopLeft,59,52),12,155,Ui.Muted);
             }
         }
     }

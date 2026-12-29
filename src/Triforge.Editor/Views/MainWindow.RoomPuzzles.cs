@@ -66,7 +66,7 @@ public sealed partial class MainWindow
         var left = new DockPanel { Width = 245, Margin = new Thickness(9), Children = { Docked(rail, Dock.Top), new ScrollViewer { Content = list } } };
         var right = new ScrollViewer { Width = 335, Content = info };
         var center = new DockPanel { Background = Ui.MapBack, Children = { Docked(bar, Dock.Top), Docked(heading, Dock.Top), graph } };
-        _storyView = new DockPanel { Background = Ui.Bg, Children = { Docked(left, Dock.Left), Docked(right, Dock.Right), center } };
+        _storyView = StoryPanes(left,center,right);
         _pages.Children.Add(_storyView);
         async Task History(bool back)
         {

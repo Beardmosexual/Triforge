@@ -527,6 +527,21 @@ internal static partial class SelfTest
         Check("Live inspection and safe test launch visible", GroupField<Button>("TestGroup").IsVisible &&
             GroupField<TextBlock>("PuzzleReading").Text?.Contains("temporary copy")==true);
         Snap(ui,Path.Combine(folder,"group-graph.png"));
+        if (Environment.GetCommandLineArgs().Contains("--puzzleplay"))
+        {
+            MainWindow.TestRootOverride=Path.Combine(folder,"game-"+Guid.NewGuid().ToString("N"));
+            try
+            {
+                Tap("TestGroup");
+                var status=GroupField<TextBlock>("PuzzleReading");
+                for(int tries=0;tries<450 && status.Text?.Contains("active")!=true;tries++)
+                    Pump(Task.Delay(150));
+                Check("Real game reports both unlit torches",status.Text?.Contains("0/2 active")==true &&
+                    status.Text.Contains("torch") && status.Text.Contains("Closed"),status.Text);
+                Snap(ui,Path.Combine(folder,"live-puzzle.png"));
+            }
+            finally { ui.StopTest(); MainWindow.TestRootOverride=null; }
+        }
         Tap("GroupEdit");Tap("WireD2");Tap("SaveGroup");
         Check("Reject duplicate shutter",ui.BookModel.DoorGroups.Count==2 && ui.GetVisualDescendants().OfType<TextBlock>().Any(x=>x.Text?.Contains("already owns")==true));
         Tap("WireBack");Tap("GroupRemove");

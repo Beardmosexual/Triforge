@@ -13,6 +13,45 @@ public sealed partial class MainWindow
 {
     private readonly ToggleButton _storyTab = new() { Content = "Story Overview", Name = "StoryTab" };
     private Control _storyView;
+    private double _storyRail = 255, _storyInspector = 392;
+
+    // Keep the same adjustable layout when moving among events, the NPC roster and puzzles.
+    private Control StoryPanes(Control rail, Control graph, Control inspector)
+    {
+        rail.Width = inspector.Width = double.NaN;
+        var grid = new Grid { Background = Ui.Bg, ColumnDefinitions = new ColumnDefinitions("Auto,6,*,6,Auto") };
+        var left = grid.ColumnDefinitions[0];
+        var right = grid.ColumnDefinitions[4];
+        left.MinWidth=170; left.MaxWidth=410;
+        right.MinWidth=275; right.MaxWidth=640;
+        left.Width=new GridLength(_storyRail); right.Width=new GridLength(_storyInspector);
+        var first = new GridSplitter { Name="StoryListSizer", Background=Ui.Line, ResizeDirection=GridResizeDirection.Columns };
+        var last = new GridSplitter { Name="StoryInspectorSizer", Background=Ui.Line, ResizeDirection=GridResizeDirection.Columns };
+        foreach (var grip in new[] { first,last })
+        {
+            grip.HorizontalAlignment=HorizontalAlignment.Stretch;
+            grip.VerticalAlignment=VerticalAlignment.Stretch;
+            grip.PointerEntered+=(_,_)=>grip.Background=Ui.Gold;
+            grip.PointerExited+=(_,_)=>grip.Background=Ui.Line;
+            ToolTip.SetTip(grip,"Drag to resize. Double-click to reset both panels.");
+            grip.DoubleTapped+=(_,_)=> { left.Width=new GridLength(255);right.Width=new GridLength(392); };
+        }
+        foreach (var control in new Control[] { rail,first,graph,last,inspector })
+        {
+            Grid.SetColumn(control,grid.Children.Count);
+            grid.Children.Add(control);
+        }
+        grid.SizeChanged+=(_,_)=>{
+            var free=Math.Max(445,grid.Bounds.Width-320);
+            left.MaxWidth=Math.Clamp(free*.39,170,410);
+            right.MaxWidth=Math.Clamp(free*.61,275,640);
+        };
+        grid.DetachedFromVisualTree+=(_,_)=>{
+            if(left.ActualWidth>=170) _storyRail=left.ActualWidth;
+            if(right.ActualWidth>=275) _storyInspector=right.ActualWidth;
+        };
+        return grid;
+    }
     private int _storyId;
     private int _storyScope;
     private bool? _focusStory;
@@ -192,19 +231,19 @@ public sealed partial class MainWindow
                 foreach (var npc in matches)
                 {
                     var row = ActionButton("", () => Pick(npc.Id));
-                    row.Content = new TextBlock { Text = $"#{npc.Id}  {(npc.Name == "Resident" ? NpcHome(npc) : npc.Name)}", TextWrapping = TextWrapping.Wrap };
+                    row.Content = EventRow(npc, $"#{npc.Id}  {(npc.Name == "Resident" ? NpcHome(npc) : npc.Name)}");
                     row.HorizontalAlignment = HorizontalAlignment.Stretch;
                     row.Background = npc.Id == _storyId ? Ui.Sel : Ui.Island;
                     list.Children.Add(row);
                 }
                 return;
             }
-            foreach (var ev in events.Where(e => $"{e.Name} {e.Map} {StoryKey(e.Id)} {string.Join(" ", e.Pages.Select(p => p.Scene))}".Contains(_storySearch, StringComparison.OrdinalIgnoreCase)))
+            foreach (var ev in events.Where(e => $"{e.Name} {e.Map} {StoryKey(e.Id)} {string.Join(" ", e.Pages.Select(p => p.Scene + " " + TriggerLabel(p.Trigger)))}".Contains(_storySearch, StringComparison.OrdinalIgnoreCase)))
             {
                 if (_storyScope == 1 && !ev.Pages.Any(p => p.Trigger == EventTrigger.Scene) ||
                     _storyScope == 2 && ev.Id > 0 || _storyScope == 3 && ev.Id < 0) continue;
                 var row = ActionButton("", () => Pick(ev.Id));
-                row.Content = new TextBlock { Text = $"{StoryKey(ev.Id)}  {EventTitle(ev)}", TextWrapping = TextWrapping.Wrap, FontSize = 13 };
+                row.Content = EventRow(ev,$"{StoryKey(ev.Id)}  {EventTitle(ev)}");
                 row.Name = $"StoryEvent{ev.Id}";
                 row.HorizontalAlignment = HorizontalAlignment.Stretch;
                 row.Background = ev.Id == _storyId ? Ui.Sel : Ui.Island;
@@ -349,7 +388,7 @@ public sealed partial class MainWindow
         var right = new ScrollViewer { Width = 404, Content = info };
         graphCount.IsVisible = !_npcStudio;
         var center = new DockPanel { Background = Ui.MapBack, Children = { Docked(bar, Dock.Top), Docked(graphCount, Dock.Top), Docked(notice, Dock.Top), graph } };
-        _storyView = new DockPanel { Background = Ui.Bg, Children = { Docked(rail, Dock.Left), Docked(right, Dock.Right), center } };
+        _storyView = StoryPanes(rail,center,right);
         _pages.Children.Add(_storyView);
         void DrawGraph()
         {

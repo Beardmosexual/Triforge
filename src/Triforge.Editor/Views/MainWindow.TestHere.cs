@@ -46,7 +46,8 @@ public sealed partial class MainWindow
     internal static string GameFolderOverride { get => s_gameFolder; set { s_gameFolder = value; s_playerFiles = null; } }
     private static string s_gameFolder;
 
-    private static string TestRoot => Path.Combine(PlayerFiles, "LauncherData", "editor-test");
+    internal static string TestRootOverride;
+    private static string TestRoot => TestRootOverride ?? Path.Combine(PlayerFiles, "LauncherData", "editor-test");
 
     /// <summary>Where Link starts a temporary test: the map open's tile (16 pixels) asked, under the mouse, or its middle.</summary>
     internal (bool Room, int Map, int X, int Y) TestTarget()
@@ -261,6 +262,7 @@ public sealed partial class MainWindow
         var (room, map, x, y) = TestTarget();
         string at = $"{(room ? "r" : _open?.Kind == MapKind.Field ? "m" : "a")}:{map:X}:{x}:{y}:{Math.Clamp(_spriteStep, 0, 2)}{(room && MapCatalog.IsDarkWorldRoom(map) ? ":d" : "")}";
         TestArguments = new() { "--profile", profile, "--assets", data, "--TF_TESTHERE=" + at, "--TF_NOTOASTS=1" };
+        if (_testRoom != null) TestArguments.Add("--TF_TESTKIT=magic=128;keys=3;bigkeys=1;items=Lamp:1,FireRod:1");
         if ((_testRoom ?? _open)?.Name is { Length: > 0 } name) TestArguments.Add("--TF_TESTNAME=" + name);
         return at;
     }

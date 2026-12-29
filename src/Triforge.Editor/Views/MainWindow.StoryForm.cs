@@ -178,7 +178,15 @@ public sealed partial class MainWindow
             {
                 var triggers = shared ? new[] { ((int)EventTrigger.Call, "Called by another event"), ((int)EventTrigger.Parallel, "While a switch is on"), ((int)EventTrigger.Autorun, "Autorun while a switch is on") } :
                     kTriggers.Where(t => t.Item1 != (int)EventTrigger.Scene).ToArray();
-                Field(body, "When it happens", Pick("DraftTrigger", triggers, (int)p.Trigger, n => { p.Trigger = (EventTrigger)n; Draw(); }));
+                var trigger = Pick("DraftTrigger", triggers, (int)p.Trigger, n => { p.Trigger = (EventTrigger)n; Draw(); });
+                trigger.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<string>((text,_) =>
+                    new DockPanel { Children = {
+                        Docked(new TriggerTile((EventTrigger)triggers.FirstOrDefault(x=>x.Item2==text).Item1), Dock.Left),
+                        new TextBlock { Text=text, VerticalAlignment=Avalonia.Layout.VerticalAlignment.Center }
+                    } });
+                Field(body, "When it happens", trigger);
+                if (p.Trigger == EventTrigger.Hit)
+                    Field(body, "Respond to", Pick("DraftHitBy", HitChoices, (int)(p.HitBy ?? BlowKind.Any), n=>p.HitBy=(BlowKind)n));
                 if (shared && p.Trigger != EventTrigger.Call)
                     Field(body, "Start switch", Pick("DraftStart", SwitchChoices(true), p.Switch1, v => p.Switch1 = v));
             }

@@ -42,12 +42,14 @@ internal static partial class SelfTest
             });
             guide = Add("Meet the guide", 21, 9, new EventPage
             {
-                Trigger = EventTrigger.Call, Commands = { EventCommand.Say("Follow me to the summit.") }
+                Sprite=0x73, Trigger = EventTrigger.Call, Commands = { EventCommand.Say("Follow me to the summit.") }
             });
         });
         bool Linked(int from, int to) => w.StoryEdges().Any(edge => edge.From == from && edge.To == to);
         string before = w.BookModel.ToJson();
         w.ShowStory(gate); Settle();
+        Check(w.GetVisualDescendants().OfType<Control>().Count(c=>c.Name=="EventThumbnail")>=4, "list and page trigger thumbnails");
+        Check(w.GetVisualDescendants().OfType<Control>().Any(c=>c.Name=="StoryInspectorSizer"), "adjustable inspector");
         Check(Linked(beacon, gate) && !Linked(gate, beacon) && !Linked(gate, guide), "directed switch dependency");
         void Click(string name)
         {
@@ -127,6 +129,11 @@ internal static partial class SelfTest
         w.ShowStory(gate); Settle();
         Click("StoryQuick");
         Field<TextBox>("DraftName").Text = "Uncommitted";
+        var triggerBox=Field<ComboBox>("DraftTrigger");
+        triggerBox.SelectedIndex=triggerBox.Items.Cast<string>().ToList().IndexOf("Hit by a weapon or tool");Settle();
+        Check(Field<ComboBox>("DraftHitBy").Items.Cast<string>().Contains("Hammer"),"hit selector exposes hammer and other attacks");
+        Check(w.GetVisualDescendants().OfType<Control>().Any(c=>c.Name=="TriggerThumbnail"),"selected trigger has a thumbnail");
+        Snap(w,Path.Combine(folder,"hit-trigger.png"));
         Click("DraftAdditem");
         Click("DraftCancel");
         Check(mixed == w.BookModel.ToJson(), "inspector cancel preserves commands and names");

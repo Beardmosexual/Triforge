@@ -136,8 +136,8 @@ public sealed partial class MainWindow
         {
             var page = s.Pages[i];
             var lines = new StackPanel { Spacing = 5 };
-            string trigger = page.Trigger == EventTrigger.Scene ? $"Scene · {page.Scene}" : page.Trigger.ToString();
-            lines.Children.Add(Line($"Page {i + 1} · {trigger}", Ui.Gold, 14));
+            string trigger = page.Trigger == EventTrigger.Scene ? $"Scene · {page.Scene}" : TriggerLabel(page.Trigger);
+            lines.Children.Add(EventRow(s,$"Page {i + 1} · {trigger}",page,true));
             if (page.Trigger == EventTrigger.Scene && GameScenes.Of(page.Scene) is { } scene)
             {
                 lines.Children.Add(Line(scene.Words, Ui.Cream));
