@@ -92,9 +92,19 @@ internal static class SceneStage
         Shaking--;
     }
 
+    // What is seen of the game. What lies under the HUD is drawn into its whole picture, of which the camera, close by, shows a part.
+    private static Rectangle Seen(UiPainter p)
+    {
+        var g = p.GameView;
+        if (!p.Under || Presentation.Hd.Lens.View is not { } v)
+            return g;
+        int left = g.X + (int)Math.Floor(v.X * g.Width), top = g.Y + (int)Math.Floor(v.Y * g.Height);
+        return new Rectangle(left, top, g.X + (int)Math.Ceiling((v.X + v.Z) * g.Width) - left, g.Y + (int)Math.Ceiling((v.Y + v.W) * g.Height) - top);
+    }
+
     private static void Under(UiPainter p)
     {
-        var view = p.GameView;
+        var view = Seen(p);
         double color = 1 - (1 - Fade.Now) * (1 - Skip.Now);
         if (color > 0)
             p.Fill(view, (Skip.Now > 0 ? Microsoft.Xna.Framework.Color.Black : new Color(Color)) * (float)color);
@@ -110,7 +120,7 @@ internal static class SceneStage
         float u = p.GameScale;
         if (s_words != null && s_seen > 0)
         {
-            float bar = p.GameView.Height * (float)Bars.Now, y = p.GameView.Bottom - Math.Max(bar, 26 * u) + (Math.Max(bar, 26 * u) - 11 * u) / 2;
+            float bar = Seen(p).Height * (float)Bars.Now, y = Seen(p).Bottom - Math.Max(bar, 26 * u) + (Math.Max(bar, 26 * u) - 11 * u) / 2;
             var lines = s_words.Split('\n');
             y -= (lines.Length - 1) * 6.5f * u;
             foreach (string line in lines)
