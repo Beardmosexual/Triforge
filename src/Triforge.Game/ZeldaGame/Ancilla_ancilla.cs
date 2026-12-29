@@ -996,6 +996,7 @@ public static partial class Ancilla
         if (ancilla_aux_timer[k] == 0)
         {
             int i = kBoomerang_Draw_OamIdx[sort_sprites_setting];
+            if (LeftHanded.Shows(9)) i = PlayerOam.BehindLinkOamPos;   // port: in his far hand
             oam_ext_cur_ptr = (ushort)((i >> 2) + 0xa20);
             oam_cur_ptr = (ushort)(i + 0x800);
         }

@@ -797,7 +797,7 @@ public static partial class SpriteMain
         Sprite_SetupHitBox(k, ref hb);
         int j = link_direction_facing >> 1;
         if (button_b_frames != 0)
-            j = kSprite_ZoraFireball_Offs[j];
+            j = j == 3 && LeftHanded.On ? 1 : kSprite_ZoraFireball_Offs[j];   // port: LeftHanded, his shield is below him
         int x = link_x_coord + kSprite_ZoraFireball_X[j], y = link_y_coord + kSprite_ZoraFireball_Y[j];
         hb.r0_xlo = (byte)x;
         hb.r8_xhi = (byte)(x >> 8);

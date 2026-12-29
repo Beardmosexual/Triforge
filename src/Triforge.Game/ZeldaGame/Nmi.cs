@@ -205,6 +205,7 @@ public static partial class Nmi
             CopyToVram(0x4000, linkGfx, Ram.dma_source_addr_3 - 0x8000, 0x40);
             CopyToVram(0x4020, linkGfx, Ram.dma_source_addr_4 - 0x8000, 0x40);
             CopyToVram(0x4040, linkGfx, Ram.dma_source_addr_5 - 0x8000, 0x20);
+            LeftHanded.Redraw(Env.vram);   // port
             if (LinkTrueColor.Tiles != null)
             {
                 // Port (modding): the same tiles of a mod's true color sheet for the PPU.
