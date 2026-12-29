@@ -11,6 +11,9 @@ public static partial class Dungeon
     // ========== Tile interaction ==========
     public static ushort Dungeon_CheckForAndIDLiftableTile()
     {
+        if (LooseThings.Here != null && LooseThings.Here.LiftableAt(link_x_coord + kDungeon_QueryIfTileLiftable_x[link_direction_facing >> 1],
+                link_y_coord + kDungeon_QueryIfTileLiftable_y[link_direction_facing >> 1], LooseThings.Level) is >= 0 and var loose)
+            return (ushort)(loose == 0 ? 0xffff : loose);   // port: tiles a mod brought
         ushort x = (ushort)((link_x_coord + kDungeon_QueryIfTileLiftable_x[link_direction_facing >> 1]) & 0x1f8);
         ushort y = (ushort)((link_y_coord + kDungeon_QueryIfTileLiftable_y[link_direction_facing >> 1]) & 0x1f8);
         ushort xy = (ushort)((y << 3) | (x >> 3) | (link_is_on_lower_level != 0 ? 0x1000 : 0x0));
@@ -135,6 +138,8 @@ public static partial class Dungeon
         ushort y = (ushort)(link_y_coord + kDungeon_QueryIfTileLiftable_y[link_direction_facing >> 1]);
         pt.x = x;
         pt.y = y;
+        if (LooseThings.Here != null && LooseThings.Here.Lift(x, y, LooseThings.Level, ref pt) is >= 0 and var loose)
+            return (byte)loose;   // port: tiles a mod brought
 
         R16 = y;
         R18 = x;
@@ -149,6 +154,7 @@ public static partial class Dungeon
 
         if ((rt & 0xf0f0) == 0x1010)
         {
+            LooseThings.Here?.GameLifted(pt.x, pt.y, LooseThings.Level);   // port
             dung_misc_objs_index = (ushort)(attr * 2);
             RevealPotItem(xy, Get_dung_object_tilemap_pos(attr));
             RoomDraw_16x16Single((byte)dung_misc_objs_index);
@@ -1436,6 +1442,8 @@ public static partial class Dungeon
         y -= BG2VOFS_copy2 + 1;
         x -= BG2HOFS_copy2;
 
+        if (LooseThings.Here != null && LooseThings.Here.DrawBlock(i, x, y + 1))
+            return;   // port: with another look
         if (pushedblocks_some_index < 3)
         {
             int oam = oam_cur_ptr;

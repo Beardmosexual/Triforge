@@ -66,7 +66,7 @@ public static partial class Misc
        -100,-50, -1,  1, 10, -1, -1, -1, -1,  1,  3,  1,
     };
 
-    private static readonly byte[] kDungeon_DefaultAttr = {
+    internal static readonly byte[] kDungeon_DefaultAttr = {
         1, 1, 1, 0, 2, 1, 2, 0, 1, 1, 2, 2, 2, 2, 2, 2,
         2, 2, 2, 0, 0, 1, 0, 0, 2, 0, 0, 2, 2, 2, 2, 2,
         2, 2, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 1, 1, 0, 0,
@@ -589,6 +589,8 @@ public static partial class Misc
     // --- HandleItemTileAction_Overworld ---
     public static byte HandleItemTileAction_Overworld(ushort x, ushort y)
     {
+        if (LooseThings.Here != null && LooseThings.Here.Tool(LooseThings.WorldX(x * 8), LooseThings.WorldY(y), LooseThings.Level) is >= 0 and var did)
+            return (byte)did;   // port: tiles a mod brought
         if (player_is_indoors != 0) return Dungeon.HandleItemTileAction_Dungeon(x, y);
         else return Overworld.ToolAndTileInteraction(x, y);
     }

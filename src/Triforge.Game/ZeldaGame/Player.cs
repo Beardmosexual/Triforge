@@ -714,6 +714,8 @@ public static partial class Player
         int x = (byte)Get_pushedblocks_x_lo(j) | (byte)Get_pushedblocks_x_hi(j) << 8;
         y -= BG2VOFS_copy2 + 1;
         x -= BG2HOFS_copy2;
+        if (LooseThings.Here != null && LooseThings.Here.DrawBlock(j, x, y + 1))
+            return;   // port: with another look
         byte ch = kPushedblock_Char[kPushedBlock_Tab1[pushedblocks_some_index]];
         if (ch != 0xff)
             Oam.SetOamPlain(oam, (byte)x, (byte)y, ch, 0x20, 2);

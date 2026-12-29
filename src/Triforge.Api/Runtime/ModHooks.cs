@@ -105,6 +105,8 @@ internal static partial class ModHooks
             PerkRunner.PutBack(null);
             WeaponRunner.PutBack(null);
             ToolRunner.Clear();
+            SpotRunner.PutBack(null);
+            PuzzleRunner.PutBack(null);
             LootRunner.PutBack(null);
             LinkMoves.PutBack(null);
             int file = srm_var1 >> 1;   // the state's game file: its data as last saved
@@ -121,6 +123,7 @@ internal static partial class ModHooks
             BottleHolds.Instance.FromFileData();
             PerkRunner.FromFileData();
             WeaponRunner.FromFileData();
+                SpotRunner.FromFileData();
             QuestRunner.FromFileData();
             FloorRunner.FromFileData();
             CompanionRunner.FromFileData();
@@ -156,6 +159,7 @@ internal static partial class ModHooks
         BottleHolds.Instance.FromFileData();
         PerkRunner.FromFileData();
         WeaponRunner.FromFileData();
+                SpotRunner.FromFileData();
         QuestRunner.FromFileData();
         FloorRunner.FromFileData();
         CompanionRunner.FromFileData();
@@ -210,6 +214,7 @@ internal static partial class ModHooks
         };
         ModHost.Events.GroundDug = (x, y) =>
         {
+            BlowRunner.Dug(x, y);
             if (EventHub.Instance.World.GroundDug.HasHandlers)
                 EventHub.Instance.World.GroundDug.Raise(new DigArgs(x, y));
         };
@@ -300,6 +305,7 @@ internal static partial class ModHooks
             BottleHolds.Instance.ToFileData();
             PerkRunner.ToFileData();
             WeaponRunner.ToFileData();
+            SpotRunner.ToFileData();
             QuestRunner.ToFileData();
             CompanionRunner.ToFileData();
             FloorRunner.ToFileData();
@@ -584,6 +590,7 @@ internal static partial class ModHooks
                 BottleHolds.Instance.FromFileData();
                 PerkRunner.FromFileData();
                 WeaponRunner.FromFileData();
+                SpotRunner.FromFileData();
                 QuestRunner.FromFileData();
                 FloorRunner.FromFileData();
                 CompanionRunner.FromFileData();
@@ -635,6 +642,7 @@ internal static partial class ModHooks
                 s_room = -1;
                 ModLog.Write("game", $"area {s_area:x2}{(s_world != null ? " (world " + s_world.FullId + ")" : "")}, Link at {link_x_coord:x4},{link_y_coord:x4}");
                 ModWorldRegistry.Instance.AreaEntered(s_area);
+                TileRegistry.Instance.AreaEntered();
                 if (s_world == null)
                     GameMap.Instance.Explore((AreaId)s_area);   // (the engine counts it too, after this frame: AreaEntered's mods find it counted)
                 EventHub.Instance.World.AreaEntered.Raise(new AreaArgs(WorldRegistry.Instance.Areas[(AreaId)s_area], s_world) { WalkedOn = walked });
@@ -756,6 +764,9 @@ internal static partial class ModHooks
         PerkRunner.AfterFrame();
         WeaponRunner.AfterFrame();
         ToolRunner.AfterFrame();
+        BlowRunner.AfterFrame();
+        SpotRunner.AfterFrame();
+        PuzzleRunner.AfterFrame();
         LootRunner.AfterFrame();
         QuestRunner.AfterFrame();
         CompanionRunner.AfterFrame();

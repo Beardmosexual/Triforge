@@ -2,6 +2,36 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.38
+
+- **Puzzles of a room.** `Game.World.Puzzles`, `Puzzle`, `PuzzleInput`: torches, floor plates, blocks, beaten enemies, spots or a mod's own condition; all, any or so many of them (`Needs`).
+  Once solved it opens single doors (`OpensDoors`), starts an event of the Story Studio (`StartsCommonEvent`, `StartsEvent`) and, with `Remembers`, stays solved in the game file
+  (`GameScripts.SavedValues`, key `"Puzzle:"` and its id). Events `PuzzleSolved`, `PuzzleUndone`.
+- **The things of the room Link is in, told apart**: `Game.World.Rooms.Blocks`, `Torches`, `Plates`, `Doors`, each with an `Id` that stays. `RoomDoorNow.Open`, `Shut`, `Release`: one shutter or one
+  lock by itself. `Game.Events.World.Unlocking`: a mod may keep a lock shut.
+- **Things that answer to Link.** `ModContext.AddSpot` (`SpotKind`, `Spot`, `SpotGroup`): plates and switches with their own causes, conditions, effects and looks, placed anywhere, counted in groups.
+- **What strikes.** `Game.World.Blows` (`Blow`, `BlowKind`), `Game.Events.World.Struck`: Link's weapons and items, a mod's tools and weapons, companions. Also `BlockPushed`, `BlockRested`, `Stepped`,
+  `GroupChanged`.
+- **Why something didn't start**: `Game.World.Spots.Trace`, `LogsTrace`, `Game.Events.World.Traced`.
+- **Events with commands** start when hit (`EventTrigger.Hit`, `EventPage.HitBy`), stepped off, with a block on them, or when the enemies are beaten. `Game.Scripts.StartEvent` starts any event of the map.
+- **Seven more ready traits**: `Charging`, `Shielded`, `Summoning`, `Splitting`, `Bursting`, `Thieving`, `Draining`, and the parts they are made of (`Trait.RushSpeed`, `Shield`, `Summons`, `SplitsInto`,
+  `BurstDamage`, `TakesMagic`, `TakesRupees`...), in data files too.
+- **A piece of a room with all that is in it**: `Room.Bring` brings chests with their contents, torches, blocks and pots as real ones, in the look of their room.
+
+## 14.37
+
+- **Any tiles in any room or area.** `TileLook` says where a tile's drawing and its colors come from: an area, a room, or a tile set and a palette by number (`Of`, `Dungeon`), the colors
+  from another place (`WithColorsOf`), another row of the palette (`WithPalette`) or a rule of the mod's (`WithColors`). As text: `ToString`, `Parse`, `TryParse`. All its tiles as a picture: `Sheet`.
+- **A look for a part of a room**: `Game.World.Tiles.SetLookInRoom`, `LookInRoomAt`. Outdoors `SetLook` takes a `TileLook` too, `TileLookAt` tells it.
+- **A look for single pieces of a room**: `RoomObject.Look`, `RoomDoor.Look`, `RoomDefinition.Floor1Look`, `Floor2Look`, `LayoutLook`. `Game.Graphics.RoomDrawing` shows them.
+- **Pieces of ground from anywhere.** `TilePatch` (`OfArea`, `OfRoom`, or laid tile by tile), put down with `Tiles.SetPatch` outdoors and `SetPatchInRoom` in a room, also one Link isn't in of a joined floor.
+  The ground does what those tiles do where they come from.
+- **Bushes, pots and rocks brought along stay what they are**: cut, lifted, thrown, bombed, dug up, in a room as outdoors, and back when Link comes again. `TilePatch.LooseAt`, `SetLoose`, `ClearLoose`
+  (`LooseKind`) make any tiles such a thing or no longer; `Hide` puts something under it.
+- **Blocks and torches with a look**: `RoomBlock.Look`, `RoomTorch.Look`, at rest, sliding and lit. A pot or a bush under another look is carried in that look.
+- **Changing single tiles**: `Tiles.SetTile` (a map tile everywhere or in one area), `Tiles.SetTileInRooms` (a tile of a tile set's rooms), and for one look alone, copies and new tiles
+  `TileLook.WithTile`, `WithTileColors`, `TilePicture`, `FirstFreeTile`. Tiles drawn by the mod: `TilePatch.OfPicture`, in any colors, moving. `TilePatch.OfTile`, `Paste`.
+
 ## 14.36
 
 - **Link in parts.** `Game.Link.Shown` (`LinkShown`) tells the pose and the step the game shows him in, and where. `Game.Link.HiddenParts` (`LinkParts`: `Body`, `Held`, `Shield`, `Ground`) leaves out

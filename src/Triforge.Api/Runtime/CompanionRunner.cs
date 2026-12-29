@@ -1083,6 +1083,7 @@ internal static class CompanionRunner
     {
         Strike(c, (int)x, (int)y, a.Blast, a.Damage, a.Gives, a.Push, null, a);
         ToolRunner.OnGround(a.Tool, (int)x, (int)y, a.Blast, c.S.Floor, c);
+        BlowRunner.Tell(new object(), BlowKind.Companion, new Box((int)x - a.Blast, (int)y - a.Blast, a.Blast * 2, a.Blast * 2), c.S.Floor, c);
         if (NumberOf(c, a) is >= 0 and var number)
             s_bursts.Add(new Burst_(c.FullId, number, (int)x, (int)y, 0));
         GameSound.Instance.PlayEffect(SoundEffect.Explosion);
@@ -1149,6 +1150,7 @@ internal static class CompanionRunner
             {
                 var (ox, oy) = (Facing)s.Facing switch { Facing.Up => (0, -1), Facing.Down => (0, 1), Facing.Left => (-1, 0), _ => (1, 0) };
                 int reach = Math.Max(8, a.Range / 2 + 2);
+                BlowRunner.Tell(new object(), BlowKind.Companion, new Box(s.X + 6 + ox * reach - reach, s.Y + 6 + oy * reach - reach, reach * 2 + 4, reach * 2 + 4), s.Floor, c);
                 Strike(c, s.X + 8 + ox * reach, s.Y + 8 + oy * reach, reach + 2, a.Damage, a.Gives, a.Push, a.HitsAll ? null : foe, a);
                 ToolRunner.OnGround(a.Tool, s.X + 8 + ox * reach, s.Y + 8 + oy * reach, reach + 2, s.Floor, c);
             }
@@ -1183,6 +1185,7 @@ internal static class CompanionRunner
                 s.ToolUse = null;
             ToolRunner.Along(ref s.ToolUse, tool, paths, stroke.Width, s.Floor, c);
         }
+        BlowRunner.Tell(c.S, BlowKind.Companion, WeaponRunner.BoundsOf(paths, stroke.Width), s.Floor, c, null, null, box => WeaponRunner.Touches(paths, stroke.Width, box));
         foreach (var foe in PerkRunner.Foes(f => f.Floor == s.Floor && !s.Struck.Contains(f.Slot)))
         {
             if (stroke.Most is { } most && s.Struck.Count >= most)
