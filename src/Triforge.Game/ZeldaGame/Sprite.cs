@@ -2128,6 +2128,7 @@ public static partial class Sprite
 
     public static bool Sprite_CheckDamageToLink_same_layer(int k)
     {
+        if (DifferentRoute?.Invoke(k) == true) return false;
         if (link_is_on_lower_level != sprite_floor[k]) return false;
         return Sprite_CheckDamageToLink_ignore_layer(k);
     }
@@ -2177,8 +2178,10 @@ public static partial class Sprite
         else return false;
     }
 
+    public static Func<int,bool> DifferentRoute;
     public static byte Sprite_CheckDamageFromLink(int k)
     {
+        if (DifferentRoute?.Invoke(k) == true) return 0;
         if ((sprite_hit_timer[k] & 0x80) != 0 || sprite_floor[k] != link_is_on_lower_level || player_oam_y_offset == 0x80 || GameHost.Enemies.IsUntouchable(k))   // port: IsUntouchable
             return 0;
         SpriteHitBox hb = default;

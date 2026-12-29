@@ -150,7 +150,8 @@ public static partial class ZeldaRtl
         }
 
         // C reference: if (g_zenv.ppu->extraLeftRight != 0 || render_flags & kPpuRenderFlags_Height240)
-        if (Env.ppu.extraLeftRight != 0 || (renderFlags & Ppu.kPpuRenderFlags_Height240) != 0 || Env.ppu.Grown)
+        if (RegionView!=null || Env.ppu.viewShiftX!=0 || Env.ppu.viewShiftY!=0 ||
+            Env.ppu.extraLeftRight != 0 || (renderFlags & Ppu.kPpuRenderFlags_Height240) != 0 || Env.ppu.Grown)
             ConfigurePpuSideSpace();
         PaletteFade.BeforeDraw(Env.ppu);   // port: the colors the game does not hold faded as its own
         RoomPictures.BeforeDraw();   // port: sprites drawn as in another room: its pictures' colors
@@ -337,6 +338,12 @@ public static partial class ZeldaRtl
         try { ComputeSideSpace(commit, out _, out _, out _, out x, out y); }
         finally { s_asOwn = false; }
     }
+
+    // A linked field supplies a continuous camera in local map coordinates.
+    // The native camera and its scrolling buffers still belong to the active field.
+    internal static (int X,int Y,bool Left,bool Right,bool Up,bool Down)? RegionView;
+    internal static bool RegionLoading;
+    internal static int WalkOffsetX,WalkOffsetY,WalkPose=-1;
 
     private static void ConfigurePpuSideSpace()
     {
@@ -537,6 +544,20 @@ public static partial class ZeldaRtl
             {
                 WideCameraShift(e, bottomSpace, RowsAbove, extraTop, ref extraLeft, ref extraRight, ref extraBottom, out shiftX, out shiftY);
             }
+        }
+        if (RegionView is {} view && mod == 9 && Ram.player_is_indoors == 0 &&
+            !FluteMapShown && !ExtCamera.Active && !scrollTransition)
+        {
+            int e=Env.ppu.extraLeftRight, b=Env.ppu.extraBottomMax;
+            int x=view.X, y=view.Y;
+            if(!view.Left)x=Math.Max(x,e);
+            if(!view.Right)x=Math.Min(x,BitConverter.ToUInt16(g_ram,0x606)-e);
+            if(!view.Up)y=Math.Max(y,0);
+            if(!view.Down)y=Math.Min(y,BitConverter.ToUInt16(g_ram,0x602)-b);
+            shiftX=x-Ram.BG2HOFS_copy2;
+            shiftY=Ram.BG2VOFS_copy2-y;
+            extraLeft=extraRight=e;
+            extraBottom=b;
         }
         if (commit)
         {

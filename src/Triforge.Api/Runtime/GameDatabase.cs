@@ -563,6 +563,9 @@ internal sealed class GameDatabase
         // a game data changed by the editor (rom.json's edited): its sprites may be anywhere, each brings what it needs
         bool edited = Edited(assetsFile);
         if (edited || looks > 0) Game.Graphics.FitSprites(OriginalData(assetsFile));
+#if TRIFORGE_ENGINE
+        else if (project.Maps.Count > 0) SpriteFit.Start(null, loadedIsOriginal: true);
+#endif
         return looks > 0 || prizes > 0 || edited;   // (a prize pack is given to each new sprite by the hooks)
     }
 

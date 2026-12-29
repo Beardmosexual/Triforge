@@ -451,6 +451,8 @@ internal static partial class ModHooks
         LinkMoves.BeforeFrame();
         RawPrevious = HeldButtons;
         HeldButtons = (Buttons)(inputs & 0xfff);
+        inputs=RegionScroll.Step(inputs);
+        FieldTerrain.TrackRoutes();
         ModControls.BeforeFrame();
         GameMouse.Instance.BeforeFrame();
         PlayerControllers.BeforeFrame();
@@ -709,6 +711,8 @@ internal static partial class ModHooks
         RoomPlayRunner.AfterFrame();
         EventHub.Instance.Frame.Ended.Raise(f);
         SaveMods.DrawSigns();   // the file select: a warning sign before files saved with other mods
+        FieldTerrain.TrackRoutes();
+        RegionScroll.EndFrame();
         MapEventRunner.Instance.AfterFrame();   // the game data's events with commands
         WorldBook.AfterFrame();                 // the game data's own maps: their music and weather
         TextRegistry.Instance.AfterFrame();
