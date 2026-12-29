@@ -111,6 +111,7 @@ public sealed class SpriteEntry
     public int Health { get; set; }
     public int Damage { get; set; }
     /// <summary>How fast it moves, in percent of the game's (100: the game's).</summary>
+    public string[] Traits { get; set; } = Array.Empty<string>();
     public int Speed { get; set; } = 100;
     /// <summary>How big it is, in percent of the game's (100: the game's).</summary>
     public int Size { get; set; } = 100;
@@ -244,7 +245,7 @@ public sealed class GameSprites
         {
             Variant = id, Id = s.Id, Kind = b.Kind, Name = NextName(s.Name), OriginalName = b.OriginalName,
             OriginalHealth = b.OriginalHealth, OriginalDamage = b.OriginalDamage, OriginalPrize = b.OriginalPrize,
-            Health = s.Health, Damage = s.Damage, Prize = s.Prize, Speed = s.Speed, Size = s.Size, Colors = s.Colors?.ToArray(), Look = s.Look?.Clone(),
+            Health = s.Health, Damage = s.Damage, Prize = s.Prize, Speed = s.Speed, Size = s.Size, Traits = s.Traits.ToArray(), Colors = s.Colors?.ToArray(), Look = s.Look?.Clone(),
         };
         Variants.Add(v);
         return v;
@@ -270,6 +271,7 @@ public sealed class GameSprites
                 var v = kv.Value;
                 return new SpriteEntry
                 {
+                    Traits = v.Traits?.Where(t=>!string.IsNullOrWhiteSpace(t)).Distinct().ToArray() ?? Array.Empty<string>(),
                     Variant = int.Parse(kv.Key), Id = v.Base, Kind = b.Kind, Name = string.IsNullOrWhiteSpace(v.Name) ? b.OriginalName + " " + kv.Key : v.Name, OriginalName = b.OriginalName,
                     OriginalHealth = b.OriginalHealth, OriginalDamage = b.OriginalDamage, OriginalPrize = b.OriginalPrize,
                     Health = v.Health ?? b.OriginalHealth, Damage = v.Damage ?? b.OriginalDamage, Prize = v.Prize ?? b.OriginalPrize, Speed = v.Speed ?? 100, Size = v.Size ?? 100,
@@ -282,6 +284,7 @@ public sealed class GameSprites
     {
         Base = v.Id, Name = v.Name, Health = v.Health != v.OriginalHealth ? v.Health : null, Damage = v.Damage != v.OriginalDamage ? v.Damage : null,
         Prize = v.Prize != v.OriginalPrize ? v.Prize : null, Speed = v.Speed != 100 ? v.Speed : null, Size = v.Size != 100 ? v.Size : null, Colors = v.Colors?.ToArray(),
+        Traits = v.Traits.Length > 0 ? v.Traits.ToArray() : null,
         Look = v.Look?.Data(VariantPicture(v.Variant)),
     }));
     public List<EffectEntry> Effects { get; } = new();

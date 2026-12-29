@@ -170,6 +170,18 @@ internal sealed class GameDatabase
 
     internal sealed class VariantData
     {
+        [JsonPropertyName("traits"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string[] Traits { get; set; }
+
+        internal SpriteVariant MakeVariant()
+        {
+            var made = new SpriteVariant((SpriteId)Base) { Health = Health, ContactDamage = Damage, PrizePack = Prize,
+                Speed = Speed, Scale = Size / 100.0, Colors = Colors };
+            foreach (var id in (Traits ?? Array.Empty<string>()).Distinct(StringComparer.OrdinalIgnoreCase))
+                if (Game.Traits.Find(id) is { } trait) made.Traits.Add(trait);
+            return made;
+        }
+
         /// <summary>The game's sprite type it is made from (its behavior, its pictures).</summary>
         [JsonPropertyName("base")] public int Base { get; set; }
         [JsonPropertyName("name"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Name { get; set; }
@@ -450,7 +462,7 @@ internal sealed class GameDatabase
             foreach (var (key, v) in vs)
                 if (int.TryParse(key, out int id) && v.Base is >= 0 and <= 0xF2)
                 {
-                    var made = own[id] = new SpriteVariant((SpriteId)v.Base) { Health = v.Health, ContactDamage = v.Damage, PrizePack = v.Prize, Speed = v.Speed, Scale = v.Size / 100.0, Colors = v.Colors };
+                    var made = own[id] = v.MakeVariant();
                     if (v.Look != null && DatabaseLook.Make(v.Look, folder, v.Base) is { } vl) { made.Look = vl; looks++; }
                 }
             foreach (var (place, id) in db.Placed ?? new())

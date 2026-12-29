@@ -68,6 +68,17 @@ internal static partial class SelfTest
             bool Tuned() => Copy() is { Speed: 150, Size: 175, Damage: 3, Prize: 4, Health: health } && Copy().Colors?[2] == 0x7c00;
             Check(Tuned() && !Original().Changed, "combat, palette and prize pack isolated");
             Snap(win, Path.Combine(folder, "enemy-studio.png"));
+            Field<CheckBox>("Trait_fire").IsChecked = true; Settle();
+            Field<CheckBox>("Trait_charging").IsChecked = true; Settle();
+            Check(Copy().Traits.SequenceEqual(new[]{"fire","charging"}) && !Original().Traits.Any(), "traits only affect the variant");
+            Field<CheckBox>("Trait_shielded").BringIntoView(); Settle();
+            Snap(win, Path.Combine(folder, "enemy-traits.png"));
+            Pump(win.Undo()); Settle();
+            Check(Copy().Traits.SequenceEqual(new[]{"fire"}), "undo one trait");
+            Pump(win.Redo()); Settle();
+            Check(Copy().Traits.Length == 2, "redo one trait");
+            Pump(win.ChooseSprite(Copy())); Settle();
+            win.TestDetailTab("Enemy Studio"); Settle();
             Field<Button>("EnemyReset").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Settle();
             Check(Copy().Health == initial && Copy().Speed == 100 && Copy().Size == 100 &&
@@ -160,6 +171,8 @@ internal static partial class SelfTest
         var path = Path.Combine(Path.GetDirectoryName(assets), "zelda3_database.json");
         var db = GameDatabase.FromJson(File.ReadAllText(path));
         Check(db.Variants?.GetValueOrDefault(variant.ToString()) is { Base: octorok, Health: health, Speed: 150, Size: 175, Damage: 3, Prize: 4 } stored && stored.Colors?[2] == 0x7c00, "reopened variant");
+        Check(db.Variants[variant.ToString()].MakeVariant().Traits.Select(x=>x.FullId).SequenceEqual(new[]{"fire","charging"}),
+            "reloaded game variant has both behavior traits in order");
         Check(db.Variants.Count == 2 && db.Variants.Values.Any(v => v.Health == 7 && v.Colors?[2] == 0x001f), "second copy saved");
         Check(!db.Sprites.ContainsKey(GameDatabase.Key(octorok)), "no base sprite override on disk");
     }

@@ -51,7 +51,7 @@ public sealed partial class DatabaseWindow
             Name = "EnemyStudioPanel", Spacing = 10,
             Children =
             {
-                actions, summary, EnemyComparison(s), EnemyTuning(s, Refresh),
+                actions, summary, EnemyComparison(s), EnemyTuning(s, Refresh), EnemyTraits(s, Refresh),
                 DetailCard("Palette", "Use Look for custom pictures and animations", OwnColours(s))
             }
         };
