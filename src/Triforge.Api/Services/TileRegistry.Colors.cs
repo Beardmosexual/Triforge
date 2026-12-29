@@ -235,7 +235,7 @@ public sealed partial class TileRegistry
                     recolor.Apply(s_shown);
             if (!s_shown.Changed)
                 return false;
-            var fade = read.Source == Ppu.TileOrigin.Picture ? null : ppu.bankFade;
+            var fade = read.Source == Ppu.TileOrigin.Picture && !s_shown.FadesWithPlace ? null : ppu.bankFade;
             for (int i = 0; i < 64; i++)
                 if (read.Wanted[i] != s_before[i])
                     read.Shown[i] = fade == null || read.Wanted[i] == 0 ? read.Wanted[i] : (ushort)(fade.Of(read.Wanted[i]) | 0x8000);

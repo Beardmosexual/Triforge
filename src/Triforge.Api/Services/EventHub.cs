@@ -151,6 +151,27 @@ public sealed partial class EventHub
         public GameEvent<ToolUsingArgs> ToolUsing { get; } = new("World.ToolUsing");
         /// <summary>Raised at once for each thing a <see cref="Tool"/> did something to.</summary>
         public GameEvent<ToolDidArgs> ToolDid { get; } = new("World.ToolDid");
+        /// <summary>
+        /// A blow struck something: Link's sword and items, a mod's tool or weapon, a companion. Raised once a blow for each 16 x 16 tile of the ground, each sprite and each
+        /// <see cref="Spot"/> it touches, whether it did anything to it or not (<see cref="SpriteEvents.Damaged"/>, <see cref="TerrainBroken"/> tell that).
+        /// </summary>
+        public GameEvent<StruckArgs> Struck { get; } = new("World.Struck");
+        /// <summary>Link starts to push a block.</summary>
+        public GameEvent<BlockArgs> BlockPushed { get; } = new("World.BlockPushed");
+        /// <summary>A block Link pushed has come to rest, or falls into a hole.</summary>
+        public GameEvent<BlockArgs> BlockRested { get; } = new("World.BlockRested");
+        /// <summary>Link stepped off a tile of the ground and onto another.</summary>
+        public GameEvent<SteppedArgs> Stepped { get; } = new("World.Stepped");
+        /// <summary>One of the spots that share a name went on or off (<see cref="SpotGroup"/>).</summary>
+        public GameEvent<GroupArgs> GroupChanged { get; } = new("World.GroupChanged");
+        /// <summary>A puzzle (<see cref="PuzzleRegistry"/>) is solved.</summary>
+        public GameEvent<PuzzleArgs> PuzzleSolved { get; } = new("World.PuzzleSolved");
+        /// <summary>A puzzle that was solved no longer is.</summary>
+        public GameEvent<PuzzleArgs> PuzzleUndone { get; } = new("World.PuzzleUndone");
+        /// <summary>Link pushes against a lock of a room: a mod may keep it shut.</summary>
+        public GameEvent<UnlockingArgs> Unlocking { get; } = new("World.Unlocking");
+        /// <summary>Something was asked to start: it did, or why not (<see cref="SpotRegistry.Trace"/>).</summary>
+        public GameEvent<TraceEntry> Traced { get; } = new("World.Traced");
 
         /// <summary>
         /// Link has left a room for the overworld, the area loaded but not yet shown (before the game turns him into

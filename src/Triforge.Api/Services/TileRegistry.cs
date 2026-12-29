@@ -84,7 +84,7 @@ public sealed partial class TileRegistry
     }
     private void UpdateOutdoorProbe()
     {
-        ModHost.World.OverworldTileAttr = s_outdoors.Count == 0 && !_roadCollisions ? null : OutdoorsAttr;
+        ModHost.World.OverworldTileAttr = s_outdoors.Count == 0 && !_roadCollisions && s_mapEdits.Count == 0 ? null : OutdoorsAttr;
     }
 
     /// <summary>
@@ -336,29 +336,51 @@ public sealed partial class TileRegistry
     }
 
     private byte OutdoorsAttr(int x, int y, byte attr) =>
-        FieldTerrain.CrossingAttr(x,y,s_outdoors.TryGetValue((ModWorldRegistry.Instance.Current, x >> 3, y >> 3), out byte b) ? b : attr);
+        FieldTerrain.CrossingAttr(x,y,s_outdoors.TryGetValue((ModWorldRegistry.Instance.Current, x >> 3, y >> 3), out byte b) ? b
+            : s_mapEdits.Count != 0 && EditOf(OwExtTilemap.Map16At(x, y), x, y, out var edit) && edit.Does is { } does ? (byte)does : attr);
 
     private int s_pendingRoom = -1;
 
     // ModHooks, when Link enters a room: its behaviors go over the game's once the room is fully loaded (the game
     // builds the room's behavior table during the transition).
-    internal void RoomEntered(int room) => s_pendingRoom = s_rooms.ContainsKey(room) ? room : -1;
+    internal void RoomEntered(int room)
+    {
+        LooseEntered(room);
+        s_pendingRoom = s_rooms.ContainsKey(room) || s_pieceLooks.ContainsKey(room) || s_roomEdits.Count != 0 ? room : -1;
+    }
 
     // A part of a big room was loaded into WRAM (ZeldaGame/DungBigRoom.cs): its behaviors go over the game's.
     internal void ApplyRoomAttributes(int room)
     {
+        ApplyEditedBehaviors(room);
+        ApplyPieceBehaviors(room);
         if (s_rooms.TryGetValue(room, out var d))
             foreach (var ((x, y, upper), b) in d)
-                Set_dung_bg2_attr_table(y * 64 + x + (upper ? 0x1000 : 0), b);
+                if (!(s_ground.Contains((room, x, y, upper)) && RoomThings.StandsOn(y * 64 + x + (upper ? 0x1000 : 0))))   // (a block on a patch stays a block)
+                    Set_dung_bg2_attr_table(y * 64 + x + (upper ? 0x1000 : 0), b);
+        LooseGoneIn(room);
+    }
+
+    // What the ground of the patches does, in rooms (the rest of s_rooms is what a mod said of a tile itself).
+    private readonly HashSet<(int Room, int X, int Y, bool Upper)> s_ground = new();
+
+    // A block was pushed off its place there (world pixels): what a patch has there works.
+    internal void BlockLeft(int x, int y)
+    {
+        int room = dungeon_room_index, at = RoomTileAt(room, x, y), floor = link_is_on_lower_level != 0 ? 0x1000 : 0;
+        if (at < 0 || !s_rooms.TryGetValue(room, out var d)) return;
+        foreach (int t in new[] { at, at + 1, at + 64, at + 65 })
+            if ((t & 63) >= (at & 63) && t < 4096 && s_ground.Contains((room, t & 63, t >> 6, floor != 0)) && d.TryGetValue((t & 63, t >> 6, floor != 0), out byte b) && !RoomThings.StandsOn(t + floor))
+                Set_dung_bg2_attr_table(t + floor, b);
     }
 
     internal void AfterFrame()
     {
+        FollowBlocks();
         if (s_pendingRoom < 0 || !WorldRegistry.Instance.IsPlaying || !WorldRegistry.Instance.IsIndoors)
             return;
-        if (dungeon_room_index == s_pendingRoom && s_rooms.TryGetValue(s_pendingRoom, out var d))
-            foreach (var ((x, y, upper), b) in d)
-                Set_dung_bg2_attr_table(y * 64 + x + (upper ? 0x1000 : 0), b);
+        if (dungeon_room_index == s_pendingRoom)
+            ApplyRoomAttributes(s_pendingRoom);
         s_pendingRoom = -1;
     }
 }

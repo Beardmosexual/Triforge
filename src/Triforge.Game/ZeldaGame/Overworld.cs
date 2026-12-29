@@ -4718,6 +4718,13 @@ public static partial class Overworld
     {
         ushort pos = Overworld_GetLinkMap16Coords(ref pt_arg);
         Point16U pt = pt_arg;
+        if (LooseThings.Here != null)   // port: tiles a mod brought
+        {
+            int lx = link_x_coord + ZeldaRtl.kGetBestActionToPerformOnTile_x[link_direction_facing >> 1], ly = link_y_coord + ZeldaRtl.kGetBestActionToPerformOnTile_y[link_direction_facing >> 1];
+            if (LooseThings.Here.Lift(lx, ly, 0, ref pt_arg) is >= 0 and var loose)
+                return (byte)loose;
+            LooseThings.Here.GameLifted(pt.x, pt.y, 0);
+        }
         ushort a = Get_dung_bg2(pos >> 1);
         ushort y = 0;
         // Check rock pile tiles
@@ -4772,7 +4779,15 @@ public static partial class Overworld
         ushort bak = link_y_coord;
         link_y_coord = (ushort)(link_y_coord + (down_one_tile ? 8 : 0));
         ushort pos = Overworld_GetLinkMap16Coords(ref pt);
+        if (LooseThings.Here != null && LooseThings.Here.Dash(link_x_coord + ZeldaRtl.kGetBestActionToPerformOnTile_x[link_direction_facing >> 1],
+                link_y_coord + ZeldaRtl.kGetBestActionToPerformOnTile_y[link_direction_facing >> 1], LooseThings.Level, ref pt) is >= 0 and var loose)
+        {
+            link_y_coord = bak;
+            return loose == 0 ? -1 : loose;   // port: tiles a mod brought
+        }
         link_y_coord = bak;
+        if (player_is_indoors != 0)
+            return -1;   // port: (only a mod's tiles are run into indoors: no map lies here)
         ushort a = Get_dung_bg2(pos >> 1);
         ushort y = 0;
         bool isRock = false;
@@ -4853,6 +4868,8 @@ public static partial class Overworld
     private static void Overworld_BombTileAt(int x, int y, int pos)
     {
         int a;
+        if (LooseThings.Here != null && LooseThings.Here.Covers(x, y, 0))
+            return;   // port: under a mod's tiles
         if (follower_indicator == 13)
             goto label_a;
 

@@ -20,6 +20,7 @@ A pushable block of a room, at tile (x, y) (8-pixel tiles, 0-63; a block is 2 x 
 | Member | What it does |
 |---|---|
 | `bool IsUpper { get; init; }` | On the upper layer. |
+| `TileLook Look { get; init; }` | The look it has, at rest, pushed and in its new place: any room's or area's graphics and colors (null: the room's). |
 | `int X { get; init; }` | Its place, x (8-pixel tiles, 0-63). |
 | `int Y { get; init; }` | Its place, y. |
 
@@ -28,3 +29,5 @@ A pushable block of a room, at tile (x, y) (8-pixel tiles, 0-63; a block is 2 x 
 | Member | What it does |
 |---|---|
 | `static RoomBlock FromStored(ushort t)` | A block from the game's word for it (its tile, bit 14 the upper layer). |
+
+**Types used here:** [TileLook](TileLook)

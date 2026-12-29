@@ -1374,6 +1374,7 @@ namespace Triforge.Snes
             public TileOrigin Source;
             public int Entry;      // the tilemap's word, -1 for a picture
             public bool High;
+            public ExtBgTile Placed;   // the mods' or the open world's tile there, null: the game's
             public ushort Empty;   // (ExtBgTile.Empty)
             internal AreaBank Bank;
             internal int Blend;
@@ -1407,6 +1408,7 @@ namespace Triforge.Snes
             r.Source = placed != null ? TileOrigin.Picture : TileOrigin.Laid;
             if (placed == null && layer == extLayer)
                 extGroundTiles?.TryGetValue(key, out placed);
+            r.Placed = placed;
             if (placed != null)
             {
                 placed.Pixels.CopyTo(r.Shown, 0);
@@ -1686,7 +1688,7 @@ namespace Triforge.Snes
         // exactly as before. Drawn on both screens: on the sub screen where the game puts that layer there for its
         // color math (the blend then mixes the mods' tile, not the game's tile it replaced).
 
-        public sealed class ExtBgTile
+        public class ExtBgTile
         {
             public ushort[] Pixels;   // 64, BGR555 | 0x8000 where opaque
             public bool High;         // the layer's high priority (BG1 high: over Link)
