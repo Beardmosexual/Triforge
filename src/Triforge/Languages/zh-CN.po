@@ -564,6 +564,10 @@ msgid "Russian"
 msgstr ""
 
 #. the launcher
+msgid "Chinese"
+msgstr ""
+
+#. the launcher
 msgid "Portuguese"
 msgstr "葡萄牙语"
 

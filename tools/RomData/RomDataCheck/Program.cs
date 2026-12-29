@@ -1,7 +1,9 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Triforge.RomData;
 
 // RomDataCheck [rom] [reference zelda3_assets.dat] [out.dat]: makes the game's data from the ROM and compares it, asset
@@ -9,9 +11,33 @@ using Triforge.RomData;
 // RomDataCheck --versions <rom A> <rom B> [outB.dat]: the data of two versions side by side, how much of each asset is
 // the same (another version's RomLayout is right where its data is the USA's; what differs is its own: text, colours...).
 // RomDataCheck <rom> x <dir> --dump-music: the sound banks' texts (the tool's sound_*.txt, sfx.txt).
+// RomDataCheck --languages [rom]: the data made as on a system in each language of the world (they write numbers in different ways): the same everywhere.
 // RomDataCheck --patched <original rom> <patch.ips or .ups, or a .zip holding one> <out.dat>: the data of a hack (Rom.Patched).
 string repo = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", ".."));
 string refDir = Path.Combine(repo, "external", "zelda3-reference");
+
+if (args.Length >= 1 && args[0] == "--languages")
+{
+    var any = Rom.Load(args.Length > 1 ? args[1] : Path.Combine(refDir, "zelda3.sfc"));
+    CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+    var right = GameDataBuilder.Build(any);
+    var ways = CultureInfo.GetCultures(CultureTypes.SpecificCultures).GroupBy(c =>
+        (c.NumberFormat.NegativeSign, c.NumberFormat.PositiveSign, c.NumberFormat.NumberDecimalSeparator, c.Calendar.GetType(), c.TextInfo.ToLower('I'))).ToList();
+    int wrong = 0;
+    Parallel.ForEach(ways, new ParallelOptions { MaxDegreeOfParallelism = 6 }, way =>
+    {
+        CultureInfo.CurrentCulture = way.First();
+        string failed = null;
+        try { if (!GameDataBuilder.Build(any).AsSpan().SequenceEqual(right)) failed = "other data"; }
+        catch (Exception e) { failed = e.Message; }
+        if (failed == null)
+            return;
+        System.Threading.Interlocked.Add(ref wrong, way.Count());
+        Console.WriteLine($"{string.Join(" ", way.Select(c => c.Name))}: {failed}");
+    });
+    Console.WriteLine(wrong == 0 ? $"ALL OK: the same data in {ways.Sum(w => w.Count())} languages" : $"{wrong} languages without their data");
+    return wrong == 0 ? 0 : 1;
+}
 
 if (args.Length >= 3 && args[0] == "--text")
 {

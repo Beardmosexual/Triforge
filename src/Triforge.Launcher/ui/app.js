@@ -673,7 +673,7 @@ function toolData(tool) {
 }
 
 // ---- the Game data page: every game data made from the player's ROMs
-const LANGS = { us: 'English', pw: 'English', en: 'English (Europe)', ja: 'Japanese', fr: 'French', 'fr-c': 'French (Canada)', de: 'German', es: 'Spanish', it: 'Italian', nl: 'Dutch', sv: 'Swedish', ru: 'Russian', pt: 'Portuguese', pl: 'Polish' };
+const LANGS = { us: 'English', pw: 'English', en: 'English (Europe)', ja: 'Japanese', fr: 'French', 'fr-c': 'French (Canada)', de: 'German', es: 'Spanish', it: 'Italian', nl: 'Dutch', sv: 'Swedish', ru: 'Russian', zh: 'Chinese', pt: 'Portuguese', pl: 'Polish' };
 const langName = code => LANGS[String(code || '').toLowerCase()] || (code ? String(code).toUpperCase() : '—');
 function dataPage() {
   const roms = S.data.roms;

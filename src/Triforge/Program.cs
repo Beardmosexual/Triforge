@@ -14,6 +14,7 @@ using Triforge.Host;
 // --shared-profile <computer>: the profile is in a folder shared between computers, that one plays it (SharedProfile).
 // --settings-export / --settings-set: no game; the profile's options read or stored (the launcher's Settings page).
 // --pack BUILD: no game; makes a mod's .tfmod from its build (the mod template's Publish; ModPackages.PackCommand).
+SystemCulture.Settle(LaunchArgs.Get("TF_CULTURE"));   // (before anything is written or read)
 Triforge.Presentation.Input.SdlLibrary.KnownTo(typeof(TriforgeEngine).Assembly);
 // A run nobody sees (a preview's scene, the launcher's title clip): on Windows made again on a hidden desktop.
 if (Triforge.Host.HiddenRun.Relay(args) is int hiddenExit)

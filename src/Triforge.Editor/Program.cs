@@ -22,6 +22,7 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        SystemCulture.Settle(LaunchArgs.Get("TF_CULTURE"));   // (before anything is written or read)
         string assets = Arg(args, "--assets");
         string selftest = Arg(args, "--selftest");
         if (Arg(args, "--film") is { } film)

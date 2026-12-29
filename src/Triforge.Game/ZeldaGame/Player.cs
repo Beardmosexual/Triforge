@@ -1940,11 +1940,19 @@ public static partial class Player
     }
 
     private static readonly byte[] kButtonIndexKeys = { 0, Hud.kJoypadL_X, Hud.kJoypadL_L, Hud.kJoypadL_R };
+    /// <summary>Port: the item the button held now uses, Y's (<paramref name="onY"/>) unless one of the extra item buttons (X, L, R) is held.</summary>
+    private static byte ItemUsedNow(byte onY)
+    {
+        int button = (link_item_in_hand | link_position_mode) == 0 && (joypad1H_last & kJoypadH_Y) == 0 ? Hud.GetCurrentItemButtonIndex() : 0;
+        byte there = button != 0 ? Ram.g_ram[Hud.GetCurrentItemButtonPtr(button)] : (byte)0;
+        return there != 0 ? Hud.Hud_LookupInventoryItem(there) : onY;
+    }
+
     public static void Link_HandleYItem()
     {
         if (button_b_frames != 0 && button_b_frames < 9) return;
         byte item = current_item_y;
-        if (link_is_bunny_mirror != 0 && item != 11 && item != 20) return;
+        if (link_is_bunny_mirror != 0 && ItemUsedNow(item) is not (11 or 20)) return;   // port: of the button held (the C looks at Y's only)
         if (is_archer_or_shovel_game != 0 && link_is_bunny_mirror == 0)
         {
             if (is_archer_or_shovel_game == 2)

@@ -198,7 +198,7 @@ internal static class Music
                     int tgt = Word(ea + 2);
                     if (!easInPhrase.Contains(tgt))
                         throw new InvalidDataException("phrase loop target");
-                    song.Phrases.Add($"PhraseLoop {phrase} {FloorDiv(tgt - ea, 2)}");
+                    song.Phrases.Add(string.Create(CultureInfo.InvariantCulture, $"PhraseLoop {phrase} {FloorDiv(tgt - ea, 2)}"));   // (read back below: a Swedish system has another minus)
                     ea += 4;
                 }
                 else

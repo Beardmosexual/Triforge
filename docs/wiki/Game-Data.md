@@ -10,7 +10,7 @@ The launcher's **Game data** page (menu on the left) lists every game data you h
 |---|---|
 | **Name** | Its name. At first "A Link to the Past (USA)", with the version's own name in the brackets. |
 | **Version** | The version of the game, or what kind of game data it is (see [Projects](#projects)). |
-| **Language** | The language code of its texts: US, DE, FR, FR-C, EN, JA. |
+| **Language** | The language of its texts: English, German, French, Japanese... |
 | **Profiles** | The profiles that play it. |
 | **Added** | When it was added. |
 | **Size** | The size of the data file. |

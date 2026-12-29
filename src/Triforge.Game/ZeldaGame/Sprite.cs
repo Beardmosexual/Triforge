@@ -1888,8 +1888,8 @@ public static partial class Sprite
         {
             if (sprite_state[i] != 0 && (sprite_flags4[i] & 0x40) == 0)
             {
-                ushort x = (ushort)(Sprite_GetX(i) - BG2HOFS_copy2);
-                ushort y = (ushort)(Sprite_GetY(i) - BG2VOFS_copy2);
+                ushort x = (ushort)(Sprite_GetX(i) - FarObjects.ViewX);   // port: where the view stands, also while a sprite far from it asks
+                ushort y = (ushort)(Sprite_GetY(i) - FarObjects.ViewY);
                 if (x < 256 && y < 256) return false;
             }
         }

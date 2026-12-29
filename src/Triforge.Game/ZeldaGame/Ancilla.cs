@@ -2619,14 +2619,14 @@ public static partial class Ancilla
             }
             else
             {
-                fx = kFallingItem_X[item_idx] + BG2HOFS_copy2;
-                fy = kFallingItem_Y[item_idx] + BG2VOFS_copy2;
+                fx = kFallingItem_X[item_idx] + FarObjects.ViewX;   // port: where the view stands, also when a sprite far from it lets the prize fall
+                fy = kFallingItem_Y[item_idx] + FarObjects.ViewY;
             }
         }
         else
         {
             fx = link_x_coord;
-            fy = kFallingItem_Y[item_idx] + BG2VOFS_copy2;
+            fy = kFallingItem_Y[item_idx] + FarObjects.ViewY;
         }
         Ancilla_SetXY(k, fx, fy);
         return k;

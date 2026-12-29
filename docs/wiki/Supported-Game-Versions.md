@@ -20,25 +20,27 @@ Eight official versions, each unmodified.
 
 | Version | Language | Shown as | SHA-1 of the ROM |
 |---|---|---|---|
-| USA | English | US | `6D4F10A8B10E10DBE624CB23CF03B88BB8252973` |
-| Germany | German | DE | `2E62494967FB0AFDF5DA1635607F9641DF7C6559` |
-| France | French | FR | `229364A1B92A05167CD38609B1AA98F7041987CC` |
-| Canada (French) | French | FR-C | `C1C6C7F76FFF936C534FF11F87A54162FC0AA100` |
-| Europe | English | EN | `7C073A222569B9B8E8CA5FCB5DFEC3B5E31DA895` |
-| Japan 1.0 | Japanese | JA | `E7E852F0159CE612E3911164878A9B08B3CB9060` |
-| Japan 1.1 | Japanese | JA | `52F470C80157F6843839C39E3BF52AFBB42FB957` |
-| Japan 1.2 | Japanese | JA | `6D9FA9006C160A0C81DB913BCD0EA3E7CC249BC9` |
+| USA | English | English | `6D4F10A8B10E10DBE624CB23CF03B88BB8252973` |
+| Germany | German | German | `2E62494967FB0AFDF5DA1635607F9641DF7C6559` |
+| France | French | French | `229364A1B92A05167CD38609B1AA98F7041987CC` |
+| Canada (French) | French | French (Canada) | `C1C6C7F76FFF936C534FF11F87A54162FC0AA100` |
+| Europe | English | English (Europe) | `7C073A222569B9B8E8CA5FCB5DFEC3B5E31DA895` |
+| Japan 1.0 | Japanese | Japanese | `E7E852F0159CE612E3911164878A9B08B3CB9060` |
+| Japan 1.1 | Japanese | Japanese | `52F470C80157F6843839C39E3BF52AFBB42FB957` |
+| Japan 1.2 | Japanese | Japanese | `6D9FA9006C160A0C81DB913BCD0EA3E7CC249BC9` |
 
-"Version" is the name the launcher gives it. "Shown as" is the code in the Language column of the launcher's
+"Version" is the name the launcher gives it. "Shown as" is what the Language column says of the launcher's
 [Game data](Game-Data) page.
 
-### A fan translation
+### The fan translations
 
-One fan translation is playable as the USA version, with its own letters, texts and drawn words:
+Two fan translations are playable, with their own letters, texts and drawn words. The Russian one is made from the USA version,
+the Chinese one (simplified, a ROM of 2 MB) from Japan 1.0:
 
 | Version | Language | Shown as | SHA-1 of the ROM |
 |---|---|---|---|
-| Russian translation (Chief-Net) | Russian | RU | `4A9ABC4A40A5B1B0D18E92D3976DE3AB54561E38` |
+| Russian translation (Chief-Net) | Russian | Russian | `4A9ABC4A40A5B1B0D18E92D3976DE3AB54561E38` |
+| Chinese translation | Chinese (simplified) | Chinese | `223FBCE950367D14D488C27EC06BA6ECBC232FBC` |
 
 ### Parallel Worlds
 
@@ -47,7 +49,7 @@ it, its saves and its mods: [Parallel Worlds](Parallel-Worlds).
 
 | Version | Language | Shown as | SHA-1 of the ROM once patched |
 |---|---|---|---|
-| Parallel Worlds 1.23 | English | PW | `2937534D2095436274FAF2BBAE1812CB4FC9B76E` |
+| Parallel Worlds 1.23 | English | English | `2937534D2095436274FAF2BBAE1812CB4FC9B76E` |
 
 ## Recognised, not playable
 

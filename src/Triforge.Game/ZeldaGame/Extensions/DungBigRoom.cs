@@ -1260,7 +1260,7 @@ public static partial class DungBigRoom
 
     // Sprite_CheckIfScreenIsClear's test
     private static bool OnScreen(int k) =>
-        (ushort)(Sprite.Sprite_GetX(k) - BG2HOFS_copy2) < 256 && (ushort)(Sprite.Sprite_GetY(k) - BG2VOFS_copy2) < 256;
+        (ushort)(Sprite.Sprite_GetX(k) - FarObjects.ViewX) < 256 && (ushort)(Sprite.Sprite_GetY(k) - FarObjects.ViewY) < 256;
 
     private static int RoomOf(int k)
     {
