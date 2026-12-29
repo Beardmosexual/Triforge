@@ -100,7 +100,7 @@ public sealed partial class MainWindow
             void Wire(PuzzlePin start) => _ = PuzzleMap(room, shape, h, pins, graph, info, () => SelectRoom(room, slot, false), start);
             info.Children.Add(Btn("Connect on map", () => Wire(null), "PuzzleConnect"));
             var groups = GroupsFor(room.Id);
-            void GroupMap(Triforge.ZeldaGame.DoorGroup edit) => _ = PuzzleMap(room, shape, h, pins, graph, info, () => SelectRoom(room, slot), null, true, edit);
+            void GroupMap(Triforge.Api.DoorGroup edit) => _ = PuzzleMap(room, shape, h, pins, graph, info, () => SelectRoom(room, slot), null, true, edit);
             info.Children.Add(Btn("New independent group", () => GroupMap(null), "NewDoorGroup"));
             if (groups.Count > 0) info.Children.Add(Btn($"Group graph ({groups.Count})", () => GroupGraph(room, shape, pins, groups, graph, info, GroupMap, () => SelectRoom(room, slot, false)), "GroupGraph"));
             info.Children.Add(Note("Room rules", Ui.Gold, 17));

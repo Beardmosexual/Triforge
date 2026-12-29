@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace Triforge.ZeldaGame;
 
@@ -537,7 +537,6 @@ public static partial class Dungeon
             if (door_type != kDoorType_Shutter && door_type != kDoorType_ShuttersTwoWay)
                 continue;
 
-            if (OwnedShutter(j)) continue;
             int mask = DoorBit(j, j);
             bool down = DoorOrders.IsDown(j);   // port: a mod may move one by itself
             if (door_animation_step_indicator == 8)

@@ -4,7 +4,7 @@ using Avalonia.Layout;
 using Avalonia.VisualTree;
 using Avalonia.Media;
 using Triforge.Api;
-using DoorGroup = Triforge.ZeldaGame.DoorGroup;
+using DoorGroup = Triforge.Api.DoorGroup;
 using Canvas = Avalonia.Controls.Canvas;
 using Triforge.Editor.Controls;
 using Triforge.Editor.Engine;

@@ -341,7 +341,14 @@ public sealed class SpotRegistry : IEnumerable<Spot>
     /// <summary>Each new entry of <see cref="Trace"/> goes to the mods' log too (default: no).</summary>
     public bool LogsTrace { get; set; }
 
-    internal void Tell(string what, string cause, string why, Spot spot = null)
+    /// <summary>The same live foes as the enemies-beaten puzzle input.</summary>
+    public bool EnemiesRemain => PerkRunner.Foes(null).Any();
+
+    /// <summary>Who is on the given area of the active room layer.</summary>
+    public SpotCause WhatIsOn(Box area, int layer) => SpotRunner.Heavy(area, layer);
+
+    /// <summary>Report a successful action or its reason for waiting to the playtest trace.</summary>
+    public void Tell(string what, string cause, string why, Spot spot = null)
     {
         var e = new TraceEntry(Triforge.Modding.ModHooks.Frame, what, cause, why == null, why, spot);
         while (_trace.Count >= kMost)

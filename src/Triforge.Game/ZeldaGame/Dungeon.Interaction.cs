@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace Triforge.ZeldaGame;
 
@@ -37,11 +37,6 @@ public static partial class Dungeon
             int st = ObjectSlots.State(k);
             if (st == 1)
             {
-                if (CurrentGroups() != null)
-                {
-                    int raw = Get_dung_object_tilemap_pos(k);
-                    blockOrigins[k] = ((raw >> 1) & 4095) | ((raw & 0x4000) >> 2);
-                }
                 RoomDraw_16x16Single((byte)(k * 2));
                 Set_dung_object_tilemap_pos(k, (ushort)(Get_dung_object_tilemap_pos(k) + kPushBlockMoveDistances[push_block_direction >> 1]));
                 ObjectSlots.SetState(k, 2);
@@ -52,7 +47,6 @@ public static partial class Dungeon
 
                 if (ObjectSlots.State(dung_misc_objs_index >> 1) == 3)
                 {
-                    if (blockOrigins.Remove(k, out int origin)) pushedBlocks.Add(origin);
                     PushBlock_CheckForPit((byte)dung_misc_objs_index);
                     ObjectSlots.SetState(dung_misc_objs_index >> 1,
                         (ushort)(ObjectSlots.State(dung_misc_objs_index >> 1) + 1));

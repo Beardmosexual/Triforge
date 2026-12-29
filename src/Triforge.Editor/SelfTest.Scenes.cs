@@ -248,16 +248,35 @@ internal static partial class SelfTest
         var pair=EventBook.FromJson(groupsBook.ToJson()).DoorGroups;
         Check("Two independent door groups round trip",pair.Count==2 && pair[0].Required==2 && pair[1].Required==1);
         Pump(GameEngine.Room(puzzleId,unlinked,groupShape));
+        var project = MapEventRunner.Instance;
+        void TickPuzzle(int ticks = 1)
+        {
+            for (int i=0;i<ticks;i++) { project.SyncPuzzleRoom(); PuzzleRunner.AfterFrame(); }
+        }
+        void BindGroups(List<DoorGroup> links)
+        {
+            project.Use(new EventBook { DoorGroups = links });
+            TickPuzzle();
+        }
+        int LiveSlot(DoorGroup g) => Game.World.Rooms.Doors.FirstOrDefault(d => MapEventRunner.MatchesDoor(g,d))?.Index ?? -1;
+        bool DoorIsOpen(int slot) => Game.World.Rooms.Doors.Single(d=>d.Index==slot).IsOpen;
+        Puzzle PuzzleFor(DoorGroup g) => Game.World.Puzzles.Here.SingleOrDefault(p=>p.Name==g.Name)
+            ?? throw new Exception($"Group {g.Name} missing in {dungeon_room_index:X}, module {main_module_index}/{submodule_index}, active {string.Join(",", Game.World.Puzzles.Select(p=>p.Id+"/"+p.IsHere))} last {Game.World.Spots.Trace.LastOrDefault()}");
+        bool PuzzleForReady() => Game.World.Puzzles.Here.Any() && submodule_index==0;
+        void ClearGroups() => project.Use(new EventBook());
         var gameTest=GameEngine.Run(()=>
         {
             foreach(var g in pair)g.Room=dungeon_room_index;
-            Dungeon.SetPuzzleDoors(pair);
+            BindGroups(pair);
             try
             {
                 var result=new List<(string,bool)>();
-                int a=Dungeon.GroupSlot(pair[0]),b=Dungeon.GroupSlot(pair[1]);
+                int a=LiveSlot(pair[0]),b=LiveSlot(pair[1]);
                 if(a<0||b<0||a==b)throw new Exception($"Missing separate door slots {a} {b}, room {dungeon_room_index:X} / "+string.Join(",",Enumerable.Range(0,8).Select(i=>$"{Get_dung_door_tilemap_address(i):X}/{Get_door_type_and_slot(i):X}")));
-                void Frames(){for(int i=0;i<12;i++)ZeldaRtl.RunFrame(0);}
+                void Frames(){for(int i=0;i<32;i++){ZeldaRtl.RunFrame(0);TickPuzzle();}}
+                link_x_coord=(ushort)((link_x_coord&0xfe00)+128);
+                link_y_coord=(ushort)((link_y_coord&0xfe00)+128);
+                is_standing_in_doorway=0;
                 string Tiles(int j,bool attrs)
                 {
                     int p=(Get_dung_door_tilemap_address(j)&0x1fff)>>1;
@@ -267,7 +286,7 @@ internal static partial class SelfTest
                     return string.Join(",",Enumerable.Range(0,24).Select(i=>Get_dung_bg2(p+i%4+64*(i/4))));
                 }
                 void Light(int i){byte_7E0333=(byte)(0xc0+i);Misc.Dungeon_LightTorch();Frames();}
-                void State(string name,bool x,bool y)=>result.Add(($"{name} / {Dungeon.GroupDoorOpen(a)} {Dungeon.GroupDoorOpen(b)} module {main_module_index}/{submodule_index}",Dungeon.GroupDoorOpen(a)==x && Dungeon.GroupDoorOpen(b)==y));
+                void State(string name,bool x,bool y)=>result.Add(($"{name} / {DoorIsOpen(a)} {DoorIsOpen(b)} module {main_module_index}/{submodule_index}",DoorIsOpen(a)==x && DoorIsOpen(b)==y));
                 Frames();
                 State("Both shut",false,false);
                 string tileA=Tiles(a,false),attrA=Tiles(a,true),tileB=Tiles(b,false),attrB=Tiles(b,true);
@@ -286,29 +305,48 @@ internal static partial class SelfTest
                 link_is_on_lower_level=0;
                 foreach(int k in new[]{0,1,64,65})Set_dung_bg2_attr_table(plate+k,0x23);
                 pair[0].Inputs=[8192+plate,pair[0].Inputs[1]];
-                result.Add(("Held floor switch and lit torch",Dungeon.GroupActive(pair[0])));
+                BindGroups(pair);
+                for(int j=0; j<32 && !PuzzleForReady(); j++){ ZeldaRtl.RunFrame(0); TickPuzzle(); }
+                TickPuzzle(7);
+                result.Add(("Held floor switch and lit torch",PuzzleFor(pair[0]).IsSolved));
+                foreach(int k in new[]{0,1,64,65})Set_dung_bg2_attr_table(4096+plate+k,0x23);
                 link_is_on_lower_level=1;
-                result.Add(("Switch ignores other floor",!Dungeon.GroupActive(pair[0])));
+                TickPuzzle();
+                result.Add(("Switch ignores other floor",!PuzzleFor(pair[0]).IsSolved));
+                pair[0].Inputs[0] += 4096;
+                BindGroups(pair);
+                for(int j=0; j<32 && !PuzzleForReady(); j++){ ZeldaRtl.RunFrame(0); TickPuzzle(); }
+                TickPuzzle(7);
+                result.Add(("Same coordinate on lower floor works independently",PuzzleFor(pair[0]).IsSolved));
                 link_is_on_lower_level=0;
                 link_x_coord+=32;
-                result.Add(("Release floor switch",!Dungeon.GroupActive(pair[0])));
+                TickPuzzle();
+                result.Add(("Release floor switch",!PuzzleFor(pair[0]).IsSolved));
+                ClearGroups();
+                result.Add(("Book unload clears both orders and registrations",
+                    !Game.World.Puzzles.Any(p=>pair.Any(g=>g.Name==p.Name)) &&
+                    Game.World.Rooms.Doors.Where(d=>d.IsShutter).All(d=>d.Order==null)));
                 return result;
             }
-            finally{Dungeon.SetPuzzleDoors(null);}
+            finally{ClearGroups();}
         });
         Pump(gameTest);
         foreach(var (label,pass) in gameTest.Result)Check(label,pass);
         Pump(GameEngine.Room(0x55,null,null));
         Pump(GameEngine.Room(puzzleId,unlinked,groupShape));
         var reloadGame=GameEngine.Run(()=>{
-            Dungeon.SetPuzzleDoors(pair);
+            var preview=Game.World.Rooms[(RoomId)dungeon_room_index];
+            preview.StandsFor=(RoomId)puzzleId;
+            foreach (var g in pair) g.Room=puzzleId;
+            BindGroups(pair);
             try{
-                for(int i=0;i<20;i++)ZeldaRtl.RunFrame(0);
-                return pair.All(g=>Dungeon.GroupSlot(g)>=0 && !Dungeon.GroupDoorOpen(Dungeon.GroupSlot(g)));
-            }finally{Dungeon.SetPuzzleDoors(null);}
+                for(int i=0;i<20;i++){ZeldaRtl.RunFrame(0);TickPuzzle();}
+                return pair.All(g=>LiveSlot(g)>=0 && !DoorIsOpen(LiveSlot(g)) &&
+                    PuzzleFor(g).Room==(RoomId)dungeon_room_index);
+            }finally{ClearGroups();preview.StandsFor=null;}
         });
         Pump(reloadGame);
-        Check("Leave and return with unlit inputs resets both doors",reloadGame.Result);
+        Check("Open Dungeons alias binds to the played part with both shutters reset",reloadGame.Result);
         const int blockCell=24+64*22;
         var challenge=groupShape.Clone();
         challenge.Blocks.Add(blockCell*2);
@@ -327,8 +365,8 @@ internal static partial class SelfTest
             {
                 GameFolders.PlayProfile(Path.Combine(folder,"test-profile"));
                 data.Open(1,true);
-                MapEventRunner.Instance.Use(new EventBook{DoorGroups=[g]});
-                int slot=Dungeon.GroupSlot(g);
+                BindGroups([g]);
+                int slot=LiveSlot(g);
                 if(slot<0)throw new Exception("No north key door");
                 int p=(Get_dung_door_tilemap_address(slot)>>1)+65;
                 void Touch()
@@ -340,7 +378,7 @@ internal static partial class SelfTest
                 }
                 link_num_keys=2;
                 Touch();
-                checks.Add(("Unsolved lock preserves keys",!Dungeon.PuzzleAllowsKey(slot)&&link_num_keys==2&&submodule_index!=4));
+                checks.Add(("Unsolved lock preserves keys",!PuzzleFor(g).IsSolved&&link_num_keys==2&&submodule_index!=4));
                 int k=Enumerable.Range(0,dung_index_of_torches_start>>1).FirstOrDefault(i=>Get_dung_object_tilemap_pos(i)==blockCell*2,-1);
                 if(k<0)throw new Exception("No native block in preview");
                 byte move=Triforge.ZeldaGame.Player.FindFreeMovingBlockSlot(k);
@@ -349,14 +387,14 @@ internal static partial class SelfTest
                 Set_pushedblocks_subpixel(move,0);Set_pushedblocks_target(move,15);
                 Set_pushedblock_facing(move,6);push_block_direction=6;
                 ObjectSlots.SetState(k,1);
-                for(int t=0;t<28;t++){dung_misc_objs_index=0;Dungeon.Dungeon_PushBlock_Handler();}
-                checks.Add(("Completed native block push enables selected lock",Dungeon.GroupActive(g)&&Dungeon.PuzzleAllowsKey(slot)));
+                for(int t=0;t<28;t++){dung_misc_objs_index=0;Dungeon.Dungeon_PushBlock_Handler();TickPuzzle();}
+                checks.Add(("Completed native block push enables selected lock",PuzzleFor(g).IsSolved && Game.World.Puzzles.Find(g.CompletionId.ToString("N"))==PuzzleFor(g)));
                 data.Save(1);
-                Dungeon.ClearPuzzleBlocks();
-                data.Open(2,true);
-                checks.Add(("Fresh save isolated",!Dungeon.PuzzleAllowsKey(slot)));
-                data.Open(1,false);
-                checks.Add(("Reloaded solved lock works without block",Dungeon.PuzzleAllowsKey(slot)&&!Dungeon.GroupActive(g)));
+                checks.Add(("Existing completion key spelling",data.Get($"Puzzle:{g.CompletionId:N}",false)));
+                data.Open(2,true);BindGroups([g]);
+                checks.Add(("Fresh save isolated",!PuzzleFor(g).IsSolved));
+                data.Open(1,false);BindGroups([g]);
+                checks.Add(("Reloaded solved lock works without block",PuzzleFor(g).IsSolved && PuzzleFor(g).On==0));
                 link_num_keys=0;Touch();
                 checks.Add(("Puzzle cannot bypass missing key",submodule_index!=4));
                 link_num_keys=2;Touch();
@@ -365,9 +403,9 @@ internal static partial class SelfTest
                 g.KeyType=0x1e;
                 Set_door_type_and_slot(slot,(ushort)((Get_door_type_and_slot(slot)&0xff01)|0x1e));
                 cur_palace_index_x2=2;link_bigkey=0xffff;
-                data.Open(2,true);Touch();
-                checks.Add(("Big key alone cannot bypass puzzle",submodule_index==0 && !Dungeon.PuzzleAllowsKey(slot)));
-                data.Open(1,false);Touch();
+                data.Open(2,true);BindGroups([g]);Touch();
+                checks.Add(("Big key alone cannot bypass puzzle",submodule_index==0 && !PuzzleFor(g).IsSolved));
+                data.Open(1,false);BindGroups([g]);Touch();
                 checks.Add(("Solved big lock starts animation without spending small keys",submodule_index==4&&link_num_keys==1));
                 return checks;
             }
@@ -375,7 +413,7 @@ internal static partial class SelfTest
             {
                 data.Open(1,true);
                 GameFolders.PlayProfile(oldProfile);
-                Dungeon.SetPuzzleDoors(null);
+                ClearGroups();
             }
         });
         Pump(lockTest);

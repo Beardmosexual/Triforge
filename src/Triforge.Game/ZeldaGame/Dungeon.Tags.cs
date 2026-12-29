@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 namespace Triforge.ZeldaGame;
 
@@ -945,8 +945,6 @@ public static partial class Dungeon
                     goto not_openable;
 
                 byte door_type = (byte)(Get_door_type_and_slot(k) & 0xfe);
-                if ((door_type is kDoorType_SmallKeyDoor or kDoorType_1E) && !PuzzleAllowsKey(k))
-                    goto not_openable;
                 bool has_key_for_door = false;
                 if (door_type >= kDoorType_SmallKeyDoor && door_type < 0x2c && DoorOrders.MayUnlock is { } may && !may(k))
                     goto after_door;   // port: a mod keeps the lock shut

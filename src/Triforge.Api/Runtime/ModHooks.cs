@@ -766,6 +766,7 @@ internal static partial class ModHooks
         ToolRunner.AfterFrame();
         BlowRunner.AfterFrame();
         SpotRunner.AfterFrame();
+        MapEventRunner.Instance.SyncPuzzleRoom();
         PuzzleRunner.AfterFrame();
         LootRunner.AfterFrame();
         QuestRunner.AfterFrame();

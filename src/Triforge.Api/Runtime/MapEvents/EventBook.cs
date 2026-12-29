@@ -24,7 +24,7 @@ public sealed class EventBook
     /// <summary>The file format's version, written in the file (1).</summary>
     public int Version { get; set; } = 1;
     [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    internal List<Triforge.ZeldaGame.DoorGroup> DoorGroups { get; set; }
+    public List<DoorGroup> DoorGroups { get; set; }
     /// <summary>The switches' names (switch n is Switches[n - 1]).</summary>
     public List<string> Switches { get; set; } = new();
     /// <summary>The variables' names (variable n is Variables[n - 1]).</summary>

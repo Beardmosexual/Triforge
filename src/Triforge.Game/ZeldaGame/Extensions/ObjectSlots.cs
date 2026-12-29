@@ -56,7 +56,6 @@ public static class ObjectSlots
 
     /// <summary>One past the last slot that may be used: 16, or more in a room with more objects.</summary>
     public static int End => Math.Max(kGame, s_used);
-    internal static int Used => s_used;
 
     /// <summary>The slot <paramref name="slot"/> is taken as the room is drawn. False: there is none left, the object is only a picture.</summary>
     public static bool Take(int slot)
@@ -77,7 +76,6 @@ public static class ObjectSlots
             foreach (var words in s_words) Array.Clear(words);
             Array.Clear(s_timers);
         }
-        Dungeon.ClearPuzzleBlocks();
         s_at.Clear();
         s_used = 0;
     }

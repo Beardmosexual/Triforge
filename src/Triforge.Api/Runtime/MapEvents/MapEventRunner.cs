@@ -196,6 +196,8 @@ internal sealed partial class MapEventRunner
 
     private (int X, int Y)? _stood;
     private bool _foes;
+    // A swing may overlap a page for many frames. Forget it when the API retires that blow.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Blow, HashSet<int>> _answeredHits = new();
 
     // The events that answer to a blow, a step off, a block, the last enemy: beside the game, Link free.
     private void Answers()
@@ -203,7 +205,7 @@ internal sealed partial class MapEventRunner
         var at = LinkCell(_map);
         var left = _stood is { } was && was != at ? _stood : null;
         _stood = at;
-        bool foes = _live.Any(l => l.Page?.Trigger == EventTrigger.EnemiesBeaten) && PerkRunner.Foes(f => f.IsAlive).Any();
+        bool foes = _live.Any(l => l.Page?.Trigger == EventTrigger.EnemiesBeaten) && Game.World.Spots.EnemiesRemain;
         bool beaten = _foes && !foes;
         _foes = foes;
         var (ox, oy) = Origin(_map);
@@ -216,8 +218,8 @@ internal sealed partial class MapEventRunner
             switch (l.Page.Trigger)
             {
                 case EventTrigger.Hit:
-                    foreach (var blow in BlowRunner.Now)
-                        if (blow.Touches(area) && blow.Met.Add(4L << 40 | (uint)l.Event.Id))
+                    foreach (var blow in Game.World.Blows)
+                        if (blow.Touches(area) && _answeredHits.GetOrCreateValue(blow).Add(l.Event.Id))
                         {
                             cause = $"hit by {blow.Kind}";
                             why = blow.Is(l.Page.HitBy ?? BlowKind.Any) ? null : $"it answers to {l.Page.HitBy}";
@@ -228,7 +230,7 @@ internal sealed partial class MapEventRunner
                     if (left is { } o && o.X == cx && o.Y == cy) cause = "Link stepped off";
                     break;
                 case EventTrigger.BlockOn:
-                    bool on = (SpotRunner.Heavy(area, Game.Memory.link_is_on_lower_level) & SpotCause.Block) != 0;
+                    bool on = (Game.World.Spots.WhatIsOn(area, Game.Memory.link_is_on_lower_level) & SpotCause.Block) != 0;
                     if (on && !l.Answered) cause = "a block came to rest";
                     l.Answered = on;
                     break;
@@ -238,7 +240,7 @@ internal sealed partial class MapEventRunner
             }
             if (cause == null) continue;
             if (why == null && l.Running is { Done: false }) why = "it runs already";
-            SpotRegistry.Instance.Tell($"event {l.Event.Id} {l.Event.Name}", cause, why);
+            Game.World.Spots.Tell($"event {l.Event.Id} {l.Event.Name}", cause, why);
             if (why == null) Start(l, blocking: false);
         }
     }
@@ -545,9 +547,6 @@ internal sealed partial class MapEventRunner
     private bool _wasOut;
 
     // ---------------------------------------------------------------- saved values
-
-    private void BindPuzzleDoors() => Triforge.ZeldaGame.Dungeon.SetPuzzleDoors(_book.DoorGroups,
-        id => Data.Get($"Puzzle:{id:N}", false), id => Data.Set($"Puzzle:{id:N}", true));
 
     private static ModFileData Data => Game.Scripts.SavedValues;
     // (from GameState.First: the game file's own story, its bytes)

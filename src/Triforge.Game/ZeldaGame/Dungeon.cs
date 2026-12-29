@@ -502,7 +502,6 @@ public static partial class Dungeon
         Dungeon_HandleRoomTags();
         if (submodule_index != 0) goto skip;
         Dungeon_ProcessTorchesAndDoors();
-        UpdatePuzzleDoors();
         DungBigRoom.RunOtherParts();   // port: a mod's big room: its other parts' torch timers and room tags
         if (dung_unk_blast_walls_2 != 0)
             Dungeon_ClearAwayExplodingWall();

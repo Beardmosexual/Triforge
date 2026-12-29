@@ -44,7 +44,9 @@ public abstract class RoomThing
 public sealed class RoomBlockNow : RoomThing
 {
     private readonly int _slot, _source;
-    internal RoomBlockNow(int room, int tile, int slot, int source) : base(room, tile % 64, tile / 64) => (_slot, _source) = (slot, source);
+    internal RoomBlockNow(int room, int tile, int slot, int source, int layer) : base(room, tile % 64, tile / 64) => (_slot, _source, Layer) = (slot, source, layer);
+    /// <summary>The floor at the block's original position.</summary>
+    public int Layer { get; }
     private protected override string Word => "block";
     // (one that came through a hole belongs to the room over this one)
     private int Slot => RoomThings.IsBlock(_slot) && Get_dung_object_pos_in_objdata(_slot) == _source ? _slot : -1;
@@ -70,7 +72,9 @@ public sealed class RoomBlockNow : RoomThing
 public sealed class RoomTorchNow : RoomThing
 {
     private readonly int _torch;
-    internal RoomTorchNow(int room, int tile, int torch) : base(room, tile % 64, tile / 64) => _torch = torch;
+    internal RoomTorchNow(int room, int tile, int torch, int layer) : base(room, tile % 64, tile / 64) => (_torch, Layer) = (torch, layer);
+    /// <summary>The floor that holds this torch.</summary>
+    public int Layer { get; }
     private protected override string Word => "torch";
     /// <summary>It burns.</summary>
     public bool Burns => IsHere && GroundTools.TorchAt(_torch, out _, out _, out bool burns) && burns;
@@ -197,7 +201,7 @@ internal static class RoomThings
     {
         int source = Get_dung_object_pos_in_objdata(k);
         var (room, tile) = Triforge.ZeldaGame.Dungeon.BlockHome(source);
-        return new RoomBlockNow(room, (tile & 0x1fff) >> 1, k, source);
+        return new RoomBlockNow(room, (tile & 0x1fff) >> 1, k, source, (tile >> 14) & 1);
     }
 
     public static IEnumerable<RoomBlockNow> Blocks()
@@ -212,7 +216,7 @@ internal static class RoomThings
         int start = dung_index_of_torches_start >> 1;
         for (int t = 0; Ready && t < ObjectSlots.End - start; t++)
             if ((Get_dung_object_tilemap_pos(start + t) & 0x3fff) is var at and not 0)
-                yield return new RoomTorchNow(dungeon_room_index, (at & 0x1fff) >> 1, t);
+                yield return new RoomTorchNow(dungeon_room_index, (at & 0x1fff) >> 1, t, (Get_dung_object_tilemap_pos(start + t) >> 14) & 1);
     }
 
     public static IEnumerable<RoomPlateNow> Plates()
