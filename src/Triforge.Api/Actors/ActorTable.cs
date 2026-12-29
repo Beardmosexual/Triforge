@@ -41,6 +41,7 @@ internal static class ActorTable
                 return;   // the hurt one is gone already, or its death was told
             var args = new ActorEventArgs(a, e.Amount);
             BehaviorRunner.Damaged(a, e.Amount);
+            TraitRunner.Damaged(a, e.Amount);
             a.OnDamaged?.Raise(args);
             a.CreatureType.OnDamaged?.Raise(args);
         });
@@ -52,6 +53,7 @@ internal static class ActorTable
                 return;
             a.HasDied = true;
             BehaviorRunner.Died(a);
+            TraitRunner.Died(a);
             var args = new ActorEventArgs(a);
             a.OnDied?.Raise(args);
             a.CreatureType.OnDied?.Raise(args);
@@ -128,6 +130,7 @@ internal static class ActorTable
         Triforge.Modding.ModHooks.SlotsSwapped(a, b);
         Triforge.Modding.SpriteVariants.SlotsSwapped(a, b);
         Triforge.Modding.OwnGraphics.SlotsSwapped(a, b);
+        TraitRunner.SlotsSwapped(a, b);
         SpritePalettes.Instance.SlotsSwapped(a, b);
         (s_on[a], s_on[b]) = (s_on[b], s_on[a]);
         (s_type[a], s_type[b]) = (s_type[b], s_type[a]);
@@ -140,6 +143,16 @@ internal static class ActorTable
         (s_life[a], s_life[b]) = (life + 1, life + 2);
         s_actor[a]?.MovedTo(a, s_life[a]);
         s_actor[b]?.MovedTo(b, s_life[b]);
+    }
+
+    /// <summary>A sprite there that the game has not set up yet.</summary>
+    public static bool IsPending(int slot) => slot < s_pending.Length && s_pending[slot];
+
+    /// <summary>Every slot looked at now: another moment of the game was put in the place of this one.</summary>
+    public static void LookAgain()
+    {
+        for (int k = 0; k < Math.Max(SlotCount, s_on.Length); k++)
+            Sync(k);
     }
 
     private static ActorType TypeOf(byte type, ModSpriteType mod)
@@ -171,6 +184,7 @@ internal static class ActorTable
         {
             Triforge.Modding.SpriteVariants.Check(k);   // (a variant's numbers: its sprite only)
             var before = s_pending[k] ? null : Previous(k);
+            TraitRunner.Gone(k, before);
             s_on[k] = on;
             s_type[k] = type;
             s_mod[k] = mod;
@@ -191,6 +205,7 @@ internal static class ActorTable
             s_pending[k] = false;
             var a = s_actor[k] ??= Make(k, s_life[k], TypeOf(type, mod));
             a.SpriteType?.ApplyNumbers(k);
+            TraitRunner.Ready(a);
             if (s_onReady[k] is { } ready)
             {
                 s_onReady[k] = null;

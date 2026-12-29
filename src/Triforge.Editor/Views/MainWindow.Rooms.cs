@@ -32,7 +32,7 @@ public sealed partial class MainWindow
     private int _roomDrawing;
 
     private const int kMaxChests = 6;   // a game room's chests the save file remembers
-    private const int kMaxBlocksAndTorches = 16;   // the game's per-room slots
+    private const int kMaxBlocksAndTorches = Triforge.ZeldaGame.ObjectSlots.Max;   // a room's slots (its pots take some too)
 
 
     private static readonly Color[] kLayerColors = { Color.Parse("#f7ece2"), Color.Parse("#86d6bb"), Color.Parse("#c39af0") };
@@ -447,7 +447,7 @@ public sealed partial class MainWindow
         }
         if (w.Shape.Blocks.Count + w.Shape.Torches.Count > kMaxBlocksAndTorches)
         {
-            _state.Text = $"A room has {kMaxBlocksAndTorches} blocks and torches at most (the game's slots).";
+            _state.Text = $"A room has {kMaxBlocksAndTorches} blocks and torches at most, its pots counted with them.";
             return;
         }
         if (!_ro.Set(room, w.Shape))

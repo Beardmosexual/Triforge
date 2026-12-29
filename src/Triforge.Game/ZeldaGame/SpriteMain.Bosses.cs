@@ -26,8 +26,8 @@ public static partial class SpriteMain
         if (Sprite_ReturnIfInactive(k))
             return;
         if (((k ^ frame_counter) & 3) == 0 &&
-            (ushort)(link_x_coord - cur_sprite_x + 8) < 16 &&
-            (ushort)(link_y_coord - cur_sprite_y + 16) < 16)
+            (ushort)(SpriteAim.LinkX - cur_sprite_x + 8) < 16 &&
+            (ushort)(SpriteAim.LinkY - cur_sprite_y + 16) < 16)
         {
             Sprite_AttemptDamageToLinkPlusRecoil(k);
         }
@@ -1422,8 +1422,8 @@ public static partial class SpriteMain
     {
         if ((sprite_delay_aux4[k] | sprite_F[k]) == 0)
             Sprite.Sprite_CheckDamageToAndFromLink(k);
-        if ((ushort)(link_x_coord - cur_sprite_x + 14) < 28 &&
-            (ushort)(link_y_coord - cur_sprite_y) < 28 &&
+        if ((ushort)(SpriteAim.LinkX - cur_sprite_x + 14) < 28 &&
+            (ushort)(SpriteAim.LinkY - cur_sprite_y) < 28 &&
             (countdown_for_blink | link_disable_sprite_damage) == 0)
         {
             link_auxiliary_state = 1;
@@ -1981,7 +1981,7 @@ public static partial class SpriteMain
     static void Trinexx_HandleShellCollision(int k) {
         ushort x = (ushort)(sprite_A[k] | sprite_B[k] << 8);
         ushort y = (ushort)(sprite_C[k] | sprite_G[k] << 8);
-        if ((ushort)(x - link_x_coord + 40) < 80 && (ushort)(y - link_y_coord + 16) < 64 &&
+        if ((ushort)(x - SpriteAim.LinkX + 40) < 80 && (ushort)(y - SpriteAim.LinkY + 16) < 64 &&
             (countdown_for_blink | link_disable_sprite_damage) == 0) {
             link_auxiliary_state = 1;
             link_give_damage = 8;
@@ -3007,7 +3007,7 @@ public static partial class SpriteMain
 
         if (Sprite_ReturnIfInactive(k))
             return;
-        t = kHelmasaurKing_Tab1[sprite_health[k] >> 2];
+        t = kHelmasaurKing_Tab1[Math.Min(sprite_health[k] >> 2, kHelmasaurKing_Tab1.Length - 1)];   // (a mod may give him more health than the 48 the table is for)
         sprite_C[k] = (byte)t;
         if (t == 3) {
             if (t != sprite_E[k]) {
@@ -3161,7 +3161,8 @@ public static partial class SpriteMain
 
     static void HelmasaurKing_ExplodeMask(int k) {  // 9e848c
         for (int j = 1; j < 16; j++)
-            sprite_state[j] = 0;
+            if (j != k)   // (the game's own is always 0; a mod's or a shuffled one may be any)
+                sprite_state[j] = 0;
         tmp_counter = 7;
         do {
             HelmasaurKing_SpawnMaskDebris(k);
@@ -3234,8 +3235,8 @@ public static partial class SpriteMain
 
     static void HelmasaurKing_AttemptDamage(int k) {
         if ((frame_counter & 7) == 0 &&
-            (ushort)(link_x_coord - cur_sprite_x + 36) < 72 &&
-            (ushort)(link_y_coord - cur_sprite_y + 40) < 64)
+            (ushort)(SpriteAim.LinkX - cur_sprite_x + 36) < 72 &&
+            (ushort)(SpriteAim.LinkY - cur_sprite_y + 40) < 64)
             Sprite_AttemptDamageToLinkPlusRecoil(k);
     }
 
@@ -3399,8 +3400,8 @@ public static partial class SpriteMain
 
             if (countdown_for_blink == 0 && sprite_anim_clock[k] != 0)
             {
-                if ((byte)(link_x_coord - BG2HOFS_copy2 - x + 12) < 24 &&
-                    (byte)(link_y_coord - BG2VOFS_copy2 + 8 - y + 8) < 16)
+                if ((byte)(SpriteAim.LinkX - BG2HOFS_copy2 - x + 12) < 24 &&
+                    (byte)(SpriteAim.LinkY - BG2VOFS_copy2 + 8 - y + 8) < 16)
                 {
                     is_hit = true;
                     link_actual_vel_x = 0;

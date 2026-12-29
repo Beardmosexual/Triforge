@@ -730,11 +730,11 @@ public static partial class Sprite
     // (port, both: a boss that waits for Link in another part of a mod's big room)
     public static bool Sprite_ReturnIfInactive(int k) =>
         sprite_state[k] != 9 || flag_unk1 != 0 || submodule_index != 0 ||
-        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0) || DungBigRoom.Asleep(k);
+        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0) || DungBigRoom.Asleep(k) || GameHost.Enemies.IsHeld(k);
 
     public static bool Sprite_ReturnIfPaused(int k) =>
         flag_unk1 != 0 || submodule_index != 0 ||
-        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0) || DungBigRoom.Asleep(k);
+        ((sprite_defl_bits[k] & 0x80) == 0 && sprite_pause[k] != 0) || DungBigRoom.Asleep(k) || GameHost.Enemies.IsHeld(k);
 
     // C: sprite_main.c:7904 Sprite_ReturnIfBossFinished
     public static bool Sprite_ReturnIfBossFinished(int k)
@@ -853,8 +853,8 @@ public static partial class Sprite
         OpenWorld.ForgetIfGone(k);   // port: what takes the slot next is of Link's area
     }
 
-    /// <summary>Port: the graphics a sprite draws with: its own, else its area's (null: the video memory's).</summary>
-    internal static Triforge.Snes.Ppu.AreaBank BankOf(int k) => GameHost.Enemies.OwnBank(k) ?? OpenWorld.SpriteBank(k);
+    /// <summary>Port: the graphics a sprite draws with: its own, else its room's or its area's (null: the video memory's).</summary>
+    internal static Triforge.Snes.Ppu.AreaBank BankOf(int k) => GameHost.Enemies.OwnBank(k) ?? RoomPictures.BankOf(k) ?? OpenWorld.SpriteBank(k);
 
     private static void ExecuteWithBankInner(int k)
     {
@@ -1044,8 +1044,9 @@ public static partial class Sprite
     {
         ItemOrigin.RunningSprite = k;   // port: where mods' items come from
         FarObjects.Begin(Sprite_GetX(k), Sprite_GetY(k));   // port: far from the console's screen, in a picture a mod's camera made larger
+        SpriteAim.Begin(k);   // port: mods, an enemy after a companion of Link's
         try { RunSingle(k); }
-        finally { FarObjects.End(); }
+        finally { SpriteAim.End(); FarObjects.End(); }
         ItemOrigin.RunningSprite = -1;
     }
 
@@ -1141,10 +1142,13 @@ public static partial class Sprite
         }
         if ((submodule_index | flag_unk1) == 0 && !DungBigRoom.Asleep(k))   // port: a boss that waits for Link (a mod's big room)
         {
-            if (sprite_delay_main[k] != 0) sprite_delay_main[k]--;
-            if (sprite_delay_aux1[k] != 0) sprite_delay_aux1[k]--;
-            if (sprite_delay_aux2[k] != 0) sprite_delay_aux2[k]--;
-            if (sprite_delay_aux3[k] != 0) sprite_delay_aux3[k]--;
+            if (!GameHost.Enemies.IsHeld(k))   // port: held by a mod, only its hurting goes on
+            {
+                if (sprite_delay_main[k] != 0) sprite_delay_main[k]--;
+                if (sprite_delay_aux1[k] != 0) sprite_delay_aux1[k]--;
+                if (sprite_delay_aux2[k] != 0) sprite_delay_aux2[k]--;
+                if (sprite_delay_aux3[k] != 0) sprite_delay_aux3[k]--;
+            }
 
             byte timer = (byte)(sprite_hit_timer[k] & 0x7f);
             if (timer != 0)
@@ -1578,7 +1582,7 @@ public static partial class Sprite
         //   SpritePrep_LoadProperties(k);
         //   sprite_state[k]++;            // 8 -> 9 (active)
         //   kSpritePrep_Main[sprite_type[k]](k);
-        SpriteMakers.Forget(k);   // port: put there by the game or a mod
+        SpriteMakers.Starts(k);   // port: put there by the game or a mod
         GameHost.Enemies.SpriteStarts(k, false);   // port: a game data's variant, by where it was put
         if (GameHost.Enemies.IsRemoved(k)) { if (sprite_state[k] == 8) sprite_state[k] = 0; return; }   // port: mods take a game sprite away (Game.Story.RemoveNpc); one already started in another slot (a boss moved) kept
         SpritePrep_LoadProperties(k);
@@ -1760,6 +1764,7 @@ public static partial class Sprite
             if (sprite_state[j] == 0)
             {
                 DungBigRoom.Spawned(j);   // port: a mod's big room: of the part of the sprite that makes it
+                RoomPictures.Spawned(j, k);
                 SetUpSpawned(j, k, what, ref info);
                 break;
             }
@@ -1818,6 +1823,7 @@ public static partial class Sprite
             sprite_state[k] = 0;   // port: the mods' sprites go with the game's
         for (int k = 9; k >= 0; k--)
             ancilla_type[k] = 0;
+        RoomPictures.Clear();
         ExtAncillaSlots.Clear();   // port: the extra ancilla and garnish slots go with the game's
         flag_is_ancilla_to_pick_up = 0;
         sprite_limit_instance = 0;
@@ -1866,6 +1872,7 @@ public static partial class Sprite
 
     public static bool Sprite_CheckIfScreenIsClear()
     {
+        if (DungBigRoom.OwnEnemiesOnly) return DungBigRoom.IsCleared(DungBigRoom.PartAsking, true);   // port: by a mod's big room's rules
         for (int i = 15; i >= 0; i--)
         {
             if (sprite_state[i] != 0 && (sprite_flags4[i] & 0x40) == 0)
@@ -1881,6 +1888,7 @@ public static partial class Sprite
 
     public static bool Sprite_CheckIfRoomIsClear()
     {
+        if (DungBigRoom.OwnEnemiesOnly) return DungBigRoom.IsCleared(DungBigRoom.PartAsking);   // port: by a mod's big room's rules
         for (int i = 15; i >= 0; i--)
         {
             if (sprite_state[i] != 0 && (sprite_flags4[i] & 0x40) == 0)
@@ -1947,9 +1955,9 @@ public static partial class Sprite
     public static void Link_SetupHitBox(ref SpriteHitBox hb)
     {
         hb.r3 = hb.r2 = 8;
-        ushort x = (ushort)(link_x_coord + 4);
+        ushort x = (ushort)(SpriteAim.LinkX + 4);
         hb.r0_xlo = (byte)x; hb.r8_xhi = (byte)(x >> 8);
-        ushort y = (ushort)(link_y_coord + 8);
+        ushort y = (ushort)(SpriteAim.LinkY + 8);
         hb.r1_ylo = (byte)y; hb.r9_yhi = (byte)(y >> 8);
     }
 
@@ -3052,6 +3060,7 @@ public static partial class Sprite
                 return (b != 8) && (b != 9);
         }
         if ((b == 8 || b == 9) && GameHost.Enemies.Wades(k)) return false;   // port: a mod's boss in water
+        if ((b == 8 || b == 9 || b == 0x20) && GameHost.Enemies.Flies(k)) return false;   // port: a mod's flier
         if (kSprite_Func5_Tab3[b] == 0) return false;
         if (sprite_tiletype >= 0x10 && sprite_tiletype < 0x14) return Entity_CheckSlopedTileCollision(x, y);
         if (sprite_tiletype == 0x44)
@@ -3467,9 +3476,9 @@ public static partial class Sprite
     {
         if (repulsespark_timer != 0) return;
         repulsespark_timer = 5;
-        int t = (byte)link_x_coord + player_oam_x_offset;
+        int t = (byte)SpriteAim.LinkX + player_oam_x_offset;
         repulsespark_x_lo = (byte)t;
-        t = (byte)link_y_coord + player_oam_y_offset + (t >> 8);
+        t = (byte)SpriteAim.LinkY + player_oam_y_offset + (t >> 8);
         repulsespark_y_lo = (byte)t;
         repulsespark_floor_status = link_is_on_lower_level;
         sound_effect_1 = (byte)(Misc.Link_CalculateSfxPan() | 5);
@@ -3479,8 +3488,8 @@ public static partial class Sprite
         if (link_is_running != 0)
         {
             int j = link_direction_facing >> 1;
-            int x = link_x_coord + (kPlayerActionBoxRun_XLo[j] | kPlayerActionBoxRun_XHi[j] << 8);
-            int y = link_y_coord + (kPlayerActionBoxRun_YLo[j] | kPlayerActionBoxRun_YHi[j] << 8);
+            int x = SpriteAim.LinkX + (kPlayerActionBoxRun_XLo[j] | kPlayerActionBoxRun_XHi[j] << 8);
+            int y = SpriteAim.LinkY + (kPlayerActionBoxRun_YLo[j] | kPlayerActionBoxRun_YHi[j] << 8);
             hb.r0_xlo = (byte)x; hb.r8_xhi = (byte)(x >> 8); hb.r1_ylo = (byte)y; hb.r9_yhi = (byte)(y >> 8); hb.r2 = hb.r3 = 16;
         }
         else
@@ -3490,14 +3499,14 @@ public static partial class Sprite
             {
                 if (Sign8(button_b_frames))
                 {
-                    int x = link_x_coord - 14, y = link_y_coord - 10;
+                    int x = SpriteAim.LinkX - 14, y = SpriteAim.LinkY - 10;
                     hb.r0_xlo = (byte)x; hb.r8_xhi = (byte)(x >> 8); hb.r1_ylo = (byte)y; hb.r9_yhi = (byte)(y >> 8); hb.r2 = 44; hb.r3 = 45; return;
                 }
                 else if (kPlayer_SetupActionHitBox_Tab4[button_b_frames] != 0) { hb.r8_xhi = 0x80; return; }
                 t = link_direction_facing * 8 + button_b_frames + 1;
             }
-            int xx = link_x_coord + (sbyte)(kPlayer_SetupActionHitBox_X[t] + player_oam_x_offset);
-            int yy = link_y_coord + (sbyte)(kPlayer_SetupActionHitBox_Y[t] + player_oam_y_offset);
+            int xx = SpriteAim.LinkX + (sbyte)(kPlayer_SetupActionHitBox_X[t] + player_oam_x_offset);
+            int yy = SpriteAim.LinkY + (sbyte)(kPlayer_SetupActionHitBox_Y[t] + player_oam_y_offset);
             hb.r0_xlo = (byte)xx; hb.r8_xhi = (byte)(xx >> 8); hb.r1_ylo = (byte)yy; hb.r9_yhi = (byte)(yy >> 8);
             hb.r2 = (byte)kPlayer_SetupActionHitBox_W[t]; hb.r3 = (byte)kPlayer_SetupActionHitBox_H[t];
         }
@@ -3507,8 +3516,8 @@ public static partial class Sprite
     {
         if (link_spin_attack_step_counter != 0 || Sign8(button_b_frames) || kPlayer_SetupActionHitBox_Tab4[button_b_frames] != 0) return;
         int t = link_direction_facing * 8 + button_b_frames + 1;
-        int x = link_x_coord + (sbyte)(kPlayer_SetupActionHitBox_X[t] + player_oam_x_offset);
-        int y = link_y_coord + (sbyte)(kPlayer_SetupActionHitBox_Y[t] + player_oam_y_offset);
+        int x = SpriteAim.LinkX + (sbyte)(kPlayer_SetupActionHitBox_X[t] + player_oam_x_offset);
+        int y = SpriteAim.LinkY + (sbyte)(kPlayer_SetupActionHitBox_Y[t] + player_oam_y_offset);
         int r;
         hb.r2 = (byte)kPlayer_SetupActionHitBox_W[t];
         if (hb.r2 - 2 >= 0) { r = Math.Min(6, hb.r2 - 2); hb.r2 -= (byte)r; x += r >> 1; }
@@ -3637,7 +3646,7 @@ public static partial class Sprite
             PrepareEnemyDrop(k, arg); return;
         }
         byte prize = (byte)(sprite_flags5[k] & 0xf);
-        if (prize-- != 0)
+        if (prize-- != 0 && !GameHost.Items.NoPrize(k))   // port: mods (a loot table in its place)
         {
             byte luck = item_drop_luck;
             if (luck != 0) { if (++luck_kill_counter >= 10) item_drop_luck = 0; if (luck == 1) { ForcePrizeDrop(k, prize, 1); return; } }
@@ -3686,8 +3695,22 @@ public static partial class Sprite
         damage_type_determiner = a < kSprite_Func14_Damage.Length ? kSprite_Func14_Damage[a] : (byte)0;
         if ((link_item_in_hand & 10) != 0) damage_type_determiner = 3;
         link_sword_delay_timer = 4; set_when_damaging_enemies = 16;
+        ByHand = true;
         Sprite_ApplyCalculatedDamage(k, 0x9d);
+        ByHand = false;
     }
+    /// <summary>Port: the blow being dealt is of the sword (or the hammer) in his hand, not of a beam (told with it, OnSpriteHit).</summary>
+    public static bool ByHand { get; private set; }
+    /// <summary>Port: what a weapon's damage class does to a kind of enemy (251 and up: it stuns, freezes and so on), for the AIs of mods.</summary>
+    internal static int DamageTo(int type, int cls)
+    {
+        if (type >= 0xD8) return 0;
+        int hurt = GameHost.Enemies.HurtLike((byte)type);
+        int di = cls * 8 | GameHost.Enemies.WeaponRow(hurt, cls, Get_enemy_damage_data(hurt * 16 | cls));
+        return GameHost.Items.WeaponDamage(di, kEnemyDamages[di]);
+    }
+    /// <summary>Port: the class a plain cut of a sword has.</summary>
+    internal static int SwordClass(int sword) => sword is >= 1 and <= 4 ? kSprite_Func14_Damage[sword - 1] : 0;
     public static void Sprite_ApplyCalculatedDamage(int k, int a)
     {
         if ((sprite_flags3[k] & 0x40) != 0 || sprite_type[k] >= 0xD8) return;
@@ -3702,6 +3725,7 @@ public static partial class Sprite
     }
     public static void Sprite_GiveDamage(int k, byte dmg, byte r0_hit_timer)
     {
+        dmg = GameHost.Enemies.Resisted(k, damage_type_determiner, (link_item_in_hand & 10) != 0, s_byThrown, dmg);   // port: a mod's strengths and weaknesses
         if (dmg == 249) { Sprite_Func18(k, GameHost.Items.PowderFairy); return; }   // port: Game.ItemFunctions
         if (dmg == 250) { Sprite_Func18(k, 0x8f); sprite_ai_state[k] = 2; sprite_z_vel[k] = 32; sprite_oam_flags[k] = 8; sprite_F[k] = 0; sprite_hit_timer[k] = 0; sprite_health[k] = 0; sprite_bump_damage[k] = 1; sprite_flags5[k] = 1; return; }
         if (dmg >= sprite_give_damage[k]) sprite_give_damage[k] = dmg;
@@ -3758,6 +3782,7 @@ public static partial class Sprite
         if (player_is_indoors == 0 && (outdoorMask < 0 || (Misc.GetRandomNumber() & outdoorMask) != 0)) return;
         int b = Ram.g_ram[0xB9C]; // BYTE(dung_secrets_unk1)
         if (b == 0) return;
+        if (b != 8 && GameHost.Items.NoSecret(player_is_indoors != 0 ? 5 : sprite_C[k] switch { 3 => 1, 2 => 2, 4 => 3, >= 6 => 6, _ => 4 })) return;   // port: mods (a loot table in its place)
         int own = GameHost.Items.SecretSprite(b);   // port: a mod's (Game.Items.Functions.SecretGives)
         if (own < 0 && b == 4) b = 19 + (Misc.GetRandomNumber() & 3);
         byte secretItem = own >= 0 ? (byte)own : (GameHost.Items.SecretItems ?? kSpawnSecretItems)[b - 1];   // port: the game data's own

@@ -332,7 +332,10 @@ public static partial class Sprite
     {  // 89b627
         int j;
         if ((j = garnish_countdown[k]) == 0x1e && (j = (submodule_index | flag_unk1)) == 0)
+        {
+            DungBigRoom.FloorFalls(Garnish_GetX(k), (ushort)(Garnish_GetY(k) - 16) + 1);   // port: a mod's big room: to be mended
             Dungeon.Dungeon_UpdateTileMapWithCommonTile(Garnish_GetX(k), (ushort)(Garnish_GetY(k) - 16), 4);
+        }
         j >>= 3;
         ushort x = (ushort)(Garnish_GetX(k) + kCrumbleTile_XY[j] - BG2HOFS_copy2);
         ushort y = (ushort)(Garnish_GetY(k) + kCrumbleTile_XY[j] - BG2VOFS_copy2);

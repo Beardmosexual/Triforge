@@ -27,23 +27,57 @@ One cutscene runs at a time; starting one while another runs queues it after.
 |---|---|
 | `Cutscene()` | A new cutscene, empty: add its steps, then play it. |
 
+**Properties**
+
+| Member | What it does |
+|---|---|
+| `bool CanSkip { get; set; }` | The player can skip it: he holds [GameCutscenes.SkipButton](GameCutscenes). All its actions run nevertheless, and everybody stands where they would (false). |
+| `int Clock { get; }` | Frames since it began (a part of a scene: since the scene did). |
+| `Action<bool> Ended { get; set; }` | It is over; true: the player skipped it. |
+| `bool KeepsLinkSafe { get; set; }` | Nothing hurts Link while it runs (false). |
+
 **Methods**
 
 | Member | What it does |
 |---|---|
+| `Cutscene Ask(string question, params (string, Action<Cutscene>)[] answers)` | Asks the player, with two or three answers, and goes on with the steps of the one he picked. A scene skipped stops here. |
+| `Cutscene At(int frame)` | Waits until so many frames after it began. A moment that is over already does not wait. |
+| `Cutscene AtBeat(double beat)` | Waits for a beat of the music, counted from 0; parts of a beat too (3.5). [Cutscene.Music](Cutscene) or [Cutscene.Beats](Cutscene) comes first. |
+| `Cutscene Bars(double height = 0.12, int frames = 30)` | Black bars at the top and the bottom, each that part of the picture's height (0.12), as in a film; the HUD goes away with them. 0: gone again. They go by themselves when the scene is over. It does not wait for them. |
+| `Cutscene Beats(double beatsPerMinute, int firstBeat = 0)` | Counts beats from here, for music the mod started by itself: beat 0 is in `firstBeat` frames. |
 | `Cutscene Camera(params CameraShot[] shots)` | Leads the camera through shots, each with its place, time and zoom, in one smooth curve ([GameCamera.Play](GameCamera)), and waits until it is at the last one. |
 | `Cutscene CameraBack(int speed = 2)` | The camera goes back to Link, and the step waits until it is there. |
+| `Cutscene CameraOn(SceneActor who, int speed = 2)` | The camera stays on somebody who moves, until the next step that moves it ([Cutscene.CameraBack](Cutscene): to Link). |
 | `Cutscene CameraTo(int x, int y, int speed = 2)` | Moves the camera to center world point (x, y), and waits until it is there (or as far as it goes). |
+| `Cutscene Caption(string text, int frames = 120)` | Words at the bottom of the picture for so many frames, without a box and without a button: what is told, or sung. It waits until they are gone; beside other steps: in [Cutscene.Meanwhile](Cutscene). |
 | `Cutscene Do(Action action)` | Runs an action of the mod (spawn a sprite, play a sound, give an item...). |
+| `Cutscene Emote(SceneActor who, SceneEmote emote, int frames = 50)` | A sign pops up over somebody's head for so many frames. |
+| `Cutscene Emote(SceneActor who, ModImage picture, int frames = 50)` | A picture of the mod's own pops up over somebody's head. |
 | `Cutscene Face(Facing facing)` | Link turns to face a direction. |
+| `Cutscene Face(SceneActor who, Facing facing)` | Somebody turns that way. |
+| `Cutscene Face(SceneActor who, SceneActor other)` | Somebody turns to somebody else. |
+| `Cutscene Fade(double to = 1, int frames = 40, uint color = 0xFF000000)` | The world goes into a color, 1 all of it, 0 as it was, and it waits until it has. Texts stay to be read. `to`: How much of the color: 0 to 1. `frames`: How long it takes. `color`: 0xAABBGGRR; black when left out. |
+| `Cutscene Jump(SceneActor who, int height = 12, int frames = 20)` | Somebody leaps up where he is (not Link). |
+| `Cutscene Meanwhile(Action<Cutscene> part)` | A part that begins now and goes on beside the steps after it. The scene ends when it is over too. |
+| `Cutscene Music(MusicTrack track, double beatsPerMinute = 120, int firstBeat = 0)` | Starts a piece of the game's music, and counts its beats from here ([Cutscene.AtBeat](Cutscene)). `track`: What is played. `beatsPerMinute`: How fast it goes. `firstBeat`: Frames until its first beat. |
+| `Cutscene Over(int frames, Action<double> action)` | Runs an action each frame, for so many frames: how much of it is over, 0 to 1. Skipped, it runs once more with 1. |
 | `Cutscene Press(Buttons buttons, int frames = 1)` | Holds buttons for a few frames (B: a sword swing, A: talk or lift, Y: the item...). |
+| `Cutscene Put(SceneActor who, int x, int y)` | Somebody is there at once. |
+| `Cutscene Release(SceneActor who)` | The scene has no more for him: a companion goes back to what he was told, beside the steps after it. |
+| `Cutscene Safe(bool safe = true)` | [Cutscene.KeepsLinkSafe](Cutscene), to say among its steps. |
 | `Cutscene Say(string text)` | Shows a text of the mod's own (registered once) and waits until it is closed. |
 | `Cutscene Say(MessageId message)` | Shows a text (a game message's number or a mod's text's Id, [Message.Id](Message)) and waits until the player closed it. |
+| `Cutscene Shake(int frames = 40)` | The ground shakes for so many frames. It does not wait. |
+| `Cutscene Skippable(bool can = true)` | [Cutscene.CanSkip](Cutscene), to say among its steps. |
 | `void Start()` | Runs the cutscene from its first step (after the one running, if any); it can be run again later. |
+| `Cutscene Then(Action<Cutscene> steps)` | Steps chosen only when it comes there: by what the player did, who is with him, what was answered. |
+| `Cutscene Together(params Action<Cutscene>[] parts)` | Several parts at the same time, each with steps of its own; it goes on once all of them are over. `var (tobias, mira) = (ctx.AddCompanion("tobias", "Tobias"), ctx.AddCompanion("mira", "Mira")); new Cutscene().Together( a => a.Walk(tobias, 600, 400).Emote(tobias, SceneEmote.Surprise), b => b.Wait(20).Walk(mira, 640, 400).Say("There he is!"), c => c.CameraTo(620, 380));` |
 | `Cutscene Wait(int frames)` | Waits `frames` frames (60 a second). |
 | `Cutscene WaitUntil(Func<bool> condition)` | Waits until a condition holds (checked every frame). |
 | `Cutscene Walk(int x, int y)` | Link walks to world point (x, y) (his top left), the game's way; he stops if he cannot go on. |
+| `Cutscene Walk(SceneActor who, int x, int y, int speed = 16)` | Somebody walks straight there (his top left, world pixels), at so many 1/16 pixels a frame. Link: his own way of walking. |
 | `Cutscene WalkBy(int dx, int dy)` | Link walks by (dx, dy) pixels from where he is when the step starts. |
+| `Cutscene WalkBy(SceneActor who, int dx, int dy, int speed = 16)` | Somebody walks so far from where he is then. |
 | `Cutscene Zoom(double zoom, int frames = 30)` | Brings the camera nearer or farther away ([GameCamera.ZoomTo](GameCamera); 1: as the game has it), and waits until it is there. |
 
-**Types used here:** [Buttons](Buttons), [CameraShot](CameraShot), [Facing](Facing), [MessageId](MessageId)
+**Types used here:** [Buttons](Buttons), [CameraShot](CameraShot), [Facing](Facing), [MessageId](MessageId), [ModImage](ModImage), [MusicTrack](MusicTrack), [SceneActor](SceneActor), [SceneEmote](SceneEmote)

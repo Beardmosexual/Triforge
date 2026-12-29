@@ -27,6 +27,7 @@ A sprite of one's own made from one of the game's types (the GD Editor's Duplica
 | `int? PrizePack { get; set; }` | Its prize pack (0-7; null: its type's). |
 | `double? Scale { get; set; }` | Its size: 1.00 the game's, 0.25 to 4 (its picture and its hit box, as [Actor.Scale](Actor); null: its type's). |
 | `int? Speed { get; set; }` | Its speed (1/16 of its type's per 16: 16 the same, 32 twice; null: its type's). |
+| `IList<Trait> Traits { get; }` | Its traits ([Trait](Trait)), on top of its numbers. |
 
 **Methods**
 
@@ -38,4 +39,4 @@ A sprite of one's own made from one of the game's types (the GD Editor's Duplica
 | `static void ClearAreaPlace(AreaId area, int x, int y)` | The sprite at tile (x, y) of an area the game's again. |
 | `static void ClearRoomPlace(RoomId room, int x, int y)` | The sprite at tile (x, y) of a room the game's again. |
 
-**Types used here:** [AreaId](AreaId), [ILook](ILook), [RoomId](RoomId), [SpriteId](SpriteId)
+**Types used here:** [AreaId](AreaId), [ILook](ILook), [RoomId](RoomId), [SpriteId](SpriteId), [Trait](Trait)

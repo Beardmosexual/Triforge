@@ -34,6 +34,7 @@ The game's sound effects and music, and the mods' sounds.
 
 | Member | What it does |
 |---|---|
+| `bool CancelEffect(SoundEffect effect)` | Takes back a sound effect that the game or a mod asked for in this frame: it is not heard. True when it was asked for. Also from Game.Events.Frame.Ended, for what the game asked as it ran. To keep one away whenever it comes, or to have another in its place: `Game.Events.Sound.EffectPlaying`. |
 | `SoundBus CreateBus(ModContext ctx, string name = null)` | A sound bus for the mod's own processing (reverb, echo...) of chosen game sounds: see [SoundBus](SoundBus). Up to 4 buses are open at once, among all the mods; null when none is left (logged). Its name is for the logs (null: the mod's id). |
 | `void FadeOutMusic()` | The music fades out, as the game's does. |
 | `bool HasRecording(int track)` | The player's music pack has a recording of this number (false without a pack). |

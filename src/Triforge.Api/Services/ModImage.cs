@@ -61,6 +61,9 @@ public sealed class ModImage
 
     // a picture the engine made
     internal ModImage(Ppu.ExtImage pixels) => (Pixels, FrameWidth, FrameHeight) = (pixels, pixels.Width, pixels.Height);
+    // the same cut in other frames
+    private ModImage(Ppu.ExtImage pixels, int frameWidth, int frameHeight) => (Pixels, FrameWidth, FrameHeight) =
+        (pixels, frameWidth > 0 ? Math.Min(frameWidth, pixels.Width) : pixels.Width, frameHeight > 0 ? Math.Min(frameHeight, pixels.Height) : pixels.Height);
 
     // ---- Making pictures from pictures: a mod's sprites built from the game's own graphics
 
@@ -80,8 +83,8 @@ public sealed class ModImage
         return r;
     }
 
-    // The same with each pixel's own alpha, for the pictures made from this one.
-    private uint[] SoftPixels()
+    /// <summary>The same with each pixel's own alpha: for a picture with soft edges or see-through parts.</summary>
+    public uint[] SoftPixels()
     {
         var r = GetPixels();
         if (Pixels.Alpha is { } alpha)
@@ -251,9 +254,17 @@ public sealed class ModImage
         return new ModImage(ow, oh, o);
     }
 
-    /// <summary>Loads a PNG file; frameWidth / frameHeight cut it into frames (0 = the whole picture).</summary>
+    /// <summary>
+    /// Loads a PNG file; frameWidth / frameHeight cut it into frames (0 = the whole picture). A drawing of Aseprite (.aseprite, .ase) too:
+    /// the layers it shows, in its own frames (its animations: <see cref="AsepriteFile"/>).
+    /// </summary>
     public static ModImage Load(string path, int frameWidth = 0, int frameHeight = 0)
     {
+        if (AsepriteFile.IsOne(path))
+        {
+            var drawn = AsepriteReader.Read(File.ReadAllBytes(path)).Strip(null);
+            return frameWidth <= 0 && frameHeight <= 0 ? drawn : new ModImage(drawn.Pixels, frameWidth, frameHeight);
+        }
         if (Decoder == null)
             throw new InvalidOperationException("Pictures can only be loaded once the game window exists");
         using var f = File.OpenRead(path);
