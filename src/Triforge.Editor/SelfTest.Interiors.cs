@@ -188,9 +188,38 @@ internal static partial class SelfTest
                 var reopened=new MainWindow(new GameDataChoice("Village","",w.DataPath)){Width=1400,Height=860};
                 reopened.Show();Pump(reopened.Ready);Wait();
                 Check(reopened.BookModel.ToJson()==w.BookModel.ToJson(),"Reopen edited NPCs and transfers in editor");
+                Pump(reopened.GoToMap(MapKind.Field, 1)); Wait();
+                reopened.TestKey(Avalonia.Input.Key.S); Wait(); reopened.FitMap(); Wait();
+                var door = new PixelPoint(lots[0].Door, lots[0].Front);
+                var linkedRoom = reopened.BookModel.Events.First(e => e.Map == EventBook.FieldKey(1) && e.X == door.X && e.Y == door.Y)
+                    .Pages[0].Commands.First(c => c.Op == "transfer").Arg(1);
+                var onRoof = new PixelPoint(door.X, door.Y - 2);
+                reopened.MapGrid.TestPress(onRoof, false); reopened.MapGrid.TestRelease(onRoof); Wait();
+                Snap(reopened, Path.Combine(folder, "inspect-building.png"));
+                Button InspectAction(string label) => reopened.GetVisualDescendants().OfType<Button>()
+                    .FirstOrDefault(b => b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b) == label);
+                var visit = InspectAction("Open interior");
+                Check(visit != null && InspectAction("Change finish") != null, "Inspect the building away from its door");
+                InspectAction("Change finish").RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Wait();
+                Check(reopened.Shapes is { BuildWorkspace: true } build && build.HouseTool.SelectedIndex == 7 && !reopened.Unsaved,
+                    "Inspector opens a finish preview without changing the house");
+                reopened.TestKey(Avalonia.Input.Key.Escape); Wait();
+                reopened.TestKey(Avalonia.Input.Key.S); Wait();
+                reopened.MapGrid.TestPress(onRoof, false); reopened.MapGrid.TestRelease(onRoof); Wait();
+                visit = InspectAction("Open interior");
+                visit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                for (int n = 0; n < 150 && (reopened.RoomBusy || reopened.OpenNode?.Kind != MapKind.Room); n++) Pump(Task.Delay(20));
+                Wait();
+                Check(reopened.OpenNode?.Kind == MapKind.Room && reopened.OpenNode.Id == linkedRoom && !reopened.Unsaved, "Building opens the correct linked room without an edit");
                 Pump(reopened.LocateStory(shop.Id));Wait();
                 Check(reopened.OpenNode.Kind==MapKind.Room && reopened.ChosenEventTitle=="Mira","Locate selects the edited shopkeeper in the linked room");
                 Snap(reopened,Path.Combine(folder,"merchant-room.png"));
+                var toShop = reopened.GetVisualDescendants().OfType<Button>().FirstOrDefault(b =>
+                    b.IsEffectivelyVisible && Avalonia.Automation.AutomationProperties.GetName(b)?.Contains("NPC Studio") == true);
+                Check(toShop != null, "Shopkeeper offers NPC Studio in the map inspector");
+                toShop.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Wait();
+                Check(reopened.GetVisualDescendants().Any(c => c.Name == $"NpcCard{shop.Id}" && c.IsEffectivelyVisible),
+                    "Map inspector opens the matching NPC roster");
                 reopened.Close();
                 return;
             }

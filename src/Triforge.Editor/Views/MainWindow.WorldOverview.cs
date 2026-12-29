@@ -43,6 +43,7 @@ public sealed partial class MainWindow
             if(_overview!=null)return;
             if(_openPicture==null || _painting || _picking || _committingPaint)
             {OverviewTab.IsChecked=false;return;}
+            _inspector?.Close();
             _editorTab.IsChecked=false;
             _overview=new OverviewPanel(this);
             _pages.Children[0].IsVisible=false;

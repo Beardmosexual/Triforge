@@ -496,6 +496,7 @@ public sealed partial class MainWindow
     private void BuildEditPanel()
     {
         if (_typesView && _open?.Kind == MapKind.Area) { TileCard(); return; }
+        if (!HasSelection && _chosenEvent == null && _chosenItem == null && _inspectCell is { } cell && CellCard(cell)) return;
         if (_selEvents.Count + _selItems.Count > 1 || _selTiles != null && _selEvents.Count + _selItems.Count > 0 || _selTiles is { Width: > 1 } or { Height: > 1 })
         {
             ChoicePanel();
@@ -506,7 +507,7 @@ public sealed partial class MainWindow
         {
             _editHost.Children.Clear();
             _overlay.Children.Clear();
-            _editHost.Children.Add(Head("Chosen"));
+            _editHost.Children.Add(Head($"Room piece · Layer {_chosenItem.Layer + 1}"));
             _editHost.Children.Add(RoomCard(_chosenItem));
             // a chest's content, a pot's secret: its event at the piece's place
             foreach (var ev in _events.Where(e => e.Source is RmChest or RmSecret && _chosenItem.Contains(e.Px >= 0 ? e.Px : e.X * 16 + 8, e.Py >= 0 ? e.Py : e.Y * 16 + 8)))
@@ -518,7 +519,13 @@ public sealed partial class MainWindow
             if (_chosenItem.Kind == RoomItemKind.Object && _ro.Get(_open.Id).Objects[_chosenItem.Layer][_chosenItem.Index] is var pot && RoomObjectBytes.IsPot(pot)
                 && RoomObjectBytes.PotPlace(pot, _chosenItem.Layer) is var place && _rm.Secrets(_open.Id).All(s => s.Position != place))
                 PotEdit(new RmSecret(place, 0));
-            _editHost.Children.Add(Muted("Arrows move it, Shift+arrows change a stretchable piece's size, Del deletes it."));
+            _editHost.Children.Add(Muted("Drag or use the arrow keys to move. Shift+arrows resize stretchable pieces."));
+            if (_roomHit is { } hit && _chosenItem.Contains(hit.X * 8 + 4, hit.Y * 8 + 4))
+            {
+                AtPoint(EventCell(hit));
+                RoomAtPoint(hit);
+                PlaceActions(EventCell(hit), false);
+            }
             return;
         }
         BuildEventPanel();
@@ -700,11 +707,14 @@ public sealed partial class MainWindow
         _routed = '\0';
         switch (routed)
         {
-            case 'b' or 'm' or 'h': _routed = routed; SelectReleased(c); _routed = '\0'; return;
+            case 'b' or 'm' or 'h':
+                _routed = routed; SelectReleased(c); _routed = '\0';
+                if (routed == 'b' || routed == 'm' && _moveFrom == c) RevealChoice(c);
+                return;
             case 'x': EraseRelease(); return;
             case 'e': EventReleased(EventCell(c)); return;
             case 'j': EndGroup(c); return;
-            case 'r': RoomReleased(c); return;
+            case 'r': RoomReleased(c); if (_tool == PaintTool.Select && _roomDragFrom == c) RevealChoice(c); return;
             case 't': break;
             default: return;
         }

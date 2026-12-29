@@ -124,6 +124,7 @@ public sealed partial class MainWindow
     private void ArrangeWorkspace()
     {
         bool paint=Shapes is {Inline:true};
+        if ((paint || GeneratorsOpen) && InspectorVisible) HideInspector(false);
         StampMode.IsChecked=!paint && !GeneratorsOpen;
         bool generating=paint && Shapes.AreaGenerator;
         bool building=paint && Shapes.BuildWorkspace;

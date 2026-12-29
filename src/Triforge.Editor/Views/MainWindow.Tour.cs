@@ -19,7 +19,7 @@ public sealed partial class MainWindow
     private static readonly (string Target, string Title, string Text)[] kTour =
     {
         ("map", "Your first playable map", "Stamp places exact tiles. Paint draws paths, water and trees. Build places structures on your own fields. Generate previews larger changes. Try a guided edit below or choose Next for a tour."),
-        ("layers", "Ground, overhead and interactions", "Lower layer (F5) draws ground. Upper layer (F6) adds roofs and tree tops. Events (F7) places people, doors and chests. Double-click an event to edit it."),
+        ("layers", "Ground, overhead and interactions", "Lower layer (F5) draws ground. Upper layer (F6) adds roofs and tree tops. Inspect (S) shows actions for a tile or object. Events (F7) shows people, doors and chests. F4 hides the inspector."),
         ("tabs", "Tiles and objects", "Choose a tile or drag across several. Stamp draws them on your map. Right-drag on the map to sample tiles. For a house with a working door, use Build and enable Generate interiors."),
         ("tools", "Drawing and undo", "Use the pencil, shapes or fill. Try Ctrl+Z to undo and Ctrl+Y to redo. In Paint, check whether a stroke applies on release or stays in a draft. Apply changes the map. Ctrl+S saves the project."),
         ("tree", "Find a map", "Find map (Ctrl+O) shows thumbnails. Right-click a map for properties and copies. World Overview shows nearby maps and connections. Story Overview shows events, characters and puzzles."),
@@ -163,7 +163,7 @@ public sealed partial class MainWindow
         }),
         ("Drawing (the lower and upper layers)", new[]
         {
-            ("B / P", "The pencil"), ("R / O / G / E", "Rectangle, ellipse, fill, eraser"), ("S / V / A", "Select: a rectangle of tiles to copy, cut, move"),
+            ("B / P", "The pencil"), ("R / O / G / E", "Rectangle, ellipse, fill, eraser"), ("S / V / A", "Inspect a tile or object. Drag to select a region."),
             ("Right click (drag)", "Take the tiles under the mouse as the brush"), ("Shift + click", "A straight line"),
         }),
         ("The events (F7)", new[]
@@ -177,7 +177,7 @@ public sealed partial class MainWindow
             ("F / Ctrl+0", "The whole map in the window"), ("+ / - / Ctrl+1...4", "Zoom"), ("Ctrl+G", "The grid"), ("Middle drag / Space + drag", "Move the view"), ("H", "Hide or show the marks"), ("K", "Where the doors lead (the links)"),
             ("C", "An area's tile types / a room's walls and floors"), ("L", "A room's layers"), ("N", "The areas beside"), ("Ctrl + arrows", "The map beside, in that way"), ("Alt + Left", "Back to the map before"),
         }),
-        ("Windows", new[] { ("Enter / F4", "The Inspector: the settings of what is chosen"), ("M", "The map's details"), ("Ctrl+O", "Go to a map"), ("Tab", "A dungeon's floor plan (a room open)") }),
+        ("Windows", new[] { ("F4", "Show or hide the inspector"), ("M", "The map's details"), ("Ctrl+O", "Go to a map"), ("Tab", "A dungeon's floor plan (a room open)") }),
         ("Everything", new[]
         {
             ("Ctrl+Z / Ctrl+Y", "Undo, redo (Ctrl+Shift+Z too)"), ("Ctrl+S / Ctrl+Shift+S", "Save, save as a new game data"), ("F9", "Test play: a new game, Link on his start tile"), ("F8", "The database"),

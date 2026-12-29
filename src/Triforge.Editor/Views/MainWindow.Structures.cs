@@ -8,6 +8,8 @@ namespace Triforge.Editor.Views;
 
 public sealed partial class MainWindow
 {
+    private static bool CanChangeRoof(int kind, int finish) => kind < 2 && finish is not (1 or 2);
+
     internal sealed partial class ShapeWindow
     {
         private bool Building=>Style=="Structures";
@@ -277,7 +279,7 @@ public sealed partial class MainWindow
                         if(kind is 9 or 11){connect.Add(h.Id);if(kind==11)populate.Add(h.Id);continue;}
                         if(kind==12)
                         {
-                            if(h.Kind<2 && h.Finish is not (1 or 2))
+                            if(CanChangeRoof(h.Kind, h.Finish))
                                 present[h.Id]=h with{Roof=b.Roof>0?b.Roof:1+Fleck(h.X,h.Front,19)%3};
                             continue;
                         }

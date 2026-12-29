@@ -101,6 +101,7 @@ public sealed partial class MainWindow
     /// <summary>The Edit tab's thing (the first chosen) and the marks, after the choice changed.</summary>
     private void SyncChosen()
     {
+        _inspectCell = _roomHit = null;
         _chosenEvent = _selEvents.FirstOrDefault();
         _evCell = _chosenEvent != null ? new PixelPoint(_chosenEvent.X, _chosenEvent.Y) : null;
         _chosenItem = _selItems.FirstOrDefault();
@@ -228,6 +229,7 @@ public sealed partial class MainWindow
             _map.Band = null;
             if (_bandAdd && r.Width == 1 && r.Height == 1) { ChooseUnder(c, true); return; }
             ChooseInside(r);
+            if (!HasSelection && r.Width == 1 && r.Height == 1 && !_bandAdd) InspectCell(c);
             return;
         }
         if (_routed == 'm')

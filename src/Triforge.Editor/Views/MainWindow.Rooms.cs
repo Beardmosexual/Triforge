@@ -168,7 +168,15 @@ public sealed partial class MainWindow
             RenderOptions.SetBitmapInterpolationMode(img, Avalonia.Media.Imaging.BitmapInterpolationMode.None);
             picture.Child = img;
         }
-        var del = new Button { Content = new TextBlock { Text = "✕", Foreground = Ui.Bad, FontWeight = FontWeight.Bold }, Padding = new Thickness(9, 6), Classes = { "flat" }, VerticalAlignment = VerticalAlignment.Top };
+        else if (_map.Bitmap is { } map && item.X >= 0 && item.Y >= 0 && item.W > 0 && item.H > 0 &&
+                 item.X + item.W <= map.PixelSize.Width && item.Y + item.H <= map.PixelSize.Height)
+        {
+            var thumb = new Image { Source = new CroppedBitmap(map, new PixelRect(item.X, item.Y, item.W, item.H)),
+                Width = 46, Height = 46, Stretch = Stretch.Uniform };
+            RenderOptions.SetBitmapInterpolationMode(thumb, BitmapInterpolationMode.None);
+            picture.Child = thumb;
+        }
+        var del = new Button { Content = new TextBlock { Text = "Delete", Foreground = Ui.Bad, FontWeight = FontWeight.Bold }, Padding = new Thickness(9, 6), Classes = { "flat" }, VerticalAlignment = VerticalAlignment.Top };
         ToolTip.SetTip(del, "Delete it (Del)");
         del.Click += (_, _) => DeleteRoomItem();
         var title = new StackPanel

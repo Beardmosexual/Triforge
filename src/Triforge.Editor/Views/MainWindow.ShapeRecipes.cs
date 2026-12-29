@@ -6,6 +6,9 @@ namespace Triforge.Editor.Views;
 
 public sealed partial class MainWindow
 {
+    // Mountain looks use a different animated graphics bank.
+    private bool LakeAvailable => (LookArea & 63) is not (3 or 5 or 7);
+
     internal sealed partial class ShapeWindow
     {
         private int[] _local = Array.Empty<int>();
@@ -55,7 +58,7 @@ public sealed partial class MainWindow
             if(!_w.UpperPainting)
             {
                 // Mountain looks use a different animated graphics bank.
-                if((area & 63) is not (3 or 5 or 7)) _styles.Add("Lake");
+                if(_w.LakeAvailable) _styles.Add("Lake");
                 _styles.Add("Cliff");
             }
             if(_trees.Count>0)_styles.Add("Grove");

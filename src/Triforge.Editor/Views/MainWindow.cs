@@ -172,6 +172,7 @@ public sealed partial class MainWindow : Window
 
         var body = new DockPanel();
         body.Children.Add(Docked(_paintHost = new Panel { Children = { LeftColumn() } }, Dock.Left));
+        body.Children.Add(Docked(BuildInspector(), Dock.Right));
         body.Children.Add(mapArea);
 
         var root = new DockPanel { Background = Ui.Bg };
@@ -314,6 +315,14 @@ public sealed partial class MainWindow : Window
             if(Shapes is {BuildWorkspace:true} builder)builder.HouseTool.SelectedIndex=13;
             return;
         }
+        if (!SelfTesting && first != null && Environment.GetCommandLineArgs().Contains("--inspect"))
+        {
+            await Open(first);
+            InspectMode();
+            _mapScroll.UpdateLayout();
+            FitMap();
+            return;
+        }
         if (first != null) Select(first);
         Avalonia.Threading.Dispatcher.UIThread.Post(TourOnFirstStart, Avalonia.Threading.DispatcherPriority.Background);
     }
@@ -326,7 +335,7 @@ public sealed partial class MainWindow : Window
     {
         int request = ++_request;
         if (_open != n) { LeaveAfter(); if (_mirrorView) { _mirrorView = false; _mirrorBonks = null; _map.Overlay = null; } _typeCell = null; if (n.Kind != MapKind.Area) _typesView = false; }
-        if (_open != n) { _evCell = null; _chosenEvent = null; _chosenItem = null; _items = new(); _roomCell = null; _pieces = new(); _selEvents.Clear(); _selItems.Clear(); _selTiles = null; _map.Chosen = null; ResetLayers(); }
+        if (_open != n) { _inspectCell = _roomHit = null; _inspectScroll.Offset = default; _evCell = null; _chosenEvent = null; _chosenItem = null; _items = new(); _roomCell = null; _pieces = new(); _selEvents.Clear(); _selItems.Clear(); _selTiles = null; _map.Chosen = null; ResetLayers(); }
         _open = n;
         for (var p = n.Parent; p != null; p = p.Parent) _treeOpen.Add(OpenKeyOf(p));   // (the map open shown in the tree)
         RefreshTree();
@@ -774,7 +783,11 @@ public sealed partial class MainWindow : Window
     /// <summary>Shows a tab of the side column: Place (the palette), Edit (what is chosen on the map), Map (the map itself).</summary>
     public void ShowTab(SideTab t)
     {
+        if (t == SideTab.Place && InspectorVisible) t = SideTab.Edit;
+        if (_tab != t) _inspectScroll.Offset = default;
         _tab = t;
+        _selectionTab.IsChecked = t == SideTab.Edit;
+        _detailsTab.IsChecked = t == SideTab.Map;
         foreach (var (k, b) in _tabButtons) b.IsChecked = k == t;
         // (the palette is always at the left; Edit and Map are the Inspector's)
         if (t != SideTab.Place) _inspectScroll.Content = t == SideTab.Edit ? _editHost : _mapHost;
@@ -872,6 +885,11 @@ public sealed partial class MainWindow : Window
         if (t is PaintTool.Rectangle or PaintTool.Ellipse or PaintTool.Fill or PaintTool.Eraser or PaintTool.Terrain or PaintTool.Surface) _placing = null;
         if (t != PaintTool.Select && _band != null) { _band = null; _map.Band = null; }
         if (t != PaintTool.Pencil) { _doorBrush = false; _templateBrush = null; }
+        if (t != PaintTool.Select)
+        {
+            ForgetInspectCell();
+            if (_inspectDock.IsVisible && _tab == SideTab.Edit) HideInspector(false);
+        }
         _tool = t;
         SurfacePicker.IsVisible=t==PaintTool.Surface;
         if (_layer != EditLayer.Events) _lastDrawTool = t;
@@ -1042,11 +1060,11 @@ public sealed partial class MainWindow : Window
             else if (e.Key == Key.F9) { _ = TestPlay(); e.Handled = true; }
             else if (e.Key == Key.F5) { SetLayer(EditLayer.Lower); e.Handled = true; }
             else if (e.Key == Key.F6) { SetLayer(EditLayer.Upper); e.Handled = true; }
-            else if (e.Key == Key.F7) { SetLayer(EditLayer.Events); e.Handled = true; }
-            else if (e.Key == Key.F4) { if (_inspector != null) _inspector.Close(); else OpenInspector(SideTab.Edit); e.Handled = true; }
+            else if (e.Key == Key.F7) { ChooseMapLayer(EditLayer.Events); e.Handled = true; }
+            else if (e.Key == Key.F4) { ToggleInspector(); e.Handled = true; }
             else if (e.Key == Key.Enter && HasSelection) { OpenChosen(); e.Handled = true; }
             else if (e.Key is Key.Delete or Key.Back) { DeleteChosen(); e.Handled = true; }
-            else if (e.Key is Key.V or Key.S or Key.A) { SetTool(PaintTool.Select); e.Handled = true; }
+            else if (e.Key is Key.V or Key.S or Key.A) { InspectMode(); e.Handled = true; }
             else if (e.Key is Key.B or Key.P) { SetTool(PaintTool.Pencil); e.Handled = true; }
             else if (e.Key == Key.R) { SetTool(PaintTool.Rectangle); e.Handled = true; }
             else if (e.Key == Key.O) { SetTool(PaintTool.Ellipse); e.Handled = true; }
@@ -1061,7 +1079,7 @@ public sealed partial class MainWindow : Window
             else if (e.Key == Key.H) { ShowMarks(!_showMarksInTiles); e.Handled = true; }
             else if (e.Key is Key.D1 or Key.NumPad1) { SetLayer(EditLayer.Lower); e.Handled = true; }
             else if (e.Key is Key.D2 or Key.NumPad2) { SetLayer(EditLayer.Upper); e.Handled = true; }
-            else if (e.Key is Key.D3 or Key.NumPad3) { SetLayer(EditLayer.Events); e.Handled = true; }
+            else if (e.Key is Key.D3 or Key.NumPad3) { ChooseMapLayer(EditLayer.Events); e.Handled = true; }
             else if (e.Key == Key.M) { OpenInspector(SideTab.Map); e.Handled = true; }
             else if (e.Key is Key.OemPlus or Key.Add) { StepZoom(1); e.Handled = true; }
             else if (e.Key is Key.OemMinus or Key.Subtract) { StepZoom(-1); e.Handled = true; }
@@ -1346,7 +1364,11 @@ public sealed partial class MainWindow : Window
 
     private void GoTo(PixelPoint c)
     {
-        var ev = _events.FirstOrDefault(e => e.X == c.X && e.Y == c.Y && e.Leads);
+        GoToEvent(_events.FirstOrDefault(e => e.X == c.X && e.Y == c.Y && e.Leads));
+    }
+
+    private void GoToEvent(MapEvent ev)
+    {
         if (ev == null || Find(Maps, ev.ToKind, ev.To) is not { } node) return;
         _cameFrom = ev with { To = _open?.Id ?? -1, ToKind = _open?.Kind ?? MapKind.Folder };
         Select(node);

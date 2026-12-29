@@ -9,25 +9,6 @@ namespace Triforge.Editor.Views;
 
 public sealed partial class MainWindow
 {
-    private Control InspectorContext()
-    {
-        var name = new TextBlock { Foreground = Ui.Gold, TextWrapping = TextWrapping.Wrap };
-        name.Bind(TextBlock.TextProperty, _where.GetObservable(TextBlock.TextProperty));
-        var selection = new Button { Content = "Selection" };
-        var map = new Button { Content = "Map details" };
-        selection.Click += (_, _) => ShowTab(SideTab.Edit);
-        map.Click += (_, _) => ShowTab(SideTab.Map);
-        return new StackPanel
-        {
-            Margin = new Thickness(12, 6), Spacing = 6,
-            Children =
-            {
-                name,
-                new WrapPanel { ItemSpacing = 6, Children = { selection, map } }
-            }
-        };
-    }
-
     private bool CanGuideEdit => _open?.Kind == MapKind.Field && !_worldBroken && TerrainTools;
     private Action _endPractice, _practiceChanged;
 

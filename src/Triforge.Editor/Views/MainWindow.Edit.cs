@@ -79,9 +79,10 @@ public sealed partial class MainWindow
         if (_chosenEvent == null || !here.Contains(_chosenEvent)) _chosenEvent = here.FirstOrDefault(e => e.Source != null) ?? here.FirstOrDefault();
         if (_chosenEvent == null)
         {
-            _editHost.Children.Add(Empty(_evCell == null
-                ? "Nothing chosen.\nClick a thing on the map with the arrow (a door, a person, a secret...) to change it here, or choose something in Place to put it on the map."
-                : "Nothing here.\nPut something with Place, or right click: a new event here."));
+            _editHost.Children.Add(Empty(_tool != PaintTool.Select ? "Press S to inspect the map without drawing." :
+                EventsOn ? "Click a person, door or event for its settings. Click an empty spot to add an event." :
+                InRoomObjects ? "Click a room piece to see its settings. Use Events (F7) for characters and story events." :
+                "Click a tile for actions or drag to select a region. Use Events (F7) to see people, doors and story events."));
             return;
         }
         var ev = _chosenEvent;
@@ -98,7 +99,14 @@ public sealed partial class MainWindow
             }
             _editHost.Children.Add(others);
         }
-        bool editable = CanEditEvents && ev.Source != null;
+        bool editable = CanEditEvents && ev.Source != null && ev.Source is not FieldStartRef;
+        EventActions(ev);
+        if (ev.Source is FieldStartRef)
+        {
+            _editHost.Children.Add(Wrap("Drag the star to move the start of a new game. To move it to another map, inspect open ground there and choose Set game start here."));
+            _editHost.Children.Add(ContextAction(Ui.Play, "Play from start", "Test this project from its current start (F9)", () => _ = TestPlay()));
+            return;
+        }
         switch (ev.Source)
         {
             case OverworldDoor d when editable: DoorEdit(ev, d); break;
@@ -127,10 +135,10 @@ public sealed partial class MainWindow
         if (ev.Leads && Find(Maps, ev.ToKind, ev.To) is { } node)
         {
             var go = new Button { Content = $"Go to {node.Label} →", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
-            go.Click += (_, _) => GoTo(new PixelPoint(ev.X, ev.Y));
+            go.Click += (_, _) => GoToEvent(ev);
             _editHost.Children.Add(go);
         }
-        if (editable) _editHost.Children.Add(FullWindowButton(ev));
+        if (editable && HasEventWindow(ev)) _editHost.Children.Add(FullWindowButton(ev));
     }
 
     private static Control Empty(string text) => new StackPanel
@@ -146,6 +154,10 @@ public sealed partial class MainWindow
     private static TextBlock Wrap(string text) => new() { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 13 };
 
     // the head: its picture (a sprite as the game draws it), its name, what and where it is; its window, Delete
+    private bool HasEventWindow(MapEvent ev) => CanEditEvents &&
+        ev.Source is OverworldDoor or ExitRef or EntranceRef or StartRef or OverworldSprite or OverworldSecret
+            or RmSprite or RmChest or RmSecret or DoorRef or ScriptRef;
+
     private Control EditHead(MapEvent ev)
     {
         var look = kEventLook[ev.Kind];
@@ -157,17 +169,17 @@ public sealed partial class MainWindow
             picture = holder;
         }
         var acts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top };
-        bool editable = CanEditEvents && ev.Source != null;
-        if (editable)
+        bool editable = CanEditEvents && ev.Source != null && ev.Source is not FieldStartRef;
+        if (HasEventWindow(ev))
         {
             var win = new Button { Content = Ui.Icon(Ui.Edit, 15), Padding = new Thickness(7), Classes = { "flat" } };
             ToolTip.SetTip(win, "Every setting, in its window (a double click on it: the same)");
             win.Click += (_, _) => _ = EditEvent(ev);
             acts.Children.Add(win);
         }
-        if (editable && ev.Source is not RmChest and not RmSecret)
+        if (editable && ev.Source is OverworldSprite or OverworldSecret or OverworldDoor or RmSprite or ExitRef or GraveRef or ScriptRef)
         {
-            var del = new Button { Content = new TextBlock { Text = "✕", Foreground = Ui.Bad, FontWeight = FontWeight.Bold }, Padding = new Thickness(9, 6), Classes = { "flat" } };
+            var del = new Button { Content = new TextBlock { Text = "Delete", Foreground = Ui.Bad, FontWeight = FontWeight.Bold }, Padding = new Thickness(9, 6), Classes = { "flat" } };
             ToolTip.SetTip(del, "Delete it (Del)");
             del.Click += (_, _) => DeleteChosen();
             acts.Children.Add(del);
@@ -187,7 +199,7 @@ public sealed partial class MainWindow
         text.Margin = new Thickness(10, 0, 6, 0);
         d.Children.Add(text);
         var card = new Border { Classes = { "card" }, Child = d };
-        card.DoubleTapped += (_, _) => { if (editable) _ = EditEvent(ev); };
+        card.DoubleTapped += (_, _) => { if (HasEventWindow(ev)) _ = EditEvent(ev); };
         return card;
     }
 
@@ -216,8 +228,8 @@ public sealed partial class MainWindow
 
     private Control FullWindowButton(MapEvent ev)
     {
-        var b = new Button { Content = "Open the full window... (double click)", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
-        ToolTip.SetTip(b, "Every setting of it, RPG Maker's way");
+        var b = new Button { Content = "All event settings…", HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
+        ToolTip.SetTip(b, "Double-click the event on the map for the same settings.");
         b.Click += (_, _) => _ = EditEvent(ev);
         return b;
     }
@@ -468,11 +480,9 @@ public sealed partial class MainWindow
     private void ScriptEdit(MapEvent ev, ScriptEvent e)
     {
         if (e.Pages.Count == 0) e.Pages.Add(new EventPage());   // (an event always has a page)
-        var quick = new Button { Content = "Edit in Story Studio", HorizontalAlignment = HorizontalAlignment.Stretch };
-        quick.Click += (_, _) => { ShowStory(e.Id); StoryForm(e); };
+        var quick = ContextAction(Ui.Edit, "Edit in Story Studio", "Open this event in the story inspector", () => { OpenStoryEvent(e.Id); StoryForm(e); });
         _editHost.Children.Add(quick);
-        var story = new Button { Content = "Show in Story Overview", HorizontalAlignment = HorizontalAlignment.Stretch };
-        story.Click += (_, _) => ShowStory(e.Id);
+        var story = ContextAction(Ui.Map, "Show in Story Overview", "See incoming and outgoing story links", () => OpenStoryEvent(e.Id));
         _editHost.Children.Add(story);
         _editPage = Math.Clamp(_editPage, 0, e.Pages.Count - 1);
         _editHost.Children.Add(new StackPanel
@@ -692,7 +702,7 @@ public sealed partial class MainWindow
             },
         };
         ToolTip.SetTip(card, "Go there");
-        card.PointerPressed += (_, e) => { e.Handled = true; GoTo(new PixelPoint(ev.X, ev.Y)); };
+        card.PointerPressed += (_, e) => { e.Handled = true; GoToEvent(ev); };
         Canvas.SetLeft(card, dx); Canvas.SetTop(card, dy);
         _overlay.Children.Add(card);
         _ = ShowDestination(img, node);
