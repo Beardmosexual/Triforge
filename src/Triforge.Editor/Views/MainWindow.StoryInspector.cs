@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Triforge.Api;
+using Triforge.Modding;
 
 namespace Triforge.Editor.Views;
 
@@ -12,7 +13,15 @@ public sealed partial class MainWindow
     // Common events use a separate ID space. Self switches only belong to one event.
     internal List<(int From, int To, string Label)> StoryEdges()
     {
-        var byId = _book.Events.ToLookup(e => e.Id);
+        var nodes = StoryNodes();
+        var byId = nodes.ToLookup(e => e.Id);
+        var variables = new Dictionary<int, HashSet<int>>();
+        void ReadVariable(int number, int id)
+        {
+            if (number <= 0) return;
+            if (!variables.TryGetValue(number, out var ids)) variables[number] = ids = new();
+            ids.Add(id);
+        }
         var readers = new Dictionary<int, HashSet<int>>();
         void Read(int number, int id)
         {
@@ -20,13 +29,22 @@ public sealed partial class MainWindow
             if (!readers.TryGetValue(number, out var ids)) readers[number] = ids = new();
             ids.Add(id);
         }
-        foreach (var e in _book.Events)
+        foreach (var e in nodes)
         foreach (var page in e.Pages)
         {
             Read(page.Switch1, e.Id);
             Read(page.Switch2, e.Id);
+            ReadVariable(page.Variable, e.Id);
             foreach (var c in page.Commands)
+            {
                 if (c.Op == "if" && c.Arg(0) == 0) Read(c.Arg(1), e.Id);
+                if (c.Op == "if" && c.Arg(0) == 1)
+                {
+                    ReadVariable(c.Arg(1), e.Id);
+                    if (c.Arg(4) != 0) ReadVariable(c.Arg(3), e.Id);
+                }
+                if (c.Op == "variable" && c.Arg(3) == 1) ReadVariable(c.Arg(4), e.Id);
+            }
         }
         var switches = new SortedSet<int>(readers.Keys);
         var edges = new List<(int From, int To, string Label)>();
@@ -35,16 +53,28 @@ public sealed partial class MainWindow
         {
             if (from != to && seen.Add((from, to, label))) edges.Add((from, to, label));
         }
-        foreach (var e in _book.Events)
+        foreach (var e in nodes)
         foreach (var page in e.Pages)
         foreach (var c in page.Commands)
         {
-            if (c.Op == "callevent" && c.Arg(0) != 0)
+            if (c.Op == "common" && c.Arg(0) > 0 && byId.Contains(-c.Arg(0)))
+                Link(e.Id, -c.Arg(0), "Call common event");
+            if (c.Op == "callevent" && c.Arg(0) > 0)
             {
                 var target = byId[c.Arg(0)].FirstOrDefault();
                 int n = c.Arg(1);
                 if (target != null && n <= target.Pages.Count)
                     Link(e.Id, target.Id, n <= 0 ? "Call · active page" : $"Call · page {n}");
+            }
+            if (c.Op is "variable" or "prize")
+            {
+                // The engine derives pendant and crystal totals from prize flags.
+                int low = c.Op == "prize" ? (c.Arg(0) == 0 ? 9002 : 9003) : c.Arg(0);
+                int high = c.Op == "prize" ? low : Math.Max(low, c.Arg(1));
+                foreach (var (number, targets) in variables)
+                    if (number >= low && number <= high && (c.Op == "prize" || GameState.Variable(number)?.ReadOnly != true))
+                        foreach (int target in targets)
+                            Link(e.Id, target, $"Variable {number} · {_book.VariableName(number)}".TrimEnd(' ', '·'));
             }
             if (c.Op != "switch") continue;
             int first = c.Arg(0), last = Math.Max(first, c.Arg(1));
@@ -73,16 +103,17 @@ public sealed partial class MainWindow
             return body;
         }
         body.Children.Add(Line(EventTitle(s), Ui.Gold, 18));
-        body.Children.Add(Line($"#{s.Id} · {s.Map} · ({s.X}, {s.Y})", Ui.Muted, 12));
+        body.Children.Add(Line(s.Id < 0 ? $"Common event C{-s.Id}" : $"#{s.Id} · {s.Map} · ({s.X}, {s.Y})", Ui.Muted, 12));
         var open = new Button { Name = "StoryEdit", Content = Ui.WithText(Ui.Edit, "Edit event", 15), Classes = { "gold" }, Margin = new Thickness(0, 0, 6, 4) };
         var find = new Button { Name = "StoryLocate", Content = Ui.WithText(Ui.Map, "Locate", 15) };
+        find.IsVisible = s.Id > 0;
         open.Click += (_, _) => edit();
         find.Click += (_, _) => locate();
         body.Children.Add(new WrapPanel { Children = { open, find } });
 
-        var byId = _book.Events.ToLookup(e => e.Id);
+        var byId = StoryNodes().ToLookup(e => e.Id);
         var connected = edges.Where(x => x.From == s.Id || x.To == s.Id).ToList();
-        if (connected.Count == 0) body.Children.Add(Line("No links to other map events.", Ui.Muted, 12));
+        if (connected.Count == 0) body.Children.Add(Line("No explicit calls or state links found.", Ui.Muted, 12));
         foreach (bool outgoing in new[] { false, true })
         {
             var groups = connected.Where(x => outgoing ? x.From == s.Id : x.To == s.Id)
@@ -94,7 +125,7 @@ public sealed partial class MainWindow
                 int id = group.Key;
                 if (byId[id].FirstOrDefault() is not { } other) continue;
                 var text = new StackPanel { Spacing = 3 };
-                text.Children.Add(Line($"{EventTitle(other)} · #{id}", Ui.Cream));
+                text.Children.Add(Line($"{EventTitle(other)} · {StoryKey(id)}", Ui.Cream));
                 foreach (var edge in group) text.Children.Add(Line(edge.Label, Ui.Muted, 12));
                 var link = new Button
                 {
@@ -114,6 +145,26 @@ public sealed partial class MainWindow
             var lines = new StackPanel { Spacing = 5 };
             string trigger = page.Trigger == EventTrigger.Scene ? $"Scene · {page.Scene}" : page.Trigger.ToString();
             lines.Children.Add(Line($"Page {i + 1} · {trigger}", Ui.Gold, 14));
+            if (page.Trigger == EventTrigger.Scene && GameScenes.Of(page.Scene) is { } scene)
+            {
+                lines.Children.Add(Line(scene.Words, Ui.Cream));
+                lines.Children.Add(Line("The game controls the actors and timing. Calling commands alone won't replay the scene.", Ui.Muted, 12));
+                if (!GameScenes.AtOnce(page.Commands))
+                    lines.Children.Add(Line("Timing risk. This list may delay all story changes.", Ui.Bad));
+                var original = scene.Commands();
+                bool same = original.Count == page.Commands.Count && original.Zip(page.Commands)
+                    .All(pair => pair.First.Op == pair.Second.Op && pair.First.N.SequenceEqual(pair.Second.N) &&
+                        (pair.First.T ?? "") == (pair.Second.T ?? ""));
+                lines.Children.Add(Line(same ? "Original commands" : "Modified commands", same ? Ui.Ok : Ui.Gold));
+                if (!same)
+                {
+                    var previous = new StackPanel { Spacing = 4 };
+                    foreach (var command in original)
+                        previous.Children.Add(Line(EventCommands.Describe(command, _book, Word), Ui.Muted, 12));
+                    previous.Children.Add(Line("To restore this list, open Edit event and choose Back to the game's.", Ui.Cream, 12));
+                    lines.Children.Add(new Expander { Header = "Compare original", Content = previous });
+                }
+            }
             var conditions = new List<string>();
             foreach (int n in new[] { page.Switch1, page.Switch2 }.Distinct().Where(n => n > 0))
                 conditions.Add($"Switch {n} {_book.SwitchName(n)}".TrimEnd() + " is on");
@@ -134,6 +185,8 @@ public sealed partial class MainWindow
                 lines.Children.Add(cmd);
                 if (EventCommands.Kind(c.Op)?.OpensBlock == true) depth++;
                 if (c.Op == "end") depth = Math.Max(0, depth - 1);
+                if (c.Op == "common" && (c.Arg(0) <= 0 || !byId.Contains(-c.Arg(0))))
+                    lines.Children.Add(Line($"Missing common event C{c.Arg(0)}", Ui.Bad, 12));
                 if (c.Op == "callevent")
                 {
                     var target = c.Arg(0) == 0 ? s : byId[c.Arg(0)].FirstOrDefault();

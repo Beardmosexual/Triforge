@@ -74,11 +74,15 @@ public sealed partial class MainWindow
                     foreach (int dest in outgoing[id]) todo.Enqueue((dest, level + 1));
                 }
             }
-            int columns = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(nodes.Count - _boxes.Count)));
+            // Pack unconnected hooks beside tall dependency chains.
+            int loose = nodes.Count - _boxes.Count;
+            bool beside = rows.Values.DefaultIfEmpty(0).Max() >= 4 && rows.Count <= 2;
+            int columns = Math.Max(1, (int)Math.Ceiling(Math.Sqrt(loose * (beside ? 0.46 : 0.72))));
+            double startX = beside ? _boxes.Values.Max(b => b.Right) + 44 : 0;
             int start = rows.Values.DefaultIfEmpty(0).Max(), count = 0;
             foreach (var n in nodes.Where(n => !_boxes.ContainsKey(n.Id)))
             {
-                _boxes[n.Id] = new Rect(count % columns * 292, (start + count / columns) * 138, 182, 78);
+                _boxes[n.Id] = new Rect(startX + count % columns * 203, (beside ? 0 : start * 138) + count / columns * 99, 182, 78);
                 count++;
             }
 
@@ -200,7 +204,7 @@ public sealed partial class MainWindow
                 if (!box.Intersects(viewport)) continue;
                 bool on = n.Id == _selected;
                 dc.DrawRectangle(on ? Ui.Sel : Ui.Island, new Pen(on ? Ui.Gold : Ui.Line, on ? 2 : 1), box, 9 * _zoom, 9 * _zoom);
-                Text($"#{n.Id} · {n.Pages.FirstOrDefault()?.Trigger}", Shift(box.TopLeft, 11, 8), 12, 160, Ui.Gold);
+                Text($"{StoryKey(n.Id)} · {n.Pages.FirstOrDefault()?.Trigger}", Shift(box.TopLeft, 11, 8), 12, 160, Ui.Gold);
                 Text(string.IsNullOrWhiteSpace(n.Name) ? "Untitled event" : n.Name, Shift(box.TopLeft, 11, 27), 16, 160, Ui.Cream);
                 Text(n.Map, Shift(box.TopLeft, 11, 52), 12, 160, Ui.Muted);
             }

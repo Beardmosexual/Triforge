@@ -94,5 +94,28 @@ internal static partial class SelfTest
         Check(w.BookModel.ToJson() == after, "navigation preserves edits");
         Snap(w, Path.Combine(folder, "map-story.png"));
         Check(w.Save() && EventBook.Beside(w.DataPath).ToJson() == after, "saved story reopens with both links");
+        w.TestBook(book =>
+        {
+            book.Common.Add(new CommonEvent { Id = beacon, Name = "Signal", Trigger = EventTrigger.Parallel, Switch = 1 });
+            book.Common.Add(new CommonEvent { Id = gate, Name = "Shared", Trigger = EventTrigger.Call });
+        });
+        w.ShowStory(guide); Settle();
+        Click("StoryConnect"); Click($"StoryEvent{-beacon}"); Click("StoryAppend");
+        Check(Linked(guide, -beacon) && !Linked(guide, beacon) && Linked(beacon, -beacon), "common call and switch keep separate IDs");
+        Check(w.LinkStory(-beacon, -gate, 0) && Linked(-beacon, -gate) && !w.LinkStory(-gate, gate, 0), "common call and mixed cycle guard");
+        Check(w.LinkStory(-gate, beacon, 0) && Linked(-gate, beacon), "common calls map event");
+        string mixed = w.BookModel.ToJson();
+        w.ShowStory(-gate); Settle();
+        bool selected = false;
+        w.TestPropertiesWindow = window =>
+        {
+            window.Show(); Settle();
+            selected = window.GetVisualDescendants().OfType<ListBox>().Any(list => list.SelectedIndex == 1);
+            window.Close();
+        };
+        try { Click("StoryEdit"); }
+        finally { w.TestPropertiesWindow = null; }
+        Check(selected && mixed == w.BookModel.ToJson(), "common editor opens selected row and cancel preserves book");
+        Check(w.Save() && EventBook.Beside(w.DataPath).ToJson() == mixed, "mixed links persist");
     }
 }

@@ -76,6 +76,16 @@ internal static partial class SelfTest
         Pump(w2.Ready);
         for (int i = 0; i < 100; i++) Pump(Task.Delay(10));
         Check("opened again: the scenes not made twice", EventBook.Beside(w2.DataPath).ToJson() == book.ToJson() && w2.TestScenesMade == 24);
+        var nodes = w2.StoryNodes();
+        Check("story graph holds all 24 original scenes without ID collisions", nodes.Count == 24 && nodes.Select(n => n.Id).Distinct().Count() == 24 && nodes.Count(n => n.Id < 0) == common);
+        var crystal = nodes.Single(n => n.Pages[0].Scene == "CrystalGot");
+        Check("crystal reward can affect maiden condition", w2.StoryEdges().Any(e => e.From == crystal.Id && e.To == nodes.Single(n => n.Pages[0].Scene == "MaidenSpoke").Id));
+        string originalBook = w2.BookModel.ToJson();
+        w2.ShowStory(crystal.Id);
+        for (int i = 0; i < 20; i++) Pump(Task.Delay(15));
+        Snap(w2, Path.Combine(folder, "original-scenes.png"));
+        Check("scene calls refused without altering the book", !w2.LinkStory(uncle.Id, crystal.Id, 0) && !w2.LinkStory(crystal.Id, uncle.Id, 0) && originalBook == w2.BookModel.ToJson());
+        w2.ShowEditor();
         // the uncle's scene on its map, its page in the event window
         Pump(w2.Open(Find(w2.Maps, MapKind.Room, 0x55))); w2.SetEventMode(true);
         for (int i = 0; i < 200 && !w2.OpenEvents.Any(e => e.Source is ScriptRef); i++) Pump(Task.Delay(10));

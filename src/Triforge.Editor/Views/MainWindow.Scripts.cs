@@ -84,6 +84,8 @@ public sealed partial class MainWindow
     private string Problems(List<EventCommand> cmds, string where, EventTrigger trigger)
     {
         var l = new List<string>();
+        if (trigger == EventTrigger.Scene && !GameScenes.AtOnce(cmds))
+            l.Add("this scene can defer all story changes until after the game reads them. Keep time-critical changes in an immediate scene");
         var labels = cmds.Where(c => c.Op == "label").Select(c => (c.T ?? "").Trim()).ToHashSet();
         foreach (var j in cmds.Where(c => c.Op == "jump").Select(c => (c.T ?? "").Trim()).Distinct())
             if (!labels.Contains(j)) l.Add($"it jumps to the label \"{j}\", which it has not");
@@ -1187,10 +1189,11 @@ public sealed partial class MainWindow
     /// The common events, RPG Maker's database's way: their list at the left (New, Delete), the one chosen at the right
     /// (its name, how it runs - called by a command, or on its own while a switch is on - and its commands).
     /// </summary>
-    public async Task EditCommonEvents(Window owner = null)
+    public async Task EditCommonEvents(Window owner = null, int selectedId = 0)
     {
         var before = Begin("Change the common events", new[] { "book" }, MapNode.None);
-        int chosen = _book.Common.Count > 0 ? 0 : -1;
+        int chosen = _book.Common.FindIndex(c => c.Id == selectedId);
+        if (chosen < 0 && _book.Common.Count > 0) chosen = 0;
         var w = new EventWindow("Common events", "Commands any event can call, or that run on their own while a switch is on", win =>
         {
             var list = new ListBox { FontSize = 13.5, Background = new SolidColorBrush(Color.Parse("#150d12")) };

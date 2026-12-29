@@ -14,6 +14,7 @@ public sealed partial class MainWindow
     private readonly ToggleButton _storyTab = new() { Content = "Story Overview", Name = "StoryTab" };
     private Control _storyView;
     private int _storyId;
+    private int _storyScope;
     private string _storySearch = "";
 
     private void CloseStory()
@@ -52,8 +53,34 @@ public sealed partial class MainWindow
         _storyId = id;
     }
 
+    // Graph keys only. Positive IDs are map events. Negative IDs project common
+    // events without inventing map locations or changing their stored IDs.
+    internal List<ScriptEvent> StoryNodes() => _book.Events.Concat(_book.Common.Select(c => new ScriptEvent
+    {
+        Id = -c.Id, Name = c.Name, Map = "Common",
+        Pages = new() { new EventPage
+        {
+            Trigger = c.Trigger, Scene = c.Scene, Commands = c.Commands,
+            Switch1 = c.Trigger is EventTrigger.Autorun or EventTrigger.Parallel ? c.Switch : 0
+        } }
+    })).ToList();
+
+    private static string StoryKey(int id) => id < 0 ? $"C{-id}" : $"#{id}";
+    private static int StoryCall(EventCommand c) => c.Op switch
+    {
+        "common" when c.Arg(0) > 0 => -c.Arg(0),
+        "callevent" when c.Arg(0) > 0 => c.Arg(0),
+        _ => 0
+    };
+
     private async Task EditStory(int id)
     {
+        if (id < 0)
+        {
+            await EditCommonEvents(this, -id);
+            ShowStory(id);
+            return;
+        }
         await LocateStory(id);
         if (_chosenEvent?.Source is ScriptRef r && r.Id == id && _storyView == null)
         {
@@ -65,22 +92,27 @@ public sealed partial class MainWindow
     // Explicit calls append a real command. Never rewrite an existing branch or create recursion.
     internal bool LinkStory(int from, int to, int pageIndex)
     {
-        if (Script(from) is not { } source || Script(to) is not { Pages.Count: > 0 } ||
-            (uint)pageIndex >= source.Pages.Count || to <= 0) return false;
+        var nodes = StoryNodes().ToDictionary(e => e.Id);
+        if (!nodes.TryGetValue(from, out var source) || !nodes.TryGetValue(to, out var target) ||
+            target.Pages.Count == 0 || target.Pages.Any(p => p.Trigger == EventTrigger.Scene) ||
+            (uint)pageIndex >= source.Pages.Count || source.Pages[pageIndex].Trigger == EventTrigger.Scene) return false;
         var commands = source.Pages[pageIndex].Commands;
-        if (commands.Any(c => c.Op == "callevent" && c.Arg(0) == to)) return false;
+        if (commands.Any(c => StoryCall(c) == to)) return false;
         var pending = new Stack<int>();
         var seen = new HashSet<int>();
         pending.Push(to);
         while (pending.TryPop(out var id))
         {
             if (id == from) return false;
-            if (!seen.Add(id) || Script(id) is not { } current) continue;
+            if (!seen.Add(id) || !nodes.TryGetValue(id, out var current)) continue;
             foreach (var command in current.Pages.SelectMany(p => p.Commands))
-                if (command.Op == "callevent" && command.Arg(0) > 0) pending.Push(command.Arg(0));
+            {
+                int next = StoryCall(command);
+                if (next != 0) pending.Push(next);
+            }
         }
         var step = Begin("Connect story events", new[] { "book" }, MapNode.None);
-        commands.Add(new EventCommand("callevent", null, to, 0));
+        commands.Add(to < 0 ? new EventCommand("common", null, -to) : new EventCommand("callevent", null, to, 0));
         End(step);
         return true;
     }
@@ -99,9 +131,10 @@ public sealed partial class MainWindow
         _editorTab.IsChecked = false;
         _storyTab.IsChecked = true;
         _tourTargets["menu"].IsEnabled = false;
-        var events = _book.Events.ToList();
+        var events = StoryNodes();
+        ScriptEvent Node(int key) => events.FirstOrDefault(e => e.Id == key);
         var edges = StoryEdges();
-        _storyId = (Script(id) ?? events.FirstOrDefault(s => s.Map == OpenMapKey) ?? events.FirstOrDefault())?.Id ?? 0;
+        _storyId = (Node(id) ?? events.FirstOrDefault(s => s.Map == OpenMapKey) ?? events.FirstOrDefault())?.Id ?? 0;
         var left = new StackPanel { Spacing = 6 };
         var info = new StackPanel { Spacing = 10, Margin = new Thickness(12) };
         var list = new StackPanel { Spacing = 4 };
@@ -119,34 +152,40 @@ public sealed partial class MainWindow
             b.Click += (_, _) => action();
             return b;
         }
+        var scope = new ComboBox { ItemsSource = new[] { "All events", "Game scenes", "Common events", "Map events" }, SelectedIndex = _storyScope, HorizontalAlignment = HorizontalAlignment.Stretch };
         void Filter()
         {
             list.Children.Clear();
-            foreach (var ev in events.Where(e => $"{e.Name} {e.Map} #{e.Id}".Contains(_storySearch, StringComparison.OrdinalIgnoreCase)))
+            foreach (var ev in events.Where(e => $"{e.Name} {e.Map} {StoryKey(e.Id)} {string.Join(" ", e.Pages.Select(p => p.Scene))}".Contains(_storySearch, StringComparison.OrdinalIgnoreCase)))
             {
-                var row = ActionButton($"{EventTitle(ev)}  #{ev.Id}", () => Pick(ev.Id));
+                if (_storyScope == 1 && !ev.Pages.Any(p => p.Trigger == EventTrigger.Scene) ||
+                    _storyScope == 2 && ev.Id > 0 || _storyScope == 3 && ev.Id < 0) continue;
+                var row = ActionButton("", () => Pick(ev.Id));
+                row.Content = new TextBlock { Text = $"{StoryKey(ev.Id)}  {EventTitle(ev)}", TextWrapping = TextWrapping.Wrap, FontSize = 13 };
                 row.Name = $"StoryEvent{ev.Id}";
                 row.HorizontalAlignment = HorizontalAlignment.Stretch;
                 row.Background = ev.Id == _storyId ? Ui.Sel : Ui.Island;
-                ToolTip.SetTip(row, $"{ev.Map}  ({ev.X}, {ev.Y})");
+                ToolTip.SetTip(row, ev.Id < 0 ? "Common event" : $"{ev.Map}  ({ev.X}, {ev.Y})");
                 list.Children.Add(row);
             }
         }
         void Inspect()
         {
             info.Children.Clear();
-            var s = Script(_storyId);
+            var s = Node(_storyId);
             var inspector = StoryInspector(s, edges, Pick, () => _ = EditStory(s.Id), () => _ = LocateStory(s.Id));
             info.Children.Add(inspector);
             if (s == null) return;
             var extra = new WrapPanel();
-            if (s.Map?.StartsWith("room:") == false)
+            if (s.Id > 0 && s.Map?.StartsWith("room:") == false)
                 extra.Children.Add(ActionButton("World", () => { if (!ShowStoryOnWorld(s.Id)) ShowStory(s.Id); }));
-            if (s.Pages.Count > 0 && events.Count > 1)
+            if (s.Pages.Any(p => p.Trigger != EventTrigger.Scene) && events.Count > 1)
             {
                 var pages = new ComboBox { ItemsSource = Enumerable.Range(1, s.Pages.Count).Select(n => $"Page {n}").ToArray(), SelectedIndex = 0 };
                 var connect = ActionButton("Add call", () =>
                 {
+                    if (pages.SelectedIndex < 0 || s.Pages[pages.SelectedIndex].Trigger == EventTrigger.Scene)
+                    { notice.Text = "Scene calls can delay native story changes. Choose a regular page."; return; }
                     connecting = s.Id;
                     page = pages.SelectedIndex;
                     notice.Text = $"Choose a target for {s.Name}, page {page + 1}. Confirm to append a call.";
@@ -158,16 +197,18 @@ public sealed partial class MainWindow
                 extra.Children.Add(connect);
             }
             info.Children.Insert(0, extra);
-            if (StoryMap(s.Map) == null) info.Children.Insert(0, Wrap("Map unavailable. Check the event location."));
+            if (s.Id > 0 && StoryMap(s.Map) == null) info.Children.Insert(0, Wrap("Map unavailable. Check the event location."));
         }
         void Pick(int target)
         {
             if (connecting is int from)
             {
                 if (target == from) { notice.Text = "Choose a different event."; confirm.IsVisible = false; return; }
+                if (Node(target)?.Pages.Any(p => p.Trigger == EventTrigger.Scene) == true)
+                { notice.Text = "The game triggers this scene. Calling its commands would skip native actions."; confirm.IsVisible = false; return; }
                 confirm.Tag = target;
                 confirm.IsVisible = true;
-                notice.Text = $"After {Script(from)?.Name} (page {page + 1}), run the active commands of {Script(target)?.Name} here. This does not move the player.";
+                notice.Text = $"After {Node(from)?.Name} (page {page + 1}), run the active commands of {Node(target)?.Name} here. This does not move the player.";
                 return;
             }
             _storyId = target;
@@ -175,7 +216,7 @@ public sealed partial class MainWindow
             Inspect();
             HighlightStoryNode(graph.Content as Control, target);
         }
-        const string help = "Arrows show event calls and switch dependencies. Select an event to inspect its pages.";
+        const string help = "Arrows show calls and possible state dependencies. Select an event to inspect it.";
         void StopLink()
         {
             HighlightStoryNode(graph.Content as Control, _storyId);
@@ -196,13 +237,16 @@ public sealed partial class MainWindow
             await UndoStep(undo);
             if (_storyView != null) ShowStory(_storyId);
         }
-        left.Children.Add(new TextBlock { Text = $"Map events  ({events.Count})", Classes = { "title" }, FontSize = 16 });
+        left.Children.Add(new TextBlock { Text = $"Story events  ({events.Count})", Classes = { "title" }, FontSize = 16 });
+        left.Children.Add(scope);
+        scope.SelectionChanged += (_, _) => { _storyScope = scope.SelectedIndex; Filter(); };
         left.Children.Add(finder);
         finder.TextChanged += (_, _) => { _storySearch = finder.Text?.Trim() ?? ""; Filter(); };
         var add = ActionButton("+ Place event", Place);
         add.IsEnabled = CanEditEvents;
         add.Classes.Add("gold");
         bar.Children.Add(add);
+        bar.Children.Add(ActionButton("Common events", () => _ = EditStory(_storyId < 0 ? _storyId : -1)));
         bar.Children.Add(ActionButton("Undo", () => _ = History(true)));
         bar.Children.Add(ActionButton("Redo", () => _ = History(false)));
         bar.Children.Add(stop);
