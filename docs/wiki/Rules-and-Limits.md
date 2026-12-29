@@ -61,8 +61,8 @@ fault closes.
 - **Rooms.** A room is 512 x 512 pixels. A big room joins several, played as one. In a room: 64 pots, blocks and
   torches at most, together.
 - **Controllers.** Four at most: Link's, and those of [three other players](Other-Players).
-- **The mod kit** (the template, its setup, the dev panel) is for Windows. A finished mod runs wherever the game
-  runs.
+- **The mod kit** works on Windows, Linux and macOS; its dev panel and publish panel are for Windows. A finished mod runs
+  wherever the game runs.
 
 ## The versions of the game
 

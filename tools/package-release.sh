@@ -1,7 +1,7 @@
 #!/bin/bash
 # Makes Triforge's release packages (Git Bash): for each system, the game with its launcher, map editor and dedicated
 # server, self-contained (no .NET to install). No mod comes with it: the mods are published apart. The mod makers'
-# template (the NuGet package Triforge.Templates) is made too: in Windows' package (ModKit\, with the dev panel) and
+# template (the NuGet package Triforge.Templates) is made too: in each computer's package (ModKit/; Windows' has the dev panel too) and
 # beside the archives. Nothing is
 # published: the archives and their SHA256SUMS.txt are left in local/release/<version>/.
 # Never in a package: the ROM nor anything made from it (the game's data is made by the launcher from the player's
@@ -76,7 +76,7 @@ for rid in $RIDS; do
   pub Triforge.Launcher "$S/Launcher"
   pub Triforge.Editor "$S/Editor"
   [[ $rid == win-* ]] && { dotnet publish src/Triforge.DevPanel -c Release -r "$rid" --self-contained false -o "$S/DevPanel" -v q -p:DebugType=none -p:Version="$NUM" > "$OUT/publish.log" 2>&1 || { echo "dev panel: publish failed"; exit 1; }; }
-  [[ $rid == win-* ]] && { mkdir -p "$S/ModKit"; cp "$KIT" "$S/ModKit/Triforge.Templates.nupkg"; cp "$R/docs/release/MODKIT.txt" "$S/ModKit/README.txt"; }
+  mkdir -p "$S/ModKit" && cp "$KIT" "$S/ModKit/Triforge.Templates.nupkg" && cp "$R/docs/release/MODKIT.txt" "$S/ModKit/README.txt" || exit 1
   rm -f "$OUT/publish.log"
   # x86: the libraries MonoGame and Photino do not ship for it, beside each program that uses them
   [[ $rid == win-x86 ]] && { cp "$X86"/{SDL2,openal}.dll "$S/" && cp "$X86"/{SDL2,openal}.dll "$S/Editor/" && cp "$X86"/{Photino.Native,WebView2Loader}.dll "$S/Launcher/" || exit 1; }
@@ -91,7 +91,7 @@ for rid in $RIDS; do
   if [[ $rid == osx-* ]]; then
     A=$OUT/stage/$rid/app
     mkdir -p "$A"
-    cp "$S"/{README,LICENSE,THIRD-PARTY-NOTICES}.txt "$A/" && rm "$S/README.txt" || exit 1
+    cp "$S"/{README,LICENSE,THIRD-PARTY-NOTICES}.txt "$A/" && rm "$S/README.txt" && mv "$S/ModKit" "$A/" || exit 1
     python tools/release/macos/make-app.py "$(cygpath -m "$S")" "$V" "$(cygpath -m "$A")" "$(cygpath -m "$SIGN")" || { echo "$rid: Triforge.app was not made"; exit 1; }
     mv "$A" "$S" || exit 1
   fi

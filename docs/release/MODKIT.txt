@@ -1,18 +1,21 @@
 TRIFORGE - MAKING MODS
 ======================
 
-Triforge.Templates.nupkg is the mod template: a project that builds your mod, starts the game with it (Play, with
-the dev panel beside it) and makes the one file you share with the players (.tfmod).
+Triforge.Templates.nupkg is the mod template: a project that builds your mod, starts the game with it (Play, on
+Windows with the dev panel beside it) and makes the one file you share with the players (.tfmod).
 
-You need: Windows, the .NET 9 SDK (https://dotnet.microsoft.com/download), and Visual Studio 2022 or any editor.
+You need: Windows, Linux or macOS, the .NET 9 SDK (https://dotnet.microsoft.com/download), and Visual Studio 2022
+(Windows) or any editor.
 
-1. Start Triforge once (Launcher\TriforgeLauncher.exe) and add your ROM: a mod is tried on your own game.
+1. Start Triforge once (its launcher) and add your ROM: a mod is tried on your own game.
 2. Install the template, once (in a terminal, from this folder):
        dotnet new install Triforge.Templates.nupkg
 3. Create a mod: Visual Studio's New project > "Triforge mod", or
        dotnet new triforge-mod -n MyMod --modAuthor "Me"
-4. Build it (or open it in Visual Studio): it asks where Triforge is - this folder's parent, the one with
-   Triforge.exe - and makes the mod its own copy of the game.
+4. Build it (open it in Visual Studio, or   dotnet build   in the mod's folder): it asks where Triforge is and
+   makes the mod its own copy of the game. That is this folder's parent, the one with Triforge.exe (Windows) or
+   Triforge (Linux); on macOS, Triforge.app. A Flatpak is found by itself, and an .AppImage can be given as it is.
+   To give it without being asked:   dotnet build -p:TriforgeGame=PLACE
 5. Play: F5 in Visual Studio, or   dotnet run
 6. Share: Publish in Visual Studio, or   dotnet publish -p:PublishProfile=Triforge   (the .tfmod is in the
    project's .triforge\Packages).
@@ -24,19 +27,21 @@ editor as you type (Triforge.Api.xml).
 
 FRANÇAIS
 --------
-Triforge.Templates.nupkg est le modèle de mod : un projet qui compile votre mod, lance le jeu avec lui (Play, avec
-le panneau de développement à côté) et fabrique le fichier à partager avec les joueurs (.tfmod).
+Triforge.Templates.nupkg est le modèle de mod : un projet qui compile votre mod, lance le jeu avec lui (Play, sous
+Windows avec le panneau de développement à côté) et fabrique le fichier à partager avec les joueurs (.tfmod).
 
-Il faut : Windows, le SDK .NET 9 (https://dotnet.microsoft.com/download), et Visual Studio 2022 ou tout autre
-éditeur.
+Il faut : Windows, Linux ou macOS, le SDK .NET 9 (https://dotnet.microsoft.com/download), et Visual Studio 2022
+(Windows) ou tout autre éditeur.
 
-1. Lancer Triforge une fois (Launcher\TriforgeLauncher.exe) et ajouter votre ROM : un mod s'essaie sur votre jeu.
+1. Lancer Triforge une fois (son launcher) et ajouter votre ROM : un mod s'essaie sur votre jeu.
 2. Installer le modèle, une fois (dans un terminal, depuis ce dossier) :
        dotnet new install Triforge.Templates.nupkg
 3. Créer un mod : Nouveau projet > « Triforge mod » dans Visual Studio, ou
        dotnet new triforge-mod -n MonMod --modAuthor "Moi"
-4. Le compiler (ou l'ouvrir dans Visual Studio) : il demande où est Triforge - le dossier parent de celui-ci, celui
-   de Triforge.exe - et fait au mod sa propre copie du jeu.
+4. Le compiler (l'ouvrir dans Visual Studio, ou   dotnet build   dans le dossier du mod) : il demande où est
+   Triforge et fait au mod sa propre copie du jeu. C'est le dossier parent de celui-ci, celui de Triforge.exe
+   (Windows) ou de Triforge (Linux) ; sous macOS, Triforge.app. Un Flatpak est trouvé tout seul, et un .AppImage se
+   donne tel quel. Pour le donner sans question :   dotnet build -p:TriforgeGame=ENDROIT
 5. Jouer : F5 dans Visual Studio, ou   dotnet run
 6. Partager : Publier dans Visual Studio, ou   dotnet publish -p:PublishProfile=Triforge   (le .tfmod est dans
    .triforge\Packages du projet).
