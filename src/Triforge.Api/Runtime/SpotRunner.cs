@@ -214,8 +214,8 @@ internal static class SpotRunner
         }
         if ((c & SpotCause.Block) != 0)
         {
-            foreach (var (x, y) in BlowRunner.Resting())
-                if (area.Contains(x + 8, y + 8))
+            foreach (var (x, y, floor) in BlowRunner.Resting())
+                if (Floor(floor) && area.Contains(x + 8, y + 8))
                     on |= SpotCause.Block;
             for (int k = 0; k < AncillaTable.SlotCount; k++)
                 if (ancilla_type[k] == (byte)AncillaId.SomariaBlock && AncillaTable.At(k) is { } b && b.Z <= 0 && Floor(b.Floor) && area.Contains(b.X, b.Y))
@@ -234,7 +234,7 @@ internal static class SpotRunner
                     on |= SpotCause.Companion;
         if ((c & SpotCause.Torch) != 0 && player_is_indoors != 0)
             for (int t = 0; t < GroundTools.Torches; t++)
-                if (GroundTools.TorchAt(t, out int x, out int y, out bool burns) && burns && area.Overlaps(new Box(x, y, 16, 16)))
+                if (GroundTools.TorchAt(t, out int x, out int y, out bool burns) && burns && Floor(GroundTools.TorchFloor(t)) && area.Overlaps(new Box(x, y, 16, 16)))
                     on |= SpotCause.Torch;
         return on;
     }
@@ -245,7 +245,7 @@ internal static class SpotRunner
         var on = SpotCause.None;
         if (link_is_on_lower_level == layer && link_z_coord is 0 or >= 0x80 && link_auxiliary_state == 0 && BlowRunner.Feet is var (x, y) && area.Contains(x, y))
             on |= SpotCause.Link;
-        if (BlowRunner.Resting().Any(b => area.Contains(b.X + 8, b.Y + 8)))
+        if (BlowRunner.Resting().Any(b => b.Floor == layer && area.Contains(b.X + 8, b.Y + 8)))
             on |= SpotCause.Block;
         for (int k = 0; k < AncillaTable.SlotCount; k++)
             if (ancilla_type[k] == (byte)AncillaId.SomariaBlock && AncillaTable.At(k) is { } b && b.Z <= 0 && b.Floor == layer && area.Contains(b.X, b.Y))

@@ -228,14 +228,17 @@ internal static class BlowRunner
     }
 
     /// <summary>The blocks of the room that rest somewhere now.</summary>
-    public static IEnumerable<(int X, int Y)> Resting()
+    public static IEnumerable<(int X, int Y, int Floor)> Resting()
     {
         if (player_is_indoors == 0)
             yield break;
         int n = Math.Min(dung_index_of_torches_start >> 1, ObjectSlots.Max);
         for (int k = 0; k < n; k++)
             if (ObjectSlots.State(k) is 0 or 4 or 5 or 0xffff && !IsInHole(k))   // (a pot has another state)
-                yield return PlaceOf(k);
+            {
+                var (x, y) = PlaceOf(k);
+                yield return (x, y, Get_dung_object_tilemap_pos(k) >> 13 & 1);
+            }
     }
 
     internal static bool IsInHole(int k) => Get_dung_bg2_attr_table((Get_dung_object_tilemap_pos(k) & 0x3fff) >> 1) == 0x20;

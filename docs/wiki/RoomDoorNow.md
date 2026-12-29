@@ -33,6 +33,6 @@ A door of the room ([RoomRegistry.Doors](RoomRegistry)).
 | `void Release(bool atOnce = false)` | The shutter goes with the room's others again. |
 | `void Shut(bool atOnce = false)` | This shutter alone goes down, and stays down whatever the room's others do, until Link comes back. A lock doesn't shut again. |
 
-**From [RoomThing](RoomThing):** `Equals()`, `GetHashCode()`, `HomeX`, `HomeY`, `Id`, `IsHere`, `Room`, `ToString()`, `X`, `Y`
+**From [RoomThing](RoomThing):** `Equals()`, `GetHashCode()`, `HomeX`, `HomeY`, `Id`, `IsHere`, `Layer`, `Room`, `ToString()`, `X`, `Y`
 
 **Types used here:** [Facing](Facing), [RoomDoorType](RoomDoorType)

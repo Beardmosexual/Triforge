@@ -61,7 +61,7 @@ internal sealed partial class MapEventRunner
             bool remember = g.CompletionId != Guid.Empty;
             var puzzle = new Puzzle(id, part) { Name = g.Name, Needs = g.Required,
                 Remembers = remember, Stays = remember, Sound = null };
-            foreach (int key in g.Inputs) puzzle.Inputs.Add(ProjectInput(key, part));
+            foreach (int key in g.Inputs) puzzle.Inputs.Add(ProjectInput(key, g.WeightedPlates));
             // OpensDoors unlocks for free. A puzzle-gated key door must still
             // run the game's own inventory, animation and save checks.
             if (g.KeyType == 0) puzzle.OpensDoors.Add(target.Index);
@@ -98,22 +98,20 @@ internal sealed partial class MapEventRunner
         return at == door.HomeY * 64 + door.HomeX;
     }
 
-    private static PuzzleInput ProjectInput(int key, RoomId part)
+    private static PuzzleInput ProjectInput(int key, bool weighted)
     {
         int x = key & 63, y = (key >> 6) & 63, layer = (key >> 12) & 1;
-        string location = $"{x},{y} on {(layer == 0 ? "upper" : "lower")} floor";
         if ((key & 16384) != 0)
         {
-            var block = PuzzleInput.When($"Move block at {location}", () => Game.World.Rooms.Blocks.Any(b =>
-                b.Room == part && b.HomeX == x && b.HomeY == y && b.Layer == layer && !b.IsMoving && b.HasMoved));
+            var block = PuzzleInput.BlockMoved(x, y, layer);
             block.Latches = true;
             return block;
         }
-        if ((key & 8192) != 0)
-            return PuzzleInput.When($"Stand on plate at {location}", () => Game.World.Rooms.Plates.Any(p =>
-                p.HomeX == x && p.HomeY == y && p.Layer == layer && (int)p.Kind is 0x23 or 0x24 &&
-                (p.Under & SpotCause.Link) != 0));
-        return PuzzleInput.When($"Light torch at {location}", () => Game.World.Rooms.Torches.Any(t =>
-            t.HomeX == x && t.HomeY == y && t.Layer == layer && t.Burns));
+        if ((key & 8192) == 0) return PuzzleInput.Torch(x, y, true, layer);
+        if (weighted) return PuzzleInput.Plate(x, y, layer);
+        // Old groups required Link himself, even if a block happened to rest on the tile.
+        return PuzzleInput.When($"Stand on plate at {x},{y} on the {(layer == 0 ? "upper" : "lower")} floor", () =>
+            Game.World.Rooms.Plates.Any(p => p.HomeX == x && p.HomeY == y && p.Layer == layer &&
+                (int)p.Kind is 0x23 or 0x24 && (p.Under & SpotCause.Link) != 0));
     }
 }

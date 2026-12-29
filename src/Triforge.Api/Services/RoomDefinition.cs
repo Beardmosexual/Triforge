@@ -285,13 +285,13 @@ public readonly record struct RoomSecret
 /// not. Pushed into a pit it falls to the room under the hole (RoomDefinition.HoleDestination) and stays there.
 /// </summary>
 /// <param name="X">Its place, x (8-pixel tiles, 0-63).</param>
-/// <param name="Y">Its place, y.</param>
+/// <param name="Y">Its place, y; 64 more (64-127) on the lower one of a room's two levels.</param>
 /// <param name="IsUpper">On the upper layer.</param>
 public readonly record struct RoomBlock(int X, int Y, bool IsUpper = false)
 {
     /// <summary>The look it has, at rest, pushed and in its new place: any room's or area's graphics and colors (null: the room's).</summary>
     public TileLook Look { get; init; }
-    internal ushort Tile => (ushort)((Y & 63) * 128 + (X & 63) * 2 | (IsUpper ? 0x4000 : 0));
+    internal ushort Tile => (ushort)(RoomLevels.Row(Y) * 128 + (X & 63) * 2 | (IsUpper ? 0x4000 : 0));
     /// <summary>A block from the game's word for it (its tile, bit 14 the upper layer).</summary>
     public static RoomBlock FromStored(ushort t) => new((t & 0x3fff) / 2 % 64, (t & 0x3fff) / 128, (t & 0x4000) != 0);
 }
@@ -302,9 +302,15 @@ public readonly record struct RoomTorch(int X, int Y, bool IsLit = false, bool I
 {
     /// <summary>The look it has, burning or not: any room's or area's graphics and colors (null: the room's).</summary>
     public TileLook Look { get; init; }
-    internal ushort Tile => (ushort)((Y & 63) * 128 + (X & 63) * 2 | (IsUpper ? 0x4000 : 0) | (IsLit ? 0x8000 : 0));
+    internal ushort Tile => (ushort)(RoomLevels.Row(Y) * 128 + (X & 63) * 2 | (IsUpper ? 0x4000 : 0) | (IsLit ? 0x8000 : 0));
     /// <summary>A torch from the game's word for it (its tile, bit 14 the upper layer, bit 15 lit).</summary>
     public static RoomTorch FromStored(ushort t) => new((t & 0x3fff) / 2 % 64, (t & 0x3fff) / 128, (t & 0x8000) != 0, (t & 0x4000) != 0);
+}
+
+internal static class RoomLevels
+{
+    // Rows 64 to 127 are the lower level's of a room with two (as the game's own words have them).
+    public static int Row(int y) => y is >= 64 and < 128 ? y : y & 63;
 }
 
 /// <summary>A rectangle of a room, in room pixels (0-511).</summary>

@@ -99,6 +99,7 @@ public static partial class Dungeon
             ObjectSlots.SetState(y, 0xffff);
         }
         DungBigRoom.BlockRests(y, dungeon_room_index, p);   // port: a mod's big room: to be put back
+        ObjectSlots.BlockCovers(p);   // port: for a mod that asks for the plate under it
         Dungeon_Store2x2((ushort)p, 0x922, 0x932, 0x923, 0x933, 0x27);
     }
 

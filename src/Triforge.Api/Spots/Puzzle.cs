@@ -25,26 +25,57 @@ public sealed class PuzzleInput
     public string Why { get; internal set; } = "Link is not in the room";
     internal string Read(Puzzle p) => _why(p);
 
-    private static T At<T>(IEnumerable<T> all, int x, int y) where T : RoomThing => all.FirstOrDefault(t => t.HomeX == x && t.HomeY == y);
+    // Those of the place, on one level or (null) on both: it counts as soon as one of them does.
+    private static string At<T>(IEnumerable<T> all, int x, int y, int? layer, string word, Func<T, string> why) where T : RoomThing
+    {
+        string first = null;
+        foreach (var t in all)
+            if (t.HomeX == x && t.HomeY == y && (layer == null || t.Layer == layer))
+            {
+                if (why(t) is not { } no) return null;
+                first ??= no;
+            }
+        return first ?? $"there is no such {word}";
+    }
+
+    private static string Level(int? layer) => layer switch { null => "", 0 => " (upper level)", _ => " (lower level)" };
+    private static int Checked(int layer) => layer is 0 or 1 ? layer : throw new ArgumentOutOfRangeException(nameof(layer), "0: the upper level, 1: the lower one");
+    private static IEnumerable<RoomBlockNow> BlocksOf(Puzzle p) => RoomThings.Blocks().Where(b => b.Room == p.Room);
 
     /// <summary>The torch there burns, or with <paramref name="burns"/> false is out.</summary>
-    public static PuzzleInput Torch(int x, int y, bool burns = true) => new($"torch {x},{y} {(burns ? "burns" : "is out")}", _ =>
-        At(RoomThings.Torches(), x, y) is not { } t ? "there is no such torch" : t.Burns == burns ? null : burns ? "it is out" : "it burns");
+    public static PuzzleInput Torch(int x, int y, bool burns = true) => Torch(x, y, burns, (int?)null);
+    /// <summary>The same in a room with two levels, one over the other: the torch on <paramref name="layer"/> (0 the upper one, 1 the lower one).</summary>
+    public static PuzzleInput Torch(int x, int y, bool burns, int layer) => Torch(x, y, burns, (int?)Checked(layer));
+    private static PuzzleInput Torch(int x, int y, bool burns, int? layer) => new($"torch {x},{y}{Level(layer)} {(burns ? "burns" : "is out")}", _ =>
+        At(RoomThings.Torches(), x, y, layer, "torch", t => t.Burns == burns ? null : burns ? "it is out" : "it burns"));
 
-    /// <summary>Something is on the game's floor plate there: Link, a block.</summary>
-    public static PuzzleInput Plate(int x, int y) => new($"plate {x},{y} is held down", _ =>
-        At(RoomThings.Plates(), x, y) is not { } t ? "there is no such plate" : t.IsDown ? null : "nothing is on it");
+    /// <summary>Something is on the game's floor plate there: Link, a block. With a plate on each of two levels at that place, either counts.</summary>
+    public static PuzzleInput Plate(int x, int y) => Plate(x, y, (int?)null);
+    /// <summary>The same in a room with two levels, one over the other: the plate on <paramref name="layer"/> alone (0 the upper one, 1 the lower one).</summary>
+    public static PuzzleInput Plate(int x, int y, int layer) => Plate(x, y, (int?)Checked(layer));
+    private static PuzzleInput Plate(int x, int y, int? layer) => new($"plate {x},{y}{Level(layer)} is held down", _ =>
+        At(RoomThings.Plates(), x, y, layer, "plate", t => t.IsDown ? null : "nothing is on it"));
 
     /// <summary>The block that stands there as the room has it was moved, wherever to.</summary>
-    public static PuzzleInput BlockMoved(int x, int y) => new($"block {x},{y} is moved", p =>
-        At(RoomThings.Blocks().Where(b => b.Room == p.Room), x, y) is not { } b ? "there is no such block" : b.IsMoving ? "it still slides" : b.HasMoved ? null : "it is where it was");
+    public static PuzzleInput BlockMoved(int x, int y) => BlockMoved(x, y, (int?)null);
+    /// <summary>The same in a room with two levels, one over the other: the block on <paramref name="layer"/> (0 the upper one, 1 the lower one).</summary>
+    public static PuzzleInput BlockMoved(int x, int y, int layer) => BlockMoved(x, y, (int?)Checked(layer));
+    private static PuzzleInput BlockMoved(int x, int y, int? layer) => new($"block {x},{y}{Level(layer)} is moved", p =>
+        At(BlocksOf(p), x, y, layer, "block", b => b.IsMoving ? "it still slides" : b.HasMoved ? null : "it is where it was"));
 
     /// <summary>The block that stands there as the room has it rests on the tile (<paramref name="toX"/>, <paramref name="toY"/>).</summary>
-    public static PuzzleInput BlockOn(int x, int y, int toX, int toY) => new($"block {x},{y} is on {toX},{toY}", p =>
-        At(RoomThings.Blocks().Where(b => b.Room == p.Room), x, y) is not { } b ? "there is no such block" : On(p, b, toX, toY) ? null : b.IsMoving ? "it still slides" : "it is elsewhere");
+    public static PuzzleInput BlockOn(int x, int y, int toX, int toY) => BlockOn(x, y, toX, toY, (int?)null);
+    /// <summary>The same in a room with two levels, one over the other: the block on <paramref name="layer"/> (0 the upper one, 1 the lower one). It stays on its level.</summary>
+    public static PuzzleInput BlockOn(int x, int y, int toX, int toY, int layer) => BlockOn(x, y, toX, toY, (int?)Checked(layer));
+    private static PuzzleInput BlockOn(int x, int y, int toX, int toY, int? layer) => new($"block {x},{y}{Level(layer)} is on {toX},{toY}", p =>
+        At(BlocksOf(p), x, y, layer, "block", b => On(p, b, toX, toY) ? null : b.IsMoving ? "it still slides" : "it is elsewhere"));
 
     /// <summary>Any of the room's blocks rests on the tile.</summary>
-    public static PuzzleInput AnyBlockOn(int toX, int toY) => new($"a block is on {toX},{toY}", p => RoomThings.Blocks().Any(b => On(p, b, toX, toY)) ? null : "no block is on it");
+    public static PuzzleInput AnyBlockOn(int toX, int toY) => AnyBlockOn(toX, toY, (int?)null);
+    /// <summary>The same in a room with two levels, one over the other: on <paramref name="layer"/> alone (0 the upper one, 1 the lower one).</summary>
+    public static PuzzleInput AnyBlockOn(int toX, int toY, int layer) => AnyBlockOn(toX, toY, (int?)Checked(layer));
+    private static PuzzleInput AnyBlockOn(int toX, int toY, int? layer) => new($"a block is on {toX},{toY}{Level(layer)}", p =>
+        RoomThings.Blocks().Any(b => (layer == null || b.Layer == layer) && On(p, b, toX, toY)) ? null : "no block is on it");
 
     private static bool On(Puzzle p, RoomBlockNow b, int x, int y) =>
         b.RestsOn(RoomRegistry.Instance.WorldX((int)p.Room, x * 8 + 4), RoomRegistry.Instance.WorldY((int)p.Room, y * 8 + 4));

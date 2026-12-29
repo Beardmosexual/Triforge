@@ -16,6 +16,7 @@ public sealed class DoorGroup
     public int Required { get; set; }
     // A stable identity survives renaming. Empty means momentary.
     public Guid CompletionId { get; set; }
+    public bool WeightedPlates { get; set; }
     public int KeyType { get; set; }
     public int[] Inputs { get; set; }
     // Bits 0..11 = cell, 12 = lower floor, 13 = pressure switch, 14 = pushed block.

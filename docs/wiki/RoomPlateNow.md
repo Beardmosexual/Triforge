@@ -17,9 +17,8 @@ A floor plate of the room, the game's own ([RoomRegistry.Plates](RoomRegistry)).
 |---|---|
 | `bool IsDown { get; }` | Something is on it. |
 | `TileBehavior Kind { get; }` | What it is to the game. |
-| `int Layer { get; }` | The floor it is on: 0 the upper one, 1 the lower one. |
-| `SpotCause Under { get; }` | What is on it now: Link, a block (one of Somaria's too), or nothing. |
+| `SpotCause Under { get; }` | What is on it now, on its own level: Link, a block (one of Somaria's too), or nothing. |
 
-**From [RoomThing](RoomThing):** `Equals()`, `GetHashCode()`, `HomeX`, `HomeY`, `Id`, `IsHere`, `Room`, `ToString()`, `X`, `Y`
+**From [RoomThing](RoomThing):** `Equals()`, `GetHashCode()`, `HomeX`, `HomeY`, `Id`, `IsHere`, `Layer`, `Room`, `ToString()`, `X`, `Y`
 
 **Types used here:** [SpotCause](SpotCause), [TileBehavior](TileBehavior)

@@ -25,12 +25,17 @@ One thing a [Puzzle](Puzzle) asks for: a torch lit, a plate held down, a block m
 |---|---|
 | `override string ToString()` | What it is, and whether it counts. |
 | `static PuzzleInput AnyBlockOn(int toX, int toY)` | Any of the room's blocks rests on the tile. |
+| `static PuzzleInput AnyBlockOn(int toX, int toY, int layer)` | The same in a room with two levels, one over the other: on `layer` alone (0 the upper one, 1 the lower one). |
 | `static PuzzleInput BlockMoved(int x, int y)` | The block that stands there as the room has it was moved, wherever to. |
+| `static PuzzleInput BlockMoved(int x, int y, int layer)` | The same in a room with two levels, one over the other: the block on `layer` (0 the upper one, 1 the lower one). |
 | `static PuzzleInput BlockOn(int x, int y, int toX, int toY)` | The block that stands there as the room has it rests on the tile (`toX`, `toY`). |
+| `static PuzzleInput BlockOn(int x, int y, int toX, int toY, int layer)` | The same in a room with two levels, one over the other: the block on `layer` (0 the upper one, 1 the lower one). It stays on its level. |
 | `static PuzzleInput EnemiesBeaten()` | The room's enemies are beaten. |
 | `static PuzzleInput IsSpotOn(Spot spot)` | A spot of a mod is on. |
-| `static PuzzleInput Plate(int x, int y)` | Something is on the game's floor plate there: Link, a block. |
+| `static PuzzleInput Plate(int x, int y)` | Something is on the game's floor plate there: Link, a block. With a plate on each of two levels at that place, either counts. |
+| `static PuzzleInput Plate(int x, int y, int layer)` | The same in a room with two levels, one over the other: the plate on `layer` alone (0 the upper one, 1 the lower one). |
 | `static PuzzleInput Torch(int x, int y, bool burns = true)` | The torch there burns, or with `burns` false is out. |
+| `static PuzzleInput Torch(int x, int y, bool burns, int layer)` | The same in a room with two levels, one over the other: the torch on `layer` (0 the upper one, 1 the lower one). |
 | `static PuzzleInput When(string what, Func<bool> isSo)` | Anything else: `isSo` answers, each frame while Link is in the room. |
 
 **Types used here:** [Spot](Spot)

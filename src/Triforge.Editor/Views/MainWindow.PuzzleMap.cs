@@ -126,6 +126,7 @@ public sealed partial class MainWindow
             }
             else if (input != null && IsInput(input)) selected.Add(input);
             var title = new TextBox { Name = "GroupName", Text = edit?.Name ?? $"Group {GroupsFor(room.Id).Count + 1}" };
+            var weight = new CheckBox { Name = "WeightOnPlates", Content = "Blocks can hold floor switches", IsChecked = edit?.WeightedPlates ?? false };
             var persist = new CheckBox { Name = "RememberSolved", Content = "Remember solved per save file", IsChecked = (edit?.CompletionId ?? Guid.Empty) != Guid.Empty };
             int count = edit?.Required ?? 0;
             bool all = edit == null || edit.Required == edit.Inputs.Length;
@@ -165,6 +166,7 @@ public sealed partial class MainWindow
                     threshold.SelectionChanged += (_, _) => { if (threshold.SelectedIndex >= 0) { count = threshold.SelectedIndex + 1; all = count == n; } };
                     controls.Children.Add(threshold);
                 }
+                if (selected.Any(p => p.Kind == "Switch")) controls.Children.Add(weight);
                 controls.Children.Add(persist);
                 if (selected.Any(p => p.Kind == "Block")) Note("Push the selected block in any direction. It counts until you leave the room.", Ui.Muted);
                 Note(output?.Kind == "Lock" ? "Solve first, then use the matching key. Unlocking follows the usual game rules." : "Without memory the shutter closes when the condition stops and the doorway is clear.", Ui.Muted);
@@ -180,7 +182,7 @@ public sealed partial class MainWindow
                     if (others.Any(g => Targets(shape, output, g))) { issue.Text = "Another group already owns this door."; return; }
                     if (!_ro.Get(room.Id).SameAs(shape) || edit != null && !GroupsFor(room.Id).Contains(edit)) { issue.Text = "Room changed. Reopen the map."; return; }
                     var d = shape.Doors[output.Layer][output.Index];
-                    var group = new DoorGroup { Room = room.Id, Side = (int)d.Side, Position = d.Position, Name = name, Required = count, Inputs = selected.Select(InputKey).Order().ToArray() };
+                    var group = new DoorGroup { Room = room.Id, Side = (int)d.Side, Position = d.Position, Name = name, Required = count, WeightedPlates = weight.IsChecked == true && selected.Any(p => p.Kind == "Switch"), Inputs = selected.Select(InputKey).Order().ToArray() };
                     group.KeyType = output.Kind == "Lock" ? (int)d.DoorType : 0;
                     if (persist.IsChecked == true) group.CompletionId = edit != null && edit.CompletionId != Guid.Empty ? edit.CompletionId : Guid.NewGuid();
                     if (!group.Valid || pins.Count(p => Targets(shape, p, group)) != 1 || group.Inputs.Any(k => pins.Count(p => IsInput(p) && InputKey(p) == k) != 1))

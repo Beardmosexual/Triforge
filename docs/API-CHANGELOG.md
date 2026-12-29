@@ -2,6 +2,16 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.39
+
+- **The two levels of a room told apart.** Blocks, torches and floor plates at the same place on two levels, one over the other, are different things now: `RoomThing.Layer` (0 the upper one, 1 the lower
+  one), and an `Id` that ends in `,1` on the lower one (`"plate 12:20,30,1"`). Ids of the upper level are as before.
+- `Game.World.Rooms.FindThing(id)` finds a thing by its id. An id without a level, as 14.38 gave it, still finds what is at that place: the upper one first, then the lower one.
+- `PuzzleInput.Plate`, `Torch`, `BlockMoved`, `BlockOn`, `AnyBlockOn` take a level as their last argument. Without one, a thing on either level counts (14.38 looked at the first alone).
+- A spot with `Spot.OnFloor` answers only to blocks and torches of its own level, and is remembered by it. `RoomPlateNow.Under` tells the blocks of the two levels apart too.
+- A plate of the game with one of the room's blocks pushed onto it stays in `Game.World.Rooms.Plates` and counts as held down (14.38 lost it).
+- `RoomBlock` and `RoomTorch` keep the lower level (`Y` 64 to 127) as a room is written: a copy of a room of the game had such a block on the upper one. `Room.Bring` brings them too.
+
 ## 14.38
 
 - **Puzzles of a room.** `Game.World.Puzzles`, `Puzzle`, `PuzzleInput`: torches, floor plates, blocks, beaten enemies, spots or a mod's own condition; all, any or so many of them (`Needs`).
