@@ -135,10 +135,14 @@ public sealed partial class MainWindow
         ScriptEvent Node(int key) => events.FirstOrDefault(e => e.Id == key);
         var edges = StoryEdges();
         _storyId = (Node(id) ?? events.FirstOrDefault(s => s.Map == OpenMapKey) ?? events.FirstOrDefault())?.Id ?? 0;
+        var roles = new[] { "All NPCs", "Villager", "Shopkeeper", "Innkeeper" };
+        var npcs = events.Where(e => NpcRole(e) != null).ToList();
+        if (_npcStudio && id != 0 && Node(id) is { } selected && NpcRole(selected) == null) _npcStudio = false;
+        if (_npcStudio && !npcs.Any(e => e.Id == _storyId)) _storyId = npcs.FirstOrDefault()?.Id ?? 0;
         var left = new StackPanel { Spacing = 6 };
         var info = new StackPanel { Spacing = 10, Margin = new Thickness(12) };
         var list = new StackPanel { Spacing = 4 };
-        var finder = new TextBox { Text = _storySearch, PlaceholderText = "Find an event or map" };
+        var finder = new TextBox { Text = _npcStudio ? _npcSearch : _storySearch, PlaceholderText = _npcStudio ? "Find a person or home" : "Find an event or map" };
         var bar = new WrapPanel { Margin = new Thickness(6) };
         var graph = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
         var notice = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Muted, Margin = new Thickness(10, 5) };
@@ -152,10 +156,25 @@ public sealed partial class MainWindow
             b.Click += (_, _) => action();
             return b;
         }
-        var scope = new ComboBox { ItemsSource = new[] { "All events", "Game scenes", "Common events", "Map events" }, SelectedIndex = _storyScope, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var scope = new ComboBox { Name = "StoryScope", ItemsSource = _npcStudio ? roles : new[] { "All events", "Game scenes", "Common events", "Map events" }, SelectedIndex = _npcStudio ? _npcRole : _storyScope, HorizontalAlignment = HorizontalAlignment.Stretch };
         void Filter()
         {
             list.Children.Clear();
+            if (_npcStudio)
+            {
+                var matches = npcs.Where(e => (_npcRole == 0 || roles[_npcRole] == NpcRole(e)) &&
+                    $"{e.Name} {NpcRole(e)} {NpcHome(e)} {e.Map} #{e.Id}".Contains(_npcSearch, StringComparison.OrdinalIgnoreCase)).ToList();
+                graph.Content = NpcRoster(matches, Pick);
+                foreach (var npc in matches)
+                {
+                    var row = ActionButton("", () => Pick(npc.Id));
+                    row.Content = new TextBlock { Text = $"#{npc.Id}  {(npc.Name == "Resident" ? NpcHome(npc) : npc.Name)}", TextWrapping = TextWrapping.Wrap };
+                    row.HorizontalAlignment = HorizontalAlignment.Stretch;
+                    row.Background = npc.Id == _storyId ? Ui.Sel : Ui.Island;
+                    list.Children.Add(row);
+                }
+                return;
+            }
             foreach (var ev in events.Where(e => $"{e.Name} {e.Map} {StoryKey(e.Id)} {string.Join(" ", e.Pages.Select(p => p.Scene))}".Contains(_storySearch, StringComparison.OrdinalIgnoreCase)))
             {
                 if (_storyScope == 1 && !ev.Pages.Any(p => p.Trigger == EventTrigger.Scene) ||
@@ -176,10 +195,11 @@ public sealed partial class MainWindow
             var inspector = StoryInspector(s, edges, Pick, () => _ = EditStory(s.Id), () => _ = LocateStory(s.Id));
             info.Children.Add(inspector);
             if (s == null) return;
+            if (_npcStudio) info.Children.Insert(0, Wrap($"{NpcRole(s)}  /  {NpcHome(s)}"));
             var extra = new WrapPanel();
             if (s.Id > 0 && s.Map?.StartsWith("room:") == false)
                 extra.Children.Add(ActionButton("World", () => { if (!ShowStoryOnWorld(s.Id)) ShowStory(s.Id); }));
-            if (s.Pages.Any(p => p.Trigger != EventTrigger.Scene) && events.Count > 1)
+            if (!_npcStudio && s.Pages.Any(p => p.Trigger != EventTrigger.Scene) && events.Count > 1)
             {
                 var pages = new ComboBox { ItemsSource = Enumerable.Range(1, s.Pages.Count).Select(n => $"Page {n}").ToArray(), SelectedIndex = 0 };
                 var connect = ActionButton("Add call", () =>
@@ -222,13 +242,13 @@ public sealed partial class MainWindow
             HighlightStoryNode(graph.Content as Control, _storyId);
             connecting = null;
             stop.IsVisible = confirm.IsVisible = false;
-            notice.Text = help;
+            notice.Text = _npcStudio ? "Select a person to inspect their home and actions. Edit to change dialogue or stock." : help;
         }
-        void Place()
+        void Place(int kind = -1)
         {
             ShowEditor();
             SetLayer(EditLayer.Events);
-            _placing = new PlaceBrush(PlaceKind.Script, -1, "Story event");
+            _placing = new PlaceBrush(PlaceKind.Script, kind, "Story event");
             SetTool(PaintTool.Pencil);
             _state.Text = "Click a tile to place a story event.";
         }
@@ -237,16 +257,24 @@ public sealed partial class MainWindow
             await UndoStep(undo);
             if (_storyView != null) ShowStory(_storyId);
         }
-        left.Children.Add(new TextBlock { Text = $"Story events  ({events.Count})", Classes = { "title" }, FontSize = 16 });
+        left.Children.Add(new TextBlock { Text = _npcStudio ? $"NPC Studio  ({npcs.Count})" : $"Story events  ({events.Count})", Classes = { "title" }, FontSize = 16 });
         left.Children.Add(scope);
-        scope.SelectionChanged += (_, _) => { _storyScope = scope.SelectedIndex; Filter(); };
+        scope.SelectionChanged += (_, _) => { if (scope.SelectedIndex < 0) return; if (_npcStudio) _npcRole = scope.SelectedIndex; else _storyScope = scope.SelectedIndex; Filter(); };
         left.Children.Add(finder);
-        finder.TextChanged += (_, _) => { _storySearch = finder.Text?.Trim() ?? ""; Filter(); };
-        var add = ActionButton("+ Place event", Place);
+        finder.TextChanged += (_, _) => { if (_npcStudio) _npcSearch = finder.Text?.Trim() ?? ""; else _storySearch = finder.Text?.Trim() ?? ""; Filter(); };
+        var roster = ActionButton(_npcStudio ? "Story graph" : "NPC Studio", () =>
+        {
+            _npcStudio = !_npcStudio;
+            ShowStory(_npcStudio && !npcs.Any(n => n.Id == _storyId) ? npcs.FirstOrDefault()?.Id ?? 0 : _storyId);
+        });
+        roster.Name = "NpcToggle";
+        bar.Children.Add(roster);
+        var add = ActionButton(_npcStudio ? "+ Villager" : "+ Place event", () => Place(_npcStudio ? -2 : -1));
         add.IsEnabled = CanEditEvents;
         add.Classes.Add("gold");
         bar.Children.Add(add);
-        var shared = ActionButton("+ Common", NewSharedStory);
+        var shared = _npcStudio ? ActionButton("+ Shopkeeper", () => Place(-3)) : ActionButton("+ Common", NewSharedStory);
+        shared.IsEnabled = !_npcStudio || CanEditEvents;
         shared.Name = "StoryNewCommon";
         bar.Children.Add(shared);
         bar.Children.Add(ActionButton("Undo", () => _ = History(true)));
@@ -268,7 +296,7 @@ public sealed partial class MainWindow
         var center = new DockPanel { Background = Ui.MapBack, Children = { Docked(bar, Dock.Top), Docked(notice, Dock.Top), graph } };
         _storyView = new DockPanel { Background = Ui.Bg, Children = { Docked(rail, Dock.Left), Docked(right, Dock.Right), center } };
         _pages.Children.Add(_storyView);
-        graph.Content = events.Count == 0 ? Empty("Place an event on the current map to start your story.") :
+        if (!_npcStudio) graph.Content = events.Count == 0 ? Empty("Place an event on the current map to start your story.") :
             StoryCanvas(events, edges, _storyId, Pick, target => { if (connecting == null) StoryForm(Node(target)); });
         Filter();
         Inspect();

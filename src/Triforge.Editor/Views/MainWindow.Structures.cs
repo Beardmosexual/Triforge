@@ -355,6 +355,8 @@ public sealed partial class MainWindow
                 var prior=old.GetValueOrDefault(h.Id);
                 bool create=Home(h.Id)==0 && (connect.Contains(h.Id) || prior==null && MakeHomes.IsChecked==true);
                 bool residents=create && People.IsChecked==true || populate.Contains(h.Id);
+                if(residents && !create && Home(h.Id)>0 && _w._book.Events.Any(e=>
+                    e.Map==Triforge.Api.EventBook.MapKey(true,Home(h.Id)) && NpcRole(e)!=null))residents=false;
                 if(prior==h && !create && !residents)continue;
                 if(create || residents || Home(h.Id)>0 && prior?.Floors!=h.Floors)
                     HomeLots.Add(LotFor(h,h.Floors) with {Populate=residents,OnlyPeople=residents && prior==h && !create});

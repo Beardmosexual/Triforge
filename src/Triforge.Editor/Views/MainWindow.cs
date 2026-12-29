@@ -287,8 +287,9 @@ public sealed partial class MainWindow : Window
         var first = EmptyProject ? FirstField() : light?.Children.FirstOrDefault(c => c.Id == 0x2c) ?? light?.Children.FirstOrDefault() ?? FirstField();
         if (!SelfTesting && first != null && Environment.GetCommandLineArgs().Contains("--story-overview"))
         {
-            var entry = _book.Events.FirstOrDefault();
-            await Open(StoryMap(entry?.Map) ?? first);
+            _npcStudio = Environment.GetCommandLineArgs().Contains("--npc-studio");
+            var entry = _npcStudio ? _book.Events.FirstOrDefault(e => NpcRole(e) == "Shopkeeper") : _book.Events.FirstOrDefault();
+            await Open(_npcStudio ? first : StoryMap(entry?.Map) ?? first);
             ShowStory(entry?.Id ?? 0);
             return;
         }

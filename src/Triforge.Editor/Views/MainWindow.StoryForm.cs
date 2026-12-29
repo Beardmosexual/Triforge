@@ -12,11 +12,19 @@ public sealed partial class MainWindow
 {
     private Control _storyDraft;
 
-    private void PlaceStoryDraft(int x, int y)
+    private void PlaceStoryDraft(int x, int y, int kind)
     {
         ShowStory(0);
-        if (_storyView != null)
-            StoryForm(new ScriptEvent { Map = OpenMapKey, Name = "New event", X = x, Y = y }, true);
+        if (_storyView == null) return;
+        var e = new ScriptEvent { Map = OpenMapKey, Name = "New event", X = x, Y = y };
+        if (kind is -2 or -3)
+        {
+            e.Name = kind == -3 ? "Shopkeeper" : "Villager";
+            e.Pages[0].Sprite = (int)SpriteId.KakarikoAdult;
+            e.Pages[0].Commands.Add(kind == -3 ? new EventCommand("shop", "", (int)ReceiptId.ThreeBombs, 30,
+                (int)ReceiptId.TenArrows, 20) : EventCommand.Say("Welcome!"));
+        }
+        StoryForm(e, true);
     }
 
     private void NewSharedStory() => StoryForm(new ScriptEvent
@@ -196,7 +204,7 @@ public sealed partial class MainWindow
 
             body.Children.Add(Label("What happens  ·  in order", Ui.Gold));
             var commands = p.Commands;
-            var supported = "text message transfer wait switch variable selfswitch item equip follower rupees hearts fullheal maxhearts magic bombs arrows keys doors story sprite waitenemies erase sound music flash musicvolume memorizemusic resumemusic shake weather camera fade savemenu gameover endgame title comment".Split(' ');
+            var supported = "text message shop inn transfer wait switch variable selfswitch item equip follower rupees hearts fullheal maxhearts magic bombs arrows keys doors story sprite waitenemies erase sound music flash musicvolume memorizemusic resumemusic shake weather camera fade savemenu gameover endgame title comment".Split(' ');
             bool CanEdit(EventCommand c) => supported.Contains(c.Op) && (!scene || GameScenes.AtOnce(new[] { c })) &&
                 (c.Op != "variable" || c.Arg(3) == 0) && (c.Op is not ("switch" or "variable") || c.Arg(0) == c.Arg(1));
             bool Plain(EventCommand c) => CanEdit(c) && !EventCommands.Kind(c.Op).OpensBlock;
@@ -225,12 +233,13 @@ public sealed partial class MainWindow
                 toggle.HorizontalContentAlignment = HorizontalAlignment.Left;
                 card.Children.Add(toggle);
                 if (expanded != i) continue;
-                card.Children.Add(Label(k.Help, Ui.Muted));
+                if (c.Op != "shop") card.Children.Add(Label(k.Help, Ui.Muted));
                 if (k.TextLabel != null)
                 {
                     var line = new TextBox { Name = $"DraftText{i}", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
-                        MinHeight = 80, Text = c.T, PlaceholderText = "Write dialogue…" };
+                        MinHeight = c.Op is "shop" or "inn" ? 42 : 80, Text = c.T, PlaceholderText = c.Op == "shop" ? "What will you buy?" : c.Op == "inn" ? "Rest here?" : "Write dialogue…" };
                     line.TextChanged += (_, _) => c.T = line.Text ?? "";
+                    if (c.Op is "shop" or "inn") card.Children.Add(Label("Customer greeting", Ui.Muted));
                     card.Children.Add(line);
                 }
                 void Set(int j, int value)
@@ -239,7 +248,8 @@ public sealed partial class MainWindow
                     c.N[j] = value;
                     if (j == 0 && c.Op is "switch" or "variable") c.N[1] = value;
                 }
-                                if (c.Op == "transfer")
+                if (c.Op == "shop") ShopFields(card, c, Set);
+                if (c.Op == "transfer")
                 {
                     var destinations = new List<(int, string)> { (0,"Overworld"), (1,"Entrance"), (2,"Room") };
                     if (FieldChoices.Count > 0) destinations.Add((3, "Project map"));
@@ -294,7 +304,7 @@ public sealed partial class MainWindow
                     Field(card, "Facing", Pick("DraftFace", new[] { "Keep direction" }.Concat(EventCommands.Ways).Select((s,n) => (n,s)), c.Arg(4), v => Set(4,v)));
                     Field(card, "Transition", Pick("DraftFade", new[] { (0,"Normal"), (1,"Fade") }, c.Arg(5), v => Set(5,v)));
                 }
-                for (int j = 0; c.Op != "transfer" && j < k.Params.Length; j++)
+                for (int j = 0; c.Op is not ("transfer" or "shop") && j < k.Params.Length; j++)
                 {
                     int field = j;
                     var param = k.Params[j];
@@ -359,13 +369,16 @@ public sealed partial class MainWindow
                 ToolTip.SetTip(once, "After running, switch to an empty second page. Edit that page to add follow-up dialogue.");
                 quick.Children.Add(once);
             }
-            foreach (var (op, text) in new[] { ("text", "Dialogue"), ("item", "Item"), ("switch", "Switch"), ("rupees", "Rupees") })
+            foreach (var (op, text) in new[] { ("text", "Dialogue"), ("shop", "Shop"), ("item", "Item"), ("switch", "Switch"), ("rupees", "Rupees") })
                 if (library.Any(k => k.Op == op))
                     quick.Children.Add(ButtonFor("+ " + text, "DraftAdd" + op, () => Append(EventCommands.Kind(op))));
             body.Children.Add(quick);
             body.Children.Add(choose);
         }
-        Draw(top: true);
+        int initial = _npcStudio ? pages[0].Commands.FindIndex(c => c.Op is "shop" or "inn" or "text") : -1;
+        Draw(initial, true);
+        if (initial >= 0 && pages[0].Commands[initial].Op == "shop")
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => scroll.Offset = new Vector(0, 148), Avalonia.Threading.DispatcherPriority.Loaded);
         _storyDraft = new Border { Background = Ui.Bg, Width = 404, HorizontalAlignment = HorizontalAlignment.Right,
             Padding = new Thickness(14), Child = new DockPanel { Children = { Docked(header, Dock.Top), Docked(footer, Dock.Bottom), scroll } } };
         _editorTab.IsEnabled = OverviewTab.IsEnabled = _storyTab.IsEnabled = _storyView.IsEnabled = false;

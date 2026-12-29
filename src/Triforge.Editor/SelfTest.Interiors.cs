@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia.Interactivity;
 using Triforge.Api;
 using Triforge.Editor.Engine;
@@ -112,6 +113,50 @@ internal static partial class SelfTest
         if(residents)
         {
             Open();Draw(11,1,0,0,29,29);Commit();CheckPeople(w,lots);
+            if(Environment.GetCommandLineArgs().Contains("--npcstudio"))
+            {
+                var people=w.BookModel.Events.Where(e=>MainWindow.NpcRole(e)!=null).ToList();
+                Check(people.Count==lots.Length,"NPC roster matches generated homes");
+                var shop=people.First(e=>MainWindow.NpcRole(e)=="Shopkeeper");
+                var villager=people.First(e=>MainWindow.NpcRole(e)=="Villager");
+                T Field<T>(string name) where T:Control => w.GetVisualDescendants().OfType<T>().Single(c=>c.Name==name && c.IsEffectivelyVisible);
+                void Click(string name){Field<Button>(name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Wait();Wait();}
+                string Doors()=>string.Join("|",w.BookModel.Events.SelectMany(e=>e.Pages.SelectMany(p=>p.Commands.Where(c=>c.Op=="transfer")
+                    .Select(c=>$"{e.Id} {e.Map} {e.X} {e.Y} {string.Join(",",c.N)}"))));
+                string npcBefore=w.BookModel.ToJson(),doors=Doors();
+                w.ShowStory(shop.Id);Wait();Click("NpcToggle");
+                Snap(w,Path.Combine(folder,"roster.png"));
+                Click($"NpcCard{shop.Id}");Click("StoryQuick");
+                Field<TextBox>("DraftName").Text="Mira";
+                Field<TextBox>("DraftText0").Text="Need supplies?";
+                Field<NumericUpDown>("ShopPrice0").Value=12;
+                Field<CheckBox>("ShopSecond").IsChecked=false;
+                Field<CheckBox>("ShopSecond").IsChecked=true;
+                Wait();Snap(w,Path.Combine(folder,"shop.png"));
+                Click("DraftApply");
+                var sale=w.BookModel.Events.Single(e=>e.Id==shop.Id).Pages[0].Commands.Single();
+                Check(sale.T=="Need supplies?" && sale.N.SequenceEqual(new[]{(int)ReceiptId.ThreeBombs,12,(int)ReceiptId.TenArrows,20}),"Merchant greeting and prices, second item retained");
+                Pump(w.UndoStep(true));Wait();Check(w.BookModel.ToJson()==npcBefore,"Undo restores generated merchant");
+                Pump(w.UndoStep(false));Wait();w.ShowStory(villager.Id);Wait();
+                Click($"NpcCard{villager.Id}");Click("StoryQuick");
+                Field<TextBox>("DraftName").Text="Rowan";
+                Field<TextBox>("DraftText0").Text="Mira sells supplies near the square.";
+                Wait();Click("DraftApply");w.ShowEditor();Wait();
+                Check(w.BookModel.Events.Any(e=>e.Name=="Rowan" && e.Pages[0].Commands[0].T.StartsWith("Mira")),"Edit generated villager");
+                Check(Doors()==doors,"Preserve every generated door and transfer");
+                Open();Draw(11,1,0,0,29,29);
+                Check(d.HomeLots.Count==0 && !d.ApplyButton.IsEnabled,"Renamed residents prevent duplicate population");
+                d.Close();Pump(action);Wait();
+                Check(w.Save() && EventBook.Beside(w.DataPath).ToJson()==w.BookModel.ToJson(),"NPC edits persist with village");
+                var reopened=new MainWindow(new GameDataChoice("Village","",w.DataPath)){Width=1400,Height=860};
+                reopened.Show();Pump(reopened.Ready);Wait();
+                Check(reopened.BookModel.ToJson()==w.BookModel.ToJson(),"Reopen edited NPCs and transfers in editor");
+                Pump(reopened.LocateStory(shop.Id));Wait();
+                Check(reopened.OpenNode.Kind==MapKind.Room && reopened.ChosenEventTitle=="Mira","Locate selects the edited shopkeeper in the linked room");
+                Snap(reopened,Path.Combine(folder,"merchant-room.png"));
+                reopened.Close();
+                return;
+            }
             var populated=w.BookModel.ToJson();
             Open();Draw(11,1,0,0,29,29);
             Check(d.HomeLots.Count==0 && !d.ApplyButton.IsEnabled,"A second pass leaves residents and their scripts intact");

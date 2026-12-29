@@ -738,7 +738,7 @@ public sealed partial class MainWindow
         if (!CanEditEvents && b.Kind is not PlaceKind.Block and not PlaceKind.Torch) return;
         bool room = InRoomObjects;
         var ec = EventCell(c);
-        if (b.Kind == PlaceKind.Script && b.Value == -1) { PlaceStoryDraft(ec.X, ec.Y); return; }
+        if (b.Kind == PlaceKind.Script && b.Value is -1 or -2 or -3) { PlaceStoryDraft(ec.X, ec.Y, b.Value); return; }
         int id = _open.Id;
         bool field = _open.Kind == MapKind.Field;
         if (field && b.Kind != PlaceKind.Secret)

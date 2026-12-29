@@ -563,7 +563,7 @@ public sealed partial class MainWindow
                     if(Village && HomeLots.Count>0)_count.Text+=$"\n{HomeLots.Sum(h=>h.Floors)} linked interior floors";
                     if(Building && HomeLots.Any(h=>h.Populate))
                     {
-                        int hosts=HomeLots.Count(h=>h.Populate),wares=3*HomeLots.Count(h=>h.Populate && h.Kind==1);
+                        int hosts=HomeLots.Count(h=>h.Populate),wares=2*HomeLots.Count(h=>h.Populate && h.Kind==1);
                         _count.Text+=$"\n{hosts} indoor resident{(hosts==1?"":"s")}"+(wares>0?$"  ·  {wares} items for sale":"");
                     }
                     if(Extra.Count>0) _count.Text+=$"\n{Extra.Count} custom blends";
