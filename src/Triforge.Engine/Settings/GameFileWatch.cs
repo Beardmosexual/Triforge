@@ -73,6 +73,8 @@ public sealed class GameFileEvents : IGameEvents
     public void OnSpriteKilled(int k) => _inner.OnSpriteKilled(k);
     public void OnTerrainBroken(int kind, int x, int y) => _inner.OnTerrainBroken(kind, x, y);
     public void OnGroundDug(int x, int y) => _inner.OnGroundDug(x, y);
+    public void OnPegPounded(int x, int y) => _inner.OnPegPounded(x, y);
+    public void OnTorchChanged(int x, int y, bool lit) => _inner.OnTorchChanged(x, y, lit);
     public void OnBonk() => _inner.OnBonk();
 
     public void OnStateLoaded(string file)

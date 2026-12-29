@@ -629,6 +629,7 @@ public static partial class Misc
             BitConverter.TryWriteBytes(g_ram.AsSpan(dung_torch_data_offset + opos * 2), tilemapPos);
         ushort x = (ushort)(tilemapPos & 0x3fff);
         RoomDraw_AdjustTorchLightingChange(x, 0xeca, x);
+        GameHost.Events.OnTorchChanged((link_x_coord & 0xfe00) + ((x & 0x7e) << 2), (link_y_coord & 0xfe00) + ((x & 0x1f80) >> 4), true);   // port: mods
         sound_effect_1 = (byte)(42 | CalculateSfxPan_Arbitrary((byte)((x & 0x7f) * 2)));
         nmi_copy_packets_flag = 1;
         if (dung_want_lights_out != 0)

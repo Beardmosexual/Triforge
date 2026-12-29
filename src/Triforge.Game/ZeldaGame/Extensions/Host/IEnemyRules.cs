@@ -116,6 +116,12 @@ public interface IPlayerHost
 {
     /// <summary>The game does not draw Link (he is drawn another way).</summary>
     bool LinkHidden { get; }
+    /// <summary>The parts of him the game does not draw (LinkParts' bits), 0: none.</summary>
+    int HiddenLinkParts { get; }
+    /// <summary>A mod gives pictures for his body (<see cref="DrawLinkBody"/> is asked each frame).</summary>
+    bool DrawsLinkBody { get; }
+    /// <summary>He was just drawn (LinkParts tells how), his body at OAM entry <paramref name="entry"/>: the parts of him that are not the game's then (LinkParts' bits, his body with them when a mod's picture goes there).</summary>
+    int DrawLinkBody(int entry, byte priority);
     /// <summary>The body pose Link is drawn in, in place of the one the game chooses: its row of the game's poses (kPlayerOam_Main,
     /// as yt in LinkOam_Main) times 256, plus its step; -1: the game's.</summary>
     int LinkPose { get; }

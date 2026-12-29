@@ -403,6 +403,8 @@ internal static class WeaponRunner
                 foe.Statuses.Give(gives, w.GivesFrames, link);
             Call(w, "Hit", () => { stroke.Hit?.Invoke(s, foe); w.Hit?.Invoke(s, foe); });
         }
+        if ((stroke.Tool ?? w.Tool) is { } tool)
+            ToolRunner.Along(ref s.ToolUse, tool, paths, stroke.Width, link.Floor, link);
         if (stroke.Breaks ?? w.Breaks)
             foreach (var path in paths)
                 for (int i = 0; i < path.Length; i++)

@@ -259,6 +259,7 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `FightScored` | [ScoreArgs](ScoreArgs) | A fight that was scored is over ([Scoring](Scoring)), any mod's: its results. |
 | `GroundDug` | [DigArgs](DigArgs) | Raised at once when Link's shovel turns the earth over (a stone or a floor: nothing): where. |
 | `MapOpening` | [MapOpeningArgs](MapOpeningArgs) | Raised at once when the player presses X for the map outdoors, before the game's map (or a mod world's own map screen) opens: set [MapOpeningArgs.Cancel](MapOpeningArgs) to keep it from opening and show something else instead (a mod's screen, another map...). |
+| `PegPounded` | [PegArgs](PegArgs) | Raised at once when a peg is driven in, by Link's hammer or by a [Tool](Tool): where. |
 | `RoomChanged` | [RoomArgs](RoomArgs) | The room Link is in is another one: raised with [WorldEvents.RoomEntered](EventHub.WorldEvents), and when he walks from a part to another of rooms joined into one ([RoomRegistry.SetBigRoom](RoomRegistry)), which are one room to enter. |
 | `RoomDrawn` | [RoomArgs](RoomArgs) | A room has just been drawn, before the game works out where Link can walk from its tiles ([Room.SetDrawnTile](Room)). |
 | `RoomEntered` | [RoomArgs](RoomArgs) | Link entered a room of a building or dungeon. |
@@ -269,6 +270,9 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `SignReading` | [SignArgs](SignArgs) | Raised at once when Link reads a sign outdoors, before its text shows: set [SignArgs.Message](SignArgs) to have another read (an area has one message for all its signs; a large one tells which quarter Link is in). |
 | `StartingPointLoading` | [StartingPointArgs](StartingPointArgs) | A starting point is loaded (a death, a save and quit, the spawn menu): which one. |
 | `TerrainBroken` | [TerrainArgs](TerrainArgs) | Raised at once when something of the ground is broken: Link cuts grass or a bush, lifts a bush or a rock, breaks or lifts a pot, or a mod's attack breaks them ([WorldRegistry.Break](WorldRegistry)). To gather something there, for instance. |
+| `ToolDid` | [ToolDidArgs](ToolDidArgs) | Raised at once for each thing a [Tool](Tool) did something to. |
+| `ToolUsing` | [ToolUsingArgs](ToolUsingArgs) | Raised before a [Tool](Tool) is used by a mod: change what it does, or cancel it. Not for the items in Link's hand. |
+| `TorchChanged` | [TorchArgs](TorchArgs) | Raised at once when one of a room's torches is lit or goes out, whoever did it or by itself. |
 | `WaveCleared` | [WaveArgs](WaveArgs) | A wave of a fight is beaten. |
 | `WaveStarted` | [WaveArgs](WaveArgs) | A wave of a fight starts ([WaveSet](WaveSet)), any mod's. |
 | `WavesCleared` | [WaveArgs](WaveArgs) | The last wave of a fight is beaten. |
@@ -361,6 +365,15 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 |---|---|---|
 | `Ended` |  | The replay played came to its end: the player has the game from there. |
 | `Rewound` |  | The game is back where [GameReplay.Rewind](GameReplay) was asked to go: the player has it from here. |
+
+## `Game.Replay.Trial`
+
+[GameTrial](GameTrial)
+
+| Event | It gives | When |
+|---|---|---|
+| `Ended` |  | It is over and the player's game is back: [GameTrial.End](GameTrial) was called, it came to the title screen, or the program closes. |
+| `WasPutBack` |  | The game was put at a moment ([GameTrial.PutBack](GameTrial), [GameTrial.Again](GameTrial)): its next frame goes on from there. |
 
 ## `Game.Rules.Enemies.GroveRabbitSays`
 

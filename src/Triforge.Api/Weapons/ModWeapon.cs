@@ -79,6 +79,11 @@ public sealed class ModWeapon
     public int? GivesFrames { get; set; }
     /// <summary>It cuts bushes, grass and curtains, breaks pots, turns crystal switches and, once Link has the Master Sword, fells the castle's barrier (true).</summary>
     public bool Breaks { get; set; } = true;
+    /// <summary>
+    /// What its strokes do to the world where they go, as this tool does it: <c>Game.Tools.Hammer</c> drives in pegs, <c>Game.Tools.Fire</c>
+    /// lights torches. The enemies are hit by the stroke, not by the tool. Null (default): only what <see cref="Breaks"/> says.
+    /// </summary>
+    public Tool Tool { get; set; }
     /// <summary>Can it hit this one? Null: every enemy.</summary>
     public Func<Sprite, bool> CanHit { get; set; }
 
@@ -119,6 +124,7 @@ public sealed class ModWeapon
 /// <summary>A stroke as it goes on (<see cref="ModWeapon.Swing"/>).</summary>
 public sealed class WeaponSwing
 {
+    internal ToolUse ToolUse;
     internal WeaponSwing(ModWeapon weapon, WeaponStroke stroke, int index) => (Weapon, Stroke, Index) = (weapon, stroke, index);
 
     internal readonly Dictionary<int, int> Struck = new();   // by slot: the frame it was

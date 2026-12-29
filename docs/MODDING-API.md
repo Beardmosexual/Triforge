@@ -498,6 +498,12 @@ only), then their steering, `Step()`, `FaceMovement()`; write one with `Steer(ac
 - 14.32: loot tables (`ModContext.AddLootTable`), weapons (`AddWeapon`, `WeaponStroke`), quests (`AddQuest`, `QuestGoal`), companions (`AddCompanion`, `AddCompanionClass`), random
   floors (`AddRandomFloor`, `FloorShape`), things mods offer each other (`Offer`, `Game.Mods.TryCall`), bigger cutscenes (`Cutscene.Together`, `SceneActor`), pictures and shapes of Tiled's
   tiles, `Game.Events.Input.Player`. The guides: docs/wiki/Loot-Tables.md, Weapons-of-Your-Own.md, Quests.md, Companions.md, Random-Floors.md, Mods-Working-Together.md.
+- 14.34: what items do, from anything (`Game.Tools`, `Tool`, `ToolWork`, `ModContext.AddTool`), and Link's actions by code (`Game.Link.Dash`, `SpinAttack`, `SwingSword`, `Use`,
+  `Dig`); `World.PegPounded`, `TorchChanged`, `ToolUsing`, `ToolDid`. The guide: docs/wiki/What-Items-Do.md.
+- 14.36: Link drawn whole (`Game.Link.Body`, `LinkBody`), Link in parts (`Game.Link.Shown`, `HiddenParts`, `BodyPicture`, `ShieldSide`); `Tiles.BehaviorAt` on a whole joined floor; `Game.Replay.Try` (`GameTrial`, `GameMoment`);
+  `Game.Graphics.ReadGamePicture`, `ReadWindow` (`ScreenCopy`), `DrawBesideHud`, `HudSide`. The guides: docs/wiki/Graphics.md, docs/wiki/Bug-Reports-and-Replays.md.
+- 14.35: companions swim (`Companion.InWater`, `SwimLook`, `PersonLook.HeadRows`), line up behind the game's own follower (`Game.Companions.BehindFollower`, `Game.Link.FollowerNow`);
+  what they do while Link stands still (`Companion.Idles`, `CompanionIdle`); `Sprite.IsFairTarget`, `IsFairTargetFor`. The guide: docs/wiki/Companions.md.
 - `All(params parts)` (each frame in order, the game's look once), `When(test, then, otherwise = Original)`,
   `Near(range, near, far = Original, target)`.
 ```csharp

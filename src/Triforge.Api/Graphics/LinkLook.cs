@@ -47,11 +47,17 @@ public sealed class LinkLook
         return _made[key] = Make(look, pose, step, facing, sword, shield);
     }
 
-    private ActorPicture Make(LinkSprite look, BodyPose pose, int step, Facing facing, int sword, int shield)
+    // His body alone (LinkBody.SaveTemplate).
+    internal ActorPicture Body(BodyPose pose, int step, Facing facing) =>
+        Make(Sprite ?? LinkGraphics.Instance.Applied ?? LinkGraphics.Instance.Original, pose, step, facing, 0, 0, bodyOnly: true);
+
+    private ActorPicture Make(LinkSprite look, BodyPose pose, int step, Facing facing, int sword, int shield, bool bodyOnly = false)
     {
         var pieces = new List<(int X, int Y, ModImage Image, bool FlipX, bool FlipY)>();
         foreach (var p in PlayerOam.PiecesOf((int)pose, step, (int)facing * 2, (byte)sword, (byte)shield))
         {
+            if (bodyOnly && !p.IsBody)
+                continue;
             var px = new uint[p.Size * p.Size];
             bool any = false;
             for (int y = 0; y < p.Size; y++)

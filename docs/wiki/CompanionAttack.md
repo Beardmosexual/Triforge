@@ -64,6 +64,7 @@ fairy.Attacks.Add(new CompanionAttack { Range = 40, Rest = 300, Does = (c, foe) 
 | `Action<Companion> Started { get; set; }` | He begins it. |
 | `WeaponStroke Stroke { get; set; }` | How he strikes with it: it hits all along its way, as in Link's hands. Its and the weapon's events are for Link alone. |
 | `int SwordLevel { get; set; }` | The same with a sword of Link's, 1 to 4; 0 (default): it is none. |
+| `Tool Tool { get; set; }` | What it does to the world where it hits, as this tool does it: `Game.Tools.Fire` lights the torches it meets. The enemies are hit by the attack, not by the tool. With [CompanionAttack.Stroke](CompanionAttack), null: the stroke's or the weapon's own. |
 | `ModWeapon Weapon { get; set; }` | The weapon of a mod's that he strikes with ([ModContext.AddWeapon](ModContext)): its picture, and where it goes; null: none. |
 | `Func<Companion, bool> When { get; set; }` | Only while this says so; null: always. Asked often: it only looks. |
 
@@ -86,4 +87,4 @@ fairy.Attacks.Add(new CompanionAttack { Range = 40, Rest = 300, Does = (c, foe) 
 | `static CompanionAttack Volley(int arrows = 3, double cone = 40, int charge = 90, int rest = 200)` | Arrows in a cone, after he drew his bow for a while (1.5 seconds). |
 | `static CompanionAttack With(ModWeapon weapon, WeaponStroke stroke = null, int damage = 3, int range = 32, int rest = 40)` | A stroke with a weapon of a mod's. `weapon`: The weapon. `stroke`: How; null: the first of its strokes. `damage`: What it takes from whom it hits. `range`: From how far he strikes, pixels. `rest`: Before he can again, frames. |
 
-**Types used here:** [BodyPose](BodyPose), [Companion](Companion), [ModImage](ModImage), [ModWeapon](ModWeapon), [SoundEffect](SoundEffect), [Sprite](Sprite), [StatusEffect](StatusEffect), [Weapon](Weapon), [WeaponStroke](WeaponStroke)
+**Types used here:** [BodyPose](BodyPose), [Companion](Companion), [ModImage](ModImage), [ModWeapon](ModWeapon), [SoundEffect](SoundEffect), [Sprite](Sprite), [StatusEffect](StatusEffect), [Tool](Tool), [Weapon](Weapon), [WeaponStroke](WeaponStroke)

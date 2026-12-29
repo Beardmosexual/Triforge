@@ -123,6 +123,9 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
 
     // IPlayerHost
     public bool LinkHidden => false;
+    public int HiddenLinkParts => 0;
+    public bool DrawsLinkBody => false;
+    public int DrawLinkBody(int entry, byte priority) => 0;
     public int LinkPose => -1;
     public bool RunMove() => false;
     public int LinkPace => 100;
@@ -256,6 +259,8 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public void OnItemReceived(byte item) { }
     public void OnTerrainBroken(int kind, int x, int y) { }
     public void OnGroundDug(int x, int y) { }
+    public void OnPegPounded(int x, int y) { }
+    public void OnTorchChanged(int x, int y, bool lit) { }
     public void OnBonk() { }
     public void OnStateLoaded(string file) { }
     public void OnStateSaved(string file) { }

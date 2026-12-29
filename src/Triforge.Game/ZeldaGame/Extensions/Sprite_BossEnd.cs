@@ -23,6 +23,9 @@ public static partial class Sprite
         return true;
     }
 
+    /// <summary>A boss whose own end is running (its state is that of a live one meanwhile): another blow would start that end over.</summary>
+    public static bool IsEnding(int k) => Ends(k, sprite_type[k]);
+
     // it is ending already (its own end runs with the state of a live one)
     private static bool Ends(int k, byte type) => type switch
     {

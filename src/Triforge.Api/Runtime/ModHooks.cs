@@ -104,6 +104,7 @@ internal static partial class ModHooks
             ShopRunner.PutBack(null);
             PerkRunner.PutBack(null);
             WeaponRunner.PutBack(null);
+            ToolRunner.Clear();
             LootRunner.PutBack(null);
             LinkMoves.PutBack(null);
             int file = srm_var1 >> 1;   // the state's game file: its data as last saved
@@ -211,6 +212,16 @@ internal static partial class ModHooks
         {
             if (EventHub.Instance.World.GroundDug.HasHandlers)
                 EventHub.Instance.World.GroundDug.Raise(new DigArgs(x, y));
+        };
+        ModHost.Events.PegPounded = (x, y) =>
+        {
+            if (EventHub.Instance.World.PegPounded.HasHandlers)
+                EventHub.Instance.World.PegPounded.Raise(new PegArgs(x, y));
+        };
+        ModHost.Events.TorchChanged = (x, y, lit) =>
+        {
+            if (EventHub.Instance.World.TorchChanged.HasHandlers)
+                EventHub.Instance.World.TorchChanged.Raise(new TorchArgs(x, y, lit));
         };
         ModHost.Events.Bonk = () => EventHub.Instance.Player.Bonked.Raise(new FrameArgs(s_frame));
         ModHost.Player.LinkDamage = dmg =>
@@ -744,6 +755,7 @@ internal static partial class ModHooks
         ShopRunner.AfterFrame();
         PerkRunner.AfterFrame();
         WeaponRunner.AfterFrame();
+        ToolRunner.AfterFrame();
         LootRunner.AfterFrame();
         QuestRunner.AfterFrame();
         CompanionRunner.AfterFrame();

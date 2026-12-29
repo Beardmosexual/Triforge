@@ -89,7 +89,8 @@ public sealed partial class TileRegistry
 
     /// <summary>
     /// What the 8-pixel tile at world pixel (x, y) of the place Link is in does (the game's or a mod's): outdoors
-    /// anywhere in the area loaded, indoors in the room (either level: water and pits win). Null where nothing is
+    /// anywhere in the area loaded, indoors in the room or any room joined to it (either level: water and pits win; one level alone:
+    /// <see cref="BehaviorAt(int, int, int)"/>). Null where nothing is
     /// known (outside the area). Read only: e.g. to find ground to spawn on.
     /// </summary>
     public TileBehavior? BehaviorAt(int x, int y)
@@ -98,6 +99,8 @@ public sealed partial class TileRegistry
         {
             int offs = (y & 0x1f8) * 8 + ((x >> 3) & 63);
             byte a = Triforge.ZeldaGame.Ram.g_ram[0x12000 + offs], b = Triforge.ZeldaGame.Ram.g_ram[0x13000 + offs];
+            if (ZeldaGame.DungBigRoom.TryAttr(x, y, 0, out byte farA) && ZeldaGame.DungBigRoom.TryAttr(x, y, 0x1000, out byte farB))
+                (a, b) = (farA, farB);   // (in another room of a joined floor)
             return (TileBehavior)(b is 0x08 or 0x09 or 0x20 ? b : a);
         }
         int attr = ZeldaGame.OwExtTilemap.TileAttr(x, y);
@@ -106,6 +109,26 @@ public sealed partial class TileRegistry
         if (ModHost.World.OverworldTileAttr != null)
             attr = ModHost.World.OverworldTileAttr(x, y, (byte)attr);
         return (TileBehavior)attr;
+    }
+
+    /// <summary>
+    /// The same on one level of a room with two (<see cref="Actor.Floor"/>: 0 the upper, 1 the lower): what is there for one who stands
+    /// on that level. In every room of a joined floor (<see cref="BigRoom"/>), as its doors, blocks and holes are now, whichever Link is
+    /// in. Null outside of the room or the joined floor. Outdoors the level does not count.
+    /// <code>
+    /// bool isWall = Game.World.Tiles.BehaviorAt(Game.Link.X + 8, Game.Link.Y + 28, Game.Link.Floor) == TileBehavior.Solid;
+    /// </code>
+    /// </summary>
+    public TileBehavior? BehaviorAt(int x, int y, int floor)
+    {
+        if (!WorldRegistry.Instance.IsIndoors)
+            return BehaviorAt(x, y);
+        int level = floor >= 1 ? 0x1000 : 0;
+        if (ZeldaGame.DungBigRoom.TryAttr(x, y, level, out byte far))
+            return (TileBehavior)far;
+        if (((x ^ Ram.link_x_coord + 8) & ~0x1ff) != 0 || ((y ^ Ram.link_y_coord + 12) & ~0x1ff) != 0)
+            return null;
+        return (TileBehavior)Ram.g_ram[0x12000 + level + (y & 0x1f8) * 8 + ((x >> 3) & 63)];
     }
 
     /// <summary>Outdoors: a rectangle of 8-pixel tiles from world pixel (x, y), w x h tiles.</summary>

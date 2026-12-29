@@ -55,6 +55,7 @@ spear.Equip();
 | `IList<WeaponStroke> Strokes { get; }` | One after the other, as the button is pressed again in time; after the last, the first. Add, change and take away as you like. |
 | `PictureStyle Style { get; set; }` | How it is drawn besides: light, tint, size. Its angle and its place are the stroke's. |
 | `WeaponSwing Swing { get; }` | The stroke going on; null: none. |
+| `Tool Tool { get; set; }` | What its strokes do to the world where they go, as this tool does it: `Game.Tools.Hammer` drives in pegs, `Game.Tools.Fire` lights torches. The enemies are hit by the stroke, not by the tool. Null (default): only what [ModWeapon.Breaks](ModWeapon) says. |
 
 **Methods**
 
@@ -65,4 +66,4 @@ spear.Equip();
 | `bool Strike(WeaponStroke stroke = null)` | Strikes at the coming frame, without a button: the next stroke, or one of its own or any other's. False: he cannot now. |
 | `override string ToString()` | Its full id. |
 
-**Types used here:** [Buttons](Buttons), [DamageArgs](DamageArgs), [Element](Element), [Mod](Mod), [ModImage](ModImage), [PictureStyle](PictureStyle), [SoundEffect](SoundEffect), [Sprite](Sprite), [StatusEffect](StatusEffect), [WeaponStroke](WeaponStroke), [WeaponSwing](WeaponSwing)
+**Types used here:** [Buttons](Buttons), [DamageArgs](DamageArgs), [Element](Element), [Mod](Mod), [ModImage](ModImage), [PictureStyle](PictureStyle), [SoundEffect](SoundEffect), [Sprite](Sprite), [StatusEffect](StatusEffect), [Tool](Tool), [WeaponStroke](WeaponStroke), [WeaponSwing](WeaponSwing)

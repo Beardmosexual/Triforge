@@ -1248,7 +1248,7 @@ public static partial class Player
         {
             // Charging phase
             index_of_dashing_sfx = 0;
-            if ((joypad1L_last & kJoypadL_A) == 0)
+            if ((joypad1L_last & kJoypadL_A) == 0 && !LinkByCode.IsDashing)   // port: a mod's dash needs no button
             {
                 link_animation_steps = 0; link_countdown_for_dash = 0; link_speed_setting = 0;
                 link_player_handler_state = kPlayerState_Ground; link_is_running = 0;
@@ -1296,6 +1296,7 @@ public static partial class Player
             }
         }
         else { want_stop = (joypad1H_last & kJoypadH_AnyDir) != 0 && (joypad1H_last & kJoypadH_AnyDir) != kDashTab2[link_direction_facing >> 1]; }
+        if (LinkByCode.IsDashing) { link_countdown_for_dash = 0; want_stop = LinkByCode.StopsDash((byte)(joypad1H_last & kJoypadH_AnyDir)); }   // port: a mod's dash
         if (want_stop)
         {
             link_player_handler_state = kPlayerState_StopDash; button_mask_b_y &= unchecked((byte)~0x80);
@@ -1935,6 +1936,7 @@ public static partial class Player
         if (!sign8(--link_sword_delay_timer)) return;
         link_sword_delay_timer = 0;
         if ((link_item_in_hand | link_position_mode) != 0) return;
+        if (LinkByCode.TakeSpin()) { Link_ResetSwordAndItemUsage(); link_spin_attack_step_counter = 0; Link_ActivateSpinAttack(); return; }   // port
         if (button_b_frames < 9) { if (link_is_running == 0) Link_CheckForSwordSwing(); }
         else HandleSwordControls();
     }
@@ -1974,6 +1976,14 @@ public static partial class Player
                 }
             }
         }
+        // port: an item a mod has him use, as if Y were pressed for it
+        if (LinkByCode.TakeItem() is not 0 and var asked)
+        {
+            item = (byte)asked;
+            joypad1H_last = (byte)(old_down | kJoypadH_Y);
+            filtered_joypad_H = (byte)(old_pressed | kJoypadH_Y);
+            button_mask_b_y &= unchecked((byte)~0x40);
+        }
         if (item != current_item_active)
         {
             if (current_item_active == 8 && (link_item_flute & 2) != 0)
@@ -2010,6 +2020,7 @@ public static partial class Player
             case 19: LinkItem_Cape(); break;
             case 20: LinkItem_Mirror(); break;
             case 21: LinkItem_Shovel(); break;
+            case LinkByCode.Flute: LinkItem_Flute(); break;   // port: the flute, whichever of the two he has
         }
         joypad1H_last = old_down;
         filtered_joypad_H = old_pressed;
@@ -2159,7 +2170,7 @@ public static partial class Player
                 archery_game_arrows_left--;
                 link_num_arrows += 2;
             }
-            if ((GameHost.Items.Endless & 1) != 0 && archery_game_out_of_arrows == 0) { }   // port: Game.ItemFunctions
+            if (((GameHost.Items.Endless & 1) != 0 || LinkByCode.IsFree) && archery_game_out_of_arrows == 0) { }   // port: Game.ItemFunctions, LinkByCode
             else if (GameHost.Items.ArrowRupees != 0 && archery_game_arrows_left == 0 && archery_game_out_of_arrows == 0)
             {
                 // port: Game.ItemFunctions, the rupee bow: paid in rupees, once the quiver is had
@@ -2216,7 +2227,10 @@ public static partial class Player
     {
         if (is_standing_in_doorway != 0 || follower_indicator == 13 || !CheckYButtonPress()) return;
         button_mask_b_y &= 0xBF;
+        byte bombs = link_item_bombs;
+        if (LinkByCode.IsFree) link_item_bombs = 9;   // port: one lent by a mod
         Ancilla.AncillaAdd_Bomb(7, (Features.enhanced_features0 & Features.kFeatures0_MoreActiveBombs) != 0 ? (byte)3 : (byte)1);
+        if (LinkByCode.IsFree) link_item_bombs = bombs;
         link_item_in_hand = 0;
     }
 
@@ -2301,7 +2315,7 @@ public static partial class Player
     public static void LinkItem_Lamp()
     {
         if (is_standing_in_doorway != 0 || !CheckYButtonPress()) return;
-        if (link_item_torch != 0 && LinkCheckMagicCost(6))
+        if ((link_item_torch != 0 || LinkByCode.IsFree) && LinkCheckMagicCost(6))
         {
             Ancilla.AncillaAdd_MagicPowder(0x1a, 0);
             // port: a mod's big room: the torch's own part becomes the current room (the powder's place)
@@ -2328,7 +2342,7 @@ public static partial class Player
         {
             if (is_standing_in_doorway != 0 || !CheckYButtonPress())
                 return;
-            if (link_item_mushroom != 2)
+            if (link_item_mushroom != 2 && !LinkByCode.IsFree)
             {
                 Misc.Ancilla_Sfx2_Near(60);
                 goto @out;
@@ -2456,7 +2470,7 @@ public static partial class Player
         if (!CheckYButtonPress()) return;
         button_mask_b_y &= 0xBF;
         if (is_standing_in_doorway != 0 || flag_block_link_menu != 0 || (dung_savegame_state_bits & 0x8000) != 0 ||
-            (((byte)(link_sword_type + 1) & ~1) == 0 && !GameHost.Items.MedallionsWithoutSword) ||   // port: a mod's game without a sword
+            (((byte)(link_sword_type + 1) & ~1) == 0 && !GameHost.Items.MedallionsWithoutSword && !LinkByCode.IsFree) ||   // port: a mod's game without a sword
             follower_dropped != 0 && follower_indicator == 13)
         {
             Misc.Ancilla_Sfx2_Near(60);
@@ -2474,7 +2488,7 @@ public static partial class Player
         if (!CheckYButtonPress()) return;
         button_mask_b_y &= 0xBF;
         if (is_standing_in_doorway != 0 || flag_block_link_menu != 0 || (dung_savegame_state_bits & 0x8000) != 0 ||
-            (((byte)(link_sword_type + 1) & ~1) == 0 && !GameHost.Items.MedallionsWithoutSword) ||   // port: a mod's game without a sword
+            (((byte)(link_sword_type + 1) & ~1) == 0 && !GameHost.Items.MedallionsWithoutSword && !LinkByCode.IsFree) ||   // port: a mod's game without a sword
             follower_dropped != 0 && follower_indicator == 13)
         {
             Misc.Ancilla_Sfx2_Near(60);
@@ -2492,7 +2506,7 @@ public static partial class Player
         if (!CheckYButtonPress()) return;
         button_mask_b_y &= 0xBF;
         if (is_standing_in_doorway != 0 || flag_block_link_menu != 0 || (dung_savegame_state_bits & 0x8000) != 0 ||
-            (((byte)(link_sword_type + 1) & ~1) == 0 && !GameHost.Items.MedallionsWithoutSword) ||   // port: a mod's game without a sword
+            (((byte)(link_sword_type + 1) & ~1) == 0 && !GameHost.Items.MedallionsWithoutSword && !LinkByCode.IsFree) ||   // port: a mod's game without a sword
             follower_dropped != 0 && follower_indicator == 13)
         {
             Misc.Ancilla_Sfx2_Near(60);
@@ -2661,6 +2675,7 @@ public static partial class Player
     public static bool CheckYButtonPress() { if ((button_mask_b_y & 0x40) != 0 || link_incapacitated_timer != 0 || (filtered_joypad_H & kJoypadH_Y) == 0) return false; button_mask_b_y |= 0x40; return true; }
     public static bool LinkCheckMagicCost(byte x)
     {
+        if (LinkByCode.IsFree) return true;   // port: an item lent by a mod
         byte cost = (byte)GameHost.Items.MagicCost(x, link_magic_consumption, kLinkItem_MagicCosts[x * 3 + link_magic_consumption]);   // port: the game data's own costs
         byte a = link_magic_power;
         if (ExtStats.On)   // port: Link's counters past the game's limits (mods)
@@ -2683,6 +2698,7 @@ public static partial class Player
     }
     public static void Refund_Magic(byte x)
     {
+        if (LinkByCode.IsFree) return;   // port: it cost nothing
         byte cost = (byte)GameHost.Items.MagicCost(x, link_magic_consumption, kLinkItem_MagicCosts[x * 3 + link_magic_consumption]);   // port: the game data's own costs
         if (ExtStats.On) { ExtStats.AddMagic(cost); return; }   // port: Link's counters past the game's limits (mods)
         int new_magic = link_magic_power + cost;
@@ -3770,7 +3786,7 @@ public static partial class Player
     }
 
     // C: player.c:4590 - Smash terrain when dashing into it
-    private static readonly byte[] kLink_Lift_tab = { 0x54, 0x52, 0x50, 0xFF, 0x51, 0x53, 0x55, 0x56, 0x57 };
+    internal static readonly byte[] kLink_Lift_tab = { 0x54, 0x52, 0x50, 0xFF, 0x51, 0x53, 0x55, 0x56, 0x57 };
     public static void Link_BonkAndSmash()
     {
         if (link_is_running == 0 || link_dash_ctr == 64 || (bitmask_for_dashable_tiles & 0x70) == 0 || BonksInVain)
@@ -4547,6 +4563,7 @@ public static partial class Player
     public static void Link_PerformDash()
     {
         if (player_on_somaria_platform != 0 || (flag_is_sprite_to_pick_up | flag_is_ancilla_to_pick_up) != 0 || (link_state_bits & 0x80) != 0) return;
+        LinkByCode.DashBegins();   // port
         bitfield_for_a_button = 0; link_countdown_for_dash = 29; link_dash_ctr = 64;
         link_player_handler_state = kPlayerState_StartDash; link_is_running = 1;
         button_mask_b_y &= 0x80; link_state_bits = 0; link_item_in_hand = 0; bitmask_of_dragstate = 0; link_moving_against_diag_tile = 0;
@@ -5305,7 +5322,7 @@ public static partial class Player
 
         if ((button_mask_b_y & 0x80) == 0)
         {
-            if ((filtered_joypad_H & 0x80) == 0) return;
+            if ((filtered_joypad_H & 0x80) == 0 && !LinkByCode.TakeSwing()) return;   // port: a mod has him swing it
             if (is_standing_in_doorway != 0)
             {
                 TileDetect.TileDetect_SwordSwingDeepInDoor(is_standing_in_doorway);

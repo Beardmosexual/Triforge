@@ -9264,17 +9264,21 @@ public static partial class SpriteMain
             Sprite.Player_SetupActionHitBox(ref hb);
             Terrorpin_SetUpHammerHitBox(k, ref hb);
             if (Sprite.CheckIfHitBoxesOverlap(ref hb))
-            {
-                sprite_x_vel[k] = (byte)(-(sbyte)sprite_x_vel[k]);
-                sprite_y_vel[k] = (byte)(-(sbyte)sprite_y_vel[k]);
-                sprite_delay_aux2[k] = 32;
-                sprite_z_vel[k] = 32;
-                sprite_G[k] = 4;
-                sprite_B[k] = (byte)(sprite_B[k] ^ 1);
-                sprite_delay_aux4[k] = (byte)(sprite_B[k] != 0 ? 0xff : 0x40);
-            }
+                Terrorpin_TurnOver(k);
         }
         sprite_head_dir[k] = 0;
+    }
+
+    // (port: on its own, for a mod's hammer too: GroundTools)
+    internal static void Terrorpin_TurnOver(int k)
+    {
+        sprite_x_vel[k] = (byte)(-(sbyte)sprite_x_vel[k]);
+        sprite_y_vel[k] = (byte)(-(sbyte)sprite_y_vel[k]);
+        sprite_delay_aux2[k] = 32;
+        sprite_z_vel[k] = 32;
+        sprite_G[k] = 4;
+        sprite_B[k] = (byte)(sprite_B[k] ^ 1);
+        sprite_delay_aux4[k] = (byte)(sprite_B[k] != 0 ? 0xff : 0x40);
     }
 
     static void Terrorpin_SetUpHammerHitBox(int k, ref SpriteHitBox hb)

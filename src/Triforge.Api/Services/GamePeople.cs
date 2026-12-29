@@ -66,8 +66,15 @@ public sealed class PersonLook
     public int FrameHeight { get; }
     /// <summary>The walking frames of a row.</summary>
     public int FramesPerRow { get; }
+    /// <summary>
+    /// How many pixel rows from the top of him are his head (a person of the game's size: 13). Set, he can swim (<see cref="Companion.InWater"/>): his head on
+    /// Link's swimming body, in his own colors. 0 (default): he has none that fits one, as an animal; give him <see cref="Companion.SwimLook"/> then.
+    /// </summary>
+    public int HeadRows { get; init; }
     /// <summary>It has the four facings (else its front only).</summary>
     public bool HasDirections => Image.FrameCount >= FramesPerRow * 4;
+
+    internal int Row(Facing facing) => HasDirections ? facing switch { Facing.Up => 1, Facing.Left => 2, Facing.Right => 3, _ => 0 } : 0;
 
     internal static PersonLook Of(int number) => number >= 1 && number <= All.Count ? All[number - 1] : null;
 }
@@ -331,7 +338,7 @@ internal sealed partial class GamePeople
         GraphicsRegistry.Instance.DrawShadow(x + 8, y + 14);
         if (own != null)
         {
-            int row = own.HasDirections ? facing switch { Facing.Up => 1, Facing.Left => 2, Facing.Right => 3, _ => 0 } : 0;
+            int row = own.Row(facing);
             int f = walking ? step / 8 % own.FramesPerRow : 0;
             Put(own.Image, row * own.FramesPerRow + f, x + (16 - own.FrameWidth) / 2, y + 16 - own.FrameHeight - z);
             return;

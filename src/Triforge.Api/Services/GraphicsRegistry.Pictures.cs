@@ -156,6 +156,8 @@ public sealed partial class GraphicsRegistry
         }
         if (link_y_coord + ZeldaRtl.WalkOffsetY + 16 < footY)
             Behind(link_x_coord + ZeldaRtl.WalkOffsetX, link_y_coord + ZeldaRtl.WalkOffsetY, (sbyte)link_z_coord);
+        if (FollowerPlace.Now is { } follower && follower.Y + 24 < footY)
+            Behind(follower.X, follower.Y, 0);
         for (int k = 0; k < 16; k++)
             if (sprite_state[k] != 0 && Triforge.ZeldaGame.Sprite.Sprite_GetY(k) + 16 < footY)
                 Behind(Triforge.ZeldaGame.Sprite.Sprite_GetX(k), Triforge.ZeldaGame.Sprite.Sprite_GetY(k), sprite_z[k]);
@@ -171,6 +173,17 @@ public sealed partial class GraphicsRegistry
             Image = image.Pixels, SrcX = sx, SrcY = sy, Width = image.FrameWidth, Height = image.FrameHeight,
             X = x, Y = y, Priority = (byte)Math.Clamp(priority, 0, 3), HFlip = flipX, VFlip = flipY, Flash = flash,
             Front = front, FrontRects = rects, Shadow = shadow, PassageSlotPlusOne = ItemOrigin.RunningSprite+1,
+        }));
+    }
+
+    // Link's body in a mod's picture: among the game's sprites, where his body's entry is.
+    internal void DrawAtEntry(ModImage image, int x, int y, int entry, byte priority)
+    {
+        x -= Triforge.ZeldaGame.FarObjects.ViewX;
+        y -= Triforge.ZeldaGame.FarObjects.ViewY;
+        s_queue.Add((y + image.FrameHeight, s_queue.Count, new Ppu.ExtObj
+        {
+            Image = image.Pixels, Width = image.FrameWidth, Height = image.FrameHeight, X = x, Y = y, Priority = priority, EntryPlusOne = entry + 1,
         }));
     }
 
@@ -203,6 +216,55 @@ public sealed partial class GraphicsRegistry
             Of = Modding.ModLoader.OwnerOf(Assembly.GetCallingAssembly())?.Id,
             Priority = 3,
         }));
+    }
+
+    /// <summary>
+    /// Same as <see cref="DrawHud"/>, over the whole width of the picture: beside the HUD too, where a wide screen shows more than the
+    /// game's 256 pixels. (0, 0) is the HUD's top left, so the left side is below 0 and the right one from 256 on; how much there is
+    /// tells <see cref="HudSide"/>. Above everything, the HUD included, in the game's colors whatever the time of day. The player's
+    /// Move the HUD leaves it where it is.
+    /// <code>
+    /// Game.Graphics.DrawBesideHud(ModImage.Load("clock.png"), 0, -Game.Graphics.HudSide + 8, 16);   // the picture's left edge
+    /// </code>
+    /// </summary>
+    public void DrawBesideHud(ModImage image, int frame, int x, int y)
+    {
+        if (image == null)
+            return;
+        image.FrameOrigin(frame, out int sx, out int sy);
+        s_queue.Add((int.MaxValue, s_queue.Count, new Ppu.ExtObj
+        {
+            Image = image.Pixels, SrcX = sx, SrcY = sy, Width = image.FrameWidth, Height = image.FrameHeight,
+            X = x, Y = y, Screen = true, Top = true, Priority = 3,
+        }));
+    }
+
+    /// <summary>The pixels the picture has on each side of the HUD's 256 (0: the console's own picture).</summary>
+    public int HudSide => Ppu.extraLeftRight;
+
+    /// <summary>
+    /// The game's picture as last drawn, before the night, the HD effects and what mods draw at the window's size are put on it: its
+    /// colors, pixel by pixel, to match a drawing to them. Null before the first one. It is a copy: ask for it when needed, not each frame.
+    /// </summary>
+    public ScreenCopy ReadGamePicture()
+    {
+        if (Ppu.LastPicture(out int width, out int height, out int scale) is not { } pixels)
+            return null;
+        return new ScreenCopy(width, height, scale, pixels);
+    }
+
+    /// <summary>
+    /// The next picture of the window, finished: with the night, the HD effects, the HUD and all the mods draw. <paramref name="then"/>
+    /// gets it once it is drawn, outside of the game's frames: keep it, save it, draw with it, and leave the game itself as it is.
+    /// </summary>
+    public void ReadWindow(Action<ScreenCopy> then)
+    {
+        ArgumentNullException.ThrowIfNull(then);
+        Triforge.Presentation.WindowPicture.Wanted += (width, height, pixels) =>
+        {
+            try { then(new ScreenCopy(width, height, 1, pixels)); }
+            catch (Exception ex) { Game.Log.Error("Game.Graphics.ReadWindow", ex.Message, ex.ToString()); }
+        };
     }
 
     // ---- Backdrop: behind every layer of the game ----
@@ -389,7 +451,7 @@ public sealed partial class GraphicsRegistry
         var hud = Ppu.hudObjs;
         hud.Clear();
         foreach (var q in s_queue)
-            (q.obj.Screen ? hud : list).Add(q.obj);   // the HUD's pictures go into the game's HUD layer (BG3)
+            (q.obj.Screen && !q.obj.Top ? hud : list).Add(q.obj);   // the HUD's pictures go into the game's HUD layer (BG3)
         HudPlaces.See(CollectionsMarshal.AsSpan(hud), IsHudShown);
         // The backdrop's list is front to back too: the last drawn first.
         var back = Ppu.backObjs;

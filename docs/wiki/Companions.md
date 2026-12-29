@@ -70,3 +70,80 @@ Enemies choose between Link and his companions: the nearest, and whoever hurts t
 `Game.Companions.ChooseTarget` is your own rule, and `DrawsFoes = false` leaves him out.
 
 An enemy of your own needs nothing more: while it is after a companion, the place of `Game.Link` read in its `Update` is the companion's. `Game.Companions.TargetOf(enemy)` tells whom it is after.
+
+## While Link stands still
+
+A companion does what is in his `Idles`, one thing after the other, once Link has stood still for a moment and no enemy is about. With nothing in there (default) he just stands.
+As soon as Link walks on, or an enemy comes, he stops and is with him again.
+
+```csharp
+var bram = context.AddCompanion("bram", "Bram");
+bram.Idles.Add(CompanionIdle.Stroll with { Chance = 3 });   // three times as often as the others
+bram.Idles.Add(CompanionIdle.LookAround);
+bram.Idles.Add(new CompanionIdle("sing")                     // one of your own
+{
+    When = me => me.Health == me.MaxHealth,
+    Frames = (120, 240),
+    Started = me => Game.Sound.PlayEffect(SoundEffect.Fairy),
+    Does = (me, frame) => { me.Facing = frame / 16 % 2 == 0 ? Facing.Left : Facing.Right; return true; },   // false: done
+});
+```
+
+| Ready ones | |
+| --- | --- |
+| `Stroll` | He walks slowly to a place nearby: never into water, down a ledge or into a pit |
+| `LookAround`, `LookAtLink` | He stands and looks |
+| `Hop` | Two hops on the spot |
+| `Chat` | He goes to another companion, and the two look at each other |
+| `Nap` | He nods off where he stands |
+
+| On the companion | |
+| --- | --- |
+| `IdleAfter`, `IdleRest` | How long Link has to stand still first, and the rest between two of them |
+| `Strays` | How far he goes from Link, or from where he was told to wait |
+| `ChooseIdle` | Pick the next one yourself: by the place, the time, his health |
+| `StartIdle(idle)`, `StopIdle()`, `Idling` | Begin one of his at once, stop it, see which it is |
+| `FindIdleSpot()`, `IdleSpot` | For your own: a free place nearby, and one to keep in mind. Saved states keep it |
+
+In one of your own, `WalkTo`, `Facing` and `Use` move him as in a [script](#tactics-and-scripts), and `Draw` draws over him.
+A class can bring idles too (`CompanionClass.Idles`). They also run while he waits where he was told to.
+
+## In the water
+
+Where Link swims, his companions swim after him. They jump in after him one by one, keep clear of each other and take their turns wide. They do not fight there, and one who falls can be helped up in the water too.
+
+| He looks like | In the water |
+|---|---|
+| A person of the game (`Person`) | His own head on Link's swimming body, in his own colors |
+| A second Link (`LinkLook`) | Link's swimming pictures in his colors |
+| Your own pictures of a person (`Look`) | As a person, once `HeadRows` says how many pixel rows from the top are the head (13 for one of the game's size) |
+| Anything else: a dog, a slime | Your own pictures in `SwimLook`, foam included. Without them he is out of sight until Link is ashore |
+| One who flies (`Height` above 0) | Goes on over the water |
+
+```csharp
+var onLand = context.LoadImage("slime.png");
+var inWater = context.LoadImage("slime-swims.png");
+
+var slime = context.AddCompanion("slime", "Slime");
+slime.Look = new PersonLook(onLand, 16, 16, 2);
+slime.SwimLook = new PersonLook(inWater, 16, 16, 2);
+
+var ghost = context.AddCompanion("ghost", "Ghost");
+ghost.InWater = CompanionInWater.StaysDry;   // walks over it; Hides keeps him out of sight
+```
+
+With a `Draw` of your own, set `InWater` to `Swims` and ask `IsSwimming` in it.
+
+## Behind Zelda or the old man
+
+The game has some people follow Link itself. Companions line up behind them (`Game.Companions.BehindFollower = false`: beside them). `Game.Link.FollowerNow` tells who it is and where, for a
+companion you move yourself.
+
+## What may be hit
+
+Companions leave alone whatever a boss's fight still needs, such as Ganon's trident. Ask the same before an attack of your own:
+
+```csharp
+foreach (var foe in Game.Actors.OfType<Sprite>().Where(s => s.IsFairTarget))   // enemies and bosses that can be hurt now
+    if (foe.IsFairTargetFor(Weapon.FireRod)) foe.Hurt(Weapon.FireRod);   // and fire does something to this one
+```

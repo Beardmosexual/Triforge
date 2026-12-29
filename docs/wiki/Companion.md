@@ -34,6 +34,7 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `bool CatchesUp { get; set; }` | Link goes on without him: he is up again in the next room or area (true); false: he is gone until he joins again. |
 | `double Charging { get; }` | How far he is with charging what he does ([CompanionAttack.Charge](CompanionAttack)), 0 to 1; 1 too when it needs none. |
 | `Func<Companion, IReadOnlyList<Sprite>, Sprite> ChooseFoe { get; set; }` | Which foe he goes for, of those within sight; null: the one nearest to him. |
+| `Func<Companion, IReadOnlyList<CompanionIdle>, CompanionIdle> ChooseIdle { get; set; }` | Which one he does next, of those he may; null (default): by their [CompanionIdle.Chance](CompanionIdle). It says null: none now. |
 | `CompanionClass Class { get; set; }` | What he is: a ready one, or one of a mod's ([CompanionClass](CompanionClass)). Set: all that the class says is his now; what you change on him after that is only his. |
 | `double Defense { get; set; }` | How much of a blow he stands without harm, 0 to 1 (0): 0.5 takes half of it. |
 | `int Distance { get; set; }` | How far behind Link, or behind the companion before him, he goes, pixels (20). |
@@ -49,8 +50,15 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `Action<Companion, int> Hurt { get; set; }` | He lost health. |
 | `Func<Companion, Sprite, int, int> Hurting { get; set; }` | What a touch or a shot takes from him: told who and what it would take, it says what it does (0: nothing). Null: as from Link in green mail. |
 | `string Id { get; }` | His name among the mod's. |
+| `int IdleAfter { get; set; }` | So long Link has to stand still first, frames (90). |
+| `(int, int) IdleRest { get; set; }` | So long he stands between two of them, frames, by chance between the two (60 to 180). |
+| `IList<CompanionIdle> Idles { get; }` | What he does by himself while Link stands still, or while he waits where he was told to, and no enemy is about: one thing after the other. Empty (default): he stands there. Ready ones and your own, add, change and take away as you like, also another mod's. |
+| `(int, int)? IdleSpot { get; set; }` | For idles of your own: a place he keeps in mind until he is done, in save states too. Null: none. |
+| `CompanionIdle Idling { get; }` | What he does now of his [Companion.Idles](Companion); null: nothing. |
+| `CompanionInWater? InWater { get; set; }` | What he does where Link swims. Null (default): he swims if there are pictures of it (one of the game's people, a second Link, a [Companion.Look](Companion) with [PersonLook.HeadRows](PersonLook), a [Companion.SwimLook](Companion)), else he is out of sight until Link is ashore. |
 | `bool IsDown { get; }` | He has no health left and lies on the ground. |
 | `bool IsSafe { get; }` | He was just hurt and cannot be hurt again yet. |
+| `bool IsSwimming { get; }` | He is in deep water now. [Companion.Draw](Companion) is called there too when [Companion.InWater](Companion) says he swims. |
 | `bool IsWalking { get; }` | He is walking. |
 | `bool IsWithLink { get; }` | He goes with Link. |
 | `double this[string attribute] { get; set; }` | A number of his by any name: one of his class's [CompanionClass.Attributes](CompanionClass), or a new one. 0: he has none by that name. Kept in game files and save states. |
@@ -81,7 +89,9 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `Sprite Sprite { get; }` | He himself in the room or area; null: he is not there now. His place, his speed and what is on him, as any sprite's. |
 | `bool StaysBehind { get; set; }` | Told to stay, he stays though Link leaves the room or area, and is there when Link comes back. False (default): he comes along. |
 | `int StepsBack { get; set; }` | He goes back so far after a blow of his, pixels (14); 0: he stays at it. |
+| `int Strays { get; set; }` | How far he goes meanwhile from Link, or from where he waits, pixels (44). |
 | `double Strength { get; set; }` | His blows and shots take so many times as much (1), healing not. |
+| `PersonLook SwimLook { get; set; }` | His own pictures for the water, laid out as a [Companion.Look](Companion): whoever is not a person needs them (a dog, a slime). They show him as he is in the water, its foam included. They come before all others there. |
 | `IList<CompanionTactic> Tactics { get; }` | What he tries beside plain blows, in this order; a class brings its own. Add, change and take away as you like. |
 | `Action<Companion> Talked { get; set; }` | Link faces him and presses A; null: nothing happens. |
 | `double Threat { get; set; }` | How angry his blows make an enemy: once they make it angry enough it turns to him (1). |
@@ -98,6 +108,7 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `void Attack(Sprite foe)` | Tells him to go for this one. |
 | `int DistanceTo(IPlaced other)` | How far away something is, pixels. |
 | `void DrawReady()` | Draws the ready picture, from [Companion.Draw](Companion). |
+| `(int, int)? FindIdleSpot(int? within = null)` | For idles of your own: a free place nearby that he can walk to straight, on plain ground; null: there is none. `within`: How far from Link, or from where he waits, pixels; null: [Companion.Strays](Companion). |
 | `void Give(CompanionOrder order)` | Tells him what to do. |
 | `bool GoBeside(FoeNow foe, int gap = 6, int? speed = null)` | For scripts: he goes to a side of it, that near, around the others. |
 | `void GoTo(int x, int y)` | Tells him to go there (the top left of his 16 x 16 body, world pixels) and to stay. |
@@ -105,11 +116,13 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `void Leave()` | He no longer goes with Link. |
 | `void LookAt(FoeNow foe)` | For scripts: he looks at it. |
 | `void Revive(int? health = null)` | Gets him up; `health` null: [Companion.ReviveHealth](Companion). |
+| `bool StartIdle(CompanionIdle idle)` | He does this one of his [Companion.Idles](Companion) now, until Link goes on. False: it is not one of his, he is down or he fights. |
 | `bool StepAway(FoeNow foe, int far, int? speed = null)` | For scripts: he gets away from it until so many pixels are between them. False: they are, or he has no room. |
+| `void StopIdle()` | He stops what he is doing for himself, and goes back to Link or to his place. |
 | `int Strike(int x, int y, int reach, int damage, StatusEffect gives = null, int push = 32)` | Hurts the foes around a place, as his blows do: their loot, traits and scores as from him. Returns How many were hurt. |
 | `override string ToString()` |  |
 | `bool TryAttack(FoeNow foe)` | For scripts: he does the first of his [Companion.Attacks](Companion) that is ready and reaches it. False: none. |
 | `bool Use(CompanionAttack attack, Sprite foe = null)` | He does one of his [Companion.Attacks](Companion) now, rested or not: from [Companion.Updating](Companion) or an order of your own. Returns False: he is down, busy with one, or it is not one of his. |
 | `WalkState WalkTo(int x, int y, int? speed = null)` | He walks there by a way of his own, around walls: to call each frame, from an order of your own. `speed` null: his. |
 
-**Types used here:** [CompanionAttack](CompanionAttack), [CompanionClass](CompanionClass), [CompanionOrder](CompanionOrder), [CompanionScript](CompanionScript), [CompanionTactic](CompanionTactic), [Facing](Facing), [FoeNow](FoeNow), [IPlaced](IPlaced), [LinkLook](LinkLook), [Mod](Mod), [PersonId](PersonId), [PersonLook](PersonLook), [Sprite](Sprite), [SpriteId](SpriteId), [StatusEffect](StatusEffect), [WalkState](WalkState)
+**Types used here:** [CompanionAttack](CompanionAttack), [CompanionClass](CompanionClass), [CompanionIdle](CompanionIdle), [CompanionInWater](CompanionInWater), [CompanionOrder](CompanionOrder), [CompanionScript](CompanionScript), [CompanionTactic](CompanionTactic), [Facing](Facing), [FoeNow](FoeNow), [IPlaced](IPlaced), [LinkLook](LinkLook), [Mod](Mod), [PersonId](PersonId), [PersonLook](PersonLook), [Sprite](Sprite), [SpriteId](SpriteId), [StatusEffect](StatusEffect), [WalkState](WalkState)

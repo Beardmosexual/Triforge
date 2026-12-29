@@ -40,6 +40,7 @@ ctx.AddCompanion("bram", "Bram").Class = paladin;
 | `double Defense { get; init; }` | [Companion.Defense](Companion). |
 | `string FullId { get; }` | Its name among all, "MyMod.paladin", once [ModContext.AddCompanionClass](ModContext) added it; else null. |
 | `int? Guards { get; init; }` | He goes only for foes so near to Link, pixels. Null: any within his [Companion.Sight](Companion). |
+| `IReadOnlyList<CompanionIdle> Idles { get; init; }` | What he does while there is nothing to do ([Companion.Idles](Companion)); null: he keeps his own. |
 | `int KeepsClear { get; init; }` | [Companion.KeepsClear](Companion). |
 | `int? MaxHealth { get; init; }` | [Companion.MaxHealth](Companion); null: he keeps his own. |
 | `string Name { get; init; }` | Its name, to show. |
@@ -64,4 +65,4 @@ ctx.AddCompanion("bram", "Bram").Class = paladin;
 | `static CompanionClass Mage { get; }` | From afar too: a great spell when there is time for it, else sparks. |
 | `static CompanionClass Tank { get; }` | Draws enemies onto himself, leads them away from Link and takes less from each blow; his own come slowly and hit hard. |
 
-**Types used here:** [Companion](Companion), [CompanionAttack](CompanionAttack), [CompanionScript](CompanionScript), [CompanionTactic](CompanionTactic), [Sprite](Sprite), [SpriteId](SpriteId)
+**Types used here:** [Companion](Companion), [CompanionAttack](CompanionAttack), [CompanionIdle](CompanionIdle), [CompanionScript](CompanionScript), [CompanionTactic](CompanionTactic), [Sprite](Sprite), [SpriteId](SpriteId)

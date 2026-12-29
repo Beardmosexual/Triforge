@@ -9,7 +9,7 @@ public sealed class PersonLook
 
 A person's look of one's own ([ActorQuery.Spawn](ActorQuery)): a picture whose frames are laid out in rows, one row a facing - down, up, left, right - each with its walking frames (one row only: he shows his front whatever his facing). Drawn standing on his 16 x 16 body's place, his feet at its bottom.
 
-**Reached with** `Game.Companions.Fell[...].Look`
+**Reached with** `Game.Companions.Fell[...].Look`, `Game.Companions.Fell[...].SwimLook`
 
 **Constructors**
 
@@ -25,6 +25,7 @@ A person's look of one's own ([ActorQuery.Spawn](ActorQuery)): a picture whose f
 | `int FramesPerRow { get; }` | The walking frames of a row. |
 | `int FrameWidth { get; }` | A frame's width, pixels. |
 | `bool HasDirections { get; }` | It has the four facings (else its front only). |
+| `int HeadRows { get; init; }` | How many pixel rows from the top of him are his head (a person of the game's size: 13). Set, he can swim ([Companion.InWater](Companion)): his head on Link's swimming body, in his own colors. 0 (default): he has none that fits one, as an animal; give him [Companion.SwimLook](Companion) then. |
 | `ModImage Image { get; }` | Its picture (the frames, as [ModImage](ModImage) holds them). |
 
 **Types used here:** [ModImage](ModImage)

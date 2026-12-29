@@ -60,6 +60,8 @@ public static partial class Game
 
     /// <summary>What comes out of enemies, pots, chests and more, by the mods' loot tables, and what lies on the ground of it.</summary>
     public static LootRegistry Loot => LootRegistry.Instance;
+    /// <summary>What the game's items do to the world, for anything to do it anywhere (<see cref="Tool"/>), and the mods' own.</summary>
+    public static ToolRegistry Tools => ToolRegistry.Instance;
     /// <summary>The mods' own weapons for Link: which there are, and which is on which button.</summary>
     public static WeaponRegistry Weapons => WeaponRegistry.Instance;
     /// <summary>The mods' quests: which there are, how they stand, and how they are shown.</summary>

@@ -375,6 +375,12 @@ internal static class MotionSmoothing
                 (o.X, o.Y) = (o.X - CamDX, o.Y - CamDY);
                 continue;
             }
+            if (o.EntryPlusOne > 0)   // (Link's body in a mod's picture: with him, whatever step it is of)
+            {
+                bool moves = odx[0] != int.MinValue;
+                (o.X, o.Y) = (o.X + camX - vcamX + (moves ? odx[0] : 0), o.Y + camY - vcamY + (moves ? ody[0] : 0));
+                continue;
+            }
             int wx = o.X + camX, wy = o.Y + camY, mx = 0, my = 0, bestD = 33;
             bool onScreen = false;
             foreach (var p in s_prev.Ext)

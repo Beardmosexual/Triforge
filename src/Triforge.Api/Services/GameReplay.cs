@@ -145,6 +145,16 @@ public sealed class GameReplay
     public ReplayRecord Moment() => new(new ReplayData { Fingerprint = SessionFingerprint.Current(), Start = Triforge.ZeldaGame.ZeldaRtl.CaptureState() });
 
     /// <summary>
+    /// Puts the player's game aside to try something in it, from now as it is, as often as needed, and puts it back at the end
+    /// (<see cref="GameTrial"/>). A recording going on ends. Null when it cannot: a trial goes on already, a replay is played, the game is
+    /// going back, a game is played together, or none is on.
+    /// </summary>
+    public GameTrial Try() => GameTrial.Begin();
+
+    /// <summary>The trial that goes on (<see cref="Try"/>, any mod's); null: none.</summary>
+    public GameTrial Trial => GameTrial.Now;
+
+    /// <summary>
     /// The last game frames kept for <see cref="Rewind"/> (60 a second; 0, as at the start: none, and it costs nothing).
     /// One number for all the mods: raise it to what yours needs, never lower what another asked.
     /// </summary>

@@ -15,7 +15,8 @@ Tiles of the mods: behaviors and pictures, per 8-pixel tile, beyond the game's g
 
 | Member | What it does |
 |---|---|
-| `TileBehavior? BehaviorAt(int x, int y)` | What the 8-pixel tile at world pixel (x, y) of the place Link is in does (the game's or a mod's): outdoors anywhere in the area loaded, indoors in the room (either level: water and pits win). Null where nothing is known (outside the area). Read only: e.g. to find ground to spawn on. |
+| `TileBehavior? BehaviorAt(int x, int y)` | What the 8-pixel tile at world pixel (x, y) of the place Link is in does (the game's or a mod's): outdoors anywhere in the area loaded, indoors in the room or any room joined to it (either level: water and pits win; one level alone: [TileRegistry.BehaviorAt](TileRegistry)). Null where nothing is known (outside the area). Read only: e.g. to find ground to spawn on. |
+| `TileBehavior? BehaviorAt(int x, int y, int floor)` | The same on one level of a room with two ([Actor.Floor](Actor): 0 the upper, 1 the lower): what is there for one who stands on that level. In every room of a joined floor ([BigRoom](BigRoom)), as its doors, blocks and holes are now, whichever Link is in. Null outside of the room or the joined floor. Outdoors the level does not count. `bool isWall = Game.World.Tiles.BehaviorAt(Game.Link.X + 8, Game.Link.Y + 28, Game.Link.Floor) == TileBehavior.Solid;` |
 | `void ClearPicture(ModWorld world, int x, int y, int w, int h, bool darkWorld = false)` | Takes away the pictures' tiles of a w x h pixel rectangle outdoors (both layers): the game's show again. |
 | `void ClearPictureInRoom(RoomId room, int x, int y, int w, int h)` | Takes away the pictures' tiles of a w x h pixel rectangle of a room (both layers). |
 | `AreaId? LookAt(ModWorld world, int x, int y, bool darkWorld = false)` | The area the map's tile at a world pixel is shown as by [TileRegistry.SetLook](TileRegistry); null: as its place shows it. |

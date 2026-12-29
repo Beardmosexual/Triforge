@@ -2844,6 +2844,12 @@ namespace Triforge.Snes
             if ((renderFlags & kPpuRenderFlags_NoSpriteLimits) != 0 || Grown)
                 spritesLeft = tilesLeft = 1024;
             int tilesLeftOrg = tilesLeft;
+            bool among = false;   // port: a mod's picture at one of the entries
+            foreach (ref var o in CollectionsMarshal.AsSpan(extObjs))
+                among |= o.EntryPlusOne > 0;
+            if (among)
+                Array.Clear(objAmong);
+            objAmongLine = among;
             int ext = 0, extAt = ExtOamAt(0);   // port: the extended entries drawn before one of the 128 (OamOverflow)
             if (oamHasFire)
                 Array.Clear(objFire);
@@ -2855,6 +2861,8 @@ namespace Triforge.Snes
                     ext = EvaluateExtOam(line, spriteSize0, spriteSize1, ext, index >> 1);
                     extAt = ExtOamAt(ext);
                 }
+                if (among)
+                    EvaluateAmong(line, index >> 1);
                 int yy = oam[index] >> 8;
                 if (yy == 0xf0)
                 {
@@ -3130,6 +3138,7 @@ namespace Triforge.Snes
             public string Of;                      // on the HUD: what it is a part of there (IHostServices.HudPicturePlace); null: nothing told
             public bool OnlyTold;                  // among hudPieces, not drawn: the program draws it (hudSheet)
             public ExtStyle Style;                 // turned, resized, see-through (extObjs only); null: as it is
+            public int EntryPlusOne;               // among the game's sprites, at this OAM entry (Link's body, a mod's): behind the entries before it; 0: not
             public int Id;                         // the same thing from frame to frame (a particle); 0: not told
         }
 
@@ -3436,6 +3445,37 @@ namespace Triforge.Snes
             return false;
         }
 
+        private bool[] objAmong = Array.Empty<bool>();   // this line's pixels of the pictures among the game's sprites
+        private bool objAmongLine;
+
+        // The mods' pictures at an OAM entry: as a sprite of the game there, behind the entries before it.
+        private void EvaluateAmong(int line, int entry)
+        {
+            foreach (ref var o in CollectionsMarshal.AsSpan(extObjs))
+            {
+                if (o.EntryPlusOne != entry + 1 || o.Image == null)
+                    continue;
+                bool walking = ZeldaGame.ZeldaRtl.WalkPose >= 0;
+                int top = o.Y + (walking ? ZeldaGame.ZeldaRtl.WalkOffsetY : 0), row = line - top;
+                if ((uint)row >= (uint)o.Height)
+                    continue;
+                int x0 = o.X + (walking ? ZeldaGame.ZeldaRtl.WalkOffsetX : 0) - viewShiftX;
+                int src = (o.SrcY + (o.VFlip ? o.Height - 1 - row : row)) * o.Image.Width + o.SrcX;
+                ushort z = (ushort)(0x80 + (SpritePrioToPrio(o.Priority & 3, true) << 8));
+                int c0 = Math.Max(0, -(x0 + roomSide)), c1 = Math.Min(o.Width, roomWidth - roomSide - x0);
+                for (int c = c0; c < c1; c++)
+                {
+                    int dst = x0 + c + roomSide;
+                    ushort px = o.Image.Pixels[src + (o.HFlip ? o.Width - 1 - c : c)];
+                    if ((px & 0x8000) == 0 || (objBuffer[dst] & 0xff) != 0 || PassageCover != null && UnderRoof(entry, x0 + c + viewShiftX, line))
+                        continue;
+                    objBuffer[dst] = z;
+                    extObjColor[dst] = ObjColor(px);
+                    objAmong[dst] = trueColorLine = true;
+                }
+            }
+        }
+
         private bool EvaluateExtObjs(int line)
         {
             var span = CollectionsMarshal.AsSpan(extObjs);
@@ -3445,6 +3485,8 @@ namespace Triforge.Snes
                 if (n < rows.Length && (uint)(line - rows[n].Top) >= rows[n].Height)
                     continue;   // (hundreds of particles: most are on other lines)
                 ref var o = ref span[n];
+                if (o.EntryPlusOne > 0)
+                    continue;   // (drawn with the game's sprites)
                 int row = line - (o.Screen ? o.Y - viewShiftY : o.Y);   // the HUD: placed with this picture's view shift
                 if (o.Style != null && o.Image != null)
                 {
@@ -3475,7 +3517,7 @@ namespace Triforge.Snes
                         continue;
                     }
                     if (o.PassageSlotPlusOne>0 && PassageCover?.Invoke(o.PassageSlotPlusOne-1,o.X+c,line)==true)continue;
-                    if ((objBuffer[dst] & 0xff) != 0 && (!(o.Front || InRects(o.FrontRects, o.X + c, line)) || (objBuffer[dst] & 0xff) == 0x80))
+                    if ((objBuffer[dst] & 0xff) != 0 && (!(o.Front || InRects(o.FrontRects, o.X + c, line)) || (objBuffer[dst] & 0xff) == 0x80 && !(objAmongLine && objAmong[dst])))
                         continue;   // a game sprite's pixel there (kept unless this one is in front), or a mod's in front of it
                     objBuffer[dst] = z;
                     extObjColor[dst] = ObjColor(px);   // (as the game fades its own sprites)
@@ -3803,6 +3845,22 @@ namespace Triforge.Snes
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        /// <summary>Port (modding): the picture drawn last, 0xAABBGGRR; null when there is none.</summary>
+        internal uint[] LastPicture(out int width, out int height, out int scale)
+        {
+            scale = GetCurrentRenderScale(renderFlags);
+            int pitch = (int)renderPitch;
+            width = (256 + 2 * extraLeftRight) * scale;
+            height = pitch == 0 || renderBuffer == null ? 0 : Math.Min(renderBuffer.Length / pitch, (224 + extraBottomMax) * scale);
+            if (height <= 0 || pitch < width * 4)
+                return null;
+            var pixels = new uint[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0, at = y * pitch; x < width; x++, at += 4)
+                    pixels[y * width + x] = 0xff000000u | (uint)renderBuffer[at + 2] << 16 | (uint)renderBuffer[at + 1] << 8 | renderBuffer[at];
+            return pixels;
+        }
+
         private static void WriteUint32(byte[] buffer, int offset, uint value)
         {
             buffer[offset] = (byte)(value);
