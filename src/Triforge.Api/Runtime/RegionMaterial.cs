@@ -8,8 +8,16 @@ namespace Triforge.Modding;
 /// <summary>Original Aza surface textures and multi-material RegionEdge, made exclusively from local source tiles and palettes.</summary>
 internal static class RegionMaterial
 {
-    internal static readonly string[] Names = { "Sampled ground and surface", "Dirty grass", "Dry dirt", "Rocky ground", "Gravel", "Sand", "Mud", "Restore local ground" };
-    internal static bool ValidCode(int code) => code == 0 || code is >=32 and <=37;
+    internal static readonly string[] Names = {
+        "Sampled ground and surface", "Dirty grass", "Dry dirt", "Rocky ground", "Gravel", "Sand", "Mud", "Restore local ground",
+        "Mountain - broken stone", "Mountain - high grass", "Swamp - marsh grass", "Swamp - reed beds",
+        "Desert - rippled sand", "Desert - packed sand", "Forest - shaded floor", "Forest - sunlit clearing",
+        "Dark World - Skull Woods", "Dark World - mountain ash", "Dark World - mire peat", "Dark World - ruined paving",
+        "Dark World - crystal shale", "Volcanic - basalt" };
+    internal static readonly int[] Codes = { -1,32,33,34,35,36,37,0,2,3,4,5,6,7,8,9,10,11,12,13,14,15 };
+    internal static bool BaseCode(int code) => code == 0 || code is >=32 and <=37;
+    internal static bool BiomeCode(int code) => code is >=2 and <=15;
+    internal static bool ValidCode(int code) => BaseCode(code) || BiomeCode(code);
     internal static bool TryCodes(string text,out int[] ids)
     {
         ids = null;
@@ -34,7 +42,9 @@ internal static class RegionMaterial
         for(int i=0;i<9;i++)
         {
             int prev=Array.IndexOf(ids,ids[i],0,i);
-            inks[i]=prev>=0?inks[prev]:ids[i]==0?Read(r.Ground):SurfaceArt(ids[i]-20,r.Variant,Read,colors);
+            inks[i] = prev>=0 ? inks[prev] : ids[i]==0 ? Read(r.Ground) :
+                BiomeCode(ids[i]) ? BiomeMaterial.Render(ids[i],r.Variant,source) :
+                SurfaceArt(ids[i]-20,r.Variant%6,Read,colors);
         }
         if(ids.All(x=>x==ids[4]))return inks[4].ToArray();
         var fixedEdge=Enumerable.Range(0,9).Select(i=>(r.Mask&(1<<i))!=0).ToArray();

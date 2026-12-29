@@ -1123,6 +1123,8 @@ maps with a PNG tileset are left alone. One stroke is one undo.
 - **The undo's part `surfaces:ID`** holds the lists themselves, which no stroke changes: 220 large strokes on a map of 120 x 120
   take 125 MB (1.5 GB with the whole book in text).
 
+The fourteen regional floor choices extend the same picker: mountain stone/grass, marsh grass/reeds, rippled/packed sand, shaded forest/clearing, five Dark World treatments and volcanic basalt. Original regional accents and dusky recolours are reconstructed from cross-area local tile references. Algorithm 3 recipes keep the full deterministic variation and blend with algorithm 2 surfaces; existing recipes render unchanged. This adds floor materials, not regional scenery or generators.
+
 ### Tiles that keep another area's look
 
 A tile of a project's map has its number and, when it was taken elsewhere, the area it is shown as (`BookMap.Looks`: 64 letters, one a
