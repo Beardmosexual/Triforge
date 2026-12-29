@@ -10,7 +10,7 @@ using Triforge.ZeldaGame;
 
 namespace Triforge.Api;
 
-/// <summary>A benchmark the player can run: a playthrough in sections (a .tfbench file), made in the benchmark editor from a replay.</summary>
+/// <summary>A benchmark the player can run: a playthrough in sections (a .tfbench file), made in the benchmark editor.</summary>
 public sealed class Benchmark
 {
     private readonly Func<byte[]> _read;

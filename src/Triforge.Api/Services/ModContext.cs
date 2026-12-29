@@ -127,8 +127,8 @@ public sealed class ModContext
     }
 
     /// <summary>
-    /// Gives the player a benchmark to run (Options, System, Benchmark): a .tfbench file of the mod's folder, made in the benchmark
-    /// editor from a replay. Those of its <c>Benchmarks</c> folder are found by themselves; this adds one from elsewhere, or with a
+    /// Gives the player a benchmark to run (Options, System, Benchmark): a .tfbench file of the mod's folder, recorded from a
+    /// new game (one made from a replay is for its maker only). Those of its <c>Benchmarks</c> folder are found by themselves; this adds one from elsewhere, or with a
     /// <paramref name="help"/> of its own shown beside the list.
     /// </summary>
     public Benchmark AddBenchmark(string relativePath, string help = null)

@@ -161,4 +161,18 @@ internal sealed class SessionReplay
         Ram.irq_flag = irq;
         return h;
     }
+
+    /// <summary>
+    /// The same without the console's list of sprites to draw: played unseen, the areas around are not drawn, and their sprites are not in
+    /// it. For what is played seen once and unseen another time.
+    /// </summary>
+    public static ulong HashOfPlay()
+    {
+        var list = Ram.g_ram.AsSpan(0x800, 0x220);
+        byte[] was = list.ToArray();
+        list.Clear();
+        ulong h = Hash();
+        was.CopyTo(list);
+        return h;
+    }
 }

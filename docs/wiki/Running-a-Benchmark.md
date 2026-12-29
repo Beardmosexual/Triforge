@@ -8,7 +8,7 @@ You touch nothing while it plays. Your own game waits and comes back as it was, 
 ## Running one
 
 1. Open the options, then **SYSTEM**, **Benchmark**.
-2. Choose one in the list. Triforge's own come first, then those of your mods under each mod's name, then **Your own**.
+2. Choose one in the list. Triforge's own comes first (Kakariko, Lake Hylia, a dark room with torches and a fight, 39 seconds), then those of your mods under each mod's name, then **Your own**.
 3. Choose how it is played (below). As it opens is right for a first time.
 4. Choose **Start**. Leave the game's window in front, and plug the device in if it has a battery.
 5. The results open by themselves.
@@ -78,4 +78,4 @@ Everything else, with your device. **Copy** puts the results on the clipboard, t
 - **Past results**, on the benchmark's page, keeps every run. The files are in the profile's `benchmarks/results` folder: a `.json` with everything, and a `.csv` with
   the time of every frame.
 - To compare two settings, change one thing at a time and play it the same way: same window, same picture, same mods, **Unlimited**.
-- You can [make a benchmark](Benchmarks#1-record-the-playthrough) of your own from what you just played. It is listed under **Your own**.
+- You can make a benchmark of your own, listed under **Your own**: **From what you just played** cuts it out of your last minutes, and is for yourself only; **Record one from here** makes a new game where you stand, and that file [can be given to others](Benchmarks#two-kinds-of-benchmark).

@@ -99,6 +99,30 @@ public sealed class GameRunner
         Recorder.ApplySets(FrameCount);
     }
 
+    /// <summary>
+    /// A frame of the game run by itself, for nobody to see (a benchmark's starts are made, its stretches played through): the mods' hooks
+    /// around it as ever, the replay played gives its buttons, and nothing of the program follows it.
+    /// </summary>
+    public void RunAside()
+    {
+        lock (_audio.Lock)
+        {
+            (Engine.Play.Replay.Controls, Engine.Play.Replay.Pointer) = (0, default);
+            bool given = Engine.Play.Replay.Playing;
+            int inputs = given ? Engine.Play.Replay.Frame(0) : 0;
+            if (!given)
+                ZeldaRtl.MusicPlayingGiven = 1;   // (the same on every device, whatever its sound does)
+            Modding.ModHooks.InFrame = true;
+            if (Modding.ModHooks.Started)
+                inputs = Modding.ModHooks.BeforeFrame(inputs);
+            ZeldaRtl.RunFrame(inputs);
+            if (Modding.ModHooks.Started)
+                Modding.ModHooks.AfterFrame();
+            Modding.ModHooks.InFrame = false;
+            ZeldaRtl.MusicPlayingGiven = -1;
+        }
+    }
+
     /// <summary>A TF_SHOT run under a screen: the frames still count (for the held buttons and the pictures), none run.</summary>
     public void CountPausedFrame() => FrameCount++;
 
