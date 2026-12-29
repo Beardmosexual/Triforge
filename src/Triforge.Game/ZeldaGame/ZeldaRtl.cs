@@ -1001,7 +1001,7 @@ public static partial class ZeldaRtl
         sr.frames_since_last = 0;
         GameHost.Events.OnStateRestored(s.Upper);
         if (GameHost.PortAdditions)
-            LinkHair.AfterStateLoad();
+            LinkColors.AfterStateLoad();
     }
 
     /// <summary>A hash of the game's memory (WRAM and SRAM): two games with the same one are at the same moment.</summary>
@@ -1495,7 +1495,7 @@ public static partial class ZeldaRtl
                 GameHost.Events.OnStateLoaded(name);   // port: the mods' part of the state
                 PaletteFade.KeepWanted();   // port
                 if (GameHost.PortAdditions)
-                    LinkHair.AfterStateLoad();   // port: the hair color chosen now
+                    LinkColors.AfterStateLoad();   // port: the colors chosen for Link now
             }
             else
             {

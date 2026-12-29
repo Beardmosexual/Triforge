@@ -133,7 +133,7 @@ The first line of the tab sets the picture in one choice. The one in use is lit,
 | Beautiful | Every HD effect, at the full resolution of the screen: also the sky and the sun in the water, the light on its bottom, rooms lit by their torches alone, the haze of the Dark World and the HD zoom effects. For a good graphics card. |
 | Custom | Your own choices, once you have made some. They are kept when you try another one: choose Custom to find them again. |
 
-Nothing chooses for you: a new profile starts as before. The window, the FPS limit, the shape of the picture, the HUD, the brightness, the hair and the strength of the lights are never touched, nor a Parchment map.
+Nothing chooses for you: a new profile starts as before. The window, the FPS limit, the shape of the picture, the HUD, the brightness, the hair, Link's clothes and the strength of the lights are never touched, nor a Parchment map.
 
 ### The screen
 
@@ -176,6 +176,7 @@ On the lower screen, or under the game in portrait, the third tab holds any menu
 | Screen effect | Off, Scanlines, CRT, LCD, NTSC, NTSC CRT, CRT Lottes, Aperture grille, Shadow mask, Slot mask, NTSC CRT Lottes, Game Boy, VHS, Bloom, Black and white, Sepia | Off | What kind of screen shows the picture. It combines with any filter. |
 | Brightness | 50% to 150%, by steps of 10% | 100% | How bright the game's picture is, after the filter and the effects. Above 100% the dark places get lighter the most: black stays black and white is not washed out. Below 100% the whole picture is dimmer. The menus drawn over the game (the pause menu, the options) keep their own light; the options show a live picture of the game beside the line. |
 | Hair color | Original, Custom | Original | The color of Link's hair, picked in a color picker among the colors the Super Nintendo can show. Link drawn from other graphics keeps his own colors. |
+| Link's clothes | Original, Custom | Original | The colors of Link's tunic, cap and sleeves, for each of the three mails, and of the Power Glove and the Titan's Mitt. Each is picked in the same color picker; the darker shade of the tunic and the cap follows by itself. The bunny and the electric shock keep the game's colors, and so does Link drawn from other graphics. |
 
 ### The HUD and the menus
 

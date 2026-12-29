@@ -2735,7 +2735,7 @@ msgstr "Лаунчер открывается на"
 msgid "Erase"
 msgstr "Стереть"
 
-#. the launcher; a bug reported from the pause menu: a button; the speed test's results: a button; a benchmark's results: a button
+#. the launcher; the colors of Link's clothes: the button that closes them; a bug reported from the pause menu: a button; the speed test's results: a button
 msgid "Done"
 msgstr "Готово"
 
@@ -3272,6 +3272,54 @@ msgid "Another version of the game"
 msgstr "Другая версия игры"
 
 #. the game
+msgid "New best!"
+msgstr "Новый рекорд!"
+
+#. the game
+msgid "Best so far"
+msgstr "Прежний рекорд"
+
+#. the game
+msgid "Total"
+msgstr "Итого"
+
+#. the game
+msgid "Where to?"
+msgstr "Куда?"
+
+#. the game
+msgid "Several places share this door"
+msgstr "За этой дверью несколько мест"
+
+#. the game
+msgid "One input."
+msgstr "Одна кнопка."
+
+#. the game
+msgid "Two to four inputs, held together."
+msgstr "От двух до четырёх кнопок вместе."
+
+#. the game
+msgid "One input, or up to four held together."
+msgstr "Одна кнопка или до четырёх вместе."
+
+#. the game
+msgid "All on the keyboard, or all on a controller."
+msgstr "Все на клавиатуре или все на геймпаде."
+
+#. the game
+msgid "The hero as in the original game."
+msgstr "Герой, как в оригинальной игре."
+
+#. the game
+msgid "Hold {0} to skip"
+msgstr "Удерживайте {0}, чтобы пропустить"
+
+#. the game
+msgid "Press Start"
+msgstr "Нажмите Start"
+
+#. the game
 msgid "Quests"
 msgstr "Задания"
 
@@ -3331,53 +3379,101 @@ msgstr "Задание выполнено"
 msgid "Quest failed"
 msgstr "Задание провалено"
 
-#. the game
-msgid "New best!"
-msgstr "Новый рекорд!"
+#. the game; the inspector
+msgid "Pause"
+msgstr "Пауза"
+
+#. the game; the buttons (options, Controls, Change buttons); the options: the header of a group
+msgid "Buttons"
+msgstr "Кнопки"
 
 #. the game
-msgid "Best so far"
-msgstr "Прежний рекорд"
+msgid "Play from here"
+msgstr "Играть отсюда"
 
 #. the game
-msgid "Total"
-msgstr "Итого"
+msgid "Start here"
+msgstr "Начало здесь"
 
 #. the game
-msgid "Where to?"
-msgstr "Куда?"
+msgid "End here"
+msgstr "Конец здесь"
 
 #. the game
-msgid "Several places share this door"
-msgstr "За этой дверью несколько мест"
+msgid "Split here"
+msgstr "Разделить здесь"
 
 #. the game
-msgid "One input."
-msgstr "Одна кнопка."
+msgid "New section"
+msgstr "Новый участок"
 
 #. the game
-msgid "Two to four inputs, held together."
-msgstr "От двух до четырёх кнопок вместе."
+msgid "New game here"
+msgstr "Новая игра отсюда"
 
 #. the game
-msgid "One input, or up to four held together."
-msgstr "Одна кнопка или до четырёх вместе."
+msgid "Try it"
+msgstr "Проверить"
 
 #. the game
-msgid "All on the keyboard, or all on a controller."
-msgstr "Все на клавиатуре или все на геймпаде."
+msgid "Save benchmark"
+msgstr "Сохранить бенчмарк"
 
 #. the game
-msgid "The hero as in the original game."
-msgstr "Герой, как в оригинальной игре."
+msgid "Undo"
+msgstr "Отменить"
 
 #. the game
-msgid "Hold {0} to skip"
-msgstr "Удерживайте {0}, чтобы пропустить"
+msgid "10 seconds"
+msgstr "10 секунд"
 
 #. the game
-msgid "Press Start"
-msgstr "Нажмите Start"
+msgid "1 frame"
+msgstr "1 кадр"
+
+#. the game
+msgid "Start, end"
+msgstr "Начало, конец"
+
+#. the game
+msgid "Split"
+msgstr "Разделить"
+
+#. the game
+msgid "Hide"
+msgstr "Скрыть"
+
+#. the game; the options: the header of a group
+msgid "Speed"
+msgstr "Скорость"
+
+#. the game
+msgid "Differs from the recording"
+msgstr "Отличается от записи"
+
+#. the game
+msgid "Going there..."
+msgstr "Переход..."
+
+#. the game
+msgid "This replay cannot be played"
+msgstr "Этот повтор нельзя показать"
+
+#. the game
+msgid "Going to that moment..."
+msgstr "Переход к этому моменту..."
+
+#. the game
+msgid "Play the section. L3 or Tab: done, back to the editor"
+msgstr "Пройдите участок. Нажмите L3 или Tab, чтобы закончить запись и вернуться в редактор."
+
+#. the game
+msgid "The game is yours. L3 or Tab: back to the replay"
+msgstr "Игра ваша. L3 или Tab: назад к повтору"
+
+#. the game
+msgid "L3 or Tab: controls"
+msgstr "L3 или Tab: управление"
 
 #. the game
 msgid "A section cannot start here"
@@ -3635,102 +3731,6 @@ msgstr "Сначала выйдите из совместной игры."
 msgid "A mod is recording or playing a replay: end it first."
 msgstr "Мод записывает или показывает повтор: сначала закончите его."
 
-#. the game; the inspector
-msgid "Pause"
-msgstr "Пауза"
-
-#. the game; the buttons (options, Controls, Change buttons); the options: the header of a group
-msgid "Buttons"
-msgstr "Кнопки"
-
-#. the game
-msgid "Play from here"
-msgstr "Играть отсюда"
-
-#. the game
-msgid "Start here"
-msgstr "Начало здесь"
-
-#. the game
-msgid "End here"
-msgstr "Конец здесь"
-
-#. the game
-msgid "Split here"
-msgstr "Разделить здесь"
-
-#. the game
-msgid "New section"
-msgstr "Новый участок"
-
-#. the game
-msgid "New game here"
-msgstr "Новая игра отсюда"
-
-#. the game
-msgid "Try it"
-msgstr "Проверить"
-
-#. the game
-msgid "Save benchmark"
-msgstr "Сохранить бенчмарк"
-
-#. the game
-msgid "Undo"
-msgstr "Отменить"
-
-#. the game
-msgid "10 seconds"
-msgstr "10 секунд"
-
-#. the game
-msgid "1 frame"
-msgstr "1 кадр"
-
-#. the game
-msgid "Start, end"
-msgstr "Начало, конец"
-
-#. the game
-msgid "Split"
-msgstr "Разделить"
-
-#. the game
-msgid "Hide"
-msgstr "Скрыть"
-
-#. the game; the options: the header of a group
-msgid "Speed"
-msgstr "Скорость"
-
-#. the game
-msgid "Differs from the recording"
-msgstr "Отличается от записи"
-
-#. the game
-msgid "Going there..."
-msgstr "Переход..."
-
-#. the game
-msgid "This replay cannot be played"
-msgstr "Этот повтор нельзя показать"
-
-#. the game
-msgid "Going to that moment..."
-msgstr "Переход к этому моменту..."
-
-#. the game
-msgid "Play the section. L3 or Tab: done, back to the editor"
-msgstr "Пройдите участок. Нажмите L3 или Tab, чтобы закончить запись и вернуться в редактор."
-
-#. the game
-msgid "The game is yours. L3 or Tab: back to the replay"
-msgstr "Игра ваша. L3 или Tab: назад к повтору"
-
-#. the game
-msgid "L3 or Tab: controls"
-msgstr "L3 или Tab: управление"
-
 #. the game
 msgid "Zoom in"
 msgstr "Ближе"
@@ -3835,7 +3835,7 @@ msgstr "Готовые цвета"
 msgid "OK"
 msgstr "OK"
 
-#. the color picker's buttons; the options, tab VIDEO, "Hair color"; the options, tab HD EFFECTS, "World map"; the options, tab AUDIO, "Effects to the sides"
+#. the color picker's buttons; the options, tab VIDEO, "Hair color"; the options, tab VIDEO, "Link's clothes"; the options, tab HD EFFECTS, "World map"
 msgid "Original"
 msgstr "Оригинал"
 
@@ -3851,6 +3851,50 @@ msgstr "Только цвета, которые умеет показывать 
 msgid "Link's graphics in use have their own colors: his hair keeps them."
 msgstr "У выбранной графики Линка свои цвета: волосы останутся прежними."
 
+#. the colors of his clothes: the title; the options, tab VIDEO, "Link's clothes"
+msgid "Link's clothes"
+msgstr ""
+
+#. the colors of Link's clothes: his first tunic
+msgid "Green mail"
+msgstr ""
+
+#. the colors of Link's clothes: his second tunic
+msgid "Blue mail"
+msgstr ""
+
+#. the colors of Link's clothes: his third tunic
+msgid "Red mail"
+msgstr ""
+
+#. the colors of Link's clothes
+msgid "Tunic"
+msgstr ""
+
+#. the colors of Link's clothes
+msgid "Cap"
+msgstr ""
+
+#. the colors of Link's clothes
+msgid "Sleeves"
+msgstr ""
+
+#. the colors of Link's clothes: the item
+msgid "Power Glove"
+msgstr ""
+
+#. the colors of Link's clothes: the item
+msgid "Titan's Mitt"
+msgstr ""
+
+#. the colors of Link's clothes: a button, puts all the game's colors back
+msgid "All original"
+msgstr ""
+
+#. the colors of Link's clothes
+msgid "Link's graphics in use have their own colors: his clothes keep them."
+msgstr ""
+
 #. the pause menu; the options' title; the buttons (options, Controls, Change buttons)
 msgid "Options"
 msgstr "Настройки"
@@ -3860,8 +3904,8 @@ msgid "Return to title screen"
 msgstr "На титульный экран"
 
 #. the pause menu
-msgid "Quit to desktop"
-msgstr "Выйти на рабочий стол"
+msgid "Quit the game"
+msgstr "Выйти из игры"
 
 #. the pause menu, once saved
 msgid "Saved"
@@ -3900,8 +3944,8 @@ msgid "Return to the title screen?"
 msgstr "Вернуться на титульный экран?"
 
 #. the pause menu's question
-msgid "Quit to desktop?"
-msgstr "Выйти на рабочий стол?"
+msgid "Quit the game?"
+msgstr "Выйти из игры?"
 
 #. the pause menu: its title
 msgid "Paused"
@@ -5895,7 +5939,7 @@ msgstr "Исправления, меняющие игру"
 msgid "Fixes deeper bugs of the original game. Some well-known tricks and glitches that speedrunners use will no longer work."
 msgstr "Исправляет более глубокие ошибки оригинала. Некоторые известные трюки и глитчи спидраннеров перестанут работать."
 
-#. the options, tab VIDEO, "Picture quality"; the options, tab VIDEO, "Hair color"
+#. the options, tab VIDEO, "Picture quality"; the options, tab VIDEO, "Hair color"; the options, tab VIDEO, "Link's clothes"
 msgid "Custom"
 msgstr "Своё"
 
@@ -6347,6 +6391,10 @@ msgstr "Цвет волос"
 msgid "The color of Link's hair, picked among the colors the Super Nintendo can show. Original is the game's own pink. Link drawn from other graphics keeps his own colors."
 msgstr "Цвет волос Линка из тех, что умеет показывать Super Nintendo. «Оригинал» — розовый, как в самой игре. Если Линк нарисован другой графикой, у него останутся свои цвета."
 
+#. the options, tab VIDEO, "Link's clothes"
+msgid "The colors of Link's tunic, cap and sleeves, for each of the three mails, and of his two gloves. Picked among the colors the Super Nintendo can show; the darker shade follows by itself. Link drawn from other graphics keeps his own colors."
+msgstr ""
+
 #. the options, tab VIDEO, "Show FPS"
 msgid "Show FPS"
 msgstr "Показывать FPS"
@@ -6788,16 +6836,16 @@ msgid "Quit to the launcher"
 msgstr "Выйти в лаунчер"
 
 #. the pause menu
-msgid "Quit the game"
-msgstr "Выйти из игры"
+msgid "Quit to desktop"
+msgstr "Выйти на рабочий стол"
 
 #. the pause menu's question
 msgid "Quit to the launcher?"
 msgstr "Выйти в лаунчер?"
 
 #. the pause menu's question
-msgid "Quit the game?"
-msgstr "Выйти из игры?"
+msgid "Quit to desktop?"
+msgstr "Выйти на рабочий стол?"
 
 #. the options: the header of a group
 msgid "This game file"

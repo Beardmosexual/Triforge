@@ -2735,7 +2735,7 @@ msgstr "启动时打开"
 msgid "Erase"
 msgstr "删除"
 
-#. the launcher; a bug reported from the pause menu: a button; the speed test's results: a button; a benchmark's results: a button
+#. the launcher; the colors of Link's clothes: the button that closes them; a bug reported from the pause menu: a button; the speed test's results: a button
 msgid "Done"
 msgstr "完成"
 
@@ -3272,6 +3272,54 @@ msgid "Another version of the game"
 msgstr "游戏的另一个版本"
 
 #. the game
+msgid "New best!"
+msgstr ""
+
+#. the game
+msgid "Best so far"
+msgstr ""
+
+#. the game
+msgid "Total"
+msgstr ""
+
+#. the game
+msgid "Where to?"
+msgstr "要去哪里？"
+
+#. the game
+msgid "Several places share this door"
+msgstr "多个地点共用这扇门"
+
+#. the game
+msgid "One input."
+msgstr "一个按键。"
+
+#. the game
+msgid "Two to four inputs, held together."
+msgstr "同时按住两个至四个按键。"
+
+#. the game
+msgid "One input, or up to four held together."
+msgstr "一个按键，或同时按住最多四个按键。"
+
+#. the game
+msgid "All on the keyboard, or all on a controller."
+msgstr "全部使用键盘按键，或全部使用控制器按键。"
+
+#. the game
+msgid "The hero as in the original game."
+msgstr "英雄形象与原版游戏相同。"
+
+#. the game
+msgid "Hold {0} to skip"
+msgstr ""
+
+#. the game
+msgid "Press Start"
+msgstr "按下 Start"
+
+#. the game
 msgid "Quests"
 msgstr ""
 
@@ -3331,53 +3379,101 @@ msgstr ""
 msgid "Quest failed"
 msgstr ""
 
+#. the game; the inspector
+msgid "Pause"
+msgstr "暂停"
+
+#. the game; the buttons (options, Controls, Change buttons); the options: the header of a group
+msgid "Buttons"
+msgstr "按键"
+
 #. the game
-msgid "New best!"
+msgid "Play from here"
+msgstr "从此处播放"
+
+#. the game
+msgid "Start here"
+msgstr "在此处开始"
+
+#. the game
+msgid "End here"
+msgstr "在此处结束"
+
+#. the game
+msgid "Split here"
+msgstr "在此处分割"
+
+#. the game
+msgid "New section"
+msgstr "新建片段"
+
+#. the game
+msgid "New game here"
 msgstr ""
 
 #. the game
-msgid "Best so far"
+msgid "Try it"
+msgstr "试试看"
+
+#. the game
+msgid "Save benchmark"
+msgstr "保存基准测试"
+
+#. the game
+msgid "Undo"
+msgstr "撤销"
+
+#. the game
+msgid "10 seconds"
+msgstr "10 秒"
+
+#. the game
+msgid "1 frame"
+msgstr "1 帧"
+
+#. the game
+msgid "Start, end"
+msgstr "开始、结束"
+
+#. the game
+msgid "Split"
+msgstr "分割"
+
+#. the game
+msgid "Hide"
+msgstr "隐藏"
+
+#. the game; the options: the header of a group
+msgid "Speed"
+msgstr "速度"
+
+#. the game
+msgid "Differs from the recording"
+msgstr "与录制内容不同"
+
+#. the game
+msgid "Going there..."
+msgstr "正在跳转…"
+
+#. the game
+msgid "This replay cannot be played"
+msgstr "无法播放此回放"
+
+#. the game
+msgid "Going to that moment..."
+msgstr "正在跳转到该时刻…"
+
+#. the game
+msgid "Play the section. L3 or Tab: done, back to the editor"
 msgstr ""
 
 #. the game
-msgid "Total"
-msgstr ""
+msgid "The game is yours. L3 or Tab: back to the replay"
+msgstr "现在由你操作。按 L3 或 Tab 返回回放"
 
 #. the game
-msgid "Where to?"
-msgstr "要去哪里？"
-
-#. the game
-msgid "Several places share this door"
-msgstr "多个地点共用这扇门"
-
-#. the game
-msgid "One input."
-msgstr "一个按键。"
-
-#. the game
-msgid "Two to four inputs, held together."
-msgstr "同时按住两个至四个按键。"
-
-#. the game
-msgid "One input, or up to four held together."
-msgstr "一个按键，或同时按住最多四个按键。"
-
-#. the game
-msgid "All on the keyboard, or all on a controller."
-msgstr "全部使用键盘按键，或全部使用控制器按键。"
-
-#. the game
-msgid "The hero as in the original game."
-msgstr "英雄形象与原版游戏相同。"
-
-#. the game
-msgid "Hold {0} to skip"
-msgstr ""
-
-#. the game
-msgid "Press Start"
-msgstr "按下 Start"
+msgid "L3 or Tab: controls"
+msgstr "L3 或 Tab：操作说明"
 
 #. the game
 msgid "A section cannot start here"
@@ -3635,102 +3731,6 @@ msgstr "请先退出联机游戏。"
 msgid "A mod is recording or playing a replay: end it first."
 msgstr "某个模组正在录制或播放回放，请先结束该操作。"
 
-#. the game; the inspector
-msgid "Pause"
-msgstr "暂停"
-
-#. the game; the buttons (options, Controls, Change buttons); the options: the header of a group
-msgid "Buttons"
-msgstr "按键"
-
-#. the game
-msgid "Play from here"
-msgstr "从此处播放"
-
-#. the game
-msgid "Start here"
-msgstr "在此处开始"
-
-#. the game
-msgid "End here"
-msgstr "在此处结束"
-
-#. the game
-msgid "Split here"
-msgstr "在此处分割"
-
-#. the game
-msgid "New section"
-msgstr "新建片段"
-
-#. the game
-msgid "New game here"
-msgstr ""
-
-#. the game
-msgid "Try it"
-msgstr "试试看"
-
-#. the game
-msgid "Save benchmark"
-msgstr "保存基准测试"
-
-#. the game
-msgid "Undo"
-msgstr "撤销"
-
-#. the game
-msgid "10 seconds"
-msgstr "10 秒"
-
-#. the game
-msgid "1 frame"
-msgstr "1 帧"
-
-#. the game
-msgid "Start, end"
-msgstr "开始、结束"
-
-#. the game
-msgid "Split"
-msgstr "分割"
-
-#. the game
-msgid "Hide"
-msgstr "隐藏"
-
-#. the game; the options: the header of a group
-msgid "Speed"
-msgstr "速度"
-
-#. the game
-msgid "Differs from the recording"
-msgstr "与录制内容不同"
-
-#. the game
-msgid "Going there..."
-msgstr "正在跳转…"
-
-#. the game
-msgid "This replay cannot be played"
-msgstr "无法播放此回放"
-
-#. the game
-msgid "Going to that moment..."
-msgstr "正在跳转到该时刻…"
-
-#. the game
-msgid "Play the section. L3 or Tab: done, back to the editor"
-msgstr ""
-
-#. the game
-msgid "The game is yours. L3 or Tab: back to the replay"
-msgstr "现在由你操作。按 L3 或 Tab 返回回放"
-
-#. the game
-msgid "L3 or Tab: controls"
-msgstr "L3 或 Tab：操作说明"
-
 #. the game
 msgid "Zoom in"
 msgstr "放大"
@@ -3835,7 +3835,7 @@ msgstr "预设颜色"
 msgid "OK"
 msgstr "确定"
 
-#. the color picker's buttons; the options, tab VIDEO, "Hair color"; the options, tab HD EFFECTS, "World map"; the options, tab AUDIO, "Effects to the sides"
+#. the color picker's buttons; the options, tab VIDEO, "Hair color"; the options, tab VIDEO, "Link's clothes"; the options, tab HD EFFECTS, "World map"
 msgid "Original"
 msgstr "原版"
 
@@ -3851,6 +3851,50 @@ msgstr "仅可选择超级任天堂支持的颜色。"
 msgid "Link's graphics in use have their own colors: his hair keeps them."
 msgstr "当前使用的林克图像有自己的配色，发色将保留原样。"
 
+#. the colors of his clothes: the title; the options, tab VIDEO, "Link's clothes"
+msgid "Link's clothes"
+msgstr ""
+
+#. the colors of Link's clothes: his first tunic
+msgid "Green mail"
+msgstr ""
+
+#. the colors of Link's clothes: his second tunic
+msgid "Blue mail"
+msgstr ""
+
+#. the colors of Link's clothes: his third tunic
+msgid "Red mail"
+msgstr ""
+
+#. the colors of Link's clothes
+msgid "Tunic"
+msgstr ""
+
+#. the colors of Link's clothes
+msgid "Cap"
+msgstr ""
+
+#. the colors of Link's clothes
+msgid "Sleeves"
+msgstr ""
+
+#. the colors of Link's clothes: the item
+msgid "Power Glove"
+msgstr ""
+
+#. the colors of Link's clothes: the item
+msgid "Titan's Mitt"
+msgstr ""
+
+#. the colors of Link's clothes: a button, puts all the game's colors back
+msgid "All original"
+msgstr ""
+
+#. the colors of Link's clothes
+msgid "Link's graphics in use have their own colors: his clothes keep them."
+msgstr ""
+
 #. the pause menu; the options' title; the buttons (options, Controls, Change buttons)
 msgid "Options"
 msgstr "选项"
@@ -3860,8 +3904,8 @@ msgid "Return to title screen"
 msgstr "返回标题画面"
 
 #. the pause menu
-msgid "Quit to desktop"
-msgstr "退出到桌面"
+msgid "Quit the game"
+msgstr "退出游戏"
 
 #. the pause menu, once saved
 msgid "Saved"
@@ -3900,8 +3944,8 @@ msgid "Return to the title screen?"
 msgstr "要返回标题画面吗？"
 
 #. the pause menu's question
-msgid "Quit to desktop?"
-msgstr "要退出到桌面吗？"
+msgid "Quit the game?"
+msgstr "要退出游戏吗？"
 
 #. the pause menu: its title
 msgid "Paused"
@@ -5895,7 +5939,7 @@ msgstr "修复影响玩法的问题"
 msgid "Fixes deeper bugs of the original game. Some well-known tricks and glitches that speedrunners use will no longer work."
 msgstr "修复原版游戏中更深层次的漏洞。一些速通玩家熟知的技巧和漏洞将不再有效。"
 
-#. the options, tab VIDEO, "Picture quality"; the options, tab VIDEO, "Hair color"
+#. the options, tab VIDEO, "Picture quality"; the options, tab VIDEO, "Hair color"; the options, tab VIDEO, "Link's clothes"
 msgid "Custom"
 msgstr "自定义"
 
@@ -6347,6 +6391,10 @@ msgstr "发色"
 msgid "The color of Link's hair, picked among the colors the Super Nintendo can show. Original is the game's own pink. Link drawn from other graphics keeps his own colors."
 msgstr "从超级任天堂支持的颜色中选择林克的发色。原版为粉色。自定义角色图像仍使用其原有颜色。"
 
+#. the options, tab VIDEO, "Link's clothes"
+msgid "The colors of Link's tunic, cap and sleeves, for each of the three mails, and of his two gloves. Picked among the colors the Super Nintendo can show; the darker shade follows by itself. Link drawn from other graphics keeps his own colors."
+msgstr ""
+
 #. the options, tab VIDEO, "Show FPS"
 msgid "Show FPS"
 msgstr "显示帧率"
@@ -6788,16 +6836,16 @@ msgid "Quit to the launcher"
 msgstr "退出到启动器"
 
 #. the pause menu
-msgid "Quit the game"
-msgstr "退出游戏"
+msgid "Quit to desktop"
+msgstr "退出到桌面"
 
 #. the pause menu's question
 msgid "Quit to the launcher?"
 msgstr "要退出到启动器吗？"
 
 #. the pause menu's question
-msgid "Quit the game?"
-msgstr "要退出游戏吗？"
+msgid "Quit to desktop?"
+msgstr "要退出到桌面吗？"
 
 #. the options: the header of a group
 msgid "This game file"

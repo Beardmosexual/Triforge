@@ -236,6 +236,9 @@ public sealed class SystemSettings
     public string LinkGraphics { get; set; } = "";
     /// <summary>Link's hair as #RRGGBB (the Super Nintendo's 5 bits per channel), "" the game's own.</summary>
     public string LinkHairColor { get; set; } = "";
+    /// <summary>The colors of Link's clothes, "greenTunic=#RRGGBB, titansMitt=#RRGGBB..." (greenTunic, greenCap, greenSleeves, the same for
+    /// blue and red, powerGlove, titansMitt); what is not named, "" for all of it, is the game's own.</summary>
+    public string LinkClothes { get; set; } = "";
     /// <summary>The options show the debug menu (the debug mode, the bug logs).</summary>
     public bool DebugMenu { get; set; }
     /// <summary>The session is kept for a bug report (bug-log.jsonl, bug-log.tfreplay).</summary>
