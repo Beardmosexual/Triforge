@@ -1374,6 +1374,7 @@ public sealed partial class MainWindow : Window
         }
         RefreshView();
         // followed from another map: the place Link arrives at in view, marked
+        if (EventsOn) BuildPalette();
         if (_cameFrom is { } from)
         {
             _cameFrom = null;

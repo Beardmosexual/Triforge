@@ -504,7 +504,8 @@ public sealed partial class MainWindow
             int k = i;
             var p = e.Pages[i];
             string cond = p.SelfSwitch is { Length: > 0 } ss ? $" · self switch {ss}" : p.Switch1 > 0 ? $" · switch {p.Switch1}" : p.Item >= 0 ? " · an item" : p.Variable > 0 ? $" · variable {p.Variable}" : "";
-            var b = new ToggleButton { Content = $"Page {i + 1}{cond}", Classes = { "pill" }, IsChecked = i == _editPage, Background = Ui.Bg, Margin = new Thickness(0, 0, 4, 4) };
+            var b = new ToggleButton { Content = EventPageCaption(p, i), Classes = { "pill" }, IsChecked = i == _editPage, Background = Ui.Bg, Margin = new Thickness(0, 0, 4, 4) };
+            ToolTip.SetTip(b, CampaignConditions(p));
             b.Click += (_, _) => { _editPage = k; BuildEditPanel(); };
             pages.Children.Add(b);
         }
@@ -523,6 +524,7 @@ public sealed partial class MainWindow
         summary.Inlines.Add(new Avalonia.Controls.Documents.Run(" · Starts: "));
         summary.Inlines.Add(new Avalonia.Controls.Documents.Run(starts) { Foreground = Ui.Cream, FontWeight = FontWeight.Bold });
         _editHost.Children.Add(new Border { Background = Ui.Bg, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 7), Child = summary });
+        _editHost.Children.Add(Wrap("Only if: " + CampaignConditions(page)));
 
         // the commands: a card each, blocks indented, their parts (an answer, Else) as headings
         var cmds = new StackPanel { Spacing = 0 };
@@ -565,7 +567,6 @@ public sealed partial class MainWindow
         }
         cmds.Children.Add(AddCommandLine(e.Id, pageIndex, page.Commands.Count));
         _editHost.Children.Add(new Border { Background = Ui.Bg, CornerRadius = new CornerRadius(12), Padding = new Thickness(6), Child = cmds });
-        _editHost.Children.Add(FullWindowButton(ev));
     }
 
     // a choices block's answer for a "when" part

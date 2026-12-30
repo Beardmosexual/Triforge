@@ -103,6 +103,7 @@ public sealed partial class MainWindow
     {
         _inspectCell = _roomHit = null;
         _chosenEvent = _selEvents.FirstOrDefault();
+        UpdateEventBrowserSelection();
         _evCell = _chosenEvent != null ? new PixelPoint(_chosenEvent.X, _chosenEvent.Y) : null;
         _chosenItem = _selItems.FirstOrDefault();
         _map.Chosen = _selTiles;

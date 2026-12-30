@@ -69,7 +69,11 @@ public sealed partial class MainWindow
         var ev = Script(id);
         if (ev == null) return null;
         _scriptPage = 0;
+        _eventDisclosures.Clear();
+        _eventSettingsScroll = null;
         var w = new EventWindow(EventTitle(ev), $"An event with commands - {ev.Map}", win => ScriptBody(win, ev));
+        w.AcceptLabel = "Done";
+        w.MinWidth = 950;
         w.OkCheck = WarnOnce(() => string.Join(" ", ev.Pages.Select((p, i) => Problems(p.Commands, $"Page {i + 1}", p.Trigger)).Where(x => x != null)));
         AskBeforeClosing(w);
         return w;
@@ -131,7 +135,7 @@ public sealed partial class MainWindow
         if (ev.Pages.Count == 0) ev.Pages.Add(new EventPage());
         _scriptPage = Math.Clamp(_scriptPage, 0, ev.Pages.Count - 1);
         var page = ev.Pages[_scriptPage];
-        w.SetTitle(EventTitle(ev), $"An event with commands - {ev.Map}");
+        w.SetTitle(EventTitle(ev), $"{StoryMap(ev.Map)?.Path ?? ev.Map} · tile {ev.X}, {ev.Y} · Edit this event, then return to the map.");
 
         // the top: name, place, the pages' buttons
         int n = _open?.Kind == MapKind.Room ? 31 : _open != null && MapCatalog.IsLarge(_open.Id) ? 63 : 31, ny = n;
@@ -141,7 +145,7 @@ public sealed partial class MainWindow
         var x = w.Number(ev.X, 0, n, v => ev.X = v); x.Width = 110;
         var y = w.Number(ev.Y, 0, ny, v => ev.Y = v); y.Width = 110;
         Control Label(string t) => new TextBlock { Text = t, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
-        var place = new StackPanel { Orientation = Orientation.Horizontal };
+        var place = new WrapPanel();
         foreach (var c in new[] { Label("Name"), name, Label("   X"), x, Label("  Y"), y }) { c.Margin = new Thickness(0, 0, 6, 0); place.Children.Add(c); }
         var delete = EventWindow.Action("Delete event", async () =>
         {
@@ -152,7 +156,7 @@ public sealed partial class MainWindow
         DockPanel.SetDock(delete, Dock.Right);
         top.Children.Add(delete);
         top.Children.Add(place);
-        var pages = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        var pages = new WrapPanel { ItemSpacing = 5, LineSpacing = 5 };
         void PageButton(string text, string tip, Action a) { var b = EventWindow.Action(text, a, tip); pages.Children.Add(b); }
         PageButton("New page", "A new page after the others (the game takes the last page whose conditions hold)", () => { ev.Pages.Add(new EventPage()); _scriptPage = ev.Pages.Count - 1; w.Rebuild(); });
         PageButton("Copy page", "This page kept to paste", () => s_pageClip = PageJson(page));
@@ -174,21 +178,20 @@ public sealed partial class MainWindow
         var tabs = new DockPanel { Margin = new Thickness(18, 0, 18, 10) };
         DockPanel.SetDock(pages, Dock.Right);
         tabs.Children.Add(pages);
-        var strip = new StackPanel { Orientation = Orientation.Horizontal, Children = { new TextBlock { Text = "Pages", Classes = { "head" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) } } };
+        var strip = new WrapPanel { LineSpacing = 4, Children = { new TextBlock { Text = "State pages", Classes = { "head" }, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) } } };
         tabs.Children.Add(strip);
         for (int i = 0; i < ev.Pages.Count; i++)
         {
             int k = i;
-            var t = new Avalonia.Controls.Primitives.ToggleButton { Content = $"  {i + 1}  ", Classes = { "tab" }, IsChecked = i == _scriptPage, Margin = new Thickness(0, 0, 4, 0), MinWidth = 44 };
-            ToolTip.SetTip(t, $"Page {i + 1}: {ev.Pages[i].Trigger}, {ev.Pages[i].Commands.Count} command(s)");
+            var t = new Avalonia.Controls.Primitives.ToggleButton { Content = EventPageCaption(ev.Pages[i], i), Classes = { "tab" }, IsChecked = i == _scriptPage, Margin = new Thickness(0, 0, 4, 0), MinWidth = 44 };
+            ToolTip.SetTip(t, $"Page {i + 1}: {CampaignConditions(ev.Pages[i])}. {ev.Pages[i].Commands.Count} commands.");
             t.Click += (_, _) => { _scriptPage = k; w.Rebuild(); };
             strip.Children.Add(t);
         }
 
         // the left: conditions, look, start
         var left = new StackPanel { Spacing = 12 };
-        left.Children.Add(Box("Conditions", ConditionsOf(w, page)));
-        left.Children.Add(Box("Event graphic", GraphicOf(w, page)));
+        left.Children.Add(EventDisclosure("EventAppearance", EventAppearanceHeading(page), GraphicOf(w, page), false));
         var start = new StackPanel { Spacing = 6 };
         start.Children.Add(w.Choice(kTriggers, (int)page.Trigger, v => page.Trigger = (EventTrigger)v, true));
         if (page.Trigger == EventTrigger.Hit)
@@ -208,11 +211,21 @@ public sealed partial class MainWindow
             EventTrigger.EnemiesBeaten => "When the last enemy falls.",
             _ => "Once, each time Link comes into the map.",
         }));
-        left.Children.Add(Box("Trigger", start));
-        var leftScroll = new ScrollViewer { Content = left, Width = 400, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        left.Children.Add(Box("When it runs", start));
+        bool conditional = page.Switch1 > 0 || page.Switch2 > 0 || page.Variable > 0 || page.SelfSwitch.Length > 0 || page.Item >= 0;
+        var conditionHeading = new StackPanel { Spacing = 5, Children = {
+            new TextBlock { Text = "Only if…", FontWeight = FontWeight.SemiBold },
+            new TextBlock { Text = conditional ? CampaignConditions(page) : "Always available · no conditions", TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .85 }
+        } };
+        left.Children.Add(EventDisclosure("EventConditions" + _scriptPage, conditionHeading, ConditionsOf(w, page), conditional));
+        left.Children.Add(EventWindow.Note("Pages are different states of this event. The last page whose conditions are met is used."));
+        var scrollOffset = _eventSettingsScroll?.Offset ?? default;
+        var leftScroll = new ScrollViewer { Name = "EventSettingsScroll", Content = left, Width = 400, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled };
+        _eventSettingsScroll = leftScroll;
+        Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (_eventSettingsScroll == leftScroll) leftScroll.Offset = scrollOffset; }, Avalonia.Threading.DispatcherPriority.Background);
 
         // the right: the commands
-        var right = Box("Event commands", CommandList(w, page.Commands, ev), fill: true);
+        var right = Box("What happens · in order", CommandList(w, page.Commands, ev), fill: true);
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,14,*"), Margin = new Thickness(18, 0, 18, 0) };
         body.Children.Add(leftScroll);
         Grid.SetColumn(right, 2);
@@ -222,6 +235,10 @@ public sealed partial class MainWindow
         DockPanel.SetDock(tabs, Dock.Top);
         root.Children.Add(top);
         root.Children.Add(tabs);
+        var keep = EventWindow.Note("Apply keeps this window open. Done returns to the map. Save the project to keep your changes on disk.");
+        keep.Margin = new Thickness(20, 8, 20, 0);
+        DockPanel.SetDock(keep, Dock.Bottom);
+        root.Children.Add(keep);
         root.Children.Add(body);
         return root;
     }
@@ -494,14 +511,15 @@ public sealed partial class MainWindow
     /// </summary>
     private Control CommandList(EventWindow w, List<EventCommand> cmds, ScriptEvent ev)
     {
-        var list = new ListBox { FontSize = 13.5, FontFamily = new FontFamily("Consolas, Menlo, monospace"), Background = new SolidColorBrush(Color.Parse("#150d12")), SelectionMode = SelectionMode.Multiple };
+        var list = new ListBox { FontSize = 14, Background = new SolidColorBrush(Color.Parse("#150d12")), SelectionMode = SelectionMode.Multiple };
+        ScrollViewer.SetHorizontalScrollBarVisibility(list, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         void Fill(int select)
         {
             list.Items.Clear();
             for (int i = 0; i < cmds.Count; i++)
             {
                 var c = cmds[i];
-                string line = new string(' ', EventCommands.Indent(cmds, i) * 3) + "◆ " + EventCommands.Describe(c, _book, Word);
+                string line = "◆ " + (c.Op == "text" ? "Say: " + (c.T ?? "") : EventCommands.Describe(c, _book, Word));
                 if (c.Op == "when")
                 {
                     int open = i; int depth = 0;
@@ -517,9 +535,10 @@ public sealed partial class MainWindow
                     "text" or "message" or "gamewords" or "choices" => "#f7ece2",
                     _ => "#f2c17d",
                 };
-                list.Items.Add(new ListBoxItem { Content = line, Foreground = new SolidColorBrush(Color.Parse(color)), Padding = new Thickness(8, 3), MinHeight = 0 });
+                list.Items.Add(new ListBoxItem { Content = new TextBlock { Text = line, TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(EventCommands.Indent(cmds, i) * 18, 0, 0, 0) }, Foreground = new SolidColorBrush(Color.Parse(color)), Padding = new Thickness(8, 8), MinHeight = 32 });
             }
-            list.Items.Add(new ListBoxItem { Content = new string(' ', 0) + "◆", Foreground = new SolidColorBrush(Color.Parse("#d9c9d0")), Padding = new Thickness(8, 3), MinHeight = 0 });
+            list.Items.Add(new ListBoxItem { Content = cmds.Count == 0 ? "+ Add the first command…" : "+ Add a command here…", Foreground = new SolidColorBrush(Color.Parse("#d9c9d0")), Padding = new Thickness(8, 10), MinHeight = 32 });
             list.SelectedIndex = Math.Clamp(select, 0, cmds.Count);
         }
         Fill(cmds.Count);
@@ -687,14 +706,17 @@ public sealed partial class MainWindow
         {
             Items =
             {
-                Item("Insert...", Insert, "Insert"), Item("Edit...", Edit, "Enter"), new Separator(),
+                Item("Add command", Insert, "Insert"), Item("Edit...", Edit, "Enter"), new Separator(),
                 Item("Cut", Cut, "Ctrl+X"), Item("Copy", Copy, "Ctrl+C"), Item("Paste", Paste, "Ctrl+V"), Item("Duplicate", Duplicate, "Ctrl+D"), new Separator(),
                 Item("Delete", Delete, "Delete"), new Separator(), Item("Up", () => Move(-1), "Alt+Up"), Item("Down", () => Move(1), "Alt+Down"), new Separator(),
                 Item("Undo", () => Back(undo, redo), "Ctrl+Z"), Item("Redo", () => Back(redo, undo), "Ctrl+Y"),
             },
         };
+        var addCommand = EventWindow.Action("Add command", Insert, "Add above the selected line, or at the end. Double-click an existing command to edit it.");
+        addCommand.Name = "AddEventCommand";
+        addCommand.Classes.Add("gold");
         var buttons = EventWindow.Buttons(
-            EventWindow.Action("Insert...", Insert, "A command above the line chosen (the last line: at the end) - a double click on it does the same"),
+            addCommand,
             EventWindow.Action("Edit...", Edit, "The line chosen's settings (a double click, Enter)"),
             EventWindow.Action("Cut", Cut), EventWindow.Action("Copy", Copy), EventWindow.Action("Paste", Paste, "The commands copied, above the line chosen"),
             EventWindow.Action("Duplicate", Duplicate, "The lines chosen again under them (Ctrl+D)"),

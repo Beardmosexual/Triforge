@@ -121,6 +121,7 @@ public sealed partial class MainWindow
     /// <summary>The hint over the map's top right: what the tool does where the mouse is, or what is chosen.</summary>
     private void UpdateHint()
     {
+        UpdateEventPlacementHint();
         if(GeneratorsOpen){_eventInfo.Text="Generate   •   Choose a tool or press Esc to return to Stamp";return;}
         if(Shapes is {Inline:true} draft){ _eventInfo.Text=draft.MapHint; return; }
         ShowBrushStatus();
@@ -430,6 +431,7 @@ public sealed partial class MainWindow
 
     private void MapDoubleClicked(PixelPoint c)
     {
+        if (_eventCreationPending || _openEventWindow != null) return;
         if(PaintingOnMap)return;
         if (_open == null) return;
         var ec = EventCell(c);
@@ -439,7 +441,7 @@ public sealed partial class MainWindow
             var ev = _events.FirstOrDefault(e => e.X == ec.X && e.Y == ec.Y && e.Source != null);
             if (ev != null) { if (CanEditEvents) _ = EditEvent(ev); return; }
             if (PotAt(c) >= 0) { if (CanEditEvents) _ = NewEvent(() => HideInRoom(c, -1)); return; }   // (a pot: what it hides)
-            if (CanEditEvents && _events.All(e => e.X != ec.X || e.Y != ec.Y)) _ = NewEvent(() => NewScript(ec.X, ec.Y));
+            if (CanEditEvents && _events.All(e => e.X != ec.X || e.Y != ec.Y)) CampaignAction = PlaceEventPreset(new PlaceBrush(PlaceKind.Script, 0, "Blank event"), ec);
             return;
         }
         // a room's piece: its settings (a door's type, a chest's content...)

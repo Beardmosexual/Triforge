@@ -67,7 +67,7 @@ internal static partial class SelfTest
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Empty"));
                 if (Environment.GetCommandLineArgs().Contains("--tilesfrom") || Environment.GetCommandLineArgs().Contains("--secrets"))   // (beside the game's maps)
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Game"));
-                if (Environment.GetCommandLineArgs().Contains("--campaignstudio"))
+                if (Environment.GetCommandLineArgs().Any(a => a is "--campaignstudio" or "--eventworkflow"))
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Empty"));
             }
             if (Environment.GetCommandLineArgs().Contains("--layers"))
@@ -300,6 +300,8 @@ internal static partial class SelfTest
             if (lists) Lists(w, folder, Log);
             if (Environment.GetCommandLineArgs().Any(a => a is "--campaignstudio" or "--campaign-native"))
                 CampaignTest(w, folder, assets, Log);
+            if (Environment.GetCommandLineArgs().Any(a => a is "--eventworkflow" or "--eventworkflow-native"))
+                EventWorkflowTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--hill-edges") && !Environment.GetCommandLineArgs().Contains("--brushfield"))
                 HillEdgesTest(w, folder, assets, Log);
 

@@ -47,6 +47,7 @@ public sealed partial class MainWindow
         bool sameMap = _open != null && _paletteFor == (_open.Kind, _open.Id);
         var offset = _paletteScroll.Offset;
         _paletteHost.Children.Clear();
+        _eventRows.Clear();
         _sections.Clear();
         _objectButtons.Clear();
         _objectSpots.Clear();
@@ -58,16 +59,16 @@ public sealed partial class MainWindow
         bool area = OpenPaints, field = _open.Kind == MapKind.Field;
 
         bool events = _layer == EditLayer.Events;
-        if (events && CanEditEvents && find.Length == 0)
+        _search.Watermark = events && !_eventCatalog ? "Find an event on this map…" : "Find tiles and objects…";
+        if (events)
         {
-            var create = PlaceTile(new PlaceBrush(PlaceKind.Script,0,"New event"),()=>Ui.Badge(Ui.Talk,Ui.KindEvent,38));
-            create.Name="MapNewEvent";
-            create.Content="+ New event";
-            create.Width=double.NaN;create.Height=36;
-            create.HorizontalAlignment=HorizontalAlignment.Stretch;
-            create.Margin=new Thickness(0,0,0,6);
-            ToolTip.SetTip(create,"Choose this, then click a tile to edit a new event's pages and commands. Escape cancels placement.");
-            _paletteHost.Children.Add(create);
+            _paletteHost.Children.Insert(0, EventPaletteHeader());
+            if (!_eventCatalog)
+            {
+                BuildMapEventBrowser(find);
+                _paletteScroll.Offset = sameMap ? offset : default;
+                return;
+            }
         }
         if (TerrainTools && !events && (area || room))
         {
@@ -772,6 +773,7 @@ public sealed partial class MainWindow
         bool room = InRoomObjects;
         var ec = EventCell(c);
         if (b.Kind == PlaceKind.Script && b.Value is -1 or -2 or -3) { PlaceStoryDraft(ec.X, ec.Y, b.Value); return; }
+        if (b.Kind == PlaceKind.Script && b.Value >= 0) { CampaignAction = PlaceEventPreset(b, ec); await CampaignAction; return; }
         int id = _open.Id;
         bool field = _open.Kind == MapKind.Field;
         if (field && b.Kind != PlaceKind.Secret)
