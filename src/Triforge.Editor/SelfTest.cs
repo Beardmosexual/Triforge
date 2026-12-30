@@ -16,7 +16,7 @@ namespace Triforge.Editor;
 /// The editor's own test, off screen (nothing shown, nothing heard): the editor's window made with the game data given,
 /// maps opened one after the other, for each a picture of the whole window (win_*.png) and of the map alone as the game
 /// drew it (map_*.png), and selftest.txt: the tree (how many maps in each folder), each map's size and time to draw.
-/// <c>--maps a:2c,r:104</c>: which maps (a: area, r: room; hexadecimal), else a few of each kind.
+/// <c>--maps a:2c,r:104,f:1</c>: which maps (a: area, r: room, f: custom field; hexadecimal), else a few of each kind.
 /// Always: the editor's reading of every overworld area compared with the game's own (the engine's map of the data it
 /// loaded). <c>--paint</c>: on a copy of the game data (roms/TEST/ in the folder, as the launcher keeps one), Link's
 /// House's area painted with the pencil, a rectangle and a fill, undone and done again, saved and read back from the
@@ -295,9 +295,11 @@ internal static partial class SelfTest
             if (Environment.GetCommandLineArgs().Contains("--layersgame")) LayersGame(w, folder, assets, Log);
             if (Environment.GetCommandLineArgs().Contains("--layersgamecheck")) LayersGameCheck(w, folder, Log);
             if (lists) Lists(w, folder, Log);
+            if (Environment.GetCommandLineArgs().Contains("--hill-edges") && !Environment.GetCommandLineArgs().Contains("--brushfield"))
+                HillEdgesTest(w, folder, assets, Log);
 
             var list = maps != null
-                ? maps.Split(',').Select(s => (Kind: s[0] == 'a' ? MapKind.Area : MapKind.Room, Id: Convert.ToInt32(s[2..], 16))).ToList()
+                ? maps.Split(',').Select(s => (Kind: s[0] switch { 'a' => MapKind.Area, 'f' => MapKind.Field, _ => MapKind.Room }, Id: Convert.ToInt32(s[2..], 16))).ToList()
                 : new List<(MapKind Kind, int Id)> { (MapKind.Area, 0x2c), (MapKind.Area, 0x18), (MapKind.Area, 0x00), (MapKind.Area, 0x5b), (MapKind.Area, 0x80), (MapKind.Area, 0x81), (MapKind.Room, 0xc9), (MapKind.Room, 0x104), (MapKind.Room, 0x12), (MapKind.Room, 0x07) };
             foreach (var (kind, id) in list)
             {
@@ -306,10 +308,10 @@ internal static partial class SelfTest
                 w.Select(node);
                 var t = w.Open(node);
                 Pump(t);
-                string tag = $"{(kind == MapKind.Area ? "a" : "r")}{id:x}";
+                string tag = $"{(kind == MapKind.Area ? "a" : kind == MapKind.Field ? "f" : "r")}{id:x}";
                 Log($"{tag} {node.Path}: {sw.ElapsedMilliseconds} ms; {GameEngine.LastInfo} {GameEngine.LastError}");
                 Snap(w, Path.Combine(folder, $"win_{tag}.png"));
-                var mp = kind == MapKind.Area ? GameEngine.Area(id) : GameEngine.Room(id);
+                var mp = kind == MapKind.Field ? Task.FromResult(w.OpenPicture) : kind == MapKind.Area ? GameEngine.Area(id) : GameEngine.Room(id);
                 Pump(mp);
                 Log($"   {mp.Result.Picture.Width}x{mp.Result.Picture.Height}, by the game: {mp.Result.ByTheGame}, palette {mp.Result.PaletteTiles.Count}");
                 SavePng(Bitmaps.From(mp.Result.Picture), Path.Combine(folder, $"map_{tag}.png"));

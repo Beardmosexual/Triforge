@@ -123,11 +123,20 @@ public sealed partial class MainWindow
                 uint grass=level==1?ground[k]:Tint(ground[k],sun,level==2?14:29);
                 if(inside){tile.Pixels[k]=grass;continue;}
                 var (d,nx,ny)=rim.Sample(x,y);
-                double rise=ExposedRise(layers,level,x,y,d);
                 double grain=.43*Math.Sin(x*.38+y*.21)+.29*Math.Cos(y*.44-x*.29);
                 double ripple=.72*Math.Sin(x*.131+y*.052)+.46*Math.Cos(y*.176-x*.083);
                 // Front faces show the full drop. Back rims are foreshortened.
                 double toe=3.3+ripple*.48;
+                // At an inward bend, the filtered upper shelf can extend into
+                // a lower cell. Choose its visible tier in world pixels, just
+                // as we reveal the lower shelf at an outward bend below.
+                while(level<layers.Length && layers[level].Sample(x,y).d>=toe)
+                {
+                    level++;
+                    (d,nx,ny)=layers[level-1].Sample(x,y);
+                    grass=level==2?Tint(ground[k],sun,14):Tint(ground[k],sun,29);
+                }
+                double rise=ExposedRise(layers,level,x,y,d);
                 double lip=15+ny*6+(rise-1)*(7+ny*3.7)+ripple;
                 double z=d-toe,span=lip-toe,depth=lip-d;
                 bool crossing=h.Ramp && !rooted;
@@ -136,14 +145,16 @@ public sealed partial class MainWindow
                 // The smoothed upper rim retreats behind its map cell near a
                 // bend. Draw the lower shelf through that gap. Its collision
                 // and the ramp probes remain independent of this overlap.
-                while(level>1 && z<0 && !crossing)
+                // Ramps need the same lower shelf: skipping it exposed square
+                // patches of the source floor at each stored height boundary.
+                while(level>1 && z<0)
                 {
                     level--;
                     (d,nx,ny)=layers[level-1].Sample(x,y);
                     rise=ExposedRise(layers,level,x,y,d);
                     lip=15+ny*6+(rise-1)*(7+ny*3.7)+ripple;
                     z=d-toe;span=lip-toe;depth=lip-d;
-                    grass=level==1?ground[k]:Tint(ground[k],sun,14);
+                    grass=level==1?ground[k]:Tint(ground[k],sun,level==2?14:29);
                 }
                 double t=z/span;
                 int light=(int)Math.Round(1.6*ny-.97*nx);

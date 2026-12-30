@@ -22,6 +22,7 @@ public sealed partial class MainWindow
             "Open ramp","Close ramp","Hang vines","Trim vines","Flatten to ground","Terraced hill · auto ramp");
         internal readonly ComboBox TerraceHeight=Options(Enumerable.Range(1,MaxHill).Select(n=>$"Up to level {n}").ToArray());
         internal readonly CheckBox ShowSlopes=new(){Content="Show ledges and crossings"};
+        internal readonly Button RebuildHills=new(){Content="Rebuild saved edges"};
         private readonly record struct Hill(int Level,bool Ramp,int Ivy,bool Trail=false);
         private Dictionary<PixelPoint,Hill> _hillDraft=new();
         private readonly Dictionary<PixelPoint,Hill> _trail=new();
@@ -29,7 +30,8 @@ public sealed partial class MainWindow
         private int _newRamps,_converted;
         private void HillSettings()
         {
-            HillTool.IsVisible=ShowSlopes.IsVisible=Hills;
+            HillTool.IsVisible=ShowSlopes.IsVisible=RebuildHills.IsVisible=Hills;
+            RebuildHills.IsEnabled=_w._decor.Depth.GetValueOrDefault(_w.DepthKey)?.Values.Any(m=>Elevation(m).Level>0)==true;
             TerraceHeight.IsVisible=Hills && HillTool.SelectedIndex==AutoTerrace;
             if(!Hills)return;
             _amount.IsVisible=_density.IsVisible=_shuffle.IsVisible=_protect.IsVisible=false;
@@ -144,6 +146,14 @@ public sealed partial class MainWindow
             if(_hillDraft.Count>0){_hillUndo.Push(_hillDraft);_hillDraft=new();}
             Refresh();
         }
+        private void RebuildSavedHills()
+        {
+            if(_known==null)FindProps();
+            _hillUndo.Push(new(_hillDraft));
+            foreach(var (p,m) in _known)
+                if(Elevation(m) is {Level:>0} h)_hillDraft.TryAdd(p,h);
+            Refresh();
+        }
         private void UndoHills()
         {
             if(_hillUndo.TryPop(out var old)){_hillDraft=old;Refresh();}
@@ -219,7 +229,7 @@ public sealed partial class MainWindow
                         if(m?.Terrain!=null || m?.Stamp!=null || !RegionalGround(map[p.Y,p.X]))continue;
                     }
                 }
-                if(At(p.X,p.Y)==h && m?.Terrain!="auto:cliff" && !Output.ContainsKey(p) && !_trail.ContainsKey(p))continue;
+                if(!Hills && At(p.X,p.Y)==h && m?.Terrain!="auto:cliff" && !Output.ContainsKey(p) && !_trail.ContainsKey(p))continue;
                 levels[p.Y,p.X]=h;
                 changed.Add(p);
             }

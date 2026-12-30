@@ -274,6 +274,7 @@ internal static partial class SelfTest
             if(Environment.GetCommandLineArgs().Contains("--crossings")) { CrossingTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--sevenhills")) { SevenHillTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--hills")) { HillTest(w,folder,assets,log);return; }
+            if(Environment.GetCommandLineArgs().Contains("--hill-edges")) { HillEdgesTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--regions")) { RegionTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--wilderness")) { WildernessTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--blend"))
