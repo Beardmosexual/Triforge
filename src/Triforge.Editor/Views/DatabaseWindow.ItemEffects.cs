@@ -21,7 +21,7 @@ public sealed partial class DatabaseWindow
         button.Click += async (_, _) =>
         {
             var editor = new ItemEffectDesigner((item.Effect ?? ItemEffect.Preset(0)).Copy(), _sprites.More.OwnItems.Where(i => i.Id != item.Id && i.Effect != null).ToList())
-                { SpriteFile = TestEffectSprite, PickSprite = PickInventorySprite, InventoryPixels = ItemIconPixels(item) };
+                { SpriteFile = TestEffectSprite, PickSprite = PickInventorySprite, InventoryPixels = ItemIconPixels(item), GameArt = _sprites.ItemArt, Palette = item.Palette };
             var window = new EventWindow($"{OwnItemName(item)} · Elemental effect", "Choose what leaves Link’s hand and what happens when it hits.", win => editor.Build(win))
                 { Width = 1050, Height = 790, MinWidth = 710, MinHeight = 505, AcceptLabel = "Use this effect" };
             if (TestEffectDesigner != null) TestEffectDesigner(window); else await window.ShowDialog(this);
@@ -43,6 +43,8 @@ internal sealed class ItemEffectDesigner
     internal string SpriteFile;
     internal Func<Window, Task<uint[]>> PickSprite;
     internal uint[] InventoryPixels;
+    internal Modding.ItemGameArt GameArt;
+    internal ItemPalette Palette;
     public ItemEffectDesigner(ItemEffect draft, List<GameSprites.OwnItem> other) => (Draft, _other) = (draft.ForPlay(), other);
 
     internal Control Build(EventWindow win)
@@ -54,7 +56,7 @@ internal sealed class ItemEffectDesigner
         var rightScroll = new ScrollViewer { Content = right };
         layout.Children.Add(leftScroll); Grid.SetColumn(rightScroll, 1); layout.Children.Add(rightScroll);
         var e = Draft;
-        _preview = new ItemEffectPreview { Name = "EffectPreview", Height = 232 };
+        _preview = new ItemEffectPreview { Name = "EffectPreview", Height = 232, GameArt = GameArt, Palette = Palette };
         void Changed() => _preview.Set(e);
         static TextBlock Header(string text) => new() { Text = text, FontSize = 17, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
         static Grid Field(string label, Control c)
@@ -138,9 +140,21 @@ internal sealed class ItemEffectDesigner
         right.Children.Add(EventWindow.Note(e.Shape == ItemCast.Hook ? "Drag the anchor into the hook’s path to try the pull." : "Drag the target to try the hit area."));
 
         right.Children.Add(Header("Appearance"));
-        var styleNames = e.SpriteStrip == null ? new[] { "Animated element", "Round bullet" } : new[] { "Animated element", "Round bullet", "My sprite" };
-        var style = new ComboBox { Name = "EffectPicture", ItemsSource = styleNames, SelectedIndex = Math.Min((int)e.Picture, styleNames.Length - 1), HorizontalAlignment = HorizontalAlignment.Stretch };
-        style.SelectionChanged += (_, _) => { if (style.SelectedIndex >= 0 && (int)e.Picture != style.SelectedIndex) { e.Picture = (CastPicture)style.SelectedIndex; win.Rebuild(); } };
+        var styles = new List<(string Label, CastPicture Picture, bool Native)>();
+        if (e.Shape == ItemCast.Hook) styles.Add(("Game hook and chain", CastPicture.Element, true));
+        styles.Add(("Animated element", CastPicture.Element, false));
+        styles.Add(("Round bullet", CastPicture.Bullet, false));
+        if (e.SpriteStrip != null) styles.Add(("My sprite", CastPicture.Custom, false));
+        var style = new ComboBox { Name = "EffectPicture", ItemsSource = styles.Select(s => s.Label).ToArray(),
+            SelectedIndex = styles.FindIndex(s => s.Picture == e.Picture && s.Native == e.NativeHook), HorizontalAlignment = HorizontalAlignment.Stretch };
+        style.SelectionChanged += (_, _) =>
+        {
+            if (style.SelectedIndex < 0) return;
+            var next = styles[style.SelectedIndex];
+            e.Picture = next.Picture;
+            e.ElementalHook = e.Shape == ItemCast.Hook && next.Picture == CastPicture.Element && !next.Native;
+            win.Rebuild();
+        };
         right.Children.Add(style);
         var import = new Button { Name = "ImportEffectSprite", Content = "Import effect sprite…", HorizontalAlignment = HorizontalAlignment.Left };
         ToolTip.SetTip(import, "A horizontal PNG strip of one to eight 16 × 16 frames.");
@@ -182,7 +196,7 @@ internal sealed class ItemEffectDesigner
             c.IsCheckedChanged += (_, _) => { set(c.IsChecked == true); Changed(); };
             where.Children.Add(c);
         }
-        Check(right, "Particles", "Particle trail", e.Particles, v => e.Particles = v);
+        if (!e.NativeHook) Check(right, "Particles", "Particle trail", e.Particles, v => e.Particles = v);
         if (e.Picture == CastPicture.Custom)
             Check(right, "SpriteColors", "Color the trail from this sprite", e.UseSpriteColors, v => e.UseSpriteColors = v);
         right.Children.Add(Header("On contact"));

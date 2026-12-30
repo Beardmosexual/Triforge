@@ -130,6 +130,7 @@ internal static partial class SelfTest
             w.World.Name = "Element practice";
             w.World.Map(field).Name = "Element practice";
             w.World.Start = new BookStart { Map = field, X = 15, Y = 14 };
+            AuthorItemTrial(w, folder, ids[0], partsId, Check);
             w.SpritesModel.Start.Magic = 128;
             Pump(w.Put(new(MainWindow.PlaceKind.Sprite, (int)SpriteId.Octorok, "Octorok"), new PixelPoint(22, 20))); Settle();
             Check(w.Save(), "the elemental items and their map rewards save");
@@ -141,6 +142,8 @@ internal static partial class SelfTest
                 "the assembled item saves its game sprite, terrain and combat parts, cast art and one magic cost");
             Check(ids.All(id => saved.Single(it => it.Id == id) is { Does: "effect", Effect: not null }), "all five database definitions load from disk");
             var petal = saved.Single(it => it.Id == ids[4]).Effect;
+            Check(saved.Single(it => it.Id == ids[0]).Palette?.Colors.ContainsValue(0x7c1f) == true,
+                "the Wind Grapple palette survives project save and reload");
             var restored = ItemEffectArt.Strip(petal);
             Check(petal.Picture == CastPicture.Custom && !petal.Particles && restored.Frames == 4 && restored.Pixels.SequenceEqual(authoredStrip.Pixels),
                 "the project includes all four imported frames pixel for pixel");
@@ -240,21 +243,24 @@ internal static partial class SelfTest
                 Game.Link.X = ox + tx * 16; Game.Link.Y = oy + ty * 16 - 4;
                 link_direction_facing = 6;
             }
+            CheckPracticeInventory(ids[0], partsId, Frame, Frames, Capture, results);
             Stand(12, 14); Frames(2); Equip(ids[0]);
             Game.Link.Magic = 64;
             int start = Game.Link.X, magic = Game.Link.Magic;
             if (!Game.Link.CanAct) throw new InvalidOperationException($"Practice start cannot cast, module {main_module_index:X2}/{submodule_index:X2}, player {link_player_handler_state:X2}, map {MapEventRunner.MapNow()}");
             Frame(Buttons.Y);
-            bool launched = false, caught = false;
+            bool launched = false, caught = false, coloredNativeHook = false;
             for (int f = 0; f < 90; f++)
             {
                 Frame();
                 launched |= Game.Actors.OfType<ActorEffect>().Any(a => a.Id == AncillaId.Hookshot && a.Exists);
+                coloredNativeHook |= Game.Actors.OfType<ActorEffect>().Any(a => a.Id == AncillaId.Hookshot && a.Exists && a.Look is Recolor);
                 caught |= related_to_hookshot != 0;
                 if (f == 10) Capture("wind-hook-in-game");
                 if (f == 26) Capture("wind-hook-pull-in-game");
             }
             results.Add((launched && Game.Link.Magic == magic - 3, $"Y launches the native hook and charges the configured magic once (hook {launched}, magic {Game.Link.Magic})"));
+            results.Add((coloredNativeHook, "the palette is applied to the native hook and chain on the active game actor"));
             results.Add((caught && Game.Link.X >= start + 32, $"the Wind hook latches onto the map rock and actually pulls Link (latched {caught}, travel {Game.Link.X - start} px)"));
             Stand(12, 17); Frame(); start = Game.Link.X;
             Frame(Buttons.Y); Frames(95);
@@ -334,6 +340,7 @@ internal static partial class SelfTest
                 results.Add((MapEventRunner.MapNow() == "area:2C" && ItemEffectRunner.Count != 0,
                     "the same saved item also casts directly on an original game area"));
             }
+            CheckArrowPalette(results, Frame);
         }
         finally { ItemEffectRunner.Clear(); foreach (int id in ids.Append(partsId)) ProjectItems.Give(id, false); runner.Use(new()); ZeldaRtl.RestoreState(snapshot); }
         return results;

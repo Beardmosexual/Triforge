@@ -270,6 +270,11 @@ internal static class EditorTest
     private static void Ready(string where)
     {
         if (s_ready || s_failed) return;
+        if (Triforge.LaunchArgs.Get("TF_TESTITEM") is { Length: > 0 } item)
+        {
+            if (!int.TryParse(item, out int id) || !ProjectItems.EquipForTest(id)) { Fail($"inventory item {item} is missing from the test copy"); return; }
+            Log($"testhere: equipped project item {id} for practice");
+        }
         s_ready = true; s_readyFrame = s_frame;
         Log($"testhere: ready: {where} at frame {s_frame}");
     }

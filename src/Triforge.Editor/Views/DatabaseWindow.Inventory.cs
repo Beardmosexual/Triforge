@@ -16,6 +16,8 @@ public sealed partial class DatabaseWindow
     internal bool CanPlaceInventoryChest { get; set; }
     internal int InventoryChestReward { get; private set; }
     internal Func<Window, Task<uint[]>> PickInventorySprite { get; set; }
+    internal Func<int, Task<string>> TryInventoryItem { get; set; }
+    internal Task PendingItemTrial { get; private set; } = Task.CompletedTask;
     internal Func<Window, string, CommonEvent, Task<bool>> EditInventoryCommands { get; set; }
     internal string TestOwnIcon;
 
@@ -78,6 +80,20 @@ public sealed partial class DatabaseWindow
         name.LostFocus += (_, _) => Checkpoint();
 
         int uses = InventoryItemReferences().Count(id => id == item.Id);
+        var trial = new Button { Name = "TryInventoryItem", Content = "Try this item", IsEnabled = TryInventoryItem != null, Classes = { "gold" } };
+        const string keys = "Default keyboard controls are A to use, Enter to open or close the inventory, and arrow keys to choose.";
+        var trialNote = EventWindow.Note("Practice includes all your project’s items. " + keys);
+        trial.Click += async (_, _) =>
+        {
+            trial.IsEnabled = false;
+            trialNote.Text = "Preparing the playtest…";
+            try { await (PendingItemTrial = StartTrial()); }
+            finally { trial.IsEnabled = true; }
+        };
+        async Task StartTrial()
+        {
+            trialNote.Text = await TryInventoryItem(item.Id) ?? $"{OwnItemName(item)} is equipped. {keys}";
+        }
         var duplicate = new Button { Content = "Duplicate" };
         duplicate.Click += (_, _) => { if (NewOwnItem(item)) ShowItems(); };
         var remove = new Button { Name = "RemoveInventoryItem", Content = "Remove", IsEnabled = uses == 0 };
@@ -95,7 +111,8 @@ public sealed partial class DatabaseWindow
             Children =
             {
                 heading,
-                new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { PlaceInventoryChestButton(item), duplicate, remove } },
+                new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { trial, ItemPaletteButton(item), PlaceInventoryChestButton(item), duplicate, remove } },
+                trialNote,
                 DetailCard("Name in the inventory", "Up to 16 letters A–Z and spaces.", name),
                 ItemPartsCard(item),
                 ItemAppearance(item),
@@ -202,13 +219,13 @@ public sealed partial class DatabaseWindow
         return DetailCard("Inventory sprite", "The still image displayed in Link’s inventory.", preview);
     }
 
-    private static Control OwnIcon(GameSprites.OwnItem item, double size = 32)
+    private Control OwnIcon(GameSprites.OwnItem item, double size = 32)
     {
         var pic = new Picture(ItemIconSize, ItemIconSize);
         var pixels = ItemIconPixels(item);
         for (int i = 0; i < pixels.Length; i++)
         {
-            uint c = pixels[i];
+            uint c = item.Palette?.Map(pixels[i]) ?? pixels[i];
             pic.Bgra[i * 4] = (byte)(c >> 16);
             pic.Bgra[i * 4 + 1] = (byte)(c >> 8);
             pic.Bgra[i * 4 + 2] = (byte)c;
@@ -219,7 +236,7 @@ public sealed partial class DatabaseWindow
         return image;
     }
 
-    private static uint[] ItemIconPixels(GameSprites.OwnItem item)
+    private uint[] ItemIconPixels(GameSprites.OwnItem item)
     {
         if (File.Exists(item.Icon))
         {
@@ -233,7 +250,8 @@ public sealed partial class DatabaseWindow
             }
             catch (Exception) { } // Unreadable legacy artwork uses the game's default icon.
         }
-        return item.Does == "effect" && item.Effect != null ? ItemEffectArt.InventoryFrame(item.Effect) : Modding.ProjectItems.DefaultIconPixels();
+        return _sprites.ItemArt.Menu(item.Does, item.Effect, item.Parts)?.GetPixels() ??
+            (item.Does == "effect" && item.Effect != null ? ItemEffectArt.InventoryFrame(item.Effect) : Modding.ProjectItems.DefaultIconPixels());
     }
 
     internal static uint[] FitItemIcon(uint[] pixels, int width, int height)
@@ -326,7 +344,7 @@ public sealed partial class DatabaseWindow
         _sprites.More.OwnItems.Add(new GameSprites.OwnItem
         {
             Id = id, Name = name, Icon = source?.Icon, Does = source?.Does ?? "",
-            Common = source?.Common ?? 0, Magic = source?.Magic ?? 0, Effect = source?.Effect?.Copy(), Parts = source?.Parts?.Copy(),
+            Common = source?.Common ?? 0, Magic = source?.Magic ?? 0, Effect = source?.Effect?.Copy(), Parts = source?.Parts?.Copy(), Palette = source?.Palette?.Copy(),
         });
         _item = -1;
         _ownItem = _sprites.More.OwnItems.Count - 1;

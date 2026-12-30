@@ -43,6 +43,7 @@ internal static partial class SelfTest
                 win.Show(); Pump(Task.Delay(80));
                 foreach (string group in new[] { "Practical", "Weapon", "Combat", "Terrain", "Tool" })
                     Click(Find<Button>(win, "AddItemPart" + group));
+                check(Find<CheckBox>(win, "PartWieldIcon").IsChecked == false, "new weapon parts start with the game’s in-hand sprite");
                 Find<NumericUpDown>(win, "PartStrokeReach").Value = 36;
                 Find<NumericUpDown>(win, "PartGatherRadius").Value = 34;
                 Find<NumericUpDown>(win, "PartRestoreMagic").Value = 5;
@@ -181,14 +182,18 @@ internal static partial class SelfTest
             Parts = new ItemParts { Stroke = ItemStroke.Slash } };
         stand(13, 18); frames(3);
         combo.Use(new ItemUse { X = Game.Link.X, Y = Game.Link.Y, Facing = Facing.Right });
-        bool sawHook = false, overlapped = false, sawSlash = false;
+        bool sawHook = false, overlapped = false, sawSlash = false, stockBlade = false;
+        var originalBlade = new ItemGameArt().Blade.GetPixels();
         for (int i = 0; i < 110; i++)
         {
             frame(Buttons.None);
             bool hook = Game.Actors.OfType<Triforge.Api.Ancilla>().Any(a => a.Exists && a.Id == AncillaId.Hookshot);
             bool slash = WeaponRunner.Swing?.Stroke.Name == "slash";
+            if (slash) stockBlade |= WeaponRunner.Swing.Weapon.DrawAtGrip && WeaponRunner.Swing.Weapon.Handle == null &&
+                WeaponRunner.Swing.Weapon.Image.GetPixels().SequenceEqual(originalBlade);
             sawHook |= hook; overlapped |= hook && slash; sawSlash |= sawHook && slash;
         }
         results.Add((sawHook && sawSlash && !overlapped, "an authored melee follow-up waits until the native hook finishes"));
+        results.Add((stockBlade, "a new weapon stroke draws the loaded game’s blade in hand"));
     }
 }

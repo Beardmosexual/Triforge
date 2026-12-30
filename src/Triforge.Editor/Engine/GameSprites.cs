@@ -369,6 +369,7 @@ public sealed partial class GameSprites
         public string Does { get; set; } = "arrow";
         public ItemEffect Effect { get; set; }
         public ItemParts Parts { get; set; }
+        public ItemPalette Palette { get; set; }
         public int Common { get; set; }
         public int Magic { get; set; }
     }
@@ -423,9 +424,11 @@ public sealed partial class GameSprites
 
     public bool Changed => Json() != _saved;
 
+    internal ItemGameArt ItemArt { get; private set; }
+
     public static Task<GameSprites> Load(string assetsFile) => GameEngine.Run(() =>
     {
-        var g = new GameSprites();
+        var g = new GameSprites { ItemArt = new ItemGameArt() };
         var db = GameDatabase.Read(assetsFile);
         string folder = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(assetsFile)) ?? "", GameDatabase.PicturesFolder);
         for (int id = 0; id <= 0xF2; id++)
@@ -462,7 +465,7 @@ public sealed partial class GameSprites
             SoundVolumes = (db.SoundVolumes ?? new()).Where(kv => GameDatabase.Number(kv.Key) != null).ToDictionary(kv => GameDatabase.Number(kv.Key).Value, kv => kv.Value),
             CreditsSkip = db.Credits?.Skip?.ToList() ?? new(),
             TitleMode = db.Project?.Title ?? "",
-            OwnItems = (db.OwnItems ?? new()).Where(o => o.Id > 0).Select(o => new OwnItem { Id = o.Id, Name = o.Name ?? "", Icon = string.IsNullOrEmpty(o.Icon) ? null : Path.Combine(folder, o.Icon), Does = o.Does ?? "", Common = o.Common, Magic = o.Magic, Effect = o.Effect?.Copy(), Parts = o.Parts?.Copy() }).ToList(),
+            OwnItems = (db.OwnItems ?? new()).Where(o => o.Id > 0).Select(o => new OwnItem { Id = o.Id, Name = o.Name ?? "", Icon = string.IsNullOrEmpty(o.Icon) ? null : Path.Combine(folder, o.Icon), Does = o.Does ?? "", Common = o.Common, Magic = o.Magic, Effect = o.Effect?.Copy(), Parts = o.Parts?.Copy(), Palette = o.Palette?.Copy() }).ToList(),
             TitlePicture = db.Project?.TitlePicture is { Length: > 0 } tp ? Path.Combine(folder, tp) : null,
             Captions = (db.Credits?.Captions ?? new()).Where(kv => int.TryParse(kv.Key, out _)).ToDictionary(kv => int.Parse(kv.Key), kv => new[] { kv.Value.Title ?? "", kv.Value.Name ?? "" }),
             Staff = db.Credits?.Staff?.ToArray(),
@@ -552,7 +555,7 @@ public sealed partial class GameSprites
         if (More.ItemNames.Count > 0) db.ItemNames = new SortedDictionary<string, string>(More.ItemNames.ToDictionary(kv => $"0x{kv.Key:X2}", kv => kv.Value));
         if (More.ItemPictures.Count > 0) db.ItemPictures = new SortedDictionary<string, string>(More.ItemPictures.ToDictionary(kv => $"0x{kv.Key:X2}", kv => ItemPictureName(kv.Key)));
         if (More.Gifts.Count > 0) db.Gifts = new SortedDictionary<string, int>(More.Gifts);
-        if (More.OwnItems.Count > 0) db.OwnItems = More.OwnItems.OrderBy(o => o.Id).Select(o => new GameDatabase.OwnItemData { Id = o.Id, Name = o.Name, Icon = o.Icon != null ? OwnIconName(o.Id) : null, Does = o.Does, Common = o.Common, Magic = o.Magic, Effect = o.Effect?.Copy(), Parts = o.Parts?.Copy() }).ToList();
+        if (More.OwnItems.Count > 0) db.OwnItems = More.OwnItems.OrderBy(o => o.Id).Select(o => new GameDatabase.OwnItemData { Id = o.Id, Name = o.Name, Icon = o.Icon != null ? OwnIconName(o.Id) : null, Does = o.Does, Common = o.Common, Magic = o.Magic, Effect = o.Effect?.Copy(), Parts = o.Parts?.Copy(), Palette = o.Palette?.Copy() }).ToList();
         if (More.TitleMode.Length > 0) db.Project = new GameDatabase.SystemData { Title = More.TitleMode, TitlePicture = More.TitleMode == "picture" && More.TitlePicture != null ? TitlePictureName : null };
         if (More.DungeonNames.Count > 0) db.DungeonNames = new SortedDictionary<string, string>(More.DungeonNames.ToDictionary(kv => kv.Key.ToString(), kv => kv.Value));
         if (PrizePacks != null && !PrizePacks.SequenceEqual(OriginalPrizePacks)) db.PrizePacks = PrizePacks.ToArray();

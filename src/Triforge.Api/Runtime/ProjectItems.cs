@@ -30,6 +30,7 @@ internal static class ProjectItems
         public int Magic, Common;
         public ItemEffect Effect;
         public ItemParts Parts;
+        public ItemPalette Palette;
         internal ModImage CastArt;
         private ModImage _icon;
         private ModWeapon _weapon;
@@ -40,31 +41,36 @@ internal static class ProjectItems
         public override string Name => Label;
         public override int MagicCost => Magic;
         public override int Cooldown => Does == "effect" && Effect != null ? Effect.Cooldown : base.Cooldown;
-        public override ModImage Icon => _icon ??= LoadIcon();
+        public override ModImage Icon => _icon ??= Painted(LoadIcon());
+        internal ModImage Painted(ModImage image) => Palette?.Apply(image) ?? image;
+        private Recolor _nativeColors;
+        internal Recolor NativeColors => Palette?.Colors?.Count > 0 ? _nativeColors ??= new Recolor(Palette.Map) : null;
 
         private ModImage LoadIcon()
         {
             try { if (IconFile != null && File.Exists(IconFile)) return ModImage.Load(IconFile, 16, 16); }
             catch (Exception e) { Game.Log.Write("database", $"{IconFile}: icon not read ({e.Message})"); }
-            return new ModImage(16, 16, Does == "effect" && Effect != null ? ItemEffectArt.InventoryFrame(Effect) : DefaultIconPixels());
+            return Art.Menu(Does, Effect, Parts) ?? new ModImage(16, 16, Does == "effect" && Effect != null ? ItemEffectArt.InventoryFrame(Effect) : DefaultIconPixels());
         }
 
         public override void Use(ItemUse use)
         {
             bool afterHook = Parts is { Stroke: not ItemStroke.None } && Does == "effect" && Effect?.Shape == ItemCast.Hook;
+            Ancilla shot = null;
             switch (Does)
             {
                 case "effect":
                     if (Effect != null) ItemEffectRunner.Cast(this, use, afterHook ? Strike : null);
                     break;
-                case "arrow": Game.Effects.ShootArrowWithoutBow(); break;
-                case "bomb": Game.Effects.PlaceBomb(); break;
-                case "firerod": Game.Effects.ShootFireRod(); break;
-                case "icerod": Game.Effects.ShootIceRod(); break;
-                case "somaria": Game.Effects.MakeSomariaBlock(); break;
-                case "blast": Game.Effects.BigBlast(use.X + 8 + use.StepX * 24, use.Y + 8 + use.StepY * 24); break;
+                case "arrow": shot = Game.Effects.ShootArrowWithoutBow(); break;
+                case "bomb": shot = Game.Effects.PlaceBomb(); break;
+                case "firerod": shot = Game.Effects.ShootFireRod(); break;
+                case "icerod": shot = Game.Effects.ShootIceRod(); break;
+                case "somaria": shot = Game.Effects.MakeSomariaBlock(); break;
+                case "blast": shot = Game.Effects.BigBlast(use.X + 8 + use.StepX * 24, use.Y + 8 + use.StepY * 24); break;
                 case "common": MapEventRunner.Instance.RunCommon(Common); break;
             }
+            if (shot != null && NativeColors is { } colors) shot.Look = colors;
             if (Parts == null) return;
             if (Parts.Terrain != ToolWork.None)
             {
@@ -83,7 +89,9 @@ internal static class ProjectItems
             {
                 _weapon = WeaponRegistry.Instance.Add(s_owner, $"item-stroke-{Number}", Name);
                 _weapon.Breaks = false;
-                if (Parts.WieldIcon) SetWeaponArt(_weapon, Icon);
+                _weapon.DrawAtGrip = !Parts.WieldIcon;
+                SetWeaponArt(_weapon, Parts.WieldIcon ? Icon : Painted(Art.Stroke(Parts, null)));
+                if (!Parts.WieldIcon && Parts.Stroke == ItemStroke.Lash) _weapon.Link = Painted(Art.Chain);
                 if (Does == "effect" && Effect != null) _weapon.Element = Game.Elements.Find(Effect.Element);
                 _weapon.Strokes.Add(Parts.MakeStroke());
             }
@@ -95,7 +103,7 @@ internal static class ProjectItems
             weapon.Image = icon;
             var pixels = icon.GetPixels();
             if (ItemEffectArt.Palette(pixels) is not { } palette) return;
-            weapon.Handle = new ModImage(1, 3, new[] { palette.Ink, palette.Body, palette.Ink });
+            if (!weapon.DrawAtGrip) weapon.Handle = new ModImage(1, 3, new[] { palette.Ink, palette.Body, palette.Ink });
             // Put the grip on an opaque pixel on the near edge, including pictures with transparent margins.
             for (int x = 0; x < icon.FrameWidth; x++)
             {
@@ -112,6 +120,8 @@ internal static class ProjectItems
 
     private static readonly ProjectOwner s_owner = new();
     private static readonly Dictionary<int, Item> s_items = new();
+    private static ItemGameArt s_art;
+    private static ItemGameArt Art => s_art ??= new ItemGameArt();
 
     internal static uint[] DefaultIconPixels()
     {
@@ -150,6 +160,14 @@ internal static class ProjectItems
     }
 
     public static bool Has(int number) => s_items.TryGetValue(number, out var it) && Game.Items.Mods.Has(it);
+
+    internal static bool EquipForTest(int number)
+    {
+        if (!s_items.TryGetValue(number, out var selected)) return false;
+        Game.Items.Mods.EquipPracticeItems(s_items.Values, selected);
+        Game.Link.Magic = 128;
+        return true;
+    }
 
     // the item menu's letters: A-Z and spaces, two lines of 8
     private static string MenuName(string name)

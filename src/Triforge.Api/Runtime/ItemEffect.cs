@@ -13,6 +13,9 @@ public sealed class ItemEffect
     public CastPicture Picture { get; set; }
     public string SpriteStrip { get; set; }
     [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ElementalHook { get; set; }
+    internal bool NativeHook => Shape == ItemCast.Hook && Picture == CastPicture.Element && !ElementalHook;
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
     public bool UseSpriteColors { get; set; }
     public bool Particles { get; set; } = true;
     public int Range { get; set; } = 96;

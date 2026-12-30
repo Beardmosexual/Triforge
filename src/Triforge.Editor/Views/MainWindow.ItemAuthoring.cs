@@ -10,6 +10,18 @@ namespace Triforge.Editor.Views;
 
 public sealed partial class MainWindow
 {
+    private async Task<string> TryInventoryItem(int id, Func<bool> keepTrial)
+    {
+        if (_testMaking) return "A playtest is being prepared. Try again in a moment.";
+        var start = _project.Start;
+        bool open = _open != null && _openPicture != null;
+        PixelPoint? at = null;
+        if (open && start != null && (start.Room is int room ? _open.Kind == MapKind.Room && _open.Id == room : _open.Kind == MapKind.Field && _open.Id == start.Map))
+            at = new PixelPoint(start.X, start.Y);
+        if (!open && StartProblem() is { } why) return why;
+        return await RunTest(at, !open, continueTest: keepTrial, tryItem: id) ? null : _state.Text;
+    }
+
     private async Task<uint[]> PickItemArtwork(Window owner)
     {
         var choices = ItemChoices.Select(r => (-r.Item - 1, $"{r.Name} · Game item"))

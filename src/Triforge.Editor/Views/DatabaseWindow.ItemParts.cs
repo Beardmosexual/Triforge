@@ -131,12 +131,12 @@ public sealed partial class DatabaseWindow
                     {
                         case PartGroup.Practical: recover = true; draft.Hearts = 1; break;
                         case PartGroup.Combat:
-                            if (draft.Stroke == ItemStroke.None) { draft.Stroke = ItemStroke.Slash; draft.WieldIcon = true; }
+                            if (draft.Stroke == ItemStroke.None) draft.Stroke = ItemStroke.Slash;
                             draft.Deflect = true;
                             break;
                         case PartGroup.Terrain: ground = true; draft.Terrain = ToolWork.Grass | ToolWork.Bushes; break;
                         case PartGroup.Tool: draft.GatherRadius = 28; break;
-                        case PartGroup.Weapon: draft.Stroke = ItemStroke.Thrust; draft.WieldIcon = true; break;
+                        case PartGroup.Weapon: draft.Stroke = ItemStroke.Thrust; break;
                     }
                     art = group;
                     win.Rebuild();
@@ -170,7 +170,8 @@ public sealed partial class DatabaseWindow
                 Number(panel, "StrokePower", "Power (%)", draft.StrokePower, 0, 400, x => draft.StrokePower = x);
                 var deflect = Flag("PartDeflect", "Deflect incoming shots", draft.Deflect, x => { draft.Deflect = x; win.Rebuild(); });
                 panel.Children.Add(deflect);
-                panel.Children.Add(Flag("PartWieldIcon", "Wield the inventory sprite", draft.WieldIcon, x => draft.WieldIcon = x));
+                panel.Children.Add(Flag("PartWieldIcon", "Use inventory artwork for the weapon", draft.WieldIcon, x => draft.WieldIcon = x));
+                panel.Children.Add(EventWindow.Note("The game supplies the sword, hammer for Slam, and hook for Lash. Edit palette on the item to recolor it."));
                 if (item.Does == "effect" && item.Effect?.Shape == ItemCast.Hook)
                     panel.Children.Add(EventWindow.Note("The stroke follows the grapple when Link’s hands are free."));
             }

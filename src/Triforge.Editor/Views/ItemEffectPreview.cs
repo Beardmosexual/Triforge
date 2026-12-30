@@ -16,6 +16,9 @@ internal sealed class ItemEffectPreview : Control
     private Bitmap _texture;
     private string _textureElement, _strip;
     private CastPicture _textureStyle;
+    private bool _nativeHook;
+    internal Modding.ItemGameArt GameArt;
+    internal ItemPalette Palette;
     private int _frames, _age;
     private ItemEffect _effect;
     private ItemCastMotion _motion;
@@ -48,10 +51,18 @@ internal sealed class ItemEffectPreview : Control
     public void Set(ItemEffect e)
     {
         _effect = e.ForPlay();
-        if (_texture == null || _textureElement != e.Element || _textureStyle != e.Picture || _strip != e.SpriteStrip)
+        if (_texture == null || _textureElement != e.Element || _textureStyle != e.Picture || _strip != e.SpriteStrip || _nativeHook != e.NativeHook)
         {
             _textureElement = e.Element; _textureStyle = e.Picture; _strip = e.SpriteStrip;
+            _nativeHook = e.NativeHook;
             var (pixels, frames) = ItemEffectArt.Strip(_effect);
+            if (_nativeHook && GameArt != null)
+            {
+                frames = 3;
+                pixels = ModImage.Compose(48, 16, (GameArt.Hook, 0, 0, 16, 16, 0, 0, false, false),
+                    (GameArt.Chain, 0, 0, 8, 8, 20, 4, false, false), (GameArt.HookGrip, 0, 0, 8, 8, 36, 4, false, false)).GetPixels();
+            }
+            if (Palette != null) pixels = pixels.Select(Palette.Map).ToArray();
             _texture?.Dispose(); _texture = Texture(pixels, frames * 16, 16); _frames = frames;
         }
         Replay();
@@ -115,6 +126,8 @@ internal sealed class ItemEffectPreview : Control
             var box = new Rect(Screen(x - 8 * size, y - 8 * size), new Size(16 * size * Scale, 16 * size * Scale));
             ctx.DrawImage(_texture, new Rect(16 * (frame % _frames), 0, 16, 16), box);
         }
+        void EffectLine(double x, double y, double xx, double yy, double width, uint color, double opacity) =>
+            Line(x, y, xx, yy, width, Palette?.Map(color) ?? color, opacity);
         for (int x = 0; x <= 260; x += 16) Line(x, 0, x, 152, 0.5, 0xff414237, 0.6);
         for (int y = 0; y <= 152; y += 16) Line(0, y, 260, y, 0.5, 0xff414237, 0.6);
         double casterX = Origin.X;
@@ -130,9 +143,17 @@ internal sealed class ItemEffectPreview : Control
             }
             _hit = aligned && outward >= reach;
             if (_effect.CreateBlock && aligned && casterX >= Origin.X + 14) { _block = true; _impact = Origin; }
-            ItemCastDrawing.Hook(_effect, _motion.Art, _age, casterX, Origin.Y, Origin.X + outward, Origin.Y, Line, Stamp);
+            if (_nativeHook && GameArt != null)
+            {
+                double tip = Origin.X + outward;
+                for (int i = 1; i <= Math.Min(7, (int)((tip - casterX) / 8)); i++)
+                    Stamp(tip - 8 * i, Origin.Y, 1, 1);
+                Stamp(casterX + 8, Origin.Y, 2, 1);
+                Stamp(tip, Origin.Y, 0, 1);
+            }
+            else ItemCastDrawing.Hook(_effect, _motion.Art, _age, casterX, Origin.Y, Origin.X + outward, Origin.Y, EffectLine, Stamp);
         }
-        else if (!_motion.Done) ItemCastDrawing.Draw(_motion, Line, Stamp);
+        else if (!_motion.Done) ItemCastDrawing.Draw(_motion, EffectLine, Stamp);
         // An original practice figure and a post keep facing and contact readable at game scale.
         uint garb = 0xffabb86a, rim = 0xff4e5b3c, skin = 0xffa9d5e5;
         RectAt(casterX - 6, Origin.Y - 12, 9, 5, rim);

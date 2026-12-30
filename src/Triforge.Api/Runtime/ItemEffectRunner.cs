@@ -22,7 +22,7 @@ internal static class ItemEffectRunner
         if (item.CastArt == null)
         {
             var (pixels, frames) = ItemEffectArt.Strip(item.Effect);
-            item.CastArt = new ModImage(frames * 16, 16, pixels, 16, 16);
+            item.CastArt = item.Painted(new ModImage(frames * 16, 16, pixels, 16, 16));
         }
         Active.Add(new CastRun(item, map, use, afterHook));
     }
@@ -59,6 +59,7 @@ internal static class ItemEffectRunner
         private readonly StatusEffect _status;
         private readonly ModImage _art;
         private readonly ItemCastMotion _motion;
+        private readonly ProjectItems.Item _item;
         private readonly Tool _tool;
         private readonly HashSet<(int X, int Y)> _ground = new();
         private readonly HashSet<Sprite> _hit = new();
@@ -76,6 +77,7 @@ internal static class ItemEffectRunner
         public CastRun(ProjectItems.Item item, string map, ItemUse use, Action afterHook)
         {
             _afterHook = afterHook;
+            _item = item;
             (Map, Floor, _effect, _art) = (map, Game.Link.Floor, item.Effect, item.CastArt);
             _element = Game.Elements.Find(_effect.Element);
             _status = _effect.Status == null ? null : Game.Statuses.Find(_effect.Status);
@@ -112,7 +114,12 @@ internal static class ItemEffectRunner
                 _hook = Game.Actors.OfType<Ancilla>().FirstOrDefault(a => a.Exists && a.Id == AncillaId.Hookshot && a.Floor == Floor);
                 if (_hook == null) return _age < 18;
                 _previousLook = _hook.Look;
-                _hook.Look = this;
+                if (!_effect.NativeHook) _hook.Look = this;
+                else if (_item.NativeColors is { } colors)
+                {
+                    _hook.Look = colors;
+                    Triforge.ZeldaGame.LinkParts.HookPalette = _item.Palette.Colors;
+                }
             }
             if (!_hook.Exists)
             {
@@ -148,7 +155,10 @@ internal static class ItemEffectRunner
 
         public void Release()
         {
-            if (_hook?.Exists == true && _hook.Look == this) _hook.Look = _previousLook;
+            if (_hook?.Exists == true && (_hook.Look == this || _item.NativeColors is { } colors && _hook.Look == colors))
+                _hook.Look = _previousLook;
+            if (_effect.NativeHook && ReferenceEquals(Triforge.ZeldaGame.LinkParts.HookPalette, _item.Palette?.Colors))
+                Triforge.ZeldaGame.LinkParts.HookPalette = null;
         }
 
         private CastContact Contact(double x, double y, double xx, double yy)
@@ -213,6 +223,7 @@ internal static class ItemEffectRunner
             // The native cane toggles a previous block into a burst. An impact only creates in free space.
             if (Game.Actors.OfType<Ancilla>().Any(a => a.Id == AncillaId.SomariaBlock && a.Exists)) return;
             if (Game.Effects.MakeSomariaBlock() is not { } block) return;
+            if (_item.NativeColors is { } colors) block.Look = colors;
             block.X = site.X; block.Y = site.Y; block.Floor = Floor;
             _blockPlaced = true;
         }
@@ -241,12 +252,12 @@ internal static class ItemEffectRunner
             Game.Graphics.DrawWorld(_art, frame % _art.FrameCount, x - 8, y - 8,
                 new PictureStyle { Scale = scale, Priority = 3, InFront = true });
 
-        private static void Line(double x, double y, double xx, double yy, double width, uint color, double opacity)
+        private void Line(double x, double y, double xx, double yy, double width, uint color, double opacity)
         {
             double dx = xx - x, dy = yy - y;
             Game.Graphics.DrawWorld(Pixel, 0, x, y - 0.5, new PictureStyle { PivotX = 0, PivotY = 0.5,
                 ScaleX = Math.Max(0.5, Math.Sqrt(dx * dx + dy * dy)), ScaleY = width,
-                Angle = Math.Atan2(dy, dx) * 180 / Math.PI, Tint = color, Opacity = opacity, Priority = 3, InFront = true });
+                Angle = Math.Atan2(dy, dx) * 180 / Math.PI, Tint = _item.Palette?.Map(color) ?? color, Opacity = opacity, Priority = 3, InFront = true });
         }
     }
 }

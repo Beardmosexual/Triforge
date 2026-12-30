@@ -858,14 +858,14 @@ public static partial class Hud
 
     private static void Hud_ChooseNextMode()
     {
-        if (Hud_HaveAnyItems())
+        if (Hud_HaveAnyItems() || ModItemHost != null)
         {
             nmi_subroutine_index = 1;
             g_ram[0x116] = 0x22; // BYTE(nmi_load_target_addr)
 
             Hud_DrawSelectedYButtonItem();
 
-            overworld_map_state = (hud_cur_item == kHudItem_BottleOld && kNewStyleInventory == 0 && !PwMenu) ? (byte)10 : (byte)4;
+            overworld_map_state = (!s_modPage && hud_cur_item == kHudItem_BottleOld && kNewStyleInventory == 0 && !PwMenu) ? (byte)10 : (byte)4;
         }
         else
         {
@@ -1513,9 +1513,9 @@ public static partial class Hud
         int btn_index = GetCurrentItemButtonIndex();
         int item = GetItemByIndex(GetCurrentItemButtonPtr(btn_index));
         Hud_DrawBox(dstBoxBase, 21, 5, 21 + 9, 10, kSwitchLR_palettes[btn_index]);
-        if (GameCode.Has(CodeDifference.SelectedItemOnlyWithItems) && !Hud_HaveAnyItems())
-            return;
         if (btn_index == 0 && ModItems_DrawSelected(dstBoxBase, kSwitchLR_palettes[btn_index]))   // port: mods' items page
+            return;
+        if (GameCode.Has(CodeDifference.SelectedItemOnlyWithItems) && !Hud_HaveAnyItems())
             return;
 
         if (item != 0)

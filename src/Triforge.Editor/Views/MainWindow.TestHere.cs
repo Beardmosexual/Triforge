@@ -119,7 +119,7 @@ public sealed partial class MainWindow
     internal Task<bool> TestHere(PixelPoint? at = null) => _open == null || _openPicture == null ? Task.FromResult(false) : RunTest(at, false);
 
     // the copy made in the background, then the game started
-    private async Task<bool> RunTest(PixelPoint? at, bool fromStart, MapNode testRoom = null, Func<bool> continueTest = null)
+    private async Task<bool> RunTest(PixelPoint? at, bool fromStart, MapNode testRoom = null, Func<bool> continueTest = null, int? tryItem = null)
     {
         if (_testMaking) return false;
         string exe = Path.Combine(GameFolder, OperatingSystem.IsWindows() ? "Triforge.exe" : "Triforge");
@@ -139,6 +139,7 @@ public sealed partial class MainWindow
         {
             if (BeforeTestCopy != null) await BeforeTestCopy();
             await PrepareTestAsync(TestRoot);
+            if (tryItem.HasValue) TestArguments.Add("--TF_TESTITEM=" + tryItem.Value);
         }
         catch (Exception e) { _state.Text = "The test could not be made: " + e.Message; return false; }
         finally { _testMaking = false; _testRoom = null; }

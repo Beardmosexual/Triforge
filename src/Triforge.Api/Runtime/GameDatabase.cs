@@ -323,6 +323,7 @@ internal sealed class GameDatabase
         [JsonPropertyName("icon"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Icon { get; set; }
         [JsonPropertyName("effect"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ItemEffect Effect { get; set; }
         [JsonPropertyName("parts"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ItemParts Parts { get; set; }
+        [JsonPropertyName("palette"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ItemPalette Palette { get; set; }
         /// <summary>What it does: "arrow", "bomb", "firerod", "icerod", "somaria", "blast", "common" (<see cref="Common"/>).</summary>
         [JsonPropertyName("does")] public string Does { get; set; } = "";
         [JsonPropertyName("common"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Common { get; set; }
@@ -577,6 +578,7 @@ internal sealed class GameDatabase
             {
                 Number = o.Id, Label = o.Name, Does = o.Does ?? "", Common = o.Common, Magic = Math.Clamp(o.Magic, 0, 128), Effect = o.Effect?.ForPlay(),
                 Parts = o.Parts?.ForPlay(),
+                Palette = o.Palette?.Copy(),
                 IconFile = string.IsNullOrEmpty(o.Icon) ? null : Path.Combine(folder, o.Icon),
             }).ToList());
         // the title screen: the database's choice, else the project's (an empty project: its name; the real game: the game's)

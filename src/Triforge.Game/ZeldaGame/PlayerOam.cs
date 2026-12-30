@@ -577,6 +577,7 @@ public static partial class PlayerOam
         }
         OamOwners.End(0);    // port
         LinkTinted.End();    // port
+        LinkParts.ColorHookGrip();
     }
 
     // The high bits of an entry of Link's (its x is written already), as the game gives them. Port (widescreen): most of

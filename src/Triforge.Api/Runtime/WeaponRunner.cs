@@ -542,7 +542,8 @@ internal static class WeaponRunner
             // Keep the tip at the hit point. A separate handle takes up the extra reach for fixed-size pixel art.
             double back = Math.Min(0, far - length);
             double scale = Math.Max(1, far / length);
-            if (w.Handle is { } shaft && far > length)
+            if (w.DrawAtGrip) { back = 0; scale = 1; }
+            else if (w.Handle is { } shaft && far > length)
             {
                 back = far - length;
                 Put(shaft, 0, 0, shaft.FrameHeight / 2.0, hx, hy, angle, back / shaft.FrameWidth);
