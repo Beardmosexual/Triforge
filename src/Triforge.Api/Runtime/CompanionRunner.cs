@@ -1442,7 +1442,7 @@ internal static class CompanionRunner
             else Person();
         }
         void Person() => GamePeople.DrawPerson(c.Person ?? PersonId.RunningMan, c.Look, s.Down ? Facing.Down : facing, s.Walking && !s.Down, s.Age, s.X, s.Y + (s.Down ? 3 : 0), z,
-            s.Down ? new PictureStyle { Angle = 90, FootY = 18, Tint = 0xffb0a8a8, Stands = true } : new PictureStyle { Stands = true });
+            s.Down ? new PictureStyle { Angle = 90, FootY = 18, Tint = 0xffb0a8a8, Stands = true, Blended = true } : new PictureStyle { Stands = true, Blended = true });
         if (c.Attacking is not { } a)
         {
             Himself();
@@ -1479,7 +1479,7 @@ internal static class CompanionRunner
         if (c.SwimLook is { } own)
         {
             GraphicsRegistry.Instance.DrawWorld(own.Image, own.Row(facing) * own.FramesPerRow + s.Age / (strokes ? 8 : 16) % own.FramesPerRow, s.X + (16 - own.FrameWidth) / 2,
-                s.Y + 16 - own.FrameHeight, new PictureStyle { Stands = true, Tint = tint });
+                s.Y + 16 - own.FrameHeight, new PictureStyle { Stands = true, Blended = true, Tint = tint });
             return;
         }
         var (pose, step) = SwimPictures.Step(strokes, s.Stroke);
@@ -1488,7 +1488,7 @@ internal static class CompanionRunner
         if (picture == null)
             return;
         double y = s.Y - 8 + picture.OffsetY;
-        GraphicsRegistry.Instance.DrawWorld(picture.Image, 0, s.X + picture.OffsetX, y, new PictureStyle { FootY = s.Y + 16 - y, Stands = true, Tint = tint });
+        GraphicsRegistry.Instance.DrawWorld(picture.Image, 0, s.X + picture.OffsetX, y, new PictureStyle { FootY = s.Y + 16 - y, Stands = true, Blended = true, Tint = tint });
     }
 
     // As a second Link: in the pose of what he does.
@@ -1505,8 +1505,8 @@ internal static class CompanionRunner
             return;
         double y = s.Y - 8 + picture.OffsetY + (s.Down ? 3 : 0) - z;
         GraphicsRegistry.Instance.DrawWorld(picture.Image, 0, s.X + picture.OffsetX, y, s.Down
-            ? new PictureStyle { Angle = 90, FootY = 18, Tint = 0xffb0a8a8, Stands = true }
-            : new PictureStyle { FootY = s.Y + 16 - y, Stands = true });
+            ? new PictureStyle { Angle = 90, FootY = 18, Tint = 0xffb0a8a8, Stands = true, Blended = true }
+            : new PictureStyle { FootY = s.Y + 16 - y, Stands = true, Blended = true });
     }
 
     private static void Swing(Companion c, CompanionAttack a, int z)
@@ -1518,7 +1518,7 @@ internal static class CompanionRunner
         double x = s.X + 8, y = s.Y + 8 - z, grip = image.FrameHeight / 2.0;
         GraphicsRegistry.Instance.DrawWorld(image, 0, x - 2, y - grip, new PictureStyle
         {
-            Angle = angle, PivotX = 2, PivotY = grip, FootY = s.Y + 18 - (y - grip), Stands = true, ScaleX = Math.Clamp(a.Range / (double)image.FrameWidth, 0.5, 1.5),
+            Angle = angle, PivotX = 2, PivotY = grip, FootY = s.Y + 18 - (y - grip), Stands = true, Blended = true, ScaleX = Math.Clamp(a.Range / (double)image.FrameWidth, 0.5, 1.5),
         });
     }
 

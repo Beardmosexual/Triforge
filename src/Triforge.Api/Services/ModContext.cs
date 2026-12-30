@@ -815,7 +815,7 @@ public sealed class ModFileData : ModValues
 
     private protected override void Changed() { }   // written with the game file
 
-    /// <summary>The game file played was just named (a new game), not loaded from its save.</summary>
+    /// <summary>The game file played is a new one, played for the first time (named on the file select, or made with what was won in another).</summary>
     public bool IsNewFile { get; private set; }
 
     /// <summary>

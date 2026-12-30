@@ -88,6 +88,14 @@ Its chests are then the game's: opened in one, open in the other. The same goes 
 the events and the items' sources name the game's room, so a randomizer or a tracker works in it with nothing to change. `Game.World.LoadedRoom` is the mod's.
 Keep its chests, its sprites and its first four doors in the order of the game's room.
 
+To share only what mods put there, and none of the chests, keys, doors and saves, link it instead:
+
+```csharp
+Game.World.Rooms[(RoomId)0x240].ShowsWhatIsPutIn = RoomId.KakarikoTavernAndInn;
+```
+
+Tiles, looks, pictures, Tiled maps, spots and puzzles that any mod puts in that room are in yours too, at the same places. `StandsFor` does this by itself.
+
 ## Hidden traps
 
 Falling floors, Wallmasters, cannon balls, Stalfos that rise around Link: the game keeps eight places for them, `Game.World.Traps`.

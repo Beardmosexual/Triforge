@@ -248,8 +248,9 @@ public sealed partial class EventHub
         /// <summary>The magic meter changed.</summary>
         public GameEvent<ValueChangedArgs> MagicChanged { get; } = new("Player.MagicChanged");
         /// <summary>
-        /// Raised before the frame when the player presses Y to use the item on Y, Link free to use it (playing, not
-        /// already using one): set <see cref="ItemUsingArgs.Cancel"/> and the game does not see Y this frame.
+        /// Raised before the frame when the player presses Y to use the item on Y, or X, L, R for the ones put there in the item
+        /// menu, Link free to use it (playing, not already using one): set <see cref="ItemUsingArgs.Cancel"/> and the game does not
+        /// see that button this frame.
         /// </summary>
         public GameEvent<ItemUsingArgs> ItemUsing { get; } = new("Player.ItemUsing");
         /// <summary>Raised at once when Link uses, on Y, a bottle holding something a mod put in it (<see cref="Bottle.Hold"/>).</summary>

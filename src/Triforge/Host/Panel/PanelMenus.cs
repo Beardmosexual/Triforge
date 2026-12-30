@@ -12,8 +12,9 @@ using Triforge.ZeldaGame;
 namespace Triforge.Host.Panel;
 
 /// <summary>
-/// The panel's third page: a menu of a mod's (any line of its page in the options that opens one in HD), kept there while the
-/// game is played, or the list to choose it from. The screen is the mod's own, unchanged: it is made as the options make it.
+/// The panel's third page: the game's Start menu, the achievements, or a menu of a mod's (any line of its page in the options that
+/// opens one in HD), kept there while the game is played, or the list to choose it from. A mod's screen is its own, unchanged: it is
+/// made as the options make it.
 /// </summary>
 internal sealed class PanelMenus
 {
@@ -29,24 +30,32 @@ internal sealed class PanelMenus
     private bool _touched;
     private int _state;
 
-    // (the retro screens are the size of the game's picture and want its buttons: not those)
-    private List<Entry> All => _all ??= ModLoader.MenuEntries.Where(m => m.Open == null)
-        .Select(m => new Entry($"{m.Mod.Id}/{m.Label}", m.Label, m.Mod.Name, m.Build != null ? () => new ModMenuScreen(m.Build(), m.Mod) : () => m.OpenHd(), m.OpenHd != null))
-        .Append(new Entry("/achievements", EngineTexts.PauseAchievements, "Triforge", () => new AchievementsScreen(), false)).ToList();
+    // Triforge's own two first. (Of the mods', the retro screens are the size of the game's picture and want its buttons: not those.)
+    private List<Entry> All => _all ??= new[]
+        {
+            new Entry("/start", EngineTexts.StartMenu, "Triforge", () => new StartMenuPage(), false),
+            new Entry("/achievements", EngineTexts.PauseAchievements, "Triforge", () => new AchievementsScreen(), false)
+        }.Concat(ModLoader.MenuEntries.Where(m => m.Open == null)
+            .Select(m => new Entry($"{m.Mod.Id}/{m.Label}", m.Label, m.Mod.Name, m.Build != null ? () => new ModMenuScreen(m.Build(), m.Mod) : () => m.OpenHd(), m.OpenHd != null))).ToList();
 
     private static DisplaySettings Set => SettingsStore.General.Display;
 
-    private Entry Chosen => All.Find(e => e.Id == Set.PanelMenu);
+    // (none chosen yet, or its mod gone: the Start menu)
+    private Entry Chosen => All.Find(e => e.Id == Set.PanelMenu) ?? All[0];
+
+    /// <summary>In a page of that size the menu leaves room for the hearts and the counters above it: Triforge's own two are made for a
+    /// lower one too (a 4:3 screen, as the Retroid Pocket Duo's), a mod's needs its full layout.</summary>
+    public static bool Fits(Point page) => string.IsNullOrEmpty(Set.PanelMenu) || Set.PanelMenu[0] == '/' ? 2 * page.Y >= page.X : !UiScreens.IsLow(page);
 
     /// <summary>The page's name on its tab.</summary>
-    public string Title => Chosen?.Name ?? EngineTexts.PanelMenus;
+    public string Title => Chosen.Name;
 
     /// <summary>The list to choose from is asked for, or left.</summary>
     public void Turn()
     {
         bool list = !_listed;
         Leave();
-        if (list || Chosen == null)
+        if (list)
             OpenList();
     }
 
@@ -62,10 +71,7 @@ internal sealed class PanelMenus
     public void Update(double seconds, TouchPad.FingerState finger, float density)
     {
         if (!_listed && _shown == null)
-        {
-            if (Chosen is { } chosen) Open(chosen);
-            else OpenList();
-        }
+            Open(Chosen);
         _age += seconds;
         _still = finger.Down ? 0 : _still + seconds;
         _touched |= finger.Down;
@@ -145,7 +151,7 @@ internal sealed class PanelMenus
 
         public override void Update(UiInput input)
         {
-            _scroll = Math.Clamp(_scroll - input.Drag, 0, _most);
+            _scroll = UiScreens.Within(_scroll - input.Drag, _most);
             if (input.Click)
                 foreach (var (box, entry) in _rows)
                     if (box.Contains(input.Mouse))

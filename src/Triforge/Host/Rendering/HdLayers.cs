@@ -49,6 +49,11 @@ public sealed class HdLayers
     public bool LightsOn { get; private set; }
     public bool AtmosphereOn { get; private set; }
     public bool GradeOn { get; private set; }
+    /// <summary>The ice that mirrors and shines (the player's option), where the room may have some.</summary>
+    public bool IceOn { get; private set; }
+    public bool HasIce => _prep.HasIce;
+    /// <summary>The soft light around what is bright (the player's option).</summary>
+    public bool GlowOn { get; private set; }
 
     /// <summary>The mods' drawings under the HUD (Game.Ui.Hud.AddUnder) go over this picture: it is the world, not a map.</summary>
     public bool UnderOn { get; private set; }
@@ -66,7 +71,7 @@ public sealed class HdLayers
     public bool Incomplete => UnderOn && _underLeft > 0 && !NeedLightMap;
 
     // the light map serves the Lights, Atmosphere and Grade passes, and what is drawn under the HUD
-    private bool NeedLightMap => LightsOn || AtmosphereOn || GradeOn || _underMap || Mods.NeedLight;
+    private bool NeedLightMap => LightsOn || AtmosphereOn || GradeOn || GlowOn || _underMap || Mods.NeedLight;
     private bool NeedWater => WaterOn || Mods.NeedWater;
 
     public bool HasLightMap => _prep.HasLightMap;
@@ -90,6 +95,8 @@ public sealed class HdLayers
         bool on = GameHost.PortAdditions && !WorldMapArt.Drawn;
         WaterOn = on && cfg.EnhWater;
         LightsOn = on && cfg.EnhLights;
+        IceOn = on && Engine.Settings.SettingsStore.General.Effects.Ice && HdScene.MayHaveIce();
+        GlowOn = on && Engine.Settings.SettingsStore.General.Effects.Glow != Engine.Settings.SoftGlow.Off;
         AtmosphereOn = on && (cfg.EnhAtmosphere || cfg.EnhShadows || cfg.EnhCloudShadows || cfg.EnhDarkMiasma);
         // A mod's color grade or sky (Presentation.Hd.ScreenGrade / Sky): its pass needs the HUD map too.
         GradeOn = on && (Presentation.Hd.GradeFx.IsSet || Presentation.Hd.SkyFx.IsSet || HdScene.StormOutside());   // (the storm's night)
@@ -100,7 +107,7 @@ public sealed class HdLayers
         Mods.Choose(GameHost.PortAdditions && !IsPreview, !WorldMapArt.Drawn && !ZeldaRtl.DungeonMapShown, WorldMapArt.Drawn);
         var ppu = ZeldaRtl.Env.ppu;
         ppu.hudApart = !IsPreview && !WorldMapArt.Drawn && Presentation.Hd.Lens.Wanted;
-        ppu.enhCapture = NeedWater || NeedLightMap || Mods.NeedScene;
+        ppu.enhCapture = NeedWater || NeedLightMap || IceOn || Mods.NeedScene;
         SpriteFires.Mark(ppu, NeedLightMap);
         ppu.extMixKept = WaterOn || Mods.AtWater;   // (the water is drawn over the picture: what is see-through goes over it)
         ppu.enhNoMath = (LightsOn || Mods.Takes(FxStep.Lights)) && HdScene.InDarkRoom() || HdScene.GameRainHidden()
@@ -115,7 +122,7 @@ public sealed class HdLayers
         {
             var cfg = Config.Instance;
             HdScene.Update(ZeldaRtl.Env.ppu, snesHeight, (int)frame, pixels, pitch, scale, NeedWater, NeedLightMap,
-                cfg.EnhShadows, cfg.EnhReflections || Mods.NeedWater);
+                cfg.EnhShadows, cfg.EnhReflections || Mods.NeedWater, IceOn);
         }
         Profiler.End("HD scene (CPU)", pt);
         var ppu = ZeldaRtl.Env.ppu;
@@ -147,7 +154,7 @@ public sealed class HdLayers
         var ppu = ZeldaRtl.Env.ppu;
         if (ppu.enhCapture)
         {
-            _prep.Run(picture, scale, NeedLightMap, NeedWater, Mods.NeedDepths);
+            _prep.Run(picture, scale, NeedLightMap, NeedWater, IceOn, Mods.NeedDepths);
         }
         if (HasOver)
             _over.Next(_gd, ppu.roomWidth, ppu.roomLines).SetData(ppu.extMix);
@@ -244,6 +251,16 @@ public sealed class HdLayers
             case "NightLights":
                 SetNightLights(fx, frame, snesWidth, snesHeight);
                 break;
+            case "Ice":
+                fx.Parameters["EnhTexture"].SetValue(_prep.IceMap);
+                fx.Parameters["ReflectionTexture"].SetValue(_prep.IceReflection);
+                fx.Parameters["NoiseTexture"]?.SetValue(NoiseTexture());
+                fx.Parameters["WorldOrigin"].SetValue(new Vector2(HdScene.DriftLeft, HdScene.DriftTop));
+                break;
+            case "GlowBright" or "Glow":
+                fx.Parameters["EnhTexture"].SetValue(_prep.LightMap);
+                fx.Parameters["GlowAmount"]?.SetValue(Engine.Settings.SettingsStore.General.Effects.Glow == Engine.Settings.SoftGlow.Strong ? 0.9f : 0.5f);
+                break;
             case "Under":
                 fx.Parameters["EnhTexture"].SetValue(NeedLightMap && HasLightMap ? _prep.LightMap : NoHud());
                 break;
@@ -273,6 +290,9 @@ public sealed class HdLayers
                 fx.Parameters["LightPower"]?.SetValue(HdScene.StormNight ? 1f : power);   // (the lightning by the windows is no flame's)
                 fx.Parameters["EnhTexture"].SetValue(_prep.LightMap);
                 fx.Parameters["DarkRoom"].SetValue(HdScene.Lit ? 1f : 0f);
+                var (red, green, blue) = HdScene.WindowColor ?? (1, 1, 1);
+                fx.Parameters["WindowColor"]?.SetValue(new Vector4(red, green, blue, _prep.HasWindowMap ? 1 : 0));
+                fx.Parameters["WindowTexture"]?.SetValue(_prep.HasWindowMap ? _prep.WindowMap : _prep.LightMap);
                 fx.Parameters["GlowStrength"].SetValue((HdScene.DarkRoom ? 0.9f : HdScene.Ambience ? 0.8f : 0.45f) * power);
                 fx.Parameters["TorchLight"]?.SetValue(1.3f * power);   // the flames' light around them in a lit room
                 fx.Parameters["StormNight"]?.SetValue(HdScene.StormNight ? 1f : 0f);

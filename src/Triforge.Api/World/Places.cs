@@ -163,7 +163,38 @@ public sealed class Room : IPlace
                 throw new InvalidOperationException("one of the game's rooms is itself: a mod's new room stands for one (RoomRegistry.IsNewRoomId)");
             if ((int)room is < 0 or >= 0x128)
                 throw new ArgumentOutOfRangeException(nameof(value), "one of the game's rooms");
+            bool isNew = StandsFor != value;
             ZeldaGame.RoomStore.StandFor[Number] = (int)room;
+            if (isNew) TileRegistry.Instance.Carry(RoomLinks.SourceOf(Number), Number);
+        }
+    }
+
+    /// <summary>
+    /// The room whose things put there by mods show in this mod's room too, for a room that is another one under a number of its own, such as a
+    /// copy of it in a joined floor: the tiles, looks and pictures of <see cref="WorldRegistry.Tiles"/>, the Tiled maps, the spots and the puzzles, at the same places. What is there
+    /// already comes along, and so does what is put there later. Only that: chests, keys, doors, flags and saves stay this room's own.
+    /// <see cref="StandsFor"/> does this by itself, and shares those too. Null: only its own.
+    /// <code>
+    /// var mine = Game.World.Rooms[(RoomId)0x240];
+    /// mine.Set(Game.World.Rooms[RoomId.Sanctuary].Original);
+    /// mine.ShowsWhatIsPutIn = RoomId.Sanctuary;
+    /// </code>
+    /// </summary>
+    public RoomId? ShowsWhatIsPutIn
+    {
+        get => RoomLinks.Get(Number) is { } r ? (RoomId)r : StandsFor;
+        set
+        {
+            if (value is { } room)
+            {
+                if (IsGame)
+                    throw new InvalidOperationException("one of the game's rooms is itself: a mod's new room shows what is put in another (RoomRegistry.IsNewRoomId)");
+                if ((int)room == Number || RoomLinks.SourceOf((int)room) != (int)room)
+                    throw new ArgumentException("another room, and one that is not linked itself", nameof(value));
+            }
+            bool isNew = RoomLinks.Get(Number) != (int?)value;
+            RoomLinks.Set(Number, (int?)value);
+            if (isNew && value != null) TileRegistry.Instance.Carry((int)value, Number);
         }
     }
 

@@ -48,7 +48,7 @@ internal static class PuzzleRunner
         s_room = kept == null ? -1 : dungeon_room_index;
         foreach (var p in All)
         {
-            p.Here = kept != null && player_is_indoors != 0 && (int)p.Room == dungeon_room_index;
+            p.Here = kept != null && player_is_indoors != 0 && RoomLinks.IsIn((int)p.Room, dungeon_room_index);
             p.IsSolved = p.Here && kept.Solved?.Contains(p.Id) == true;
             int[] on = p.Here && kept.Latched != null && kept.Latched.TryGetValue(p.Id, out var l) ? l : Array.Empty<int>();
             for (int n = 0; n < p.Inputs.Count; n++) p.Inputs[n].IsOn = on.Contains(n);
@@ -104,12 +104,14 @@ internal static class PuzzleRunner
         if (All.Count == 0) return;
         int room = RoomThings.Ready ? dungeon_room_index : -1;
         if (room >= 0 && (main_module_index != 7 || submodule_index != 0 && s_room != room)) return;   // (it still comes into the room, a text, a menu)
+        if (room >= 0 && room != s_room && DungBigRoom.PartOfLink is >= 0 and int part && part != room)
+            return;   // (a joined floor: the game runs another part for a moment, as when its shutters move)
         if (room != s_room)
         {
             (s_room, s_age) = (room, 0);
             foreach (var p in All.ToArray())
             {
-                bool here = room >= 0 && (int)p.Room == room;
+                bool here = room >= 0 && RoomLinks.IsIn((int)p.Room, room);
                 foreach (var i in p.Inputs) (i.IsOn, i.Why) = (false, "Link is not in the room");
                 p.Here = here;
                 p.IsSolved = p.Remembers && Saved.Get(p.SavedAs, false);

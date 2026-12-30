@@ -202,13 +202,13 @@ public sealed class Spot : IPlaced
     /// <summary>Where it is, x (world pixels, its top left). Set: it is moved there.</summary>
     public int X
     {
-        get => Room is { } r ? RoomRegistry.Instance.WorldX(ZeldaGame.RoomStore.Played((int)r), PlaceX) : PlaceX;
+        get => Room is { } r ? RoomRegistry.Instance.WorldX(RoomLinks.Played((int)r), PlaceX) : PlaceX;
         set => PlaceX += value - X;
     }
     /// <summary>Where it is, y.</summary>
     public int Y
     {
-        get => Room is { } r ? RoomRegistry.Instance.WorldY(ZeldaGame.RoomStore.Played((int)r), PlaceY) : PlaceY;
+        get => Room is { } r ? RoomRegistry.Instance.WorldY(RoomLinks.Played((int)r), PlaceY) : PlaceY;
         set => PlaceY += value - Y;
     }
     /// <summary>Its height above the ground: none.</summary>
@@ -366,10 +366,16 @@ public sealed class SpotRegistry : IEnumerable<Spot>
     /// <summary>The same live foes as the enemies-beaten puzzle input.</summary>
     public bool EnemiesRemain => PerkRunner.Foes(null).Any();
 
-    /// <summary>Who is on the given area of the active room layer.</summary>
-    public SpotCause WhatIsOn(Box area, int layer) => SpotRunner.Heavy(area, layer);
+    /// <summary>What stands on that place now: Link, a block (of the room, or of the Cane of Somaria), both or nothing.</summary>
+    /// <param name="area">The place (world pixels).</param>
+    /// <param name="floor">On which floor of the room: 0 the upper one, 1 the lower one.</param>
+    public SpotCause WhatIsOn(Box area, int floor) => SpotRunner.Heavy(area, floor);
 
-    /// <summary>Report a successful action or its reason for waiting to the playtest trace.</summary>
+    /// <summary>Adds an entry to <see cref="Trace"/>: for what a mod starts in a way of its own.</summary>
+    /// <param name="what">What was asked to start.</param>
+    /// <param name="cause">What asked it.</param>
+    /// <param name="why">Why it did not start; null: it did.</param>
+    /// <param name="spot">The spot; null: something else.</param>
     public void Tell(string what, string cause, string why, Spot spot = null)
     {
         var e = new TraceEntry(Triforge.Modding.ModHooks.Frame, what, cause, why == null, why, spot);

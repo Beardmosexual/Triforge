@@ -85,10 +85,14 @@ public sealed partial class TileRegistry
     /// <param name="layer">Only the ground (Ground) or only the layer over it (Upper); null: both.</param>
     public void SetLookInRoom(RoomId room, int x, int y, int width, int height, TileLook look, TileLayer? layer = null)
     {
-        if (!s_roomLooks.TryGetValue((int)room, out var tiles))
+        foreach (int r in RoomLinks.All((int)room)) SetLookInRoom(r, x, y, width, height, look, layer);
+    }
+    private void SetLookInRoom(int room, int x, int y, int width, int height, TileLook look, TileLayer? layer)
+    {
+        if (!s_roomLooks.TryGetValue(room, out var tiles))
         {
             if (look == null) return;
-            s_roomLooks[(int)room] = tiles = new TileLook[RoomPieces.Tiles];
+            s_roomLooks[room] = tiles = new TileLook[RoomPieces.Tiles];
         }
         for (int ty = Math.Max(y >> 3, 0); ty < Math.Min(y + height + 7 >> 3, 64); ty++)
             for (int tx = Math.Max(x >> 3, 0); tx < Math.Min(x + width + 7 >> 3, 64); tx++)
@@ -97,7 +101,7 @@ public sealed partial class TileRegistry
                 if (layer is null or >= TileLayer.Upper) tiles[4096 + ty * 64 + tx] = look;
             }
         if (look == null && Array.TrueForAll(tiles, t => t == null))
-            s_roomLooks.Remove((int)room);
+            s_roomLooks.Remove(room);
         UpdatePainter();
     }
 
@@ -153,13 +157,17 @@ public sealed partial class TileRegistry
     public void SetPatchInRoom(RoomId room, int x, int y, TilePatch patch, TileLayer layer = TileLayer.Ground, bool behaves = true)
     {
         ArgumentNullException.ThrowIfNull(patch);
+        foreach (int r in RoomLinks.All((int)room)) SetPatchInRoom(r, x, y, patch, layer, behaves);
+    }
+    private void SetPatchInRoom(int room, int x, int y, TilePatch patch, TileLayer layer, bool behaves)
+    {
         if (behaves)
             patch.Behave(true, (tx, ty, does) =>
             {
-                s_ground.Add(((int)room, (x >> 3) + tx, (y >> 3) + ty, layer >= TileLayer.Upper));
-                SetNow((int)room, (x >> 3) + tx, (y >> 3) + ty, does, layer >= TileLayer.Upper);
+                s_ground.Add((room, (x >> 3) + tx, (y >> 3) + ty, layer >= TileLayer.Upper));
+                SetNow(room, (x >> 3) + tx, (y >> 3) + ty, does, layer >= TileLayer.Upper);
             });
-        Put(new(null, false, (int)room, layer >= TileLayer.Upper), RoomTiles((int)room), RoomRegistry.Instance.WorldX(room, x), RoomRegistry.Instance.WorldY(room, y), patch, layer, behaves);
+        Put(new(null, false, room, layer >= TileLayer.Upper), RoomTiles(room), RoomRegistry.Instance.WorldX(room, x), RoomRegistry.Instance.WorldY(room, y), patch, layer, behaves);
     }
 
     private void Put(LoosePlace place, Dictionary<long, Ppu.ExtBgTile>[] maps, int x, int y, TilePatch patch, TileLayer layer, bool behaves)
