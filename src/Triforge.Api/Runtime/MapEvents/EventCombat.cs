@@ -49,7 +49,7 @@ public static partial class EventCombat
             new[] { Target(), new CommandParam("Loop", ParamKind.YesNo), new CommandParam("Wait until finished", ParamKind.YesNo, 0, 1, 1) }, "Animation name"),
         new("enemyreset", "Restore enemy control", Group,
             "Stops this enemy's scripted repeating attack and animation and restores its previous behavior, appearance and palette. Changes to traits remain until changed by Change an enemy trait.", new[] { Target() }),
-    }.Concat(SetupCommands()).ToArray();
+    }.Concat(SetupCommands()).Concat(PlanCommands()).ToArray();
 
     public static bool IsCommand(string op) => Commands.Any(k => k.Op == op);
 
@@ -66,6 +66,11 @@ public static partial class EventCombat
         }
         if (c.Op is "enemyattack" or "enemyshoot" or "enemypattern" && !Shots.Any(s => s.Id == c.Arg(1, -1))) return "Choose an existing projectile";
         if (c.Op == "enemyanimation" && c.Arg(1) != 0 && c.Arg(2, 1) != 0 && !string.IsNullOrWhiteSpace(c.T)) return "Turn off Wait until finished for a looping animation";
+        if (c.Op == "enemyplan")
+        {
+            if (!EnemyAttackPlan.Read(c.T, out var plan, out var error)) return error;
+            if (c.Arg(1) != 0 && plan.Loops == 0) return "Use a finite repeat count before waiting for the plan";
+        }
         return null;
     }
 
@@ -78,6 +83,8 @@ public static partial class EventCombat
         string ShotName() => Shots.FirstOrDefault(s => s.Id == c.Arg(1, -1)).Name ?? $"projectile {c.Arg(1)}";
         return c.Op switch
         {
+            "enemyplan" => EnemyAttackPlan.Read(c.T, out var plan, out _) ? $"{Who()}: {plan.Name}, {plan.Phases.Count} phases" + (plan.Loops == 0 ? " (repeat)" : $" ({plan.Loops} cycles)") : $"{Who()}: invalid attack plan",
+            "enemyplanstop" => $"{Who()}: stop attack plan and clear its projectiles",
             "enemyselect" => $"Select {(c.Arg(0, -1) == -1 ? "any enemy" : W(ParamKind.EnemyType, c.Arg(0)))} near {At()}, radius {c.Arg(3, 3)} tiles",
             "enemyspawn" => $"Spawn {W(ParamKind.EnemyTemplate, c.Arg(0))} at {At()} → selected enemy",
             "enemybehavior" => $"{Who()}: {Behaviors[Math.Clamp(c.Arg(1, 4), 0, 7)]}, speed {c.Arg(2, 16)}, radius {c.Arg(3, 96)}",

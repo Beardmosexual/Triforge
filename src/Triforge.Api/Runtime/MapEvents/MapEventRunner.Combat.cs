@@ -31,6 +31,7 @@ internal sealed partial class MapEventRunner
 
     private void RestoreEnemy(Api.Sprite actor)
     {
+        StopEnemyPlan(actor);
         if (_enemyControls.Remove(actor, out var state) && actor.Exists && actor.Behavior == state.Applied) actor.Behavior = state.Previous;
         RestoreEnemyLook(actor);
     }
@@ -46,6 +47,7 @@ internal sealed partial class MapEventRunner
 
     private void ResetCombat()
     {
+        ResetEnemyPlans();
         foreach (var actor in _enemyControls.Keys.ToArray()) RestoreEnemy(actor);
         foreach (var a in _enemyAnimations.ToArray()) StopEnemyAnimation(a.Actor);
         ResetEnemySetup();
@@ -54,8 +56,9 @@ internal sealed partial class MapEventRunner
     private void CombatFrame()
     {
         PruneEnemySetup();
+        AttackPlanFrame();
         foreach (var pair in _enemyControls.ToArray())
-            if (!pair.Key.IsAlive || pair.Key.Behavior != pair.Value.Applied) _enemyControls.Remove(pair.Key);
+            if (!pair.Key.IsAlive || pair.Key.Behavior != pair.Value.Applied && !PlanOwns(pair.Key)) _enemyControls.Remove(pair.Key);
         foreach (var a in _enemyAnimations.ToArray())
         {
             if (!a.Actor.IsAlive || a.Actor.Look != a.Playing) { StopEnemyAnimation(a.Actor); continue; }
@@ -101,6 +104,7 @@ internal sealed partial class MapEventRunner
     {
         // Identity, not a slot number: a dead enemy's replacement is never silently targeted.
         private Api.Sprite _selectedEnemy;
+        private bool _waitingAttackPlan;
 
         private Api.Sprite CombatActor(int id) => id == EventCombat.Selected ? _selectedEnemy : id == EventCombat.ThisEvent ? _live?.Sprite
             : id > 0 ? _r._live.FirstOrDefault(l => l.Event.Id == id)?.Sprite : null;
@@ -173,6 +177,20 @@ internal sealed partial class MapEventRunner
             }
             var target = CombatTarget(targetId);
             if (target == null) { CombatMiss($"{c.Op}: target is not a living enemy (event actors must use game behavior)"); return true; }
+            if (c.Op == "enemyplan")
+            {
+                EnemyAttackPlan.Read(c.T, out var plan, out _);
+                _r.StartEnemyPlan(target, plan);
+                var playing = _r._enemyPlans[target];
+                if (c.Arg(1) != 0)
+                {
+                    _waitingAttackPlan = true;
+                    _until = () => { bool done = !_r._enemyPlans.TryGetValue(target, out var current) || current != playing; if (done) _waitingAttackPlan = false; return done; };
+                }
+                return true;
+            }
+            if (c.Op == "enemyplanstop") { _r.StopEnemyPlan(target); return true; }
+            if (c.Op is "enemybehavior" or "enemyai" or "enemyshoot" or "enemypattern") _r.StopEnemyPlan(target);
             if (RunEnemySetup(c, target)) return true;
             switch (c.Op)
             {

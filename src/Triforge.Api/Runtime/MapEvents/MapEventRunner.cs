@@ -1148,7 +1148,7 @@ internal sealed partial class MapEventRunner
         public bool Done { get; private set; }
         public ScriptEvent Event => _event;
         /// <summary>It waits as asked (a Wait command), not stuck.</summary>
-        public bool Waiting => _wait > 0;
+        public bool Waiting => _wait > 0 || _waitingAttackPlan;
 
         /// <summary>Stopped where it is: a fade it was making finished at once.</summary>
         public void Abort()
@@ -1157,6 +1157,7 @@ internal sealed partial class MapEventRunner
             if (_fadeTo is { } to) Game.Graphics.Grade.Fade = to;
             _fadeTo = null;
             _until = null;
+            _waitingAttackPlan = false;
             Done = true;
         }
 

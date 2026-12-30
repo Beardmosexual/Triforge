@@ -24,11 +24,15 @@ An example ranged encounter:
 | Fire a projectile | Prepared fireball/bone or game projectile, speed and aim |
 | Set repeating projectile attack | Simple interval, speed, range and aim; interval 0 stops |
 | Set enemy attack pattern | Single, fan, ring or burst; count, fan width, shot gap, wind-up, rest, finite/repeating volleys, rotation and range |
+| Design enemy attack plan | Visual sequence of projectile formations, melee attacks and recovery phases; presets, replay, scrubbing and a movable target |
+| Stop enemy attack plan | Clear the plan's bullets and native shots, and restore its previous movement and appearance |
 | Change an enemy trait | Add, remove or clear existing Enemy Studio traits; Huge/Tiny are exclusive |
 | Play an enemy animation | Name from the target custom look; once/loop and optional wait |
 | Restore enemy control | Restore previous behavior, appearance and palettes; stop scripted attacks and animations |
 
-Tactics reuse the existing Squad/Tactics behaviors. A borrowed appearance does not transplant another native enemy's internal state: select that enemy as the base and use a separate appearance when combining them. Native attacks continue alongside scripted projectiles. Native projectiles retain their behavior after launch, so the direction preview is not a full combat simulation. Use the map's game test to play the encounter.
+For multi-phase bullet hell and telegraphed melee, use the [visual attack planner](EnemyAttackPlans.md). Its **Control enemy movement** setting lets the plan own the fight or run alongside existing AI.
+
+Tactics reuse the existing Squad/Tactics behaviors. A borrowed appearance does not transplant another native enemy's internal state: select that enemy as the base and use a separate appearance when combining them. Native attacks continue alongside the simple scripted projectile commands. Native projectiles retain their behavior after launch, so the direction preview is not a full combat simulation. Use the map's game test to play the encounter.
 
 Speed 16 is one pixel per frame; 60 frames is one second. Pattern wind-up precedes the first shot. Rest starts after the last shot in the volley/burst. Range and floor gate the pattern clock. A new repeating attack or pattern replaces the previous scripted attack on that enemy; rest 0 stops it. Available sprite slots limit simultaneous projectiles.
 

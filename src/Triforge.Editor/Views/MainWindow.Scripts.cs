@@ -880,6 +880,7 @@ public sealed partial class MainWindow
     {
         var k = EventCommands.Kind(c.Op);
         if (k == null) return false;
+        if (c.Op == "enemyplan") return await EditEnemyAttackPlan(owner, c);
         var n = CommandNumbers(c, k);
         var tb = new System.Runtime.CompilerServices.StrongBox<string>(c.T ?? "");
         var win = new EventWindow(k.Name, k.Help, w => CommandSettings(w, c, k, ev, fresh, n, tb));
@@ -930,6 +931,7 @@ public sealed partial class MainWindow
         }
         switch (c.Op)
         {
+            case "enemyplan": EnemyPlanCommandSettings(w, p, n, tb); break;
             case "enemypattern": EnemyPatternSettings(w, p, k, n); break;
             case "enemypalette": EnemyPaletteSettings(w, p, k, n); break;
             case "enemyappearance":
