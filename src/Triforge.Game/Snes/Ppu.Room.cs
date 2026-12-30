@@ -95,7 +95,6 @@ public partial class Ppu
         extLine = new ushort[extLineLen];
         extBankLine = new AreaBank[extLineLen];
         extBankBlendLine = new int[extLineLen];
-        colorLine = new ExtBgTile[extLineLen];
         enhInfo = new uint[roomWidth * roomLines];
         enhObj = new uint[roomWidth * roomLines];
         enhBg2H = new ushort[roomLines];

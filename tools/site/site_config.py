@@ -38,8 +38,8 @@ SECTIONS = [
         "lead": "Change the game in C#: guides, then the reference of every type and member of the API.",
         "groups": [
             ("Start", ["Getting-Started", "Your-First-Mod", "How-a-Mod-Works"]),
-            ("Guides", ["Events", "Actors", "Writing-Behaviors", "Moves-for-Link", "Weapons-of-Your-Own", "Texts", "Graphics", "Shaders",
-                        "Tiled-and-Aseprite", "Sound", "The-World", "Joined-Rooms", "Random-Floors",
+            ("Guides", ["Events", "Actors", "Writing-Behaviors", "Moves-for-Link", "Weapons-of-Your-Own", "What-Items-Do", "Texts", "Graphics", "Shaders",
+                        "Tiled-and-Aseprite", "Sound", "The-World", "Joined-Rooms", "Puzzles-and-Switches", "Random-Floors",
                         "Items-and-the-Game-File", "Loot-Tables", "Quests", "Companions", "Story-and-Cutscenes", "Events-with-Commands", "Screens-and-Menus", "Data-Files",
                         "Multiplayer", "Other-Players", "Mods-Working-Together", "A-Complete-Game", "Debug-Tools", "Bug-Reports-and-Replays",
                         "Benchmarks"]),

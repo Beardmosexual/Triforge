@@ -108,6 +108,7 @@ internal static class ParallelWorlds
         if (!runs)
             return;
         CountTimePlayed();
+        LookThroughLayers();
         if (++g_ram[0xE003] != 3)
             return;
         g_ram[0xE003] = 0;
@@ -120,6 +121,22 @@ internal static class ParallelWorlds
         g_ram[Hud.kPwHours]++;
         if (g_ram[Hud.kPwHours] >= 24)
             g_ram[Hud.kPwHours] = 0;
+    }
+
+    /// <summary>24:8371, in a room: X and L held hide the lower background, X and R the upper one, to see what is under a floor or
+    /// a bridge. Version 1.23 hides that one and leaves the others as they are; Parallel Remodel, as 1.1, says which are shown.</summary>
+    private static void LookThroughLayers()
+    {
+        const int buttons = 0x70, xr = 0x50, xl = 0x60;
+        if (player_is_indoors == 0)
+            return;
+        int upper = Dungeon.kSpiralTab1[dung_hdr_bg2_properties] < 0 ? 1 : 0;   // (02:894C: the rooms that show it on the main screen)
+        TM_copy = (joypad1L_last & buttons) switch
+        {
+            xr => (byte)(Remodel ? 0x16 : TM_copy & 0xfe),
+            xl => (byte)(Remodel ? 0x15 : TM_copy & 0x7d),
+            _ => (byte)((Remodel ? 0x16 : TM_copy | 2) | upper),
+        };
     }
 
     /// <summary>27:8BF1 (07:FF20), as a file is loaded: midnight, or noon once Zelda was brought home.</summary>
