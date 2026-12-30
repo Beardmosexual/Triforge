@@ -111,6 +111,8 @@ public sealed partial class MainWindow
             if (!_book.Common.Any(x => x.Id == c)) l.Add($"it calls the common event {c:D3}, deleted");
         foreach (var c in cmds.Where(c => EventCombat.IsCommand(c.Op)))
             if (EnemyCommandProblem(c) is { } why) l.Add(why);
+        foreach (var c in cmds.Where(c => EventCues.IsCommand(c.Op)))
+            if ((EventCues.Problem(c) ?? CueTargetProblem(c)) is { } why) l.Add(why);
         // an Autorun ends when its own conditions change: a switch, a self switch, a variable, its erasing, Link sent elsewhere
         bool Stops(EventCommand c) => c.Op is "switch" or "selfswitch" or "variable" or "erase" or "transfer"
             || c.Op == "common" && _book.Common.Any(x => x.Id == c.Arg(0)) || c.Op == "callevent";   // (what is called may stop it)
@@ -595,7 +597,7 @@ public sealed partial class MainWindow
         async void Insert()
         {
             int at = Range()?.At ?? Sel();
-            var made = await PickCommand(w, ev);
+            var made = await PickCommand(w, ev, ev?.Pages.FirstOrDefault(page => page.Commands == cmds));
             if (made == null) return;
             Changing();
             cmds.InsertRange(at, made);
@@ -610,7 +612,7 @@ public sealed partial class MainWindow
             if (copy.Op == "gamewords") { await EditDatabase("Texts", copy.Arg(0)); Fill(at); return; }
             if (copy.Op == "gamegift") { await EditDatabase("Person", copy.Arg(0)); Fill(at); return; }
             if (EventCommands.Kind(copy.Op) is { } k && k.Params.Length == 0 && k.TextLabel == null) return;   // (nothing to set)
-            if (await EditCommand(w, copy, ev))
+            if (await EditCommand(w, copy, ev, activePage: ev?.Pages.FirstOrDefault(page => page.Commands == cmds)))
             {
                 // fewer answers: the commands of the answers gone are lost - asked first
                 if (copy.Op == "choices" && AnswersLost(cmds, at, copy) is int lost and > 0
@@ -798,7 +800,7 @@ public sealed partial class MainWindow
     /// A command to put in, in one window: at the left every command (the ones put in last first, then by group; a
     /// search by words), at the right the settings of the one chosen; OK (or a double click on it) puts it in.
     /// </summary>
-    private async Task<List<EventCommand>> PickCommand(Window owner, ScriptEvent ev)
+    private async Task<List<EventCommand>> PickCommand(Window owner, ScriptEvent ev, EventPage activePage = null)
     {
         CommandKind k = null;
         List<EventCommand> made = null;
@@ -808,7 +810,7 @@ public sealed partial class MainWindow
         {
             if (k == null) { w.Page("Its settings").Children.Add(EventWindow.Note("Choose a command at the left: its settings come here.")); w.OkCheck = () => "Choose a command first."; return; }
             if (k.Params.Length == 0 && k.TextLabel == null) { w.Page(k.Name).Children.Add(EventWindow.Note(k.Help + ". Nothing to set.")); w.OkCheck = null; return; }
-            CommandSettings(w, made[0], k, ev, true, n, tb);
+            CommandSettings(w, made[0], k, ev, true, n, tb, activePage);
         }, 1) { Width = 1240, Height = 760 };
 
         var search = new TextBox { Name = "CommandSearch", Watermark = "Search a command", FontSize = 13 };
@@ -820,6 +822,8 @@ public sealed partial class MainWindow
             made = EventCommands.Make(op);
             n = CommandNumbers(made[0], k);
             tb.Value = made[0].T ?? "";
+            if (op == "enemyanimation" && CueLookForPage(activePage ?? ev?.Pages.FirstOrDefault()) == null)
+                n[3] = EventCues.NativeMotion;
             win.SetTitle(k.Name, k.Help);
             win.Rebuild();
         }
@@ -827,8 +831,9 @@ public sealed partial class MainWindow
         {
             filling = true;
             list.Items.Clear();
-            string words = (search.Text ?? "").Trim();
-            bool Hit(CommandKind c) => words.Length == 0 || c.Name.Contains(words, StringComparison.OrdinalIgnoreCase) || c.Help.Contains(words, StringComparison.OrdinalIgnoreCase) || c.Group.Contains(words, StringComparison.OrdinalIgnoreCase);
+            var words = (search.Text ?? "").Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            bool Hit(CommandKind c) => words.All(word => c.Name.Contains(word, StringComparison.OrdinalIgnoreCase)
+                || c.Help.Contains(word, StringComparison.OrdinalIgnoreCase) || c.Group.Contains(word, StringComparison.OrdinalIgnoreCase));
             void Head(string t) => list.Items.Add(new ListBoxItem { Content = t.ToUpperInvariant(), IsEnabled = false, FontSize = 11.5, Padding = new Thickness(6, 8, 6, 2), MinHeight = 0, Foreground = new SolidColorBrush(Color.Parse("#c9a96e")) });
             void Add(CommandKind c)
             {
@@ -891,14 +896,15 @@ public sealed partial class MainWindow
     internal Action<EventWindow> TestCommandWindow;
 
     /// <summary>A command's window: its numbers and text; OK keeps them in <paramref name="c"/>.</summary>
-    private async Task<bool> EditCommand(Window owner, EventCommand c, ScriptEvent ev, bool fresh = false)
+    private async Task<bool> EditCommand(Window owner, EventCommand c, ScriptEvent ev, bool fresh = false, EventPage activePage = null)
     {
         var k = EventCommands.Kind(c.Op);
         if (k == null) return false;
         if (c.Op == "enemyplan") return await EditEnemyAttackPlan(owner, c);
         var n = CommandNumbers(c, k);
         var tb = new System.Runtime.CompilerServices.StrongBox<string>(c.T ?? "");
-        var win = new EventWindow(k.Name, k.Help, w => CommandSettings(w, c, k, ev, fresh, n, tb));
+        if (!fresh && c.Op == "enemyanimation" && EventCues.StopsAnimation(c)) n[3] = EventCues.Restore;
+        var win = new EventWindow(k.Name, k.Help, w => CommandSettings(w, c, k, ev, fresh, n, tb, activePage));
         if (TestCommandWindow != null) TestCommandWindow(win);
         else await win.ShowDialog(owner);
         if (!win.Ok) return false;
@@ -920,9 +926,19 @@ public sealed partial class MainWindow
     }
 
     /// <summary>A command's settings in a window (its numbers in <paramref name="n"/>, its text in <paramref name="tb"/>), the window's check at OK.</summary>
-    private void CommandSettings(EventWindow w, EventCommand c, CommandKind k, ScriptEvent ev, bool fresh, List<int> n, System.Runtime.CompilerServices.StrongBox<string> tb)
+    private void CommandSettings(EventWindow w, EventCommand c, CommandKind k, ScriptEvent ev, bool fresh, List<int> n, System.Runtime.CompilerServices.StrongBox<string> tb, EventPage activePage = null)
     {
         var p = w.Page(k.Name);
+        if (c.Op == "enemyanimation" || EventCues.IsCommand(c.Op))
+        {
+            var check = ActorCueSettings(w, p, c, ev, activePage, n, tb);
+            w.OkCheck = () =>
+            {
+                var made = new EventCommand(c.Op, tb.Value, n.ToArray());
+                return check?.Invoke() ?? EventCombat.Problem(made) ?? EventCues.Problem(made) ?? CueTargetProblem(made, ev, activePage);
+            };
+            return;
+        }
         Control Field(int i, CommandParam prm)
         {
             if (prm.Kind is ParamKind.Switch or ParamKind.Variable) return NamePick(w, prm.Kind == ParamKind.Variable, n[i], v => n[i] = v);
@@ -1219,7 +1235,6 @@ public sealed partial class MainWindow
                 _ = TextBoxPreview.Show(preview, tb.Value);
                 TestTextPreview = preview;
             }
-            else if (c.Op == "enemyanimation") p.Children.Add(EnemyAnimationField(tb.Value, v => tb.Value = v));
             else p.Children.Add(w.Text(tb.Value, v => tb.Value = v, k.TextLines));
             if (c.Op == "choices") p.Children.Add(EventWindow.Note("The first line asks; the next two or three are the answers (each with its commands: When ...). [Var 12] in a line: variable 12's number when it shows."));
         }
@@ -1327,6 +1342,7 @@ public sealed partial class MainWindow
     internal static readonly (string Kind, string Name)[] QuickEvents =
     {
         ("person", "a person who talks"), ("sign", "a sign to read"), ("chest", "a chest (an item, once)"), ("door", "a door to elsewhere"), ("enemy", "an enemy encounter"),
+        ("touchreaction", "a touch reaction"),
     };
 
     /// <summary>
@@ -1352,6 +1368,11 @@ public sealed partial class MainWindow
             case "enemy":
                 e.Name = "Enemy encounter";
                 e.Pages[0] = new EventPage { Sprite = (int)EnemyId.Octorok, GameBehavior = true, Trigger = EventTrigger.Enter };
+                break;
+            case "touchreaction":
+                e.Name = "Touch reaction";
+                e.Pages[0] = new EventPage { Sprite = (int)EnemyId.Buzzblob, GameBehavior = true, Trigger = EventTrigger.Touch,
+                    Commands = { Cmd("text", "AAAAA!"), EventCommands.Make("actorflash")[0], EventCommands.Make("actorexplode")[0] } };
                 break;
             case "person":
                 e.Name = "Person";

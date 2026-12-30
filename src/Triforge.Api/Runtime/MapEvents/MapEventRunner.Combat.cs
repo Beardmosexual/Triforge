@@ -11,7 +11,7 @@ internal sealed partial class MapEventRunner
     {
         public IBehavior Previous, Original, Movement, Shooting, Applied;
     }
-    private sealed record EnemyAnimation(Api.Sprite Actor, ILook Previous, DatabaseLook.Playback Playing);
+    private sealed record EnemyAnimation(Api.Sprite Actor, ILook Previous, IActorAnimationPlayback Playing);
     private readonly Dictionary<Api.Sprite, EnemyControl> _enemyControls = new();
     private readonly List<EnemyAnimation> _enemyAnimations = new();
 
@@ -31,6 +31,7 @@ internal sealed partial class MapEventRunner
 
     private void RestoreEnemy(Api.Sprite actor)
     {
+        _actorColors.Remove(actor);
         StopEnemyPlan(actor);
         if (_enemyControls.Remove(actor, out var state) && actor.Exists && actor.Behavior == state.Applied) actor.Behavior = state.Previous;
         RestoreEnemyLook(actor);
@@ -238,22 +239,6 @@ internal sealed partial class MapEventRunner
                         if (id is "huge" or "tiny" && Game.Traits.Find(id == "huge" ? "tiny" : "huge") is { } other) target.Traits.Remove(other);
                         target.Traits.Add(trait);
                     }
-                    break;
-                }
-                case "enemyanimation":
-                {
-                    var name = (c.T ?? "").Trim();
-                    // Resolve through an active scripted animation without disturbing it on a bad name.
-                    var previous = _r._enemyAnimations.FirstOrDefault(a => a.Actor == target);
-                    var source = (previous != null ? previous.Previous ?? target.Type?.Look : target.ActiveLook) as DatabaseLook;
-                    if (name.Length == 0) { _r.StopEnemyAnimation(target); break; }
-                    var playing = source?.Play(name, c.Arg(1) != 0);
-                    if (playing == null) { CombatMiss($"enemy has no custom animation named '{name}'"); break; }
-                    _r.StopEnemyAnimation(target);
-                    var animation = new EnemyAnimation(target, target.Look, playing);
-                    _r._enemyAnimations.Add(animation);
-                    target.Look = playing;
-                    if (c.Arg(2, 1) != 0) _until = () => !target.IsAlive || target.Look != playing || playing.Done;
                     break;
                 }
                 case "enemyreset": _r.RestoreEnemy(target); break;

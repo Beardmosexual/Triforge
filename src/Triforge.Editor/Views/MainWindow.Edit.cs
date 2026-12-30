@@ -643,7 +643,8 @@ public sealed partial class MainWindow
             if (EventCommands.Kind(c.Op) is { } k && k.Params.Length == 0 && k.TextLabel == null) return;   // (nothing to set)
             var copy = c.Copy();
             var before = Snapshot(_open.Id, "Change a command");
-            if (!await EditCommand(this, copy, Script(id))) { await Revert(before); return; }
+            var actorEvent = Script(id);
+            if (!await EditCommand(this, copy, actorEvent, activePage: actorEvent?.Pages.ElementAtOrDefault(pageIndex))) { await Revert(before); return; }
             var list = Script(id)?.Pages[pageIndex].Commands;
             if (list == null || at >= list.Count) { await Revert(before); return; }
             if (copy.Op == "choices") FitAnswers(list, at, copy);
@@ -667,7 +668,8 @@ public sealed partial class MainWindow
         line.PointerReleased += async (_, _) =>
         {
             var before = Snapshot(_open.Id, "Add a command");
-            var made = await PickCommand(this, Script(id));
+            var actorEvent = Script(id);
+            var made = await PickCommand(this, actorEvent, actorEvent?.Pages.ElementAtOrDefault(pageIndex));
             if (made == null) { await Revert(before); return; }
             var list = Script(id)?.Pages[pageIndex].Commands;
             if (list == null) { await Revert(before); return; }

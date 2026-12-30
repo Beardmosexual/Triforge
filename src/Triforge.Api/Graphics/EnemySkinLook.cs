@@ -24,9 +24,15 @@ internal sealed class EnemySkinLook : ILook
     {
         if (actor is not Sprite s || !_walking.TryGetValue(s.Facing, out var frames) || frames.Count == 0) return;
         var frame = frames[(s.VelocityX == 0 && s.VelocityY == 0 ? 0 : Game.Memory.frame_counter / 8) % frames.Count];
+        Game.Graphics.DrawWorld(PictureFor(s, frame), 0, actor.X - frame.OriginX, actor.Y - frame.OriginY - actor.Z, priority, frame.Mirrored);
+    }
+
+    internal ModImage PictureFor(Sprite s, SpriteFrame frame)
+    {
         var colors = Enumerable.Range(0, 8).Select(p => Game.Graphics.SpritePalettes.ColorsSet(s, p)).ToArray();
         if (_colors == null || colors.Where((row, i) => !(row == _colors[i] || row != null && _colors[i] != null && row.SequenceEqual(_colors[i]))).Any())
         { _colors = colors; _painted.Clear(); }
+        if (colors.All(row => row == null)) return frame.Image;
         if (!_painted.TryGetValue(frame, out var picture))
         {
             var palette = frame.Colours.ToArray();
@@ -39,7 +45,7 @@ internal sealed class EnemySkinLook : ILook
             picture = Recolor(frame, palette);
             _painted[frame] = picture;
         }
-        Game.Graphics.DrawWorld(picture, 0, actor.X - frame.OriginX, actor.Y - frame.OriginY - actor.Z, priority, frame.Mirrored);
+        return picture;
     }
 
     internal static ModImage Recolor(SpriteFrame frame, ushort[] palette)

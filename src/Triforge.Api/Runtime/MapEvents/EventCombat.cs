@@ -44,9 +44,7 @@ public static partial class EventCombat
         new("enemytrait", "Change an enemy trait", Group,
             "Adds or removes an Enemy Studio trait on this individual. Huge and Tiny replace one another. Clear all removes all its traits, including traits supplied by its variant.",
             new[] { Target(), new CommandParam("Change", ParamKind.TraitChange, 0, 2), new CommandParam("Trait", ParamKind.EnemyTrait, 0, Traits.Length - 1, 6) }),
-        new("enemyanimation", "Play an enemy animation", Group,
-            "Plays a named animation from this enemy's Database > Animations or Enemy Studio look. A single play restores its previous look. Loop until another animation or Restore enemy control. Empty name stops playback. A looping animation cannot be waited for.",
-            new[] { Target(), new CommandParam("Loop", ParamKind.YesNo), new CommandParam("Wait until finished", ParamKind.YesNo, 0, 1, 1) }, "Animation name"),
+        EventCues.Animation(),
         new("enemyreset", "Restore enemy control", Group,
             "Stops this enemy's scripted repeating attack and animation and restores its previous behavior, appearance and palette. Changes to traits remain until changed by Change an enemy trait.", new[] { Target() }),
     }.Concat(SetupCommands()).Concat(PlanCommands()).ToArray();
@@ -61,11 +59,11 @@ public static partial class EventCombat
         {
             var p = kind.Params[i];
             int n = c.Arg(i, p.Default);
-            if (n < p.Min || n > p.Max || p.Kind == ParamKind.EnemyTarget && n == 0)
+            if (n < p.Min || n > p.Max || (p.Kind is ParamKind.EnemyTarget or ParamKind.CueTarget) && n == 0)
                 return $"{p.Label} is outside the supported range";
         }
         if (c.Op is "enemyattack" or "enemyshoot" or "enemypattern" && !Shots.Any(s => s.Id == c.Arg(1, -1))) return "Choose an existing projectile";
-        if (c.Op == "enemyanimation" && c.Arg(1) != 0 && c.Arg(2, 1) != 0 && !string.IsNullOrWhiteSpace(c.T)) return "Turn off Wait until finished for a looping animation";
+        if (c.Op == "enemyanimation" && c.Arg(1) != 0 && c.Arg(2, 1) != 0 && !EventCues.StopsAnimation(c)) return "Turn off Wait until finished for a looping animation";
         if (c.Op == "enemyplan")
         {
             if (!EnemyAttackPlan.Read(c.T, out var plan, out var error)) return error;
@@ -91,7 +89,7 @@ public static partial class EventCombat
             "enemyattack" => $"{Who()}: fire {ShotName()}, {Aims[Math.Clamp(c.Arg(3), 0, 5)].ToLowerInvariant()}, speed {c.Arg(2, 32)}",
             "enemyshoot" => c.Arg(2, 60) == 0 ? $"{Who()}: stop scripted shooting" : $"{Who()}: {ShotName()} every {c.Arg(2, 60)} frames, {Aims[Math.Clamp(c.Arg(5), 0, 5)].ToLowerInvariant()}, speed {c.Arg(3, 32)}, range {c.Arg(4)}",
             "enemytrait" => $"{Who()}: {TraitChanges[Math.Clamp(c.Arg(1), 0, 2)]}" + (c.Arg(1) == 2 ? "" : $" {Traits[Math.Clamp(c.Arg(2, 6), 0, Traits.Length - 1)]}"),
-            "enemyanimation" => $"{Who()}: " + (string.IsNullOrWhiteSpace(c.T) ? "restore animation" : $"animation ‘{c.T}’" + (c.Arg(1) != 0 ? " (loop)" : c.Arg(2, 1) != 0 ? " (wait)" : " (once)")),
+            "enemyanimation" => EventCues.DescribeAnimation(c, book),
             "enemyai" => $"{Who()}: {Tactics[Math.Clamp(c.Arg(1, 4), 0, Tactics.Length - 1)]}, speed {c.Arg(2, 16)}, distance {c.Arg(3, 96)}",
             "enemyappearance" => c.Arg(1) == -1 ? $"{Who()}: restore appearance" : $"{Who()}: look {W(ParamKind.EnemyTemplate, c.Arg(1))}, size {c.Arg(2, 100)}%",
             "enemypalette" => $"{Who()}: " + (c.Arg(1) == 1 ? "restore palette" : $"change {Enumerable.Range(4, 15).Count(i => c.Arg(i, -1) >= 0)} palette colors"),

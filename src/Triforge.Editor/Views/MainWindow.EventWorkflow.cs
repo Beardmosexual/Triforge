@@ -25,6 +25,7 @@ public sealed partial class MainWindow
         "chest" => ("Treasure chest", "Give an item once; remember it was opened.", Ui.Chest),
         "door" => ("Door or travel", "Move the player to another place.", Ui.Door),
         "enemy" => ("Enemy encounter", "An enemy with editable setup commands.", Ui.Play),
+        "touchreaction" => ("Touch reaction", "Touch an enemy for dialogue, a color flash, and an explosion.", Ui.Star),
         _ => ("Blank event", "Choose its trigger, appearance and commands.", Ui.Edit),
     };
 

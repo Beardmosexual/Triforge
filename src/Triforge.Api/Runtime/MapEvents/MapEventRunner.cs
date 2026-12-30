@@ -282,6 +282,7 @@ internal sealed partial class MapEventRunner
     internal void Reset()
     {
         ResetCombat();
+        ClearActorCues();
         foreach (var l in _live) RemoveLook(l);
         DropAway();
         // the commands at work stopped (a fade they were making finished: never a screen left half dark)
@@ -620,6 +621,7 @@ internal sealed partial class MapEventRunner
 
     private void Enter(string map)
     {
+        ClearActorCues();
         bool walking = _map != null && _map.StartsWith("area") && map.StartsWith("area") && Game.World.IsOpenWorld;
         if (walking)
         {
@@ -942,6 +944,7 @@ internal sealed partial class MapEventRunner
             BalloonFrame();
             PictureFrame();
             CombatFrame();
+            ActorCueFrame();
             // the tiles the events changed here, a few a frame (as the game sends tiles to the screen)
             for (int n = 0; n < 8 && _tilesBack.Count > 0 && (Game.Memory.main_module_index is 7 or 9) && Game.Memory.submodule_index == 0; n++) EventWorld.PutBack(_map, _tilesBack.Dequeue());
             foreach (var l in _live) { Refresh(l); KeepPlaced(l); Look(l); }
@@ -959,7 +962,7 @@ internal sealed partial class MapEventRunner
                 // touching an event's look (it stands in Link's way)
                 foreach (var l in _live.Where(l => l.Page?.Trigger == EventTrigger.Touch && l.Sprite != null && l.Sprite.IsAlive))
                 {
-                    bool touch = Math.Abs(l.Sprite.X - Game.Link.X) <= 20 && Math.Abs(l.Sprite.Y - Game.Link.Y) <= 20;   // (it stops a step before Link: 18)
+                    bool touch = l.Sprite.Floor == Game.Link.Floor && Math.Abs(l.Sprite.X - Game.Link.X) <= 20 && Math.Abs(l.Sprite.Y - Game.Link.Y) <= 20;   // (it stops a step before Link: 18)
                     if (touch && !l.Touching && _blocking == null && l.Rest == 0) Start(l, blocking: true);
                     l.Touching = touch;
                 }
@@ -1150,7 +1153,7 @@ internal sealed partial class MapEventRunner
         public bool Done { get; private set; }
         public ScriptEvent Event => _event;
         /// <summary>It waits as asked (a Wait command), not stuck.</summary>
-        public bool Waiting => _wait > 0 || _waitingAttackPlan;
+        public bool Waiting => _wait > 0 || _waitingAttackPlan || _waitingActorCue;
 
         /// <summary>Stopped where it is: a fade it was making finished at once.</summary>
         public void Abort()
@@ -1160,6 +1163,7 @@ internal sealed partial class MapEventRunner
             _fadeTo = null;
             _until = null;
             _waitingAttackPlan = false;
+            _waitingActorCue = false;
             Done = true;
         }
 
@@ -1343,7 +1347,7 @@ internal sealed partial class MapEventRunner
 
         private void Run(EventCommand c)
         {
-            if (RunCombat(c)) return;
+            if (RunActorCue(c) || RunCombat(c)) return;
             var link = Game.Link;
             switch (c.Op)
             {

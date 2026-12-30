@@ -4,7 +4,7 @@ Start in **Database → Enemies → Attacks & AI** to create reusable patterns a
 
 Commands remain available for changes during the fight. **When entering the map** runs setup commands once on entry; those commands can target **This event's enemy**. New quick encounters inherit their database settings without requiring an AI setup command.
 
-The command library's **Enemy actions** group connects events to Enemy Studio variants, existing tactical AI, palettes, projectiles and named custom animations. With a separate controller event, begin with **Select an enemy on the map** or **Spawn an enemy or variant**, then use **Selected enemy**. Selection belongs to that running event, including common-event calls. An explicit event ID targets that event's live native enemy.
+The command library's **Enemy actions** group connects events to Enemy Studio variants, tactical AI, palettes and projectiles. **Animation & effects** works with enemy and ordinary event actors. With a separate controller event, begin with **Select an enemy on the map** or **Spawn an enemy or variant**, then use **Selected or spawned enemy** in the cue controls. Selection belongs to that running event, including common-event calls.
 
 An example ranged encounter:
 
@@ -29,7 +29,10 @@ An example ranged encounter:
 | Design enemy attack plan | Visual sequence of projectile formations, melee attacks and recovery phases; presets, replay, scrubbing and a movable target |
 | Stop enemy attack plan | Clear the plan's bullets and native shots, and restore its previous movement and appearance |
 | Change an enemy trait | Add, remove or clear existing Enemy Studio traits; Huge/Tiny are exclusive |
-| Play an enemy animation | Name from the target custom look; once/loop and optional wait |
+| Play an actor animation | Named custom art, captured native motion, or an individual native pose; once/loop and optional wait |
+| Flash an actor’s colors | Two temporary tints, frames per color, repetitions and optional wait |
+| Explode an actor | Native blast at the actor, with a choice to keep it or remove it for this visit |
+| Play a visual effect | Sparkles, sparks, dust or a named Database effect animation at an actor or tile |
 | Restore enemy control | Restore previous behavior, appearance and palettes; stop scripted attacks and animations |
 
 For multi-phase bullet hell and telegraphed melee, use the [visual attack planner](EnemyAttackPlans.md). Its **Control enemy movement** setting lets the plan own the fight or run alongside existing AI.
@@ -40,7 +43,9 @@ Speed 16 is one pixel per frame; 60 frames is one second. Pattern wind-up preced
 
 Palettes apply to indexed art, including borrowed walking pictures. Custom PNG looks use their image colors; edit those in the existing art tools. The palette preview source is a reference and does not change the target's appearance. Explicit palettes 0-7 target a row; -1 uses the actor's main palette, mapped onto a borrowed appearance's main palette.
 
-Animation names come from **Database > Enemies > Animations**, including borrowed variant looks. They do not name arbitrary original-game AI states. A missing animation leaves current playback alone. Looping animations cannot be waited for. Empty name stops playback; a single play restores the previous look when its frame durations finish.
+For a reaction sequence, start with **New event → Touch reaction**. Its Player touch page runs Show text, Flash an actor’s colors with Wait until finished enabled, then Explode an actor. To keep it gone on future visits, set a self switch and add a later page that requires that switch. Test draft starts a real game so you can walk into the actor and see the timing.
+
+**Play an actor animation** previews named animations from the actor’s **Database → Look**, including imported variant art. Captured native pictures come from the sprite API. Use an AI or movement command when the actor should change how it moves or attacks. A missing animation leaves current playback alone. Choose Restore the normal look to stop a loop. Single playback restores the previous look when its frames finish.
 
 Missing/dead targets and missing variants write a game-log diagnostic and leave other actors alone. Map-entry commands wait briefly for native initialization. A missed selection clears the previous target. Actor identity prevents a reused sprite slot from inheriting a dead enemy's controls. Changes affect individual live actors and never rewrite the source variant.
 

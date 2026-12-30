@@ -12,7 +12,7 @@ namespace Triforge.Api;
 /// Frames, a time in frames (60 a second); Target, whom it is about (below 0 this event, 0 Link, else an event's id);
 /// YesNo, 0 or 1; Event, an event's id; Field, a map of the game data's own; OwnItem, an item of the project's own.
 /// </summary>
-public enum ParamKind { Number, Switch, Variable, SwitchValue, SelfSwitch, Receipt, Item, Sprite, Sound, Music, Area, Entrance, Message, Common, Frames, Target, YesNo, Button, Weather, Balloon, Room, Event, Field, Follower, Equipment, OwnItem, EnemyTarget, EnemyType, EnemyTemplate, EnemyBehavior, EnemyShot, EnemyAim, EnemyTrait, TraitChange, EnemyTactic, EnemyAppearance, PaletteChange, EnemyPattern }
+public enum ParamKind { Number, Switch, Variable, SwitchValue, SelfSwitch, Receipt, Item, Sprite, Sound, Music, Area, Entrance, Message, Common, Frames, Target, YesNo, Button, Weather, Balloon, Room, Event, Field, Follower, Equipment, OwnItem, EnemyTarget, EnemyType, EnemyTemplate, EnemyBehavior, EnemyShot, EnemyAim, EnemyTrait, TraitChange, EnemyTactic, EnemyAppearance, PaletteChange, EnemyPattern, CueTarget }
 
 /// <summary>A command's number: its name, its kind, its range (numbers).</summary>
 public sealed record CommandParam(string Label, ParamKind Kind, int Min = 0, int Max = 9999, int Default = 0);
@@ -36,7 +36,7 @@ public static class EventCommands
     internal static Dictionary<int, string> OwnItemNames { get; } = new();
 
     /// <summary>The groups the commands are shown in, in the editor's order (each <see cref="CommandKind"/>'s Group is one of them).</summary>
-    public static readonly string[] Groups = { "Messages", "Flow", "Game progress", "Link", "The world", "Places & sprites", "Movement", "Enemy actions", "Sound & screen" };
+    public static readonly string[] Groups = { "Messages", "Flow", "Game progress", "Link", "The world", "Places & sprites", "Movement", "Enemy actions", EventCues.Group, "Sound & screen" };
 
     /// <summary>Every kind of command: its op, its name and help in words, its group, what each of its numbers is, and its text's label when it has one.</summary>
     public static readonly CommandKind[] All = new CommandKind[]
@@ -139,7 +139,7 @@ public static class EventCommands
         new("camera", "Scroll the camera", "Sound & screen", "The camera goes to a tile of this map (or back to Link), and the commands wait until it is there", new[]
             { new CommandParam("To (0: a tile, 1: back to Link)", ParamKind.Number, 0, 1), new CommandParam("X", ParamKind.Number, 0, 255, 8), new CommandParam("Y", ParamKind.Number, 0, 255, 7), new CommandParam("Speed (pixels a frame)", ParamKind.Number, 1, 8, 2) }),
         new("fade", "Fade the screen", "Sound & screen", "The screen goes dark, or comes back (the engine's grading)", new[] { new CommandParam("To", ParamKind.Number, 0, 1), new CommandParam("Frames", ParamKind.Frames, 1, 600, 30) }),
-    }.Concat(EventCombat.Commands).ToArray();
+    }.Concat(EventCombat.Commands).Concat(EventCues.Commands).ToArray();
 
     // the parts of blocks: shown in the list, made with their block
     /// <summary>The ops that are parts of a block and not kinds of their own (not in <see cref="All"/>): "else" of an "if", "when" of "choices", and the "end" closing any block.</summary>
@@ -205,6 +205,7 @@ public static class EventCommands
     public static string Describe(EventCommand c, EventBook book, Func<int, string> words = null)
     {
         if (EventCombat.Describe(c, book, words) is { } combat) return combat;
+        if (EventCues.Describe(c, book) is { } cue) return cue;
         string Sw(int n) => $"[{n:D4}{(book.SwitchName(n) is { Length: > 0 } s ? ": " + s : "")}]";
         string Var(int n) => $"[{n:D4}{(book.VariableName(n) is { Length: > 0 } s ? ": " + s : "")}]";
         string W(ParamKind k, int v) => words?.Invoke(((int)k << 16) | (v & 0xffff)) ?? v.ToString();

@@ -37,6 +37,7 @@ public sealed partial class MainWindow
     private string EnemyCommandProblem(EventCommand c)
     {
         if (EventCombat.Problem(c) is { } why) return why;
+        if (c.Op == "enemyanimation") return CueTargetProblem(c);
         if (c.Op == "enemyspawn" && !EnemyChoices(ParamKind.EnemyTemplate).Any(p => p.Item1 == c.Arg(0, (int)EnemyId.Octorok)))
             return "The enemy or Enemy Studio variant was deleted; choose an existing enemy";
         if (c.Op == "enemyappearance" && c.Arg(1) != -1 && !EnemyChoices(ParamKind.EnemyTemplate).Any(p => p.Item1 == c.Arg(1)))
@@ -45,26 +46,6 @@ public sealed partial class MainWindow
             && !EnemyChoices(ParamKind.EnemyTarget).Any(p => p.Item1 == c.Arg(0)))
             return "The target event needs a living enemy page with game behavior enabled";
         return null;
-    }
-
-    private Control EnemyAnimationField(string value, Action<string> changed)
-    {
-        var panel = new StackPanel { Spacing = 6 };
-        var name = new TextBox { Name = "EnemyAnimationName", Text = value ?? "", PlaceholderText = "Animation name; empty restores the normal look" };
-        name.TextChanged += (_, _) => changed(name.Text ?? "");
-        panel.Children.Add(name);
-        var names = _sprites?.All.Concat(_sprites.Variants).Where(s => s.Look != null).SelectMany(s => s.Look.Animations)
-            .Where(a => a.Frames.Count > 0).Select(a => a.Name).Distinct().OrderBy(s => s).ToArray() ?? Array.Empty<string>();
-        if (names.Length > 0)
-        {
-            panel.Children.Add(EventWindow.Note("Animations in this project. Choose a name belonging to the target enemy's look."));
-            var pick = new ComboBox { Name = "EnemyAnimationPicker", ItemsSource = names, SelectedItem = names.Contains(value) ? value : null,
-                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch };
-            pick.SelectionChanged += (_, _) => { if (pick.SelectedItem is string selected) name.Text = selected; };
-            panel.Children.Add(pick);
-        }
-        else panel.Children.Add(EventWindow.Note("No custom animations yet. Add frames and named animations in Database → Enemies → Animations, then use their names here."));
-        return panel;
     }
 
     internal List<(int, string)> TestEnemyChoices(ParamKind kind) => EnemyChoices(kind);

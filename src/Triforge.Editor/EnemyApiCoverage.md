@@ -12,7 +12,9 @@ The editor should use the existing API rather than invent parallel behavior syst
 | Native projectiles and prepared fireballs/bones | `Shot`, `ProjectileType.Spawn` | Projectile phase or Fire a projectile / Set repeating projectile attack |
 | Individual stats, size, palette, custom art and traits | `SpriteVariant`, `Actor.Scale`, `SpritePalettes`, `SpriteTraits` | Database enemy tuning / Enemy Studio; event variant selection |
 | Reusable attacks and encounter overrides | `EnemyCombatSettings`, `EnemyAttackPlan` | Database and event-page Attacks & AI |
-| Runtime appearance, palettes, traits and animations | Existing actor APIs | Enemy actions event commands |
+| Runtime appearance, palettes and traits | Existing actor APIs | Enemy actions event commands |
+| Named animations and captured native pictures | `DatabaseLook`, `SpritePictures` | Animation & effects → Play an actor animation |
+| Temporary actor colors and blast effects | `Trait.Tint`, `Game.Effects.BossExplosion`, `Glitter` | Flash an actor’s colors, Explode an actor, Play a visual effect |
 
 ## Gaps that need a usable authoring surface
 

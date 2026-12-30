@@ -231,6 +231,7 @@ internal sealed class EventActorType : ModSpriteType
     }
 
     internal static int LookOf(Sprite s) => s != null && s.IsAlive && s.ModType == Instance && s.Data<State>() is { } st ? st.Look : -1;
+    internal static bool Hidden(Sprite s) => s.ModType == Instance && s.Data<State>().Hidden;
 
     internal static int FacingOf(Sprite s) => s != null && s.IsAlive && s.ModType == Instance && s.Data<State>() is { } st ? st.Facing : -1;
 

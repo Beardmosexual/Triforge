@@ -25,7 +25,11 @@ internal static partial class SelfTest
         Check(EventCombat.Commands.All(k => EventCommands.Kind(k.Op) == k && EventCommands.Groups.Contains(k.Group)), "all enemy actions offered in the command library");
         var variant = w.SpritesModel.Duplicate(w.SpritesModel.All.First(s => s.Id == (int)EnemyId.Octorok));
         variant.Name = "Combat test Octorok";
-        variant.Look = new LookModel { Animations = { new() { Name = "Charge", Frames = { 0, 1 }, Times = { 12, 12 } } } };
+        variant.Look = new LookModel
+        {
+            Pictures = { Enumerable.Repeat(0xff44aaeeu, 256).ToArray(), Enumerable.Repeat(0xffeeaa44u, 256).ToArray() },
+            Animations = { new() { Name = "Charge", Frames = { 0, 1 }, Times = { 12, 12 } } },
+        };
         try
         {
             Check(w.TestEnemyChoices(ParamKind.EnemyTemplate).Any(p => p.Item1 == EventCombat.VariantOffset + variant.Variant && p.Item2.Contains(variant.Name)), "Enemy Studio variants appear by name");
@@ -36,15 +40,17 @@ internal static partial class SelfTest
             {
                 var c = EventCommands.Make(k.Op)[0];
                 if (c.Op == "enemyspawn") c.N[0] = EventCombat.VariantOffset + variant.Variant;
+                if (c.Op == "enemyanimation") { c.N[0] = EventCombat.Selected; c.T = "Charge"; }
                 w.TestCommandWindow = win =>
                 {
                     win.Show(); Dispatcher.UIThread.RunJobs();
                     if (c.Op == "enemyanimation")
                     {
-                        var picker = win.GetVisualDescendants().OfType<ComboBox>().Single(b => b.Name == "EnemyAnimationPicker");
-                        picker.SelectedItem = "Charge";
+                        var source = win.GetVisualDescendants().OfType<ComboBox>().Single(b => b.Name == "CueAnimationSource");
+                        source.SelectedItem = variant.Name + " · variant";
                         Dispatcher.UIThread.RunJobs();
-                        Check(win.GetVisualDescendants().OfType<TextBox>().Single(b => b.Name == "EnemyAnimationName").Text == "Charge", "animation name picked from project definitions");
+                        var picker = win.GetVisualDescendants().OfType<ListBox>().Single(b => b.Name == "CueAnimationList");
+                        Check(Equals(picker.SelectedItem, "Charge"), "the saved name is selected in the chosen variant’s animation catalog");
                     }
                     if (c.Op == "enemypalette")
                     {
