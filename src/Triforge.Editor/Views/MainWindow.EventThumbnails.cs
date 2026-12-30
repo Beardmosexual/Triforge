@@ -145,7 +145,9 @@ public sealed partial class MainWindow
     {
         string kind = puzzle ?? Subject(page,common);
         dc.DrawRectangle(Ui.MapBack,null,r,r.Width*.18,r.Width*.18);
-        if (puzzle == null && _spritePictures.GetValueOrDefault(StoryPortrait(page)) is {} portrait)
+        var portrait = page?.Sprite >= 0 ? _spritePreviews.GetValueOrDefault((page.Sprite, page.EnemyVariant))
+            : _spritePictures.GetValueOrDefault(StoryPortrait(page));
+        if (puzzle == null && portrait != null)
         {
             double scale = .85 * r.Width / Math.Max(portrait.Size.Width,portrait.Size.Height);
             var size = portrait.Size * scale;

@@ -95,8 +95,17 @@ public sealed partial class MainWindow
         int sprite = StoryPortrait(page);
         if (sprite >= 0)
         {
-            await LoadPortrait(sprite,target);
-            if (_spritePictures.GetValueOrDefault(sprite) != null) return;
+            if (page?.Sprite >= 0)
+            {
+                var picture = await SpritePreview(page.Sprite, page.EnemyVariant);
+                target.InvalidateVisual();
+                if (picture != null) return;
+            }
+            else
+            {
+                await LoadPortrait(sprite,target);
+                if (_spritePictures.GetValueOrDefault(sprite) != null) return;
+            }
         }
         if (source?.Id is not > 0 || string.IsNullOrEmpty(source.Map) || _storyCrops.ContainsKey(source.Id)) return;
         try

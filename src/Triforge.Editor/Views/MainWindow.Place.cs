@@ -447,30 +447,30 @@ public sealed partial class MainWindow
             bool all = Matches(family, find);
             var tiles = SpriteChoices.Where(s => s_spriteKinds.TryGetValue(s.Type, out var k) && kinds.Contains(k) && (all || Matches(s.Name, find)))
                 .Select(s => (Control)PlaceTile(new PlaceBrush(PlaceKind.Sprite, s.Type, s.Name), () => SpritePictureControl(s.Type))).ToList();
-            // the game data's own (the database's Duplicate): their type's picture, their name
+            // The database's variants keep their own look, colours and name.
             foreach (var v in _sprites?.Variants ?? new())
                 if (kinds.Contains(v.Kind) && (all || Matches(v.Name, find)))
-                    tiles.Add(PlaceTile(new PlaceBrush(PlaceKind.Sprite, VariantBrush + v.Variant, v.Name), () => SpritePictureControl(v.Id)));
+                    tiles.Add(PlaceTile(new PlaceBrush(PlaceKind.Sprite, VariantBrush + v.Variant, v.Name), () => SpritePictureControl(v.Id, v.Variant)));
             AddFamily(family, Ui.KindSprite, tiles);
         }
     }
 
-    private Control SpritePictureControl(int sprite)
+    private Control SpritePictureControl(int sprite, int variant = 0)
     {
         var holder = new Panel { Width = 46, Height = 46 };
-        if (_spritePictures.TryGetValue(sprite, out var known) && known != null)
+        if (_spritePreviews.TryGetValue((sprite, variant), out var known) && known != null)
         {
             holder.Children.Add(Fitted(known, known.PixelSize.Width, known.PixelSize.Height));
             return holder;
         }
         holder.Children.Add(Ui.Badge(Ui.Talk, Ui.KindSprite, 30));
-        _ = FillSprite(holder, sprite);
+        _ = FillSprite(holder, sprite, variant);
         return holder;
     }
 
-    private async Task FillSprite(Panel holder, int sprite)
+    private async Task FillSprite(Panel holder, int sprite, int variant)
     {
-        var bmp = await SpritePicture(sprite);
+        var bmp = await SpritePreview(sprite, variant);
         if (bmp == null) return;
         holder.Children.Clear();
         holder.Children.Add(Fitted(bmp, bmp.PixelSize.Width, bmp.PixelSize.Height));

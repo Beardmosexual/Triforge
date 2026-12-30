@@ -75,7 +75,9 @@ public sealed class EventMapPreview : Control
         var square = new Rect(at.X - tileSize / 2, at.Y - tileSize / 2, tileSize, tileSize);
         if (Actor != null)
         {
-            double scale = Math.Min(tileSize * 1.5 / Actor.Size.Width, tileSize * 2 / Actor.Size.Height);
+            // The actor image is already at its authored size in map pixels.
+            // Auto-fitting every actor to one tile concealed size differences.
+            double scale = display.Width / source.Width;
             context.DrawImage(Actor, new Rect(Actor.Size), new Rect(at.X - Actor.Size.Width * scale / 2,
                 square.Bottom - Actor.Size.Height * scale, Actor.Size.Width * scale, Actor.Size.Height * scale));
         }

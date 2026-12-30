@@ -307,12 +307,13 @@ public sealed partial class MainWindow
     // RPG Maker's event graphic: the game sprite drawn, its list
     private Control GraphicOf(EventWindow w, EventPage p)
     {
-        var img = new Image { Width = 96, Height = 96, Stretch = Stretch.Uniform };
+        var img = new Image { Name = "EventGraphicPreview", Width = 96, Height = 96, Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapInterpolationMode(img, Avalonia.Media.Imaging.BitmapInterpolationMode.None);
         var frame = new Border { Width = 112, Height = 112, CornerRadius = new CornerRadius(0), Background = new SolidColorBrush(Color.Parse("#150d12")), Child = img };
-        _ = ShowSprite(img, p.Sprite);
+        var caption = new TextBlock { Name = "EventGraphicCaption", Classes = { "muted" }, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Width = 230, VerticalAlignment = VerticalAlignment.Center };
+        _ = ShowSpritePreview(img, p, caption);
         var looks = new[] { (-1, "(none: an invisible event)") }.Concat(SpriteChoices.Select(c => (c.Type, c.Name))).ToList();
-        var list = WithFind(w, w.Choice(looks, p.Sprite, v => { if (p.Sprite != v) p.EnemyVariant = 0; p.Sprite = v; _ = ShowSprite(img, v); w.Rebuild(); }), looks, async v => await SpritePicture(v), "sprite");
+        var list = WithFind(w, w.Choice(looks, p.Sprite, v => { if (p.Sprite != v) p.EnemyVariant = 0; p.Sprite = v; w.Rebuild(); }), looks, async v => await SpritePreview(v), "sprite");
         var move = w.Choice(new[] { ((int)EventMove.Fixed, "Stays where it is"), ((int)EventMove.Random, "Walks about at random"), ((int)EventMove.TowardLink, "Comes toward Link"), ((int)EventMove.Route, "Follows its route") }, (int)p.Move, v => p.Move = (EventMove)v, true);
         var speed = w.Choice(new[] { (1, "Slow"), (2, "Normal"), (3, "Fast"), (4, "Very fast") }, p.Speed, v => p.Speed = v);
         var priority = w.Choice(new[] { ((int)EventPriority.Below, "Under Link (a rug: never in his way)"), ((int)EventPriority.Same, "Like Link (in his way)"), ((int)EventPriority.Above, "Over Link (a bird)") }, (int)p.Priority, v => p.Priority = (EventPriority)v);
@@ -328,7 +329,7 @@ public sealed partial class MainWindow
         var ai = w.Check("Plays the game's own behavior (its AI)", p.GameBehavior, v => { p.GameBehavior = v; foreach (var c in own) c.IsEnabled = !v; w.Rebuild(); });
         ToolTip.SetTip(ai, "Ticked: the game's sprite itself, moving, animating and fighting as in the game. Not ticked: the event's own figure, moved as chosen below, in Link's way (or not), never fighting.");
         return new StackPanel { Spacing = 8, Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { frame,
-            new TextBlock { Text = "The event itself in the world while this page is at work, drawn with that sprite's own graphics and colours, anywhere. Its commands start where it is.", Classes = { "muted" }, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Width = 230, VerticalAlignment = VerticalAlignment.Center } } }, list,
+            caption } }, list,
             ai, EventWindow.Row("Movement", move), routeRow, EventWindow.Row("Speed", speed), EventWindow.Row("Priority", priority), through, stepping, fixedFacing } };
     }
 
@@ -338,6 +339,7 @@ public sealed partial class MainWindow
     internal async Task<Avalonia.Media.Imaging.WriteableBitmap> SpritePicture(int sprite, int room = -1)
     {
         if (sprite < 0) return null;
+        int generation = _spritePreviewGeneration;
         int key = room < 0 ? sprite : StoryRoomPortrait(sprite, room);
         if (_spritePictures.TryGetValue(key, out var known)) return known;
         var px = await GameEngine.Run(() =>
@@ -363,6 +365,7 @@ public sealed partial class MainWindow
             }
             bmp = Bitmaps.From(pic);
         }
+        if (generation != _spritePreviewGeneration) return null;
         _spritePictures[key] = bmp;
         return bmp;
     }
@@ -373,28 +376,27 @@ public sealed partial class MainWindow
     /// yet are made, then the marks shown again.</summary>
     private IImage EventPicture(MapEvent ev)
     {
-        int sprite = ev.Source switch
+        var (sprite, variant) = ev.Source switch
         {
-            ScriptRef r when Script(r.Id) is { Pages.Count: > 0 } e => e.Pages[0].Sprite,
-            OverworldSprite s => s.Type,
-            RmSprite s when !s.IsOverlord => s.Type,
-            _ => -1,
+            ScriptRef r when Script(r.Id) is { Pages.Count: > 0 } e => (e.Pages[0].Sprite, e.Pages[0].EnemyVariant),
+            OverworldSprite s => (s.Type, s.Variant),
+            RmSprite s when !s.IsOverlord => (s.Type, s.Variant),
+            _ => (-1, 0),
         };
         if (sprite < 0) return null;
-        if (_spritePictures.TryGetValue(sprite, out var bmp)) return bmp;
-        _ = PictureThenMarks(sprite);
+        if (_spritePreviews.TryGetValue((sprite, variant), out var bmp)) return bmp;
+        _ = PictureThenMarks(sprite, variant);
         return null;
     }
 
-    private async Task PictureThenMarks(int sprite)
+    private async Task PictureThenMarks(int sprite, int variant)
     {
-        if (_picturesAsked.Contains(sprite)) return;
-        _picturesAsked.Add(sprite);
-        await SpritePicture(sprite);
+        if (!_picturesAsked.Add((sprite, variant))) return;
+        await SpritePreview(sprite, variant);
         ShowMarkers();
     }
 
-    private readonly HashSet<int> _picturesAsked = new();
+    private readonly HashSet<(int Sprite, int Variant)> _picturesAsked = new();
 
     private static readonly (int, string)[] kTriggers =
     {

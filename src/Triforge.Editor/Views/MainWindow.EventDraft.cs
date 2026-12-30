@@ -67,7 +67,7 @@ public sealed partial class MainWindow
         async Task Picture()
         {
             if (page.Sprite < 0) return;
-            var image = await SpritePicture(page.Sprite);
+            var image = await SpritePreview(page.Sprite, page.EnemyVariant);
             preview.Actor = image; preview.InvalidateVisual();
         }
         _ = Picture();

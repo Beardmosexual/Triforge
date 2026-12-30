@@ -1232,7 +1232,7 @@ public sealed partial class MainWindow : Window
         // Cancel: whatever the window could not put back, put back from the journal
         if (w.Ok) End(step); else await Revert(step);
         TilesetsChanged();
-        BuildPalette();   // (the database's own sprites, as they are now)
+        RefreshSpritePreviews();   // the database's current art, colours and size, including Cancel
         // the maps drawn again with the graphics as they are now
         if (w.Ok && step.Before.Count > 0 && _open != null) { foreach (var k in _drawn.Keys.ToList()) if (k != (_open.Kind, _open.Id)) _drawn.Remove(k); }
         ShowTitle();

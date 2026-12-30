@@ -210,10 +210,12 @@ public sealed partial class MainWindow
     private Control EventAppearanceHeading(EventPage page)
     {
         var picture = new Border { Width = 48, Height = 48, Margin = new Thickness(0, 0, 10, 0),
-            Child = page.Sprite >= 0 ? SpritePictureControl(page.Sprite) : Ui.Badge(Ui.Talk, Ui.KindEvent, 36) };
+            Child = page.Sprite >= 0 ? SpritePictureControl(page.Sprite, page.EnemyVariant) : Ui.Badge(Ui.Talk, Ui.KindEvent, 36) };
+        var caption = new TextBlock { Name = "EventAppearanceCaption", Text = "Loading appearance…", TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .85 };
+        _ = DescribeSpritePreview(caption, page);
         return new DockPanel { Children = { Docked(picture, Dock.Left), new StackPanel { Spacing = 3, Children = {
             new TextBlock { Text = "Appearance & movement", FontWeight = FontWeight.SemiBold },
-            new TextBlock { Text = page.Sprite >= 0 ? Events.SpriteName(page.Sprite) : "Invisible event", TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .85 }
+            caption
         } } } };
     }
 }
