@@ -20,6 +20,8 @@ internal static partial class SelfTest
         void Check(bool ok, string name) { if (!ok) throw new InvalidOperationException("Sprite previews: " + name); log($"PASS Sprite previews {++count:00}: {name}"); }
         void Settle() => Pump(Task.Delay(150));
         T Control<T>(Control root, string name) where T : Control => root.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+        bool Shows(Control root, WriteableBitmap bitmap) => root.GetVisualDescendants().OfType<Image>()
+            .Any(image => image.IsEffectivelyVisible && ReferenceEquals(image.Source, bitmap));
         void Click(Button b) { b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Settle(); }
         byte[] Pixels(WriteableBitmap bitmap)
         {
@@ -110,18 +112,30 @@ internal static partial class SelfTest
             {
                 id = book.NewEventId();
                 book.Events.Add(new() { Id = id, Name = "Preview test encounter", Map = w.EmptyProject ? EventBook.FieldKey(1) : EventBook.MapKey(false, 0x2c), X = 10, Y = 10,
-                    Pages = [new() { Sprite = sprite, EnemyVariant = variantId, GameBehavior = true }] });
+                    Pages = [new() { Sprite = sprite, EnemyVariant = variantId, GameBehavior = true }, new() { Sprite = other, SelfSwitch = "A", GameBehavior = true }] });
             });
             Pump(w.Open(map)); Settle();
             MapEvent Mark() => w.OpenEvents.Single(e => e.Source is ScriptRef r && r.Id == id);
+            ToggleButton EventRow() => w.GetVisualDescendants().OfType<ToggleButton>()
+                .Single(button => button.Name == "MapEventRow" && button.Tag is MapEvent { Source: ScriptRef reference } && reference.Id == id);
+            Border InspectorPortrait() => Control<Border>(w, "EventInspectorPortrait");
             Check(w.MarkersShown.Any(m => m.X == 10 && m.Y == 10 && ReferenceEquals(m.Picture, custom)),
                 "the actual map marker uses the custom enemy image and size");
             Click(Control<ToggleButton>(w, "MapEventCatalog")); w.TestSearch("Preview test enemy"); Settle();
-            Check(w.GetVisualDescendants().OfType<Image>().Any(i => i.IsEffectivelyVisible && ReferenceEquals(i.Source, custom)),
-                "the searchable placement palette displays the custom enemy's art");
+            Check(Shows(w, custom), "the searchable placement palette displays the custom enemy's art");
             Snap(w, Path.Combine(folder, "custom-enemy-palette.png"));
             w.TestSearch(""); Click(Control<ToggleButton>(w, "MapEventBrowse")); w.FocusMapEvent(Mark()); Settle();
+            Check(Shows(EventRow(), custom), "the event row displays the placed variant instead of the base sprite");
+            Check(Shows(InspectorPortrait(), custom) && Control<TextBlock>(w, "EventInspectorAppearance").Inlines
+                .OfType<Avalonia.Controls.Documents.Run>().Any(run => run.Text == "Preview test enemy · 200% size"),
+                "the inspector displays the selected variant's art, name and size");
             Snap(w, Path.Combine(folder, "custom-enemy-map.png"));
+            ToggleButton State(string label) => w.GetVisualDescendants().OfType<ToggleButton>().Single(b => Equals(b.Content, label));
+            Click(State("2 · Local switch A"));
+            Check(Shows(InspectorPortrait(), Preview(other)) && Shows(EventRow(), custom)
+                && w.MarkersShown.Any(m => m.X == 10 && m.Y == 10 && ReferenceEquals(m.Picture, custom)),
+                "the inspector shows the selected state while the browser and marker keep the first page");
+            Click(State("1 · Default"));
             w.TestEventWindow = win =>
             {
                 win.Show(); Settle();
@@ -138,11 +152,13 @@ internal static partial class SelfTest
             };
             Pump(w.EditEvent(Mark())); w.TestEventWindow = null;
             Edit(() => Variant().Size = 100); var smaller = Preview(sprite, variantId); Settle();
-            Check(w.MarkersShown.Any(m => m.X == 10 && m.Y == 10 && ReferenceEquals(m.Picture, smaller) && m.Picture.Size.Width == 12),
-                "applying database changes refreshes already-visible map markers");
+            Check(w.MarkersShown.Any(m => m.X == 10 && m.Y == 10 && ReferenceEquals(m.Picture, smaller) && m.Picture.Size.Width == 12)
+                && Shows(EventRow(), smaller) && Shows(InspectorPortrait(), smaller),
+                "applying database changes refreshes the already-visible map marker, event row and inspector");
             Pump(w.UndoStep(true)); Settle(); var restored = Preview(sprite, variantId);
-            Check(w.MarkersShown.Any(m => m.X == 10 && m.Y == 10 && ReferenceEquals(m.Picture, restored) && m.Picture.Size.Width == 24),
-                "Undo refreshes already-visible map markers");
+            Check(w.MarkersShown.Any(m => m.X == 10 && m.Y == 10 && ReferenceEquals(m.Picture, restored) && m.Picture.Size.Width == 24)
+                && Shows(EventRow(), restored) && Shows(InspectorPortrait(), restored),
+                "Undo refreshes the already-visible map marker, event row and inspector");
             Task<WriteableBitmap> pending = null;
             Edit(() => { pending = w.SpritePreview(sprite, 123456); Variant().Size = 150; });
             Pump(pending);

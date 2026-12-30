@@ -376,13 +376,7 @@ public sealed partial class MainWindow
     /// yet are made, then the marks shown again.</summary>
     private IImage EventPicture(MapEvent ev)
     {
-        var (sprite, variant) = ev.Source switch
-        {
-            ScriptRef r when Script(r.Id) is { Pages.Count: > 0 } e => (e.Pages[0].Sprite, e.Pages[0].EnemyVariant),
-            OverworldSprite s => (s.Type, s.Variant),
-            RmSprite s when !s.IsOverlord => (s.Type, s.Variant),
-            _ => (-1, 0),
-        };
+        var (sprite, variant) = EventSprite(ev);
         if (sprite < 0) return null;
         if (_spritePreviews.TryGetValue((sprite, variant), out var bmp)) return bmp;
         _ = PictureThenMarks(sprite, variant);

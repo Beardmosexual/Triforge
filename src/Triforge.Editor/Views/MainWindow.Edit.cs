@@ -162,10 +162,10 @@ public sealed partial class MainWindow
     {
         var look = kEventLook[ev.Kind];
         Control picture = Ui.Badge(kEventIcon[ev.Kind], look.Color, 52);
-        int sprite = ev.Source switch { OverworldSprite s => s.Type, RmSprite s when !s.IsOverlord => s.Type, ScriptRef r when Script(r.Id) is { Pages.Count: > 0 } e => e.Pages[0].Sprite, _ => -1 };
+        var (sprite, variant) = EventSprite(ev, CanEditEvents ? _editPage : 0);
         if (sprite >= 0)
         {
-            var holder = new Border { Width = 52, Height = 52, CornerRadius = new CornerRadius(12), Background = Ui.Island, Child = SpritePictureControl(sprite) };
+            var holder = new Border { Name = "EventInspectorPortrait", Width = 52, Height = 52, CornerRadius = new CornerRadius(12), Background = Ui.Island, Child = SpritePictureControl(sprite, variant) };
             picture = holder;
         }
         var acts = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Top };
@@ -516,11 +516,17 @@ public sealed partial class MainWindow
         _editHost.Children.Add(pages);
 
         var page = e.Pages[_editPage];
-        string looks = page.Sprite >= 0 ? Events.SpriteName(page.Sprite) : "nothing";
         string starts = kTriggers.FirstOrDefault(t => t.Item1 == (int)page.Trigger).Item2 ?? page.Trigger.ToString();
-        var summary = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Foreground = Ui.Muted };
+        var summary = new TextBlock { Name = "EventInspectorAppearance", TextWrapping = TextWrapping.Wrap, FontSize = 12.5, Foreground = Ui.Muted };
+        var appearance = new Avalonia.Controls.Documents.Run(page.Sprite >= 0 ? SpritePreviewCaption(page) : "nothing") { Foreground = Ui.Cream, FontWeight = FontWeight.Bold };
+        if (page.Sprite >= 0 && _sprites == null) _ = LoadAppearance();
+        async Task LoadAppearance()
+        {
+            await SpritePreview(page.Sprite, page.EnemyVariant);
+            appearance.Text = SpritePreviewCaption(page);
+        }
         summary.Inlines!.Add(new Avalonia.Controls.Documents.Run("Looks like "));
-        summary.Inlines.Add(new Avalonia.Controls.Documents.Run(looks) { Foreground = Ui.Cream, FontWeight = FontWeight.Bold });
+        summary.Inlines.Add(appearance);
         summary.Inlines.Add(new Avalonia.Controls.Documents.Run(" · Starts: "));
         summary.Inlines.Add(new Avalonia.Controls.Documents.Run(starts) { Foreground = Ui.Cream, FontWeight = FontWeight.Bold });
         _editHost.Children.Add(new Border { Background = Ui.Bg, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 7), Child = summary });

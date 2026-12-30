@@ -147,9 +147,8 @@ public sealed partial class MainWindow
                     new TextBlock { Text = ev.Title, TextWrapping = TextWrapping.Wrap },
                     new TextBlock { Text = note, TextWrapping = TextWrapping.Wrap, FontSize = 11.5, Opacity = .85 }
                 } };
-                int sprite = ev.Source switch { OverworldSprite s => s.Type, RmSprite s when !s.IsOverlord => s.Type,
-                    ScriptRef r when Script(r.Id) is { Pages.Count: > 0 } actorEvent => actorEvent.Pages[0].Sprite, _ => -1 };
-                var icon = new Border { Width = 32, Height = 36, Child = sprite >= 0 ? SpritePictureControl(sprite)
+                var (sprite, variant) = EventSprite(ev);
+                var icon = new Border { Width = 32, Height = 36, Child = sprite >= 0 ? SpritePictureControl(sprite, variant)
                     : Ui.Badge(kEventIcon[ev.Kind], kEventLook[ev.Kind].Color, 28), Margin = new Thickness(0, 2, 8, 0) };
                 var button = new ToggleButton { Name = "MapEventRow", Tag = ev, IsChecked = ev == _chosenEvent,
                     Content = new DockPanel { Children = { Docked(icon, Dock.Left), text } },

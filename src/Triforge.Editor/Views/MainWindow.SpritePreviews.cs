@@ -15,6 +15,22 @@ public sealed partial class MainWindow
     private Task<GameSheets> _previewSheetsLoading;
     private int _spritePreviewGeneration;
 
+    private (int Sprite, int Variant) EventSprite(MapEvent ev, int page = 0)
+    {
+        switch (ev.Source)
+        {
+            case ScriptRef reference when Script(reference.Id) is { Pages.Count: > 0 } script:
+                var appearance = script.Pages[Math.Clamp(page, 0, script.Pages.Count - 1)];
+                return (appearance.Sprite, appearance.EnemyVariant);
+            case OverworldSprite sprite:
+                return (sprite.Type, sprite.Variant);
+            case RmSprite sprite when !sprite.IsOverlord:
+                return (sprite.Type, sprite.Variant);
+            default:
+                return (-1, 0);
+        }
+    }
+
     internal Task<WriteableBitmap> SpritePreview(int sprite, int variant = 0)
     {
         if (sprite < 0) return Task.FromResult<WriteableBitmap>(null);
@@ -108,13 +124,18 @@ public sealed partial class MainWindow
         await DescribeSpritePreview(caption, page, true);
     }
 
+    private string SpritePreviewCaption(EventPage page)
+    {
+        var entry = VariantOf(page.EnemyVariant);
+        if (entry?.Id != page.Sprite) entry = _sprites?.All.FirstOrDefault(s => s.Id == page.Sprite);
+        return page.Sprite < 0 ? "Invisible event" : $"{entry?.Name ?? Engine.Events.SpriteName(page.Sprite)} · {entry?.Size ?? 100}% size";
+    }
+
     private async Task DescribeSpritePreview(TextBlock caption, EventPage page, bool detail = false)
     {
         await SpritePreview(page.Sprite, page.EnemyVariant);
-        var entry = VariantOf(page.EnemyVariant);
-        if (entry?.Id != page.Sprite) entry = _sprites?.All.FirstOrDefault(s => s.Id == page.Sprite);
-        caption.Text = page.Sprite < 0 ? "Invisible event" : $"{entry?.Name ?? "Event appearance"} · {entry?.Size ?? 100}% size"
-            + (detail ? "\nStill preview · Test draft to see movement." : "");
+        caption.Text = SpritePreviewCaption(page);
+        if (detail && page.Sprite >= 0) caption.Text += "\nStill preview · Test draft to see movement.";
     }
 
     private void RefreshSpritePreviews()
@@ -123,6 +144,7 @@ public sealed partial class MainWindow
         _spritePreviews.Clear(); _spritePreviewLoads.Clear();
         _spritePictures.Clear(); _portraitLoads.Clear(); _picturesAsked.Clear();
         BuildPalette();
+        if (_tab == SideTab.Edit && _chosenEvent != null) BuildEditPanel();
         ShowMarkers();
     }
 }
