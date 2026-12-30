@@ -307,7 +307,7 @@ internal static class ParallelWorlds
     {
         if (savegame_is_darkworld != 0 || (cur_palace_index_x2 & 0xff) != 0x14)
             return false;
-        savegame_has_master_sword_flags |= 0x20;
+        sram_progress_indicator_3 |= 0x20;   // the smith's partner is home
         dialogue_message_index = 0x9d;
         Misc.Main_ShowTextMessage();
         g_ram[0xF278] = 2;
