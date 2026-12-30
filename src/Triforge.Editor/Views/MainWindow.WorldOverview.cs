@@ -206,25 +206,41 @@ public sealed partial class MainWindow
         int key=field?FieldKey(m.Id):m.Id;
         var lower=_work.GetValueOrDefault(key)??LoadTiles(key);
         var upper=UpperOf(key);
-        int look=field?_project.Map(m.Id).Look:m.Id;
-        var own=field?OwnOf(m.Id):null;
         var types=field?_project.Tilesets?.FirstOrDefault(t=>t.Id==_project.Map(m.Id).Tileset)?.Types:null;
-        var ground=await MapPictureOf(field?EventBook.FieldKey(m.Id):EventBook.MapKey(false,m.Id));
-        var pixels=new Picture(ground.Width,ground.Height);ground.Bgra.CopyTo(pixels.Bgra,0);
-        var top=await GameEngine.UpperTiles(look,upper.Cast<int>().Where(t=>t>=0 && t<BookMap.OwnBase));
+        var pixels=await LayeredMapPicture(m.Id,field);
         var mask=new Picture(lower.GetLength(1),lower.GetLength(0));
         var blocked=new Dictionary<int,bool>();
         for(int y=0;y<mask.Height;y++)for(int x=0;x<mask.Width;x++)
         {
             int id=upper[y,x],t=lower[y,x];
-            if(id>=0 && (id>=BookMap.OwnBase?own?.Pictures.ElementAtOrDefault(id-BookMap.OwnBase):top.GetValueOrDefault(id)) is {} tile)
-                CompositeTile(pixels,tile,x*16,y*16);
             if(!blocked.TryGetValue(t,out bool solid))
                 blocked[t]=solid=t>=BookMap.OwnBase?types?.ElementAtOrDefault(t-BookMap.OwnBase)!=0:
                     t>=0 && t<_tiles.Count && _tiles.Types(t).Any(v=>v is not (0 or 0x40 or 0x48 or 0x4a or 0x4b));
             if(solid || _project.UpperSolid?.Contains(id)==true)MarkCollision(mask,x,y);
         }
         return (pixels,mask);
+    }
+
+    private async Task<Picture> LayeredMapPicture(int id, bool field)
+    {
+        var ground = await MapPictureOf(field ? EventBook.FieldKey(id) : EventBook.MapKey(false, id));
+        var upper = UpperOf(field ? FieldKey(id) : id);
+        if (ground == null || !upper.Cast<int>().Any(tile => tile >= 0)) return ground;
+
+        var art = new Picture(ground.Width, ground.Height);
+        ground.Bgra.CopyTo(art.Bgra, 0);
+        var native = await GameEngine.UpperTiles(field ? _project.Map(id).Look : id, upper.Cast<int>());
+        var own = field ? OwnOf(id) : null;
+        for (int y = 0; y < upper.GetLength(0); y++)
+            for (int x = 0; x < upper.GetLength(1); x++)
+            {
+                int tile = upper[y, x];
+                if (tile < 0) continue;
+                var pixels = tile is >= BookMap.OwnBase and < BookMap.KeptBase
+                    ? own?.Pictures.ElementAtOrDefault(tile - BookMap.OwnBase) : native.GetValueOrDefault(tile);
+                CompositeTile(art, pixels, x * 16, y * 16);
+            }
+        return art;
     }
     private static void MarkCollision(Picture p,int x,int y)
     {

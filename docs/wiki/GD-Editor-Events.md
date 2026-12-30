@@ -48,7 +48,7 @@ The event layer holds two sorts of things:
 | A person who talks | A villager who walks about at random; the action button shows a text |
 | A sign to read | An invisible event; the action button, facing it, shows a text |
 | A chest (an item, once) | Two pages. Page 1 plays the chest's sound, gives an item and turns self switch A on. Page 2, at work once A is on, says the chest is empty |
-| A door to elsewhere | Link walking onto it plays the door's sound and transfers him; change the transfer to the place it leads to |
+| A door to elsewhere | Link walking onto it plays the door sound and transfers him. Open the event and choose **Edit destination…** above its commands to set the arrival. |
 
 On the closed door of one of the game's houses, put the event on either half of the door: the door opens when Link pushes it, and he
 goes in. To bring him back, transfer him to the tile just under the door: he stands in the middle of the door, and it is open, as when the
@@ -238,7 +238,7 @@ A text uses the game's notation in square brackets, such as `[Name]`, `[2]`, `[3
 
 | Command | What it does |
 |---|---|
-| **Transfer Link** | Takes Link to a tile of an area, through an entrance, onto a tile of a room of the game, onto a tile of one of your own maps, or onto a tile of a room of a dungeon, a house or a cave you made; facing a direction, with the screen faded or not |
+| **Transfer Link** | Choose a **Destination type**, search by map name or ID, then click the arrival tile in the picture. **Zoom to arrival** gives a closer view. You can also enter **X** and **Y**, set **Facing on arrival**, and choose a **Transition**. A **Game entrance** supplies its own room and tile. |
 | **Memorize a place** | Keeps Link's map and tile in three variables, to go back there later |
 | **Go to a memorized place** | Takes Link to the place three variables hold, with the screen faded |
 | **Show a sprite** | A game sprite appears at the event's place or on a tile of the map; the commands can wait until it is beaten |
