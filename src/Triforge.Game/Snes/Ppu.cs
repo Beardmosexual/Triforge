@@ -272,6 +272,8 @@ namespace Triforge.Snes
             renderFlags = (byte)render_flags;
             renderPitch = (uint)pitch;
             renderBuffer = pixels;
+            extEntriesOf = default;
+            colorLineOf[0] = colorLineOf[1] = default;
             BeginMix();
             if (hudApart)
             {
@@ -1641,6 +1643,8 @@ namespace Triforge.Snes
         private const ushort ExtNone = 0xffff;   // an extended tilemap's entry with nothing (drawn transparent: the backdrop)
         private ushort[] extLine;
         private int extFirst, extWorldLeft;
+        private int[] extEntries = [];   // what extTileSource said, the same for the 8 lines of a row of tiles
+        private (bool Known, int Row, int Left, int First, bool RowInCore) extEntriesOf;
 
         private bool PatchExtRow(BgLayer bglayer, int yy, int tp0base, int tp1base, int shiftX)
         {
@@ -1650,21 +1654,28 @@ namespace Triforge.Snes
             bool rowInCore = wy >= wy0 && wy < wy0 + 224;
             extWorldLeft = wx0;
             extFirst = (wx0 + shiftX - extraLeftRight) >> 3;
+            var row = (true, wy >> 3, wx0, extFirst, rowInCore);
+            if (extEntries.Length != extLineLen)
+                extEntries = new int[extLineLen];
+            else if (extEntriesOf == row)
+                row = default;
             for (int n = 0; n < extLineLen; n++)
             {
                 int t = extFirst + n;
                 int slot = t & 63;
                 int tp = (slot < 32 ? tp0base : tp1base) + (slot & 31);
                 int wx = t << 3;
-                int e = -1;
-                if (extCoreToo || !(rowInCore && wx >= wx0 && wx < wx0 + 256))
-                    e = extTileSource(wx, wy);
+                if (row.Item1)
+                    extEntries[n] = extCoreToo || !(rowInCore && wx >= wx0 && wx < wx0 + 256) ? extTileSource(wx, wy) : -1;
+                int e = extEntries[n];
                 // (outside the SNES screen and outside every area the map knows - beyond an area's edge while the screen
                 // slides to the next one: nothing, not VRAM's tile, which wraps round to another part of the map)
                 extLine[n] = e >= 0 ? (ushort)e : rowInCore && wx >= wx0 && wx < wx0 + 256 ? vram[tp & 0x7fff] : ExtNone;
                 extBankLine[n] = e >= 0 && extBankSource != null ? extBankSource(wx, wy) : null;
                 extBankBlendLine[n] = extBankLine[n] != null && extBankBlend != null ? extBankBlend(wx + 4, wy) : 0;
             }
+            if (row.Item1)
+                extEntriesOf = row;
             return true;
         }
 
@@ -1724,6 +1735,9 @@ namespace Triforge.Snes
         /// <summary>World position of each layer's scroll this frame (BG1, BG2), as the game keeps it (BGnHOFS_copy2).</summary>
         public readonly int[] extBgWorldX = new int[2], extBgWorldY = new int[2];
         private ExtBgTile[] colorLine;
+        // each layer's row of tiles as ColorTileRow last found it, the same for its 8 lines
+        private readonly ExtBgTile[][] colorLines = new ExtBgTile[2][];
+        private readonly (bool Known, int Row, int First, bool Any)[] colorLineOf = new (bool, int, int, bool)[2];
         private readonly ushort[][] extBgColor = new ushort[2][];   // main, sub
         private int colorFirst, colorWorldLeft;
 
@@ -1784,6 +1798,14 @@ namespace Triforge.Snes
             colorFirst = (wx0 + shiftX - extraLeftRight) >> 3;
             bool any = false;
             int ty = wy >> 3;
+            if (colorLines[layer]?.Length != extLineLen)
+            {
+                colorLines[layer] = new ExtBgTile[extLineLen];
+                colorLineOf[layer] = default;
+            }
+            colorLine = colorLines[layer];
+            if (colorLineOf[layer] is { Known: true } of && of.Row == ty && of.First == colorFirst)
+                return of.Any ? colorLine : null;
             for (int n = 0; n < extLineLen; n++)
             {
                 ExtBgTile t = null;
@@ -1793,6 +1815,7 @@ namespace Triforge.Snes
                 colorLine[n] = t;
                 any |= t != null;
             }
+            colorLineOf[layer] = (true, ty, colorFirst, any);
             return any ? colorLine : null;
         }
 
