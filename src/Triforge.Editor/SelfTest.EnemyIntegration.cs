@@ -122,7 +122,9 @@ internal static partial class SelfTest
             runner.Use(new()); sram_progress_indicator = 2;
             Game.World.ModWorlds.Warp(null, 0x2c, 18, 12);
             for (int i = 0; i < 400 && !(main_module_index == 9 && submodule_index == 0 && i > 30); i++) Frame();
-            link_player_handler_state = 0; Game.Link.MaxHealth = Game.Link.Health = 160;
+            link_player_handler_state = 0;
+            // Health is clamped to capacity: establish capacity first, including in a fresh blank campaign.
+            Game.Link.MaxHealth = 160; Game.Link.Health = 160;
             foreach (var a in Game.Actors.Sprites.ToArray()) a.Remove(); Frame(2);
             Game.Graphics.FitSprites(assets); // Edited campaigns enable this on load; the isolated database fixture has no rom.json.
             GameDatabase.Apply(fixture);
@@ -160,9 +162,9 @@ internal static partial class SelfTest
             Check(trails.Any(k => garnish_type[k] == 9 && ReferenceEquals(GarnishGraphics.Of(k), bank)), "lightning trails keep their art after the projectile is removed");
             var state = ZeldaRtl.CaptureState(); GarnishGraphics.Reset(); ZeldaRtl.RestoreState(state);
             Check(trails.Any(k => GarnishGraphics.Of(k) != null), "trail graphics survive native state capture and restore");
-            int slot = trails.First(); garnish_type[slot] = 0;
-            int reused = Triforge.ZeldaGame.Sprite.GarnishAllocLimit(slot);
-            Check(reused == slot && GarnishGraphics.Of(reused) == null, "reused effect slots cannot retain an old projectile's graphics");
+            int slot = trails.FirstOrDefault(-1), reused = -1;
+            if (slot >= 0) { garnish_type[slot] = 0; reused = Triforge.ZeldaGame.Sprite.GarnishAllocLimit(slot); }
+            Check(slot >= 0 && reused == slot && GarnishGraphics.Of(reused) == null, "reused effect slots cannot retain an old projectile's graphics");
             foreach (var a in Game.Actors.Sprites.ToArray()) a.Remove(); Frame(2);
             var archer = Game.Sprites[SpriteId.BlueArcher].Spawn(Game.Link.X - 48, Game.Link.Y); Frame(2);
             archer.Behavior = Behaviors.All(Behaviors.Original, Behaviors.ShootAhead(Game.Projectiles[ProjectileId.Arrow], every: 12, speed: 64));
