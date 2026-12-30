@@ -87,6 +87,8 @@ public sealed partial class MainWindow
                     : "Click to inspect a tile. Drag to select an area. Right-click for actions at that spot."));
                 if (InRoomObjects)
                 {
+                    if (TerrainTools)
+                        _editHost.Children.Add(ContextAction(Ui.Pencil, "Paint this room  (T)", "Carve passages and paint walls, floors, pits and props.", () => SwitchWorkspace(1)));
                     _editHost.Children.Add(ContextAction(Ui.Door, "Doors & entrances", "Find wall doors and entrance pieces in Stamp.", ShowDoorTools));
                     _editHost.Children.Add(ContextAction(Ui.Block, "Dungeon objects", "Place pots, blocks, torches and traps.", () =>
                     {

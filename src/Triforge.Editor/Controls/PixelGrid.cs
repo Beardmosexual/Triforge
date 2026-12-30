@@ -117,6 +117,7 @@ public class PixelGrid : Control
     // A live terrain draft already contains the ground and canopy. Keep the real
     // bitmap untouched so cancelling never has to reconstruct a layer.
     internal PixelGrid PaintDraft { get; set; }
+    internal int RoomSnap { get; set; }
     public IImage Overlay { get => _overlay; set { _overlay = value; InvalidateVisual(); } }
     private IImage _overlay;
 
@@ -383,10 +384,11 @@ public class PixelGrid : Control
                 ctx.DrawRectangle(null, new Pen(new SolidColorBrush(Color.FromArgb(200, 255, 255, 255)), 1), at.Deflate(0.5));
                 return;
             }
+            if (RoomSnap > 1) h = new PixelPoint(h.X / RoomSnap * RoomSnap, h.Y / RoomSnap * RoomSnap);
             var r = new Rect((h.X + HoverOffset.X) * c, (h.Y + HoverOffset.Y) * c, _hoverSize.Width * c, _hoverSize.Height * c).Deflate(0.5);
             var tint = new SolidColorBrush(Color.FromArgb(40, 255, 255, 255));
             var outline = new Pen(new SolidColorBrush(Color.FromArgb(220, 255, 230, 80)), 1);
-            if (PaintDraft != null && _hoverSize.Width > 1) ctx.DrawEllipse(tint, outline, r);
+            if (PaintDraft != null && RoomSnap == 0 && _hoverSize.Width > 1) ctx.DrawEllipse(tint, outline, r);
             else ctx.DrawRectangle(tint, outline, r);
         }
     }

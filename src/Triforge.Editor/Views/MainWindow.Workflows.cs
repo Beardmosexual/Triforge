@@ -75,7 +75,7 @@ public sealed partial class MainWindow
         CanvasLayout.Click+=(_,_)=>ChangeLayout(true);
         _inspectorToggle.Click+=(_,_)=>{_collapsed=!_collapsed;ArrangeWorkspace();};
         ToolTip.SetTip(StampMode,"Use the tile palette and sample blocks from the map");
-        ToolTip.SetTip(PaintMode,"Paint terrain directly on this map (T)");
+        ToolTip.SetTip(PaintMode,"Paint terrain or carve dungeon walls, floors, pits and decorations directly on the map (T)");
         ToolTip.SetTip(GenerateMode,"Preview a field, connected world or rooms. Field tools select the lower layer.");
         ModeTab(StampMode,"#86ceff","M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z");
         ModeTab(PaintMode,"#86dfad","M9 13L18 3Q22 1 21 6L12 16ZM9 13C3 13 6 19 2 20Q12 23 12 16");
@@ -184,12 +184,13 @@ public sealed partial class MainWindow
         PaintMode.IsChecked=paint && !generating && !building;
         GenerateMode.IsChecked=GeneratorsOpen || generating;
         PaintMode.IsEnabled=GenerateMode.IsEnabled=TerrainTools;
-        _layouts.IsVisible=GeneratorsOpen || paint && !generating && !building;   // (nothing to arrange for the others)
+        bool roomPaint=paint && Shapes.RoomCanvas;
+        _layouts.IsVisible=GeneratorsOpen || paint && !generating && !building && !roomPaint;
         LibraryLayout.IsChecked=!_canvasFirst;
         CanvasLayout.IsChecked=_canvasFirst;
-        _inspectorToggle.IsVisible=_canvasFirst && paint && !generating && !building;
+        _inspectorToggle.IsVisible=_canvasFirst && paint && !generating && !building && !roomPaint;
         _inspectorToggle.Content=_collapsed?"Show settings":"Hide settings";
-        bool bottom=_canvasFirst && !building && !generating && (paint||GeneratorsOpen);
+        bool bottom=_canvasFirst && !building && !generating && !roomPaint && (paint||GeneratorsOpen);
         _paintHost.IsVisible=!bottom || paint && !_collapsed;
         ArrangeDock();
         _shelf.Child=null;
@@ -197,7 +198,7 @@ public sealed partial class MainWindow
         if(paint)
         {
             Shapes.CompactActions.IsVisible = bottom && _collapsed;
-            Shapes.ArrangePalette(_canvasFirst);
+            if (!roomPaint) Shapes.ArrangePalette(_canvasFirst);
             if(bottom)
             {
                 _pinsRow.Children.Clear();

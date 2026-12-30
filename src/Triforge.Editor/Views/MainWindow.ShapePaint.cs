@@ -15,9 +15,9 @@ public sealed partial class MainWindow
     internal ShapeWindow Shapes;
     private Button ShapeButton()
     {
-        var b = new Button { Content=new TextBlock {Text="Paint terrain  ·  T",Foreground=Ui.GoldInk,FontWeight=FontWeight.Bold}, Classes={"accent"},
+        var b = new Button { Content=new TextBlock {Text=InRoomObjects?"Paint room  ·  T":"Paint terrain  ·  T",Foreground=Ui.GoldInk,FontWeight=FontWeight.Bold}, Classes={"accent"},
             HorizontalAlignment=HorizontalAlignment.Stretch, HorizontalContentAlignment=HorizontalAlignment.Center, Margin=new Thickness(4,2,4,4) };
-        ToolTip.SetTip(b,"Choose a material and paint on the map. Turn off Apply each stroke to refine a draft.");
+        ToolTip.SetTip(b,InRoomObjects?"Carve walls and paint floors, railings, pits and furniture on the room.":"Choose a material and paint on the map. Turn off Apply each stroke to refine a draft.");
         b.Click += (_,_)=> StartPaint();
         return b;
     }
@@ -180,6 +180,12 @@ public sealed partial class MainWindow
             if(_room && w.HasHomeLinks(w._open.Id) && w._ro.Get(w._open.Id).LayoutByte==0)
                 CanvasMap.Scale=2.25;
             CanvasMap.Bitmap=Bitmaps.From(_original);
+            if (RoomCanvas)
+            {
+                ApplyButton=ActionButton("Apply room",()=>_w.ApplyPaint(false));
+                PaintPanel=RoomPaintPanel();
+                return;
+            }
             if (_room) RoomStyles(); else { if (w.UpperPainting) _=w.Painted; AreaStyles(); }
             if(!_room && CustomField)_styles.InsertRange(Math.Min(2,_styles.Count),["Hills & ramps","Waterfalls","Bridges & tunnels","Structures","Wilderness","Biome brush","Blend biomes","Erase vegetation","Reset ground","Blend terrain","Shuffle vegetation"]);
             if(inline)

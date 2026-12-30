@@ -236,6 +236,8 @@ internal static partial class SelfTest
         void PaintShape(string style,int shape,PixelPoint a, PixelPoint z,string file,bool apply)
         {
             var action=w.ShapePaint(); Pause(); var win=w.Shapes;
+            if(action.IsFaulted)action.GetAwaiter().GetResult();
+            if(win==null)log("Shape unavailable: "+w.StateText);
             Check(win!=null,"Shape dialog");
             win.Material.SelectedItem=style;
             Check(win.Style==style,"Choose "+style);

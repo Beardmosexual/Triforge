@@ -426,13 +426,14 @@ public sealed partial class MainWindow
     }
 
     // (alsoRoom, alsoDo: another room changed in the same step - a door's other face)
-    private async Task RoomChangeNow(Func<Work, bool> change, string what = null, int alsoRoom = -1, Action alsoDo = null, bool includeBrushes = false)
+    private async Task RoomChangeNow(Func<Work, bool> change, string what = null, int alsoRoom = -1, Action alsoDo = null, bool includeBrushes = false, bool includeTables = false)
     {
         if (!InRoomObjects) return;
         int room = _open.Id;
         var w = ReadWork(room);
         var before = Begin(what ?? "Change " + _open.Name, alsoRoom >= 0 && alsoRoom != room ? new[] { $"ro:{room}", $"rm:{room}", $"ro:{alsoRoom}" } : new[] { $"ro:{room}", $"rm:{room}" }, session: false);
         if (includeBrushes) before.Before["decor"] = _decor.ToJson();
+        if (includeTables) before.Before["tables"] = _tables.Snapshot();
         if (!change(w)) return;
         // the work into the shape, the chests' contents and the pots' secrets
         var chests = new List<RmChest>();

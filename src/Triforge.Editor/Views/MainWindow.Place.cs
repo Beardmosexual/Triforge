@@ -100,8 +100,9 @@ public sealed partial class MainWindow
             if (room) _paletteHost.Children.Add(ShapeButton());
             if(room)
             {
-                var furnish=new Button {Content="Furnish room…",HorizontalAlignment=HorizontalAlignment.Stretch,
+                var furnish=new Button {Content="Room presets & furniture…",HorizontalAlignment=HorizontalAlignment.Stretch,
                     HorizontalContentAlignment=HorizontalAlignment.Center,Margin=new Thickness(4,0,4,4)};
+                ToolTip.SetTip(furnish,"Choose a furniture layout, pillared hall, walled chamber, or pot cluster.");
                 furnish.Click+=(_,_)=>_ = ShapePaint("Furnish room");
                 _paletteHost.Children.Add(furnish);
                 if(HasHomeLinks(_open.Id))_paletteHost.Children.Add(HomeNavigation(_open.Id));

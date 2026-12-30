@@ -55,6 +55,7 @@ public sealed partial class MainWindow
         shape.Blocks = r.Blocks.Select(b => (ushort)b).ToList();
         shape.Torches = r.Torches.Select(t => (ushort)t).ToList();
         _ro.PutExtra(r.Id, shape);
+        if(r.PitsHurt)_tables.SetPitsHurt(r.Id,true);
         byte[] spr = Convert.FromHexString(r.Sprites ?? "00FF"), sec = Convert.FromHexString(r.Secrets ?? "FFFF");
         var sprites = new List<RmSprite>();
         for (int p = 1; p + 2 < spr.Length && spr[p] != 0xff; p += 3) sprites.Add(new RmSprite(spr[p], spr[p + 1], spr[p + 2]));
@@ -72,6 +73,7 @@ public sealed partial class MainWindow
         var s = _ro.Get(r.Id);
         r.Relief = CaveGrowth.Retain(r.Relief,s);
         r.Data = Convert.ToHexString(s.Encode(out _));
+        r.PitsHurt = _tables.PitsHurt(r.Id);
         r.Blocks = s.Blocks.Select(b => (int)b).ToList();
         r.Torches = s.Torches.Select(t => (int)t).ToList();
         r.Header = Convert.ToHexString(_props.Header(r.Id));

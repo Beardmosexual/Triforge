@@ -31,7 +31,7 @@ public sealed partial class MainWindow
         private void HillSettings()
         {
             HillTool.IsVisible=ShowSlopes.IsVisible=RebuildHills.IsVisible=Hills;
-            RebuildHills.IsEnabled=_w._decor.Depth.GetValueOrDefault(_w.DepthKey)?.Values.Any(m=>Elevation(m).Level>0)==true;
+            RebuildHills.IsEnabled=Hills && _w._decor.Depth.GetValueOrDefault(_w.DepthKey)?.Values.Any(m=>Elevation(m).Level>0)==true;
             TerraceHeight.IsVisible=Hills && HillTool.SelectedIndex==AutoTerrace;
             if(!Hills)return;
             _amount.IsVisible=_density.IsVisible=_shuffle.IsVisible=_protect.IsVisible=false;

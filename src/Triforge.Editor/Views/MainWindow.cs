@@ -314,6 +314,18 @@ public sealed partial class MainWindow : Window
             ShowOverview();
             return;
         }
+        if (Environment.GetCommandLineArgs().FirstOrDefault(s=>s.StartsWith("--paint-room=")) is {} startRoom &&
+            int.TryParse(startRoom.Split('=').Last(),System.Globalization.NumberStyles.HexNumber,null,out int paintRoom) &&
+            _ro.Has(paintRoom) && Find(Maps,MapKind.Room,paintRoom) is {} painting)
+        {
+            TerrainTools=true;
+            await Open(painting);
+            SetLayer(EditLayer.Lower);
+            await ChangeWorkspace(1);
+            _mapScroll.UpdateLayout();
+            FitMap();
+            return;
+        }
         if(!SelfTesting && first!=null && Environment.GetCommandLineArgs().Contains("--build-pieces"))
         {
             TerrainTools=true;
@@ -1110,7 +1122,7 @@ public sealed partial class MainWindow : Window
                 if (cancelPlacement) { _brushPiece = null; SetTool(PaintTool.Select); _state.Text = "Placement cancelled."; }
                 ClearSelection(); ShowGuides(); UpdateGhost(); UpdateHint(); e.Handled = true; return;
             }
-            if (TerrainTools && e.Key == Key.T && (CanPaint || InRoomObjects) && !EventsOn) { StartPaint(); e.Handled = true; return; }
+            if (TerrainTools && e.Key == Key.T && (InRoomObjects || CanPaint && !EventsOn)) { SwitchWorkspace(1); e.Handled = true; return; }
             if (TerrainTools && e.Key == Key.J && InRoomObjects && !EventsOn) { _ = CaptureGroup(); e.Handled = true; return; }
             if (TerrainTools && e.Key == Key.J && CanPaint && !EventsOn) { _ = BuildBrush(); e.Handled = true; return; }
             if (e.Key == Key.F8) { _ = EditDatabase(); e.Handled = true; }

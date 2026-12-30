@@ -24,15 +24,25 @@ public sealed partial class MainWindow
     {
         HideGenerators();
         if (!TerrainTools) { SetTool(PaintTool.Terrain); return; }
-        if (InRoomObjects || style is "Generate village" or "Populate enemies")
+        if (InRoomObjects && style != null || style is "Generate village" or "Populate enemies")
         {
             _ = ShapePaint(style);
             return;
         }
-        if (Shapes!=null || _painting || _picking || !CanPaint || EventsOn || _after || _mirrorView || _typesView) return;
+        if (Shapes!=null || _painting || _picking || !CanPaint && !InRoomObjects || EventsOn || _after || _mirrorView || _typesView) return;
+        if (InRoomObjects)
+        {
+            int layer = Math.Max(0,_roomLayer);
+            if (_openPicture == null || _roomDrawing > 0 || _pieces.Count == 0) { _state.Text="Wait for the room to finish loading."; return; }
+            if (_layerHidden[layer] || _layerLocked[layer]) { _state.Text="Show and unlock this layer to paint."; return; }
+            ClearSelection();
+            SetTool(PaintTool.Select);
+            _map.Floating=null;
+        }
         var draft = Shapes = new ShapeWindow(this,inline:true,build:build,generator:style is "Wilderness" or "Polish field"?style:null);
-        draft.ConfigurePaint(style ?? _lastMaterial, previous);
-        if (style == null && draft.BrushKey == _lastMaterial && _lastBrush is {} brush)
+        if (draft.RoomCanvas) { _state.Text=""; draft.UpdateRoomCursor(); }
+        else draft.ConfigurePaint(style ?? _lastMaterial, previous);
+        if (!draft.RoomCanvas && style == null && draft.BrushKey == _lastMaterial && _lastBrush is {} brush)
         {
             if (draft.Shape.IsEnabled) draft.Shape.SelectedIndex = brush.Shape;
             draft._size.Value = brush.Size;
@@ -81,13 +91,15 @@ public sealed partial class MainWindow
     {
         if (_committingPaint || _preparingPaint || Shapes is not { Inline:true } draft) return;
         draft.ClearBuildingPreview();
-        if (!draft.AreaGenerator && !draft.BuildWorkspace)
+        if (draft.RoomCanvas) draft.ClearRoomPreview();
+        if (!draft.AreaGenerator && !draft.BuildWorkspace && !draft.RoomCanvas)
         {
             _lastMaterial = draft.BrushKey;
             _lastBrush = (draft.Shape.SelectedIndex, draft._size.Value, draft._density.Value, draft._instant.IsChecked);
         }
         Shapes=null;
         _map.PaintDraft=null;
+        _map.RoomSnap=0;
         (draft.CanvasMap.Overlay as IDisposable)?.Dispose();
         _map.HoverOffset=default;
         _paintBar.Children.Remove(draft.PaintBar);
@@ -107,6 +119,12 @@ public sealed partial class MainWindow
     private void PaintKey(KeyEventArgs e)
     {
         if (Shapes is not {Inline:true} draft || _committingPaint || _preparingPaint) return;
+        if(draft.RoomCanvas && Typing(e.Source) && e.Key!=Key.Escape)return;
+        if(draft.RoomCanvas && e.Key==Key.C && e.KeyModifiers==KeyModifiers.None)
+        { draft.ToggleRoomCollision(); e.Handled=true; return; }
+        if(draft.RoomCanvas && e.Key==Key.O && !draft.RoomEllipseAllowed)return;
+        if(draft.RoomCanvas && e.Key==Key.Y && e.KeyModifiers.AsCtrl()==KeyModifiers.Control)
+        { draft.RoomHistory(false); e.Handled=true; return; }
         if(e.Key==Key.Tab && _inspectorToggle.IsVisible && !Typing(e.Source)){_collapsed=!_collapsed;ArrangeWorkspace();}
         else if(e.Key==Key.Escape && Typing(e.Source)) _map.Focus();   // (out of the field; the draft stays)
         else if(e.Key==Key.Escape) _=AskCancelDraft();
@@ -140,6 +158,17 @@ public sealed partial class MainWindow
         if(Shapes!=draft || pending!=draft.Pending || _committingPaint || _preparingPaint || !undo && !redo && !draft.ApplyButton.IsEnabled)return;
         var node=_open;
         var root=((Panel)Content).Children[0];
+        if(draft.RoomCanvas)
+        {
+            _preparingPaint=true;
+            root.IsEnabled=false;
+            bool applied=false;
+            try { applied=await draft.ApplyRoomPaint(); }
+            catch(Exception ex) { OnError(ex); }
+            finally {root.IsEnabled=true; _preparingPaint=false;}
+            if(applied) LeavePaint();
+            return;
+        }
         ShapeReady ready=null;
         if(!undo && !redo && !InRoomObjects)
         {
@@ -178,14 +207,17 @@ public sealed partial class MainWindow
         private readonly Dictionary<string,Action<bool>> _tints=new();
         internal readonly CheckBox _instant=new(){Content="Apply each stroke",IsChecked=true};
         internal readonly Dictionary<string,ToggleButton> _quick=new();
-        internal bool NeedsReview => HasDraft || Output.Count>0 && !Instant;
-        internal bool Instant=>_instant.IsVisible && _instant.IsChecked==true && !Refining;
-        internal string MapHint=>Building && HouseTool.SelectedIndex>=13?"Drag to build · Right-drag to remove pieces · Enter apply · Esc cancel":Building?"Click to place · Drag to size · Right-click to remove · Enter apply · Esc cancel":
+        internal bool NeedsReview => RoomCanvas ? RoomDirty || Drawing : HasDraft || Output.Count>0 && !Instant;
+        internal bool Instant=>!RoomCanvas && _instant.IsVisible && _instant.IsChecked==true && !Refining;
+        internal string MapHint=>RoomCanvas ? _roomCompare.IsChecked==true ? "Viewing the original room · Click Original again to resume painting" :
+            "Drag to paint · Right-drag to reverse · Ctrl+Z undo · Enter apply · Esc cancel" :
+            Building && HouseTool.SelectedIndex>=13?"Drag to build · Right-drag to remove pieces · Enter apply · Esc cancel":Building?"Click to place · Drag to size · Right-click to remove · Enter apply · Esc cancel":
             Polishing?"Review the field · Enter apply · Esc cancel":Instant ? $"{BrushLabel} · Drag to paint · Ctrl+Z undo · Esc finish" :
             $"{BrushLabel} · Drag to add · Right-drag to subtract · Enter apply · Esc cancel";
 
         internal void UndoPaint()
         {
+            if (RoomCanvas) { RoomHistory(true); return; }
             if(_undo.Count>0 || !Instant) UndoMask();
             else _w.PaintCommit=_w.FinishPaint(true,true);
         }

@@ -92,7 +92,7 @@ public sealed partial class MainWindow
     private void Hovered(PixelPoint? c)
     {
         _hoverCell = c;
-        HoverItem(c);
+        if (Shapes is not {RoomCanvas:true}) HoverItem(c);
         if (c is { } p)
         {
             string name = ThingName(c);
@@ -111,6 +111,7 @@ public sealed partial class MainWindow
     {
         StandardCursorType t;
         if (_map.Panning || _space) t = StandardCursorType.Hand;
+        else if (Shapes is { RoomCanvas:true }) t=StandardCursorType.Cross;
         else if (_tool == PaintTool.Select && _hoverCell is { } hc && HandleAt(hc) is { } hd) t = HandleCursor(hd);
         else if (_tool == PaintTool.Select) t = ThingName(_hoverCell) != null || InSelection(_hoverCell) ? StandardCursorType.SizeAll : StandardCursorType.Arrow;
         else if (_alt) t = StandardCursorType.DragCopy;

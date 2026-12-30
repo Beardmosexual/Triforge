@@ -236,6 +236,8 @@ internal sealed class BookRoom
     public List<int> Torches { get; set; } = new();
     /// <summary>The high bytes of its hole's and stairs' rooms (-1: the room's own bank).</summary>
     public int[] TravelHigh { get; set; } = { -1, -1, -1, -1, -1 };
+    // The room registry rebuilds the game's pit table when it installs custom rooms.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool PitsHurt { get; set; }
 
     /// <summary>The room as the game takes it.</summary>
     public RoomDefinition Definition()
@@ -243,6 +245,7 @@ internal sealed class BookRoom
         byte[] data = Convert.FromHexString(Data ?? "0000FFFFFFFFF0FFFFFF"), hdr = Convert.FromHexString(Header ?? new string('0', 28));
         byte[] spr = Convert.FromHexString(Sprites ?? "00FF"), sec = Convert.FromHexString(Secrets ?? "FFFF");
         var d = RoomDefinition.Decode(data, 0, hdr, 0, spr, 0, sec, 0);
+        d.PitsHurt = PitsHurt;
         foreach (var c in Chests) if (c.Length >= 2) d.Chests.Add(new RoomChest((ReceiptId)c[0], c[1] != 0));
         foreach (int b in Blocks) d.Blocks.Add(RoomBlock.FromStored((ushort)b));
         foreach (int t in Torches) d.Torches.Add(RoomTorch.FromStored((ushort)t));
