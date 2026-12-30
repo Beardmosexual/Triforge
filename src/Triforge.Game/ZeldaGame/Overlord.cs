@@ -641,11 +641,22 @@ public static partial class Overlord
         byte_7E0FB6 = 0;
         int j = Misc.GetRandomNumber() & 15;
         tmp_counter = kAllDirectionMetalBallFactory_Idx[j];
+        bool projectRoom = !RoomStore.IsGameRoom(dungeon_room_index);
+        byte markerX = Get_overlord_x_lo(k), markerY = Get_overlord_y_lo(k);
         Set_overlord_x_lo(k, kAllDirectionMetalBallFactory_X[j]);
-        Set_overlord_x_hi(k, byte_7E0FB0);
         Set_overlord_y_lo(k, kAllDirectionMetalBallFactory_Y[j]);
-        Set_overlord_y_hi(k, (byte)(byte_7E0FB1 + 1));
+        if (!projectRoom)
+        {
+            Set_overlord_x_hi(k, byte_7E0FB0);
+            Set_overlord_y_hi(k, (byte)(byte_7E0FB1 + 1));
+        }
         Overlord_SpawnCannonBall(k, 0);
+        if (projectRoom)
+        {
+            // Fire from the walls in the marker's quadrant and retain the marker for the next shot.
+            Set_overlord_x_lo(k, markerX);
+            Set_overlord_y_lo(k, markerY);
+        }
     }
 
     public static void Overlord03_VerticalCannon(int k)

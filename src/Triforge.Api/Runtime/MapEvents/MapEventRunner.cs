@@ -692,18 +692,20 @@ internal sealed partial class MapEventRunner
         // movement, in Link's way), not a live sprite of the game that would fight and show in the colours of the place
         if (p != null && p.Sprite >= 0)
         {
+            bool fieldFigure = l.Event.Map.StartsWith("map:", StringComparison.Ordinal) && SpritePlacementArt.UseFieldFigure((SpriteId)p.Sprite);
+            bool native = p.GameBehavior && !fieldFigure;
             var (ox, oy) = Origin(l.Event.Map);
             try
             {
-                l.Sprite = p.GameBehavior
+                l.Sprite = native
                     ? SpawnNativeEventActor(l, p, ox + l.Event.X * 16, oy + l.Event.Y * 16)
-                    : EventActorType.Put(p.Sprite, p, ox + l.Event.X * 16, oy + l.Event.Y * 16);
-                if (!p.GameBehavior && stands is { } at && l.Sprite is { } moved && moved.Data<EventActorType.State>() is { } st)
+                    : EventActorType.Put(p.Sprite, p, ox + l.Event.X * 16, oy + l.Event.Y * 16, fieldFigure);
+                if (!native && stands is { } at && l.Sprite is { } moved && moved.Data<EventActorType.State>() is { } st)
                 {
                     (moved.X, moved.Y) = at;
                     if (!st.FixedFacing) st.Facing = faced;
                 }
-                (l.Slot, l.Type, l.Age) = p.GameBehavior && l.Sprite != null ? (l.Sprite.Slot, p.Sprite, 0) : (-1, -1, 0);
+                (l.Slot, l.Type, l.Age) = native && l.Sprite != null ? (l.Sprite.Slot, p.Sprite, 0) : (-1, -1, 0);
                 if (Trace) Game.Log.Write("Events", $"Event {l.Event.Name}: look 0x{p.Sprite:X2} put, slot {l.Sprite?.Slot} (map {_map}, frame {Game.Memory.frame_counter})");
             }
             catch (Exception ex) { Game.Log.Error("Events", $"Event {l.Event.Name}: its look: {ex.Message}"); }

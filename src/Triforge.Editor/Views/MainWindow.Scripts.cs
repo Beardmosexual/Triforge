@@ -317,10 +317,12 @@ public sealed partial class MainWindow
         var looks = new[] { (-1, "(none: an invisible event)") }.Concat(SpriteChoices.Select(c => (c.Type, c.Name))).ToList();
         var list = WithFind(w, w.Choice(looks, p.Sprite, v => { if (p.Sprite != v) p.EnemyVariant = 0; p.Sprite = v; w.Rebuild(); }), looks, async v => await SpritePreview(v), "sprite");
         var move = w.Choice(new[] { ((int)EventMove.Fixed, "Stays where it is"), ((int)EventMove.Random, "Walks about at random"), ((int)EventMove.TowardLink, "Comes toward Link"), ((int)EventMove.Route, "Follows its route") }, (int)p.Move, v => p.Move = (EventMove)v, true);
+        bool fieldFigure = ev.Map.StartsWith("map:", StringComparison.Ordinal) && SpritePlacementArt.UseFieldFigure((SpriteId)p.Sprite);
         var speed = w.Choice(new[] { (1, "Slow"), (2, "Normal"), (3, "Fast"), (4, "Very fast") }, p.Speed, v => p.Speed = v);
         var priority = w.Choice(new[] { ((int)EventPriority.Below, "Under Link (a rug: never in his way)"), ((int)EventPriority.Same, "Like Link (in his way)"), ((int)EventPriority.Above, "Over Link (a bird)") }, (int)p.Priority, v => p.Priority = (EventPriority)v);
         var through = w.Check("Through (walls and Link do not stop it)", p.Through, v => p.Through = v);
-        var stepping = w.Check("Stepping (its steps shown standing)", p.Stepping, v => p.Stepping = v);
+        var stepping = w.Check("Stepping (its steps shown standing)", p.Stepping && !(fieldFigure && p.GameBehavior),
+            v => { if (fieldFigure) p.GameBehavior = false; p.Stepping = v; });
         var fixedFacing = w.Check("Fixed facing", p.FixedFacing, v => p.FixedFacing = v);
         ToolTip.SetTip(fixedFacing, "It keeps facing the same way as it moves");
         var routeSummary = new TextBlock { Text = EventRoute.Short(p.Route ?? new(), 4), Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap };
@@ -328,12 +330,14 @@ public sealed partial class MainWindow
         routeButton.Name = "EditPageRoute";
         var routeRow = new StackPanel { Spacing = 4, IsVisible = p.Move == EventMove.Route, Children = { routeButton, routeSummary } };
         var own = new Control[] { move, speed, priority, through, stepping, fixedFacing, routeButton };
-        foreach (var c in own) c.IsEnabled = !p.GameBehavior;
+        foreach (var c in own) c.IsEnabled = fieldFigure || !p.GameBehavior;
         var ai = w.Check("Plays the game's own behavior (its AI)", p.GameBehavior, v => { p.GameBehavior = v; foreach (var c in own) c.IsEnabled = !v; w.Rebuild(); });
+        ai.IsVisible = !fieldFigure;
         ToolTip.SetTip(ai, "Ticked: the game's sprite itself, moving, animating and fighting as in the game. Not ticked: the event's own figure, moved as chosen below, in Link's way (or not), never fighting.");
         return new StackPanel { Spacing = 8, Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { frame,
             caption } }, list,
-            ai, EventWindow.Row("Movement", move), routeRow, EventWindow.Row("Speed", speed), EventWindow.Row("Priority", priority), through, stepping, fixedFacing } };
+            fieldFigure ? EventWindow.Note("Uses this page’s movement on custom fields.") : ai,
+            EventWindow.Row("Movement", move), routeRow, EventWindow.Row("Speed", speed), EventWindow.Row("Priority", priority), through, stepping, fixedFacing } };
     }
 
     private readonly Dictionary<int, Avalonia.Media.Imaging.WriteableBitmap> _spritePictures = new();

@@ -38,7 +38,7 @@ internal static class OwnGraphics
 {
     private static readonly Dictionary<SpriteId, Triforge.Snes.Ppu.AreaBank> s_banks = new();
     private static readonly ConditionalWeakTable<Sprite, Triforge.Snes.Ppu.AreaBank> s_authored = new();
-    private static (SpriteFrame Frame, Triforge.Snes.Ppu.AreaBank Bank) s_outdoorBoulder;
+    private static readonly ConditionalWeakTable<SpriteFrame, Triforge.Snes.Ppu.AreaBank> s_referenceBanks = new();
 
     // An authored actor has no native placement carrying its area's bank. In particular, a type existing
     // in a neighbouring area does not mean its sheets are loaded at this event's position.
@@ -48,13 +48,17 @@ internal static class OwnGraphics
         if (BankOf(source) is { } bank) BindActor(actor, bank);
     }
 
-    // The same native type is Lanmola's shrapnel indoors, with its own art from the room.
-    internal static void GiveOutdoorBoulder(Sprite actor)
+    internal static bool GivePlacedActor(Sprite actor)
     {
-        var frame = SpritePictures.OutdoorBoulder.Frame(0);
-        if (!ReferenceEquals(frame, s_outdoorBoulder.Frame))
-            s_outdoorBoulder = (frame, BankFromFrame(frame));
-        if (s_outdoorBoulder.Bank is { } bank) BindActor(actor, bank);
+        var frame = SpritePlacementArt.Reference(actor.GameType, indoors: player_is_indoors != 0)?.Frame;
+        if (frame?.SpriteVram == null || frame.Colours.Length < 128) return false;
+        BindActor(actor, s_referenceBanks.GetValue(frame, BankFromFrame));
+        var palettes = Game.Graphics.SpritePalettes;
+        int row = SpritePlacementArt.PaletteOf(actor.GameType, frame);
+        if (row != palettes.Of(actor.GameType) && palettes.ColorsSet(actor.GameType, row) == null &&
+            palettes.ColorsSet(actor.GameType) is { } colors)
+            palettes.SetColors(actor, row, colors);
+        return true;
     }
 
     private static void BindActor(Sprite actor, Triforge.Snes.Ppu.AreaBank bank)
@@ -81,6 +85,20 @@ internal static class OwnGraphics
     }
 
     internal static bool IsAuthored(Sprite actor) => s_authored.TryGetValue(actor, out _);
+
+    internal static bool GiveChildOfPlacedActor(Sprite actor)
+    {
+        if (actor.Maker is not { } maker || !s_authored.TryGetValue(maker, out var bank)) return false;
+        var parent = maker.GameType;
+        var child = actor.GameType;
+        bool sharesArt = child == parent
+            || child == SpriteId.LaserEyeLeft && (parent is SpriteId.LaserEyeRight or SpriteId.LaserEyeTop or SpriteId.LaserEyeBottom)
+            || child == SpriteId.CannonTrooper && (parent is SpriteId.WallCannonLeft or SpriteId.WallCannonRight
+                or SpriteId.WallCannonTop or SpriteId.WallCannonBottom);
+        if (!sharesArt) return false;
+        BindActor(actor, bank);
+        return true;
+    }
 
     /// <summary>
     /// The sprites of <paramref name="type"/> drawn with its own graphics from now on, wherever the original game does
@@ -222,15 +240,15 @@ internal static class SpriteFit
 
     public static void Check(Sprite s)
     {
-        if (s == null || s.Look != null || s.Type?.Look != null || s.Slot < 0) return;
-        if (OwnGraphics.IsAuthored(s)) return;
+        if (s == null || s.ModType != null || s.Slot < 0) return;
+        if (OwnGraphics.IsAuthored(s) || OwnGraphics.GiveChildOfPlacedActor(s)) return;
         var type = (SpriteId)sprite_type[s.Slot];
         bool room = player_is_indoors != 0;
         if (s_original != null && Original(room, room ? dungeon_room_index : overworld_area_index, (int)type)) return;
         if (!room && type == SpriteId.Boulder)
         {
             // The native mountain spawner already has the right area graphics.
-            if (byte_7E0FFD == 0) OwnGraphics.GiveOutdoorBoulder(s);
+            if (byte_7E0FFD == 0) OwnGraphics.GivePlacedActor(s);
             return;
         }
         // its own graphics always (not only where they differ now: the open world loads another area's sheets as Link
@@ -238,6 +256,8 @@ internal static class SpriteFit
         bool fits = Fits(type);
         if (!Game.Sprites[type].Pictures.Exists)
         {
+            // A directly placed trap may use tiles normally loaded by a different sprite.
+            if (s.MakerType == null && OwnGraphics.GivePlacedActor(s)) return;
             if (OwnGraphics.Inherit(s.Slot, type) && s_told.Add(type)) ModLog.Write("pictures", $"{type}: drawn with the graphics of the sprite that made it");
             return;
         }

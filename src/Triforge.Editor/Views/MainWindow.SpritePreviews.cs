@@ -53,26 +53,34 @@ public sealed partial class MainWindow
             var entry = model.Variants.FirstOrDefault(s => variant > 0 && s.Variant == variant && s.Id == sprite) ?? source;
             var look = entry?.Look ?? source?.Look;
             var colors = entry?.Colors ?? source?.Colors;
+            if (entry != source && entry?.Colors is { } own && source?.Colors is { } inherited)
+            {
+                colors = Enumerable.Repeat(-1, 15).ToArray();
+                Array.Copy(inherited, colors, Math.Min(inherited.Length, colors.Length));
+                for (int i = 0; i < Math.Min(own.Length, colors.Length); i++)
+                    if (own[i] >= 0) colors[i] = own[i];
+            }
             int size = Math.Clamp(entry?.Size ?? 100, 25, 400);
             if (look == null && colors == null && size == 100)
                 result = await SpritePicture(sprite);
             else
             {
-                var frames = await model.Frames(sprite);
-                var frame = frames.FirstOrDefault(f => f.Width > 0 && f.Height > 0);
-                if (frame != null)
+                var reference = await GameEngine.Run(() => SpritePlacementArt.Reference((SpriteId)sprite)?.Frame);
+                if (reference != null)
                 {
+                    var frame = FramePicture.FromFrame(reference, reference.Graphics, reference.Direction);
                     var pixels = PreviewLookFrame(look, frame);
+                    bool mirrored = pixels == null && reference.Mirrored;
                     int width = pixels == null ? frame.Width : look.FrameWidth;
                     int height = pixels == null ? frame.Height : look.FrameHeight;
                     if (pixels == null)
                     {
                         _sheets ??= await (_previewSheetsLoading ??= GameSheets.Load());
-                        pixels = frame.WithColours(frame.MainPalette, colors).Draw(sh =>
+                        pixels = frame.WithColours(SpritePlacementArt.PaletteOf((SpriteId)sprite, reference), colors).Draw(sh =>
                             sh >= 0 && sh < _sheets.Sprites.Count ? _sheets.Sprites[sh].Indexes : null);
                     }
                     if (width > 0 && height > 0 && pixels.Length >= width * height)
-                        result = PreviewBitmap(pixels, width, height, size);
+                        result = PreviewBitmap(pixels, width, height, size, mirrored);
                 }
                 else result = await SpritePicture(sprite);
             }
@@ -103,14 +111,15 @@ public sealed partial class MainWindow
         return animation == null ? null : look.Pictures.ElementAtOrDefault(animation.Frames[0]);
     }
 
-    private static WriteableBitmap PreviewBitmap(uint[] pixels, int width, int height, int size)
+    private static WriteableBitmap PreviewBitmap(uint[] pixels, int width, int height, int size, bool mirrored = false)
     {
         int w = Math.Max(1, (int)Math.Round(width * size / 100.0)), h = Math.Max(1, (int)Math.Round(height * size / 100.0));
         var picture = new Picture(w, h);
         for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
         {
-            uint c = pixels[y * height / h * width + x * width / w];
+            int sx = x * width / w;
+            uint c = pixels[y * height / h * width + (mirrored ? width - 1 - sx : sx)];
             int at = (y * w + x) * 4;
             picture.Bgra[at] = (byte)(c >> 16); picture.Bgra[at + 1] = (byte)(c >> 8);
             picture.Bgra[at + 2] = (byte)c; picture.Bgra[at + 3] = (byte)(c >> 24);

@@ -111,7 +111,14 @@ internal static class SpriteVariants
         if (w.ContactDamage is int d) sprite_bump_damage[k] = (byte)(sprite_bump_damage[k] & 0xf0 | System.Math.Clamp(d, 0, 15));
         if (w.PrizePack is int p) sprite_flags5[k] = (byte)(sprite_flags5[k] & 0xf0 | System.Math.Clamp(p, 0, 7));
         ModHost.Enemies.SpriteSlotSpeeds[k] = (byte)(w.Speed is int s ? System.Math.Clamp(s, 1, 255) : 0);
-        if (w.Colors is { Count: 15 } c) SpritePalettes.Instance.SetSlotColors(k, -1, c);
+        if (w.Colors is { Count: 15 } c)
+        {
+            var frame = SpritePlacementArt.Reference(w.Base, indoors: player_is_indoors != 0)?.Frame;
+            int row = SpritePlacementArt.PaletteOf(w.Base, frame);
+            var palettes = SpritePalettes.Instance;
+            var inherited = palettes.ColorsSet(w.Base, row) ?? palettes.ColorsSet(w.Base);
+            palettes.SetSlotColors(k, row, inherited == null ? c : c.Select((color, i) => color < 0 ? inherited[i] : color).ToArray());
+        }
         if ((w.Look != null || w.Scale != null) && ActorTable.At(k) is { } actor)
         {
             if (w.Look != null) actor.Look = w.Look;

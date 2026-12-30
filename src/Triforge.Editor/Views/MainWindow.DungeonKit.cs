@@ -87,7 +87,9 @@ public sealed partial class MainWindow
                     enabled ? tip : "This room already uses all eight trap slots.", enabled));
         }
         Add("Rolling balls", TrapKind.RollingBalls, "Balls roll down from this tile. Leave space below it.");
-        Add("Room cannons", TrapKind.RoomCannons, "Cannons fire from the room’s walls.");
+        Add("Room cannons", TrapKind.RoomCannons, _places?.Room(_open.Id) != null
+            ? "Cannons fire from the walls around this part of the room."
+            : "Cannons use the room’s original firing positions.");
     }
 
     private void BeginKitPlacement(PlaceBrush brush)
@@ -160,17 +162,27 @@ public sealed partial class MainWindow
 
     private bool CanDragPlacement(PlaceBrush brush) => CanEditEvents && !_placingRewardChest && _openEventWindow == null
         && Shapes == null && !_painting
-        && (brush.Kind == PlaceKind.Sprite ? EventsOn && SpritePlacementProblem(SpriteOfBrush(brush.Value).Type) == null : InRoomObjects);
+        && (brush.Kind == PlaceKind.Sprite ? EventsOn && SpritePlacementProblem(brush) == null : InRoomObjects);
 
     private bool CanDropPlacement(PlacementDrag drag, PixelPoint? cell) => ReferenceEquals(_open, drag.Map)
         && CanDragPlacement(drag.Brush) && cell is { } at && KitTileIsFree(EventCell(at));
 
     private bool KitTileIsFree(PixelPoint tile) => !_events.Any(e => e.X == tile.X && e.Y == tile.Y && e.Source != null);
 
-    private string SpritePlacementProblem(int type)
+    private string SpritePlacementProblem(PlaceBrush brush)
+    {
+        var (type, variant) = SpriteOfBrush(brush.Value);
+        return SpritePlacementProblem(type, variant);
+    }
+
+    private string SpritePlacementProblem(int type, int variant = 0)
     {
         if (!CanEditEvents) return "Open an editable map to place this sprite.";
         if (_open.Kind == MapKind.Area && _open.Id >= 0x90) return "This area has no native sprite placements.";
+        if (InRoomObjects && type == (int)SpriteId.Boulder) return "The rolling Boulder uses an outdoor map.";
+        if (_open.Kind == MapKind.Field && !SpritePlacementArt.IsHiddenTrap((SpriteId)type)
+            && _spritePreviews.TryGetValue((type, variant), out var artwork) && artwork == null)
+            return "This sprite has no standalone picture for a custom field.";
         return BossOnlyHome(type) ?? (InRoomObjects ? RoomRefuses(type, _open.Id) : RailOnly(type));
     }
 
@@ -180,7 +192,7 @@ public sealed partial class MainWindow
     private async Task ArmTrap(PlaceBrush trap)
     {
         await EnterMapEvents();
-        string problem = SpritePlacementProblem(SpriteOfBrush(trap.Value).Type);
+        string problem = SpritePlacementProblem(trap);
         if (!EventsOn || Shapes != null || problem != null)
         {
             _state.Text = problem ?? "Open the Events layer to place the trap.";

@@ -422,6 +422,11 @@ public sealed partial class MainWindow
     {
         void Choose()
         {
+            if (brush.Kind == PlaceKind.Sprite && SpritePlacementProblem(brush) is { } problem)
+            {
+                _state.Text = problem;
+                return;
+            }
             _placing = brush;
             _brushPiece = null;
             _templateBrush = null;
@@ -430,24 +435,37 @@ public sealed partial class MainWindow
             UpdateEventPlacementHint();
         }
         var art = picture();
+        var (type, variant) = brush.Kind == PlaceKind.Sprite ? SpriteOfBrush(brush.Value) : (-1, 0);
+        bool hidden = type >= 0 && SpritePlacementArt.IsHiddenTrap((SpriteId)type);
         Control face = labeled ? new StackPanel
         {
             Spacing = 2,
-            Children = { art, new TextBlock { Text = brush.Name, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center } },
+            Children = { art, new TextBlock { Text = hidden ? brush.Name + "\nHidden trigger" : brush.Name, FontSize = 11.5,
+                TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center } },
         } : art;
         art.HorizontalAlignment = HorizontalAlignment.Center;
         var button = Tile(face, brush.Name, Choose, _placing == brush);
         if (brush.Kind != PlaceKind.Sprite || !EventsOn) return button;
-        var (type, _) = SpriteOfBrush(brush.Value);
         if (labeled)
         {
             button.Name = $"MapTrap_{brush.Value:X}";
             button.Width = 82;
-            button.Height = 90;
+            button.Height = hidden ? 104 : 90;
             button.VerticalContentAlignment = VerticalAlignment.Top;
         }
-        var problem = SpritePlacementProblem(type);
-        ToolTip.SetTip(button, problem == null ? $"{brush.Name} · drag onto the map, or click to select" : $"{brush.Name} · {problem}");
+        var problem = SpritePlacementProblem(type, variant);
+        const string placeByTile = "Drag onto the map, or click to select.";
+        string tip = type switch
+        {
+            (int)SpriteId.FourWayShooter => "Hidden trigger that fires when Link swings. " + placeByTile,
+            (int)SpriteId.Medusa => InRoomObjects
+                ? "Hidden trigger that fires periodically. " + placeByTile
+                : "Starts hidden outdoors and appears as a Poe at solid terrain. " + placeByTile,
+            (int)SpriteId.AntiFairyCircle => "Spawns four circling Anti Fairies. " + placeByTile,
+            _ when !InRoomObjects && HiddenOutdoors(type) => HiddenOutdoorsNote(type).TrimStart() + " " + placeByTile,
+            _ => placeByTile,
+        };
+        ToolTip.SetTip(button, $"{brush.Name} · {problem ?? tip}");
         StartPlacementDrag(button, brush);
         return button;
     }
@@ -497,7 +515,7 @@ public sealed partial class MainWindow
             holder.Children.Add(Fitted(known, known.PixelSize.Width, known.PixelSize.Height));
             return holder;
         }
-        holder.Children.Add(Ui.Badge(Ui.Talk, Ui.KindSprite, 30));
+        holder.Children.Add(Ui.Badge(SpritePlacementArt.IsHiddenTrap((SpriteId)sprite) ? Ui.Star : Ui.Talk, Ui.KindSprite, 30));
         _ = FillSprite(holder, sprite, variant);
         return holder;
     }
@@ -808,8 +826,8 @@ public sealed partial class MainWindow
         var ec = EventCell(c);
         if (b.Kind == PlaceKind.Sprite)
         {
-            int type = SpriteOfBrush(b.Value).Type;
-            if (SpritePlacementProblem(type) is { } problem) { _state.Text = problem; return; }
+            var (type, variant) = SpriteOfBrush(b.Value);
+            if (SpritePlacementProblem(type, variant) is { } problem) { _state.Text = problem; return; }
             if (s_spriteKinds.GetValueOrDefault(type) == ActorKind.Hazard && !KitTileIsFree(ec))
             {
                 _state.Text = "Choose an empty tile for this trap.";
@@ -840,15 +858,26 @@ public sealed partial class MainWindow
             if (b.Kind == PlaceKind.Script) { await NewEvent(() => NewScript(ec.X, ec.Y)); return; }
             if (b.Kind != PlaceKind.Sprite) { _state.Text = "This cannot go on this map."; return; }
             var (st, variant) = SpriteOfBrush(b.Value);
+            var map = _open;
+            var sprite = (SpriteId)st;
+            if (!SpritePlacementArt.IsHiddenTrap(sprite))
+            {
+                var preview = await SpritePreview(st, variant);
+                if (!ReferenceEquals(map, _open)) return;
+                if (preview == null) { _state.Text = "This sprite has no standalone picture for a custom field."; return; }
+            }
+            if (s_spriteKinds.GetValueOrDefault(st) == ActorKind.Hazard && !KitTileIsFree(ec))
+            { _state.Text = "Choose an empty tile for this trap."; return; }
+            bool figure = SpritePlacementArt.UseFieldFigure(sprite);
             _lastSpriteType = st;
             var step = Snapshot(id);
             var e = new Triforge.Api.ScriptEvent { Id = _book.NewEventId(), Map = OpenMapKey, X = ec.X, Y = ec.Y, Name = b.Name };
-            e.Pages[0] = new Triforge.Api.EventPage { Sprite = st, EnemyVariant = variant, GameBehavior = true };
+            e.Pages[0] = new EventPage { Sprite = st, EnemyVariant = variant, GameBehavior = !figure, Stepping = !figure };
             _book.Events.Add(e);
             PushEventStep(step);
             await RefreshEvents(true);
             _chosenEvent = _events.FirstOrDefault(x => x.Source is ScriptRef r && r.Id == e.Id);
-            _state.Text = $"{b.Name} put: an event playing the game's sprite (Undo: Ctrl+Z).{HiddenOutdoorsNote(st)}";
+            _state.Text = $"{b.Name} placed as {(figure ? "an editable figure" : "a native sprite event")}. Undo with Ctrl+Z.{HiddenOutdoorsNote(st)}";
             return;
         }
         switch (b.Kind)

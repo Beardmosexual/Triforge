@@ -639,59 +639,9 @@ public sealed partial class DatabaseWindow
     /// <summary>A sprite's card picture made again (its pictures painted): from the sheets as they are now.</summary>
     private void PictureChanged(int id) { _framesFirst.Add(id); _sprPictures.Remove(id); }
 
-    // where the game draws a sprite it spawns from another (no place of its own): its parent's place (a sprite, an
-    // overlord of the rooms), or a place named
-    private static readonly Dictionary<int, (int Parent, int Overlord, int Room, int Area)> kDrawnWhere = new()
-    {
-        [0x02] = (0xA7, -1, -1, -1), [0x0C] = (0x08, -1, -1, -1), [0x10] = (0x0F, -1, -1, -1), [0x5E] = (0x5D, -1, -1, -1),
-        [0x77] = (0x15, -1, -1, -1), [0x98] = (0x95, -1, -1, -1), [0xBE] = (0xBD, -1, -1, -1), [0xA3] = (0xA2, -1, -1, -1),
-        [0x85] = (0xA7, 0x05, -1, -1), [0x90] = (-1, 0x09, -1, -1), [0x94] = (-1, 0x10, -1, -1), [0x9C] = (-1, 0x16, -1, -1),
-        [0x76] = (-1, -1, 0x80, -1), [0xDF] = (-1, -1, 0x12, -1), [0xE6] = (-1, -1, 0x12, -1), [0xAB] = (-1, -1, 0x5A, -1), [0xEA] = (-1, -1, 0xC8, -1), [0xE5] = (-1, -1, 0xC8, -1),
-        [0xD6] = (-1, -1, 0x00, -1), [0xD7] = (-1, -1, 0x00, -1), [0xCE] = (-1, -1, 0xAC, -1), [0xB6] = (-1, -1, -1, 0x5E),
-    };
-
-    /// <summary>A sprite's picture when the game's first one of it is empty: another of its pictures or parts of its
-    /// behavior (a bee flies, a bat wakes), else as drawn where its parent lives; null: the game draws it with the scenery.</summary>
-    // picture, part of its behavior: the first as the game sets it up, its second picture, flying (a bee, a bat), its 4th part
-    private static readonly (int G, int B)[] kTries = { (0, -1), (1, -1), (0, 1), (0, 3) };
-
-    private static Triforge.Api.SpriteFrame StandIn(int id)
-    {
-        static Triforge.Api.SpriteFrame Try(Triforge.Api.SpritePictures pics)
-        {
-            if (pics == null || !pics.Exists) return null;
-            // (the few the game's sprites need: each try sets the game up again, on the engine's thread)
-            foreach (var (g, b) in kTries)
-            {
-                Triforge.Api.SpriteFrame f = null;
-                try { f = pics.Frame(g, 0, b); } catch { }
-                if (f != null && f.Width > 0 && f.Image.GetPixels().Count(p => p >> 24 != 0) > 6) return f;
-            }
-            return null;
-        }
-        var own = Triforge.Api.Game.Sprites[(Triforge.Api.SpriteId)id].Pictures;
-        if (Try(own) is { } o) return o;
-        if (!kDrawnWhere.TryGetValue(id, out var w)) return null;
-        int room = w.Room, area = w.Area;
-        if (w.Parent >= 0)
-        {
-            var parent = Triforge.Api.Game.Sprites[(Triforge.Api.SpriteId)w.Parent].Pictures;
-            if (parent.Room is RoomId r) room = (int)r; else if (parent.Area is { } a) area = (int)a;
-        }
-        if (w.Overlord >= 0 && Triforge.Api.SpritePictures.RoomWithOverlord(w.Overlord) is int ro and >= 0) room = ro;
-        return room >= 0 ? Try(own.InRoom(room)) : area >= 0 ? Try(own.In((Triforge.Api.AreaId)area)) : null;
-    }
-
-    // the picture of a card for those whose first one does not show them (hidden in a bush, the grass, the sand or the
-    // water, seen from the side behind a shield): picture, direction, part of its behavior
-    private static readonly Dictionary<int, (int G, int D, int B)> kFaces = new()
-    {
-        [0x3F] = (0, 2, -1), [0x47] = (0x10, 2, 2), [0x49] = (4, 2, 2), [0x56] = (4, 2, -1), [0x71] = (9, 0, 2),
-    };
-
     /// <summary>Among the pictures seen when the game plays it a moment: the one of its card.</summary>
     internal static Engine.FramePicture CardFrame(int id, List<Engine.FramePicture> frames) =>
-        (kFaces.TryGetValue(id, out var face) ? frames.FirstOrDefault(x => x.Width > 0 && x.Graphics == face.G && x.Direction == face.D) : null) ?? frames.FirstOrDefault(x => x.Width > 0);
+        (SpritePlacementArt.FeaturedPose(id) is { } face ? frames.FirstOrDefault(x => x.Width > 0 && x.Graphics == face.Graphics && x.Direction == face.Direction) : null) ?? frames.FirstOrDefault(x => x.Width > 0);
 
     /// <summary>A sprite's card picture from the game's own objects, on the engine's thread (the self test too); null: none.</summary>
     internal static (int Width, int Height, uint[] Pixels)? CardPixels(int id)
@@ -701,12 +651,19 @@ public sealed partial class DatabaseWindow
             var im = id is 0xd9 or 0xda or 0xdb ? Triforge.Api.Game.Items.RupeePicture((Triforge.Api.SpriteId)id)
                 : id is 0xe1 or 0xe2 ? Triforge.Api.Game.Items.ArrowIcon : null;
             if (im != null) return (im.Width, im.Height, im.GetPixels());
-            var pics = id == (int)SpriteId.Boulder ? SpritePictures.OutdoorBoulder : Game.Sprites[(SpriteId)id].Pictures;
-            var fr = kFaces.TryGetValue(id, out var face) ? pics.Frame(face.G, face.D, face.B) ?? pics.Frame(0) : pics.Frame(0);
-            if (fr != null && fr.Width > 0 && fr.Image.GetPixels().Any(p => p >> 24 != 0)) return (fr.Width, fr.Height, fr.Image.GetPixels());
-            return StandIn(id) is { } st ? (st.Width, st.Height, st.Image.GetPixels()) : null;
+            return CardSpriteFrame(id) is { } frame ? (frame.Width, frame.Height, CardPixels(frame)) : null;
         }
         catch { return null; }
+    }
+
+    internal static SpriteFrame CardSpriteFrame(int id) => SpritePlacementArt.Reference((SpriteId)id)?.Frame;
+
+    internal static uint[] CardPixels(SpriteFrame frame)
+    {
+        var pixels = frame.Image.GetPixels();
+        if (frame.Mirrored)
+            for (int y = 0; y < frame.Height; y++) Array.Reverse(pixels, y * frame.Width, frame.Width);
+        return pixels;
     }
 
     private async Task PictureWork()

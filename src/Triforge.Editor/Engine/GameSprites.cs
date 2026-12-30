@@ -139,6 +139,12 @@ public sealed class FramePicture
     public ushort[] Colours { get; init; }
     public int[] BlockSheets { get; init; }
     public bool[] BlockHigh { get; init; }
+    internal static FramePicture FromFrame(SpriteFrame frame, int graphics, int direction) => new()
+    {
+        Graphics = graphics, Direction = direction, Width = frame.Width, Height = frame.Height, OriginX = frame.OriginX, OriginY = frame.OriginY,
+        Pixels = frame.Image.GetPixels(), Pieces = frame.Pieces, Colours = frame.Colours, BlockSheets = frame.BlockSheets, BlockHigh = frame.BlockHigh,
+    };
+
     public string Label => !Technical ? $"Picture {Graphics + 1}" : Direction == 0 ? $"Frame {Graphics}" : $"Frame {Graphics} · facing {Direction}";
 
     /// <summary>The database in Advanced: the game's numbers in the labels (else plain words).</summary>
@@ -732,7 +738,8 @@ public sealed partial class GameSprites
         var pics = Game.Sprites[(SpriteId)id].Pictures;
         // the pictures the game shows of it (the sprite run by the game a while), else its first as the game draws it
         var shown = pics.Shown().ToList();   // (a copy: the pictures keep their own)
-        if (shown.Count == 0 && pics.Exists && pics.Frame(0) is { } first) shown.Add((0, 0, first, 0, 0));
+        if (shown.Count == 0 && SpritePlacementArt.Reference((SpriteId)id) is { } reference)
+            shown.Add((reference.Frame.Graphics, reference.Frame.Direction, reference.Frame, 0, 0));
         var at = new int[shown.Count];
         for (int i = 0; i < shown.Count; i++)
         {
@@ -740,11 +747,7 @@ public sealed partial class GameSprites
             at[i] = -1;
             if (f == null || f.Pieces.Length == 0) continue;
             at[i] = list.Count;
-            list.Add(new FramePicture
-            {
-                Graphics = g, Direction = d, Width = f.Width, Height = f.Height, OriginX = f.OriginX, OriginY = f.OriginY, Pixels = f.Image.GetPixels().ToArray(),
-                Pieces = f.Pieces, Colours = f.Colours, BlockSheets = f.BlockSheets, BlockHigh = f.BlockHigh,
-            });
+            list.Add(FramePicture.FromFrame(f, g, d));
         }
         _frames[id] = list;
         // its animation as the game plays it: the picture of each frame (an index into the list; -1 none)

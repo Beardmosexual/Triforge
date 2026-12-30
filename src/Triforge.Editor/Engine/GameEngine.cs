@@ -94,7 +94,7 @@ public static partial class GameEngine
         GameFolders.UseAssets(assetsPath);   // (what the game reads beside its data: the database's pictures, the events' files)
         // a sprite's pictures taken where the original game puts it (not where this data's changes put it: a boss put in
         // Kakariko is seen as in its room)
-        if (Triforge.Modding.GameDatabase.OriginalData(assetsPath) is { } original) SpritePictures.UseOriginal(original);
+        SpritePictures.UseOriginal(Triforge.Modding.GameDatabase.OriginalData(assetsPath));
         // the pictures the game loads (an event's, a look's) read as the editor reads its own
         ModImage.Decoder ??= s => { var (px, w, h) = Triforge.Editor.Controls.Png.Read(s); return (w, h, px); };
         Assets.LoadLinkGraphics(Config.Instance.LinkGraphics);

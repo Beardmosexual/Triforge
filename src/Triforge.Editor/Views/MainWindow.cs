@@ -1210,7 +1210,7 @@ public sealed partial class MainWindow : Window
         var step = Begin("Change the database", new[] { "db", "texts", "props", "tables", "rmall", "book", "world" }, MapNode.None);
         var w = new DatabaseWindow(_sheets, _sprites, _link, _sets, _data.Name);
         w.CanPlaceInventoryChest = CanEditEvents && _openEventWindow == null;
-        w.TrapPlacementProblem = s => _openEventWindow != null ? "Close the event editor to place a trap." : SpritePlacementProblem(s.Id);
+        w.TrapPlacementProblem = s => _openEventWindow != null ? "Close the event editor to place a trap." : SpritePlacementProblem(s.Id, s.Variant);
         var places = SpritePlaces();
         w.UseWhere(t => places.TryGetValue(t, out var l) ? l : new List<SpritePlace>());
         w.UseWorld(DungeonRooms);

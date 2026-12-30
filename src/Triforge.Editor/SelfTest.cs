@@ -284,6 +284,7 @@ internal static partial class SelfTest
             if (Environment.GetCommandLineArgs().Contains("--enemycombatlibrary")) EnemyCombatLibraryTest(w, folder, assets, Log);
             if (Environment.GetCommandLineArgs().Contains("--enemyintegration")) EnemyIntegrationTest(w, folder, assets, Log);
             if (Environment.GetCommandLineArgs().Contains("--spritepreviews")) SpritePreviewsTest(w, folder, Log);
+            if (Environment.GetCommandLineArgs().Contains("--mapspriteart")) MapSpriteArtTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--actorcues")) ActorCuesTest(w, folder, assets, Log);
             if (Environment.GetCommandLineArgs().Any(a => a is "--inventorydungeon" or "--inventorydungeon-blank")) InventoryDungeonTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--db7d")) Db7D(w, folder, assets, Log);

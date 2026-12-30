@@ -46,20 +46,19 @@ internal sealed class DatabaseLook : ILook
 
     public void Draw(Actor actor, int priority)
     {
-        string anim = _data.Otherwise;
-        if (actor is Sprite { ModType: null } s)
-        {
-            string key = $"{Game.Memory.sprite_graphics[s.Slot]}:{Game.Memory.sprite_D[s.Slot]}";
-            if (_data.Shows.TryGetValue(key, out var shown)) anim = shown;
-        }
+        string pose = actor is Sprite { ModType: null } s ? $"{Game.Memory.sprite_graphics[s.Slot]}:{Game.Memory.sprite_D[s.Slot]}" : null;
+        if (!DrawPose(actor, priority, pose)) DrawGame(priority);
+    }
+
+    internal bool DrawPose(Actor actor, int priority, string pose, int height = 0)
+    {
+        string anim = pose != null && _data.Shows.TryGetValue(pose, out var shown) ? shown : _data.Otherwise;
         if (string.IsNullOrEmpty(anim) || !_anims.TryGetValue(anim, out var a))
-        {
-            DrawGame(priority);
-            return;
-        }
+            return false;
         int t = Game.Memory.frame_counter % a.Total, n = 0;
         while (t >= a.Times[n]) { t -= a.Times[n]; n++; }
-        Game.Graphics.DrawWorld(_image, a.Frames[n], actor.X - _data.OriginX, actor.Y - _data.OriginY - actor.Z, priority);
+        Game.Graphics.DrawWorld(_image, a.Frames[n], actor.X - _data.OriginX, actor.Y - _data.OriginY - actor.Z - height, priority);
+        return true;
     }
 
     /// <summary>A named animation with a private clock; never changes the type's shared look.</summary>
