@@ -207,7 +207,7 @@ public sealed partial class MainWindow
 
         // the left: conditions, look, start
         var left = new StackPanel { Spacing = 12 };
-        left.Children.Add(EventDisclosure("EventAppearance", EventAppearanceHeading(page), GraphicOf(w, page), false));
+        left.Children.Add(EventDisclosure("EventAppearance", EventAppearanceHeading(page), GraphicOf(w, ev, page), false));
         left.Children.Add(EventEnemyCombatCard(w, page));
         var start = new StackPanel { Spacing = 6 };
         start.Children.Add(w.Choice(kTriggers, (int)page.Trigger, v => page.Trigger = (EventTrigger)v, true));
@@ -307,7 +307,7 @@ public sealed partial class MainWindow
     }
 
     // RPG Maker's event graphic: the game sprite drawn, its list
-    private Control GraphicOf(EventWindow w, EventPage p)
+    private Control GraphicOf(EventWindow w, ScriptEvent ev, EventPage p)
     {
         var img = new Image { Name = "EventGraphicPreview", Width = 96, Height = 96, Stretch = Stretch.Uniform };
         RenderOptions.SetBitmapInterpolationMode(img, Avalonia.Media.Imaging.BitmapInterpolationMode.None);
@@ -324,7 +324,8 @@ public sealed partial class MainWindow
         var fixedFacing = w.Check("Fixed facing", p.FixedFacing, v => p.FixedFacing = v);
         ToolTip.SetTip(fixedFacing, "It keeps facing the same way as it moves");
         var routeSummary = new TextBlock { Text = EventRoute.Short(p.Route ?? new(), 4), Classes = { "muted" }, FontSize = 12, TextWrapping = TextWrapping.Wrap };
-        var routeButton = EventWindow.Action("Its route...", () => _ = EditPageRoute(w, p, () => routeSummary.Text = EventRoute.Short(p.Route ?? new(), 4)), "The steps it follows over and over");
+        var routeButton = EventWindow.Action("Edit movement route…", () => _ = EditPageRoute(w, ev, p, () => routeSummary.Text = EventRoute.Short(p.Route ?? new(), 4)), "Draw and edit the steps this page repeats");
+        routeButton.Name = "EditPageRoute";
         var routeRow = new StackPanel { Spacing = 4, IsVisible = p.Move == EventMove.Route, Children = { routeButton, routeSummary } };
         var own = new Control[] { move, speed, priority, through, stepping, fixedFacing, routeButton };
         foreach (var c in own) c.IsEnabled = !p.GameBehavior;
@@ -823,7 +824,7 @@ public sealed partial class MainWindow
             k = EventCommands.Kind(op);
             made = EventCommands.Make(op);
             musicPicker = IsEventMusic(op) ? new EventMusicPicker(this, made[0]) : null;
-            n = CommandNumbers(made[0], k);
+            n = CommandNumbers(made[0], k, newCommonCommand: ev == null);
             tb.Value = made[0].T ?? "";
             if (op == "enemyanimation" && CueLookForPage(activePage ?? ev?.Pages.FirstOrDefault()) == null)
                 n[3] = EventCues.NativeMotion;
@@ -906,7 +907,7 @@ public sealed partial class MainWindow
         if (k == null) return false;
         if (IsEventMusic(c.Op)) return await EditEventMusic(owner, c);
         if (c.Op == "enemyplan") return await EditEnemyAttackPlan(owner, c);
-        var n = CommandNumbers(c, k);
+        var n = CommandNumbers(c, k, newCommonCommand: fresh && ev == null);
         var tb = new System.Runtime.CompilerServices.StrongBox<string>(c.T ?? "");
         if (!fresh && c.Op == "enemyanimation" && EventCues.StopsAnimation(c)) n[3] = EventCues.Restore;
         var win = new EventWindow(k.Name, k.Help, w => CommandSettings(w, c, k, ev, fresh, n, tb, activePage));
@@ -917,15 +918,21 @@ public sealed partial class MainWindow
         return true;
     }
 
-    private static List<int> CommandNumbers(EventCommand c, CommandKind k)
+    private static List<int> CommandNumbers(EventCommand c, CommandKind k, bool newCommonCommand = false)
     {
-        var n = c.N.ToList();
-        while (n.Count < Math.Max(k.Params.Length, 6)) n.Add(n.Count < k.Params.Length ? k.Params[n.Count].Default : 0);
+        var n = c.N?.ToList() ?? new List<int>();
+        while (n.Count < Math.Max(k.Params.Length, 6))
+        {
+            int fallback = n.Count < k.Params.Length ? k.Params[n.Count].Default : 0;
+            n.Add(c.Op == "route" && n.Count < 4 ? SavedRouteArgument(c, n.Count) : fallback);
+        }
+        if (newCommonCommand && c.Op == "route" && n[0] == -1) n[0] = 0;
         return n;
     }
 
     private static void KeepSettings(EventCommand c, CommandKind k, List<int> n, string text)
     {
+        if (c.Op == "route") { KeepRouteSettings(c, n, text); return; }
         c.N = n.Take(Math.Max(k.Params.Length, c.Op is "if" ? 5 : c.Op is "variable" ? 6 : k.Params.Length)).ToArray();
         c.T = text;
     }
@@ -933,7 +940,7 @@ public sealed partial class MainWindow
     /// <summary>A command's settings in a window (its numbers in <paramref name="n"/>, its text in <paramref name="tb"/>), the window's check at OK.</summary>
     private void CommandSettings(EventWindow w, EventCommand c, CommandKind k, ScriptEvent ev, bool fresh, List<int> n, System.Runtime.CompilerServices.StrongBox<string> tb, EventPage activePage = null)
     {
-        var p = w.Page(k.Name);
+        var p = w.Page(c.Op == "route" ? "Actor and path" : k.Name);
         if (c.Op == "enemyanimation" || EventCues.IsCommand(c.Op))
         {
             var check = ActorCueSettings(w, p, c, ev, activePage, n, tb);
@@ -1197,17 +1204,30 @@ public sealed partial class MainWindow
             }
             case "route":
             {
-                var targets = RouteTargets(ev);
-                if (!targets.Any(t => t.Item1 == n[0])) n[0] = targets[0].Item1;   // (shown is kept: a new command in a common event moves Link)
-                p.Children.Add(EventWindow.Row("Who", w.Choice(targets, n[0], v => n[0] = v, true), "This event, Link, or another event of the map (its own figure: not one playing the game's behavior)"));
-                p.Children.Add(w.Check("Over and over (until another route is given)", n[1] != 0, v => n[1] = v ? 1 : 0, true));
-                p.Children.Add(w.Check("Skip a step a wall or Link blocks", n[2] != 0, v => n[2] = v ? 1 : 0));
-                var waitBox = w.Check("Wait until the route is done", n[3] != 0 && n[1] == 0, v => n[3] = v ? 1 : 0);
+                var targets = RouteTargets(ev).Select(t => (t.Item1, t.Item1 > 0 && Script(t.Item1) is { } actor
+                    ? $"{t.Item2} · ({actor.X}, {actor.Y}) · #{actor.Id}" : t.Item2)).ToList();
+                if (ev == null) targets.Insert(1, (-1, "Calling event at runtime"));
+                if (targets.All(t => t.Item1 != n[0]))
+                {
+                    string label = n[0] < 0 ? (ev == null ? "Calling event at runtime" : "This event")
+                        : ev?.Id == n[0] ? $"{EventTitle(ev)} · this event (#{ev.Id})" : $"Event {n[0]} · unavailable on this map";
+                    targets.Add((n[0], label));
+                }
+                var who = w.Choice(targets, n[0], v => n[0] = v, true); who.Name = "RouteTarget";
+                p.Children.Add(EventWindow.Row("Move", who));
+                bool showingRepeat = false;
+                var waitBox = w.Check("Wait for route", n[1] == 0 && n[3] != 0, v => { if (!showingRepeat) n[3] = v ? 1 : 0; });
                 waitBox.IsEnabled = n[1] == 0;
-                p.Children.Add(waitBox);
+                var repeat = w.Check("Repeat route", n[1] != 0, v =>
+                {
+                    n[1] = v ? 1 : 0;
+                    showingRepeat = true; waitBox.IsChecked = !v && n[3] != 0; showingRepeat = false;
+                    waitBox.IsEnabled = !v;
+                });
+                var skip = w.Check("Skip blocked steps", n[2] != 0, v => n[2] = v ? 1 : 0);
+                p.Children.Add(EventWindow.Buttons(repeat, skip, waitBox));
                 var steps = EventRoute.Lines(tb.Value);
-                var route = w.Page("Steps");
-                route.Children.Add(RouteSteps(w, steps, n[0] == 0, () => tb.Value = string.Join("\n", steps)));
+                p.Children.Add(RouteSteps(w, steps, RouteSubjectFor(ev, activePage, n[0]), ev?.Map ?? OpenMapKey, () => tb.Value = string.Join("\n", steps)));
                 break;
             }
             default:

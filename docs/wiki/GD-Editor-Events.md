@@ -119,7 +119,7 @@ the event stands.
 | Setting | Choices |
 |---|---|
 | **Plays the game's own behavior (its AI)** | Ticked: the game's sprite itself, moving, animating and fighting as in the game. Not ticked: the event's own figure, moved as set below, never fighting |
-| **Movement** | Stays where it is; Walks about at random; Comes toward Link; Follows its route (**Its route...** sets the steps it repeats) |
+| **Movement** | Stays where it is, Walks about at random, Comes toward Link, or Follows its route. **Edit movement route…** opens the map and the steps this page repeats. |
 | **Speed** | Slow, Normal, Fast, Very fast |
 | **Priority** | Under Link (a rug: never in his way); Like Link (in his way); Over Link (a bird) |
 | **Through (walls and Link do not stop it)** | |
@@ -254,11 +254,13 @@ A text uses the game's notation in square brackets, such as `[Name]`, `[2]`, `[3
 | **Set a move route** | Moves Link or an event step by step (below) |
 | **Wait for all movement** | Waits until every move route given is done |
 
-The steps of a route:
+In **Set a move route**, choose the actor under **Move**. Click a tile on the map to add walks horizontally first, then vertically. Click a corner first to choose where the path turns. **Whole map** reaches tiles outside the close-up. Select a row in **Route steps** to insert before it, or choose **Add at end** to extend the route. **Undo** reverses one map click or list edit. If a saved actor is unavailable, **OK** keeps that actor ID until you choose a replacement.
+
+**Replay steps** shows one pass from the event placement or Link's selected preview tile, starting facing down. **Set preview start** lets you try another starting tile for Link. Random steps and movement toward a live actor depend on game state. Use **Test draft** to see their outcome, collision and timing.
 
 | Group | Steps |
 |---|---|
-| Move | Up, Down, Left, Right, Forward, Random step, Toward Link, Away from Link, Jump (so many tiles across and down) |
+| Move | Up, Down, Left, Right, Forward, Random step, Toward Link, Away from Link, Jump (Across and Down in tiles, with negative values for left and up) |
 | Face | Face up, Face down, Face left, Face right, Face Link, Face away from Link, Turn left, Turn right, Turn around |
 | Other | Wait (frames), Speed (1 slow to 4 very fast), Through on / off, Stepping on / off, Fixed facing on / off, Hide, Show |
 

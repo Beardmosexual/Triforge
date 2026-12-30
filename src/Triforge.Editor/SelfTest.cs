@@ -336,6 +336,7 @@ internal static partial class SelfTest
             w.SetGrid(true);
             Pump(Task.Delay(50));
             Snap(w, Path.Combine(folder, "win_zoom1_grid.png"));
+            if (Environment.GetCommandLineArgs().Contains("--eventroutes")) EventRouteEditorTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--eventmusic")) EventMusicTest(w, folder, Log);
             Log("OK");
             return 0;

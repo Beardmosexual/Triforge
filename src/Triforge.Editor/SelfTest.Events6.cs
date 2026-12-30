@@ -93,13 +93,15 @@ internal static partial class SelfTest
         bool shown = false;
         InWindow(win =>
         {
+            win.GetVisualDescendants().OfType<Expander>().Single(e => e.Name == "EventAppearance").IsExpanded = true;
+            Dispatcher.UIThread.RunJobs();
             win.UpdateLayout();
             var move = win.GetVisualDescendants().OfType<ComboBox>().First(c => c.ItemsSource is IEnumerable<string> l && l.Contains("Follows its route"));
             move.SelectedIndex = 3; Dispatcher.UIThread.RunJobs(); for (int i = 0; i < 6; i++) { Dispatcher.UIThread.RunJobs(); Pump(Task.Delay(10)); }
             win.UpdateLayout();
-            shown = win.GetVisualDescendants().OfType<Button>().Any(b => b.Content as string == "Its route..." && b.IsEffectivelyVisible);
+            shown = win.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "EditPageRoute" && b.IsEffectivelyVisible);
             w.TestRouteWindow = (rw, steps) => { rw.Show(); Dispatcher.UIThread.RunJobs(); Press(rw, "Down"); Press(rw, "Up"); Press(rw, "Wait"); rw.TestOk(); };
-            Press(win, "Its route...");
+            win.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "EditPageRoute").RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             for (int i = 0; i < 6; i++) { Dispatcher.UIThread.RunJobs(); Pump(Task.Delay(10)); }
             w.TestRouteWindow = null;
             var pri = win.GetVisualDescendants().OfType<ComboBox>().First(c => c.ItemsSource is IEnumerable<string> l && l.Any(x => x.StartsWith("Under Link")));
