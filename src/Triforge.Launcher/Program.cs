@@ -18,6 +18,7 @@ internal static class Program
         catch (Exception ex)
         {
             Crash(ex);
+            LinuxDesktop.TellWhy(ex, Path.Combine(ProfileStore.LauncherFolder, "launcher-error.log"));
             return 1;
         }
     }

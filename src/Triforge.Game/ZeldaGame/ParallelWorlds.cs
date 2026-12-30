@@ -346,10 +346,10 @@ internal static class ParallelWorlds
     /// <summary>07:A420: the flute's place.</summary>
     public static bool AtWeatherVane() => overworld_screen_index == 0x3c && link_x_coord is >= 0x856 and < 0x8a9 && link_y_coord is >= 0xe2e and < 0xe81;
 
-    /// <summary>07:FAB0: indoors the book is read; outdoors, and behind these doors, it only buzzes.</summary>
-    public static bool BookOnlyBuzzes() => (byte)which_entrance is 0x03 or 0x37 or 0x38;
+    /// <summary>07:FAB0: indoors the book does what the mirror does; outdoors, and behind these doors, it only buzzes.</summary>
+    public static bool BookIsMirror() => On && player_is_indoors != 0 && (byte)which_entrance is not (0x03 or 0x37 or 0x38);
 
-    /// <summary>07:FEC0: the mirror works at one place of the map only (by Link's coordinates, inside as outside).</summary>
+    /// <summary>07:FEC0: outdoors the mirror works at one place of the map only (by Link's coordinates; 07:A94B: indoors it is not asked).</summary>
     public static bool MirrorWorks() => link_y_coord is >= 0xb0 and < 0xf0 && link_x_coord is >= 0x8b0 and < 0x8f0;
 
     /// <summary>07:FDB0: the mirror does not take Link out of these.</summary>

@@ -2511,7 +2511,8 @@ public static partial class Player
     {
         if ((button_mask_b_y & 0x40) != 0 || is_standing_in_doorway != 0 || !CheckYButtonPress()) return;
         button_mask_b_y &= 0xBF;
-        if (ParallelWorlds.On ? player_is_indoors != 0 && !ParallelWorlds.BookOnlyBuzzes() : byte_7E02ED != 0) Link_PerformDesertPrayer();
+        if (byte_7E02ED != 0) Link_PerformDesertPrayer();
+        else if (ParallelWorlds.BookIsMirror()) LookIntoMirror();   // (07:FAC9)
         else Misc.Ancilla_Sfx2_Near(60);
     }
 
@@ -2584,12 +2585,18 @@ public static partial class Player
                 return;
             }
         }
+        LookIntoMirror();
+    }
+
+    // the rest of LinkItem_Mirror (07:A93C in Parallel Worlds, whose book comes here too)
+    private static void LookIntoMirror()
+    {
         button_mask_b_y &= 0xBF;
         if (is_standing_in_doorway == 0 && player_is_indoors == 0 && GameHost.InModWorld is { } mw && mw.UseMirror())   // port: a mod's world's other side
             return;
         if (is_standing_in_doorway != 0 ||
-            ParallelWorlds.On && cheatWalkThroughWalls == 0 && !ParallelWorlds.MirrorWorks() &&
-            (player_is_indoors != 0 || !Features.MirrorToDarkWorld) ||
+            ParallelWorlds.On && cheatWalkThroughWalls == 0 && !Features.MirrorToDarkWorld &&
+            player_is_indoors == 0 && !ParallelWorlds.MirrorWorks() ||
             !ParallelWorlds.On && cheatWalkThroughWalls == 0 && !Features.MirrorToDarkWorld &&
             player_is_indoors == 0 && GameHost.InHomeWorld(overworld_screen_index))   // port: inverted, the dark world
         {
@@ -4989,8 +4996,13 @@ public static partial class Player
     {
         if (player_is_indoors != 0)
         {
-            if (flag_block_link_menu != 0 || ParallelWorlds.On && ParallelWorlds.MirrorRefusedIndoors())   // (07:FDB0)
+            if (flag_block_link_menu != 0)
                 return;
+            if (ParallelWorlds.On && ParallelWorlds.MirrorRefusedIndoors())   // (02:A1B1, 07:FDB0)
+            {
+                sound_effect_1 = 60;
+                return;
+            }
             Dungeon.Mirror_SaveRoomData();
             if (sound_effect_1 != 60 || GameCode.Has(CodeDifference.MirrorBlockErase))
             {

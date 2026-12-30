@@ -504,6 +504,16 @@ namespace Triforge.Snes
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void LayTile(ulong pixels, ushort z, ushort[] dstz, int at)
         {
+            if (!Vector128.IsHardwareAccelerated)   // (32-bit ARM: one by one is faster there)
+            {
+                for (int i = at; pixels != 0; i++, pixels >>= 8)
+                {
+                    uint pixel = (uint)pixels & 0xff;
+                    if (pixel != 0 && z > dstz[i])
+                        dstz[i] = (ushort)(z + pixel);
+                }
+                return;
+            }
             var row = dstz.AsSpan(at, 8);
             var under = Vector128.Create<ushort>(row);
             var over = Vector128.WidenLower(Vector128.CreateScalar(pixels).AsByte());
@@ -1967,7 +1977,7 @@ namespace Triforge.Snes
             var info = enhInfo.AsSpan(row * roomWidth, roomWidth);
             int i = 0;
             // Nearly always the same bits of each pixel, moved to where the effects look for them.
-            if (!extObjLine && !oamHasFire)
+            if (Vector.IsHardwareAccelerated && !extObjLine && !oamHasFire)
                 for (; i <= info.Length - Vector<ushort>.Count; i += Vector<ushort>.Count)
                 {
                     Vector.Widen(new Vector<ushort>(main[i..]), out var left, out var right);
