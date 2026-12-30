@@ -153,7 +153,7 @@ internal static partial class SelfTest
             } };
             var quick = new ScriptEvent { Id = 3, Map = "area:2C", X = 15, Y = 14 };
             MainWindow.MakeQuick(quick, "enemy", false, 0x2c);
-            quick.Pages[0].Commands[0] = Cmd("enemyai", -1, 4, 16, 96, 0);
+            quick.Pages[0].Commands.Add(Cmd("enemyai", -1, 4, 16, 96, 0));
             book.Events.Add(quick);
             r.Use(book); Frame(12);
             Check(r.LookOf(3) is { IsAlive: true } encounter && Squad.MemberOf(encounter) != null,
