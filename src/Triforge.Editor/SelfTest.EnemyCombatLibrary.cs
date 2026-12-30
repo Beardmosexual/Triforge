@@ -47,11 +47,20 @@ internal static partial class SelfTest
                 pattern = original.Combat?.PatternId;
                 Check(pattern != null && model.AttackPatterns[pattern].Name == "Shared spiral", "database creates a reusable pattern and assigns the enemy default");
                 Check(original.Health == health && (colors == null ? original.Colors == null : colors.SequenceEqual(original.Colors)), "attack authoring preserves stats and palette");
+                FindControl<ComboBox>(win, "EnemyCombatTactic").SelectedIndex = 4; Settle();
+                Check(original.Combat.Tactic == 4, "AI tactics are directly editable beside the assigned pattern");
                 var copy = model.Duplicate(original); variant = copy.Variant; win.Checkpoint();
                 Pump(win.ChooseSprite(copy)); win.TestDetailTab("Attacks & AI"); Settle();
                 Check(FindControl<Avalonia.Controls.Primitives.ToggleButton>(win, "EnemyAttacksTab") != null, "Enemy Studio variants expose the same Attacks & AI tab");
                 FindControl<ComboBox>(win, "EnemyCombatSource").SelectedIndex = 0; Settle();
                 Check(copy.Combat == null && model.CombatDefault(copy.Id, variant)?.PatternId == pattern, "variant inherits the base enemy default explicitly");
+                var speed = FindControl<NumericUpDown>(win, "EnemyCombatSpeed");
+                speed.Value = 24; Settle();
+                Check(copy.Combat?.Speed == 24 && original.Combat.Speed == 16 && FindControl<ComboBox>(win, "EnemyCombatSource").SelectedIndex == 2,
+                    "editing inherited AI values immediately shows the new local assignment");
+                Check(ReferenceEquals(speed, FindControl<NumericUpDown>(win, "EnemyCombatSpeed")) && FindControl<ComboBox>(win, "EnemySharedPattern") != null,
+                    "numeric edits keep the active input intact while revealing its pattern assignment");
+                FindControl<ComboBox>(win, "EnemyCombatSource").SelectedIndex = 0; Settle();
                 win.TestAttackPlanner = dialog => Planner(dialog, "Shared spiral renamed");
                 Press(win, "EnemyPatternEdit");
                 Check(original.Combat.PatternId == pattern && model.CombatDefault(copy.Id, variant).Resolve(model.AttackPatterns).Name == "Shared spiral renamed", "renaming a shared pattern keeps stable references and updates inherited users");
@@ -69,8 +78,6 @@ internal static partial class SelfTest
                 Pump(win.Redo()); Settle();
                 Check(model.Variants.Single(v => v.Variant == variant).Combat?.Plan?.Name == "Variant only", "Redo restores the isolated local pattern");
                 Pump(win.ChooseSprite(original)); win.TestDetailTab("Attacks & AI"); Settle();
-                FindControl<ComboBox>(win, "EnemyCombatTactic").SelectedIndex = 4; Settle();
-                Check(original.Combat.Tactic == 4, "AI tactics are directly editable beside the assigned pattern");
                 Snap(win, Path.Combine(folder, "database-attacks-ai.png"));
                 win.Accept();
             };

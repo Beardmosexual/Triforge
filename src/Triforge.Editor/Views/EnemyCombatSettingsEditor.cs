@@ -15,6 +15,7 @@ internal sealed class EnemyCombatSettingsEditor : StackPanel
     private readonly Action _changed;
     private readonly string _inheritLabel, _localLabel;
     private readonly Action<EventWindow> _test;
+    private readonly StackPanel _patterns = new() { Spacing = 10 };
 
     internal EnemyCombatSettingsEditor(Window owner, GameSprites model, Func<EnemyCombatSettings> get, Action<EnemyCombatSettings> set,
         Func<EnemyCombatSettings> inherited, string inheritLabel, string localLabel, Action changed, Action<EventWindow> test = null)
@@ -34,17 +35,22 @@ internal sealed class EnemyCombatSettingsEditor : StackPanel
     }
 
     private EnemyCombatSettings Effective() => (_get() ?? _inherited())?.Copy() ?? new();
-    private void Change(EnemyCombatSettings value, bool refresh = true) { _set(value); if (refresh) Refresh(); _changed?.Invoke(); }
+    private void Change(EnemyCombatSettings value, bool refresh = true)
+    {
+        _set(value);
+        if (refresh) Refresh(); else RefreshPatterns();
+        _changed?.Invoke();
+    }
     private static Control Field(string text, Control control) => new StackPanel { Spacing = 4, Children = { EventWindow.Note(text), control } };
     internal static Button Action(string name, string text, Action action)
     {
         var button = new Button { Name = name, Content = text, Margin = new Avalonia.Thickness(0, 0, 6, 4) };
         button.Click += (_, _) => action(); return button;
     }
-    internal void Refresh()
+    private void RefreshPatterns()
     {
-        Children.Clear();
-        var value = _get(); var effective = Effective();
+        _patterns.Children.Clear();
+        var value = _get();
         int mode = value == null ? 0 : value.Plan != null ? 3 : !string.IsNullOrEmpty(value.PatternId) ? 2 : 1;
         var modes = new ComboBox
         {
@@ -67,8 +73,8 @@ internal sealed class EnemyCombatSettingsEditor : StackPanel
             }
             Change(next);
         };
-        Children.Add(Field("Attack pattern source", modes));
-        Children.Add(EventWindow.Note((mode == 0 ? "Inherited: " : "Active settings: ") + Summary(value ?? _inherited(), _model.AttackPatterns)));
+        _patterns.Children.Add(Field("Attack pattern source", modes));
+        _patterns.Children.Add(EventWindow.Note((mode == 0 ? "Inherited: " : "Active settings: ") + Summary(value ?? _inherited(), _model.AttackPatterns)));
         if (mode == 2)
         {
             var keys = _model.AttackPatterns.Keys.OrderBy(id => _model.AttackPatterns[id]?.Name).ToList();
@@ -76,8 +82,8 @@ internal sealed class EnemyCombatSettingsEditor : StackPanel
             var pick = new ComboBox { Name = "EnemySharedPattern", HorizontalAlignment = HorizontalAlignment.Stretch,
                 ItemsSource = keys.Select(id => _model.AttackPatterns.TryGetValue(id, out var p) ? p?.Name ?? "Unreadable pattern" : "Missing pattern").ToArray(), SelectedIndex = keys.IndexOf(value.PatternId) };
             pick.SelectionChanged += (_, _) => { if (pick.SelectedIndex >= 0) { var next = Effective(); next.PatternId = keys[pick.SelectedIndex]; next.Plan = null; Change(next); } };
-            Children.Add(Field("Reusable pattern", pick));
-            Children.Add(EventWindow.Note("Edits to this pattern in the database are shared by its users. Customize a local copy to change only this enemy or encounter."));
+            _patterns.Children.Add(Field("Reusable pattern", pick));
+            _patterns.Children.Add(EventWindow.Note("Edits to this pattern in the database are shared by its users. Customize a local copy to change only this enemy or encounter."));
         }
         var buttons = new WrapPanel();
         buttons.Children.Add(Action("EnemyCombatCustomize", mode == 3 ? "Edit / rehearse local pattern…" : "Preview / customize a local copy…", async () =>
@@ -87,7 +93,15 @@ internal sealed class EnemyCombatSettingsEditor : StackPanel
                 "Save keeps a local pattern for this enemy or encounter. The reusable source stays unchanged.") is not { } edited) return;
             draft.Plan = edited; draft.PatternId = ""; Change(draft);
         }));
-        Children.Add(buttons);
+        _patterns.Children.Add(buttons);
+    }
+
+    internal void Refresh()
+    {
+        Children.Clear();
+        RefreshPatterns();
+        Children.Add(_patterns);
+        var value = _get(); var effective = Effective();
         Children.Add(EventWindow.Head("AI and movement"));
         var tactics = EventCombat.Tactics.ToArray(); tactics[0] = "Native enemy AI";
         var ai = new ComboBox { Name = "EnemyCombatTactic", ItemsSource = tactics, SelectedIndex = effective.Tactic, HorizontalAlignment = HorizontalAlignment.Stretch };
