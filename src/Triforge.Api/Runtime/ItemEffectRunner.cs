@@ -14,7 +14,7 @@ internal static class ItemEffectRunner
     private static readonly ModImage Pixel = new(1, 1, new[] { 0xffffffffu });
     private static readonly Tool Take = new(null, "item-retrieve", "Retrieve") { Works = ToolWork.Collect };
 
-    internal static void Cast(ProjectItems.Item item, ItemUse use)
+    internal static void Cast(ProjectItems.Item item, ItemUse use, Action afterHook = null)
     {
         string map = MapEventRunner.MapNow();
         if (map == null || item.Effect == null || Active.Count >= 24) return;
@@ -24,7 +24,7 @@ internal static class ItemEffectRunner
             var (pixels, frames) = ItemEffectArt.Strip(item.Effect);
             item.CastArt = new ModImage(frames * 16, 16, pixels, 16, 16);
         }
-        Active.Add(new CastRun(item, map, use));
+        Active.Add(new CastRun(item, map, use, afterHook));
     }
 
     internal static int Count => Active.Count;
@@ -71,9 +71,11 @@ internal static class ItemEffectRunner
         private Ancilla _hook;
         private ILook _previousLook;
         private int _hookX, _hookY;
+        private Action _afterHook;
 
-        public CastRun(ProjectItems.Item item, string map, ItemUse use)
+        public CastRun(ProjectItems.Item item, string map, ItemUse use, Action afterHook)
         {
+            _afterHook = afterHook;
             (Map, Floor, _effect, _art) = (map, Game.Link.Floor, item.Effect, item.CastArt);
             _element = Game.Elements.Find(_effect.Element);
             _status = _effect.Status == null ? null : Game.Statuses.Find(_effect.Status);
@@ -112,7 +114,15 @@ internal static class ItemEffectRunner
                 _previousLook = _hook.Look;
                 _hook.Look = this;
             }
-            if (!_hook.Exists) return false;
+            if (!_hook.Exists)
+            {
+                // A grapple occupies Link's hands through retraction. Its melee part follows the native pose.
+                if (_afterHook == null) return false;
+                if (!Game.Link.CanAct) return true;
+                _afterHook();
+                _afterHook = null;
+                return false;
+            }
             var (x, y) = HookTip();
             VisitActors(_hookX, _hookY, x, y);
             VisitGround(x, y);
@@ -133,7 +143,7 @@ internal static class ItemEffectRunner
             var (x, y) = HookTip();
             int handX = Game.Link.X + (_hook.Facing == Facing.Right ? 15 : _hook.Facing == Facing.Left ? 1 : 8);
             int handY = Game.Link.Y + (_hook.Facing == Facing.Up ? 5 : _hook.Facing == Facing.Down ? 20 : 16);
-            ItemCastDrawing.Hook(_effect, _age, handX, handY, x, y, Line, Stamp);
+            ItemCastDrawing.Hook(_effect, _motion.Art, _age, handX, handY, x, y, Line, Stamp);
         }
 
         public void Release()

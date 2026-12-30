@@ -38,7 +38,7 @@ public sealed partial class MainWindow
         // Database edits can change sprite art before the map previews are refreshed.
         InvalidateSpritePreviews();
         int? chosen = await FindChoice(owner, choices, Picture, "sprite", int.MinValue,
-            "Search game items and sprites. The selected picture is fitted to the 16 × 16 inventory slot.", "Use sprite");
+            "Search game items and project sprites. The selected picture is fitted to a 16 × 16 frame.", "Use sprite");
         if (chosen == null) return null;
         if (await Picture(chosen.Value) is not Bitmap art)
         {

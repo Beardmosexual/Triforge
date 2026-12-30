@@ -130,7 +130,7 @@ internal sealed class ItemEffectPreview : Control
             }
             _hit = aligned && outward >= reach;
             if (_effect.CreateBlock && aligned && casterX >= Origin.X + 14) { _block = true; _impact = Origin; }
-            ItemCastDrawing.Hook(_effect, _age, casterX, Origin.Y, Origin.X + outward, Origin.Y, Line, Stamp);
+            ItemCastDrawing.Hook(_effect, _motion.Art, _age, casterX, Origin.Y, Origin.X + outward, Origin.Y, Line, Stamp);
         }
         else if (!_motion.Done) ItemCastDrawing.Draw(_motion, Line, Stamp);
         // An original practice figure and a post keep facing and contact readable at game scale.

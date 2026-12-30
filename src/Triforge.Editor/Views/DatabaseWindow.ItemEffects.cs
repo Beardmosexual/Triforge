@@ -20,7 +20,8 @@ public sealed partial class DatabaseWindow
             HorizontalAlignment = HorizontalAlignment.Left, Classes = { "gold" } };
         button.Click += async (_, _) =>
         {
-            var editor = new ItemEffectDesigner((item.Effect ?? ItemEffect.Preset(0)).Copy(), _sprites.More.OwnItems.Where(i => i.Id != item.Id && i.Effect != null).ToList()) { SpriteFile = TestEffectSprite };
+            var editor = new ItemEffectDesigner((item.Effect ?? ItemEffect.Preset(0)).Copy(), _sprites.More.OwnItems.Where(i => i.Id != item.Id && i.Effect != null).ToList())
+                { SpriteFile = TestEffectSprite, PickSprite = PickInventorySprite, InventoryPixels = ItemIconPixels(item) };
             var window = new EventWindow($"{OwnItemName(item)} · Elemental effect", "Choose what leaves Link’s hand and what happens when it hits.", win => editor.Build(win))
                 { Width = 1050, Height = 790, MinWidth = 710, MinHeight = 505, AcceptLabel = "Use this effect" };
             if (TestEffectDesigner != null) TestEffectDesigner(window); else await window.ShowDialog(this);
@@ -40,6 +41,8 @@ internal sealed class ItemEffectDesigner
     private static readonly Lazy<Avalonia.Media.Imaging.Bitmap[]> ElementIcons = new(() => ItemEffectArt.All
         .Select(m => ItemEffectPreview.Texture(ItemEffectArt.Frame(m, CastPicture.Element, 0), 16, 16)).ToArray());
     internal string SpriteFile;
+    internal Func<Window, Task<uint[]>> PickSprite;
+    internal uint[] InventoryPixels;
     public ItemEffectDesigner(ItemEffect draft, List<GameSprites.OwnItem> other) => (Draft, _other) = (draft.ForPlay(), other);
 
     internal Control Build(EventWindow win)
@@ -135,9 +138,9 @@ internal sealed class ItemEffectDesigner
         right.Children.Add(EventWindow.Note(e.Shape == ItemCast.Hook ? "Drag the anchor into the hook’s path to try the pull." : "Drag the target to try the hit area."));
 
         right.Children.Add(Header("Appearance"));
-        var styleNames = e.SpriteStrip == null ? new[] { "Animated element", "Round bullet" } : new[] { "Animated element", "Round bullet", "My sprite strip" };
+        var styleNames = e.SpriteStrip == null ? new[] { "Animated element", "Round bullet" } : new[] { "Animated element", "Round bullet", "My sprite" };
         var style = new ComboBox { Name = "EffectPicture", ItemsSource = styleNames, SelectedIndex = Math.Min((int)e.Picture, styleNames.Length - 1), HorizontalAlignment = HorizontalAlignment.Stretch };
-        style.SelectionChanged += (_, _) => { if (style.SelectedIndex >= 0) { e.Picture = (CastPicture)style.SelectedIndex; Changed(); } };
+        style.SelectionChanged += (_, _) => { if (style.SelectedIndex >= 0 && (int)e.Picture != style.SelectedIndex) { e.Picture = (CastPicture)style.SelectedIndex; win.Rebuild(); } };
         right.Children.Add(style);
         var import = new Button { Name = "ImportEffectSprite", Content = "Import effect sprite…", HorizontalAlignment = HorizontalAlignment.Left };
         ToolTip.SetTip(import, "A horizontal PNG strip of one to eight 16 × 16 frames.");
@@ -159,7 +162,19 @@ internal sealed class ItemEffectDesigner
             }
             catch (Exception ex) { await Dialogs.Ask(win, "Effect sprite", ex.Message, "OK"); }
         };
-        right.Children.Add(import);
+        void UseSprite(uint[] pixels)
+        {
+            if (pixels?.Length != 16 * 16) return;
+            e.SpriteStrip = ItemEffectArt.PackStrip(pixels);
+            e.Picture = CastPicture.Custom;
+            e.UseSpriteColors = true;
+            win.Rebuild();
+        }
+        var projectSprite = new Button { Name = "EffectProjectSprite", Content = "Choose project sprite…", IsEnabled = PickSprite != null };
+        projectSprite.Click += async (_, _) => UseSprite(await PickSprite(win));
+        var inventorySprite = new Button { Name = "EffectInventorySprite", Content = "Use inventory sprite", IsEnabled = InventoryPixels != null };
+        inventorySprite.Click += (_, _) => UseSprite(InventoryPixels);
+        right.Children.Add(new WrapPanel { ItemSpacing = 5, LineSpacing = 4, Children = { projectSprite, inventorySprite, import } });
 
         void Check(StackPanel where, string name, string label, bool value, Action<bool> set)
         {
@@ -168,6 +183,8 @@ internal sealed class ItemEffectDesigner
             where.Children.Add(c);
         }
         Check(right, "Particles", "Particle trail", e.Particles, v => e.Particles = v);
+        if (e.Picture == CastPicture.Custom)
+            Check(right, "SpriteColors", "Color the trail from this sprite", e.UseSpriteColors, v => e.UseSpriteColors = v);
         right.Children.Add(Header("On contact"));
         if (e.Shape != ItemCast.Hook) Check(right, "Pierce", "Pass through enemies", e.Pierce, v => e.Pierce = v);
         Check(right, "Reel", "Reel in loose pickups", e.ReelPickups, v => e.ReelPickups = v);

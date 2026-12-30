@@ -35,6 +35,7 @@ public sealed partial class DatabaseWindow
 
     private string OwnDoesWords(GameSprites.OwnItem item) => item.Does == "common"
         ? ItemCommon(item)?.Name ?? "Choose its use commands"
+        : item.Does == "" && item.Parts?.Any == true ? PartsSummary(item.Parts)
         : kOwnDoes.FirstOrDefault(d => d.Does == item.Does).Words ?? "Unknown action";
 
     private Control ItemSections(bool inventory)
@@ -96,6 +97,7 @@ public sealed partial class DatabaseWindow
                 heading,
                 new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { PlaceInventoryChestButton(item), duplicate, remove } },
                 DetailCard("Name in the inventory", "Up to 16 letters A–Z and spaces.", name),
+                ItemPartsCard(item),
                 ItemAppearance(item),
                 ItemBehavior(item),
             },
@@ -107,13 +109,14 @@ public sealed partial class DatabaseWindow
         var behavior = ItemCommon(item);
         bool custom = item.Does == "common";
         var action = new ComboBox { Name = "InventoryItemAction", MinWidth = 245, HorizontalAlignment = HorizontalAlignment.Left,
-            ItemsSource = kOwnDoes.Select(d => d.Words).ToArray(), SelectedIndex = Math.Max(0, Array.FindIndex(kOwnDoes, d => d.Does == item.Does)) };
+            ItemsSource = kOwnDoes.Select(d => d.Does == "" && item.Parts?.Any == true ? "Use the item parts only" : d.Words).ToArray(),
+            SelectedIndex = Math.Max(0, Array.FindIndex(kOwnDoes, d => d.Does == item.Does)) };
         action.SelectionChanged += (_, _) =>
         {
             if (action.SelectedIndex < 0 || kOwnDoes[action.SelectedIndex].Does == item.Does) return;
             item.Does = kOwnDoes[action.SelectedIndex].Does;
             if (item.Does == "effect") item.Effect ??= ItemEffect.Preset(0);
-            if (item.Does.Length == 0) item.Magic = 0;
+            if (item.Does.Length == 0 && item.Parts?.Any != true) item.Magic = 0;
             Checkpoint();
             ShowItems();
         };
@@ -148,10 +151,10 @@ public sealed partial class DatabaseWindow
             content.Children.Add(RowOf("Shared event", shared));
         }
         var magic = new NumericUpDown { Name = "InventoryMagicCost", Minimum = 0, Maximum = 128, Value = item.Magic,
-            FormatString = "0", Width = 115, HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = !string.IsNullOrEmpty(item.Does) };
+            FormatString = "0", Width = 115, HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = !string.IsNullOrEmpty(item.Does) || item.Parts?.Any == true };
         magic.ValueChanged += (_, _) => { if (magic.Value is decimal d && (int)d != item.Magic) { item.Magic = (int)d; Checkpoint(); } };
         content.Children.Add(RowOf("Magic cost", magic));
-        return DetailCard("When Link presses Y", "Design an elemental effect, choose a built-in action, or write commands. A full magic meter holds 128.", content);
+        return DetailCard("Use action and magic", "This action runs alongside the item parts when Link presses Y. A full magic meter holds 128.", content);
     }
 
     private async Task ChangeItemCommands(GameSprites.OwnItem item)
@@ -271,12 +274,17 @@ public sealed partial class DatabaseWindow
 
     private async Task ApplyItemIcon(GameSprites.OwnItem item, uint[] icon)
     {
-        string file = Path.Combine(Path.GetTempPath(), $"triforge_item_{Guid.NewGuid():N}.png");
-        try { Png.Write(file, icon, ItemIconSize, ItemIconSize); }
+        try { item.Icon = WriteItemIcon(icon); }
         catch (Exception e) { await Dialogs.Ask(this, "Could not save the inventory sprite", e.Message, "OK"); return; }
-        item.Icon = file;
         Checkpoint();
         ShowItems();
+    }
+
+    private static string WriteItemIcon(uint[] pixels)
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"triforge_item_{Guid.NewGuid():N}.png");
+        Png.Write(file, pixels, ItemIconSize, ItemIconSize);
+        return file;
     }
 
     private sealed class ItemIconDoc(string name, uint[] first) : StudioDoc
@@ -318,7 +326,7 @@ public sealed partial class DatabaseWindow
         _sprites.More.OwnItems.Add(new GameSprites.OwnItem
         {
             Id = id, Name = name, Icon = source?.Icon, Does = source?.Does ?? "",
-            Common = source?.Common ?? 0, Magic = source?.Magic ?? 0, Effect = source?.Effect?.Copy(),
+            Common = source?.Common ?? 0, Magic = source?.Magic ?? 0, Effect = source?.Effect?.Copy(), Parts = source?.Parts?.Copy(),
         });
         _item = -1;
         _ownItem = _sprites.More.OwnItems.Count - 1;
