@@ -770,11 +770,11 @@ public static partial class Misc
 
         flag_is_link_immobilized = (byte)(link_receiveitem_index == 0x20 ? 2 : 1);
         int j = link_receiveitem_index;
-        if (j == 0) g_ram[kMemoryLocationToGiveItemTo[4]] = (byte)kValueToGiveItemTo[0];
+        if (j == 0 && !BetterItems.Stays(kMemoryLocationToGiveItemTo[4], kValueToGiveItemTo[0])) g_ram[kMemoryLocationToGiveItemTo[4]] = (byte)kValueToGiveItemTo[0];
 
         sbyte v = kValueToGiveItemTo[j];
         int memLoc = kMemoryLocationToGiveItemTo[j];
-        if (v >= 0) g_ram[memLoc] = (byte)v;
+        if (v >= 0 && !BetterItems.Stays(memLoc, v)) g_ram[memLoc] = (byte)v;
         if (j == 0x12 && player_is_indoors != 0)
             Hud.Hud_RestoreTorchBackground();   // port: the lamp got in a dark room lights it at once (the game: from the next room)
 

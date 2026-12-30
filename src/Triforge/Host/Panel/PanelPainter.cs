@@ -75,7 +75,7 @@ internal sealed class PanelPainter
 
     /// <summary>A panel of that size shows the hearts and the counters: not when the player has them on the game's picture (Show the HUD on:
     /// Upper screen), nor where the menu needs their room (the game's picture has them then too).</summary>
-    public static bool HasStatus(Point size) => SettingsStore.General.Display.HudOnPanel && (Shown != PanelPage.Menu || Page(size, kStatus + kPad) is var page && (page.IsEmpty || !UiScreens.IsLow(page.Size)));
+    public static bool HasStatus(Point size) => SettingsStore.General.Display.HudOnPanel && (Shown != PanelPage.Menu || Page(size, kStatus + kPad) is var page && (page.IsEmpty || PanelMenus.Fits(page.Size)));
 
     /// <summary>The hearts and the counters fit in a panel of that size.</summary>
     public static bool Fits(Point size) => size.X > 0 && size.Y >= (kStatus + kPad) * size.X / kWide;
@@ -277,11 +277,12 @@ internal sealed class PanelPainter
             return;
         }
         var (dark, at) = PanelMaps.Link();
+        bool mirrored = MirrorWorld.Here;
         if (view is { } seen)
         {
-            p.Picture(ground, r);
+            p.Picture(ground, r, mirrored: mirrored);
             p.Clip(r);
-            Marks(p, dark, at, (x, y) => seen.PointOf(x, y) + r.Location.ToVector2());
+            Marks(p, dark, at, (x, y) => seen.PointOf(x, y) is var to && mirrored ? new Vector2(r.Right - to.X, r.Y + to.Y) : to + r.Location.ToVector2());
             p.Clip(null);
             Zooms(p, r);
             return;
@@ -296,18 +297,16 @@ internal sealed class PanelPainter
         float left = Math.Clamp((at?.X ?? 128) - w / 2, 0, kSide - w), top = Math.Clamp((at?.Y ?? 128) - h / 2, 0, kSide - h);
         var shown = new Rectangle(0, 0, (int)(w * scale), (int)(h * scale));
         shown.Offset(r.Center.X - shown.Width / 2, r.Center.Y - shown.Height / 2);
-        int X(float x) => (int)MathF.Round(shown.X + (x - left) * scale);
+        int X(float x) => (int)MathF.Round(mirrored ? shown.Right - (x - left) * scale : shown.X + (x - left) * scale);
+        Rectangle Part(int fromX, int fromY, int toX, int toY) => new(Math.Min(X(fromX), X(toX)), Y(fromY), Math.Abs(X(toX) - X(fromX)), Y(toY) - Y(fromY));
         int Y(float y) => (int)MathF.Round(shown.Y + (y - top) * scale);
         int x0 = (int)left, y0 = (int)top, x1 = Math.Min(kSide, (int)MathF.Ceiling(left + w)), y1 = Math.Min(kSide, (int)MathF.Ceiling(top + h));
         p.Clip(shown);
-        p.DrawPixels(world, new Rectangle(x0, y0, x1 - x0, y1 - y0), new Rectangle(X(x0), Y(y0), X(x1) - X(x0), Y(y1) - Y(y0)), fill: true);
+        p.DrawPixels(world, new Rectangle(x0, y0, x1 - x0, y1 - y0), Part(x0, y0, x1, y1), mirrored, fill: true);
         if (SettingsStore.Current.MapFog)
             for (int s = 0; s < 64; s++)
                 if (!GameMap.Instance.IsExplored((AreaId)(s | (dark ? 0x40 : 0))))
-                {
-                    int x = X(s % 8 * 32), y = Y(s / 8 * 32);
-                    p.Fill(new Rectangle(x, y, X(s % 8 * 32 + 32) - x, Y(s / 8 * 32 + 32) - y), UiTheme.BarBack);
-                }
+                    p.Fill(Part(s % 8 * 32, s / 8 * 32, s % 8 * 32 + 32, s / 8 * 32 + 32), UiTheme.BarBack);
         Marks(p, dark, at, (x, y) => new Vector2(X(x), Y(y)));
         p.Clip(null);
         Zooms(p, r);
@@ -401,6 +400,7 @@ internal sealed class PanelPainter
         }
 
         var part = plan.Part;
+        bool mirrored = MirrorWorld.Here;
         float side = Math.Min((r.Width - 2 * (column + pad)) / part.Width, (r.Height - 2 * pad) / part.Height);
         side = Math.Min(side, (r.Height - 2 * pad) / 2);   // (a dungeon of a single room a floor)
         if (plan.Tiles != null)
@@ -411,12 +411,13 @@ internal sealed class PanelPainter
             if (_plan == null || !plan.Tiles.AsSpan().SequenceEqual(_planTiles))
                 (_plan, _planTiles) = (Messaging.DungeonFloorPicture(plan.Tiles), plan.Tiles);
             p.DrawPixels(_plan, new Rectangle(part.X * kRoom, part.Y * kRoom, part.Width * kRoom, part.Height * kRoom),
-                new Rectangle((int)x0, (int)y0, (int)(side * part.Width), (int)(side * part.Height)), fill: true);
+                new Rectangle((int)x0, (int)y0, (int)(side * part.Width), (int)(side * part.Height)), mirrored, fill: true);
         }
+        float Across(float x, float wide) => mirrored ? 2 * part.X + part.Width - x - wide : x;   // (in rooms)
         (x0, y0) = (x0 - part.X * side, y0 - part.Y * side);
         foreach (var room in plan.Rooms)
         {
-            var box = Within(new Rectangle((int)(x0 + room.X * side), (int)(y0 + room.Y * side), (int)side, (int)side), S);
+            var box = Within(new Rectangle((int)(x0 + Across(room.X, 1) * side), (int)(y0 + room.Y * side), (int)side, (int)side), S);
             if (plan.Tiles == null)
                 p.Fill(box, room.Visited ? UiTheme.Bar : UiTheme.Row);
             if (room.Boss && plan.Tiles != null)
@@ -424,7 +425,7 @@ internal sealed class PanelPainter
                 if (_skullOf != Ram.cur_palace_index_x2)
                     (_skullOf, _skull) = (Ram.cur_palace_index_x2, Messaging.DungeonBossMark());
                 float pixel = side / kRoom;
-                p.DrawPixels(_skull.Picture, new Rectangle(0, 0, 8, 8), new Rectangle((int)(x0 + room.X * side + _skull.X * pixel),
+                p.DrawPixels(_skull.Picture, new Rectangle(0, 0, 8, 8), new Rectangle((int)(x0 + Across(room.X + (float)_skull.X / kRoom, 8f / kRoom) * side),
                     (int)(y0 + room.Y * side + _skull.Y * pixel), (int)(8 * pixel), (int)(8 * pixel)), fill: true);
             }
             else if (room.Boss)
@@ -432,7 +433,7 @@ internal sealed class PanelPainter
         }
         if (plan.Link is var (x, y1))
         {
-            var at = new Vector2(x0 + x * side, y0 + y1 * side);
+            var at = new Vector2(x0 + Across(x, 0) * side, y0 + y1 * side);
             p.Disc(at, Math.Clamp(side * 0.13f, 4 * S, 8 * S), UiTheme.Value);
             p.Disc(at, Math.Clamp(side * 0.09f, 3 * S, 6 * S), UiTheme.RingColor);
         }

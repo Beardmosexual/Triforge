@@ -245,16 +245,13 @@ internal static class SpotRunner
         var on = SpotCause.None;
         if (link_is_on_lower_level == layer && link_z_coord is 0 or >= 0x80 && link_auxiliary_state == 0 && BlowRunner.Feet is var (x, y) && area.Contains(x, y))
             on |= SpotCause.Link;
-        if (BlowRunner.Resting().Any(b => area.Contains(b.X + 8, b.Y + 8)))
+        if (BlowRunner.Resting().Any(b => b.Floor == layer && area.Contains(b.X + 8, b.Y + 8)))
             on |= SpotCause.Block;
         for (int k = 0; k < AncillaTable.SlotCount; k++)
             if (ancilla_type[k] == (byte)AncillaId.SomariaBlock && AncillaTable.At(k) is { } b && b.Z <= 0 && b.Floor == layer && area.Contains(b.X, b.Y))
                 on |= SpotCause.Block;
         return on;
     }
-
-    internal static bool SomariaOn(Box area, int layer) => Enumerable.Range(0, AncillaTable.SlotCount).Any(k =>
-        ancilla_type[k] == (byte)AncillaId.SomariaBlock && AncillaTable.At(k) is { } b && b.Z <= 0 && b.Floor == layer && area.Contains(b.X, b.Y));
 
     private static readonly SpotCause[] kEach = { SpotCause.Link, SpotCause.Block, SpotCause.Enemy, SpotCause.Companion, SpotCause.Torch };
 

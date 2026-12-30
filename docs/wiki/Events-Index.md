@@ -91,7 +91,7 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | Event | It gives | When |
 |---|---|---|
 | `FileCopied` | [FileCopiedArgs](FileCopiedArgs) | A game file was copied over another one. |
-| `FileCreated` | [FileArgs](FileArgs) | A new game file was named (1-3): it starts when the player picks it. |
+| `FileCreated` | [FileArgs](FileArgs) | A new game file (1-3): named on the file select, or made with what was won in the one being played (the options, "New game with what you won"). It starts when the player picks it. |
 | `FileErased` | [FileArgs](FileArgs) | A game file was erased. |
 | `Opened` | [FrameArgs](FrameArgs) | The file select shows (from the title, after the copy, erase or naming screens). |
 
@@ -151,7 +151,7 @@ Everything a mod can listen to, under the object that has it. `Subscribe` a hand
 | `Healed` | [HealthArgs](HealthArgs) | Link got health back. |
 | `ItemGiving` | [ItemGivingArgs](ItemGivingArgs) | Raised at once (during the frame) when the game is about to give Link an item (a chest, a person, a heart piece, a boss's heart, a prize...): [ItemGivingArgs.Source](ItemGivingArgs) tells where from, and [ItemGivingArgs.Item](ItemGivingArgs) may be changed to give another one (shown over his head, with its text). |
 | `ItemReceived` | [ItemArgs](ItemArgs) | Link received an item (chest, gift, pick-up shown over his head). |
-| `ItemUsing` | [ItemUsingArgs](ItemUsingArgs) | Raised before the frame when the player presses Y to use the item on Y, Link free to use it (playing, not already using one): set [ItemUsingArgs.Cancel](ItemUsingArgs) and the game does not see Y this frame. |
+| `ItemUsing` | [ItemUsingArgs](ItemUsingArgs) | Raised before the frame when the player presses Y to use the item on Y, or X, L, R for the ones put there in the item menu, Link free to use it (playing, not already using one): set [ItemUsingArgs.Cancel](ItemUsingArgs) and the game does not see that button this frame. |
 | `MagicChanged` | [ValueChangedArgs](ValueChangedArgs) | The magic meter changed. |
 | `PushedBack` | [PushBackArgs](PushBackArgs) | Raised at once when a sprite pushes Link back (its touch, a bumper...): change the push ([PushBackArgs.VelocityX](PushBackArgs), Y, Z; 0 none) before he flies. |
 | `Reviving` | [RevivingArgs](RevivingArgs) | Raised at once as the fairy of a bottle is about to bring Link, dead, back to life: with [RevivingArgs.Cancel](RevivingArgs) she stays in it, and the next bottle's fairy is asked, if any. |

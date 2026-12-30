@@ -4498,7 +4498,7 @@ The file select: its screens, the game files made, copied, erased.
 | | |
 |---|---|
 | `GameEvent<FileCopiedArgs> FileCopied { get; }` | A game file was copied over another one. |
-| `GameEvent<FileArgs> FileCreated { get; }` | A new game file was named (1-3): it starts when the player picks it. |
+| `GameEvent<FileArgs> FileCreated { get; }` | A new game file (1-3): named on the file select, or made with what was won in the one being played (the options, "New game with what you won"). It starts when the player picks it. |
 | `GameEvent<FileArgs> FileErased { get; }` | A game file was erased. |
 | `GameEvent<FrameArgs> Opened { get; }` | The file select shows (from the title, after the copy, erase or naming screens). |
 
@@ -4593,7 +4593,7 @@ The hero.
 | `GameEvent<HealthArgs> Healed { get; }` | Link got health back. |
 | `GameEvent<ItemGivingArgs> ItemGiving { get; }` | Raised at once (during the frame) when the game is about to give Link an item (a chest, a person, a heart piece, a boss's heart, a prize...): [ItemGivingArgs.Source](#itemgivingargs) tells where from, and [ItemGivingArgs.Item](#itemgivingargs) may be changed to give another one (shown over his head, with its text). |
 | `GameEvent<ItemArgs> ItemReceived { get; }` | Link received an item (chest, gift, pick-up shown over his head). |
-| `GameEvent<ItemUsingArgs> ItemUsing { get; }` | Raised before the frame when the player presses Y to use the item on Y, Link free to use it (playing, not already using one): set [ItemUsingArgs.Cancel](#itemusingargs) and the game does not see Y this frame. |
+| `GameEvent<ItemUsingArgs> ItemUsing { get; }` | Raised before the frame when the player presses Y to use the item on Y, or X, L, R for the ones put there in the item menu, Link free to use it (playing, not already using one): set [ItemUsingArgs.Cancel](#itemusingargs) and the game does not see that button this frame. |
 | `GameEvent<ValueChangedArgs> MagicChanged { get; }` | The magic meter changed. |
 | `GameEvent<PushBackArgs> PushedBack { get; }` | Raised at once when a sprite pushes Link back (its touch, a bumper...): change the push ([PushBackArgs.VelocityX](#pushbackargs), Y, Z; 0 none) before he flies. |
 | `GameEvent<RevivingArgs> Reviving { get; }` | Raised at once as the fairy of a bottle is about to bring Link, dead, back to life: with [RevivingArgs.Cancel](#revivingargs) she stays in it, and the next bottle's fairy is asked, if any. |
@@ -5875,6 +5875,7 @@ The camera, led by a mod (in cutscenes or not): it travels with the game's own s
 | `double FarthestZoom { get; }` | How far away the camera can go here (0.5 to 1, for [GameCamera.ZoomTo](#gamecamera)). Outdoors it stops where the area fills the picture, with the player's Open world option the whole land; in a room, once all of it shows. |
 | `bool HasOwnFollow { get; }` | A mod's own way of following Link is set ([GameCamera.FollowWith](#gamecamera)). |
 | `bool IsLed { get; }` | A mod leads the camera (until it is back on Link after [GameCamera.Follow](#gamecamera)). |
+| `bool IsMirrored { get; }` | The world is shown as in a mirror, its left on the right: the player asked for it where Link is (their options "Mirrored Light World", "Mirrored Dark World", "Mirrored dungeons"). Nothing to do in most mods: the game and its places are as ever, the picture alone is turned around, with what is drawn in the world (its texts stay readable), and left and right are swapped on the controller. Of use to a map of the mod's own, to turn it around too. |
 | `bool IsZooming { get; }` | The camera is still coming nearer or going back ([GameCamera.ZoomTo](#gamecamera)), or turning to another place ([GameCamera.ZoomOn](#gamecamera)). |
 | `float ShownZoom { get; }` | The same in the picture being shown (1 on a screen that has no zoom: the map, the title...). For a drawing at the window's size ([HudDrawings](#huddrawings)): what is placed with [WorldRegistry.PointOn](#worldregistry) is as large as the world with `p.GameScale * Game.Camera.ShownZoom`. |
 | `int X { get; }` | World position of the top left of the game's view. |
@@ -9523,6 +9524,7 @@ Every graphic of the game and the engine ([Game.Graphics](#game)): the graphics 
 | `FontGraphics Font { get; }` | The text box's letters. |
 | `IReadOnlyList<GamePiece> GamePieces { get; }` | Inside a look's drawing: the squares the game made its picture of the actor with this frame, the first in front of the next ones. Empty anywhere else. |
 | `ScreenGrade Grade { get; }` | The color grade over the game's picture: tint, night, fog, seasons. |
+| `HouseWindows HouseWindows { get; }` | The light that comes into the houses by their windows: its color, its way, its strength. |
 | `int HudSide { get; }` | The pixels the picture has on each side of the HUD's 256 (0: the console's own picture). |
 | `int HudVScroll { get; }` | The HUD layer's (BG3's) vertical scroll the PPU draws with now (the item menu slides by it). |
 | `bool IsHudShown { get; }` | The game shows its HUD now (Link playing indoors or out, its menus and texts, the transitions, Link's death, the mirror's warp, a boss's prize; not behind the maps; the spotlight masks it as the game's own does): what a mod adds to the HUD with [GraphicsRegistry.DrawHud](#graphicsregistry) is drawn while this is true, to show and hide with it. |
@@ -9977,6 +9979,53 @@ The body shapes the game has for its sprites ([Sprite.HitBoxShape](#sprite), [Mo
 | `Box4x8B` | 30 | 4 x 8 pixels, from (-2, -8) of the sprite's position. |
 | `Box8x12` | 31 | 8 x 12 pixels, from (4, 10) of the sprite's position. |
 
+<a id="housewindow"></a>
+## HouseWindow
+
+```csharp
+public struct HouseWindow : IEquatable<HouseWindow>
+```
+
+A window of the house Link is in, as [HouseWindows.Share](#housewindows) is asked about it. `X`: Where its light comes in, in world pixels. `Y`: Where its light comes in, in world pixels. `Wall`: The wall it is in: [Facing.Up](#facing) the wall at the top of the picture, and so on.
+
+**Constructors**
+
+| | |
+|---|---|
+| `HouseWindow(int X, int Y, Facing Wall)` | A window of the house Link is in, as [HouseWindows.Share](#housewindows) is asked about it. `X`: Where its light comes in, in world pixels. `Y`: Where its light comes in, in world pixels. `Wall`: The wall it is in: [Facing.Up](#facing) the wall at the top of the picture, and so on. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Facing Wall { get; init; }` | The wall it is in: [Facing.Up](#facing) the wall at the top of the picture, and so on. |
+| `int X { get; init; }` | Where its light comes in, in world pixels. |
+| `int Y { get; init; }` | Where its light comes in, in world pixels. |
+
+<a id="housewindows"></a>
+## HouseWindows
+
+```csharp
+public sealed class HouseWindows
+```
+
+The light that comes into the houses by their windows (`Game.Graphics.HouseWindows`), with the player's HD effects « Lights » and « Room ambience » on: its color, the way it leans, how strong it is, for the sun of a mod that makes the hours pass. As the game has it until a mod changes it; the story's stormy night keeps its own light.
+
+**Properties**
+
+| | |
+|---|---|
+| `LightColor Color { get; set; }` | The light's color: what it lights is multiplied by it. [LightColor.White](#lightcolor): the game's own. |
+| `float Lean { get; set; }` | How far the light leans from straight into the room, in degrees, -75 to 75. Above 0: to the right from the windows above and below, down from those on the left and right. |
+| `Func<HouseWindow, float> Share { get; set; }` | How much of that light comes in by each window, 0 none to 1 all of it: the windows on the sun's side only, for example. Null: all of them. Asked at every picture. |
+| `float? Strength { get; set; }` | How strong it is, 0 none to 1 full day and up to 2; null: as the hour says ([GameTime.SunDarkness](#gametime)). |
+
+**Methods**
+
+| | |
+|---|---|
+| `void Reset()` | The game's own light again. |
+
 <a id="hudarrows"></a>
 ## HudArrows
 
@@ -10293,6 +10342,7 @@ The inventory's pages: the game's own (its item menu) and the mods' ([InventoryP
 | `int? HeartBeep { get; set; }` | The frames between two beeps when Link has few hearts left (the game: 32, up to 255), 0: no beep; null: the game's, or none if the player's options say so. |
 | `int MenuSpeed { get; set; }` | How far the game's item menu moves each frame as it opens and closes, in pixels: 8 is the game's, 232 at once (with the cursor's sound). 0: the game's own. |
 | `IReadOnlyList<InventoryPage> Pages { get; }` | The mods' pages in the inventory now, in their order (a page whose IsShown throws is left out). |
+| `bool PrizesTogether { get; set; }` | The game's item menu shows the pendants and the crystals together, for a game where they come in any order: the game has the pendants until Agahnim is beaten, then the crystals. The two crystals the bomb shop asks for are red. |
 | `bool? SwapWithShoulders { get; set; }` | L and R take the item before and after the one held, while Link walks: true, whatever the player's options say; false, never, and no item can be put on L, R nor X; null, as the options say ("Items on L and R"). |
 
 **Methods**
@@ -10713,7 +10763,7 @@ Link's items and equipment ([Game.Items](#game)), by kind or by name.
 |---|---|
 | `ModImage DigitIcon(int digit)` | A digit of the HUD's counters (rupees, bombs, arrows, keys), 0-9. 8 x 8. |
 | `IEnumerator<Item> GetEnumerator()` | The Y items, then the equipment. |
-| `ModImage HeartIcon(HeartColor color = HeartColor.Red, bool full = true, bool fromGameData = false)` | One of Link's hearts as at the top of the screen, whole or empty, in the color asked. 8 x 8. `color`: Its color. `full`: Whole; else empty. `fromGameData`: In the colors of the game's own data, whatever the screen shows now. |
+| `ModImage HeartIcon(HeartColor color = HeartColor.Red, bool full = true, bool fromGameData = false)` | One of Link's hearts as at the top of the screen, whole or empty, in the color asked. 8 x 8. `color`: Its color; the red one is in the color the player chose in the options (Heart color), if any. `full`: Whole; else empty. `fromGameData`: In the colors of the game's own data, whatever the screen shows now. |
 | `string HeldPictureOf(ReceiptId item)` | The picture file of an item set with [ItemRegistry.SetHeldPicture](#itemregistry), or null. |
 | `ModImage MenuIcon(MenuPicture picture)` | One of the item menu's pictures that are no item's (16 x 16), drawn from the game's own data whatever the screen shows now (the file select, a mod's screen before play). |
 | `ModImage ReceiptIcon(ReceiptId receipt)` | A game item as Link holds it up when he gets it (as ItemGivingArgs.Item: a small key, a big key, a map, a compass...), 16 x 16 or 8 x 16, in the sprites' colors now. Decoded from the game's data (ItemReceipt's graphics), the game's own buffers untouched. Swords and shields, held up from graphics of their own, are not drawn. |
@@ -10797,13 +10847,13 @@ Where Link uses an item from.
 public sealed class ItemUsingArgs
 ```
 
-The player about to use the item on Y ([PlayerEvents.ItemUsing](#eventhub-playerevents)).
+The player about to use the item on Y, or the one put on X, L or R ([PlayerEvents.ItemUsing](#eventhub-playerevents)).
 
 **Properties**
 
 | | |
 |---|---|
-| `bool Cancel { get; set; }` | True: Y is not pressed for the game this frame (the item not used; the mod may do something else). |
+| `bool Cancel { get; set; }` | True: its button is not pressed for the game this frame (the item not used; the mod may do something else). |
 | `ItemId Item { get; }` | The item. |
 
 <a id="jsondefinitions"></a>
@@ -12806,6 +12856,7 @@ Read by the game's frames, it is kept in the replays and the bug reports as the 
 | `string Id { get; }` | Its name in the mod's settings, never shown. |
 | `bool IsHeld { get; }` | It is held, for the coming frame of the game. |
 | `bool IsHeldNow { get; }` | It is held at this very moment, whatever the game does (paused, a screen open): for the mod's own screens. What it changes in the game itself goes by [ModControl.IsHeld](#modcontrol) or [ModControl.Pressed](#modcontrol). |
+| `bool IsOnTouchScreen { get; }` | The player put a button for it on the screen of their phone (the options' Touch tab): it does it as a key would. Without one, nor a controller, a phone has nothing to press for it: what matters there needs another way (a line of a menu). |
 | `bool IsPressed { get; }` | It was not held at the frame before, and is now. |
 | `bool IsReleased { get; }` | It was held at the frame before, and is no longer. |
 | `IReadOnlyList<ControlInput> Keyboard { get; }` | What does it on the keyboard now: one key, or several held together; empty: nothing. The mod's own choice is left out while that key already does something else (a button of the game, a shortcut, another mod's control). |
@@ -12874,7 +12925,7 @@ A mod's data for the game file played (saves/mods/ModId/fileN.json), written whe
 | | |
 |---|---|
 | `int File { get; }` | Game file played (1-3), 0 before one is picked. |
-| `bool IsNewFile { get; }` | The game file played was just named (a new game), not loaded from its save. |
+| `bool IsNewFile { get; }` | The game file played is a new one, played for the first time (named on the file select, or made with what was won in another). |
 | `string SavedVersion { get; }` | The version of this mod the game file played was last saved with ("1.2.0"), null when unknown (a new file, a file saved before this was recorded, or by a game without the mod): to convert the data an older version kept. |
 
 **Methods**
@@ -15216,6 +15267,7 @@ How [GraphicsRegistry.DrawWorld](#graphicsregistry) draws a picture: see-through
 |---|---|
 | `bool Adds { get; set; }` | Its colors are added to what is under it, as light does (a flame, a spark, magic): black adds nothing, and what is bright under it gets brighter. |
 | `double Angle { get; set; }` | Turned by so many degrees, clockwise. |
+| `bool Blended { get; set; }` | The rain, the mist and a dark room's darkness cover it, as they do Link and most of the game's creatures. False (the default): it keeps its own colors under them, as a light does. A look ([ILook](#ilook)) follows the game's picture it stands for, without this. What is half transparent of a picture keeps its colors in any case. |
 | `bool Flash { get; set; }` | Drawn lighter, as a sprite that is hit. |
 | `bool FlipX { get; set; }` | Mirrored from left to right, before it is turned. |
 | `bool FlipY { get; set; }` | Mirrored from top to bottom, before it is turned. |
@@ -18396,7 +18448,7 @@ A torch of the room that can be lit ([RoomRegistry.Torches](#roomregistry)).
 
 | | |
 |---|---|
-| `bool Light()` | It is lit, as with the lamp. False: it burns, or the game does something else at the moment. |
+| `bool Light()` | It is lit, as with the lamp. False: it burns, or the game does something else at the moment: it lights one torch a frame. |
 | `bool PutOut()` | It goes out. False: it doesn't burn, or the game does something else at the moment. |
 
 <a id="roomtype"></a>
@@ -20158,6 +20210,8 @@ The things that answer to Link, of all mods (`Game.World.Spots`).
 | `SpotKind Find(string id)` | A kind by its full id ("MyMod.plate"); null: there is none. |
 | `IEnumerator<Spot> GetEnumerator()` | All of them, wherever they are. |
 | `SpotGroup Group(string name)` | The spots of this name, any mod's (none: an empty group). |
+| `void Tell(string what, string cause, string why, Spot spot = null)` | Adds an entry to [SpotRegistry.Trace](#spotregistry): for what a mod starts in a way of its own. `what`: What was asked to start. `cause`: What asked it. `why`: Why it did not start; null: it did. `spot`: The spot; null: something else. |
+| `SpotCause WhatIsOn(Box area, int floor)` | What stands on that place now: Link, a block (of the room, or of the Cane of Somaria), both or nothing. `area`: The place (world pixels). `floor`: On which floor of the room: 0 the upper one, 1 the lower one. |
 
 <a id="sprite"></a>
 ## Sprite

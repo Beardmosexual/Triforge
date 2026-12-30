@@ -82,7 +82,7 @@ public sealed class RoomTorchNow : RoomThing
     private protected override string Word => "torch";
     /// <summary>It burns.</summary>
     public bool Burns => IsHere && GroundTools.TorchAt(_torch, out _, out _, out bool burns) && burns;
-    /// <summary>It is lit, as with the lamp. False: it burns, or the game does something else at the moment.</summary>
+    /// <summary>It is lit, as with the lamp. False: it burns, or the game does something else at the moment: it lights one torch a frame.</summary>
     public bool Light() => IsHere && GroundTools.LightTorch(_torch);
     /// <summary>It goes out. False: it doesn't burn, or the game does something else at the moment.</summary>
     public bool PutOut() => IsHere && GroundTools.PutOutTorch(_torch);
@@ -96,19 +96,7 @@ public sealed class RoomPlateNow : RoomThing
     /// <summary>What it is to the game.</summary>
     public TileBehavior Kind { get; }
     /// <summary>What is on it now, on its own level: Link, a block (one of Somaria's too), or nothing.</summary>
-    public SpotCause Under
-    {
-        get
-        {
-            if (!IsHere) return SpotCause.None;
-            var area = new Box(X, Y, 16, 16);
-            var on = SpotRunner.Heavy(area, Layer);
-            // (a block of the room on the other level alone is not on it; one of Somaria's was asked for its level)
-            if ((on & SpotCause.Block) != 0 && !BlowRunner.Resting().Any(b => b.Floor == Layer && area.Contains(b.X + 8, b.Y + 8)) && !SpotRunner.SomariaOn(area, Layer))
-                on &= ~SpotCause.Block;
-            return on;
-        }
-    }
+    public SpotCause Under => IsHere ? SpotRunner.Heavy(new Box(X, Y, 16, 16), Layer) : SpotCause.None;
     /// <summary>Something is on it.</summary>
     public bool IsDown => Under != SpotCause.None;
 }

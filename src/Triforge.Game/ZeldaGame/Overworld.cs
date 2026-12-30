@@ -244,7 +244,7 @@ public static partial class Overworld
     private static void Hud_FloorIndicator() { Hud.Hud_FloorIndicator(); }
     // port: the mirror's passage (Module09_MirrorWarp) names the other world's area at once, while the one Link leaves stays
     // on the screen until all of it is white: only then are the other's tiles and map put there (AnimateMirrorWarp, its step 7).
-    private static bool MirrorLeaves =>
+    internal static bool MirrorLeaves =>
         main_module_index == 9 && submodule_index is 35 or 44 && subsubmodule_index != 0 && overworld_map_state < 8;
     /// <summary>port: overworld_area_index as the screen has it, the one left through the mirror until it is white.</summary>
     public static int ShownArea => overworld_area_index ^ (MirrorLeaves ? 0x40 : 0);
@@ -3508,21 +3508,21 @@ public static partial class Overworld
     public static void Overworld_LoadBirdTravelPos(int k)
     {
         GameHost.World.ModWorld?.Leave();   // port: the bird flies over the game's own overworld
-        BG1VOFS_copy2 = BG2VOFS_copy2 = BG1VOFS_copy = BG2VOFS_copy = GetAssetU16(kBirdTravel_ScrollY_idx, k);
-        BG1HOFS_copy2 = BG2HOFS_copy2 = BG1HOFS_copy = BG2HOFS_copy = GetAssetU16(kBirdTravel_ScrollX_idx, k);
-        link_y_coord = GetAssetU16(kBirdTravel_LinkYCoord_idx, k);
-        link_x_coord = GetAssetU16(kBirdTravel_LinkXCoord_idx, k);
+        BG1VOFS_copy2 = BG2VOFS_copy2 = BG1VOFS_copy = BG2VOFS_copy = BirdPlaces.Get(kBirdTravel_ScrollY_idx, k);
+        BG1HOFS_copy2 = BG2HOFS_copy2 = BG1HOFS_copy = BG2HOFS_copy = BirdPlaces.Get(kBirdTravel_ScrollX_idx, k);
+        link_y_coord = BirdPlaces.Get(kBirdTravel_LinkYCoord_idx, k);
+        link_x_coord = BirdPlaces.Get(kBirdTravel_LinkXCoord_idx, k);
         overworld_unk1 = (ushort)GetAssetI8(kBirdTravel_Unk1_idx, k);
         overworld_unk3 = (ushort)GetAssetI8(kBirdTravel_Unk3_idx, k);
         overworld_unk1_neg = (ushort)(-(short)overworld_unk1);
         overworld_unk3_neg = (ushort)(-(short)overworld_unk3);
-        overworld_area_index = overworld_screen_index = GetAssetU16(kBirdTravel_ScreenIndex_idx, k);
-        map16_load_src_off = GetAssetU16(kBirdTravel_Map16LoadSrcOff_idx, k);
+        overworld_area_index = overworld_screen_index = BirdPlaces.Get(kBirdTravel_ScreenIndex_idx, k);
+        map16_load_src_off = BirdPlaces.Get(kBirdTravel_Map16LoadSrcOff_idx, k);
         map16_load_var2 = (ushort)(((map16_load_src_off - 0x400) & 0xf80) >> 7);
         map16_load_dst_off = (ushort)(((map16_load_src_off - 0x10) & 0x3e) >> 1);
-        camera_y_coord_scroll_low = GetAssetU16(kBirdTravel_CameraYScroll_idx, k);
+        camera_y_coord_scroll_low = BirdPlaces.Get(kBirdTravel_CameraYScroll_idx, k);
         camera_y_coord_scroll_hi = (ushort)(camera_y_coord_scroll_low - 2);
-        camera_x_coord_scroll_low = GetAssetU16(kBirdTravel_CameraXScroll_idx, k);
+        camera_x_coord_scroll_low = BirdPlaces.Get(kBirdTravel_CameraXScroll_idx, k);
         camera_x_coord_scroll_hi = (ushort)(camera_x_coord_scroll_low - 2);
         ow_entrance_value = 0;
         big_rock_starting_address = 0;
@@ -4786,8 +4786,8 @@ public static partial class Overworld
             return loose == 0 ? -1 : loose;   // port: tiles a mod brought
         }
         link_y_coord = bak;
-        if (player_is_indoors != 0)
-            return -1;   // port: (only a mod's tiles are run into indoors: no map lies here)
+        if (player_is_indoors != 0 && LooseThings.Here != null)
+            return -1;   // port: (a mod's tiles are run into indoors: no map lies here)
         ushort a = Get_dung_bg2(pos >> 1);
         ushort y = 0;
         bool isRock = false;

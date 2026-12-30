@@ -363,7 +363,17 @@ public sealed class SpotRegistry : IEnumerable<Spot>
     /// <summary>Each new entry of <see cref="Trace"/> goes to the mods' log too (default: no).</summary>
     public bool LogsTrace { get; set; }
 
-    internal void Tell(string what, string cause, string why, Spot spot = null)
+    /// <summary>What stands on that place now: Link, a block (of the room, or of the Cane of Somaria), both or nothing.</summary>
+    /// <param name="area">The place (world pixels).</param>
+    /// <param name="floor">On which floor of the room: 0 the upper one, 1 the lower one.</param>
+    public SpotCause WhatIsOn(Box area, int floor) => SpotRunner.Heavy(area, floor);
+
+    /// <summary>Adds an entry to <see cref="Trace"/>: for what a mod starts in a way of its own.</summary>
+    /// <param name="what">What was asked to start.</param>
+    /// <param name="cause">What asked it.</param>
+    /// <param name="why">Why it did not start; null: it did.</param>
+    /// <param name="spot">The spot; null: something else.</param>
+    public void Tell(string what, string cause, string why, Spot spot = null)
     {
         var e = new TraceEntry(Triforge.Modding.ModHooks.Frame, what, cause, why == null, why, spot);
         while (_trace.Count >= kMost)

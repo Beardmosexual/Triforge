@@ -123,7 +123,7 @@ internal static partial class ModHooks
             BottleHolds.Instance.FromFileData();
             PerkRunner.FromFileData();
             WeaponRunner.FromFileData();
-                SpotRunner.FromFileData();
+            SpotRunner.FromFileData();
             QuestRunner.FromFileData();
             FloorRunner.FromFileData();
             CompanionRunner.FromFileData();
@@ -159,7 +159,7 @@ internal static partial class ModHooks
         BottleHolds.Instance.FromFileData();
         PerkRunner.FromFileData();
         WeaponRunner.FromFileData();
-                SpotRunner.FromFileData();
+        SpotRunner.FromFileData();
         QuestRunner.FromFileData();
         FloorRunner.FromFileData();
         CompanionRunner.FromFileData();
@@ -347,6 +347,7 @@ internal static partial class ModHooks
                 d.EraseFile(file);
             EventHub.Instance.FileSelect.FileErased.Raise(new FileArgs(file));
         };
+        ModHost.Events.FileMade = file => EventHub.Instance.FileSelect.FileCreated.Raise(new FileArgs(file));
         ModHost.Events.FileSelectLink = LinkGraphics.Instance.DrawFileSelect;
         ModHost.Player.LinkFall = game =>
         {
@@ -575,13 +576,14 @@ internal static partial class ModHooks
                 // A game file is loaded from the file select (one just named is a new one, its first play); the
                 // module also runs after a game over and the mirror out of a dungeon, with the file's data in hand.
                 int file = srm_var1 >> 1;
-                bool newFile = s_module == 0x04 || file == s_namedFile;
+                bool named = s_module == 0x04 || file == s_namedFile;
+                bool newFile = named || Engine.Settings.SettingsStore.FileOptions(file).NotPlayed;   // (the engine takes that mark off just after)
                 s_namedFile = 0;
                 foreach (var d in ModLoader.FileStores)
                     d.Open(file, newFile);
                 FloorRunner.RemakeFromFileData();
                 RoomRegistry.Instance.FlagsFromFileData();
-                Engine.Play.ExploredPlaces.Open(file, newFile);   // (before the engine does: FileStarted's mods may ask for them)
+                Engine.Play.ExploredPlaces.Open(file, named);   // (before the engine does: FileStarted's mods may ask for them)
                 ModWorldRegistry.Instance.NewFile();   // a game file starts in the game's own overworld (house, sanctuary...)
                 LinkLimits.Instance.FileStarted();
                 LinkBonusHealth.Instance.FileStarted();

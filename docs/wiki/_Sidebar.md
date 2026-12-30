@@ -6,6 +6,7 @@
 - [First start and your ROM](First-Start-and-Your-ROM)
 - [Supported game versions](Supported-Game-Versions)
 - [Parallel Worlds](Parallel-Worlds)
+- [Patches](Patches)
 - [Profiles](Profiles)
 - [Game data](Game-Data)
 - [Installing and updating mods](Installing-Mods)

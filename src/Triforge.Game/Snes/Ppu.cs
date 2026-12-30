@@ -2714,7 +2714,7 @@ namespace Triforge.Snes
             g = (color >> 5) & 0x1f;
             b = (color >> 10) & 0x1f;
             if (layer == 4 && pixel < 0xc0) layer = 6;
-            if (modPicture) layer = 7;   // port: a mod's picture (GraphicsRegistry), told apart for the HD effects (no flame)
+            if (modPicture && pixel < 0xc0) layer = 7;   // port: a mod's picture (GraphicsRegistry), no color math on it
             return layer;
         }
 
@@ -3131,6 +3131,7 @@ namespace Triforge.Snes
             public bool HFlip, VFlip, Flash;       // Flash: drawn lighter (a hit sprite)
             public bool Top;                       // above everything, the HUD and text included (mods' menus)
             public bool Screen;                    // X, Y fixed on the screen (the HUD): the view shift is taken when drawn
+            public bool Blended;                   // the color math takes it (rain, mist, darkness), as the game's sprites of palettes 4-7
             public bool Front;                     // in front of the game's own sprites where both overlap
             public bool Shadow;                    // the game's own shadow of a sprite, drawn as a picture (the HD shadows add none there)
             public bool World;                     // among backObjs: placed in the world, it goes with the ground between two frames
@@ -3447,6 +3448,9 @@ namespace Triforge.Snes
             return false;
         }
 
+        // A picture's mark in the sprites' line: color 0 of a sprite palette (never drawn by a sprite), one that the color math takes or not.
+        private static ushort ExtDepth(in ExtObj o) => (ushort)((o.Blended ? 0xc0 : 0x80) + (SpritePrioToPrio(o.Priority & 3, !o.Blended) << 8));
+
         private bool[] objAmong = Array.Empty<bool>();   // this line's pixels of the pictures among the game's sprites
         private bool objAmongLine;
 
@@ -3463,7 +3467,7 @@ namespace Triforge.Snes
                     continue;
                 int x0 = o.X + (walking ? ZeldaGame.ZeldaRtl.WalkOffsetX : 0) - viewShiftX;
                 int src = (o.SrcY + (o.VFlip ? o.Height - 1 - row : row)) * o.Image.Width + o.SrcX;
-                ushort z = (ushort)(0x80 + (SpritePrioToPrio(o.Priority & 3, true) << 8));
+                ushort z = ExtDepth(o);
                 int c0 = Math.Max(0, -(x0 + roomSide)), c1 = Math.Min(o.Width, roomWidth - roomSide - x0);
                 for (int c = c0; c < c1; c++)
                 {
@@ -3492,14 +3496,14 @@ namespace Triforge.Snes
                 int row = line - (o.Screen ? o.Y - viewShiftY : o.Y);   // the HUD: placed with this picture's view shift
                 if (o.Style != null && o.Image != null)
                 {
-                    EvaluateStyled(ref o, o.X - viewShiftX, row, line, (ushort)(0x80 + (SpritePrioToPrio(o.Priority & 3, true) << 8)));
+                    EvaluateStyled(ref o, o.X - viewShiftX, row, line, ExtDepth(o));
                     continue;
                 }
                 if ((uint)row >= (uint)o.Height || o.Image == null)
                     continue;
                 int x0 = o.Screen ? o.X : o.X - viewShiftX;
                 int src = (o.SrcY + (o.VFlip ? o.Height - 1 - row : row)) * o.Image.Width + o.SrcX;
-                ushort z = (ushort)(0x80 + (SpritePrioToPrio(o.Priority & 3, true) << 8));
+                ushort z = ExtDepth(o);
                 int c0 = Math.Max(0, -(x0 + roomSide)), c1 = Math.Min(o.Width, roomWidth - roomSide - x0);
                 for (int c = c0; c < c1; c++)
                 {
@@ -3519,7 +3523,7 @@ namespace Triforge.Snes
                         continue;
                     }
                     if (o.PassageSlotPlusOne>0 && PassageCover?.Invoke(o.PassageSlotPlusOne-1,o.X+c,line)==true)continue;
-                    if ((objBuffer[dst] & 0xff) != 0 && (!(o.Front || InRects(o.FrontRects, o.X + c, line)) || (objBuffer[dst] & 0xff) == 0x80 && !(objAmongLine && objAmong[dst])))
+                    if ((objBuffer[dst] & 0xff) != 0 && (!(o.Front || InRects(o.FrontRects, o.X + c, line)) || (objBuffer[dst] & 0x8f) == 0x80 && !(objAmongLine && objAmong[dst])))
                         continue;   // a game sprite's pixel there (kept unless this one is in front), or a mod's in front of it
                     objBuffer[dst] = z;
                     extObjColor[dst] = ObjColor(px);   // (as the game fades its own sprites)
@@ -3846,7 +3850,6 @@ namespace Triforge.Snes
             }
         }
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         /// <summary>Port (modding): the picture drawn last, 0xAABBGGRR; null when there is none.</summary>
         internal uint[] LastPicture(out int width, out int height, out int scale)
         {
@@ -3863,6 +3866,7 @@ namespace Triforge.Snes
             return pixels;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void WriteUint32(byte[] buffer, int offset, uint value)
         {
             buffer[offset] = (byte)(value);

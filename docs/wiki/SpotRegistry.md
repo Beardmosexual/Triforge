@@ -27,5 +27,7 @@ The things that answer to Link, of all mods (`Game.World.Spots`).
 | `SpotKind Find(string id)` | A kind by its full id ("MyMod.plate"); null: there is none. |
 | `IEnumerator<Spot> GetEnumerator()` | All of them, wherever they are. |
 | `SpotGroup Group(string name)` | The spots of this name, any mod's (none: an empty group). |
+| `void Tell(string what, string cause, string why, Spot spot = null)` | Adds an entry to [SpotRegistry.Trace](SpotRegistry): for what a mod starts in a way of its own. `what`: What was asked to start. `cause`: What asked it. `why`: Why it did not start; null: it did. `spot`: The spot; null: something else. |
+| `SpotCause WhatIsOn(Box area, int floor)` | What stands on that place now: Link, a block (of the room, or of the Cane of Somaria), both or nothing. `area`: The place (world pixels). `floor`: On which floor of the room: 0 the upper one, 1 the lower one. |
 
-**Types used here:** [Spot](Spot), [SpotGroup](SpotGroup), [SpotKind](SpotKind), [TraceEntry](TraceEntry)
+**Types used here:** [Box](Box), [Spot](Spot), [SpotCause](SpotCause), [SpotGroup](SpotGroup), [SpotKind](SpotKind), [TraceEntry](TraceEntry)
