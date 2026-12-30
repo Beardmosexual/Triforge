@@ -126,7 +126,7 @@ public sealed partial class GraphicsRegistry
     }
 
     // the rooms whose look is not the one of the game's data: changed or made in the map editor
-    private readonly Dictionary<int, RoomDefinition> s_roomLooks = new();
+    private readonly Dictionary<int, (RoomDefinition Room, int MainSet)> s_roomLooks = new();
 
     internal void ForgetRoomPreviews()
     {
@@ -140,33 +140,34 @@ public sealed partial class GraphicsRegistry
     /// and <see cref="Door"/>: its header's colors and tile set, its floor (0-15). True when it changed: what was drawn in
     /// the look before is forgotten.
     /// </summary>
-    internal bool UseLook(int room, byte[] header, int floor)
+    internal bool UseLook(int room, byte[] header, int floor, int? mainSet = null)
     {
         var now = RoomRegistry.Instance.Empty();
         header.AsSpan(0, Math.Min(header.Length, now.Header.Length)).CopyTo(now.Header);
         now.Floor1 = floor;
-        var was = LookOf(room);
-        if (was.Floor1 == now.Floor1 && was.Header.AsSpan().SequenceEqual(now.Header))
+        int main = mainSet ?? TileLook.MainSetOf(room);
+        if (s_roomLooks.TryGetValue(room, out var was) && was.MainSet == main &&
+            was.Room.Floor1 == now.Floor1 && was.Room.Header.AsSpan().SequenceEqual(now.Header))
             return false;
-        s_roomLooks[room] = now;
+        s_roomLooks[room] = (now, main);
         s_bare.Remove(room);
         foreach (var key in new List<(int, int, int, int, int, int)>(s_objects.Keys))
             if (key.Item1 == room) s_objects.Remove(key);
         return true;
     }
 
-    private RoomDefinition LookOf(int room) => s_roomLooks.TryGetValue(room, out var d) ? d : RoomRegistry.Instance.Original(room);
-
     // what a change of the bare look draws (tiles from (atX, atY))
     private RoomObjectPicture Drawn(int room, Action<RoomDefinition> add, int atX, int atY, TileLook art=null)
     {
-        var look = LookOf(room);
+        // The header chooses the extra sheets. Shared tiles come from the entrance.
+        var (look, mainSet) = s_roomLooks.TryGetValue(room, out var preview)
+            ? preview : (RoomRegistry.Instance.Original(room), TileLook.MainSetOf(room));
         if (!s_bare.TryGetValue(room, out var bare))
             s_bare[room] = bare = Draw(Bare(look));
         var d = Bare(look);
         add(d);
         var now = Draw(d);
-        var (vram, cg) = Look(look);
+        var (vram, cg) = Look(look.TileSet, look.Palette, mainSet);
         int x0 = 64, y0 = 64, x1 = -1, y1 = -1;
         var drawn = new bool[64, 64];
         var solid = new bool[64, 64];

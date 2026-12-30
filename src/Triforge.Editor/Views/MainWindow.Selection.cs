@@ -31,6 +31,7 @@ public sealed partial class MainWindow
     {
         public string From;
         public bool FromRoom;
+        public TileLook RoomArt;
         public int[,] Tiles;
         public int Look, Tileset;    // the area they have their pictures from, the tileset their own tiles are of
         public PixelPoint TilesAt;   // where the tiles start from the top left (16-pixel cells)
@@ -445,6 +446,7 @@ public sealed partial class MainWindow
         }
         if (room)
         {
+            clip.RoomArt = LocalRoomArt;
             var w = ReadWork(_open.Id);
             foreach (var i in _selItems)
                 switch (i.Kind)
@@ -566,6 +568,8 @@ public sealed partial class MainWindow
                     foreach (var (o, chest, pot, layer, dx, dy) in clip.Objects)
                     {
                         var no = RoomObjectBytes.At(o, Clamp(at.X + dx, RoomObjectBytes.MaxX(RoomObjectBytes.Family(o))), Clamp(at.Y + dy, 63));
+                        if (no.Look == null && clip.RoomArt != LocalRoomArt && RoomLook.CanCarryArt(RoomObjectBytes.Family(o), RoomObjectBytes.Id(o)))
+                            no = no with { Look = clip.RoomArt };
                         w.Layers[layer].Add(new Ent { O = no, Chest = chest, Pot = pot });
                         newItems.Add((RoomItemKind.Object, layer, w.Layers[layer].Count - 1));
                     }

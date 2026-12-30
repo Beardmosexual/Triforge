@@ -25,7 +25,7 @@ public sealed partial class MainWindow
         save.Click += (_,_) => _ = CaptureGroup();
         var panel = new StackPanel { Spacing = 4, Margin = new Thickness(4,0,4,4), Children = {
             save, Muted("Select (V), then Shift-drag around room pieces. Stamps use the active layer."), SortBox(true) } };
-        foreach (var group in _decor.Groups.Where(g => g.Style == _props.Header(_open.Id)[2]))
+        foreach (var group in _decor.Groups.Where(StampFitsRoom))
         {
             var b = new Button { Content = new TextBlock { Text = group.Name, TextTrimming = TextTrimming.CharacterEllipsis }, HorizontalAlignment = HorizontalAlignment.Stretch };
             ToolTip.SetTip(b,$"{group.Parts.Count} pieces · {group.Width} × {group.Height} · Right-click to remove");
@@ -37,6 +37,9 @@ public sealed partial class MainWindow
         }
         return panel;
     }
+
+    private bool StampFitsRoom(DecorBook.Group group) => group.Style == _props.Header(_open.Id)[2] ||
+        group.Parts.Count > 0 && group.Parts.All(p => RoomLook.CanCarryArt(p.Family, p.Id) && RoomLook.Art(p.Look) != null);
 
     internal void TestGroupSelection(List<RoomItem> items) { _selItems.Clear(); _selItems.AddRange(items); SyncChosen(); }
 
@@ -56,8 +59,9 @@ public sealed partial class MainWindow
         var work = ReadWork(_open.Id);
         var parts = items.Select(i => {
             var e = work.Layers[i.Layer][i.Index]; var o = e.O;
+            var art = o.Look ?? (RoomLook.CanCarryArt(RoomObjectBytes.Family(o), RoomObjectBytes.Id(o)) ? LocalRoomArt : null);
             return new DecorBook.Part(o.X-l,o.Y-t,RoomObjectBytes.Family(o),RoomObjectBytes.Id(o),
-                RoomObjectBytes.SizeX(o),RoomObjectBytes.SizeY(o),i.W/8,i.H/8,i.X/8-o.X,i.Y/8-o.Y,e.Chest,e.Pot,o.Look?.ToString());
+                RoomObjectBytes.SizeX(o),RoomObjectBytes.SizeY(o),i.W/8,i.H/8,i.X/8-o.X,i.Y/8-o.Y,e.Chest,e.Pot,art?.ToString());
         }).ToList();
         var name = given ?? await Dialogs.AskText(this, "Room stamp", $"Keep {items.Count} objects from this layer. Doors, torches, blocks and events stay separate.", $"Stamp {_decor.Groups.Count+1}", "Keep and paint");
         if (string.IsNullOrWhiteSpace(name)) return;

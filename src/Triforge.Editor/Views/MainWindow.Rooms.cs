@@ -70,15 +70,20 @@ public sealed partial class MainWindow
     private async Task LoadPieces(MapNode n)
     {
         var look = LookOf(n.Id);
-        var pieces = await RoomLook.Palette(n.Id, _props.Header(n.Id), look.Floor);
+        var pieces = await RoomLook.Palette(n.Id, _props.Header(n.Id), look.Floor, look.RockWalls);
         foreach (var k in _doorPics.Keys.Where(k => k.Item1 == n.Id).ToList()) if (!_piecesLook.Equals(look)) _doorPics.Remove(k);
         if (_open != n) return;
         _pieces = pieces;
         _piecesLook = look;
     }
 
-    private (int Room, int Colours, int Graphics, int Floor) _piecesLook = (-1, 0, 0, 0);
-    private (int Room, int Colours, int Graphics, int Floor) LookOf(int room) { var h = _props.Header(room); return (room, h[1], h[2], _ro.Get(room).FloorByte & 15); }
+    private (int Room, int Colours, int Graphics, int Floor, bool RockWalls) _piecesLook = (-1, 0, 0, 0, false);
+    private (int Room, int Colours, int Graphics, int Floor, bool RockWalls) LookOf(int room)
+    {
+        var h = _props.Header(room);
+        var shape = _ro.Get(room);
+        return (room, h[1], h[2], shape.FloorByte & 15, shape.RockWalls);
+    }
 
     private async Task RefreshItems()
     {
@@ -209,7 +214,7 @@ public sealed partial class MainWindow
                     Text = $"{RoomLook.KindOf(fam, RoomObjectBytes.Id(o))} · {(fam == 1 ? "stretchable" : fam == 2 ? "a single piece" : "a special piece")}",
                     Classes = { "muted" }, FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
                 });
-                var source=_pieces.FirstOrDefault(p=>p.Family==fam && p.Id==RoomObjectBytes.Id(o))?.Look??o.Look;
+                var source=o.Look??_pieces.FirstOrDefault(p=>p.Family==fam && p.Id==RoomObjectBytes.Id(o))?.Look;
                 if(source!=null)
                 {
                     var keep=new CheckBox{Name="RoomSourceGraphics",Content="Use source graphics",IsChecked=o.Look!=null};
@@ -531,16 +536,29 @@ public sealed partial class MainWindow
 
     private static int Clamp(int v, int max) => Math.Clamp(v, 0, max);
 
+    private TileLook LocalRoomArt => _pieces.FirstOrDefault()?.LocalArt;
+
+    private static bool FitsRoomPiece(RoomPiece p, PixelPoint at)
+    {
+        if (!RoomLook.CanCarryArt(p.Family, p.Id)) return true;
+        int x = at.X - p.X0, y = at.Y - p.Y0;
+        if (at.X < 0 || at.Y < 0 || at.X + p.W > 64 || at.Y + p.H > 64) return false;
+        var o = RoomObjectBytes.Make(p.Family, p.Id, x, y, p.Sx, p.Sy);
+        return o.X == x && o.Y == y;
+    }
+
     private void PutPiece(PixelPoint c, RoomPiece piece = null)
     {
         var p = piece ?? _brushPiece;
+        if (!FitsRoomPiece(p, c)) { _state.Text = $"Move {p.Name} inside the room so the whole piece fits."; return; }
+        var art = p.ArtIn(LocalRoomArt);
         int layer = Math.Max(_roomLayer, 0);
         // the picture's top left where the mouse is: the object's place is its picture's place less its offset
         int x = c.X - p.X0, y = c.Y - p.Y0;
         FloatPut(p, Clamp(x, RoomObjectBytes.MaxX(p.Family)), Clamp(y, 63));
         RoomChange(w =>
         {
-            var o = RoomObjectBytes.Make(p.Family, p.Id, Clamp(x, RoomObjectBytes.MaxX(p.Family)), Clamp(y, 63), p.Sx, p.Sy) with {Look=p.Look};
+            var o = RoomObjectBytes.Make(p.Family, p.Id, Clamp(x, RoomObjectBytes.MaxX(p.Family)), Clamp(y, 63), p.Sx, p.Sy) with {Look=art};
             w.Layers[layer].Add(new Ent { O = o });
             _chosenItem = new RoomItem(RoomItemKind.Object, layer, w.Layers[layer].Count - 1, 0, 0, 0, 0, p.Name);
             return true;

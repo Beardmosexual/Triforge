@@ -72,6 +72,7 @@ public sealed partial class MainWindow
         _state.Text = "Drag a door onto a wall, or stamp an entrance piece on the active layer.";
     }
 
+    private Avalonia.Media.Imaging.WriteableBitmap _dragArt;
     private void ShowDropPreview(PlaceBrush brush, PixelPoint at, bool allowed)
     {
         if (_dragPreviewCell == at) return;
@@ -98,10 +99,18 @@ public sealed partial class MainWindow
         else if (brush.Kind is PlaceKind.Chest or PlaceKind.Pot)
             bounds = (at.X * unit, at.Y * unit, 16, 16);
         _map.Floating = null;
+        if (allowed && brush.Piece is { } picture)
+        {
+            _dragArt ??= Bitmaps.From(Pic(picture.Rgba, picture.W * 8, picture.H * 8));
+            _map.Floating = _dragArt;
+            _map.FloatingRect = new Rect(bounds.X, bounds.Y, bounds.W, bounds.H);
+            _map.LiftOffset = default;
+        }
         _map.Boxes = [new PixelGrid.Box(bounds.X, bounds.Y, bounds.W, bounds.H,
             allowed ? kChosenColor : Color.Parse("#f27570"), true)];
         _state.Text = allowed ? $"Place {brush.Name} · {bounds.X / unit}, {bounds.Y / unit}"
             : brush.Kind == PlaceKind.WallDoor ? "This slot already has a door. Right-click it to edit."
+            : brush.Piece is { } piece ? $"Move {piece.Name} inside the room so the whole piece fits."
             : "Choose an empty tile.";
     }
 
@@ -110,6 +119,8 @@ public sealed partial class MainWindow
         if (_dragPreviewCell == null) return;
         _dragPreviewCell = null;
         _map.Floating = null;
+        _dragArt?.Dispose();
+        _dragArt = null;
         _state.Text = _beforeDragStatus;
         ShowRoomBoxes();
     }

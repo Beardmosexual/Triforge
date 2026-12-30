@@ -39,7 +39,7 @@ public sealed partial class MainWindow
     private SizeStep _stretchTo;
     private int _sizeTicket;
 
-    private static SizePreview SizeKey(int room, RoomObject o, int layer) => new(room, RoomObjectBytes.Family(o), RoomObjectBytes.Id(o), Math.Min(layer, 1),o.Look);
+    private static SizePreview SizeKey(int room, RoomObject o, int layer) => new(room, RoomObjectBytes.Family(o), RoomObjectBytes.Id(o), layer==1?1:0,o.Look);
 
     /// <summary>The chosen object's sizes, once the game drew them (null till then: asked for, the frames shown again when known).</summary>
     private PieceSizes SizesOf(RoomItem it)

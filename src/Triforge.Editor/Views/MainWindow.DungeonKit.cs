@@ -198,7 +198,7 @@ public sealed partial class MainWindow
         && CanDragPlacement(drag.Brush) && cell is { } at && drag.Brush.Kind switch
         {
             PlaceKind.WallDoor => DoorAtSlot(at) == null,
-            PlaceKind.RoomPiece => true,
+            PlaceKind.RoomPiece => FitsRoomPiece(drag.Brush.Piece, at),
             _ => KitTileIsFree(EventCell(at))
         };
 
@@ -299,7 +299,7 @@ public sealed partial class MainWindow
         _map.TestRelease(cell);
     }
 
-    internal (DragDropEffects Over, DragDropEffects Drop) TestDropPlacement(PlaceBrush brush, PixelPoint tile)
+    internal (DragDropEffects Over, DragDropEffects Drop) TestDropPlacement(PlaceBrush brush, PixelPoint tile, Action preview = null)
     {
         var drag = _placementDrag = new PlacementDrag(Guid.NewGuid().ToString("N"), _open, brush);
         using var transfer = PlacementTransfer(drag);
@@ -308,7 +308,7 @@ public sealed partial class MainWindow
         var point = new Point((tile.X * step + .5) * size, (tile.Y * step + .5) * size);
         var over = new DragEventArgs(DragDrop.DragOverEvent, transfer, _map, point, KeyModifiers.None);
         var drop = new DragEventArgs(DragDrop.DropEvent, transfer, _map, point, KeyModifiers.None);
-        try { _map.RaiseEvent(over); _map.RaiseEvent(drop); return (over.DragEffects, drop.DragEffects); }
+        try { _map.RaiseEvent(over); preview?.Invoke(); _map.RaiseEvent(drop); return (over.DragEffects, drop.DragEffects); }
         finally { _placementDrag = null; }
     }
 

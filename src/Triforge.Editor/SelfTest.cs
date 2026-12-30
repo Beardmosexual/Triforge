@@ -346,6 +346,7 @@ internal static partial class SelfTest
             if (Environment.GetCommandLineArgs().Any(a => a is "--roompaint" or "--roompaint-blank")) RoomPaintTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--nativecarve")) RoomPaintTest(w, folder, Log, originals:true);
             if (Environment.GetCommandLineArgs().Any(a=>a is "--roomfinish" or "--roomfinish-blank")) RoomPaintTest(w,folder,Log,finish:true);
+            if (Environment.GetCommandLineArgs().Contains("--decorationart")) DecorationArtTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--eventmusic")) EventMusicTest(w, folder, Log);
             Log("OK");
             return 0;
