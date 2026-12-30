@@ -107,7 +107,10 @@ internal sealed class SpriteSheetImportDialog
                     if (Sheet.Cells.Count > SpriteSheetImport.MaxFrames) { _status.Text = "This grid has more than 256 frames. Drag over the frames for this animation."; return; }
                     foreach (var r in Sheet.Cells) Sheet.Add(r); Sheet.Refresh();
                 }), Button("SheetClear", "Clear selection", () => { Sheet.Selected.Clear(); Sheet.Refresh(); }) } },
-            gridSettings, EventWindow.Note("Click frames in playback order. Drag to add a group. Right-click removes frames. Your sheet stays intact.")
+            gridSettings,
+            new TextBlock { Name = "SpriteSheetColorNote", Text = "Keeps your image’s original colors. The game’s shared palettes stay unchanged.",
+                TextWrapping = TextWrapping.Wrap, Foreground = Ui.Gold, FontSize = 13 },
+            EventWindow.Note("Click frames in playback order. Drag to add a group. Right-click removes frames. Your sheet stays intact.")
         } };
         var left = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(tools, Dock.Top); left.Children.Add(tools);

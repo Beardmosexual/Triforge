@@ -74,6 +74,10 @@ internal static partial class SelfTest
                 {
                     dialog.Window.Show(); Settle();
                     Find<ComboBox>(dialog.Window, "SheetZoom").SelectedIndex = 5;
+                    var colorNote = Find<TextBlock>(dialog.Window, "SpriteSheetColorNote");
+                    var noteBottom = colorNote.TranslatePoint(new Point(0, colorNote.Bounds.Height), dialog.Window);
+                    Check(colorNote.IsEffectivelyVisible && colorNote.Bounds.Height > 0 && noteBottom?.Y < dialog.Window.ClientSize.Height,
+                        "original-color and shared-palette explanation stays visible beside the source sheet");
                     var sheet = dialog.Sheet;
                     sheet.Picture.TestPress(new PixelPoint(35, 35)); sheet.Picture.TestRelease();
                     sheet.Picture.TestPress(new PixelPoint(3, 3)); sheet.Picture.TestRelease(); Settle();

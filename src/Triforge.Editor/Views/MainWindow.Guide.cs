@@ -12,7 +12,10 @@ namespace Triforge.Editor.Views;
 public sealed partial class MainWindow
 {
     // Keep the reference with the editor, including in standalone/offline builds.
-    private sealed record Lesson(string Section, string Title, string Intro, params string[] Steps);
+    private sealed record Lesson(string Section, string Title, string Intro, params string[] Steps)
+    {
+        internal string CommandOp { get; init; }
+    }
     private static readonly Lesson[] Lessons =
     [
         new("Start", "Your first map", "Start on a disposable project field. The practice prompts follow the editor as you work. They never press buttons for you.",
@@ -137,7 +140,7 @@ public sealed partial class MainWindow
             "Open a room and use its puzzle controls to choose torches, switches, blocks and the door they affect.",
             "Test each group separately. Use a campaign switch when a solved puzzle should enable an event on another map.")
     ];
-    private IEnumerable<Lesson> GuideLessons => LegacyStoryEnabled ? Lessons : Lessons.Where(l => l.Section != "Story").Concat(CampaignLessons);
+    private IEnumerable<Lesson> GuideLessons => FullGuide(LegacyStoryEnabled);
 
     internal Window GuideWindow;
     private Action<string> _guideTopic;
@@ -145,21 +148,23 @@ public sealed partial class MainWindow
     private void OpenGuide()
     {
         var topic = _campaignView != null ? "Campaign" : _storyView != null ? "Story" : _overview != null ? "World" :
-            EventsOn && !LegacyStoryEnabled ? "Campaign" :
+            EventsOn && !LegacyStoryEnabled ? "Events" :
             GenerateMode.IsChecked == true ? "Generate" : BuildMode.IsChecked == true ? "Build" :
             PaintMode.IsChecked == true ? "Paint" : "Stamp";
         if (GuideWindow != null) { _guideTopic(topic); GuideWindow.Activate(); return; }
 
         var search = new TextBox { Name = "GuideSearch", PlaceholderText = "Search the guide…", Margin = new Thickness(8) };
         AutomationProperties.SetName(search,"Search the editor guide");
+        var results = new TextBlock { Name = "GuideResults", Foreground = Ui.Muted, FontSize = 12, Margin = new Thickness(10,0,10,6), TextWrapping = TextWrapping.Wrap };
         var chapters = new StackPanel { Spacing = 3, Margin = new Thickness(8,0,8,10) };
         var index = new ScrollViewer { Content = chapters, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
-        var side = new DockPanel { Width = 246, Background = Ui.Island, Children = { Docked(search,Dock.Top), index } };
+        var sidebarHead = new StackPanel { Children = { search, results } };
+        var side = new DockPanel { Width = 270, Background = Ui.Island, Children = { Docked(sidebarHead,Dock.Top), index } };
         var page = new StackPanel { Spacing = 14, Margin = new Thickness(24,20) };
         var reading = new ScrollViewer { Content = page, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
         var window = GuideWindow = new Window
         {
-            Title = "GD Editor guide", Width = 790, Height = 580, MinWidth = 565, MinHeight = 350,
+            Title = "GD Editor guide", Width = 1000, Height = 760, MinWidth = 640, MinHeight = 420,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
             Content = new DockPanel { Background = Ui.Bg, Children = { Docked(side,Dock.Left),reading } }
         };
@@ -222,14 +227,20 @@ public sealed partial class MainWindow
                 actions.Children.Add(go);
             }
             var keys = new Button { Content = "Keyboard shortcuts" };
-            if (lesson.Section == "Campaign")
+            if (lesson.Section is "Events" or "Campaign" or "Testing" || lesson.CommandOp != null)
             {
-                var go = new Button { Content = "Map events", Classes = { "gold" } };
+                var go = new Button { Name = "GuideMapEvents", Content = "Map events", Classes = { "gold" } };
                 go.Click += (_, _) => { window.Close(); CampaignAction = EnterMapEvents(); };
                 actions.Children.Add(go);
-                var globals = new Button { Content = "Campaign globals" };
+                var globals = new Button { Name = "GuideCampaignGlobals", Content = "Campaign globals" };
                 globals.Click += (_, _) => { window.Close(); ShowCampaign(); };
                 actions.Children.Add(globals);
+            }
+            if (lesson.Section is "Enemies" or "Attacks" or "Art" or "Database")
+            {
+                var database = new Button { Name = "GuideOpenDatabase", Content = "Open Database", Classes = { "gold" } };
+                database.Click += (_, _) => { window.Close(); _ = EditDatabase(); };
+                actions.Children.Add(database);
             }
             keys.Click += (_,_) => ShowKeys();
             actions.Children.Add(keys);
@@ -259,7 +270,11 @@ public sealed partial class MainWindow
                 chapters.Children.Add(link);
                 links.Add(item,link);
             }
-            var target = links.Keys.FirstOrDefault(x=>x.Section==selected) ?? links.Keys.FirstOrDefault();
+            results.Text = words.Length == 0 ? $"{links.Count} topics · Ctrl+F to search" : $"{links.Count} matching topics";
+            string query = (search.Text ?? "").Trim();
+            var target = links.Keys.FirstOrDefault(x=>x.Section==selected)
+                ?? (query.Length > 0 ? links.Keys.FirstOrDefault(x=>x.Title.Equals(query,StringComparison.OrdinalIgnoreCase)) : null)
+                ?? links.Keys.FirstOrDefault();
             Read(target);
             index.Offset = default;
             if (target != null && selected != null)
