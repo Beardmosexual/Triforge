@@ -159,7 +159,7 @@ public sealed partial class MainWindow : Window
         _map.CellPressed += MapPressed;
         _map.CellDragged += MapDragged;
         _map.CellReleased += MapReleased;
-        EnableKitDrops();
+        EnablePlacementDrops();
         _search.TextChanged += (_, _) => SearchChanged();
 
         // the map alone on the right (RPG Maker's): only the views that belong to the map over it
@@ -1200,25 +1200,37 @@ public sealed partial class MainWindow : Window
     /// <summary>The database opened at a category (Texts: at a message).</summary>
     public async Task EditDatabase(string category, int message)
     {
+        await Ready;
+        if (_file == null) return;
         _sheets ??= await GameSheets.Load();
         _sprites ??= await GameSprites.Load(_data.DataPath);
         _link ??= LinkModel.Load(_file, _sprites.Gloves);
         _sets ??= await SpriteSetsModel.Load();
+        var stagedBefore = EventFiles.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
         var step = Begin("Change the database", new[] { "db", "texts", "props", "tables", "rmall", "book", "world" }, MapNode.None);
         var w = new DatabaseWindow(_sheets, _sprites, _link, _sets, _data.Name);
         w.CanPlaceInventoryChest = CanEditEvents && _openEventWindow == null;
+        w.TrapPlacementProblem = s => _openEventWindow != null ? "Close the event editor to place a trap." : SpritePlacementProblem(s.Id);
         var places = SpritePlaces();
         w.UseWhere(t => places.TryGetValue(t, out var l) ? l : new List<SpritePlace>());
         w.UseWorld(DungeonRooms);
         if (_texts != null) w.UseTexts(_texts, UsedBy, UseLanguage);
         // the window's one Undo: the database and the texts as the editor's journal keeps them
         var parts = new[] { "db", "texts", "props", "tables", "rmall", "book", "world" };
-        w.UseJournal(() => parts.Select(Capture).ToArray(), async v => { var all = (object[])v; for (int i = 0; i < parts.Length; i++) if (!Same(parts[i], Capture(parts[i]), all[i])) await Put(parts[i], all[i]); },
-            (a, b) => Enumerable.Range(0, parts.Length).All(i => Same(parts[i], ((object[])a)[i], ((object[])b)[i])));
+        void BindBook() => w.UseBook(_book, (owner, variable, now, set) => NamePick(owner, variable, now, set));
+        w.UseJournal(() => parts.Select(Capture).ToArray(), async v =>
+        {
+            var all = (object[])v;
+            for (int i = 0; i < parts.Length; i++)
+                if (!Same(parts[i], Capture(parts[i]), all[i])) await Put(parts[i], all[i]);
+            BindBook();
+        }, (a, b) => Enumerable.Range(0, parts.Length).All(i => Same(parts[i], ((object[])a)[i], ((object[])b)[i])));
         w.UseProps(_props);
-        w.UseBook(_book, (owner, variable, now, set) => NamePick(owner, variable, now, set));
+        BindBook();
+        w.PickInventorySprite = PickItemArtwork;
+        w.EditInventoryCommands = EditItemCommands;
         // the project's name (a game data alone has none: it is not made a project here)
-        w.EditCommon = () => EditCommonEvents(w);
+        w.EditCommon = async () => { await EditCommonEvents(w); BindBook(); };
         w.UseProject(() => _project.Name ?? "", _project.IsEmpty || _worldBroken ? null : v => _project.Name = string.IsNullOrWhiteSpace(v) ? _project.Name : v.Trim(), EmptyProject);
         w.UseRooms(_rm, _tables, DungeonRoomIds);
         w.UseTilesets(() => _project.Tilesets ?? new(), TilesetFile, NewTileset, SetTilesetType, RenameTileset, RemoveTileset, !_project.IsEmpty && !_worldBroken);
@@ -1231,7 +1243,12 @@ public sealed partial class MainWindow : Window
         if (TestDatabaseWindow != null) TestDatabaseWindow(w); else await w.ShowDialog(this);
         if (w.PutBackDone != null) await w.PutBackDone;
         // Cancel: whatever the window could not put back, put back from the journal
-        if (w.Ok) End(step); else await Revert(step);
+        if (w.Ok) End(step);
+        else
+        {
+            await Revert(step);
+            foreach (string file in EventFiles.Keys.Where(key => !stagedBefore.Contains(key)).ToArray()) EventFiles.Remove(file);
+        }
         TilesetsChanged();
         RefreshSpritePreviews();   // the database's current art, colours and size, including Cancel
         // the maps drawn again with the graphics as they are now
@@ -1239,6 +1256,7 @@ public sealed partial class MainWindow : Window
         ShowTitle();
         UpdateButtons();
         if (w.Ok && w.InventoryChestReward > 0) await ArmInventoryChest(w.InventoryChestReward);
+        if (w.Ok && w.TrapPlacement is { } trap) await ArmTrap(trap);
     }
 
     /// <summary>

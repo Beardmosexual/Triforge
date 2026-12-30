@@ -138,11 +138,16 @@ public sealed partial class MainWindow
         if (detail && page.Sprite >= 0) caption.Text += "\nStill preview · Test draft to see movement.";
     }
 
-    private void RefreshSpritePreviews()
+    private void InvalidateSpritePreviews()
     {
         _spritePreviewGeneration++;
         _spritePreviews.Clear(); _spritePreviewLoads.Clear();
         _spritePictures.Clear(); _portraitLoads.Clear(); _picturesAsked.Clear();
+    }
+
+    private void RefreshSpritePreviews()
+    {
+        InvalidateSpritePreviews();
         BuildPalette();
         if (_tab == SideTab.Edit && _chosenEvent != null) BuildEditPanel();
         ShowMarkers();

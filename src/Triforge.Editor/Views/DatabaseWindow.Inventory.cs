@@ -1,4 +1,12 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform.Storage;
+using Triforge.Api;
+using Triforge.Editor.Controls;
 using Triforge.Editor.Engine;
 
 namespace Triforge.Editor.Views;
@@ -7,6 +15,280 @@ public sealed partial class DatabaseWindow
 {
     internal bool CanPlaceInventoryChest { get; set; }
     internal int InventoryChestReward { get; private set; }
+    internal Func<Window, Task<uint[]>> PickInventorySprite { get; set; }
+    internal Func<Window, string, CommonEvent, Task<bool>> EditInventoryCommands { get; set; }
+    internal string TestOwnIcon;
+
+    private int _ownItem = -1;
+    private const int ItemIconSize = 16;
+
+    private static readonly (string Does, string Words)[] kOwnDoes =
+    {
+        ("", "No use action"),
+        ("arrow", "Shoot an arrow"), ("bomb", "Place a bomb"), ("firerod", "Fire rod shot"),
+        ("icerod", "Ice rod shot"), ("somaria", "Create a Somaria block"), ("blast", "Blast in front of Link"),
+        ("common", "Run event commands"),
+    };
+
+    private static string OwnItemName(GameSprites.OwnItem item) => string.IsNullOrWhiteSpace(item.Name) ? $"Item {item.Id}" : item.Name;
+    private CommonEvent ItemCommon(GameSprites.OwnItem item) => _book?.Common.FirstOrDefault(e => e.Id == item.Common);
+
+    private string OwnDoesWords(GameSprites.OwnItem item) => item.Does == "common"
+        ? ItemCommon(item)?.Name ?? "Choose its use commands"
+        : kOwnDoes.FirstOrDefault(d => d.Does == item.Does).Words ?? "Unknown action";
+
+    private Control ItemSections(bool inventory)
+    {
+        var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+        var own = new ToggleButton { Content = "Inventory items", IsChecked = inventory, Classes = { "pill" } };
+        var stock = new ToggleButton { Content = "Game item settings", IsChecked = !inventory, Classes = { "pill" } };
+        own.Click += (_, _) => { _item = -1; ShowItems(); };
+        stock.Click += (_, _) => { _ownItem = -1; _item = Math.Max(0, _item); ShowItems(); };
+        tabs.Children.Add(own);
+        tabs.Children.Add(stock);
+        return tabs;
+    }
+
+    private void ShowInventoryItems()
+    {
+        var definitions = _sprites.More.OwnItems;
+        _ownItem = definitions.Count > 0 ? Math.Clamp(_ownItem, 0, definitions.Count - 1) : -1;
+        var rows = definitions.Select(item => (OwnItemName(item), OwnDoesWords(item), OwnIcon(item), true)).ToList();
+        var listActions = new StackPanel { Spacing = 8, Children = { ItemSections(inventory: true), NewInventoryItemButton() } };
+        TextBlock label = null;
+        var detail = _ownItem >= 0
+            ? OwnItemDetail(definitions[_ownItem], name => { if (label != null) label.Text = name + "  ●"; })
+            : DetailCard("Your inventory items", "Give them out in chests or through event commands.",
+                EventWindow.Note("Create an item to choose its sprite and set what happens when Link uses it."));
+        ListAndDetail("Items", "", rows, _ownItem, index => { _ownItem = index; ShowInventoryItems(); }, detail, listActions, chosen => label = chosen);
+    }
+
+    private Control OwnItemDetail(GameSprites.OwnItem item, Action<string> updateListName)
+    {
+        var name = new TextBox { Name = "InventoryItemName", Text = item.Name, MaxLength = 16, MinWidth = 180, MaxWidth = 320, HorizontalAlignment = HorizontalAlignment.Left };
+        var heading = new TextBlock { Text = OwnItemName(item), Classes = { "title" }, FontSize = 24, TextWrapping = TextWrapping.Wrap };
+        name.TextChanged += (_, _) =>
+        {
+            item.Name = name.Text ?? "";
+            heading.Text = OwnItemName(item);
+            updateListName(heading.Text);
+            _sprites.NameOwnItems();
+        };
+        name.LostFocus += (_, _) => Checkpoint();
+
+        int uses = InventoryItemReferences().Count(id => id == item.Id);
+        var duplicate = new Button { Content = "Duplicate" };
+        duplicate.Click += (_, _) => { if (NewOwnItem(item)) ShowItems(); };
+        var remove = new Button { Name = "RemoveInventoryItem", Content = "Remove", IsEnabled = uses == 0 };
+        ToolTip.SetTip(remove, uses > 0 ? "Remove the event commands that use this item first." : "Remove this unused item. Undo brings it back.");
+        remove.Click += (_, _) =>
+        {
+            _sprites.More.OwnItems.Remove(item);
+            _sprites.NameOwnItems();
+            Checkpoint();
+            ShowItems();
+        };
+        return new StackPanel
+        {
+            Spacing = 12,
+            Children =
+            {
+                heading,
+                new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { PlaceInventoryChestButton(item), duplicate, remove } },
+                DetailCard("Name in the inventory", "Up to 16 letters A–Z and spaces.", name),
+                ItemAppearance(item),
+                ItemBehavior(item),
+            },
+        };
+    }
+
+    private Control ItemBehavior(GameSprites.OwnItem item)
+    {
+        var behavior = ItemCommon(item);
+        bool custom = item.Does == "common";
+        var action = new ComboBox { Name = "InventoryItemAction", MinWidth = 245, HorizontalAlignment = HorizontalAlignment.Left,
+            ItemsSource = kOwnDoes.Select(d => d.Words).ToArray(), SelectedIndex = Math.Max(0, Array.FindIndex(kOwnDoes, d => d.Does == item.Does)) };
+        action.SelectionChanged += (_, _) =>
+        {
+            if (action.SelectedIndex < 0 || kOwnDoes[action.SelectedIndex].Does == item.Does) return;
+            item.Does = kOwnDoes[action.SelectedIndex].Does;
+            if (item.Does.Length == 0) item.Magic = 0;
+            Checkpoint();
+            ShowItems();
+        };
+        var edit = new Button { Name = "EditInventoryBehavior", Content = custom && behavior != null ? "Edit commands…" : "Write commands…",
+            IsEnabled = EditInventoryCommands != null, HorizontalAlignment = HorizontalAlignment.Left };
+        edit.Click += async (_, _) => await ChangeItemCommands(item);
+        var content = new StackPanel { Spacing = 8, Children = { action, edit } };
+
+        if (custom && behavior != null)
+        {
+            int count = behavior.Commands.Count;
+            content.Children.Add(EventWindow.Note($"{behavior.Name} · {count} {(count == 1 ? "command" : "commands")}"));
+        }
+        else if (custom && item.Common > 0)
+            content.Children.Add(EventWindow.Note($"Event #{item.Common} is unavailable. Write commands or choose another shared event."));
+        if (custom && _book?.Common is { Count: > 0 } events)
+        {
+            var entries = events.OrderBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ThenBy(e => e.Id).ToList();
+            var shared = new ComboBox { Name = "InventorySharedEvent", PlaceholderText = "Choose an existing event…", MinWidth = 225,
+                ItemsSource = entries.Select(e => $"{e.Name} · #{e.Id}").ToList(), SelectedIndex = entries.FindIndex(e => e.Id == item.Common) };
+            shared.SelectionChanged += (_, _) =>
+            {
+                if (shared.SelectedIndex < 0 || entries[shared.SelectedIndex].Id == item.Common) return;
+                item.Common = entries[shared.SelectedIndex].Id;
+                Checkpoint();
+                ShowItems();
+            };
+            content.Children.Add(RowOf("Shared event", shared));
+        }
+        var magic = new NumericUpDown { Name = "InventoryMagicCost", Minimum = 0, Maximum = 128, Value = item.Magic,
+            FormatString = "0", Width = 115, HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = !string.IsNullOrEmpty(item.Does) };
+        magic.ValueChanged += (_, _) => { if (magic.Value is decimal d && (int)d != item.Magic) { item.Magic = (int)d; Checkpoint(); } };
+        content.Children.Add(RowOf("Magic cost", magic));
+        return DetailCard("When Link presses Y", "Choose a built-in action or write your own commands. A full magic meter holds 128.", content);
+    }
+
+    private async Task ChangeItemCommands(GameSprites.OwnItem item)
+    {
+        if (_book == null || EditInventoryCommands == null) return;
+        var current = item.Does == "common" ? ItemCommon(item) : null;
+        var draft = new CommonEvent { Id = current?.Id ?? 0, Name = current?.Name ?? $"{OwnItemName(item)} · use",
+            Commands = current?.Commands.Select(command => command.Copy()).ToList() ?? [] };
+        if (!await EditInventoryCommands(this, OwnItemName(item), draft)) return;
+        if (current == null) { draft.Id = _book.NewCommonId(); _book.Common.Add(draft); }
+        else { current.Commands = draft.Commands; current.Name = draft.Name; }
+        item.Common = draft.Id;
+        item.Does = "common";
+        Checkpoint();
+        ShowItems();
+    }
+
+    private Control ItemAppearance(GameSprites.OwnItem item)
+    {
+        var choose = new Button { Name = "ChooseInventorySprite", Content = "Choose sprite…", IsEnabled = PickInventorySprite != null, Classes = { "gold" } };
+        choose.Click += async (_, _) =>
+        {
+            if (await PickInventorySprite(this) is { } pixels) await ApplyItemIcon(item, pixels);
+        };
+        var import = new Button { Name = "ImportInventoryIcon", Content = "Import PNG…" };
+        import.Click += async (_, _) => await ChooseOwnIcon(item);
+        var draw = new Button { Name = "DrawInventoryIcon", Content = "Edit pixels…" };
+        draw.Click += (_, _) =>
+        {
+            var before = ItemIconPixels(item);
+            var doc = new ItemIconDoc(OwnItemName(item), before);
+            OpenStudio(doc, finished: kept =>
+            {
+                if (kept && !doc.Picture(0).AsSpan().SequenceEqual(before)) _ = ApplyItemIcon(item, doc.Picture(0));
+            });
+        };
+        var reset = new Button { Content = "Use default", IsVisible = item.Icon != null };
+        reset.Click += (_, _) => { item.Icon = null; Checkpoint(); ShowItems(); };
+        var actions = new WrapPanel { ItemSpacing = 6, LineSpacing = 6, Children = { choose, import, draw, reset } };
+        var preview = new DockPanel
+        {
+            Children = { Docked(new Border { Width = 64, Height = 64, Background = Ui.MapBack, CornerRadius = new CornerRadius(8),
+                Margin = new Thickness(0, 0, 10, 0), Child = OwnIcon(item, 56) }, Dock.Left), actions },
+        };
+        return DetailCard("Inventory sprite", "The still image displayed in Link’s inventory.", preview);
+    }
+
+    private static Control OwnIcon(GameSprites.OwnItem item, double size = 32)
+    {
+        var pic = new Picture(ItemIconSize, ItemIconSize);
+        var pixels = ItemIconPixels(item);
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            uint c = pixels[i];
+            pic.Bgra[i * 4] = (byte)(c >> 16);
+            pic.Bgra[i * 4 + 1] = (byte)(c >> 8);
+            pic.Bgra[i * 4 + 2] = (byte)c;
+            pic.Bgra[i * 4 + 3] = (byte)(c >> 24);
+        }
+        var image = new Image { Source = Bitmaps.From(pic), Width = size, Height = size };
+        RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.None);
+        return image;
+    }
+
+    private static uint[] ItemIconPixels(GameSprites.OwnItem item)
+    {
+        if (File.Exists(item.Icon))
+        {
+            try
+            {
+                var (pixels, width, height) = Png.Read(item.Icon);
+                var icon = new uint[ItemIconSize * ItemIconSize];
+                int copy = Math.Min(ItemIconSize, width);
+                for (int y = 0; y < Math.Min(ItemIconSize, height); y++) Array.Copy(pixels, y * width, icon, y * ItemIconSize, copy);
+                return icon;
+            }
+            catch (Exception) { } // Unreadable legacy artwork uses the game's default icon.
+        }
+        return Modding.ProjectItems.DefaultIconPixels();
+    }
+
+    internal static uint[] FitItemIcon(uint[] pixels, int width, int height)
+    {
+        var result = new uint[ItemIconSize * ItemIconSize];
+        double scale = Math.Min(1, ItemIconSize / (double)Math.Max(width, height));
+        int w = Math.Max(1, (int)Math.Round(width * scale)), h = Math.Max(1, (int)Math.Round(height * scale));
+        int left = (ItemIconSize - w) / 2, top = (ItemIconSize - h) / 2;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                result[(y + top) * ItemIconSize + x + left] = pixels[y * height / h * width + x * width / w];
+        return result;
+    }
+
+    private async Task ChooseOwnIcon(GameSprites.OwnItem item)
+    {
+        string path = TestOwnIcon;
+        if (path == null)
+        {
+            var chosen = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Import an inventory sprite",
+                AllowMultiple = false, FileTypeFilter = [new FilePickerFileType("PNG picture") { Patterns = ["*.png"] }] });
+            path = chosen.FirstOrDefault()?.TryGetLocalPath();
+        }
+        if (path == null) return;
+        uint[] icon;
+        try
+        {
+            var (pixels, width, height) = Png.Read(path);
+            icon = FitItemIcon(pixels, width, height);
+        }
+        catch (Exception e)
+        {
+            await Dialogs.Ask(this, "Could not import the inventory sprite", e.Message, "OK");
+            return;
+        }
+        await ApplyItemIcon(item, icon);
+    }
+
+    private async Task ApplyItemIcon(GameSprites.OwnItem item, uint[] icon)
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"triforge_item_{Guid.NewGuid():N}.png");
+        try { Png.Write(file, icon, ItemIconSize, ItemIconSize); }
+        catch (Exception e) { await Dialogs.Ask(this, "Could not save the inventory sprite", e.Message, "OK"); return; }
+        item.Icon = file;
+        Checkpoint();
+        ShowItems();
+    }
+
+    private sealed class ItemIconDoc(string name, uint[] first) : StudioDoc
+    {
+        private uint[] _pixels = first.ToArray();
+        public override string Name => name;
+        public override int Count => 1;
+        public override int Width(int i) => ItemIconSize;
+        public override int Height(int i) => ItemIconSize;
+        public override bool Indexed => false;
+        public override uint[] Picture(int i) => _pixels;
+        public override uint[] Swatches(int i, PixelPoint? at) => _pixels.Where(c => c >> 24 != 0).Distinct().Take(24).ToArray();
+        public override long Read(int i, int x, int y) => _pixels[y * ItemIconSize + x];
+        public override void Write(int i, int x, int y, long value) => _pixels[y * ItemIconSize + x] = (uint)value;
+        public override object Save() => _pixels.ToArray();
+        public override void Load(object saved) => _pixels = ((uint[])saved).ToArray();
+    }
 
     private IEnumerable<int> InventoryItemReferences() => _book == null ? [] : _book.Events
         .SelectMany(e => e.Pages).SelectMany(p => p.Commands)
@@ -33,6 +315,7 @@ public sealed partial class DatabaseWindow
             Id = id, Name = name, Icon = source?.Icon, Does = source?.Does ?? "",
             Common = source?.Common ?? 0, Magic = source?.Magic ?? 0,
         });
+        _item = -1;
         _ownItem = _sprites.More.OwnItems.Count - 1;
         _sprites.NameOwnItems();
         Checkpoint();

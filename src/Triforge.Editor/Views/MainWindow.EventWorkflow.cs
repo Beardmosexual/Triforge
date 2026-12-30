@@ -12,11 +12,13 @@ namespace Triforge.Editor.Views;
 public sealed partial class MainWindow
 {
     private bool _eventCatalog;
+    private bool _trapCatalog;
     private bool _eventCreationPending;
     private readonly List<(MapEvent Event, ToggleButton Button)> _eventRows = new();
     private Border _eventPlacementNotice;
     private TextBlock _eventPlacementText;
-    internal bool EventPlacementActive => _placing is { Kind: PlaceKind.Script, Value: >= 0 } or { Kind: PlaceKind.InventoryChest or PlaceKind.RewardChest };
+    internal bool EventPlacementActive => _placing is { Kind: PlaceKind.Script, Value: >= 0 } or { Kind: PlaceKind.InventoryChest or PlaceKind.RewardChest }
+        || _trapCatalog && (_placing?.Kind is PlaceKind.Sprite or PlaceKind.DungeonTrap);
 
     private static (string Title, string Detail, (string, bool) Icon) EventPreset(string kind) => kind switch
     {
@@ -52,16 +54,17 @@ public sealed partial class MainWindow
         var create = new Button { Name = "MapNewEvent", Content = "+ New event", Flyout = flyout, Classes = { "gold" },
             IsEnabled = CanEditEvents, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center };
         ToolTip.SetTip(create, "Choose a starting point, then click its place on the map. Escape cancels placement.");
-        var tabs = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 4 };
-        void Tab(string title, string name, bool catalog, int col)
+        var tabs = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,Auto"), ColumnSpacing = 4 };
+        void Tab(string title, string name, bool catalog, bool traps, int col)
         {
-            var tab = new ToggleButton { Content = title, Name = name, IsChecked = _eventCatalog == catalog,
+            var tab = new ToggleButton { Content = title, Name = name, IsChecked = _eventCatalog == catalog && _trapCatalog == traps,
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center, FontSize = 12 };
-            tab.Click += (_, _) => { _eventCatalog = catalog; _search.Text = ""; BuildPalette(); _paletteScroll.Offset = default; };
+            tab.Click += (_, _) => SelectEventCatalog(catalog, traps);
             Grid.SetColumn(tab, col); tabs.Children.Add(tab);
         }
-        Tab("On this map", "MapEventBrowse", false, 0);
-        Tab("Object catalog", "MapEventCatalog", true, 1);
+        Tab("On this map", "MapEventBrowse", false, false, 0);
+        Tab("Object catalog", "MapEventCatalog", true, false, 1);
+        Tab("Traps", "MapTrapCatalog", true, true, 2);
         _eventPlacementText = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         var cancel = new Button { Content = "Cancel placement", Name = "CancelEventPlacement", FontSize = 12 };
         cancel.Click += (_, _) => CancelEventPlacement();
@@ -69,6 +72,16 @@ public sealed partial class MainWindow
             Spacing = 7, Children = { _eventPlacementText, cancel } } };
         UpdateEventPlacementHint();
         return new StackPanel { Spacing = 8, Margin = new Thickness(0, 2, 0, 8), Children = { create, _eventPlacementNotice, tabs } };
+    }
+
+    private void SelectEventCatalog(bool catalog, bool traps)
+    {
+        if (traps != _trapCatalog && (_placing?.Kind is PlaceKind.Sprite or PlaceKind.DungeonTrap)) CancelEventPlacement();
+        _eventCatalog = catalog;
+        _trapCatalog = traps;
+        _search.Text = "";
+        _paletteScroll.Offset = default;
+        BuildPalette();
     }
 
     internal void BeginEventPlacement(int preset)
@@ -113,7 +126,7 @@ public sealed partial class MainWindow
             var created = _events.FirstOrDefault(e => made != null && Equals(e.Source, made));
             if (created != null)
             {
-                _eventCatalog = false;
+                _eventCatalog = _trapCatalog = false;
                 _search.Text = "";
                 FocusMapEvent(created, false);
             }

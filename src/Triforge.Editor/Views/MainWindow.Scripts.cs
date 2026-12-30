@@ -349,9 +349,9 @@ public sealed partial class MainWindow
         {
             try
             {
+                if (room < 0) return DatabaseWindow.CardPixels(sprite);
                 var frames = Game.Sprites[(SpriteId)sprite].Pictures;
-                var f = room < 0 ? frames.Frame(0) :
-                    sprite == 0x76 ? StoryFollowerFrame(frames) : frames.InRoom(room).Frame(0);
+                var f = sprite == 0x76 ? StoryFollowerFrame(frames) : frames.InRoom(room).Frame(0);
                 return f == null ? null : (f.Width, f.Height, f.Image.GetPixels());
             }
             catch { return ((int, int, uint[])?)null; }

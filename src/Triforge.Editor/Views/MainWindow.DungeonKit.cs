@@ -12,9 +12,9 @@ namespace Triforge.Editor.Views;
 
 public sealed partial class MainWindow
 {
-    private static readonly DataFormat<string> DungeonKitFormat = DataFormat.CreateStringApplicationFormat("triforge-dungeon-kit");
-    private sealed record KitDrag(string Token, MapNode Room, PlaceBrush Brush);
-    private KitDrag _kitDrag;
+    private static readonly DataFormat<string> MapPlacementFormat = DataFormat.CreateStringApplicationFormat("triforge-map-placement");
+    private sealed record PlacementDrag(string Token, MapNode Map, PlaceBrush Brush);
+    private PlacementDrag _placementDrag;
     private bool _placingRewardChest;
 
     private int RoomTrapCount() => _rm.Sprites(_open.Id).Count(s => s.IsOverlord && !s.IsKeyDrop);
@@ -22,39 +22,15 @@ public sealed partial class MainWindow
     private Control DungeonKit()
     {
         var tiles = new WrapPanel { ItemSpacing = 5, LineSpacing = 5 };
-        void Add(string label, (string, bool) icon, PlaceKind kind, int value, string help, bool enabled = true)
-        {
-            var brush = new PlaceBrush(kind, value, label);
-            var button = new Button
-            {
-                Name = "DungeonKit" + kind + (kind == PlaceKind.DungeonTrap ? value.ToString() : ""),
-                Content = new StackPanel
-                {
-                    Spacing = 2, HorizontalAlignment = HorizontalAlignment.Center,
-                    Children =
-                    {
-                        new Border { Child = Ui.Icon(icon, 18, Ui.Gold), HorizontalAlignment = HorizontalAlignment.Center },
-                        new TextBlock { Text = label, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap }
-                    }
-                },
-                MinWidth = 68, MaxWidth = 86, MinHeight = 51, Padding = new Thickness(6, 4), IsEnabled = enabled,
-            };
-            ToolTip.SetTip(button, help);
-            button.Click += (_, _) => BeginKitPlacement(brush);
-            StartKitDrag(button, brush);
-            tiles.Children.Add(button);
-        }
+        void Add(string label, (string, bool) icon, PlaceKind kind, string help, bool enabled = true) =>
+            tiles.Children.Add(DungeonKitTile(label, icon, kind, 0, help, enabled));
 
         var shape = _ro.Get(_open.Id);
-        bool canTrap = RoomTrapCount() < 8;
-        Add("Chest", Ui.Chest, PlaceKind.RewardChest, 0, "Choose a reward, including a custom inventory item.");
-        Add("Pot", Ui.Pot, PlaceKind.Pot, 0, "Place a breakable pot. Edit it on the map to set its contents.");
-        Add("Push block", Ui.Block, PlaceKind.Block, 0, "Place a movable block.", RoomPropAvailable(shape, torch: false));
-        Add("Torch", Ui.Torch, PlaceKind.Torch, 0, "Place a lightable torch.", RoomPropAvailable(shape, torch: true));
-        Add("Rolling balls", Ui.Star, PlaceKind.DungeonTrap, (int)TrapKind.RollingBalls,
-            canTrap ? "Balls roll down from this tile. Leave space below it." : "This room already uses all eight trap slots.", canTrap);
-        Add("Room cannons", Ui.Star, PlaceKind.DungeonTrap, (int)TrapKind.RoomCannons,
-            canTrap ? "Cannons fire from the room’s walls." : "This room already uses all eight trap slots.", canTrap);
+        Add("Chest", Ui.Chest, PlaceKind.RewardChest, "Choose a reward, including a custom inventory item.");
+        Add("Pot", Ui.Pot, PlaceKind.Pot, "Place a breakable pot. Edit it on the map to set its contents.");
+        Add("Push block", Ui.Block, PlaceKind.Block, "Place a movable block.", RoomPropAvailable(shape, torch: false));
+        Add("Torch", Ui.Torch, PlaceKind.Torch, "Place a lightable torch.", RoomPropAvailable(shape, torch: true));
+        AddDungeonTraps(tiles, "");
 
         var items = new Button { Content = "Edit items…", Name = "DungeonKitOpenItems", Padding = new Thickness(7, 3) };
         items.Click += (_, _) => _ = EditDatabase("Items", 0);
@@ -77,6 +53,43 @@ public sealed partial class MainWindow
         };
     }
 
+    private Button DungeonKitTile(string label, (string, bool) icon, PlaceKind kind, int value, string help, bool enabled = true)
+    {
+        var brush = new PlaceBrush(kind, value, label);
+        var button = new Button
+        {
+            Name = "DungeonKit" + kind + (kind == PlaceKind.DungeonTrap ? value.ToString() : ""),
+            Content = new StackPanel
+            {
+                Spacing = 2, HorizontalAlignment = HorizontalAlignment.Center,
+                Children =
+                {
+                    new Border { Child = Ui.Icon(icon, 18, Ui.Gold), HorizontalAlignment = HorizontalAlignment.Center },
+                    new TextBlock { Text = label, FontSize = 12, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap }
+                }
+            },
+            MinWidth = 68, MaxWidth = 86, MinHeight = 51, Padding = new Thickness(6, 4), IsEnabled = enabled,
+        };
+        ToolTip.SetTip(button, help);
+        button.Click += (_, _) => BeginKitPlacement(brush);
+        StartPlacementDrag(button, brush);
+        return button;
+    }
+
+
+    private void AddDungeonTraps(WrapPanel tiles, string find)
+    {
+        bool enabled = RoomTrapCount() < 8;
+        void Add(string label, TrapKind kind, string tip)
+        {
+            if (Matches(label, find))
+                tiles.Children.Add(DungeonKitTile(label, Ui.Star, PlaceKind.DungeonTrap, (int)kind,
+                    enabled ? tip : "This room already uses all eight trap slots.", enabled));
+        }
+        Add("Rolling balls", TrapKind.RollingBalls, "Balls roll down from this tile. Leave space below it.");
+        Add("Room cannons", TrapKind.RoomCannons, "Cannons fire from the room’s walls.");
+    }
+
     private void BeginKitPlacement(PlaceBrush brush)
     {
         _placing = brush;
@@ -88,7 +101,7 @@ public sealed partial class MainWindow
         _state.Text = $"Place {brush.Name}: click an empty tile. Escape cancels.";
     }
 
-    private void StartKitDrag(Button button, PlaceBrush brush)
+    private void StartPlacementDrag(Button button, PlaceBrush brush)
     {
         PointerPressedEventArgs press = null;
         Point start = default;
@@ -102,54 +115,80 @@ public sealed partial class MainWindow
         button.PointerCaptureLost += (_, _) => press = null;
         button.AddHandler(PointerMovedEvent, async (_, args) =>
         {
-            if (press == null || _kitDrag != null || !InRoomObjects || _open == null) return;
+            if (press == null || _placementDrag != null || !CanDragPlacement(brush)) return;
             if (!args.GetCurrentPoint(button).Properties.IsLeftButtonPressed) { press = null; return; }
             Vector moved = args.GetPosition(button) - start;
             if (Math.Abs(moved.X) < 5 && Math.Abs(moved.Y) < 5) return;
             var original = press;
             press = null;
-            var drag = _kitDrag = new KitDrag(Guid.NewGuid().ToString("N"), _open, brush);
-            try { await DragDrop.DoDragDropAsync(original, KitTransfer(drag), DragDropEffects.Copy); }
+            var drag = _placementDrag = new PlacementDrag(Guid.NewGuid().ToString("N"), _open, brush);
+            try { await DragDrop.DoDragDropAsync(original, PlacementTransfer(drag), DragDropEffects.Copy); }
             catch (Exception ex) { _state.Text = "Could not drag this object: " + ex.Message; }
-            finally { _kitDrag = null; }
+            finally { _placementDrag = null; }
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
-    private static DataTransfer KitTransfer(KitDrag drag)
+    private static DataTransfer PlacementTransfer(PlacementDrag drag)
     {
         var item = new DataTransferItem();
-        item.Set(DungeonKitFormat, drag.Token);
+        item.Set(MapPlacementFormat, drag.Token);
         var data = new DataTransfer();
         data.Add(item);
         return data;
     }
 
-    private void EnableKitDrops()
+    private void EnablePlacementDrops()
     {
         DragDrop.SetAllowDrop(_map, true);
         DragDrop.AddDragOverHandler(_map, (_, args) =>
         {
-            if (_kitDrag is not { } drag || args.DataTransfer.TryGetValue(DungeonKitFormat) != drag.Token) return;
+            if (_placementDrag is not { } drag || args.DataTransfer.TryGetValue(MapPlacementFormat) != drag.Token) return;
             var cell = _map.CellAt(args.GetPosition(_map));
-            args.DragEffects = CanDropKit(drag, cell) ? DragDropEffects.Copy : DragDropEffects.None;
+            args.DragEffects = CanDropPlacement(drag, cell) ? DragDropEffects.Copy : DragDropEffects.None;
             args.Handled = true;
         });
         DragDrop.AddDropHandler(_map, (_, args) =>
         {
-            if (_kitDrag is not { } drag || args.DataTransfer.TryGetValue(DungeonKitFormat) != drag.Token) return;
+            if (_placementDrag is not { } drag || args.DataTransfer.TryGetValue(MapPlacementFormat) != drag.Token) return;
             var cell = _map.CellAt(args.GetPosition(_map));
-            bool canDrop = CanDropKit(drag, cell);
+            bool canDrop = CanDropPlacement(drag, cell);
             args.DragEffects = canDrop ? DragDropEffects.Copy : DragDropEffects.None;
             args.Handled = true;
             if (canDrop && cell is { } at) _ = Put(drag.Brush, at);
         });
     }
 
-    private bool CanDropKit(KitDrag drag, PixelPoint? cell) => ReferenceEquals(_open, drag.Room) && InRoomObjects
-        && CanEditEvents && !_placingRewardChest && _openEventWindow == null && Shapes == null && !_painting
-        && cell is { } at && KitTileIsFree(EventCell(at));
+    private bool CanDragPlacement(PlaceBrush brush) => CanEditEvents && !_placingRewardChest && _openEventWindow == null
+        && Shapes == null && !_painting
+        && (brush.Kind == PlaceKind.Sprite ? EventsOn && SpritePlacementProblem(SpriteOfBrush(brush.Value).Type) == null : InRoomObjects);
+
+    private bool CanDropPlacement(PlacementDrag drag, PixelPoint? cell) => ReferenceEquals(_open, drag.Map)
+        && CanDragPlacement(drag.Brush) && cell is { } at && KitTileIsFree(EventCell(at));
 
     private bool KitTileIsFree(PixelPoint tile) => !_events.Any(e => e.X == tile.X && e.Y == tile.Y && e.Source != null);
+
+    private string SpritePlacementProblem(int type)
+    {
+        if (!CanEditEvents) return "Open an editable map to place this sprite.";
+        if (_open.Kind == MapKind.Area && _open.Id >= 0x90) return "This area has no native sprite placements.";
+        return BossOnlyHome(type) ?? (InRoomObjects ? RoomRefuses(type, _open.Id) : RailOnly(type));
+    }
+
+    internal static PlaceBrush TrapBrush(SpriteEntry entry) =>
+        new(PlaceKind.Sprite, entry.Variant > 0 ? VariantBrush + entry.Variant : entry.Id, entry.Name);
+
+    private async Task ArmTrap(PlaceBrush trap)
+    {
+        await EnterMapEvents();
+        string problem = SpritePlacementProblem(SpriteOfBrush(trap.Value).Type);
+        if (!EventsOn || Shapes != null || problem != null)
+        {
+            _state.Text = problem ?? "Open the Events layer to place the trap.";
+            return;
+        }
+        SelectEventCatalog(catalog: true, traps: true);
+        BeginKitPlacement(trap);
+    }
 
     private async Task ArmInventoryChest(int id)
     {
@@ -213,16 +252,17 @@ public sealed partial class MainWindow
         _map.TestRelease(cell);
     }
 
-    internal (DragDropEffects Over, DragDropEffects Drop) TestDropDungeonKit(PlaceBrush brush, PixelPoint tile)
+    internal (DragDropEffects Over, DragDropEffects Drop) TestDropPlacement(PlaceBrush brush, PixelPoint tile)
     {
-        var drag = _kitDrag = new KitDrag(Guid.NewGuid().ToString("N"), _open, brush);
-        using var transfer = KitTransfer(drag);
+        var drag = _placementDrag = new PlacementDrag(Guid.NewGuid().ToString("N"), _open, brush);
+        using var transfer = PlacementTransfer(drag);
         double size = _map.CellSize * _map.Scale;
-        var point = new Point((tile.X * 2 + .5) * size, (tile.Y * 2 + .5) * size);
+        int step = InRoomObjects ? 2 : 1;
+        var point = new Point((tile.X * step + .5) * size, (tile.Y * step + .5) * size);
         var over = new DragEventArgs(DragDrop.DragOverEvent, transfer, _map, point, KeyModifiers.None);
         var drop = new DragEventArgs(DragDrop.DropEvent, transfer, _map, point, KeyModifiers.None);
         try { _map.RaiseEvent(over); _map.RaiseEvent(drop); return (over.DragEffects, drop.DragEffects); }
-        finally { _kitDrag = null; }
+        finally { _placementDrag = null; }
     }
 
     private async Task PlaceRewardChest(PlaceBrush brush, PixelPoint tile)

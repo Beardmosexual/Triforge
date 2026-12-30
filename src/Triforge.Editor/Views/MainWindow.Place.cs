@@ -59,11 +59,22 @@ public sealed partial class MainWindow
         bool area = OpenPaints, field = _open.Kind == MapKind.Field;
 
         bool events = _layer == EditLayer.Events;
-        if (room && CanEditEvents && find.Length == 0) _paletteHost.Children.Add(DungeonKit());
+        if (room && CanEditEvents && find.Length == 0 && !(events && _trapCatalog)) _paletteHost.Children.Add(DungeonKit());
         _search.Watermark = events && !_eventCatalog ? "Find an event on this map…" : "Find tiles and objects…";
         if (events)
         {
             _paletteHost.Children.Insert(0, EventPaletteHeader());
+            if (_trapCatalog)
+            {
+                _search.Watermark = "Find a trap…";
+                _paletteHost.Children.Add(Muted("Drag a trap onto an empty tile, or select it and click the map."));
+                var traps = new WrapPanel { ItemSpacing = 4, LineSpacing = 4, Margin = new Thickness(5, 0) };
+                if (room && CanEditEvents) AddDungeonTraps(traps, find);
+                foreach (var trap in SpriteFamilyTiles([ActorKind.Hazard], "Traps", find, labeled: true)) traps.Children.Add(trap);
+                _paletteHost.Children.Add(traps.Children.Count > 0 ? traps : Muted("No traps match your search."));
+                _paletteScroll.Offset = sameMap ? offset : default;
+                return;
+            }
             if (!_eventCatalog)
             {
                 BuildMapEventBrowser(find);
@@ -407,7 +418,7 @@ public sealed partial class MainWindow
     }
 
     // a thing put by a click (a door, a sprite, a secret, an event...)
-    private Button PlaceTile(PlaceBrush brush, Func<Control> picture)
+    private Button PlaceTile(PlaceBrush brush, Func<Control> picture, bool labeled = false)
     {
         void Choose()
         {
@@ -416,8 +427,29 @@ public sealed partial class MainWindow
             _templateBrush = null;
             SetTool(PaintTool.Pencil);
             Remember(new Recent(BrushKey(brush), brush.Name, InRoomObjects, picture, Choose));
+            UpdateEventPlacementHint();
         }
-        return Tile(picture(), brush.Name, Choose, _placing == brush);
+        var art = picture();
+        Control face = labeled ? new StackPanel
+        {
+            Spacing = 2,
+            Children = { art, new TextBlock { Text = brush.Name, FontSize = 11.5, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center } },
+        } : art;
+        art.HorizontalAlignment = HorizontalAlignment.Center;
+        var button = Tile(face, brush.Name, Choose, _placing == brush);
+        if (brush.Kind != PlaceKind.Sprite || !EventsOn) return button;
+        var (type, _) = SpriteOfBrush(brush.Value);
+        if (labeled)
+        {
+            button.Name = $"MapTrap_{brush.Value:X}";
+            button.Width = 82;
+            button.Height = 90;
+            button.VerticalContentAlignment = VerticalAlignment.Top;
+        }
+        var problem = SpritePlacementProblem(type);
+        ToolTip.SetTip(button, problem == null ? $"{brush.Name} · drag onto the map, or click to select" : $"{brush.Name} · {problem}");
+        StartPlacementDrag(button, brush);
+        return button;
     }
 
     private static string BrushKey(PlaceBrush b) => $"{b.Kind}:{b.Value}";
@@ -443,16 +475,18 @@ public sealed partial class MainWindow
             ("Traps", new[] { ActorKind.Hazard }),
             ("Things", new[] { ActorKind.Pickup, ActorKind.Prop, ActorKind.Projectile, ActorKind.Effect, ActorKind.Weapon }),
         })
-        {
-            bool all = Matches(family, find);
-            var tiles = SpriteChoices.Where(s => s_spriteKinds.TryGetValue(s.Type, out var k) && kinds.Contains(k) && (all || Matches(s.Name, find)))
-                .Select(s => (Control)PlaceTile(new PlaceBrush(PlaceKind.Sprite, s.Type, s.Name), () => SpritePictureControl(s.Type))).ToList();
-            // The database's variants keep their own look, colours and name.
-            foreach (var v in _sprites?.Variants ?? new())
-                if (kinds.Contains(v.Kind) && (all || Matches(v.Name, find)))
-                    tiles.Add(PlaceTile(new PlaceBrush(PlaceKind.Sprite, VariantBrush + v.Variant, v.Name), () => SpritePictureControl(v.Id, v.Variant)));
-            AddFamily(family, Ui.KindSprite, tiles);
-        }
+            AddFamily(family, Ui.KindSprite, SpriteFamilyTiles(kinds, family, find));
+    }
+
+    private List<Control> SpriteFamilyTiles(ActorKind[] kinds, string family, string find, bool labeled = false)
+    {
+        bool all = Matches(family, find);
+        var tiles = SpriteChoices.Where(s => s_spriteKinds.TryGetValue(s.Type, out var k) && kinds.Contains(k) && (all || Matches(s.Name, find)))
+            .Select(s => (Control)PlaceTile(new PlaceBrush(PlaceKind.Sprite, s.Type, s.Name), () => SpritePictureControl(s.Type), labeled)).ToList();
+        foreach (var v in _sprites?.Variants ?? new())
+            if (kinds.Contains(v.Kind) && (all || Matches(v.Name, find)))
+                tiles.Add(PlaceTile(new PlaceBrush(PlaceKind.Sprite, VariantBrush + v.Variant, v.Name), () => SpritePictureControl(v.Id, v.Variant), labeled));
+        return tiles;
     }
 
     private Control SpritePictureControl(int sprite, int variant = 0)
@@ -772,6 +806,16 @@ public sealed partial class MainWindow
         if (!CanEditEvents && b.Kind is not PlaceKind.Block and not PlaceKind.Torch) return;
         bool room = InRoomObjects;
         var ec = EventCell(c);
+        if (b.Kind == PlaceKind.Sprite)
+        {
+            int type = SpriteOfBrush(b.Value).Type;
+            if (SpritePlacementProblem(type) is { } problem) { _state.Text = problem; return; }
+            if (s_spriteKinds.GetValueOrDefault(type) == ActorKind.Hazard && !KitTileIsFree(ec))
+            {
+                _state.Text = "Choose an empty tile for this trap.";
+                return;
+            }
+        }
         if (b.Kind is PlaceKind.InventoryChest or PlaceKind.RewardChest)
         {
             await PlaceRewardChest(b, ec);
@@ -796,8 +840,6 @@ public sealed partial class MainWindow
             if (b.Kind == PlaceKind.Script) { await NewEvent(() => NewScript(ec.X, ec.Y)); return; }
             if (b.Kind != PlaceKind.Sprite) { _state.Text = "This cannot go on this map."; return; }
             var (st, variant) = SpriteOfBrush(b.Value);
-            if (BossOnlyHome(st) is { } whyField) { _state.Text = whyField; return; }
-            if (RailOnly(st) is { } whyRail) { _state.Text = whyRail; return; }
             _lastSpriteType = st;
             var step = Snapshot(id);
             var e = new Triforge.Api.ScriptEvent { Id = _book.NewEventId(), Map = OpenMapKey, X = ec.X, Y = ec.Y, Name = b.Name };
@@ -843,8 +885,6 @@ public sealed partial class MainWindow
             _ => null,
         };
         if (make == null) { _state.Text = "This cannot go on this map."; return; }
-        if (b.Kind == PlaceKind.Sprite && BossOnlyHome(SpriteOfBrush(b.Value).Type) is { } why) { _state.Text = why; return; }
-        if (b.Kind == PlaceKind.Sprite && (room ? RoomRefuses(SpriteOfBrush(b.Value).Type, id) : RailOnly(SpriteOfBrush(b.Value).Type)) is { } whyRail2) { _state.Text = whyRail2; return; }
         if (b.Kind == PlaceKind.Sprite) _lastSpriteType = SpriteOfBrush(b.Value).Type;
         var before = Snapshot(id);
         var made = make();

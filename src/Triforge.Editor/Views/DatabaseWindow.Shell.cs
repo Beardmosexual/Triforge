@@ -469,7 +469,7 @@ public sealed partial class DatabaseWindow
             {
                 name,
                 StoryPair ? StoryPicker() : new TextBlock { Text = enemy && !customEnemy ? $"Enemy · {HealthWords(s, false)} · Duplicate to open Enemy Studio" : $"{KindWord(s.Kind)} · {HealthWords(s, false)}", Foreground = Ui.Muted, FontSize = 14 },
-                new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(0, 8, 0, 0), Children = { paint, back, dup, remove } },
+                new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Margin = new Thickness(0, 8, 0, 0), Children = { PlaceTrapButton(s), paint, back, dup, remove } },
             },
         });
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 14, 0, 10) };
