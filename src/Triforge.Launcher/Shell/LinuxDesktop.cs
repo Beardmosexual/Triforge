@@ -1,4 +1,6 @@
 using System;
+using System.ComponentModel;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 
@@ -29,6 +31,42 @@ internal static class LinuxDesktop
             setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "1", 0);
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
+    }
+
+    [DllImport("libSDL2-2.0.so.0")] private static extern int SDL_ShowSimpleMessageBox(uint flags, [MarshalAs(UnmanagedType.LPUTF8Str)] string title, [MarshalAs(UnmanagedType.LPUTF8Str)] string message, IntPtr window);
+
+    /// <summary>The launcher could not open: said in the terminal, and in a small window of SDL (the game's own library, which needs nothing
+    /// else), with what to do when the system has not the libraries the launcher's window is made with.</summary>
+    public static void TellWhy(Exception ex, string log)
+    {
+        if (!OperatingSystem.IsLinux())
+            return;
+        string all = ex.ToString();
+        string text = all.Contains(nameof(DllNotFoundException)) && Lacking(all) is { } lacking
+            ? "Triforge's launcher needs a library this system does not have: " + lacking + ".\n\n"
+                + "The easiest way is Triforge's Flatpak or its AppImage, which bring everything it needs"
+                + ".\nTo keep this package, install WebKitGTK 4.1 and libnotify with your system's package manager."
+            : "Triforge's launcher could not open: " + ex.GetBaseException().Message.Split('\n')[0] + "\n\nThe details are in " + log;
+        Console.Error.WriteLine(text);
+        try
+        {
+            NativeLibrary.Load(Path.Combine(AppContext.BaseDirectory, "..", "libSDL2-2.0.so.0"));   // (then found by its name)
+            if (SDL_ShowSimpleMessageBox(0x10, "Triforge", text, IntPtr.Zero) != 0)   // (it needs a font of X11's own, or zenity)
+                Process.Start("kdialog", ["--title", "Triforge", "--error", text]);
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or Win32Exception) { }
+    }
+
+    // the library the system did not find, from the message of its loader ("libx.so.1: cannot open shared object file")
+    private static string Lacking(string message)
+    {
+        foreach (string line in message.Split('\n'))
+        {
+            int at = line.IndexOf(": cannot open shared object file", StringComparison.Ordinal);
+            if (at > 0 && !line.Contains("Photino") && line[..at].Trim() is { Length: > 0 } name)
+                return name;
+        }
+        return null;
     }
 
     // the AppImage's own GTK and WebKit, when this launcher has them beside it
