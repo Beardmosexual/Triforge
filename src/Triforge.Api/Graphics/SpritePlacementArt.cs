@@ -6,16 +6,14 @@ namespace Triforge.Api;
 /// <summary>The native artwork used both by the map catalog and by sprites placed as events.</summary>
 internal static class SpritePlacementArt
 {
-    // Some sprites only exist as children of another actor or a room's trap.
-    private static readonly Dictionary<int, (int Parent, int Overlord, int Room, int Area)> s_sources = new()
+    // Additional figures only seen as children or in particular scenes.
+    private static readonly Dictionary<int, (int Parent, int Room, int Area)> s_sources = new()
     {
-        [0x02] = (0xA7, -1, -1, -1), [0x0C] = (0x08, -1, -1, -1), [0x10] = (0x0F, -1, -1, -1), [0x50] = (-1, 0x03, -1, -1),
-        [0x5E] = (0x5D, -1, -1, -1),
-        [0x77] = (0x15, -1, -1, -1), [0x98] = (0x95, -1, -1, -1), [0xBE] = (0xBD, -1, -1, -1), [0xA3] = (0xA2, -1, -1, -1),
-        [0x85] = (0xA7, 0x05, -1, -1), [0x90] = (-1, 0x09, -1, -1), [0x94] = (-1, 0x10, -1, -1), [0x9C] = (-1, 0x16, -1, -1),
-        [0x76] = (-1, -1, 0x80, -1), [0xDF] = (-1, -1, 0x12, -1), [0xE6] = (-1, -1, 0x12, -1), [0xAB] = (-1, -1, 0x5A, -1),
-        [0xEA] = (-1, -1, 0xC8, -1), [0xE5] = (-1, -1, 0xC8, -1),
-        [0xD6] = (-1, -1, 0x00, -1), [0xD7] = (-1, -1, 0x00, -1), [0xCE] = (-1, -1, 0xAC, -1), [0xB6] = (-1, -1, -1, 0x5E),
+        [0x02] = (0xA7, -1, -1), [0x0C] = (0x08, -1, -1), [0x10] = (0x0F, -1, -1),
+        [0xBE] = (0xBD, -1, -1), [0xA3] = (0xA2, -1, -1),
+        [0x76] = (-1, 0x80, -1), [0xDF] = (-1, 0x12, -1), [0xE6] = (-1, 0x12, -1), [0xAB] = (-1, 0x5A, -1),
+        [0xEA] = (-1, 0xC8, -1), [0xE5] = (-1, 0xC8, -1),
+        [0xD6] = (-1, 0x00, -1), [0xD7] = (-1, 0x00, -1), [0xCE] = (-1, 0xAC, -1), [0xB6] = (-1, -1, 0x5E),
     };
 
     // A visible pose for creatures that start hidden or obscured.
@@ -56,7 +54,7 @@ internal static class SpritePlacementArt
 
     private static (SpritePictures Pictures, SpriteFrame Frame)? FindReference(SpriteId type, bool indoors)
     {
-        var native = Game.Sprites[type].Pictures;
+        var native = SpritePictures.ForPlacement(type);
         var pictures = type == SpriteId.Boulder && !indoors ? SpritePictures.OutdoorBoulder : native;
         if (FirstVisible(pictures, type) is { } existing) return (pictures, existing);
         if (!s_sources.TryGetValue((int)type, out var source)) return null;
@@ -68,12 +66,11 @@ internal static class SpritePlacementArt
             if (parent.Room is RoomId r) room = (int)r;
             else if (parent.Area is AreaId a) area = (int)a;
         }
-        if (source.Overlord >= 0 && SpritePictures.RoomWithOverlord(source.Overlord) is var ro and >= 0) room = ro;
         var donor = room >= 0 ? native.InRoom(room) : area >= 0 ? native.In((AreaId)area) : null;
         return FirstVisible(donor, type) is { } borrowed ? (donor, borrowed) : null;
     }
 
-    private static SpriteFrame FirstVisible(SpritePictures pictures, SpriteId type)
+    internal static SpriteFrame FirstVisible(SpritePictures pictures, SpriteId type)
     {
         if (pictures == null || !pictures.Exists) return null;
         if (FeaturedPose((int)type) is { } pose && Visible(pictures.Frame(pose.Graphics, pose.Direction, pose.Behavior)) is { } featured)

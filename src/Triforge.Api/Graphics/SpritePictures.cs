@@ -18,7 +18,7 @@ namespace Triforge.Api;
 /// </code>
 /// Made the first time a frame is asked, between two game frames (a Frame event, a mod's update): not from Load.
 /// </summary>
-public sealed class SpritePictures
+public sealed partial class SpritePictures
 {
     private static readonly Dictionary<(SpriteId, int), SpritePictures> s_all = new();
 
@@ -142,12 +142,15 @@ public sealed class SpritePictures
     internal static void UseOriginal(string originalData)
     {
         (s_origOw, s_origOwOffs, s_origRooms, s_origRoomOffs) = (null, null, null, null);
+        s_headers = s_headerOffsets = null;
         try
         {
             if (originalData != null && System.IO.File.Exists(originalData))
             {
                 var a = Triforge.Modding.SpriteFit.ReadAssets(originalData);
                 (s_origOw, s_origOwOffs, s_origRooms, s_origRoomOffs) = (a["kOverworldSprites"], a["kOverworldSpriteOffs"], a["kDungeonSprites"], a["kDungeonSpriteOffs"]);
+                s_headers = a["kDungeonRoomHeaders"];
+                s_headerOffsets = a["kDungeonRoomHeadersOffs"];
             }
         }
         catch (Exception e) { Triforge.Modding.ModLog.Write("pictures", $"the original game's sprites not read ({e.Message})"); }
@@ -167,6 +170,8 @@ public sealed class SpritePictures
         }
         _placed = true;
         _placedVersion = s_origVersion;
+        _sourceStyle = null;
+        if (_placement) { SelectDungeonSource(); return; }
         if (_asked == null && _askedRoom < 0 && s_origOw != null && PlaceIn(true))
             return;
         if (_askedRoom >= 0)
@@ -224,18 +229,6 @@ public sealed class SpritePictures
                     return true;
                 }
         return false;
-    }
-
-    /// <summary>The first room an overlord of <paramref name="type"/> is put in (internal, the editor: a sprite it spawns
-    /// drawn with that room's graphics); -1 none.</summary>
-    internal static int RoomWithOverlord(int type)
-    {
-        var rooms = WorldRegistry.Instance.Rooms;
-        for (int r = 0; r < 0x128; r++)
-            foreach (var sp in rooms[r].Sprites)
-                if ((sp.B1 & 0xe0) == 0xe0 && sp.Type == type)
-                    return r;
-        return -1;
     }
 
     private bool AreaHas(int area, int phase)
@@ -316,6 +309,7 @@ public sealed class SpritePictures
             if (Id == SpriteId.PurpleChest) Waiting();
             ZeldaGame.Sprite.SpriteModule_Initialize(k);
             if (sprite_state[k] != 9) return seen;
+            PrepareTrapPicture(k);
             sprite_flags3[k] &= unchecked((byte)~0x10);   // no shadow
             link_x_coord = x; link_y_coord = (ushort)(y + 40);
             submodule_index = 0;
@@ -445,6 +439,7 @@ public sealed class SpritePictures
             sprite_delay_main[k] = sprite_delay_aux1[k] = sprite_delay_aux2[k] = sprite_delay_aux3[k] = 0;
         if (pass >= 2)
             sprite_E[k] = 0;
+        PrepareTrapPicture(k);
         if (behavior >= 0)
             sprite_ai_state[k] = (byte)behavior;
         sprite_flags3[k] &= unchecked((byte)~0x10);   // no shadow
@@ -595,10 +590,11 @@ public sealed class SpritePictures
     }
 
     // A room's sprite graphics and colors, from its header as the game reads it (Dungeon's room loading).
-    private static void SetUpRoom(int room)
+    private void SetUpRoom(int room)
     {
         int hdr = RoomStore.Header(room);
         byte h1 = Assets.GetAssetU8(Assets.kDungeonRoomHeaders_idx, hdr + 1), h3 = Assets.GetAssetU8(Assets.kDungeonRoomHeaders_idx, hdr + 3);
+        if (_sourceStyle is { } style) (h1, h3) = style;
         main_module_index = 0x07;
         submodule_index = 0;
         player_is_indoors = 1;

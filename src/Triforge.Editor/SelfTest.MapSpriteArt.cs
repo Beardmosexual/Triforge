@@ -12,6 +12,103 @@ namespace Triforge.Editor;
 
 internal static partial class SelfTest
 {
+    private static void DungeonArtTest(string path, Action<string> log)
+    {
+        var audit=GameEngine.Run(() =>
+        {
+            var checks=new List<string>();
+            var failures=new List<string>();
+            void Check(bool ok,string name)
+            {
+                if(!ok) { failures.Add(name); return; }
+                checks.Add(name);
+            }
+            var early=Game.World.Rooms[1];
+            var before=early.Definition;
+            bool changed=early.IsChanged;
+            try
+            {
+                // Independently locate the original references before placing anything.
+                var stock=Enumerable.Range(0,0x128).Select(n=>Game.World.Rooms[n].Original).ToList();
+                var mechanisms=new Dictionary<SpriteId,TrapKind>
+                {
+                    [SpriteId.Cannonball]=TrapKind.RollingBalls, [SpriteId.YellowStalfos]=TrapKind.FallingStalfos,
+                    [SpriteId.Wallmaster]=TrapKind.Wallmasters, [SpriteId.Pirogusu]=TrapKind.PirogusuOfLeftWall,
+                    [SpriteId.Zoro]=TrapKind.Zoros
+                };
+                var targets=Enum.GetValues<HazardId>().Select(h=>(SpriteId)h).Where(t=>t is not
+                    (SpriteId.Boulder or SpriteId.Medusa or SpriteId.FourWayShooter or SpriteId.Landmine))
+                    .Append(SpriteId.CrystalSwitch).Concat(mechanisms.Keys).ToList();
+                var expected=new Dictionary<SpriteId,int>();
+                foreach(var t in targets)
+                {
+                    var alias=t switch
+                    {
+                        SpriteId.AntiFairy2=>SpriteId.AntiFairy, SpriteId.RollerUpFirst=>SpriteId.RollerDownFirst,
+                        SpriteId.LaserEyeBottom=>SpriteId.LaserEyeLeft, _=>t
+                    };
+                    int id=stock.FindIndex(d=>d.Sprites.Any(s=>mechanisms.TryGetValue(t,out var trap)
+                        ? s.Trap==trap : !s.IsTrap && s.Type==(int)alias));
+                    if(id<0)throw new InvalidOperationException("No reference room for "+t);
+                    expected.Add(t,id);
+                }
+                var edit=early.Definition;
+                edit.SpriteGraphics=stock[0x91].SpriteGraphics;
+                edit.Palette=stock[0x91].Palette;
+                edit.Sprites.Clear();
+                foreach(var trap in mechanisms.Values) edit.Sprites.Add(RoomSprite.OfTrap(trap,edit.Sprites.Count+4,8));
+                edit.Sprites.Add(RoomSprite.OfTrap(TrapKind.RoomCannons,10,8));
+                edit.Sprites.Add(RoomSprite.OfTrap(TrapKind.FlyingTiles,14,8));
+                edit.Sprites.Add(new RoomSprite(SpriteId.LaserEyeBottom,11,8));
+                edit.Sprites.Add(new RoomSprite(SpriteId.RollerUpFirst,12,8));
+                edit.Sprites.Add(new RoomSprite(SpriteId.Beamos,13,8));
+                early.Set(edit);
+                foreach(bool linked in new[]{false,true})
+                {
+                    SpritePictures.UseOriginal(linked?path:null);
+                    string mode=linked?"linked":"standalone";
+                    foreach(var (id,room) in expected)
+                    {
+                        var actual=SpritePictures.ForPlacement(id);
+                        var original=Game.Sprites[id].Pictures.InRoom(room);
+                        var frame=SpritePlacementArt.Reference(id,true)?.Frame;
+                        var same=SpritePlacementArt.FirstVisible(original,id);
+                        Check(actual.Room==(RoomId)room && frame?.SpriteVram!=null && same?.SpriteVram!=null &&
+                            frame.BlockSheets.SequenceEqual(same.BlockSheets) && frame.Colours.SequenceEqual(same.Colours),
+                            $"{mode} {id} retains original sheets and colors of room {room:X} after placement in room 01 (source {actual.Room}, preview {frame!=null}, reference {same!=null})");
+                    }
+                    var ball=Game.Sprites[SpriteId.Cannonball].Pictures;
+                    var tile=SpritePictures.ForPlacement(SpriteId.Pirogusu,flyingTile:true);
+                    var flying=tile.Frame(0,0,1);
+                    int tileRoom=stock.FindIndex(d=>d.Sprites.Any(s=>s.Trap==TrapKind.FlyingTiles));
+                    var tileSource=ball.InRoom(tileRoom).Frame(0);
+                    // Four mirrored quadrants plus the native shadow underneath.
+                    Check(tile.Room==(RoomId)tileRoom && flying?.Pieces.Count(p=>(p.Char & 255)==0xd3)==4 &&
+                        flying.BlockSheets.SequenceEqual(tileSource.BlockSheets) && flying.Colours.SequenceEqual(tileSource.Colours),
+                        $"{mode} flying floor tile uses the tile room's art, independently of the fish in the same sprite slot (source {tile.Room}, {flying?.Pieces.Length} pieces)");
+                    foreach(int state in new[]{0,160})foreach(int pose in new[]{0,1})
+                    {
+                        uint[] Pixels(SpritePictures p)=>p.Frame(pose,0,state).Image.GetPixels();
+                        var expectedPixels=Pixels(ball.InRoom(0xb9));
+                        Check(!expectedPixels.SequenceEqual(Pixels(ball.InRoom(0x91))) &&
+                            expectedPixels.SequenceEqual(Pixels(SpritePictures.ForPlacement(SpriteId.Cannonball))),
+                            $"{mode} {(state==0?"small":"large")} rolling ball frame {pose} matches Eastern Palace pixels");
+                    }
+                }
+            }
+            finally
+            {
+                if(changed)early.Set(before);else early.Reset();
+                SpritePictures.UseOriginal(GameDatabase.OriginalData(path));
+            }
+            if(failures.Count!=0)throw new InvalidOperationException("Dungeon art: "+string.Join(" / ",failures));
+            return checks;
+        });
+        Pump(audit);
+        foreach(string line in audit.Result)log("PASS Dungeon art "+line);
+        log($"Dungeon art: {audit.Result.Count} passed");
+    }
+
     private sealed record MapSpriteArtCheck(SpriteId Type, bool Preview, bool Native, bool Art, bool Drawn, string Detail)
     {
         public bool Passed => SpritePlacementArt.IsHiddenTrap(Type) ? !Preview && Native && !Drawn
@@ -238,7 +335,9 @@ internal static partial class SelfTest
                 bool drawn = actor != null && OamOwners.Of.Contains((byte)(actor.Slot + 2));
                 Check(drawn && BankMatches(actor, preview), $"Custom room {type} draws with the same donor art as its card");
             }
-            var cannonball = SpritePlacementArt.Reference(SpriteId.Cannonball, indoors: true)?.Frame;
+            // Never compare two consumers of the same placement lookup: a shared
+            // bad source would let the wrong drawing pass both checks.
+            var cannonball = Game.Sprites[SpriteId.Cannonball].Pictures.InRoom(0xb9).Frame(0);
             bool rolling = false, cannon = false;
             for (int i = 0; i < 240 && (!rolling || !cannon); i++)
             {
@@ -252,6 +351,19 @@ internal static partial class SelfTest
             }
             Check(rolling, "The rolling-ball room mechanism draws its moving ball with the source graphics");
             Check(cannon, "The room cannon mechanism draws its moving shots with the source graphics");
+
+            // The stock tile factory shares an actor type with the fish. Have
+            // the game create one in this room and check its actual draw bank.
+            int factory = Enumerable.Range(0, 8).First(k => Get_overlord_type(k) == (byte)TrapKind.RollingBalls);
+            Set_overlord_type(factory, (byte)TrapKind.FlyingTiles);
+            Set_overlord_gen1(factory, 0);
+            Set_overlord_gen2(factory, 0x81); // Next factory tick starts the first tile.
+            Frame(); Frame(); Frame();
+            var tile = Game.Actors.Sprites.FirstOrDefault(s => s.GameType == SpriteId.Pirogusu && sprite_E[s.Slot] != 0);
+            bool tileArt = BankMatches(tile, Game.Sprites[SpriteId.Cannonball].Pictures.InRoom(0x43).Frame(0));
+            bool tileDrawn = tile != null && OamOwners.Of.Contains((byte)(tile.Slot + 2));
+            Check(tileArt && tileDrawn,
+                $"Flying floor tile uses the original tile room graphics (slot {tile?.Slot}, art {tileArt}, drawn {tileDrawn})");
         }
         finally
         {

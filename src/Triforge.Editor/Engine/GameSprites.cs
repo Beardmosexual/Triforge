@@ -737,7 +737,7 @@ public sealed partial class GameSprites
     public Task<List<FramePicture>> Frames(int id) => _frames.TryGetValue(id, out var have) ? Task.FromResult(have) : GameEngine.Run(() =>
     {
         var list = new List<FramePicture>();
-        var pics = Game.Sprites[(SpriteId)id].Pictures;
+        var pics = SpritePictures.ForPlacement((SpriteId)id);
         // the pictures the game shows of it (the sprite run by the game a while), else its first as the game draws it
         var shown = pics.Shown().ToList();   // (a copy: the pictures keep their own)
         if (shown.Count == 0 && SpritePlacementArt.Reference((SpriteId)id) is { } reference)

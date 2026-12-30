@@ -50,7 +50,10 @@ internal static class OwnGraphics
 
     internal static bool GivePlacedActor(Sprite actor)
     {
-        var frame = SpritePlacementArt.Reference(actor.GameType, indoors: player_is_indoors != 0)?.Frame;
+        // The tile room reuses the Pirogusu slot with its own sheets and palette.
+        var frame = actor.GameType == SpriteId.Pirogusu && actor.Slot >= 0 && sprite_E[actor.Slot] != 0
+            ? SpritePictures.ForPlacement(actor.GameType, flyingTile: true).Frame(0, 0, 1)
+            : SpritePlacementArt.Reference(actor.GameType, indoors: player_is_indoors != 0)?.Frame;
         if (frame?.SpriteVram == null || frame.Colours.Length < 128) return false;
         BindActor(actor, s_referenceBanks.GetValue(frame, BankFromFrame));
         var palettes = Game.Graphics.SpritePalettes;
@@ -245,6 +248,7 @@ internal static class SpriteFit
         var type = (SpriteId)sprite_type[s.Slot];
         bool room = player_is_indoors != 0;
         if (s_original != null && Original(room, room ? dungeon_room_index : overworld_area_index, (int)type)) return;
+        if (room && s.MakerType == null && SpritePictures.HasDungeonSource(type) && OwnGraphics.GivePlacedActor(s)) return;
         if (!room && type == SpriteId.Boulder)
         {
             // The native mountain spawner already has the right area graphics.
