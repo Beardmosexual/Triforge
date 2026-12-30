@@ -65,6 +65,7 @@ turn it on in the mod's options.
 
 - The status display, the item menu, the names of the places, the songs, the bosses and the ending are those of Parallel Worlds.
 - Its dungeons have no map.
+- In a room, hold **X** and **L**, or **X** and **R**, to hide one of its two layers and see what is under it. Parallel Remodel has it too.
 - A few options are always on in Parallel Worlds: they are greyed, with the words "Parallel Worlds always does this." In Parallel
   Remodel this is only so for the larger purse.
 - The HD effects, the wide picture and the open world work with it. In the open world a few places keep the game's own change of screen,

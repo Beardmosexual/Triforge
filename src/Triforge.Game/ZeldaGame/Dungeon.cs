@@ -117,7 +117,7 @@ public static partial class Dungeon
     private static readonly ushort[] kDoorPositionToTilemapOffs_Left = { 0x784, 0xf84, 0x1784, 0x78a, 0xf8a, 0x178a, 0x7c4, 0xfc4, 0x17c4, 0x7ca, 0xfca, 0x17ca };
     private static readonly ushort[] kDoorPositionToTilemapOffs_Right = { 0x7b4, 0xfb4, 0x17b4, 0x7ae, 0xfae, 0x17ae, 0x7f4, 0xff4, 0x17f4, 0x7ee, 0xfee, 0x17ee };
 
-    private static readonly sbyte[] kSpiralTab1 = { 0, 1, 1, -1, 1, 1, 1, 1 };
+    internal static readonly sbyte[] kSpiralTab1 = { 0, 1, 1, -1, 1, 1, 1, 1 };
     private static readonly sbyte[] kTeleportPitLevel1 = { 0, 1, 1 };
     private static readonly sbyte[] kTeleportPitLevel2 = { 0, 0, 1 };
 

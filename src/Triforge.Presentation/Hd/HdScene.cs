@@ -298,7 +298,7 @@ internal static class HdScene
     // What a room's tile is on a layer: 0 no ice, 1 the palace's floor, 2 a slippery one, 3 its walls.
     private static uint IceOf(int wx, int wy, int table) => RoomTiles.Attr(wx, wy, table) switch
     {
-        0x0e => 2,
+        0x0e or 0x0f => 2,   // (the game has two slippery floors: 0x0f is the palace's teal squares)
         0x00 or 0x0c or 0x1c when main_tile_theme_index == kIcePalace => 1,   // (0x0c, 0x1c: a floor over or under the other background)
         0x01 or 0x02 or 0x03 or 0x04 or (>= 0x10 and <= 0x13) when main_tile_theme_index == kIcePalace => 3,
         _ => 0,

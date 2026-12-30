@@ -257,6 +257,9 @@ public sealed class HdLayers
                 fx.Parameters["NoiseTexture"]?.SetValue(NoiseTexture());
                 fx.Parameters["WorldOrigin"].SetValue(new Vector2(HdScene.DriftLeft, HdScene.DriftTop));
                 break;
+            case "Edges":
+                fx.Parameters["EnhTexture"].SetValue(_prep.LightMap);
+                break;
             case "GlowBright" or "Glow":
                 fx.Parameters["EnhTexture"].SetValue(_prep.LightMap);
                 fx.Parameters["GlowAmount"]?.SetValue(Engine.Settings.SettingsStore.General.Effects.Glow == Engine.Settings.SoftGlow.Strong ? 0.9f : 0.5f);

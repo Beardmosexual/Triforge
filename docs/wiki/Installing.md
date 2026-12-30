@@ -159,10 +159,11 @@ Menus are used with a finger: tap a line, drag a page to scroll it.
 
 **In portrait, or on two screens.** Under **Video**, set **Screen orientation** to **Portrait** (or **Auto**, which turns
 with the phone): the game is at the top, the buttons at the bottom. Between them are the hearts, the magic and the
-counters, and where the screen is long enough two pages. **Items** shows what you have: touch an item, or one of the
+counters, and where the screen is long enough three pages. **Items** shows what you have: touch an item, or one of the
 bottles, to put it on Y. When mods add more items than fit, the tall buttons on the sides turn the pages. **Map** is the world as the **World map** option has it, or the dungeon Link
 is in: its rooms in their own shapes as he finds them, the others dim once he has the dungeon's map. The golden triangles go up and
-down its floors. On a console with a
+down its floors. The third page holds the game's own **Start menu**, where a touch puts an item on Y too; touch its tab again to have the
+achievements there instead, or a menu of your mods. On a console with a
 second screen, such as the AYN Thor, the Ayaneo Pocket DS or the Retroid Pocket Duo, all this fills the lower screen and the game keeps the
 upper one to itself. If it does not show there, set **Lower screen** to **Always**. **Show the HUD on** chooses which of the two has the hearts
 and the counters.
@@ -201,12 +202,13 @@ the few other devices in the same case.
 - It is on trial: it has not been tried on every device, and what it is made with is no longer looked after for 32-bit systems. It may stop at a later
   version.
 - It is slow. In the profile's options, choose the **Fast** graphics; the HD effects are too much for it. On a Fire TV Cube, a player measured 38 to 50 pictures a second that way.
-- **What a player saw on other TVs and boxes**, with version 1.10:
+- **What a player saw on other TVs and boxes**:
 
   | Device | Result |
   |---|---|
-  | Sony Bravia TV of 2021 (Android 14), Chromecast HD | It installs and plays, very slowly, with everything at its lowest. |
-  | Toshiba Fire TV, Fire TV Stick (Fire OS 7) | Too slow to play. |
+  | Toshiba Fire TV, 65 inches (Fire OS 8.1.8.5), version 1.11 | The game plays, with no mod and no HD effect. The sound crackles at times. |
+  | Sony Bravia TV of 2022 (Android 14), Chromecast HD, version 1.10 | It installs and plays, very slowly, with everything at its lowest. |
+  | Fire TV Stick (Fire OS 7), version 1.10 | Too slow to play. |
 
 - **On a TV that is too slow, stream the game instead**: play on your computer, and show it on the TV with an app made for that, such as Steam Link. The same player had it
   working perfectly on their Fire TV, with a wired network.

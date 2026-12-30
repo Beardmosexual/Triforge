@@ -235,7 +235,7 @@ Every option here is an enhancement drawn over the game: the game itself is not 
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
-| World map | Original, Original HD, Real world, Parchment | Real world `*` | The map of the Light and the Dark World. **Original**: as the Super Nintendo shows it. **Original HD**: the same picture at a much higher resolution. **Real world**: the world drawn with the game's own tiles, every screen as Link sees it, slightly tilted, with clouds and their shadows. **Parchment**: the real world inked on an old parchment with a compass rose. Link, the dungeons and every mark stay where they are. |
+| World map | Original, Original HD, Real world, Parchment | Real world `*` | The map of the Light and the Dark World. **Original**: as the Super Nintendo shows it. **Original HD**: the same picture at a much higher resolution. **Real world**: the world drawn with the game's own tiles, every screen as Link sees it, slightly tilted, with clouds and their shadows. **Parchment**: the real world inked on an old parchment with a compass rose. These two show what has changed for good in your game too: the holes of the Pyramid, a palace you opened, a cave you bombed. Link, the dungeons and every mark stay where they are. |
 | Place names | Off, On parchment, Always | On parchment `*` | The names of the places written on the world map: in ink on the Parchment map, and with **Always** also as small labels on the Real world map. With **Map fog**, only the places Link has seen. |
 | HD zoom effects | Off, On | Off | Draws the game's other zoom and rotation effects (the title's Triforce, the ending) at a much higher resolution. |
 

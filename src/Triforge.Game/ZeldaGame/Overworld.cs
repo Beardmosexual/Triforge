@@ -3775,6 +3775,8 @@ public static partial class Overworld
             foreach (var p in own) Set_dung_bg2(XY(p[0], p[1]), (ushort)p[2]);   // port: the game data's own (EventOverlays)
             return;
         }
+        if (ParallelWorlds.On && si != 0x70)
+            return;   // (0E:F664: its table has nothing for any other area)
         switch (si)
         {
             case 0: case 1: case 2:

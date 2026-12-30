@@ -151,9 +151,13 @@ internal static partial class BugLog
     {
         var usual = JsonSerializer.SerializeToNode(new EngineSettings(), Json).AsObject();
         foreach (var (group, values) in Options().AsObject())
+        {
+            if (group == nameof(EngineSettings.OwnPicture))   // (the player's own look, kept aside while a ready-made one is on: not what is played)
+                continue;
             foreach (var (name, value) in values.AsObject())
                 if (name is not (nameof(SystemSettings.BugReportsTold) or nameof(ControlSettings.LayoutAsked)) && !JsonNode.DeepEquals(value, usual[group][name]))
                     yield return ($"{group}.{name}", value?.ToString());
+        }
         var usualFile = JsonSerializer.SerializeToNode(new GameFileOptions(), Json).AsObject();
         foreach (var (name, value) in JsonSerializer.SerializeToNode(SettingsStore.Current, Json).AsObject())
             if (!JsonNode.DeepEquals(value, usualFile[name]))
