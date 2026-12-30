@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Triforge.ZeldaGame;
 using static Triforge.ZeldaGame.Assets;
 
@@ -28,6 +29,9 @@ public sealed partial class GraphicsRegistry
             return known;
         return s_tiles[key] = DrawTile((int)area, tile, transparent, -1, -1);
     }
+
+    /// <summary>The tiles drawn so far: whatever was made from the game's pictures was made from these.</summary>
+    internal List<(int Look, int Tile)> DrawnTiles() => s_tiles.Keys.Select(k => (k.Item1, k.Item2)).ToList();
 
     /// <summary>The same, not kept, with one of its palettes changed for another.</summary>
     internal uint[] TilePixels(AreaId area, int tile, bool transparent, int palette, int with) =>
@@ -212,6 +216,8 @@ public sealed partial class GraphicsRegistry
         s_squares.Clear();
         s_looks.Clear();
         s_objects.Clear();
+        s_sets.Clear();
+        TileLook.ForgetAll();
     }
 
     internal static uint Rgba(ushort c) =>
@@ -253,7 +259,7 @@ public sealed partial class GraphicsRegistry
         var cg = new ushort[256];
         Array.Copy(ZeldaRtl.Env.ppu.cgram, cg, 32);
         // the backdrop as Overworld_SetFixedColAndScroll sets it: black on Death Mountain and the Pyramid
-        cg[0] = (ushort)(area == 0x5b || (area & 0xbf) is 3 or 5 or 7 ? 0 : (area & 0x40) != 0 ? 0x2A32 : 0x2669);
+        cg[0] = (ushort)(area == 0x5b || (area & 0xbf) is 3 or 5 or 7 ? 0 : (area & 0x40) != 0 ? VersionTables.Word("kSetFixedCol_Dark", 0x2A32) : VersionTables.Word("kSetFixedCol_Light", 0x2669));
         int sc = area & 0x3f;
         int mode = (sc == 3 || sc == 5 || sc == 7 ? 2 : 0) + ((area & 0x40) != 0 ? 1 : 0);
         Rows(cg, kPalette_OverworldBgMain_idx, mode * 35, 0x21, 5);

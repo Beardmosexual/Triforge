@@ -31,12 +31,12 @@ exemples sont dans `mods/LinkSpriteSwap` (l'apparence de Link, avec son propre �
 
 ### Avec le modèle de mod (Visual Studio)
 
-Il faut Windows (le modèle, sa fenêtre et le panneau de développement sont faits pour lui ; un mod fini marche
-partout où le jeu marche), le SDK .NET 9, et un Triforge installé **lancé au moins une fois avec votre ROM ajoutée** :
+Il faut Windows, Linux ou macOS (la fenêtre du modèle, le panneau de développement et celui de publication sont pour
+Windows ; ailleurs, tout se fait dans un terminal ; un mod fini marche partout où le jeu marche), le SDK .NET 9, et un Triforge installé **lancé au moins une fois avec votre ROM ajoutée** :
 un mod s'essaie sur votre propre jeu, dont Triforge ne contient rien.
 
 1. Installez le modèle une fois (le paquet NuGet `Triforge.Templates`), puis redémarrez Visual Studio :
-   `dotnet new install Triforge.Templates.nupkg` depuis le dossier `ModKit` de Triforge (Windows) ; ou, depuis ce
+   `dotnet new install Triforge.Templates.nupkg` depuis le dossier `ModKit` de Triforge (sous macOS, à côté de `Triforge.app`) ; ou, depuis ce
    dépôt, `bash tools/install-template.sh`.
 2. Créez le mod : dans Visual Studio, *Nouveau projet* > **Triforge mod** ; ou en ligne de commande
    `dotnet new triforge-mod -n MonMod --modAuthor "Moi"`. Plusieurs mods peuvent vivre dans une même solution.
@@ -48,7 +48,8 @@ un mod s'essaie sur votre propre jeu, dont Triforge ne contient rien.
    compile mais le build prévient que Play ne peut pas démarrer : ajoutez la ROM dans Triforge puis recompilez.
    La copie est refaite quand le jeu installé est plus récent ; `dotnet build -t:TriforgeUpdateGame`
    redemande le dossier et la refait (données comprises) ; `dotnet build -p:TriforgeGame=DOSSIER` donne le dossier
-   sans fenêtre. Le mod est compilé dans `.triforge\Mods\MonMod\` à côté de la
+   sans fenêtre. Sous Linux et macOS, le build demande dans le terminal : le dossier de `Triforge`, `Triforge.app`, ou
+   l'`.AppImage` ; un Flatpak installé est proposé tout seul. Le mod est compilé dans `.triforge\Mods\MonMod\` à côté de la
    solution, avec ses dossiers `Data` et `Content`. Le dossier `.triforge` ne se partage jamais (il contient votre
    jeu) : le `.gitignore` du modèle l'écarte déjà.
 4. **Play (F5)** : le jeu démarre sous le débogueur (les points d'arrêt dans le mod arrêtent le jeu), en **mode
@@ -560,6 +561,7 @@ Chaque mod expose dans son code :
 | `Author`, `Description`, `Website` | Informations affichées dans l'onglet MODS. |
 | `ApiVersion` | Version de l'API avec laquelle le mod a été compilé, lue dans sa bibliothèque (rien à écrire). Le mod est refusé si l'API du jeu a une autre version majeure ou une version mineure plus ancienne. |
 | `Dependencies` | Les mods nécessaires, chargés avant celui-ci : leur `Id` (`"ExtendedPlus"`), ou leur `Id` et la plus ancienne version qui convient (`"ExtendedPlus>=1.2"`). S'il en manque un, s'il est trop ancien, s'il ne peut pas tourner, ou si deux mods dépendent l'un de l'autre, le mod n'est pas chargé et l'écran de chargement dit pourquoi. |
+| `OriginalGameOnly` | `true` : le mod est fait pour le jeu original et reste éteint avec un hack (Parallel Worlds) ; le launcher et le journal le disent. `false` ou rien : il tourne aussi. |
 
 ## Un mod en un seul fichier (`.tfmod`)
 
@@ -586,6 +588,7 @@ C'est une archive zip : les fichiers du mod (sa bibliothèque, `Content`, `Data`
 | Champ | D'où il vient |
 |---|---|
 | `id`, `name`, `version`, `author`, `description`, `website`, `dependencies` | La classe `Mod` du mod. |
+| `originalGameOnly` | `OriginalGameOnly` de la classe `Mod` (absent si elle ne le dit pas). |
 | `api` | `ApiVersion` : la version de l'API pour laquelle le mod est compilé. |
 | `entry` | La bibliothèque qui contient la classe `Mod`. |
 | `icon`, `banner`, `screenshots` | Le dossier `Package` du projet (`icon.png` carré, `banner.png` large, environ 3,5 : 1, `screenshots/`), choisis dans le panneau de publication. |
@@ -685,5 +688,5 @@ lui-même (`ctx.AddMenu`) : A ouvre l'écran choisi, B revient aux options.
 - Un monde est une grille de 8 x 8 cellules de 512 pixels : pour plus grand, plusieurs mondes se joignent par leurs
   bords ; une zone prend n'importe quel rectangle de cellules.
 - Une salle fait 512 x 512 pixels : une grande salle en joint plusieurs, jouées comme une seule.
-- Dans une salle : 16 pots, blocs et torches au plus, ensemble.
-- La seconde manette n'est pas lue.
+- Dans une salle : 64 pots, blocs et torches au plus, ensemble.
+- Quatre manettes au plus : celle de Link et celles de trois autres joueurs (`ModContext.AddPlayer`).

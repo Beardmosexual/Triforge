@@ -35,8 +35,8 @@ internal sealed class ExtraControl
         return own.Length == 1 && ExtraControls.HasOtherUse(own[0], this) ? Array.Empty<InputBinding>() : own;
     }
 
-    /// <summary>Its inputs are held now, all of them on one side.</summary>
-    public bool Held(KeyboardState kb) => InputBindings.AllHeld(Inputs(true), kb) || InputBindings.AllHeld(Inputs(false), kb);
+    /// <summary>Its inputs are held now, all of them on one side (not on another player's controller).</summary>
+    public bool Held(KeyboardState kb) => InputBindings.AllHeld(Inputs(true), kb) || InputBindings.AllHeld(Inputs(false), kb, link: true);
 }
 
 /// <summary>The mods' own controls, in the order they were added.</summary>

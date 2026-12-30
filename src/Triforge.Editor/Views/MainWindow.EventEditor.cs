@@ -40,11 +40,13 @@ public sealed partial class MainWindow
         }
         New("New event with commands here", () => NewScript(c.X, c.Y));
         foreach (var q in QuickEvents) { var k = q; New($"Quick event: {k.Name}", () => NewQuick(k.Kind, c.X, c.Y)); }
-        if (_open.Kind == MapKind.Area)
+        if (_open.Kind == MapKind.Field)
+            New("New secret here", () => Hide(c.X, c.Y, 1));
+        else if (_open.Kind == MapKind.Area)
         {
             int a = _open.Id;
             if (a < 0x90) New("New sprite here", () => { var s = new OverworldSprite(c.X, c.Y, _lastSpriteType); SetSpritesOf(l => l.Add(s)); return s; });
-            if (a < 0x80) New("New secret here", () => { var s = new OverworldSecret(c.X, c.Y, (SecretKind)1); SetSecretsOf(l => l.Add(s)); return s; });
+            if (a < 0x80) New("New secret here", () => Hide(c.X, c.Y, 1));
             New("New entrance here", () => { var d = new OverworldDoor(a, c.X - 1, c.Y - 1, 1); SetDoorsOf(false, l => l.Add(d)); return d; });
             New("New hole here", () => { var d = new OverworldDoor(a, c.X - 1, c.Y - 1, 1); SetDoorsOf(true, l => l.Add(d)); return d; });
             New("New way out here", () =>
@@ -59,7 +61,7 @@ public sealed partial class MainWindow
             int r = _open.Id;
             New("New sprite here", () => { var s = new RmSprite((byte)(c.Y & 31), (byte)(c.X & 31), (byte)_lastSpriteType); SetRoomSpritesOf(l => l.Add(s)); return s; });
             New("New chest here", () => NewRoomObject(RoomObjectBytes.Make(3, 0x19, c.X * 2, c.Y * 2), true));
-            New("New pot here", () => NewRoomObject(RoomObjectBytes.Make(3, 0x2f, c.X * 2, c.Y * 2), false));
+            New("New pot here", () => HideInRoom(new PixelPoint(c.X * 2, c.Y * 2), -1));
             New("New door", () =>
             {
                 var shape = _ro.Get(r);
@@ -102,7 +104,7 @@ public sealed partial class MainWindow
         var ev = made == null ? null : _events.FirstOrDefault(e => Equals(e.Source, made));
         if (ev == null)
         {
-            // a pot: nothing to set but its place (kept); others: the event not shown (outside the map) - undone
+            // nothing to set but its place (kept); others: the event not shown (outside the map) - undone
             if (made != null) { await Revert(before); await RefreshEvents(false); _state.Text = "This event cannot be put there."; return; }
             PushEventStep(before);
             await RefreshEvents(true);
@@ -438,11 +440,11 @@ public sealed partial class MainWindow
         {
             void Set(OverworldSecret now) { var old = cur; SetSecretsOf(l => Replace(l, old, now)); cur = now; }
             var g = w.Page("Secret");
-            var codes = OverworldPlaces.SecretCodes;
-            g.Children.Add(EventWindow.Row("What it hides", w.Choice(codes.Select(c => (c, Events.SecretName(c))), (int)cur.What, v => Set(cur with { What = (SecretKind)v }))));
-            int n = MapCatalog.IsLarge(area) ? 63 : 31;
-            g.Children.Add(EventWindow.Row("Place, x", w.Number(cur.X, 0, n, v => Set(cur with { X = v }))));
-            g.Children.Add(EventWindow.Row("Place, y", w.Number(cur.Y, 0, n, v => Set(cur with { Y = v }))));
+            var mine = _open.Kind == MapKind.Field ? _project.Map(area) : null;
+            int side = MapCatalog.IsLarge(area) ? 64 : 32;
+            g.Children.Add(EventWindow.Row("What it hides", w.Choice(Once(SecretCodesHere, Events.SecretName, (int)cur.What).Select(c => (c, Events.SecretName(c))), (int)cur.What, v => Set(cur with { What = (SecretKind)v }))));
+            g.Children.Add(EventWindow.Row("Place, x", w.Number(cur.X, 0, (mine?.Width ?? side) - 1, v => Set(cur with { X = v }))));
+            g.Children.Add(EventWindow.Row("Place, y", w.Number(cur.Y, 0, (mine?.Height ?? side) - 1, v => Set(cur with { Y = v }))));
             g.Children.Add(EventWindow.Note("It shows when Link lifts, cuts or bombs what is on that tile (a bush, a rock, a mound to dig)."));
             g.Children.Add(DeleteButton(w, () => SetSecretsOf(l => l.RemoveAt(l.FindIndex(x => ReferenceEquals(x, cur))))));
         });
@@ -546,7 +548,7 @@ public sealed partial class MainWindow
         {
             void Set(RmSecret now) { var old = cur; SetRoomSecretsOf(l => Replace(l, old, now)); cur = now; }
             var g = w.Page("Pot");
-            var codes = RoomEvents.PotCodes;
+            var codes = Once(RoomEvents.PotCodes, RoomEvents.PotName, cur.Data);
             g.Children.Add(EventWindow.Row("Hides", w.Choice(codes.Select(c => (c, RoomEvents.PotName(c))), cur.Data, v => Set(cur with { Data = (byte)v }))));
             g.Children.Add(EventWindow.Row("Place, x", w.Number(cur.X8, 0, 63, v => Set(cur with { Position = (ushort)(cur.Position & 0x2000 | (cur.Y8 * 64 + v) * 2) })), "The pot's top left tile (8 pixels)"));
             g.Children.Add(EventWindow.Row("Place, y", w.Number(cur.Y8, 0, 63, v => Set(cur with { Position = (ushort)(cur.Position & 0x2000 | (v * 64 + cur.X8) * 2) }))));

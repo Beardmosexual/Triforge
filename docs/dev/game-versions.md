@@ -116,3 +116,23 @@ See `docs/dev/todo.md` for what remains. Their differences are in `CodeRevision.
 Japan 1.1 has the USA's 16x16 and 32x32 tiles (no renumbering); Japan 1.2 also fixed a room overlay as the USA has it
 (data, taken from its ROM). All three run identical to their ROM under RomDiff (power-on, ZeldaDiff's scripts, the
 13 chapters), but for the two places where zelda3's C differs from every ROM (`tools/RomDiff/README.md`).
+
+## A hack as a version: Parallel Worlds
+
+A hack that is a game of its own is one more version (`RomVersion.Hack`, language `pw`), made from the player's USA ROM and
+its patch. Nothing of it is in Triforge: what its code says is written as rules, what its ROM holds is read from it.
+
+- `RomLayout.ParallelWorlds` (addresses, `CodeTables` named `kPw_*`), `CodeRevision` with `ParallelWorldsRules`,
+  `WideStatusDisplay` and `ItemMenuOf24`. Its rules are asked with `ParallelWorlds.On`, each with its address in the hack's code.
+- Its saves are apart (`OwnSaves`: `saves/parallel-worlds/`), as its game files are another game's.
+- Its status display and item menu: `Hud.ParallelWorlds.cs`. What places the HUD asks `Hud.StatusIsHigh`; the second screen's
+  menu asks `Hud.MenuIsHigh`. The pictures a mod asks for (equipment, pendants, counters) are its own.
+- What the normal map's facts are used for has its own answer here: `PwMapNames`, `PwBorders`, `ParallelWorlds.Rains`, the
+  achievements left out (`GameAchievements.HoldsInParallelWorlds`), the options it always has (greyed, `OptionsAlwaysSo`).
+- **Parallel Remodel** (`RomLayout.ParallelRemodel`, `CodeRevision.ParallelRemodel`, language `pr`) is the same hack made easier: the
+  rules of Parallel Worlds hold (`ParallelWorlds.On`), but it was made from version 1.1: what 1.23 added is asked with
+  `ParallelWorlds.Of123`, and what only Parallel Remodel has with `ParallelWorlds.Remodel`. Its own faults in
+  its ROM are put right where they are read (`RomLayout.RoomSpriteSets`).
+- A mod knows it by `Game.Edition.Language == "pw"` (both; `Game.Edition.Code` tells them apart: `pw`, `pr`). One for the original game stays off here (`Mod.OriginalGameOnly`; older packages:
+  the list in `ModsPerVersion`, which also holds the few options of mods that start with another value here, never over a choice made).
+

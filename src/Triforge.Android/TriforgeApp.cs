@@ -22,6 +22,7 @@ public sealed class TriforgeApp : Application
     public override void OnCreate()
     {
         base.OnCreate();
+        SystemCulture.Settle();   // (before anything is written or read)
         Folder = FilesDir!.AbsolutePath + "/";
         AppContext.SetData("APP_CONTEXT_BASE_DIRECTORY", Folder);
         Directory.SetCurrentDirectory(Folder);

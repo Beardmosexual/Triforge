@@ -72,6 +72,7 @@ How the game plays. Each game file has its own choices.
 | Sword picks up items | Off, On | Off | A sword swing picks up hearts, rupees and other items lying on the ground. |
 | Sword breaks pots | Off, On | Off | With the Master Sword or a better sword, a swing breaks pots. |
 | The first sword too | Off, On | Off | With **Sword breaks pots**, the first sword of the game breaks them too. |
+| Left-handed Link | Off, On | Off | Link always holds his sword and items in his left hand, and his shield on his right arm. In the original game, he is the mirror image of himself when he faces right, and so swaps hands. With the sword held out to the right, his shield now blocks from below instead of from above. The bow, the bug net and the shovel stay as they are: they take both hands. |
 | Four bombs at once | Off, On | Off | Up to four bombs on screen at the same time (the original game allows two). |
 | Big wallet | Off, On | Off | The wallet holds ten times more rupees; the counter shows the extra digit. |
 | Cancel the bird's flight | Off, On | Off | While choosing where the bird flies, X cancels the trip and leaves Link where he was. |
@@ -112,7 +113,8 @@ On Android only: the buttons drawn over the game. The launcher shows this tab as
 | Opacity | 10% to 100% | 40% | How much the buttons hide the game under them. |
 | Button size | 70% to 130% | 100% | How big the buttons are. |
 | Move the buttons | Open | - | Drag the cross and each group of buttons where your thumbs want them, once for landscape and once for portrait. **Reset** puts them all back. In the game only. |
-| Cross under the thumb | Off, On | Off | The cross comes under your thumb wherever it lands on the left of the screen, and follows it. |
+| Move Link with | Cross, Round stick | Cross | The Super Nintendo's cross, or a round stick you push toward where Link should go. Link walks in the game's eight directions with both. |
+| Cross under the thumb | Off, On | Off | The cross (or the stick) comes under your thumb wherever it lands on the left of the screen, and follows it. |
 | Vibration | Off, On | Off | A light tap under the finger for each button pressed. |
 | Fast-forward button | Off, On | Off | One more button: a press makes the game run faster, another brings it back to normal. **Turbo speed** (CONTROLS) sets how fast. |
 
@@ -131,7 +133,7 @@ The first line of the tab sets the picture in one choice. The one in use is lit,
 | Beautiful | Every HD effect, at the full resolution of the screen: also the sky and the sun in the water, the light on its bottom, rooms lit by their torches alone, the haze of the Dark World and the HD zoom effects. For a good graphics card. |
 | Custom | Your own choices, once you have made some. They are kept when you try another one: choose Custom to find them again. |
 
-Nothing chooses for you: a new profile starts as before. The window, the FPS limit, the shape of the picture, the HUD, the brightness, the hair and the strength of the lights are never touched, nor a Parchment map.
+Nothing chooses for you: a new profile starts as before. The window, the FPS limit, the shape of the picture, the HUD, the brightness, the hair, Link's clothes and the strength of the lights are never touched, nor a Parchment map.
 
 ### The screen
 
@@ -174,6 +176,7 @@ On the lower screen, or under the game in portrait, the third tab holds any menu
 | Screen effect | Off, Scanlines, CRT, LCD, NTSC, NTSC CRT, CRT Lottes, Aperture grille, Shadow mask, Slot mask, NTSC CRT Lottes, Game Boy, VHS, Bloom, Black and white, Sepia | Off | What kind of screen shows the picture. It combines with any filter. |
 | Brightness | 50% to 150%, by steps of 10% | 100% | How bright the game's picture is, after the filter and the effects. Above 100% the dark places get lighter the most: black stays black and white is not washed out. Below 100% the whole picture is dimmer. The menus drawn over the game (the pause menu, the options) keep their own light; the options show a live picture of the game beside the line. |
 | Hair color | Original, Custom | Original | The color of Link's hair, picked in a color picker among the colors the Super Nintendo can show. Link drawn from other graphics keeps his own colors. |
+| Link's clothes | Original, Custom | Original | The colors of Link's tunic, cap and sleeves, for each of the three mails, and of the Power Glove and the Titan's Mitt. Each is picked in the same color picker; the darker shade of the tunic and the cap follows by itself. The bunny and the electric shock keep the game's colors, and so does Link drawn from other graphics. |
 
 ### The HUD and the menus
 
@@ -284,6 +287,7 @@ The keys and buttons themselves are described in [Controls](Controls).
 
 | Option | Choices | Default | What it does |
 |---|---|---|---|
+| Find the button layout | Open | - | Asks for two buttons of your controller, by their place, and sets **Swap A/B and X/Y** for it. The game asks it by itself at the first press of a controller it does not know: see [Controls](Controls#a-and-b-the-wrong-way-round). |
 | Swap A/B and X/Y | Off, On | Off | A and B change places on your controller, and so do X and Y. For a controller on which they are the wrong way round, as they can be on a Nintendo or a Super Nintendo style one: see [Controls](Controls#a-and-b-the-wrong-way-round). |
 | Stick moves Link | Off, On | On | A controller's left stick moves Link as the cross does. Off: only the cross moves him. |
 | Stick dead zone | 10%, 20%, 30%, 40%, 50% | 30% | How far a stick must be pushed before it counts. |

@@ -40,6 +40,7 @@ internal sealed class Setting
     public bool InDebugMenu;      // shown with the debug menu only
     public bool IsDependent;      // drawn under the line it works with
     public bool Cards;            // its choices all shown, side by side, across the list (the picture's presets)
+    public bool Bar;              // its choices are the notches of a bar, from the least to the most
     public Func<int, bool> Has;   // optional: a choice that is there now (null: all of them)
     public Func<bool> Kept;       // optional: true while a reset leaves it as it is
     public bool Changed => Run == null && Value == null && Kept?.Invoke() != true && Original >= 0 && Original < (Choices?.Length ?? 0) && Current != Original;
@@ -81,7 +82,8 @@ internal static class GameSettings
 
     private static readonly string[] kOnOff = { "Off", "On" };
     private static readonly int[] kOpacities = { 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 }, kSizes = { 70, 80, 90, 100, 110, 120, 130 },
-        kHudSizes = { 50, 60, 75, 90, 100, 110, 125, 150, 175 };
+        kHudSizes = { 50, 60, 75, 90, 100, 110, 125, 150, 175 }, kBrightness = Steps(50, 150, 10), kLight = { 25, 50, 75, 100 }, kVolumes = Steps(0, 100, 5),
+        kDeadzones = { 10, 20, 30, 40, 50 };
 
     public const string GameFileTab = "GAME FILE";
 
@@ -95,7 +97,7 @@ internal static class GameSettings
     // What a phone or a tablet has not: a window, video modes, a keyboard's turbo key, the mod makers' tools (its touch
     // buttons, where a player has them, are the TOUCH tab's)
     private static readonly string[] kNotOnTouch = { "WindowSize", "Fullscreen", "VSync", "TurboKey", "ControllerInBackground", "DebugMode" };
-    private static readonly string[] kOnlyOnTouch = { "TouchButtons", "TouchOpacity", "TouchSize", "TouchLayout", "TouchFollow", "TouchVibration", "TouchFast", "Orientation", "SecondScreen", "HudOnPanel" };
+    private static readonly string[] kOnlyOnTouch = { "TouchButtons", "TouchOpacity", "TouchSize", "TouchLayout", "TouchMoves", "TouchFollow", "TouchVibration", "TouchFast", "Orientation", "SecondScreen", "HudOnPanel" };
 
     private static bool OnThisSystem(Setting s) => !(Input.TouchPad.Exists ? kNotOnTouch : kOnlyOnTouch).Contains(s.Key);
 
@@ -127,16 +129,16 @@ internal static class GameSettings
     {
         (GameFileTab, "This game file", new[] { "PlayTime", "Achievements" }),
         (GameFileTab, "Items and buttons", new[] { "ItemSwitchLR", "ItemLine", "ItemSwitchLRLimit", "ShowLRItems", "TurnWhileDashing", "CollectItemsWithSword",
-            "BreakPotsWithSword", "BreakPotsWithFirstSword", "MoreActiveBombs", "CarryMoreRupees", "CancelBirdTravel", "AutomaticTranslation" }),
+            "BreakPotsWithSword", "BreakPotsWithFirstSword", "LeftHanded", "MoreActiveBombs", "CarryMoreRupees", "CancelBirdTravel", "AutomaticTranslation" }),
         (GameFileTab, "The world", new[] { "OpenWorld", "MapFog", "MirrorToDarkworld", "MushroomOnce", "PondBigGifts" }),
         (GameFileTab, "On the screen", new[] { "ShowMaxItemsInYellow", "CarriedObjectsOnTop", "DisableLowHealthBeep" }),
         (GameFileTab, "Bug fixes", new[] { "MiscBugFixes", "GameChangingBugFixes" }),
         ("TOUCH", "On the screen", new[] { "TouchButtons", "TouchOpacity", "TouchSize", "TouchLayout" }),
-        ("TOUCH", "Playing", new[] { "TouchFollow", "TouchVibration", "TouchFast" }),
+        ("TOUCH", "Playing", new[] { "TouchMoves", "TouchFollow", "TouchVibration", "TouchFast" }),
         ("VIDEO", "", new[] { "Quality" }),
         ("VIDEO", "The screen", new[] { "Fullscreen", "WindowSize", "Orientation", "SecondScreen", "HudOnPanel", "FillScreen", "RenderLines", "FpsLimit", "MotionSmoothing", "VSync" }),
         ("VIDEO", "How much you see", new[] { "ExtendedAspectRatio", "ExtendY", "WideCamera", "ConsoleEnemies" }),
-        ("VIDEO", "The picture", new[] { "Filter", "ScreenEffect", "Brightness", "LinkHairColor" }),
+        ("VIDEO", "The picture", new[] { "Filter", "ScreenEffect", "Brightness", "LinkHairColor", "LinkClothes" }),
         ("VIDEO", "The HUD and the menus", new[] { "HudSize", "LargeNumbers", "HudAtEdges", "HudLayout", "MenuTextSize" }),
         ("VIDEO", "Counters", new[] { "ShowPlayTime", "ShowFps", "ShowUps" }),
         ("HD EFFECTS", "The map", new[] { "WorldMap", "MapNames", "EnhancedMode7" }),
@@ -148,7 +150,7 @@ internal static class GameSettings
         ("AUDIO", "Quality", new[] { "AudioFrequency" }),
         ("CONTROLS", "Buttons", new[] { "Buttons" }),
         ("CONTROLS", "Speed", new[] { "GameSpeed", "TurboKey", "TurboSpeed" }),
-        ("CONTROLS", "Controller", new[] { "SwapButtons", "StickAsDpad", "Deadzone", "ControllerInBackground", "Vibration" }),
+        ("CONTROLS", "Controller", new[] { "PadLayout", "SwapButtons", "StickAsDpad", "Deadzone", "ControllerInBackground", "Vibration" }),
         ("SYSTEM", "The game", new[] { "Autosave", "SkipIntroOnKeypress", "BugLog", "DebugMenu" }),
         ("SYSTEM", "Comfort", new[] { "DimFlashes" }),
         ("SYSTEM", "This device", new[] { "SpeedTest", "Benchmark" }),
@@ -321,6 +323,19 @@ internal static class GameSettings
         Get = () => Math.Max(0, Array.IndexOf(values, get())), Set = v => set(values[v]), Original = original,
     };
 
+    // The same, its choices a percentage: the notches of a bar.
+    private static Setting Percent(string tab, string key, string label, int[] values, Func<int> get, Action<int> set, string help, int original = -1)
+    {
+        var s = Pick(tab, key, label, values.Select(v => v + "%").ToArray(), values, get, set, help, original);
+        s.Bar = true;
+        return s;
+    }
+
+    private static int[] Steps(int from, int to, int by) => Enumerable.Range(0, (to - from) / by + 1).Select(i => from + i * by).ToArray();
+
+    // The value of a list nearest to one the player wrote by hand.
+    private static int Nearest(int[] values, double v) => values.MinBy(o => Math.Abs(o - v));
+
     // A counter in the picture's corner, or in the window's title where there is a window.
     private static Setting Counter(string key, string label, Func<CounterPlace> get, Action<CounterPlace> set, string help) => Input.TouchPad.Exists
         ? Toggle("VIDEO", key, label, () => get() == CounterPlace.Screen, v => set(v ? CounterPlace.Screen : CounterPlace.Off), help + " It is in the top right corner.")
@@ -371,6 +386,8 @@ internal static class GameSettings
             "While choosing where the bird flies Link with the flute, pressing X cancels the trip and leaves Link where he was."),
         FileOption("AutomaticTranslation", "Automatic translation", Features.kFeatures0_AutomaticTranslation, o => o.AutomaticTranslation, (o, v) => o.AutomaticTranslation = v,
             "Once Link has the Book of Mudora, press A to read the ancient Hylian texts, whatever item he has equipped. It works just as if he used the book: the Desert Palace opens, and the tablets of Ether and Bombos give their magic if he has the Master Sword. In the original game, the book must be equipped."),
+        FileOption("LeftHanded", "Left-handed Link", Features.kFeatures0_LeftHanded, o => o.LeftHanded, (o, v) => o.LeftHanded = v,
+            "Link always holds his sword and items in his left hand, and his shield on his right arm. In the original game, he swaps hands when he faces right. With the sword held out to the right, his shield now blocks from below instead of from above."),
         Kept(FileOption("Achievements", "Achievements", 0, o => o.Achievements, (o, v) => o.Achievements = v,
             "Achievements are unlocked as this game file is played: the game's own and those of the mods. Each game file has its own. Off, nothing is unlocked and nothing pops up. They are listed in the pause menu.")),
         FileOption("MiscBugFixes", "Bug fixes", Features.kFeatures0_MiscBugFixes, o => o.BugFixes, (o, v) => o.BugFixes = v,
@@ -406,8 +423,7 @@ internal static class GameSettings
             null, original: 0),
         Pick("VIDEO", "ScreenEffect", "Screen effect", Shaders.EffectLabels, Shaders.EffectNames, () => G.Display.ScreenEffect ?? "", v => G.Display.ScreenEffect = v,
             null, original: 0),
-        Pick("VIDEO", "Brightness", "Brightness", new[] { "50%", "60%", "70%", "80%", "90%", "100%", "110%", "120%", "130%", "140%", "150%" },
-            new[] { 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150 }, () => (int)Math.Round(Math.Clamp(G.Display.Brightness, 50, 150) / 10.0) * 10, v => G.Display.Brightness = v,
+        Percent("VIDEO", "Brightness", "Brightness", kBrightness, () => Nearest(kBrightness, G.Display.Brightness), v => G.Display.Brightness = v,
             "How bright the game's picture is. Above 100%, the dark places get lighter the most: black stays black and white is not washed out. Below 100%, the whole picture is dimmer. The menus drawn over the game do not change.", original: 5),
         Pick("VIDEO", "FpsLimit", "FPS limit", new[] { "30", "50", "60", "90", "120", "144", "160", "Max" }, new[] { 30, 50, 60, 90, 120, 144, 160, 0 },
             () => G.Display.FpsLimit, v => G.Display.FpsLimit = v,
@@ -423,8 +439,7 @@ internal static class GameSettings
             "With a wide or taller screen, the view stays inside the current area at its edges, so no black band shows. Link is then off center near the edges."),
         Toggle("VIDEO", "ConsoleEnemies", "Enemies as on the console", () => G.Display.ConsoleEnemies, v => G.Display.ConsoleEnemies = v,
             "With a wide or taller screen, the enemies wake up and move only once they are where the original 4:3 picture would show them, for those who know the game's timing by heart. Some then appear inside the picture instead of walking in from its edge."),
-        Pick("VIDEO", "HudSize", "HUD size", kHudSizes.Select(o => o + "%").ToArray(), kHudSizes,
-            () => kHudSizes.MinBy(o => Math.Abs(o - G.Display.HudSize)), v => { G.Display.HudSize = v; HudPlaces.Redraw(); },
+        Percent("VIDEO", "HudSize", "HUD size", kHudSizes, () => Nearest(kHudSizes, G.Display.HudSize), v => { G.Display.HudSize = v; HudPlaces.Redraw(); },
             "How big the hearts, the magic, the item, the counters and what your mods add to them are. Above 100% they grow as far as they fit side by side in the picture: a little in the original 4:3 picture, much more in a wide one.", original: Array.IndexOf(kHudSizes, 100)),
         Toggle("VIDEO", "LargeNumbers", "Large counter numbers", () => G.Display.LargeNumbers, v => { G.Display.LargeNumbers = v; HudPlaces.Redraw(); },
             "The numbers of rupees, bombs, arrows and keys are taller, with a dark line around them, so they read well over any ground. The rest of the display keeps its size: HUD size makes all of it bigger."),
@@ -437,6 +452,7 @@ internal static class GameSettings
             Help = "Put each part of the game's display where you want it: the hearts, the magic, the item, the counters, the keys, and what your mods add. With the controller, the keyboard, the mouse or a finger.",
         },
         HairColor(),
+        LinkClothes(),
         Counter("ShowFps", "Show FPS",
             () => G.Display.ShowFps, v => G.Display.ShowFps = v,
             "Frames per second of the display. How many pictures your screen shows each second."),
@@ -455,11 +471,9 @@ internal static class GameSettings
         Pick("TOUCH", "TouchButtons", "Buttons on the screen", new[] { "Auto", "Always", "Never" },
             new[] { TouchButtons.Auto, TouchButtons.Always, TouchButtons.Never }, () => G.Touch.Buttons, v => G.Touch.Buttons = v,
             "The Super Nintendo's buttons drawn over the game. Auto hides them while a controller is connected. With Never, the system's Back opens the pause menu."),
-        Pick("TOUCH", "TouchOpacity", "Opacity", kOpacities.Select(o => o + "%").ToArray(), kOpacities,
-            () => Math.Clamp((G.Touch.Opacity + 5) / 10 * 10, 10, 100), v => G.Touch.Opacity = v,
+        Percent("TOUCH", "TouchOpacity", "Opacity", kOpacities, () => Nearest(kOpacities, G.Touch.Opacity), v => G.Touch.Opacity = v,
             "How much the buttons hide the game under them: 10% lets almost everything through, 100% is solid."),
-        Pick("TOUCH", "TouchSize", "Button size", kSizes.Select(o => o + "%").ToArray(), kSizes,
-            () => Math.Clamp((G.Touch.Size + 5) / 10 * 10, 70, 130), v => G.Touch.Size = v,
+        Percent("TOUCH", "TouchSize", "Button size", kSizes, () => Nearest(kSizes, G.Touch.Size), v => G.Touch.Size = v,
             "How big the buttons are."),
         new Setting
         {
@@ -467,6 +481,9 @@ internal static class GameSettings
             Run = () => UiScreens.Open(new TouchLayoutScreen()),
             Help = "Drag the cross and each group of buttons where your thumbs want them.",
         },
+        Pick("TOUCH", "TouchMoves", "Move Link with", new[] { "Cross", "Round stick" },
+            new[] { TouchMoves.Cross, TouchMoves.Stick }, () => G.Touch.Moves, v => G.Touch.Moves = v,
+            "The Super Nintendo's cross, or a round stick you push toward where Link should go. Link walks in the game's eight directions with both. With Cross under the thumb, the stick too comes wherever your thumb lands."),
         Toggle("TOUCH", "TouchFollow", "Cross under the thumb", () => G.Touch.FollowThumb, v => G.Touch.FollowThumb = v,
             "The cross comes under your thumb wherever it lands on the left of the screen, and follows it. Off, the cross stays in its place.", original: -1),
         Toggle("TOUCH", "TouchVibration", "Vibration", () => G.Touch.Vibration, v => G.Touch.Vibration = v,
@@ -504,8 +521,7 @@ internal static class GameSettings
             "Enhancement. With HD water, faint moving patterns of light play on the bottom of shallow water."),
         Toggle("HD EFFECTS", "EnhLights", "Torches and lamps light", () => G.Effects.Lights, v => G.Effects.Lights = v,
             "Enhancement. Torches, flames and fire glow softly. In dark rooms, the lantern casts a smooth flickering light around Link, toward where he looks, instead of the hard cone."),
-        Pick("HD EFFECTS", "LightStrength", "Light strength", new[] { "25%", "50%", "75%", "100%" }, new[] { 25, 50, 75, 100 },
-            () => (int)Math.Round(Math.Clamp(G.Effects.LightStrength, 25, 100) / 25.0) * 25, v => G.Effects.LightStrength = v,
+        Percent("HD EFFECTS", "LightStrength", "Light strength", kLight, () => Nearest(kLight, G.Effects.LightStrength), v => G.Effects.LightStrength = v,
             "With HD lights, how strong the glow of the flames is and how much they color what is around them. Less keeps the room closer to its own colors."),
         Toggle("HD EFFECTS", "EnhAmbience", "Room ambience", () => G.Effects.Ambience, v => G.Effects.Ambience = v,
             "Enhancement. With HD lights, the lit rooms are in a dim light: their torches glow, Link's lamp lights around him, and the more torches burn, the brighter the room. The dark rooms stay as the game has them."),
@@ -528,12 +544,10 @@ internal static class GameSettings
             v => G.Audio.EffectSides = (EffectSidesMode)v,
             "The game plays a sound at the side of the screen almost only in the speaker of that side. On headphones, a sword swing or an enemy there can seem faint. Softer keeps the side, but plays more in the other speaker. Off plays every effect in both speakers alike.", original: 0),
 
-        Pick("AUDIO", "Volume", "Volume", new[] { "0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" },
-            new[] { 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 }, () => (int)Math.Round(Math.Clamp(G.Audio.Volume, 0, 100) / 10.0) * 10, v => G.Audio.Volume = v,
-            "How loud the whole sound plays, music and sound effects together.", original: 10),
-        Pick("AUDIO", "MusicPackVolume", "Music pack volume", new[] { "0%", "10%", "20%", "30%", "40%", "50%", "60%", "70%", "80%", "90%", "100%" },
-            new[] { 0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 }, () => (int)Math.Round(Math.Clamp(G.Audio.MsuVolume, 0, 100) / 10.0) * 10, v => G.Audio.MsuVolume = v,
-            "How loud a music pack plays beside the game's own sound. Turn it down if the pack covers the sword and the enemies. The music and sounds of other mods follow it too.", original: 10),
+        Percent("AUDIO", "Volume", "Volume", kVolumes, () => Nearest(kVolumes, G.Audio.Volume), v => G.Audio.Volume = v,
+            "How loud the whole sound plays, music and sound effects together.", original: kVolumes.Length - 1),
+        Percent("AUDIO", "MusicPackVolume", "Music pack volume", kVolumes, () => Nearest(kVolumes, G.Audio.MsuVolume), v => G.Audio.MsuVolume = v,
+            "How loud a music pack plays beside the game's own sound. Turn it down if the pack covers the sword and the enemies. The music and sounds of other mods follow it too.", original: kVolumes.Length - 1),
         Restart(Pick("AUDIO", "AudioFrequency", "Sound quality", new[] { "32000 Hz", "44100 Hz", "48000 Hz" }, new[] { 32000, 44100, 48000 },
             () => G.Audio.Frequency <= 32000 ? 32000 : G.Audio.Frequency >= 48000 ? 48000 : 44100, v => G.Audio.Frequency = v,
             "How many sound samples are played per second. 32000 Hz is the Super Nintendo's own; 44100 Hz and 48000 Hz suit most sound cards. Taken at the next start.", original: 1)),
@@ -546,14 +560,14 @@ internal static class GameSettings
             "While the turbo key or button is held, the game runs faster, as set by Turbo speed. The key is the one left of the one key until you choose another under Change buttons, where a controller button can do it too. On a French keyboard, it is the square key under Escape. Holding it while a game file is played means the achievements earned after it are not marked clean until the game file is opened again."),
         Pick("CONTROLS", "TurboSpeed", "Turbo speed", new[] { "x2", "x4", "x8" }, new[] { 2, 4, 8 }, () => G.Controls.TurboSpeed, v => G.Controls.TurboSpeed = v,
             (Input.TouchPad.Exists ? "How much faster the game runs with the fast-forward button. Two four" : "How much faster the game runs while the turbo key is held. Two four") + " or eight times the normal speed. The sound plays faster too like a fast forward.", original: 1),
+        PadLayoutLine(),
         Toggle("CONTROLS", "SwapButtons", "Swap A/B and X/Y", () => G.Controls.SwapButtons,
-            v => { G.Controls.SwapButtons = v; Triforge.Presentation.Input.InputBindings.Told(); },
+            v => { G.Controls.SwapButtons = v; G.Controls.LayoutAsked = true; Triforge.Presentation.Input.InputBindings.Told(); },
             "On your controller, A and B change places, and so do X and Y. Turn it on if they are the wrong way round, as they can be on a Nintendo or a Super Nintendo style controller.", original: -1),
         Toggle("CONTROLS", "StickAsDpad", "Stick moves Link", () => G.Controls.StickAsDpad,
             v => { G.Controls.StickAsDpad = v; Triforge.Presentation.Input.InputBindings.StickAsDpad = v; },
             "A controller's left stick moves Link as the cross does. Off: only the cross moves him.", original: 1),
-        Pick("CONTROLS", "Deadzone", "Stick dead zone", new[] { "10%", "20%", "30%", "40%", "50%" }, new[] { 10, 20, 30, 40, 50 },
-            () => (int)Math.Clamp(Math.Round(G.Controls.Deadzone * 10) * 10, 10, 50),
+        Percent("CONTROLS", "Deadzone", "Stick dead zone", kDeadzones, () => Nearest(kDeadzones, G.Controls.Deadzone * 100),
             v => { G.Controls.Deadzone = v / 100f; Triforge.Presentation.Input.InputBindings.Deadzone = v / 100f; },
             "How far a stick must be pushed before it counts. More if Link moves on his own with a worn stick; less for a light touch.", original: 2),
         Toggle("CONTROLS", "ControllerInBackground", "Controller in the background", () => G.Controls.InBackground, v => G.Controls.InBackground = v,
@@ -590,6 +604,15 @@ internal static class GameSettings
             : "The keyboard key and the controller button of each Super Nintendo button. Also what opens the pause menu and what saves and quits at once (several held together), and what confirms and goes back in the menus only. Every connected controller uses the same buttons. In the menus the arrows, Enter, Escape, Q and E always work too.",
     };
 
+    // Where the controller's four buttons are: two presses, and the line under it is set.
+    private static Setting PadLayoutLine() => new Setting
+    {
+        Tab = "CONTROLS", Key = "PadLayout", Label = "Find the button layout", Choices = new[] { "Open" },
+        Get = () => 0, Set = v => { },
+        Run = PadLayoutScreen.Show,
+        Help = "Asks for two buttons of your controller, by their place, and sets Swap A/B and X/Y for it. For when A and B, or X and Y, are not where the game says, or after a change of controller.",
+    };
+
     // The lines that only work with another one (or a choice of another): their parent's key, or a test of their own.
     private static Setting WithNeeds(Setting s)
     {
@@ -600,6 +623,14 @@ internal static class GameSettings
             s.IsDependent = true;
             s.Applies = () => keys.All(On);
             s.Needs = () => EngineTexts.OptionsNeedsLine.Format(EngineTexts.Label(Line(keys[^1])));
+        }
+        // (what Parallel Worlds does by itself, whatever the line says; Parallel Remodel only the last)
+        if (ParallelWorlds.Of123 && s.Key is "CollectItemsWithSword" or "BreakPotsWithSword" or "BreakPotsWithFirstSword"
+            || ParallelWorlds.On && s.Key == "CarryMoreRupees")
+        {
+            s.Applies = () => false;
+            s.Needs = () => EngineTexts.OptionsAlwaysSo.Text;
+            return s;
         }
         switch (s.Key)
         {
@@ -710,21 +741,37 @@ internal static class GameSettings
             Get = () => string.IsNullOrEmpty(G.System.LinkHairColor) ? 0 : 1,
             Set = v => { if (v == 0) G.System.LinkHairColor = ""; },
             Original = 0,
-            Swatch = () => Config.Instance?.LinkHairColor is int c && c >= 0 ? c : LinkHair.Original(LinkHeads.Mail),
+            Swatch = () => Config.Instance?.LinkHairColor is int c && c >= 0 ? c : LinkColors.OriginalHair(LinkHeads.Mail),
         };
         s.Run = () =>
         {
             int mail = LinkHeads.Mail;
-            string help = LinkHair.IsGameLook(mail) ? EngineTexts.HairHelp : EngineTexts.HairOtherLook;
+            string help = LinkColors.IsGameHair(mail) ? EngineTexts.HairHelp : EngineTexts.HairOtherLook;
             UiScreens.Open(new ColorPickerScreen(EngineTexts.HairTitle, help, Config.Instance?.LinkHairColor ?? -1,
-                LinkHair.Original(mail), kHairColors, c =>
+                LinkColors.OriginalHair(mail), kHairColors, c =>
                 {
-                    G.System.LinkHairColor = c < 0 ? "" : Hex(c);
+                    G.System.LinkHairColor = c < 0 ? "" : LinkColors.Hex(c);
                     ApplyChanged();
                 }, (p, box, c) => DrawHeads(p, box, mail, c)));
         };
         return s;
     }
+
+    // Link's clothes: the game's own colors, or some picked (their screen, then the color picker).
+    private static Setting LinkClothes() => new()
+    {
+        Tab = "VIDEO", Key = "LinkClothes", Label = "Link's clothes", Choices = new[] { "Original", "Custom" },
+        Help = "The colors of Link's tunic, cap and sleeves, for each of the three mails, and of his two gloves. Picked among the colors the Super Nintendo can show; the darker shade follows by itself. Link drawn from other graphics keeps his own colors.",
+        Get = () => string.IsNullOrEmpty(G.System.LinkClothes) ? 0 : 1,
+        Set = v => { if (v == 0) G.System.LinkClothes = ""; },
+        Original = 0,
+        Swatch = () => LinkColors.Chosen(LinkPart.Tunic, LinkHeads.Mail) is >= 0 and var c ? c : LinkColors.Original(LinkPart.Tunic, LinkHeads.Mail),
+        Run = () => UiScreens.Open(new LinkClothesScreen(clothes =>
+        {
+            G.System.LinkClothes = LinkColors.Write(clothes);
+            ApplyChanged();
+        })),
+    };
 
     // Ready hair colors (BGR555): blond, light brown, brown, black, grey, white, red, orange, green, blue, purple.
     private static readonly int[] kHairColors =
@@ -734,13 +781,6 @@ internal static class GameSettings
     };
 
     private static int Bgr(int r, int g, int b) => r | g << 5 | b << 10;
-
-    // #RRGGBB of a BGR555 color, each channel as the screen shows it (read back as the same 5 bits)
-    private static string Hex(int c)
-    {
-        uint rgba = LinkHeads.Rgba(c);
-        return $"#{rgba & 0xff:X2}{rgba >> 8 & 0xff:X2}{rgba >> 16 & 0xff:X2}";
-    }
 
     // The preview: Link's heads (down, side) with that hair, as big as the box allows in whole pixels.
     private static void DrawHeads(UiPainter p, Microsoft.Xna.Framework.Rectangle box, int mail, int hair)
@@ -837,7 +877,7 @@ internal static class GameSettings
     }
 
     private static Setting AspectRatio() => Pick("VIDEO", "ExtendedAspectRatio", "Aspect ratio",
-        new[] { "Auto", "4x3", "16x9", "16x10", "18x9", "21x9", "32x9" }, new[] { "auto", "4:3", "16:9", "16:10", "18:9", "21:9", "32:9" },
+        new[] { "Auto", "4:3", "16:9", "16:10", "18:9", "21:9", "32:9" }, new[] { "auto", "4:3", "16:9", "16:10", "18:9", "21:9", "32:9" },
         () => (G.Display.AspectRatio ?? "4:3").Split(',')[0].Trim(), v => G.Display.AspectRatio = v,
         "Shows more of the world on the sides. Auto matches the shape of your screen or of the chosen resolution. Rooms stay dark past their walls.",
         original: 1);
@@ -848,13 +888,9 @@ internal static class GameSettings
     /// </summary>
     private static Setting Resolution()
     {
-        try
-        {
-            foreach (var m in Microsoft.Xna.Framework.Graphics.GraphicsAdapter.DefaultAdapter.SupportedDisplayModes)
-                if (m.Width >= 640 && m.Height >= 480)
-                    AddSize($"{m.Width}x{m.Height}");
-        }
-        catch (Exception) { }  // no graphics adapter (e.g. ZeldaDiff): only "Auto"
+        foreach (var (w, h) in ScreenModes.All())
+            if (w >= 640 && h >= 480)
+                AddSize($"{w}x{h}");
         AddSize("1280x720");   // (the debug mode's: DebugQuestion)
         AddSize(G.Display.Resolution);   // (a size set by hand)
         s_resolution = new Setting

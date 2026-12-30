@@ -87,6 +87,7 @@ public partial class Ppu
         }
         objBuffer = new ushort[roomWidth];
         objFire = new bool[roomWidth];
+        objAmong = new bool[roomWidth];
         extObjColor = new ushort[roomWidth];
         extTopColor = new ushort[roomWidth];
         extBackColor = new ushort[roomWidth];

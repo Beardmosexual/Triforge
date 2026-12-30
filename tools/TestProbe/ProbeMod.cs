@@ -1716,6 +1716,18 @@ public sealed class ProbeMod : Mod
                     }
             });
         }
+        // PASK=FRAME:QUESTION|ANSWER|ANSWER[|ANSWER]: that question at that frame of play (Game.Texts.Ask), the answer in the log.
+        if (Game.Launch.Get("PASK") is { Length: > 0 } ask && ask.Split(':', 2) is { Length: 2 } askWhat && int.TryParse(askWhat[0], out int askAt))
+        {
+            int played = 0;
+            string[] words = askWhat[1].Split('|');
+            Game.Events.Frame.Ended.Subscribe(_ =>
+            {
+                if (Game.World.IsPlaying && ++played == askAt)
+                    ctx.Log($"asked: {Game.Texts.Ask(words[0], words[1..], a => ctx.Log($"answered: {a} {words[a + 1]}"))}");
+            });
+        }
+
         // PTEXTRAW=MSG:FRAME[,MSG:FRAME...]: the game's message MSG (decimal, the C's numbers) at that frame of play,
         // straight into the game's text module (dialogue_message_index, Main_ShowTextMessage): any version's text,
         // whatever Game.Texts knows of it.
@@ -1896,6 +1908,34 @@ public sealed class ProbeMod : Mod
                             Game.File[Convert.ToInt32(o, 16)] = v;
                     ctx.Log("save set: " + saveSet);
                 }
+            });
+        }
+        // PWATCH=202,303,...: those bytes of the RAM (hex) written in the log each time one changes, from the first frame of play on (202: the
+        // item in hand), "watch f<frames of play>: 202=05 ...". "ui" among them: the HD screen open, "ui=OptionsScreen", and "ui=-" back in play.
+        if (Game.Launch.Get("PWATCH") is { Length: > 0 } watched)
+        {
+            var at = watched.Split(',').Where(s => s != "ui").Select(s => Convert.ToInt32(s, 16)).ToArray();
+            byte[] seen = null;
+            int played = 0;
+            string screen = "-";
+            void Screen(string name)
+            {
+                if (name != screen && played > 0 && watched.Contains("ui"))
+                    ctx.Log($"watch f{played}: ui={name}");
+                screen = name;
+            }
+            var top = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("Triforge.Presentation.Ui.UiScreens")).First(t => t != null).GetProperty("TopName");
+            Game.Events.Program.WhilePaused.Subscribe(_ => Screen(top.GetValue(null) is string { Length: > 0 } open ? open : "-"));
+            Game.Events.Frame.Ended.Subscribe(_ =>
+            {
+                if (played == 0 && !Game.World.IsPlaying)
+                    return;
+                played++;
+                Screen("-");
+                var now = at.Select(a => Game.Memory.g_ram[a]).ToArray();
+                if (seen == null || !now.SequenceEqual(seen))
+                    ctx.Log($"watch f{played}: {string.Join(" ", at.Select((a, i) => $"{a:x}={now[i]:x2}"))}");
+                seen = now;
             });
         }
         // PRAMAT=N:642=01,...: those bytes of the RAM (hex) set N frames after the first frame of play (a switch pulled
@@ -5283,7 +5323,7 @@ public sealed class ProbeMod : Mod
                 dd.Tag1 = RoomTag.ClearRoomToOpen;
                 dd.Doors[2].Add(new RoomDoor(Facing.Right, 7, RoomDoorType.Shutter));
                 Game.World.Rooms[(RoomId)A].Set(a); Game.World.Rooms[(RoomId)B].Set(b); Game.World.Rooms[(RoomId)C].Set(c); Game.World.Rooms[(RoomId)D].Set(dd); Game.World.Rooms[(RoomId)0x1140].Set(up);
-                Game.World.Rooms.SetBigRoom((RoomId)A, 2, 2, true);
+                ProbeBigRoom.Join(ctx, A, 2, 2);
                 entryRoom = C;
                 Do("setup", () =>
                 {

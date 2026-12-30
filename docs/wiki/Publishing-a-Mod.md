@@ -69,7 +69,8 @@ will take the mod.
 
 A zip archive: the mod's library, its `Content` and `Data`, its pictures, and `mod.json`, written by the build
 from the mod's code and its `Package` folder, never by hand. `mod.json` holds the mod's id, name, version, the
-modding API it was built with, its dependencies, and a SHA-256 of every file of the package: a file damaged or changed
+modding API it was built with, its dependencies, whether it is for the original game only
+(`originalGameOnly`, from the mod's `OriginalGameOnly`), and a SHA-256 of every file of the package: a file damaged or changed
 is refused by the game, and nothing is installed.
 
 **A mod never holds anything of the original game**: no ROM, no game data, no graphics, music or texts taken out of
@@ -97,8 +98,8 @@ The catalogue is the list of mods the launcher's **Browse** page shows. It is a 
 What the launcher does for a player: it reads the catalogue, downloads the `.tfmod`, computes its SHA-256, refuses
 the file if it is not the one the catalogue names, then installs it.
 
-> **Note:** Being listed says where a file comes from and that it is the file its author published. It does not mean
-> the mod's code was reviewed. A mod is a program that runs on the player's computer.
+> **Note:** Each mod proposed is read before it is listed, with its source code, which must be open on GitHub. No reading sees
+> everything: a mod stays a program that runs on the player's computer, and its source is there for everyone to look at.
 
 ## Publishing to the catalogue
 
@@ -108,7 +109,11 @@ the file if it is not the one the catalogue names, then installs it.
 > `CREDITS.txt` of the package. The full list is in the catalogue's
 > [CONTRIBUTING.md](https://github.com/Lejiww/Triforge-mods/blob/main/CONTRIBUTING.md).
 
-You need a GitHub account, nothing else.
+> **Warning:** **Your source code must be open, on GitHub.** Each mod and each new version is accepted only with the link of its public
+> repository (in its `Website`, or in the pull request), an open license, and a tag or a commit for the very version proposed. It is
+> compiled again and compared with your package. No telemetry, nothing hidden, nothing harmful.
+
+You need a GitHub account.
 
 ### 1. Make the `.tfmod`
 

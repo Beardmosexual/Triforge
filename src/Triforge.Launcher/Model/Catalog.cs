@@ -236,8 +236,13 @@ public static class Catalog
     /// have it, and the mods it needs (and those they need) that the library does not have in a version good enough,
     /// each the newest this game loads. <paramref name="missing"/>: the mods needed that the catalogue does not list.
     /// </summary>
-    public static List<(CatalogMod Mod, CatalogVersion Version)> Plan(CatalogMod mod, CatalogVersion version, out List<string> missing)
+    public static List<(CatalogMod Mod, CatalogVersion Version)> Plan(CatalogMod mod, CatalogVersion version, out List<string> missing) =>
+        Plan(mod, version, out missing, out _);
+
+    /// <summary>The same; <paramref name="newer"/>: the mods needed that the catalogue lists, but only for a newer Triforge than this one.</summary>
+    public static List<(CatalogMod Mod, CatalogVersion Version)> Plan(CatalogMod mod, CatalogVersion version, out List<string> missing, out List<string> newer)
     {
+        newer = new List<string>();
         var plan = new List<(CatalogMod, CatalogVersion)>();
         missing = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { mod.Id };
@@ -256,6 +261,11 @@ public static class Catalog
                 var need = Find(id);
                 var best = need?.Versions.Where(v => GameApi.Loads(v.Api) != false && (min == null || Versions.Parse(v.Version) >= min))
                     .OrderByDescending(v => v.Version, Comparer<string>.Create(Versions.Compare)).FirstOrDefault();
+                if (best == null && need != null && need.Versions.Any(v => GameApi.Wants(v.Api) == "triforge" && (min == null || Versions.Parse(v.Version) >= min)))
+                {
+                    newer.Add(need.Name);
+                    continue;
+                }
                 if (best == null)
                 {
                     missing.Add(min == null ? id : $"{id} {min.ToString(3)} or newer");
@@ -295,7 +305,8 @@ public static class Catalog
                     progress?.Invoke(total > 0 ? Math.Min(1.0, (double)got / total) : 0);
                 });
             }
-            catch (HttpRequestException ex) { throw new InvalidDataException($"{mod.Name} {version.Version} could not be downloaded. {ex.Message}"); }
+            // (an IOException: the line cut in the middle of the file)
+            catch (Exception ex) when (ex is HttpRequestException or IOException) { throw new InvalidDataException($"{mod.Name} {version.Version} could not be downloaded. {ex.Message}"); }
             catch (InvalidDataException) { throw new InvalidDataException($"{mod.Name} {version.Version} was refused: the file is bigger than the catalogue says."); }
             if (version.Size > 0 && new FileInfo(tmp).Length != version.Size
                 || !string.Equals(sha, version.Sha256, StringComparison.OrdinalIgnoreCase))

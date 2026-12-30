@@ -152,6 +152,8 @@ void Befriend(Sprite knight) => (knight.Harmless, knight.Untouchable, knight.Ign
 `sprite.HurtBy(amount, from)` hurts a sprite by any other cause, as the game does: it flashes, is pushed back and dies as it should.
 `Maker` tells who shot a shot.
 
+What a creature is besides its kind (flying, fiery, huge...) is told by its [traits](Enemy-Traits): `me.Has(Game.Traits.Fire)`.
+
 ## Good to know
 
 - Soldiers send something invisible ahead of them to look for Link, of the blue soldier's own type in the game's memory. It is no creature here: it keeps to the game's

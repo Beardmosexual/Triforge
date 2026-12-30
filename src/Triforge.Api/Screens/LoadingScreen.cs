@@ -340,9 +340,9 @@ internal sealed class LoadingScreen
     {
         var lines = new List<string>();
         var cur = "";
-        foreach (var word in Safe(_text, text ?? "").Split(' '))
+        foreach (var (word, space) in UiLetters.Parts(UiLetters.Safe(_text, text ?? "")))
         {
-            string next = cur.Length == 0 ? word : cur + " " + word;
+            string next = cur.Length == 0 ? word : cur + (space ? " " : "") + word;
             if (_text.MeasureString(next).X > maxWidth && cur.Length != 0)
             {
                 lines.Add(cur);
@@ -418,27 +418,13 @@ internal sealed class LoadingScreen
     {
         if (string.IsNullOrEmpty(text))
             return;
-        sb.DrawString(f, Safe(f, text), new Vector2(MathF.Round(at.X), MathF.Round(at.Y)), c, 0, Vector2.Zero, scale, SpriteEffects.None, 0);
-    }
-
-    // Letters the font lacks (other scripts) shown as '?' rather than failing.
-    private static string Safe(SpriteFont f, string text)
-    {
-        foreach (char ch in text)
-            if (!f.Characters.Contains(ch))
-            {
-                var sb = new System.Text.StringBuilder(text.Length);
-                foreach (char c in text)
-                    sb.Append(f.Characters.Contains(c) ? c : '?');
-                return sb.ToString();
-            }
-        return text;
+        sb.DrawString(f, UiLetters.Safe(f, text), new Vector2(MathF.Round(at.X), MathF.Round(at.Y)), c, 0, Vector2.Zero, scale, SpriteEffects.None, 0);
     }
 
     private string Ellipsis(string text, float maxWidth, SpriteFont font = null)
     {
         font ??= _text;
-        text = Safe(font, text ?? "");
+        text = UiLetters.Safe(font, text ?? "");
         if (font.MeasureString(text).X <= maxWidth)
             return text;
         while (text.Length > 1 && font.MeasureString(text + "…").X > maxWidth)

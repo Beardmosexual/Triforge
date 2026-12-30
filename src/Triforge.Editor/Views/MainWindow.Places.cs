@@ -51,6 +51,7 @@ public sealed partial class MainWindow
     private void PutRoomModels(BookRoom r)
     {
         var shape = RoomShape.Decode(Convert.FromHexString(r.Data ?? kEmptyRoomData), 0, out _);
+        shape.RockWalls = _places.Place(r.Place)?.RockWalls == true;
         shape.Blocks = r.Blocks.Select(b => (ushort)b).ToList();
         shape.Torches = r.Torches.Select(t => (ushort)t).ToList();
         _ro.PutExtra(r.Id, shape);
@@ -69,6 +70,7 @@ public sealed partial class MainWindow
     private void FillRoomBytes(BookRoom r)
     {
         var s = _ro.Get(r.Id);
+        r.Relief = CaveGrowth.Retain(r.Relief,s);
         r.Data = Convert.ToHexString(s.Encode(out _));
         r.Blocks = s.Blocks.Select(b => (int)b).ToList();
         r.Torches = s.Torches.Select(t => (int)t).ToList();
@@ -227,10 +229,11 @@ public sealed partial class MainWindow
     /// <summary>A new place made with its first room (one step to undo); the first room's id.</summary>
     private int MakePlace(string name, BookKind kind, int lookRoom, RoomTemplates.Template first, bool go = true, int folder = 0)
     {
-        int bank = _places.FreeBank();
+        int bank = FreeRoomBanks(_places, _book).FirstOrDefault(-1);
         if (bank < 0) { _state.Text = "No room left for a new floor (every bank of room ids is used)."; return -1; }
         var step = Begin($"New {kKindWords[(int)kind].ToLowerInvariant()}: {name}", new[] { "rooms" }, MapNode.None, session: false);
         var p = new BookPlace { Id = Math.Max(_places.NextPlaceId, _places.Places.Select(x => x.Id).DefaultIfEmpty(0).Max() + 1), Name = name, Kind = kind, Folder = folder };
+        p.RockWalls = kind == BookKind.Cave;
         _places.NextPlaceId = p.Id + 1;
         p.Floors.Add(new BookFloor { Floor = 0, Bank = bank });
         _places.Places.Add(p);
@@ -266,9 +269,11 @@ public sealed partial class MainWindow
             header = NewHeader(_props.Header(lookRoom));
             _rm.PutExtra(id, 0, Array.Empty<RmSprite>(), Array.Empty<RmSecret>(), Array.Empty<RmChest>());
         }
+        shape.RockWalls = p.RockWalls;
         _ro.PutExtra(id, shape);
         _props.PutExtra(id, header);
         _places.Rooms.Add(new BookRoom { Id = id, Name = name, Place = p.Id, Floor = floor });
+        if (copyOf >= 0) _places.SetOverlay(id, _places.Overlay(copyOf));
         _drawn.Remove((MapKind.Room, id));
         _thumbs.Remove((MapKind.Room, id));
     }
@@ -450,6 +455,13 @@ public sealed partial class MainWindow
 
     private void AddFloorButtons(BookPlace p)
     {
+        if(TerrainTools && p.Kind is BookKind.Dungeon or BookKind.Cave)
+        {
+            var draw=new Button{Content=p.Kind==BookKind.Cave?"Extend cave…":"Draw dungeon…",Foreground=Ui.GoldInk,Classes={"accent"}};
+            ToolTip.SetTip(draw,"Sketch more rooms from the open room. Existing rooms are protected.");
+            draw.Click+=(_,_)=>DrawOnFloor(p);
+            _floorBar.Children.Add(draw);
+        }
         var up = new Button { Content = "+ Floor above", Margin = new Thickness(6, 0, 0, 0) };
         ToolTip.SetTip(up, "A new floor over the top one, with a first room");
         up.Click += (_, _) => AddFloor(p, true);
@@ -463,7 +475,7 @@ public sealed partial class MainWindow
     /// <summary>A floor above the top one or below the lowest, with a first room at the place of the room open; shown.</summary>
     private int AddFloor(BookPlace p, bool above)
     {
-        int bank = _places.FreeBank();
+        int bank = FreeRoomBanks(_places, _book).FirstOrDefault(-1);
         if (bank < 0) { _state.Text = "No room left for a new floor (every bank of room ids is used)."; return -1; }
         int floor = above ? p.Floors.Max(f => f.Floor) + 1 : p.Floors.Min(f => f.Floor) - 1;
         var step = Begin($"{p.Name}: floor {FloorName(floor)}", new[] { "rooms" }, MapNode.None, session: false);
@@ -544,12 +556,40 @@ public sealed partial class MainWindow
         End(step);
     }
 
+    // Earlier editors could release an entire floor while leaving its events
+    // behind. Reusing even one of its room numbers can revive an old exit,
+    // resident or trial. Keep those scripts intact when adding new content.
+    private static HashSet<int> ScriptRoomIds(EventBook book)
+    {
+        var ids = new HashSet<int>();
+        foreach (var ev in book.Events)
+        {
+            if (ev.Map?.StartsWith("room:", StringComparison.OrdinalIgnoreCase) == true &&
+                int.TryParse(ev.Map.AsSpan(5), System.Globalization.NumberStyles.HexNumber, null, out int id))
+                ids.Add(id);
+            // A surviving field or staircase can still point into a deleted place.
+            foreach (var page in ev.Pages)
+                foreach (var command in page.Commands)
+                    if (command.Op == "transfer" && command.Arg(0) == 2) ids.Add(command.Arg(1));
+        }
+        return ids;
+    }
+
+    private static IEnumerable<int> FreeRoomBanks(RoomBook rooms, EventBook book)
+    {
+        var claimed = ScriptRoomIds(book).Select(id => id >> 8).ToHashSet();
+        claimed.UnionWith(rooms.Rooms.Select(r => r.Id >> 8));
+        return rooms.FreeBanks().Where(bank => !claimed.Contains(bank));
+    }
+
     /// <summary>A room made taken away (and the doors beside that led to it); one step to undo.</summary>
     private void DeleteRoom(int room)
     {
         if (_places.Room(room) is not { } r || _places.Place(r.Place) is not { } p) return;
         if (_places.Rooms.Count(x => x.Place == p.Id) == 1) { _state.Text = "The last room of a place stays (delete the place from its floor plan)."; return; }
-        var step = Begin($"{p.Name}: {r.Name} deleted", new[] { "rooms", "world" }, MapNode.None, session: false);
+        var step = Begin($"{p.Name}: {r.Name} deleted", new[] { "rooms", "world", "book" }, MapNode.None, session: false);
+        _book.Events.RemoveAll(e => e.Map == EventBook.MapKey(true, room));
+        DropWaysTo(new HashSet<int> { room });
         if (_project.Start?.Room == room) _project.Start = null;
         for (int side = 0; side < 4; side++)
         {
@@ -563,6 +603,7 @@ public sealed partial class MainWindow
         }
         _ro.DropExtra(room); _rm.DropExtra(room); _props.PutExtra(room, null);
         _places.Rooms.Remove(r);
+        _places.SetOverlay(room, null);
         if (p.BossRoom == room) p.BossRoom = -1;
         End(step);
         var next = _places.Rooms.First(x => x.Place == p.Id);
@@ -571,13 +612,25 @@ public sealed partial class MainWindow
         _state.Text = $"\"{r.Name}\" deleted.";
     }
 
-    // a place and its rooms out of the models and the book (inside a step on "rooms" and "world")
+    // The doorsteps and landings the tools drew towards rooms taken away: their own names, and nothing in them but
+    // the way there (a door shut until something happens has a first page of words). The maker's own events stay.
+    private void DropWaysTo(HashSet<int> rooms) => _book.Events.RemoveAll(e =>
+        (e.Name.StartsWith("Enter · ", StringComparison.Ordinal) || e.Name.StartsWith("Up · ", StringComparison.Ordinal) || e.Name.StartsWith("Down · ", StringComparison.Ordinal)) &&
+        e.Pages.Count > 0 && e.Pages[^1].Commands is [{ Op: "transfer" } way] && way.Arg(0) == 2 && rooms.Contains(way.Arg(1)) &&
+        e.Pages.Take(e.Pages.Count - 1).All(p => p.Commands.All(c => c.Op == "text")));
+
+    // The caller journals the place, its start and its room events together.
     private void DropPlace(BookPlace p)
     {
-        foreach (var r in _places.Rooms.Where(r => r.Place == p.Id).ToList())
+        var rooms = _places.Rooms.Where(r => r.Place == p.Id).ToList();
+        var keys = rooms.Select(r => EventBook.MapKey(true, r.Id)).ToHashSet();
+        _book.Events.RemoveAll(e => keys.Contains(e.Map));
+        DropWaysTo(rooms.Select(r => r.Id).ToHashSet());
+        foreach (var r in rooms)
         {
             _ro.DropExtra(r.Id); _rm.DropExtra(r.Id); _props.PutExtra(r.Id, null);
             _places.Rooms.Remove(r);
+            _places.SetOverlay(r.Id, null);
             if (_project.Start?.Room == r.Id) _project.Start = null;
         }
         _places.Places.Remove(p);
@@ -587,7 +640,7 @@ public sealed partial class MainWindow
     private void DeletePlace(int place)
     {
         if (_places.Place(place) is not { } p) return;
-        var step = Begin($"{p.Name} deleted", new[] { "rooms", "world" }, MapNode.None, session: false);
+        var step = Begin($"{p.Name} deleted", new[] { "rooms", "world", "book" }, MapNode.None, session: false);
         DropPlace(p);
         End(step);
         ClosePlan();
@@ -613,8 +666,19 @@ public sealed partial class MainWindow
         var template = RoomTemplates.Template.Empty;
         var firsts = new WrapPanel();
         var made = false;
+        var draw = new Button { Content = "Draw dungeon…", Foreground=Ui.GoldInk, IsVisible = TerrainTools && kind==BookKind.Dungeon, Classes={"accent"} };
+        ToolTip.SetTip(draw,"Sketch a connected floor with rooms, enemies and treasure in the selected dungeon style.");
+        bool sketch=false;
+        draw.Click+=(_,_)=>{
+            if(string.IsNullOrWhiteSpace(name.Text) || look<0)return;
+            sketch=true;w.Close();
+            if(SelfTesting)SketchDungeon(name.Text.Trim(),look,folder,cave:kind==BookKind.Cave);
+        };
         void ShowLooks()
         {
+            draw.IsVisible=TerrainTools && kind is BookKind.Dungeon or BookKind.Cave;
+            draw.Content=kind==BookKind.Cave?"Generate cave…":"Draw dungeon…";
+            ToolTip.SetTip(draw,kind==BookKind.Cave?"Carve connected caverns, passages and treasure pockets.":"Sketch a connected floor with rooms, enemies and treasure.");
             looks.Children.Clear();
             var l = Looks(kind);
             look = l.Count > 0 ? l[0].Room : -1;
@@ -673,7 +737,7 @@ public sealed partial class MainWindow
             Margin = new Thickness(22),
             Children =
             {
-                Docked(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0), Children = { cancel, make } }, Dock.Bottom),
+                Docked(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0), Children = { cancel, make, draw } }, Dock.Bottom),
                 new ScrollViewer
                 {
                     Content = new StackPanel
@@ -692,6 +756,7 @@ public sealed partial class MainWindow
         w.Opened += (_, _) => { name.Focus(); name.SelectAll(); };
         if (SelfTesting) { _newPlaceWindow = w; w.Show(this); await Task.Delay(1); return; }
         await w.ShowDialog(this);
+        if (sketch){SketchDungeon(name.Text.Trim(),look,folder,cave:kind==BookKind.Cave);return;}
         if (!made) return;
         MakePlace(name.Text.Trim(), kind, look, template, folder: folder);
     }

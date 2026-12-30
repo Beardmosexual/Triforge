@@ -28,6 +28,19 @@ saves from anywhere.
 | Right click, or right drag | Take the tile, or the block of tiles, under the mouse as the brush |
 | Alt + click, or middle click | Take what is under the mouse as the brush: a tile, a room's piece, a sprite, a secret |
 
+## Paint, Build and Generate
+
+See [Paint, Build, Generate](GD-Editor-Paint-and-Generate).
+
+| Keys | Effect |
+|---|---|
+| T | Paint |
+| B / R / O | Freehand, rectangle, ellipse |
+| Drag, right drag | Draw; take away from the draft |
+| Enter | Put the draft on the map |
+| Escape | Leave (it asks first when something is drawn and not on the map yet) |
+| Tab | With the brushes in the bar below: show or hide their settings |
+
 ## Events (F7)
 
 | Keys | Effect |
@@ -35,7 +48,7 @@ saves from anywhere.
 | Click | Choose the event under the mouse (Shift or Ctrl: add it to the choice or take it out) |
 | Drag an event | Move it |
 | Drag on empty ground | A rectangle that chooses the events inside |
-| Double click | Open the event; on an empty tile, a new event |
+| Double click | Open the event; on a pot, what it hides; on an empty tile, a new event |
 | Right click | The menu: Open, New event…, Quick event, Cut, Copy, Paste, Duplicate, Delete, Select all, Set Link's start here, Test play, Go to…, Map properties… |
 | Enter | Open the event chosen |
 | Ctrl + click, or Ctrl+Enter | Go where it leads (an entrance, a door, a hole, a whirlpool) |

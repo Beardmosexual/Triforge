@@ -97,7 +97,7 @@ public sealed partial class GameControls
         InputBindings.IsHeld(Snes(b), PlayerKeys.State);
 
     // ---- The pause menu (not a SNES button): Escape always, plus one input or several held together on the keyboard
-    // and on a controller (default: Escape and the right stick's click, L and R together with no right stick).
+    // and on a controller (default: Escape and the right stick's click, L and R held together for a moment with no right stick).
 
     /// <summary>The pause menu's keyboard inputs (one, or up to four held together; empty: Escape only).</summary>
     public IReadOnlyList<ControlInput> MenuKeyboard => Combo(InputBindings.MenuKeyboard);

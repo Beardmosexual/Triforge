@@ -3,6 +3,9 @@
 How to change a map in the [GD Editor](GD-Editor): its tiles on two layers, your own maps and tilesets, dungeon
 rooms, and the doors between them. The third layer, the events, has its own page: [Events](GD-Editor-Events).
 
+To draw a landscape without choosing tiles one by one, or to have a village or a whole world made for you, see
+[Paint, Build, Generate](GD-Editor-Paint-and-Generate).
+
 ## The kinds of maps
 
 | Kind | What it is |
@@ -86,10 +89,10 @@ paints 3 x 3 tiles, and going over an older patch with this sample mends its cor
 It paints a surface on a map of your own, with edges that blend into what is beside it: the ground, or another surface.
 
 1. Choose **Blend surfaces**, beside **Terrain brush**. A list appears above the palette.
-2. Pick a surface in it: dirty grass, dry dirt, rocky ground, gravel, sand or mud.
+2. Pick a surface in it: dirty grass, dry dirt, rocky ground, gravel, sand or mud, or a regional floor such as mountain stone, marsh grass, desert sand, shaded forest, Dark World shale or volcanic basalt.
 3. Drag over the ground. The brush paints 3 x 3 tiles, and the edges are made again as you go.
 
-**Restore local ground**, the last of the list, puts the plain ground back. One drag is one step to undo.
+**Restore local ground** puts the plain ground back. One drag is one step to undo.
 
 **A surface of your choice.** With **Sampled ground and surface**, the first of the list, click a tile of the palette (one that is
 not animated): it is painted with a shaded edge into the ground. To choose the ground too, right drag over two tiles side by side:
@@ -172,7 +175,8 @@ project, only these are listed.
 | A map of the game | Open, Map properties…, Map details…, Shift map… (an area), **Copy into my maps** (an area of the Light or Dark World), New map… |
 
 A map or a folder of your own is dragged into another folder. Deleting a map deletes its events with it; Ctrl+Z
-brings both back. **Copy into my maps** makes a map of your own from a game area: the game's area stays as it is.
+brings both back. **Copy into my maps** makes a map of your own from a game area, with its tiles, its look and what its bushes and rocks
+hide: the game's area stays as it is.
 
 ## Map properties
 
@@ -248,6 +252,8 @@ At the top of the chipset, two buttons switch the lower layer between **Floor & 
 - **Moving**: drag it, or use the arrows.
 - **Handles**: a piece that stretches (a wall, a rail, a floor) shows handles on the sides it grows. Drag a handle,
   or press Shift + arrows; the Inspector has a slider of its sizes.
+- **Pots**: a pot put hides nothing. A double click on it, in the lower layer or in **Events** (F7), chooses what it hides: see
+  [Secrets](GD-Editor-Events#secrets-bushes-rocks-and-pots).
 - **Deleting**: Delete, or the **Eraser**.
 
 A piece that would keep the game from loading the room (some stairs, ladders and switches) is refused, and the

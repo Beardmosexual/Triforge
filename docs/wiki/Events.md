@@ -91,6 +91,18 @@ listening = Game.Events.World.AreaEntered.Subscribe(e =>
 });
 ```
 
+## Events of your own
+
+A mod can have events for others to subscribe to. It keeps them where the others reach them, and raises them:
+
+```csharp
+var floorCleared = new GameEvent<int>("MyMod.FloorCleared");
+floorCleared.Subscribe(floor => context.Log($"Floor {floor} cleared"));
+floorCleared.Raise(3);
+```
+
+`Raise` also works on the game's events, for something your mod did itself that the game cannot know of. It only tells the other mods: the game does nothing by it.
+
 ## Good to know
 
 - Handlers run on the game's thread, at the end of the frame (`Input.Read` apart). No lock is needed.

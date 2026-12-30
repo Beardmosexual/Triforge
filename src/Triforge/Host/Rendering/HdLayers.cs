@@ -137,6 +137,8 @@ public sealed class HdLayers
             _woods = HdScene.Outdoors && _wasOutdoors ? Math.Clamp(over, _woods - 1 / 32f, _woods + 1 / 32f) : over;
             _wasOutdoors = HdScene.Outdoors;
         }
+        if (IsPreview)   // (from one scene to another: no walk between the two)
+            _woods = HdScene.LostWoods ? 1f : 0f;
     }
 
     /// <summary>Once the picture is in its texture: the passes' maps, made on the GPU.</summary>
@@ -250,7 +252,7 @@ public sealed class HdLayers
                 var cfg = Config.Instance;
                 fx.Parameters["EnhTexture"].SetValue(_prep.LightMap);
                 SetSkyParameters(fx, frame);
-                fx.Parameters["WorldOrigin"].SetValue(new Vector2(HdScene.WorldLeft % 4096, HdScene.WorldTop % 4096));
+                fx.Parameters["WorldOrigin"].SetValue(new Vector2(HdScene.DriftLeft, HdScene.DriftTop));
                 // (beside the woods and the swamp in the open world: their mist and rain end softly, as the overlay does)
                 int shown = ZeldaGame.OwOverlay.Shown;
                 bool isSwampNear = shown == ZeldaGame.OwOverlay.kRain;
@@ -276,7 +278,7 @@ public sealed class HdLayers
                 fx.Parameters["StormNight"]?.SetValue(HdScene.StormNight ? 1f : 0f);
                 fx.Parameters["Lightning"]?.SetValue(HdScene.Lightning);
                 fx.Parameters["StormTime"]?.SetValue((float)(HdScene.Frame % 216_000 / 60.0));   // the water on the panes
-                fx.Parameters["WorldOrigin"]?.SetValue(new Vector2(HdScene.WorldLeft % 4096, HdScene.WorldTop % 4096));
+                fx.Parameters["WorldOrigin"]?.SetValue(new Vector2(HdScene.DriftLeft, HdScene.DriftTop));
                 break;
             case "Water":
             {
@@ -298,7 +300,7 @@ public sealed class HdLayers
                     fx.Parameters["Ripples"]?.SetValue(_ripples);
                 }
                 SetSkyParameters(fx, frame);
-                fx.Parameters["WorldOrigin"].SetValue(new Vector2(HdScene.WorldLeft % 4096, HdScene.WorldTop % 4096));
+                fx.Parameters["WorldOrigin"].SetValue(new Vector2(HdScene.DriftLeft, HdScene.DriftTop));
                 fx.Parameters["ReflectionStrength"].SetValue(cfg.EnhReflections ? 1f : 0f);
                 fx.Parameters["SkyStrength"].SetValue(!cfg.EnhSkyReflection ? 0f : HdScene.Outdoors ? 1f : 0.8f);
                 fx.Parameters["GlintStrength"].SetValue(!cfg.EnhWaterGlints ? 0f : HdScene.Outdoors ? 1f : 0.5f);
@@ -333,7 +335,7 @@ public sealed class HdLayers
     {
         fx.Parameters["EnhTexture"].SetValue(_prep.LightMap);
         SetSkyParameters(fx, frame);
-        fx.Parameters["WorldOrigin"].SetValue(new Vector2(HdScene.WorldLeft % 4096, HdScene.WorldTop % 4096));
+        fx.Parameters["WorldOrigin"].SetValue(new Vector2(HdScene.DriftLeft, HdScene.DriftTop));
         float fade = Presentation.Hd.GradeFx.Fade;   // (a mod's fade over its grade)
         fx.Parameters["GradeTint"].SetValue(new Vector3(Presentation.Hd.GradeFx.Red, Presentation.Hd.GradeFx.Green, Presentation.Hd.GradeFx.Blue) * fade);
         fx.Parameters["GradeSaturation"].SetValue(Presentation.Hd.GradeFx.Saturation);

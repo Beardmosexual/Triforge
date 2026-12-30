@@ -15,13 +15,17 @@ The dungeon rooms: read any of the game's, change them, and add new ones. The ga
 
 | Member | What it does |
 |---|---|
+| `IReadOnlyList<RoomBlockNow> Blocks { get; }` | The blocks to push of the room Link is in (in a joined room: of the part he is in), each told apart ([RoomThing.Id](RoomThing)). `foreach (var block in Game.World.Rooms.Blocks) if (block.HasMoved) Game.Log.Write("MyMod", $"{block.Id} is at {block.X}, {block.Y} now");` |
 | `IEnumerable<Room> Changed { get; }` | Room ids changed or added by mods. |
 | `RoomChecks Checks { get; }` | The rooms as the engine keeps them: door slots, frames, test arrivals. |
 | `double DarkRoomLight { get; set; }` | How much is seen of a dark room without a torch lit nor the lamp's light: 0 nothing (the game) .. 1 as in any other room. It holds from the next room Link comes into, or the next torch lit or gone out in this one. |
+| `IReadOnlyList<RoomDoorNow> Doors { get; }` | The doors of the room Link is in. One shutter or one lock opens by itself: `Game.World.Rooms.Doors.FirstOrDefault(d => d.IsShutter && d.Side == Facing.Up)?.Open();` |
 | `RoomId FirstFreeRoom { get; }` | The first id a mod's new room may take. |
 | `int GameCount { get; }` | How many rooms the game has (0x000-0x127). |
 | `Room this[RoomId id] { get; }` | A room: one of the game's by its name (`Game.World.Rooms[RoomId.LinksHouse]`), or a mod's own ([RoomRegistry.NewId](RoomRegistry)). |
 | `RoomId LastRoom { get; }` | The last id a room may take. |
+| `IReadOnlyList<RoomPlateNow> Plates { get; }` | The game's floor plates of the room Link is in. |
+| `IReadOnlyList<RoomTorchNow> Torches { get; }` | The torches of the room Link is in that can be lit. |
 
 **Methods**
 
@@ -29,15 +33,17 @@ The dungeon rooms: read any of the game's, change them, and add new ones. The ga
 |---|---|
 | `void ClearObjectsFrom()` | Every [RoomRegistry.ShowObjectFrom](RoomRegistry) undone (the game's tile data back). |
 | `void Enter(RoomId room, int tileX, int tileY)` | Link taken into a room onto a tile (16 pixels, his feet), now (indoors: at once; outdoors: through the iris). |
+| `RoomThing FindThing(string id)` | The block, torch, plate or door with this [RoomThing.Id](RoomThing), if it is in the room Link is in; null: it isn't. An id that says no level means the thing on the upper one, or, with none there, the one below: ids kept from before 14.39 are still found. |
 | `IEnumerator<Room> GetEnumerator()` | The game's rooms. |
 | `bool IsNewRoomId(RoomId room)` | True for an id a mod can use for a new room (0x128-0x17F, 0x200-0xFFF, 0x1100-0x7FFF). |
 | `RoomId NewId(int bank, int column = 0, int row = 0)` | The id of a room of a mod's own: rooms come in banks of 256, each a grid 16 rooms wide and 16 high, and a mod takes a bank (2-15 or 17-127) for its rooms, the same at every run (the game file keeps what Link did in a room by its id). The room right of one is `id + 1`, the room below `id + 16`. Throws when the id is not free for mods ([RoomRegistry.IsNewRoomId](RoomRegistry)). |
 | `void OpenShutters()` | The shutters of the room Link is in go up now, the game's own way (as a cleared room's). |
 | `void SetBigRoom(RoomId topLeftRoom, int widthRooms, int heightRooms)` | Makes a rectangle of new rooms one big room: `widthRooms` x `heightRooms` rooms from `topLeftRoom` (+1 across, +16 down, inside its bank's 16 x 16 grid), played as one room: the camera scrolls over all of it, Link, sprites and shots cross between them with no transition, the doors and edges on its outside lead out as usual. Each part is an ordinary room (its objects, doors, sprites, chests, blocks, torches): give them the same header look (Bg2Mode, Palette, TileSet, SpriteGraphics, lights out) and open their walls on the inner sides (floor objects over the layout's walls, or doorways). 1 x 1 takes a big room off those rooms. |
 | `void SetBigRoom(RoomId topLeftRoom, int widthRooms, int heightRooms, bool openSeams)` | [RoomRegistry.SetBigRoom](RoomRegistry); with `openSeams` the parts' walls on the inner sides are taken away for the mod (the lower layer's floor drawn over the layout there, 64 pixels deep, before each room's own objects), so the parts join with no wall or gap. Without it the parts stay as made: open their inner sides yourself (floor objects over the walls) or put doorways there (walls and doors show). |
+| `void SetBigRoom(RoomId topLeftRoom, int widthRooms, int heightRooms, bool openSeams, BigRoomRules rules)` | [RoomRegistry.SetBigRoom](RoomRegistry), its rooms doing by themselves what `rules` say as Link walks from one to another ([BigRoomRules.RoomByRoom](BigRoomRules): each as if it were loaded by itself). |
 | `void ShowObjectFrom(RoomSpecialObject obj, RoomId fromRoom)` | Object `obj`, a boss's shell (Kholdstare's, [RoomSpecialObject.BG2](RoomSpecialObject), or Trinexx's, [RoomSpecialObject.TrinexxShellBossGooShellBG2](RoomSpecialObject)), in every room whose objects have it now (call after [Room.Set](Room)), shown in the background graphics game room `fromRoom` loads: only its own tiles copied there as Link comes in, those the room uses for something else of its own (its floor, its walls) moved to tiles it does not use, the object's tile data changed to them (for every room: the rooms having it all counted). The main tile set's tiles (shared by the rooms) are left. Its colors too: its palette rows (2-7) copied from that room's, onto a row no room having it uses when one does (the game's effects on the shell's colors following: Trinexx's flashes, Kholdstare's fading); none free: a room's own colors left where it uses that row. [RoomRegistry.ClearObjectsFrom](RoomRegistry) puts it all back. |
 | `void ShowTile(int x, int y, ushort[] tiles, byte[] kinds)` | A 16 x 16 tile of the room Link is in changed at once (tile x, y from its top left, 0-31), on its lower layer: its four 8 x 8 tiles (the game's words) and what each is for Link (its tile kinds), sent to the screen. |
 | `int WorldX(RoomId room, int x)` | World X of the pixel x (0-511) of a room (what Game.Link.X, Sprite.X... use indoors). |
 | `int WorldY(RoomId room, int y)` | World Y of the pixel y (0-511) of a room. |
 
-**Types used here:** [Room](Room), [RoomChecks](RoomChecks), [RoomId](RoomId), [RoomSpecialObject](RoomSpecialObject)
+**Types used here:** [BigRoomRules](BigRoomRules), [Room](Room), [RoomBlockNow](RoomBlockNow), [RoomChecks](RoomChecks), [RoomDoorNow](RoomDoorNow), [RoomId](RoomId), [RoomPlateNow](RoomPlateNow), [RoomSpecialObject](RoomSpecialObject), [RoomThing](RoomThing), [RoomTorchNow](RoomTorchNow)

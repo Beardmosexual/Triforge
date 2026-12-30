@@ -9,6 +9,8 @@ public interface IPlaced
 
 Something with a place in the world: world pixels (x, y), a height above the ground, a floor.
 
+**Reached with** `Game.Events.World.Struck[...].Blow.By`, `Game.Events.World.ToolDid[...].Use.By`
+
 **Properties**
 
 | Member | What it does |

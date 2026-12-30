@@ -61,7 +61,8 @@ writes it. A value that changes all the time is left out until it rests, then sh
 
 ### In the game
 
-1. Take the profile the bug belongs to, or make one with the mods the `.txt` lists, in the same versions.
+1. Take any profile. When its mods are not the replay's, Triforge lists which ones and offers to get the right ones, for that replay only:
+   your profile stays as it is. A version that is not in the mod browser cannot be had that way: ask for its `.tfmod` and add it on the **My mods** page.
 2. In the game, open the options, **SYSTEM**, and turn **Debug menu** on.
 3. Choose **Replay** and pick the `.tfreplay`.
 4. Read the question before you choose **Open**. It says what is not the same as on the player's side: another version of Triforge, a mod
@@ -191,6 +192,24 @@ Everything above goes for a mod, with a few things of its own:
 - A mod that uses the clock, `System.Random` or a file of the player will not do the same twice. Take the game's own random numbers and
   frames: see [Multiplayer](Multiplayer), which needs the same.
 - Your mod's `context.Log` lines are in the report. A line where something is decided is worth a lot there.
+
+## Trying something out
+
+A mod can put the player's game aside, try something in it as often as it likes, and give it back as it was:
+
+```csharp
+var trial = Game.Replay.Try();     // null: not now (a replay plays, a game together, no game on)
+if (trial == null)
+    return;
+GameMoment before = trial.Remember();
+// ... some frames later
+if (Game.Link.Health == 0)
+    trial.PutBack(before);     // once more from there; trial.Again() is from the start
+else
+    trial.End();               // the player's own game goes on
+```
+
+There is one trial at a time. It ends by itself when the game goes to the title or is closed, and nothing that happened in it is saved. `trial.Ended` tells.
 
 ## What a replay cannot show
 

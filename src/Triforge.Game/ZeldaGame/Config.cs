@@ -96,7 +96,8 @@ public class Config
     public byte MsuVolume;
     public uint Features0;
     public string LinkGraphics;
-    public int LinkHairColor = -1;   // port: [Graphics] LinkHairColor, Link's hair (BGR555; -1: the game's own; Extensions/LinkHair.cs)
+    public int LinkHairColor = -1;   // port: [Graphics] LinkHairColor, Link's hair (BGR555; -1: the game's own; Extensions/LinkColors.cs)
+    public int[] LinkClothes = LinkColors.NoClothes();   // port: [Graphics] LinkClothes, his clothes (as LinkHairColor, LinkColors.IndexOf)
     public string Shader;
     public string Filter, ScreenEffect;
     public bool EnhWater, EnhReflections = true;   // port: [Graphics] EnhWater / EnhReflections, water enhancement
@@ -692,15 +693,22 @@ public class Config
             else if (Util.StringEqualsNoCase(key, "LinkHairColor"))
             {
                 // port: "" (the game's own) or #RRGGBB, taken as the Super Nintendo's 5 bits per channel
-                string v = value.Trim().TrimStart('#');
-                if (v.Length == 0)
+                if (value.Trim().Length != 0)
                 {
-                    g_config.LinkHairColor = -1;
+                    if (!LinkColors.TryColor(value, out int hair))
+                        return false;
+                    g_config.LinkHairColor = hair;
                     return true;
                 }
-                if (v.Length != 6 || !int.TryParse(v, System.Globalization.NumberStyles.HexNumber, null, out int rgb))
+                g_config.LinkHairColor = -1;
+                return true;
+            }
+            else if (Util.StringEqualsNoCase(key, "LinkClothes"))
+            {
+                // port: "" (the game's own) or "greenTunic=#RRGGBB, titansMitt=#RRGGBB..."
+                if (LinkColors.Read(value) is not { } clothes)
                     return false;
-                g_config.LinkHairColor = (rgb >> 19 & 31) | (rgb >> 11 & 31) << 5 | (rgb >> 3 & 31) << 10;
+                g_config.LinkClothes = clothes;
                 return true;
             }
             else if (Util.StringEqualsNoCase(key, "Shader"))
@@ -986,6 +994,8 @@ public class Config
                 return ParseBoolBit(value, ref g_config.Features0, Features.kFeatures0_CancelBirdTravel);
             else if (Util.StringEqualsNoCase(key, "AutomaticTranslation"))
                 return ParseBoolBit(value, ref g_config.Features0, Features.kFeatures0_AutomaticTranslation);
+            else if (Util.StringEqualsNoCase(key, "LeftHanded"))
+                return ParseBoolBit(value, ref g_config.Features0, Features.kFeatures0_LeftHanded);
         }
         else if (section == 6)
         {
@@ -1077,7 +1087,7 @@ public class Config
             if (s < 0 || !HandleIniConfig(s, key, value ?? ""))
                 Console.Error.Write($"Warning: setting [{section}] {key} = '{value}' not understood\n");
         }
-        LinkHair.Refresh();   // port: a hair color chosen while the game runs shows at once
+        LinkColors.Refresh();   // port: colors chosen for Link while the game runs show at once
     }
 
     public static void ParseConfigFile(string filename = null)

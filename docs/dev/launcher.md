@@ -23,8 +23,8 @@ never references the engine and talks to the game only through files and the gam
   settings (screens the mods draw), the MODS tab read-only (icon, name, settings), the achievements screen.
 - **Everything is the profile's.** A profile is `Profiles\<id>\` of the game: its `Mods\` (`Mods.off\`: those turned
   off), `saves\`, `settings.json`, `backups\` and `profile.json` (name, notes, last played, options). The game plays
-  one with `--profile <folder>` (`GameFolders`). Started with no profile, **the game does not play**: it says to go
-  through the launcher (`Host/LauncherGate`, SDL's message box, with "Open the launcher"). The **debug profile**
+  one with `--profile <folder>` (`GameFolders`). Started with no profile, **the game does not play**: it opens the
+  launcher, or brings forward the one already open (`Host/LauncherGate`; SDL's message box only when it is missing or cannot start). The **debug profile**
   (`Profiles\Debug`: `--debug-profile`, or `--mods`, a mod being made in Visual Studio) is automatic and never shown
   nor changed by the launcher; its mods are the game's own `Mods\` unless `--mods` names others.
 - **The profiles' folder may be another one** (Settings; `launcher.json`'s `folder`, `ProfileStore.Use`), so that a cloud drive carries
@@ -55,7 +55,7 @@ never references the engine and talks to the game only through files and the gam
   shorter one is made here. Tests: the game's `--TF_CRASH=start` or `--TF_CRASH=<frame>`.
 - **The speed test** (`src/Triforge/Host/SpeedTest`, options, SYSTEM): `SpeedTest` plays a game that is not the player's
   (`ZeldaRtl.ForeignGame`) in three places full of enemies and shots, each from the same state for each set of options (`SettingsStore.Try`: never written), then puts the
-  player's game back. What fills them is `SpeedTest.Crowd` and `Strike`, by the test's own dice, so every run is the same game. `DeviceInfo` is all that is told of the device. `--TF_SPEEDTEST=<frame>` runs it from that frame of the game (60 or more); its results are
+  player's game back. What fills them is `SpeedTest.Crowd` and `Strike`, by the test's own dice, so every run is the same game. `DeviceInfo` is all that is told of the device. `--TF_SPEEDTEST=<frame>` runs it from that frame of the game (60 or more), `--TF_SPEEDTEST=<frame>,balanced` as if Balanced were too slow on a device with little memory; its results are
   in the log and in `speed-test.json`.
 - **The benchmarks** (`src/Triforge/Host/Benchmark`, options, SYSTEM): Triforge's default one, how they work and their tests are in `docs/dev/benchmarks.md`.
 - **The bug log** (`src/Triforge/Host/BugLog`, off with the option **Bug log**): `bug-log.jsonl` in the profile, the whole
@@ -72,6 +72,12 @@ never references the engine and talks to the game only through files and the gam
   `--TF_BUGTELL` the first-time pop-up in a `TF_SHOT` run; `--TF_BUGLOG=<seconds before the end>[,play][,fast]` skips the question; `zelda_debug.log` says whether every second was the same.
   `--TF_REPLAYLOG=<folder>` with it plays a file unattended and writes what the code did (`ReplayLog`), for
   `tools/scripts/compare_replays.py`. How to fix a bug with a report: `docs/wiki/Bug-Reports-and-Replays.md`.
+- **A replay with its own mods**: `ReplayMods` (the game) lists the mods that are not the replay's - missing, turned off, another version, another
+  build, not in it - and, when the launcher is there, offers to get them. The game installs nothing: on a yes it leaves `replay-asked.json` and
+  `replay-asked.tfreplay` in the profile and ends. The launcher (`Model/ReplayWithMods`), when the game ends or at its next start (the game opens it
+  when it is closed: `launcher.lock`), shows what each mod takes (the profile's, the library's, a download, or why it cannot be had) and does nothing
+  before a yes. The mods go in a profile of their own, `LauncherData\replay`, shown nowhere and made anew for each replay: the player's mods, versions
+  and game files stay as they are. The game is then started with `--bug-log <file> --only-replay`: it opens the replay at once and ends with it.
 - **The title screen filmed behind the page** gives way to the player: Play stops it (`GameInstall.StopFilming`), one game
   runs at a time in a folder.
 - The page is given whole to the web view (`LoadRawString`: index.html with app.css and app.js in it, all inside the
@@ -229,7 +235,14 @@ name, author, owner, description, license, website, tags and picture addresses f
 - **Compatibility** (`GameApi`): the game's modding API is the version of `Triforge.Api.dll` beside it (its assembly
   version; 1.x means "not said": no warning). A mod loads when its `api` has the same major number and a minor not
   above the game's. Shown wherever a mod is: Browse, My mods, a mod's page and each of its versions, a profile's
-  Mods tab ("X was made for another version of Triforge and will not load"), and asked about at Play.
+  Mods tab ("X was made for another version of Triforge and will not load"). `GameApi.Wants` says what one that does not load
+  waits for: `triforge` (a newer one) or `author`. Such a version is never downloaded nor installed (`ModsBridge.Refuse`), and a
+  .tfmod given by hand is not added: the page offers Triforge's update (`askTriforge`), or says that the author's is needed.
+- **Going on after Triforge's update**: what was being installed is kept in `settings.json` (`next`; a .tfmod given by hand in
+  `LauncherData\waiting`) and taken up once by a newer launcher (`ModsBridge.KeepForNewer`, `Next`), within a day.
+- **Before Play** (`ModsBridge.BeforePlay`, `beforePlay` in the page): the catalogue read again if it was not lately (2.5 s at
+  most), then the mods that will not load and those with an update. In `profile.json`, `skipped`: the versions not to ask about;
+  `without`: the mods that do not load the player plays without, at which `--play` (`DirectStart`) no longer stops.
 
 ## What protects the player
 - **Where a mod comes from** is always said, never more: "From the catalogue" (its file is, byte for byte, one the
@@ -253,12 +266,18 @@ name, author, owner, description, license, website, tags and picture addresses f
   waiting. `rom.add`, `rom.recognise` and `data.addShared` only take a file the player picked in the system's dialog
   during this session, of a sensible size and extension; a dropped file is refused past 200 MB.
 
+## A hack given as a patch
+
+Parallel Worlds and Parallel Remodel are added like a ROM: its `.ips` or `.ups`, or the `.zip` it is downloaded in, put on the USA ROM the player added
+before (`GameData`), or its ROM already patched. The result is known by its SHA-1, any other is refused with what to do.
+A profile can play them all: `Profile` counts the saves of the game it plays, the copies (`Backups`) hold them all.
+
 ## The controller
 
 `ui/pad.js` (computers; a phone gives its page a controller as keys, `Assets.Page(phone: true)` leaves it out): the cross or the
 left stick moves the ring to the nearest control, the right button presses, the bottom one goes back, the shoulders turn the
-menu's pages or a dialog's tabs, the right stick scrolls. A field opens a keyboard on the screen; a slider or a number is one
-control, changed by left and right. The buttons are named as the controller names them (Xbox, PlayStation, Nintendo) in a line at
+menu's pages or a dialog's tabs, the right stick scrolls. A field opens a keyboard on the screen; a bar is one control, moved by
+left and right; a list opens on a press, up and down go round in it. The buttons are named as the controller names them (Xbox, PlayStation, Nintendo) in a line at
 the foot of the page. It listens only while the launcher has the focus and no game it started is being played (the state's
 `playing`: what a system says of the focus is not enough), once every button is released.
 The rule for every page added: **what can be clicked can be reached with the cross, then pressed; what the controller does, the
@@ -296,8 +315,12 @@ the mods' texts, the GD Editor, the news, the logs and what the team reads in a 
 - The language: the player's choice (Settings, Language; `LauncherSettings.Language`), else the system's when there is a file for it
   ("pt-BR", else "pt", else another "pt-..."). A `.po` dropped on the window is kept in `LauncherData/Languages` and chosen: it goes
   before the delivered one of the same code. The game is given the file (`--language`); its fonts have Europe's Latin letters
-  and Cyrillic (`Content/Fonts/*.spritefont`), no other alphabet. Fraunces, the titles' font, has no Cyrillic: a language written with it
+  and Cyrillic (`Content/Fonts/*.spritefont`). Fraunces, the titles' font, has no Cyrillic: a language written with it
   has its titles in Vollkorn (`UiTheme.Load`; in the page, its Cyrillic letters alone, `cyrillicTitles` in `ui/app.js`).
+  A language written with Chinese characters has fonts of its own, loaded for it alone (`HanText`, `HanTitle`, `HanMapNames`): the Latin
+  letters of ours and Noto's characters at our fonts' measures, those the translations use and, for the text, the 3,755 most common
+  ones. `python tools/han_fonts.py` makes them again when a translation brings a new one (`tools/texts.py` says so); `UiLetters` cuts
+  the lines between the characters. No other alphabet yet. In the page, the system's own fonts.
 - Tests: `SelfTestLanguage`; `bash tools/launcher-shots.sh --language=FILE.po ...` for the pictures.
 
 ## Accessibility

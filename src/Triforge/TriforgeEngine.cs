@@ -35,6 +35,7 @@ public sealed class TriforgeEngine : Game
     private readonly Host.TestCover _testCover = new();   // the GD Editor's test getting ready: a loading screen over the game
     private readonly AutoTest _autoTest = AutoTest.FromCommandLine();
     private readonly TestRun _testRun = new();
+    private readonly OptionsTour _optionsTour = OptionsTour.Asked();
     private readonly DeterminismTest _determinism = new();   // --TF_DETERMINISM
     private uint _pictures;   // pictures drawn (the tests' --TF_SHOTPICTURES)
     private readonly SceneMaker _sceneMaker = SceneMaker.Requested();   // --TF_PREVIEWSCENE: this run makes a preview's scene
@@ -174,6 +175,7 @@ public sealed class TriforgeEngine : Game
             case "hud": Presentation.Ui.UiScreens.Open(new Presentation.Ui.HudLayoutScreen()); break;
             case "options": Presentation.Ui.UiScreens.Open(new Presentation.Ui.OptionsScreen()); break;
             case "buttons": Presentation.Ui.UiScreens.Open(new Presentation.Ui.ButtonsScreen()); break;
+            case "layout": Presentation.Ui.PadLayoutScreen.Show(); break;
         }
         _saves.Load();
         _panel?.Started();
@@ -183,16 +185,19 @@ public sealed class TriforgeEngine : Game
         TrialStamp.Begin();
         Presentation.Ui.PauseScreen.MarkBug = ReportBug.MarkFromMenu;
         Presentation.Settings.GameSettings.OpenSpeedTest = () => SpeedTestScreen.Ask(NewSpeedTest());
+        Modding.GameStarts.Remember();
+        (BenchmarkStretches.Frame, BenchmarkStretches.Sound) = (_runner.RunAside, _audio.Lock);
         BenchmarkMenu.Start(NewBenchmark, Leave);
         BenchmarkMaker.FromCommandLine(Leave);
         BugReport.FromCommandLine();
     }
 
-    private SpeedTest NewSpeedTest() => new(GraphicsDevice, _display, _audio.Lock, ApplyLiveSettings, () => _scenes?.Making != true);
+    private SpeedTest NewSpeedTest() => new(GraphicsDevice, _display, _audio.Lock, ApplyLiveSettings, () => _scenes?.Making != true)
+        { TestSlow = LaunchArgs.Get("TF_SPEEDTEST")?.Split(',') is [_, var slow] ? slow : null };
     private BenchmarkRun NewBenchmark(Api.Benchmark benchmark, Api.BenchmarkOptions options, Api.BenchmarkTarget tried) =>
         new(benchmark, options, GraphicsDevice, _display, _audio.Lock, ApplyLiveSettings, () => _scenes?.Making != true, tried);
     private long _drawing;   // when the picture was begun (the speed test's, a benchmark's)
-    private uint? _speedAt = uint.TryParse(LaunchArgs.Get("TF_SPEEDTEST"), out uint frame) ? frame : null;
+    private uint? _speedAt = uint.TryParse(LaunchArgs.Get("TF_SPEEDTEST")?.Split(',')[0], out uint frame) ? frame : null;
 
     // Escape: the pause menu (HD), saving, resetting and quitting through the game's own paths.
     // ask: "Reset" / "Quit" opens it on that question (Ctrl+R, closing the window).
@@ -250,6 +255,7 @@ public sealed class TriforgeEngine : Game
             return;
         BugLog.Alive();
         bool scriptedKeys = _testRun.HoldKeys(_runner.FrameCount);
+        Presentation.Input.SteamPads.Update();
         Presentation.Input.PlayerKeys.Update();
         Presentation.Input.TouchPad.Update(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, needed: _mods.Loading);
         _panel?.Update();
@@ -293,6 +299,8 @@ public sealed class TriforgeEngine : Game
         ReplayPlayer.Update(IsActive || scriptedKeys);
         if (!_testRun.Active && !HiddenRun.Active || LaunchArgs.Has("TF_BUGTELL"))   // (a run nobody sees would wait for its answer for ever)
             ReportBug.TellOnce();
+        if (!_testRun.Active && !HiddenRun.Active && !ReplayPlayer.Active || LaunchArgs.Has("TF_PADASK"))
+            Presentation.Ui.PadLayoutScreen.AskOnce();
         if (_speedAt <= _runner.FrameCount)   // (--TF_SPEEDTEST=FRAME: the speed test from that frame of the game)
         {
             _speedAt = null;
@@ -442,7 +450,7 @@ public sealed class TriforgeEngine : Game
         // the editor's test getting ready (a loading screen over it): the game's start and the way there run at once
         bool covered = Host.TestCover.Hiding && !_testRun.Active;
         if (covered || _sceneMaker != null)
-            _clock.GameFrames = maxFrames = 120;
+            _clock.GameFrames = maxFrames = _sceneMaker?.Frames ?? 120;
         _testCover.Update();
         bool readying = SpeedTest.Running?.Readying == true;   // (the way to a place of the speed test, unseen)
         if (readying)
@@ -464,17 +472,19 @@ public sealed class TriforgeEngine : Game
             if (_sceneMaker != null)
                 inputs = _input.GameButtons(_sceneMaker.Buttons(_runner.FrameCount));
             RunGameFrame(inputs, speed, covered || skipped || readying || _sceneMaker != null || _clock.Rate < 1);
+            if (_sceneMaker != null)
+            {
+                _sceneMaker.AfterFrame(_runner.FrameCount, _display.SnesWidth, _display.SnesHeight);
+                if (_sceneMaker.Done)
+                    break;
+            }
         }
         if (ran != 0)
             _sidePanel.AfterFrames();
-        if (_sceneMaker != null)
+        if (_sceneMaker is { Done: true })
         {
-            _sceneMaker.AfterFrames(_runner.FrameCount, _display.SnesWidth, _display.SnesHeight);
-            if (_sceneMaker.Done)
-            {
-                _exitConfirmed = true;
-                Exit();
-            }
+            _exitConfirmed = true;
+            Exit();
         }
         if (ran == maxFrames && _clock.GameFrames > 1)
             _clock.GameFrames = 1;   // too slow to keep up: drop the backlog instead of running in bursts
@@ -593,6 +603,11 @@ public sealed class TriforgeEngine : Game
                 TestRun.SavePicture(GraphicsDevice, shot);
                 _panel.ShotSaved(shot);
             }
+        }
+        if (_optionsTour?.Drawn(GraphicsDevice) == true)
+        {
+            _exitConfirmed = true;
+            Exit();
         }
         // (--TF_SHOTPICTURES=1: the shots' numbers count the pictures drawn, the game's paused frames too: a screen over it)
         _pictures++;

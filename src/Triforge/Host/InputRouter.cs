@@ -71,6 +71,7 @@ public sealed class InputRouter
         _screenWasOpen = true;
         Modding.ModControls.ScreenOpen();
         Api.GameMouse.Instance.ScreenOpen();
+        Modding.PlayerControllers.ScreenOpen();
     }
 
     /// <summary>Reads the keyboard and the controllers, only while the window has the focus (the controllers behind another
@@ -83,6 +84,7 @@ public sealed class InputRouter
         bool reads = Presentation.Input.InputBindings.ControllersActive || scripted != 0;   // (without the focus the bindings see no key)
         KeyboardState kb = windowActive ? Presentation.Input.PlayerKeys.State : default;
         GamePad.GetState(PlayerIndex.One);
+        Presentation.Input.OtherPads.Update();
 
         int padBits = Presentation.Input.InputBindings.ControllerBits();
         _inputState = Presentation.Input.InputBindings.KeyboardBits(kb) | padBits & ~0xf0;

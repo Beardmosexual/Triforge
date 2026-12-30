@@ -85,12 +85,29 @@ internal static class BugReport
         var setup = recording.Parts[^1].Setup;
         string about = story.Report == null ? "" : (story.Report.Length > 300 ? story.Report[..300] + "..." : story.Report) + "\n\n";
         about += recording.About?.Triforge is { } triforge ? $"Triforge {triforge}, started {recording.About.Started}. " : "";
-        if (setup.Mods != null)
+        var mods = ReplayMods.Beside(setup.Same);
+        var unlike = ReplayMods.Lines(mods);
+        if (setup.Mods != null && unlike.Length == 0)
             about += (setup.Mods.Length == 0 ? "No mod." : "Mods: " + string.Join(", ", setup.Mods) + ".") + "\n";
-        about += differences.Count == 0 ? "The same game as here: it will go just as it did." : "Not the same here, so it may go another way: " + string.Join(" ", differences);
-        if (Ram.main_module_index is >= 5 and not 0x14 && !ZeldaRtl.ForeignGame)   // (it goes on under the options, and is not kept)
+        // the mods that do not match are listed one by one, under the rest
+        about += differences.Count == 0 && unlike.Length == 0 ? "The same game as here: it will go just as it did."
+            : "Not the same here, so it may go another way" + (differences.Count == 0 ? "." : ": " + string.Join(" ", differences));
+        bool playing = Ram.main_module_index is >= 5 and not 0x14 && !ZeldaRtl.ForeignGame;   // (it goes on under the options, and is not kept)
+        if (playing)
             about += "\nYour own game ends here: go back and save it first if you want to keep it.";
-        UiScreens.Open(new ConfirmScreen(new Question(name, about, Array.Empty<(string, string)>(), "Open", EngineTexts.PauseBack) { YesFirst = true }, Go));
+        if (ReplayMods.Only && unlike.Length == 0)   // (the launcher got its mods: the player already said yes)
+        {
+            Go();
+            return;
+        }
+        if (!ReplayMods.Offered(mods))
+        {
+            UiScreens.Open(new ConfirmScreen(new Question(name, about, unlike, "Open", EngineTexts.PauseBack) { YesFirst = true, OnNo = ReplayPlayer.LeaveOnly }, Go));
+            return;
+        }
+        about += "\nTriforge can get the right mods for it: you see them first, and your profile stays as it is.";
+        UiScreens.Open(new ConfirmScreen(new Question(name, about, unlike, "Get the right mods", "Open anyway") { YesFirst = !playing, OnNo = Go, OnBack = () => { } },
+            () => ReplayMods.Ask(name, bytes, mods)));
     }
 
     internal static void Refuse(string why)
@@ -138,14 +155,14 @@ internal static class BugReport
         return place ?? "";
     }
 
-    // What is not the same here, in words (the two may part).
-    internal static List<string> Differences(ReplaySetup setup)
+    // What is not the same here, in words (the two may part). The mods apart: ReplayMods, unless asked.
+    internal static List<string> Differences(ReplaySetup setup, bool withMods = false)
     {
         // (its options are put on when it is played: not a difference)
         SessionFingerprint here = SessionFingerprint.Current(), his = setup.Same;
         return new SessionFingerprint
         {
-            Code = here.Code, Language = here.Language, GameData = here.GameData, Mods = here.Mods, OriginalGame = here.OriginalGame,
+            Code = here.Code, Language = here.Language, GameData = here.GameData, Mods = withMods ? here.Mods : his.Mods, OriginalGame = here.OriginalGame,
             Features = his.Features, ViewSides = his.ViewSides, ViewBottom = his.ViewBottom, WideCamera = his.WideCamera, FileOptions = his.FileOptions,
         }.Differences(his, "the replay");
     }

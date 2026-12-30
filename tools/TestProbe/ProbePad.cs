@@ -80,15 +80,18 @@ internal static class ProbePad
         {
             var p = h.Split(':');
             var f = p[0].Split('-');
-            return (From: int.Parse(f[0]), To: int.Parse(f[1]), Button: p[1] switch { "LT" => Trigger + 4, "RT" => Trigger + 5, _ => int.Parse(p[1]) });
+            return (From: int.Parse(f[0]), To: int.Parse(f[1]), Button: p[1] switch { "LT" => Trigger + 4, "RT" => Trigger + 5, "SU" or "SD" or "SL" or "SR" => ProbeSteamPad.Stick + "UDLR".IndexOf(p[1][1]), _ => int.Parse(p[1]) });
         }).ToArray();
         var behind = Array.ConvertAll((Game.Launch.Get("PPADBEHIND") ?? "0-0").Split('-'), int.Parse);
+        bool steam = Game.Launch.Get("PPADKIND") == "steam";   // (ProbeSteamPad)
         int every = int.TryParse(Game.Launch.Get("PPADEVERY"), out int e) ? e : 30;
         var bindings = AppDomain.CurrentDomain.GetAssemblies().Select(a => a.GetType("Triforge.Presentation.Input.InputBindings")).First(t => t != null);
         var front = bindings.GetField("WindowActive", BindingFlags.Public | BindingFlags.Static);
         void Step(string from)
         {
-            if (s_pad == IntPtr.Zero && s_frame == 0)
+            if (steam && s_frame == 0)
+                ProbeSteamPad.Plug(ctx, (b, f) => held.Any(h => h.Button == b && f >= h.From && f <= h.To));
+            else if (s_pad == IntPtr.Zero && s_frame == 0)
             {
                 int at = SDL_JoystickAttachVirtual(1, 6, 21, 0);
                 if (letters && at >= 0)
@@ -105,13 +108,15 @@ internal static class ProbePad
                 TellFocus(!lost);
                 ctx.Log($"pad: {(lost ? "another window in front" : "the game's window in front again")} (SDL's own focus: {SDL_GetKeyboardFocus() != IntPtr.Zero})");
             }
-            if (s_pad == IntPtr.Zero)
+            if (steam)
+                ProbeSteamPad.Step(ctx, s_frame);
+            else if (s_pad == IntPtr.Zero)
                 return;
             bool Held(int b) => held.Any(h => h.Button == b && s_frame >= h.From && s_frame <= h.To);
-            for (int b = 0; b < 21; b++)
+            for (int b = 0; b < 21 && !steam; b++)
                 if (!taps.Contains($":{b}"))   // (ProbeTaps presses that one)
                     SDL_JoystickSetVirtualButton(s_pad, b, (byte)(Held(b) ? 1 : 0));
-            for (int axis = 4; axis <= 5; axis++)   // (a trigger at rest is its axis at the lowest)
+            for (int axis = 4; axis <= 5 && !steam; axis++)   // (a trigger at rest is its axis at the lowest)
                 SDL_JoystickSetVirtualAxis(s_pad, axis, Held(Trigger + axis) ? short.MaxValue : short.MinValue);
             if (s_frame % every == 0)
                 ctx.Log($"pad f{s_frame} {from} in front {front.GetValue(null)} link {Game.Memory.link_x_coord:x},{Game.Memory.link_y_coord:x} held {string.Join(",", held.Where(h => s_frame >= h.From && s_frame <= h.To).Select(h => h.Button))} read {Microsoft.Xna.Framework.Input.GamePad.GetState(0).Buttons}");

@@ -76,6 +76,39 @@ public sealed partial class SpritePalettes
     public void SetAreaColors(Area area, SpriteId type, int palette, IReadOnlyList<int> colors) =>
         SetPlace(0x10000 + (int)area.Id, (int)type, palette, colors);
 
+    /// <summary>
+    /// The colors set for sprites of a type everywhere (<see cref="SetColors(SpriteId, int, IReadOnlyList{int})"/>): 1-15, BGR555, -1 where the
+    /// palette's are kept. Null: none are set.
+    /// </summary>
+    public int[] ColorsSet(SpriteId type, int palette = -1) => Set(s_types, (int)type, palette);
+
+    /// <summary>The same set in a room (<see cref="SetRoomColors"/>); null: none are.</summary>
+    public int[] ColorsSet(Room room, SpriteId type, int palette = -1) =>
+        s_places.TryGetValue(room.Number, out var types) ? Set(types, (int)type, palette) : null;
+
+    /// <summary>The same set in an overworld area (<see cref="SetAreaColors"/>); null: none are.</summary>
+    public int[] ColorsSet(Area area, SpriteId type, int palette = -1) =>
+        s_places.TryGetValue(0x10000 + (int)area.Id, out var types) ? Set(types, (int)type, palette) : null;
+
+    /// <summary>The same of one sprite's own (<see cref="SetColors(Sprite, int, IReadOnlyList{int})"/>); null: it has none.</summary>
+    public int[] ColorsSet(Sprite sprite, int palette = -1) =>
+        s_slots[sprite.Slot] is { } own && sprite.Exists && s_slotTypes[sprite.Slot] == Ram.sprite_type[sprite.Slot]
+            ? Given(own[(palette < 0 ? Of((SpriteId)Ram.sprite_type[sprite.Slot]) : palette) & 7]) : null;
+
+    private int[] Set(Dictionary<int, ushort[][]> types, int type, int palette) =>
+        types.TryGetValue(type, out var own) ? Given(own[(palette < 0 ? Of((SpriteId)type) : palette) & 7]) : null;
+
+    // (as they are set: Make the other way round)
+    private static int[] Given(ushort[] colors)
+    {
+        if (colors == null)
+            return null;
+        var c = new int[15];
+        for (int i = 0; i < 15; i++)
+            c[i] = colors[i + 1] == 0 ? -1 : colors[i + 1] & 0x7fff;
+        return c;
+    }
+
     /// <summary>Every sprite's own colors taken away.</summary>
     public void Clear()
     {
@@ -178,15 +211,20 @@ public sealed partial class SpritePalettes
     // The palettes the game loaded with the last entrance (its room's palette's): the game keeps them from room to
     // room; a room whose sprites take another room's (a boss moved: Game.Rules.Bosses) has those loaded as Link comes in, the
     // others those again.
-    private (int, int, int) s_entrance;
+    private (int, int, int)? s_entrance;
+
+    /// <summary>A state was loaded: Link came into its place by a door of its own.</summary>
+    internal void StateLoaded() => s_entrance = null;
 
     internal void RoomEntered(int room, bool loaded)
     {
+        int from = ModHost.Enemies.SpritePalettesFrom?.Invoke(room) ?? -1;
         if (loaded)
             s_entrance = Triforge.ZeldaGame.Dungeon.SpritePalettesOf(RoomRegistry.Instance.Get(room).Palette);
-        (int, int, int) want = s_entrance;
-        if (ModHost.Enemies.SpritePalettesFrom?.Invoke(room) is int from and >= 0)
-            want = Triforge.ZeldaGame.Dungeon.SpritePalettesOf(from);
+        // (after a state: those its room came back with, or in a room that takes another's those of the room behind the door)
+        s_entrance ??= from < 0 ? (Ram.palette_sp0l, Ram.palette_sp5l, Ram.palette_sp6l)
+            : Triforge.ZeldaGame.Dungeon.SpritePalettesOf(RoomRegistry.Instance.Get(Assets.GetAssetU16(Assets.kEntranceData_rooms_idx, Ram.which_entrance)).Palette);
+        (int, int, int) want = from >= 0 ? Triforge.ZeldaGame.Dungeon.SpritePalettesOf(from) : s_entrance.Value;
         if (want == (Ram.palette_sp0l, Ram.palette_sp5l, Ram.palette_sp6l))
             return;
         (Ram.palette_sp0l, Ram.palette_sp5l, Ram.palette_sp6l) = ((byte)want.Item1, (byte)want.Item2, (byte)want.Item3);

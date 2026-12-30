@@ -144,12 +144,15 @@ internal static class EngineTexts
     public static string Label(Setting s) => IsReset(s) ? OptionsResetLine.Text : Of($"{Base(s)}.label", s.Label, Where(s)).Text;
 
     /// <summary>A setting's help as shown (the current choice's when each has its own), with its note.</summary>
-    public static string Help(Setting s)
+    public static string Help(Setting s) => Help(s, s.Current);
+
+    /// <summary>The same with one of its choices in use.</summary>
+    public static string Help(Setting s, int choice)
     {
         if (IsReset(s))
             return (s.Tab == "VIDEO" ? OptionsResetHelpVideo : OptionsResetHelp).Text;
         string help = s.ChoiceHelp != null
-            ? Of($"{Base(s)}.choicehelp.{s.Current}", s.ChoiceHelp[s.Current], Where(s)).Text
+            ? Of($"{Base(s)}.choicehelp.{choice}", s.ChoiceHelp[choice], Where(s)).Text
             : Of($"{Base(s)}.help", s.Help, Where(s)).Text;
         return s.HelpNote != null ? help + " " + s.HelpNote() : help;
     }
@@ -238,6 +241,20 @@ internal static class EngineTexts
     public static readonly EngineText HairHelp = Add("hair.help", "Only the colors the Super Nintendo can show.", "the hair color picker");
     public static readonly EngineText HairOtherLook = Add("hair.otherlook", "Link's graphics in use have their own colors: his hair keeps them.", "the hair color picker");
 
+    // the colors of Link's clothes (the options' Link's clothes)
+    public static readonly EngineText ClothesTitle = Add("clothes.title", "Link's clothes", "the colors of his clothes: the title");
+    public static readonly EngineText ClothesGreenMail = Add("clothes.green", "Green mail", "the colors of Link's clothes: his first tunic");
+    public static readonly EngineText ClothesBlueMail = Add("clothes.blue", "Blue mail", "the colors of Link's clothes: his second tunic");
+    public static readonly EngineText ClothesRedMail = Add("clothes.red", "Red mail", "the colors of Link's clothes: his third tunic");
+    public static readonly EngineText ClothesTunic = Add("clothes.tunic", "Tunic", "the colors of Link's clothes");
+    public static readonly EngineText ClothesCap = Add("clothes.cap", "Cap", "the colors of Link's clothes");
+    public static readonly EngineText ClothesSleeves = Add("clothes.sleeves", "Sleeves", "the colors of Link's clothes");
+    public static readonly EngineText ClothesPowerGlove = Add("clothes.powerglove", "Power Glove", "the colors of Link's clothes: the item");
+    public static readonly EngineText ClothesTitansMitt = Add("clothes.titansmitt", "Titan's Mitt", "the colors of Link's clothes: the item");
+    public static readonly EngineText ClothesAllOriginal = Add("clothes.original", "All original", "the colors of Link's clothes: a button, puts all the game's colors back");
+    public static readonly EngineText ClothesDone = Add("clothes.done", "Done", "the colors of Link's clothes: the button that closes them");
+    public static readonly EngineText ClothesOtherLook = Add("clothes.otherlook", "Link's graphics in use have their own colors: his clothes keep them.", "the colors of Link's clothes");
+
     // the pause menu
     public static readonly EngineText PauseContinue = Add("pause.continue", "Continue", "the pause menu");
     public static readonly EngineText PauseOptions = Add("pause.options", "Options", "the pause menu");
@@ -319,6 +336,7 @@ internal static class EngineTexts
     public static readonly EngineText SpeedFair = Add("speed.fair", "Playable, with slowdowns", "the speed test: a result");
     public static readonly EngineText SpeedPoor = Add("speed.poor", "Too slow", "the speed test: a result");
     public static readonly EngineText SpeedLine = Add("speed.line", "{0}: {1} of 60 pictures a second at worst, {2} long pauses", "the speed test: a result ({0}: in a word, {1}: pictures a second, {2}: how many long pauses)");
+    public static readonly EngineText SpeedLeftOut = Add("speed.leftout", "Too slow, as {0} is already", "the speed test: a result, a picture quality that was not tried ({0}: the lighter one that was too slow)");
     public static readonly EngineText SpeedCopy = Add("speed.copy", "Copy the details", "the speed test's results: a button");
     public static readonly EngineText SpeedCopied = Add("speed.copied", "The details are copied: paste them where you want.", "the speed test's results");
     public static readonly EngineText SpeedDone = Add("speed.done", "Done", "the speed test's results: a button");
@@ -329,8 +347,10 @@ internal static class EngineTexts
     public static readonly EngineText BenchMine = Add("bench.mine", "Your own", "the benchmarks: those the player made or was given");
     public static readonly EngineText BenchNone = Add("bench.none", "There is no benchmark yet. Mods can bring their own, and you can make one from what you just played.", "the benchmarks, when there are none");
     public static readonly EngineText BenchNew = Add("bench.new", "Make one", "the benchmarks: the title over what makes one");
+    public static readonly EngineText BenchMakeHere = Add("bench.make.here", "Record one from here", "the benchmarks: a button");
+    public static readonly EngineText BenchMakeHereHelp = Add("bench.make.here.help", "Go where a section should begin, then come here: the game makes a new game with your items in that place, and you play it. The file holds only the place, the items and the buttons, so this is the kind a mod can bring.", "the benchmarks: a button's help");
     public static readonly EngineText BenchMakeNow = Add("bench.make.now", "From what you just played", "the benchmarks: a button");
-    public static readonly EngineText BenchMakeNowHelp = Add("bench.make.now.help", "All that you played since you opened the game is there: play the places to measure, then come here. The benchmark editor opens: mark the sections to play, cut out what is not needed, save.", "the benchmarks: a button's help");
+    public static readonly EngineText BenchMakeNowHelp = Add("bench.make.now.help", "All that you played since you opened the game is there: play the places to measure, then come here. The benchmark editor opens: mark the sections to play, cut out what is not needed, save. It is for yourself: moments of the game are in the file.", "the benchmarks: a button's help");
     public static readonly EngineText BenchMake = Add("bench.make", "From a replay file…", "the benchmarks: a button");
     public static readonly EngineText BenchMakeHelp = Add("bench.make.help", "Opens a replay (.tfreplay) in the benchmark editor, one sent with a bug report for example.", "the benchmarks: a button's help");
     public static readonly EngineText BenchForMods = Add("bench.formods", "For mod makers", "the benchmarks: a button");
@@ -463,6 +483,7 @@ internal static class EngineTexts
     public static readonly EngineText OptionsNeedsLine = Add("options.needs.line", "Works only with {0} on.", "the options' help: a line that works with another ({0}: its name)");
     public static readonly EngineText OptionsNeedsFps = Add("options.needs.fps", "Works only with an FPS limit above 60.", "the options' help: Motion smoothing");
     public static readonly EngineText OptionsNeedsMap = Add("options.needs.map", "Works only with the Real world or the Parchment map.", "the options' help: Place names");
+    public static readonly EngineText OptionsAlwaysSo = Add("options.needs.alwaysso", "Parallel Worlds always does this.", "the options' help: a line for what Parallel Worlds does by itself");
     public static readonly EngineText OptionsNeedsWide = Add("options.needs.wide", "Works only with a wide or taller screen.", "the options' help: Wide camera");
     public static readonly EngineText OptionsNeedsWideOnly = Add("options.needs.wideonly", "Works only with a wide screen: see Aspect ratio.", "the options' help: Spread the HUD");
     public static readonly EngineText OptionsChangedNote = Add("options.changed", "Changed: the original game has {0}", "the options' help: a setting not as in the original game ({0}: its choice)");
@@ -511,6 +532,7 @@ internal static class EngineTexts
     public static readonly EngineText HudKeys = Add("hud.keys", "Keys", "a piece of the HUD, its name (options, Video, Move the HUD)");
     public static readonly EngineText HudLife = Add("hud.life", "Life", "a piece of the HUD, its name (options, Video, Move the HUD)");
     public static readonly EngineText HudFloor = Add("hud.floor", "Floor, big bomb", "a piece of the HUD, its name: a dungeon's floor, the big bomb's countdown (options, Video, Move the HUD)");
+    public static readonly EngineText HudPlaceName = Add("hud.placename", "Name of the place", "a piece of the HUD, its name: Parallel Worlds writes there where Link is (options, Video, Move the HUD)");
     public static readonly EngineText HudNotifications = Add("hud.notifications", "Messages of what is found", "a piece of the HUD, its name: the mods' cards at the right (options, Video, Move the HUD)");
     public static readonly EngineText HudItemLine = Add("hud.itemline", "Line of items", "a piece of the HUD, its name: the items in a line while L or R is held");
     public static readonly EngineText HudButtonItems = Add("hud.buttonitems", "Items on L, R and X", "a piece of the HUD, its name (options, Video, Move the HUD)");
@@ -537,6 +559,14 @@ internal static class EngineTexts
     public static readonly EngineText ButtonsReserved = Add("buttons.reserved", "{0} is kept for {1}: choose another input.", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsSet = Add("buttons.set", "{0}: {1}.", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsSwapped = Add("buttons.swapped", "{0}: {1}. {2} gets {3} instead.", "the buttons (options, Controls, Change buttons)");
+    public static readonly EngineText PadLayoutTitle = Add("padlayout.title", "Your controller's buttons", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutWhy = Add("padlayout.why", "A, B, X and Y are not at the same places on every controller. Two presses, and the game knows where yours are.", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutRight = Add("padlayout.right", "Press the button on the right", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutBottom = Add("padlayout.bottom", "Now the one at the bottom", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutRightAgain = Add("padlayout.right.again", "That was another one. Press the button on the right", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutDone = Add("padlayout.done", "Done! This is where the game's buttons are", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutLater = Add("padlayout.later", "Not now", "the question where the controller's buttons are");
+    public static readonly EngineText PadLayoutWhere = Add("padlayout.where", "It can be done later in the options, Controls: Find the button layout.", "the question where the controller's buttons are");
     public static readonly EngineText ButtonsUp = Add("buttons.up", "Up", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsDown = Add("buttons.down", "Down", "the buttons (options, Controls, Change buttons)");
     public static readonly EngineText ButtonsLeft = Add("buttons.left", "Left", "the buttons (options, Controls, Change buttons)");
@@ -697,6 +727,16 @@ internal static class EngineTexts
     public static readonly EngineText FilesReadOnly = Add("files.readonly", "Triforge can read this folder, not write in it.", "the player's files: a folder where no file can be kept");
     public static readonly EngineText FilesNoTaker = Add("files.notaker", "No mod opens this file", "a file given to the game that no mod takes: the card's title");
     public static readonly EngineText FilesUnread = Add("files.unread", "This file could not be read", "a file given to the game: the card's title");
+    public static readonly EngineText FilesNoneWithFolder = Add("files.nonewithfolder", "No {0} file here. Open the folder that holds the files: it can be chosen too.", "the player's files ({0}: the kinds asked for)");
+    public static readonly EngineText FilesTakeFolder = Add("files.takefolder", "Use this folder", "the player's files: the row that chooses the folder open");
+    public static readonly EngineText FilesCount = Add("files.count", "{0} files", "the player's files: beside Use this folder ({0}: how many files it holds)");
+    public static readonly EngineText FilesAFile = Add("files.afile", "A file ({0})", "a phone: what to choose, a file or a folder ({0}: the kinds of files)");
+    public static readonly EngineText FilesAFolder = Add("files.afolder", "A folder", "a phone: what to choose, a file or a folder");
+    public static readonly EngineText FilesNoRoom = Add("files.noroom", "There is not enough room on this device: it needs {0}.", "a file being unpacked ({0}: a size)");
+    public static readonly EngineText FilesLocked = Add("files.locked", "This file has a password. Unpack it yourself, then choose its folder.", "a file being unpacked");
+    public static readonly EngineText FilesInParts = Add("files.inparts", "This file is one part of several. Unpack them yourself, then choose the folder.", "a file being unpacked");
+    public static readonly EngineText FilesDamaged = Add("files.damaged", "This file cannot be unpacked: it is damaged, or of another kind.", "a file being unpacked");
+    public static readonly EngineText FilesNotUnpacked = Add("files.notunpacked", "It could not be unpacked: {0}", "a file being unpacked ({0}: what the system says)");
     public static readonly EngineText HintAbove = Add("hints.above", "Folder above", "the keys' help");
     public static readonly EngineText HintPlaces = Add("hints.places", "Places", "the keys' help");
 

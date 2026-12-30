@@ -13,8 +13,9 @@ language. Any player can do it: a whole language is **one text file** to fill in
 All the files are in [src/Triforge/Languages](https://github.com/Lejiww/Triforge/tree/main/src/Triforge/Languages).
 
 - **Your language is not there**: take `Triforge.pot`, and rename it with the code of your language and `.po` at the end:
-  `es.po` for Spanish, `it.po` for Italian, `pt-BR.po` for the Portuguese of Brazil.
-- **It is there, but not complete or not right**: take its file.
+  `it.po` for Italian, `pl.po` for Polish, `pt-BR.po` for the Portuguese of Brazil.
+- **It is there, but not complete or not right**: take its file. There are Russian (`ru.po`), Simplified Chinese (`zh-CN.po`), Spanish (`es.po`) and
+  the Spanish of Latin America (`es-419.po`).
 
 ## 2. Fill it in
 With [Poedit](https://poedit.net), a free program made for these files, or with any text editor. Each text comes with
@@ -32,8 +33,8 @@ msgstr "Volver a la pantalla de título"
 - Leave empty what you do not know: it is shown in English.
 - Buttons and names of options have little room: short words are best.
 
-The game's menus have the letters of the languages of Europe written as English is, accents included, Turkish's, and Cyrillic.
-In other alphabets (Greek, Japanese...), only the launcher can be translated for now.
+The game's menus have the letters of the languages of Europe written as English is, accents included, Turkish's, Cyrillic, and
+the characters of Simplified Chinese. In other alphabets (Greek, Japanese...), only the launcher can be translated for now.
 
 ## 3. Try it
 Drop your file on the launcher's window: it changes at once, and so do the game's menus the next time you press **Play**.

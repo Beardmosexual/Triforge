@@ -41,6 +41,7 @@ public static class SettingsExport
                 original = g.Setting.Original,
                 restart = g.Setting.NeedsRestart,
                 color = g.Setting.Swatch?.Invoke() is int c and >= 0 ? Bgr555(c) : null,
+                bar = g.Setting.Bar,   // (a scale: a bar and its cursor)
                 cards = g.Setting.Cards ? Ui.EngineTexts.PresetWords.Select(w => w.Original).ToArray() : null,   // (all its choices shown, a few words under each)
                 missing = g.Setting.Has is { } has ? Enumerable.Range(0, g.Setting.Choices.Length).Where(i => !has(i)).ToArray() : null,
             }).ToArray(),
@@ -48,7 +49,8 @@ public static class SettingsExport
         File.WriteAllText(path, JsonSerializer.Serialize(new { tabs }, s_json));
     }
 
-    /// <summary>Stores choices given as "TAB/key=choice" (the tab's name, the line's key, the choice's number); the problems, if any.</summary>
+    /// <summary>Stores choices given as "TAB/key=choice" (the tab's name, the line's key, the choice's number, or its name
+    /// where the list is not always the same: the screen's sizes); the problems, if any.</summary>
     public static IReadOnlyList<string> Set(IEnumerable<string> changes)
     {
         SettingsStore.Load();
@@ -56,13 +58,15 @@ public static class SettingsExport
         foreach (string c in changes)
         {
             int eq = c.LastIndexOf('='), slash = c.IndexOf('/');
-            if (eq < 0 || slash < 0 || slash > eq || !int.TryParse(c.AsSpan(eq + 1), out int choice))
+            if (eq < 0 || slash < 0 || slash > eq)
             {
                 problems.Add($"not understood: {c}");
                 continue;
             }
             string tab = c[..slash], key = c[(slash + 1)..eq];
             var s = GameSettings.All.FirstOrDefault(x => x.Tab == tab && x.Key == key && Shown(x));
+            if (!int.TryParse(c.AsSpan(eq + 1), out int choice))
+                choice = s == null ? -1 : Array.IndexOf(s.Choices, c[(eq + 1)..]);
             if (s == null || choice < 0 || choice >= s.Choices.Length)
             {
                 problems.Add($"no such choice: {c}");

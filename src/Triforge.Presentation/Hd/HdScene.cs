@@ -26,6 +26,9 @@ internal static class HdScene
     public static int Width, Height;
     /// <summary>World position (Super Nintendo pixels) of the picture's top-left pixel (the picture's camera).</summary>
     public static float WorldLeft, WorldTop;
+    /// <summary>The same for what drifts over the ground, clouds and waves: a map of a region at its place in it.</summary>
+    public static float DriftLeft => (WorldLeft + ZeldaRtl.RegionX) % 4096;
+    public static float DriftTop => (WorldTop + ZeldaRtl.RegionY) % 4096;
     /// <summary>The game frame of the scene, and the place it shows (a room, or 0x10000 + an area): the flames' light is
     /// smoothed from one frame to the next in the same place (HdPrep), started afresh in another.</summary>
     public static int Frame, Place;
@@ -303,7 +306,8 @@ internal static class HdScene
         // area that looks like them too; and the grove of the Master Sword among them (none once it is taken)
         LostWoods = Outdoors && ((byte)overlay_index is 0x9d or 0x9e || area == 0x80 && dungeon_room_index == 0x180);
         // As OverworldOverlay_HandleRain decides it (the story's rain rule: mods may turn it off or on).
-        Raining = Outdoors && (area == 0x70 || GameHost.StoryAnswer(GameHost.kStoryRain, GameHost.Story.WorldStep() < 2)) && (Get_save_ow_event_info(0x70) & 0x20) == 0
+        // (Parallel Worlds moves its other world's snow by the same rule: no drops into it)
+        Raining = Outdoors && (ParallelWorlds.On ? ParallelWorlds.Rains() && !DarkWorld : area == 0x70 || GameHost.StoryAnswer(GameHost.kStoryRain, GameHost.Story.WorldStep() < 2)) && (Get_save_ow_event_info(0x70) & 0x20) == 0
             && !(SkyFx.HideGameRain && GameRainHidden());   // a mod's rain instead (the HD atmosphere's: its own drops)
         Frame = frame;
         StormNight = Ambience && Indoors && cur_palace_index_x2 == 0xff && lights
@@ -326,7 +330,7 @@ internal static class HdScene
             s_chestsLeft.Clear();
             s_chestsLeft.UnionWith(s_chestTiles);
         }
-        UpdateTiles(waterHere, Chests);
+        UpdateTiles(ppu, waterHere, Chests);
         HasWater = false;
         WaterPixels = 0;
         WaterColors.Clear();
@@ -339,7 +343,7 @@ internal static class HdScene
             if (HasWater && reflections)
                 FindMirrors(ppu);
             if (HasWater)
-                FindRipples();
+                FindRipples(ppu);
         }
         Shadows.Clear();
         if (lights)
@@ -368,7 +372,7 @@ internal static class HdScene
     }
 
     // The tiles under the picture: those the rows show (water) and the picture's own place (chests).
-    private static void UpdateTiles(bool water, bool chests)
+    private static void UpdateTiles(Ppu ppu, bool water, bool chests)
     {
         int left = int.MaxValue, top = int.MaxValue, right = int.MinValue, bottom = int.MinValue;
         void Cover(float x0, float x1, float y0, float y1)
@@ -405,8 +409,7 @@ internal static class HdScene
                 uint t = 0;
                 if (water)
                 {
-                    int attr = Indoors ? RoomTileAttr(wx, wy) : OwExtTilemap.TileAttr(wx, wy);
-                    t = attr == 0x08 ? 2u : attr == 0x09 ? 1u : 0u;
+                    t = (uint)System.Math.Max(0, Indoors ? RoomWater(ppu, wx, wy) : OwExtTilemap.WaterShown(wx, wy));
                 }
                 if (chests && IsChest(wx, wy))
                     t |= 0xff00;
@@ -428,8 +431,65 @@ internal static class HdScene
     private static int TileAt(float wx, float wy)
     {
         int tx = (int)System.Math.Floor(wx / 8) - TileLeft, ty = (int)System.Math.Floor(wy / 8) - TileTop;
-        return (uint)tx < (uint)TileColumns && (uint)ty < (uint)TileRows ? (int)Tiles[ty * TileColumns + tx] : 0;
+        int t = (uint)tx < (uint)TileColumns && (uint)ty < (uint)TileRows ? (int)Tiles[ty * TileColumns + tx] : 0;
+        return (t & 0xff) == OwExtTilemap.kNotWater ? t & ~0xff : t;   // (only the shaders tell a fall from the ground)
     }
+
+    // How deep the water that shows on a room's tile is (2, 1 shallow; 0: none). A room can lay its water under all of its
+    // floor (Parallel Worlds' Nayru's Bay): it shows through the holes of the floor alone. Or over all of it, a tint on a
+    // room under water: that stays as the game draws it, the floor is walked on.
+    private static int RoomWater(Ppu ppu, int wx, int wy)
+    {
+        if (RoomTiles.Attr(wx, wy, 0) is not (0x08 or 0x09) && RoomTiles.Attr(wx, wy, 0x1000) is 0x08 or 0x09
+            && (FloorSolid(ppu) ? FloorFills(ppu, wx, wy) : WaterLevel.Shows(wx, wy) && UnderWater(wx, wy)))
+            return 0;
+        return RoomTileAttr(wx, wy) switch { 0x08 => 2, 0x09 => 1, _ => 0 };
+    }
+
+    private static readonly Dictionary<(int, int), bool> s_underWater = new();
+    private static int s_underWaterFrame = -1;
+
+    // The room there is one under water: what its water lies over is still played on - pits, spikes, ledges to jump down.
+    // (No pool of the game's has any of them under it.)
+    private static bool UnderWater(int wx, int wy)
+    {
+        if (s_underWaterFrame != Frame)
+            s_underWater.Clear();
+        s_underWaterFrame = Frame;
+        var room = (wx >> 9, wy >> 9);
+        if (!s_underWater.TryGetValue(room, out bool under))
+        {
+            for (int i = 0; i < 4096 && !under; i++)
+            {
+                int x = (room.Item1 << 9) + (i & 63) * 8, y = (room.Item2 << 9) + (i >> 6) * 8;
+                under = RoomTiles.Attr(x, y, 0x1000) is 0x08 or 0x09
+                    && RoomTiles.Attr(x, y, 0) is 0x20 or 0x0d or 0x44 or >= 0x28 and <= 0x2b;
+            }
+            s_underWater[room] = under;
+        }
+        return under;
+    }
+
+    // The lower background (BG2) is mixed with nothing: what it draws hides the upper one's water. (The swamp palace's
+    // is mixed with it: its water is seen over its floor.)
+    private static bool FloorSolid(Ppu ppu) => (ppu.mathEnabled & 2) == 0;
+
+    // Some water in sight is the lower background's own.
+    private static bool LowerWater()
+    {
+        for (int ty = 0; ty < TileRows; ty++)
+            for (int tx = 0; tx < TileColumns; tx++)
+                if ((Tiles[ty * TileColumns + tx] & 0xff) != 0
+                    && RoomTiles.Attr((TileLeft + tx) * 8, (TileTop + ty) * 8, 0) is 0x08 or 0x09)
+                    return true;
+        return false;
+    }
+
+    private static readonly ushort[] s_floorColors = new ushort[64];
+
+    // The lower background has no hole on the tile.
+    private static bool FloorFills(Ppu ppu, int wx, int wy) =>
+        ppu.TileColorsAt(1, wx, wy, s_floorColors) && System.Array.IndexOf(s_floorColors, (ushort)0) < 0;
 
     // Room tile attribute at a world position: water on either level counts (TileDetection_Execute's table).
     private static int RoomTileAttr(int wx, int wy)
@@ -467,9 +527,9 @@ internal static class HdScene
         // the pots not in the game's table yet, from its list (as Dungeon_LoadObjectAttribute writes them there): the gold of
         // their rims lit up as fires while Link came in, by a fall above all
         n = dung_misc_objs_index >> 1;
-        for (int i = 0; i < n && i < 32; i++)
+        for (int i = 0; i < n && i < ObjectSlots.End; i++)
         {
-            if ((Get_dung_replacement_tile_state(i) & 0xf0) == 0x30)
+            if ((ObjectSlots.State(i) & 0xf0) == 0x30)
                 continue;
             int j = (Get_dung_object_tilemap_pos(i) & 0x3fff) >> 1;
             foreach (int t in (System.ReadOnlySpan<int>)[j, j + 1, j + 64, j + 65])
@@ -527,7 +587,7 @@ internal static class HdScene
                         else if (layer == 1) bg2++;
                     }
             }
-            WaterOnBg1 = bg1 > bg2;
+            WaterOnBg1 = bg1 > bg2 || FloorSolid(ppu) && !LowerWater();
         }
         for (int row = 0; row < Height; row++)
         {
@@ -758,8 +818,8 @@ internal static class HdScene
             return s_last;   // (the pixels of a tile are asked for one after the other)
         if (!s_waterPixels.TryGetValue(key, out var tile))
         {
-            int attr = !Indoors ? OwExtTilemap.TileAttr(wx, wy) : InThisRoom(wx, wy) ? RoomTileAttr(wx, wy) : -1;
-            s_waterPixels[key] = tile = (WaterPixels8x8(ppu, wx, wy, attr), attr == 0x08 ? 2 : attr == 0x09 ? 1 : 0);
+            int shown = !Indoors ? OwExtTilemap.WaterShown(wx, wy) : InThisRoom(wx, wy) ? RoomWater(ppu, wx, wy) : -1;
+            s_waterPixels[key] = tile = (WaterPixels8x8(ppu, wx, wy, shown), shown is 1 or 2 ? shown : 0);
         }
         s_lastTile = key;
         s_last = tile;
@@ -772,12 +832,14 @@ internal static class HdScene
 
     // A tile past the picture's edges, as HdPrep.fx reads those on it: a water tile is all water, another where it shows
     // the water's colors. Where nothing is known the water goes on.
-    private static ulong WaterPixels8x8(Ppu ppu, int wx, int wy, int attr)
+    private static ulong WaterPixels8x8(Ppu ppu, int wx, int wy, int shown)
     {
-        if (attr == -1)
+        if (shown == -1)
             return ulong.MaxValue;
+        if (shown == OwExtTilemap.kNotWater)
+            return 0;
         // (in a room, a tile at the water's edge holds the pool's rim too)
-        if (attr is 0x08 or 0x09 && !(Indoors && RoomEdge(wx, wy)))
+        if (shown != 0 && !(Indoors && RoomEdge(wx, wy)))
             return ulong.MaxValue;
         if (!ppu.TileColorsAt(Indoors && WaterOnBg1 ? 0 : 1, wx, wy, s_tileColors))
             return ulong.MaxValue;
@@ -840,26 +902,26 @@ internal static class HdScene
     /// <summary>A mod's shader draws them, whatever the player's water is.</summary>
     public static bool WantsRipples;
 
-    private static void FindRipples()
+    private static void FindRipples(Ppu ppu)
     {
         Ripples.RemoveAll(r => Frame - r.Born is < 0 or >= kRippleFrames);
         if (Config.Instance.EnhWaterStyle != 1 && !WantsRipples)
             return;
         if (link_z_coord is 0 or >= 0xff00)
-            Ripple(0, link_x_coord + 8, link_y_coord + 20, 1f);
+            Ripple(ppu, 0, link_x_coord + 8, link_y_coord + 20, 1f);
         for (int i = 0; i <= ExtSpriteSlots.Last; i++)
             if (sprite_state[i] != 0 && sprite_z[i] == 0 && !ExtSpriteSlots.IsMods(i))
-                Ripple(1 + i, Sprite.Sprite_GetX(i) + 8, Sprite.Sprite_GetY(i) + 12, 0.7f);
+                Ripple(ppu, 1 + i, Sprite.Sprite_GetX(i) + 8, Sprite.Sprite_GetY(i) + 12, 0.7f);
     }
 
-    private static void Ripple(int who, int x, int y, float strength)
+    private static void Ripple(Ppu ppu, int who, int x, int y, float strength)
     {
         var last = s_rippleLast[who];
         int went = System.Math.Abs(x - last.X) + System.Math.Abs(y - last.Y), since = Frame - last.Frame;
         if (since is >= 0 && since < (went >= 12 ? 6 : 70))
             return;
         s_rippleLast[who] = (x, y, Frame);
-        if (since is > 90 or < 0 || went > 64 || (Indoors ? RoomTileAttr(x, y) : OwExtTilemap.TileAttr(x, y)) is not (0x08 or 0x09))
+        if (since is > 90 or < 0 || went > 64 || (Indoors ? RoomWater(ppu, x, y) == 0 : OwExtTilemap.TileAttr(x, y) is not (0x08 or 0x09)))
             return;   // (just come, or not in the water)
         if (Ripples.Count >= kMaxRipples)
             Ripples.RemoveAt(0);

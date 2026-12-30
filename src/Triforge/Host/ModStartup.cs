@@ -41,6 +41,8 @@ public sealed class ModStartup
     public void Start()
     {
         _mainThreadId = Environment.CurrentManagedThreadId;
+        Api.ScreenCopy.Encoder = (to, pixels, w, h) => ImageFiles.WritePng(to, pixels, w, h);
+        Api.ModImage.Encoder = (to, pixels, w, h) => ImageFiles.WritePng(to, pixels, w, h, alpha: true);
         Api.ModImage.Decoder = stream => OnMainThread(() =>
         {
             using var tex = Texture2D.FromStream(_gd, stream);

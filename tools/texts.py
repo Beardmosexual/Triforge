@@ -211,6 +211,15 @@ def write(path, header, texts, done):
             f.write('\n#. ' + where + '\nmsgid ' + quote(t) + '\nmsgstr ' + quote(done.get(t, '')) + '\n')
 
 
+def letters():
+    """The letters the game's fonts have (Content/Fonts/*.spritefont): those of its menus' text, a Chinese one's too."""
+    out = set()
+    for name in ('LoadingText', 'HanText'):
+        with open(os.path.join(ROOT, 'src', 'Triforge', 'Content', 'Fonts', name + '.spritefont'), encoding='utf-8-sig') as f:
+            for a, b in re.findall(r'<Start>&#(\d+);</Start><End>&#(\d+);</End>', f.read()): out.update(map(chr, range(int(a), int(b) + 1)))
+    return out
+
+
 def holes(t): return re.findall(r'\{\d+(?::[^{}]*)?\}', t)
 
 
@@ -240,6 +249,8 @@ def main():
         print(f'{name}: {len(texts) - missing} translated, {missing} to do' + (f', {len(wrong)} whose {{0}} are not the English ones' if wrong else ''))
         for t in wrong: print('   ', repr(t), '->', repr(done[t]))
         bad += len(wrong)
+        lost = {c for t, where in texts if where != 'the launcher' for c in done.get(t, '') if c > ' '} - letters()
+        if lost: print(f'    letters the game has no font for: {"".join(sorted(lost))} (Chinese ones: python tools/han_fonts.py)')
         if not check: write(os.path.join(FOLDER, name), header, texts, done)
     sys.exit(1 if bad else 0)
 

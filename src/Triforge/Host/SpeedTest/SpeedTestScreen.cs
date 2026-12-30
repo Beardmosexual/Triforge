@@ -55,10 +55,12 @@ internal sealed class SpeedTestScreen : UiScreen
             return;
         var device = _test.Device;
         Close();
-        string details = JsonSerializer.Serialize(new { test = kVersion, device, results = _test.Results }, s_json);
+        string details = JsonSerializer.Serialize(new { test = kVersion, device, tooSlow = _test.TooSlow, results = _test.Results }, s_json);
         try { File.WriteAllText(Path.Combine(GameFolders.Profile, FileName), details); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GameLog.Log($"[SPEED] the results were not kept: {ex.Message}"); }
-        Tell(device, _test.Results, details, copied: false);
+        // (a set left out in one place goes with the lighter one that was too slow there)
+        int played = _test.Options.TakeWhile(o => o != _test.TooSlow).Count() + 1;
+        Tell(device, _test.Options.Select((o, i) => (Name(o), i < played ? Verdict(_test.Results.Where(r => r.Options == o).ToList()) : EngineTexts.SpeedLeftOut.Format(Name(_test.TooSlow)))).ToArray(), details, copied: false);
     }
 
     private void Guarded(Action step)
@@ -105,18 +107,17 @@ internal sealed class SpeedTestScreen : UiScreen
         double fps = r.Min(x => x.Fps), speed = r.Min(x => x.Speed);
         int pauses = r.Sum(x => x.Pauses);
         // (a long pause in a place now and then is the system's, not the options': a run that has no more than one in each is a good one)
-        string word = fps >= 57 && speed >= 98 && r.All(x => x.Pauses <= 1) ? EngineTexts.SpeedGood : fps >= 40 && speed >= 90 ? EngineTexts.SpeedFair : EngineTexts.SpeedPoor;
+        string word = fps >= 57 && speed >= 98 && r.All(x => x.Pauses <= 1) ? EngineTexts.SpeedGood : fps >= SpeedTest.PlayableFps && speed >= SpeedTest.PlayableSpeed ? EngineTexts.SpeedFair : EngineTexts.SpeedPoor;
         return EngineTexts.SpeedLine.Format(word, Math.Round(fps), pauses);
     }
 
-    private static void Tell(DeviceInfo d, IReadOnlyList<SpeedTest.Result> results, string details, bool copied)
+    private static void Tell(DeviceInfo d, (string, string)[] lines, string details, bool copied)
     {
         string about = string.Join("\n", new[] { d.Device, $"{d.Processor}, {d.Cores} cores{(d.CoreSpeeds == "" ? "" : $" ({d.CoreSpeeds})")}, {d.MemoryGB} GB", d.Graphics, d.System }.Where(s => s != ""));
-        var lines = results.GroupBy(r => r.Options).Select(g => (Name(g.Key), Verdict(g.ToList()))).ToArray();
         UiScreens.Open(new ConfirmScreen(new Question(EngineTexts.SpeedTitle, copied ? $"{about}\n\n{EngineTexts.SpeedCopied}" : about, lines, EngineTexts.SpeedCopy, EngineTexts.SpeedDone), () =>
         {
             Clipboard.Text = details;
-            Tell(d, results, details, copied: true);
+            Tell(d, lines, details, copied: true);
         }));
     }
 }

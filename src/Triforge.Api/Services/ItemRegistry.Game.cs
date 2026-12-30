@@ -35,11 +35,16 @@ public sealed partial class ItemRegistry
     // the Y items in the menu's order
     internal static readonly ItemId[] kYItems = Array.ConvertAll((ItemId[])Enum.GetValues(typeof(ItemId)), x => x).AsSpan(1).ToArray();
 
+    // The shovel that is no flute (CodeDifference.ShovelHasItsPlace): no ItemId of the game's; the menu's place 16, which has no bottle then.
+    internal const ItemId kShovel = (ItemId)21;
+    private static int PlaceOf(ItemId item) => (int)(item == kShovel ? ItemId.Bottle : item);
+
     /// <summary>The level of a Y item, as the game file keeps it (0: not owned; bow 1-4, boomerang 1-2, mushroom 1 / powder 2, shovel 1 / flute 2-3...).</summary>
     internal int Level(ItemId item) => item switch
     {
         ItemId.None => 0,
         ItemId.Bottle => HasBottle() ? 1 : 0,
+        kShovel => g_ram[0xF34F],
         _ => g_ram[0xF340 + (int)item - 1],
     };
 
@@ -82,6 +87,7 @@ public sealed partial class ItemRegistry
         (ItemId.Hammer, _) => "Magic hammer",
         (ItemId.Flute, 1) => "Shovel",
         (ItemId.Flute, _) => "Flute",
+        (kShovel, _) => "Shovel",
         (ItemId.BugNet, _) => "Bug-catching net",
         (ItemId.Book, _) => "Book of Mudora",
         (ItemId.Bottle, _) => "Bottle",
@@ -99,6 +105,8 @@ public sealed partial class ItemRegistry
         {
             if (ModItemRegistry.Instance.Equipped != null || hud_cur_item is 0 or > 20)
                 return (ItemId.None, 0);
+            if (Hud.ShovelOnY)
+                return (kShovel, 0);
             var item = (ItemId)hud_cur_item;
             return (item, item == ItemId.Bottle ? link_item_bottle_index : 0);
         }
@@ -110,7 +118,7 @@ public sealed partial class ItemRegistry
             return false;
         if (ModItemRegistry.Instance.Equipped != null)
             ModItemRegistry.Instance.Equip(null);
-        Hud.EquipItem((int)item, bottle);
+        Hud.EquipItem(PlaceOf(item), bottle);
         return true;
     }
 
@@ -168,17 +176,21 @@ public sealed partial class ItemRegistry
     // ---------------------------------------------------------------- pictures
 
     internal ModImage Icon(ItemId item, int bottle = 0) =>
-        item == ItemId.Bottle ? Picture(Hud.BottleTiles(Bottle(bottle))) : Picture(Hud.IconTiles((int)item));
+        item == ItemId.Bottle ? Picture(Hud.BottleTiles(Bottle(bottle))) : item == kShovel ? IconAt(item, Level(item)) : Picture(Hud.IconTiles((int)item));
 
     internal ModImage HudItemIcon(int hudItem) => Picture(Hud.IconTiles(hudItem));
 
     /// <summary>An item's name in the menu's letters, on their own color.</summary>
-    internal ModImage HudItemName(int hudItem) => Picture(Hud.NameTiles(hudItem), 8, 2);
+    internal ModImage HudItemName(int hudItem) => Picture(Hud.NameTiles(hudItem), 16 / Hud.NameRows, Hud.NameRows);
 
-    internal ModImage IconAt(ItemId item, int level) => Picture(Hud.IconTiles((int)item, level));
+    internal ModImage HudLineIcon(int hudItem) => Picture(Hud.LineIcon(hudItem));
+
+    internal ModImage IconAt(ItemId item, int level) => Picture(TilesAt(item, level));
+
+    private static ushort[] TilesAt(ItemId item, int level) => item == kShovel ? Hud.ShovelTiles(level > 0) : Hud.IconTiles((int)item, level);
 
     internal ModImage IconFromData(ItemId item, int level) =>
-        item == ItemId.Bottle ? Picture(Hud.BottleTiles(level), 2, 2, true) : Picture(Hud.IconTiles((int)item, level), 2, 2, true);
+        item == ItemId.Bottle ? Picture(Hud.BottleTiles(level), 2, 2, true) : Picture(TilesAt(item, level), 2, 2, true);
 
     internal ModImage IconFromData(Equipment e, int level) => Picture(Hud.EquipmentTiles((int)e, level), 2, 2, true);
 
@@ -190,8 +202,10 @@ public sealed partial class ItemRegistry
         ? Picture(Hud.PendantTiles(System.Numerics.BitOperations.Log2((uint)p.Bit), Owns(p)))
         : Picture(Hud.CrystalTiles(Owns(p)), 2, 1);
 
+    private ModImage Counter(ushort[] tiles, int columns) => Picture(tiles, columns, tiles.Length / columns);   // (Parallel Worlds': higher)
+
     /// <summary>The HUD's rupee, as by the rupee counter. 8 x 8.</summary>
-    public ModImage RupeeIcon => Picture(Hud.RupeeTiles, 1, 1);
+    public ModImage RupeeIcon => Counter(Hud.RupeeTiles, 1);
 
     /// <summary>
     /// A rupee as the game draws it lying on the ground (8 x 16): green, blue (5) or red (20), from the sprite graphics
@@ -206,13 +220,13 @@ public sealed partial class ItemRegistry
     }
 
     /// <summary>The HUD's bomb, as by the bomb counter. 16 x 8.</summary>
-    public ModImage BombIcon => Picture(Hud.BombTiles, 2, 1);
+    public ModImage BombIcon => Counter(Hud.BombTiles, 2);
 
     /// <summary>The HUD's arrow, as by the arrow counter (silver with the silver bow). 16 x 8.</summary>
-    public ModImage ArrowIcon => Picture(Hud.ArrowTiles(Level(ItemId.Bow) >= 3), 2, 1);
+    public ModImage ArrowIcon => Counter(Hud.ArrowTiles(Level(ItemId.Bow) >= 3), 2);
 
     /// <summary>The HUD's small key, as by the key counter. 8 x 8.</summary>
-    public ModImage KeyIcon => Picture(Hud.KeyTiles, 1, 1);
+    public ModImage KeyIcon => Counter(Hud.KeyTiles, 1);
 
     /// <summary>One of Link's hearts as at the top of the screen, whole or empty, in the color asked. 8 x 8.</summary>
     /// <param name="color">Its color.</param>
@@ -317,8 +331,8 @@ public sealed partial class ItemRegistry
         ushort[] tiles = picture switch
         {
             MenuPicture.RedPendant => Hud.PendantTiles(0, true), MenuPicture.BluePendant => Hud.PendantTiles(1, true), MenuPicture.GreenPendant => Hud.PendantTiles(2, true),
-            MenuPicture.Map => new ushort[] { 0x28de, 0x28df, 0x28ee, 0x28ef }, MenuPicture.Compass => new ushort[] { 0x24bf, 0x64bf, 0x2ccf, 0x6ccf },
-            MenuPicture.BigKey => new ushort[] { 0x28d6, 0x68d6, 0x28e6, 0x28e7 }, _ => Hud.HeartPieceTiles(3).ToArray(),
+            MenuPicture.Map => Hud.DungeonThingTiles(0) ?? new ushort[] { 0x28de, 0x28df, 0x28ee, 0x28ef }, MenuPicture.Compass => Hud.DungeonThingTiles(1) ?? new ushort[] { 0x24bf, 0x64bf, 0x2ccf, 0x6ccf },
+            MenuPicture.BigKey => Hud.DungeonThingTiles(2) ?? new ushort[] { 0x28d6, 0x68d6, 0x28e6, 0x28e7 }, _ => Hud.HeartPieceTiles(3).ToArray(),
         };
         if (picture == MenuPicture.Heart)
             tiles[3] = (ushort)(tiles[2] ^ 0x4000);   // (its fourth quarter as the third, turned round)

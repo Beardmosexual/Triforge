@@ -5,7 +5,7 @@
 R=$(cd "$(dirname "$0")/../.." && pwd)
 T=${TF_AUTOTEST:-$R/local/tf_autotest}
 cd "$R"
-dotnet build tools/ZeldaDiff -c Debug 2>&1 | grep -E " error |rror\(s\)" && exit 1
+dotnet build tools/ZeldaDiff -c Debug 2>&1 | grep -E " error |rror\(s\)" && { echo "STOP: ZeldaDiff was not built (a launcher or a game of the Debug build still running?): nothing was run, the reg_*.txt there are old"; exit 1; }
 rm -rf "$T/zd" "$T"/reg_*.txt && mkdir -p "$T" && cp -r tools/ZeldaDiff/bin/Debug/net9.0 "$T/zd"
 run() { "$T/zd/ZeldaDiff.exe" "$@" > "$T/reg_$(echo "$@" | tr -d ' -').txt" 2>&1; }
 for n in 1 2 3 4 5 6 7 8 9 10 11 12 13; do

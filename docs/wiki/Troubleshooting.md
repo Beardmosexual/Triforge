@@ -25,14 +25,13 @@ The programs are not signed, and SmartScreen warns about an unknown program the 
 then "Run anyway". Check your download first if you are unsure of it: see
 [Installing](Installing#checking-the-download).
 
-### The game says "Triforge starts from its launcher"
+### Triforge.exe opens the launcher, not the game
 
-The game was started alone (`Triforge.exe`, or `Triforge` on Linux and macOS). It does not play that way: it plays
-a profile, which the launcher gives it. Press **Open the launcher** in the message, or start
-the launcher yourself: the shortcut or `Launcher\TriforgeLauncher.exe` on Windows, `Launcher/TriforgeLauncher` on
-Linux, the application on macOS.
+The game plays a profile, which the launcher gives it. Started alone (`Triforge.exe`, or `Triforge` on Linux and macOS), it opens the
+launcher: press **Play** there. To go straight into a profile from a shortcut, see
+[Playing it from Steam, or from a shortcut](Profiles#playing-it-from-steam-or-from-a-shortcut).
 
-If the message adds "The launcher is missing", a part of Triforge was removed: install or unpack it again, whole.
+If it says "the launcher is missing", a part of Triforge was removed: install or unpack it again, whole.
 
 ### The launcher says "The game's files are missing."
 
@@ -61,7 +60,8 @@ Play was pressed while the game started from this launcher is still open. Close 
 "This ROM is not one Triforge knows" means the file's contents are not those of a version Triforge knows.
 
 1. Check that the file is an unmodified ROM of a playable version: see
-   [Supported game versions](Supported-Game-Versions). A patched, translated or changed ROM is another file.
+   [Supported game versions](Supported-Game-Versions). A patched, translated or changed ROM is another file
+   (one is played: [Parallel Worlds](Parallel-Worlds), by its patch).
 2. Check that the file is the ROM itself, ending in `.sfc` or `.smc`, and not an archive holding it.
 3. Compare its SHA-1 with the list in [Supported game versions](Supported-Game-Versions#checking-a-roms-sha-1-yourself).
 
@@ -162,7 +162,8 @@ Game files that were replaced can be brought back from a profile's backups: see
 If the game is slow, or its sound breaks up, the options (SYSTEM, **Speed test**) tell what your device can run. The game plays three
 places by itself in full screen for about two minutes, each full of enemies, shots and blasts: with each **Picture
 quality** (Fast, Balanced, Beautiful), and with Beautiful in the widest picture (21:9, taller screen; not on a phone held upright, which has none). Your own game
-waits and comes back as it was; nothing is saved over it. Back gives the test up.
+waits and comes back as it was; nothing is saved over it. Back gives the test up. On a device with 3 GB of memory or less, what is heavier than a choice
+already too slow is not played: it says so in the results.
 
 The results say how many pictures a second were drawn and how many long pauses there were (the sound breaks up at each of them).
 **Copy the details** copies all that was measured as text, with the speed of the game and how long a picture takes.

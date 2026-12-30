@@ -113,10 +113,7 @@ public sealed partial class Notifications
         if (s_cards.Count == 0 || !HudShown)
             return;
         float s = p.S, right = p.GameView.Right - 10 * s, y = p.GamePoint(0, HudPlaces.Under(46)).Y;
-        // a narrow picture (4:3, a phone's): the card of an achievement reaches these; they go down under it as it comes, and back
-        var ach = AchievementToast.Place;
-        if (!ach.IsEmpty && right - 310 * s < ach.Right + 8 * s)
-            y = p.UnderAchievement(y);
+        y = p.UnderAchievement(y, right - 310 * s, right);   // the card of an achievement shows there too: they go down under it as it comes, and back
         foreach (var c in s_cards.ToArray())
         {
             float two = 18 * s + p.LineHeight(UiTextSize.Normal) + p.LineHeight(UiTextSize.Small);

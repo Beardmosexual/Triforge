@@ -7,13 +7,13 @@
 public sealed record Kind : IEquatable<EffectPreviews.Kind>
 ```
 
-What a picture shows, and where to play for it.
+What a picture shows, and where to play for it (null: only its scene shows it).
 
 **Constructors**
 
 | Member | What it does |
 |---|---|
-| `Kind(string Name, string Where)` | What a picture shows, and where to play for it. |
+| `Kind(string Name, string Where)` | What a picture shows, and where to play for it (null: only its scene shows it). |
 
 **Properties**
 

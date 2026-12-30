@@ -10,7 +10,7 @@ The launcher's **Game data** page (menu on the left) lists every game data you h
 |---|---|
 | **Name** | Its name. At first "A Link to the Past (USA)", with the version's own name in the brackets. |
 | **Version** | The version of the game, or what kind of game data it is (see [Projects](#projects)). |
-| **Language** | The language code of its texts: US, DE, FR, FR-C, EN, JA. |
+| **Language** | The language of its texts: English, German, French, Japanese... |
 | **Profiles** | The profiles that play it. |
 | **Added** | When it was added. |
 | **Size** | The size of the data file. |
@@ -29,6 +29,9 @@ Each game data is kept in its own folder in `LauncherData\roms\`. What that fold
 The files accepted and the answers to a refused ROM are the same as at the first start: see
 [First start and your ROM](First-Start-and-Your-ROM#which-files-are-accepted).
 
+[Parallel Worlds](Parallel-Worlds), a whole new adventure made by fans, is added the same way: its authors' patch in place of the ROM,
+once your USA ROM is there.
+
 Giving a ROM that was added already adds nothing: the launcher says "Already there:" with its name.
 
 ## Several versions side by side
@@ -46,7 +49,8 @@ To change it:
 1. Open the profile's page.
 2. Click **Game data** and choose another one in the list.
 
-A profile's game files stay with the profile when its game data changes.
+A profile's game files stay with the profile when its game data changes. Parallel Worlds is another game: it has its own game files
+in the profile.
 
 When a profile has no game data chosen (a new profile, an imported one, or one whose game data was removed), Play
 decides:

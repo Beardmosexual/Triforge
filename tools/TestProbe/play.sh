@@ -11,7 +11,7 @@
 # The test copy of the game is $T (default local/tf_autotest), made on the first run from the Debug build; the manual
 # test copy is $U (found by tools/usercopy.sh). The game runs hidden and silent (tools/run-hidden.ps1).
 R=$(cd "$(dirname "$0")/../.." && pwd)
-B=$R/src/Triforge/bin/${TF_CONFIG:-Debug}/net9.0   # TF_CONFIG=Release: the optimized game (mods from the Debug build)
+B=${TF_BUILD:-$R/src/Triforge/bin/${TF_CONFIG:-Debug}/net9.0}   # TF_CONFIG=Release: the optimized game (mods from the Debug build)
 MB=$R/src/Triforge/bin/Debug/net9.0
 T=${TF_AUTOTEST:-$R/local/tf_autotest}
 . "$R/tools/usercopy.sh"

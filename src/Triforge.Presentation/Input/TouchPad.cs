@@ -12,7 +12,7 @@ using Triforge.Engine.Settings;
 namespace Triforge.Presentation.Input;
 
 /// <summary>
-/// The SNES controller drawn over the game on a touch screen (Android): the cross on the left, A B X Y on the right,
+/// The SNES controller drawn over the game on a touch screen (Android): the cross (or a round stick) on the left, A B X Y on the right,
 /// L and R above them, Select, Start and the menu at the top corners (nothing over the middle of the picture). Its
 /// buttons count as a controller's (<see cref="InputBindings.ControllerBits"/>). When it shows, how clear, how big and
 /// where: the player's choices (<see cref="TouchSettings"/>). The engine's own screens are touched directly: it leaves
@@ -38,7 +38,7 @@ internal static class TouchPad
     private static float s_fastRadius;
     private static (int W, int H, int Size, bool Fast, string Layout, int Column) s_for;
     private static readonly Dictionary<Part, Vector2> s_moved = new();   // the player's own places: from the usual one, in hundredths of the height
-    private static Texture2D s_disc;
+    private static Texture2D s_disc, s_ring;
     private static bool s_menuDown;
 
     private static float s_unit = 1;   // what the pad is measured in, pixels: a hundredth of its height
@@ -523,10 +523,14 @@ internal static class TouchPad
                 finger = finger with { Down = false };
         }
         if (!sawCross)
+        {
             s_dpad = s_dpadHome;
+            s_tilt = Vector2.Zero;
+            s_stickWay = -1;
+        }
         Finger = finger;
         int fresh = bits & ~Bits;
-        if (fresh != 0 || menu && !MenuHeld && pad)
+        if ((fresh & (IsStick ? ~kCross : ~0)) != 0 || menu && !MenuHeld && pad)
             Pressed?.Invoke();
         if (!pad || ++s_briefUpdates >= 2 && Environment.TickCount64 - s_briefFrom >= kBriefMs)
             s_brief = 0;
@@ -548,6 +552,8 @@ internal static class TouchPad
         float far = v.Length();
         if (Set.FollowThumb && Column == 0 && far > s_dpadRadius)
             s_dpad += v * (1 - s_dpadRadius / far);
+        if (IsStick)
+            return Push(v, far);
         if (far <= s_dpadRadius * 0.2f)
             return 0;
         v /= far;
@@ -557,6 +563,32 @@ internal static class TouchPad
         if (v.X < -0.39f) bits |= BitOf(SnesButton.Left);
         if (v.X > 0.39f) bits |= BitOf(SnesButton.Right);
         return bits;
+    }
+
+    // The round stick in the cross's place (beside a mod's screen, in a narrow column, the cross stays): the same eight ways,
+    // each held a little past its border, so that a thumb between two of them does not go from one to the other and back.
+    private static bool IsStick => Set.Moves == TouchMoves.Stick && Column == 0;
+    private const float kStickRest = 0.2f, kStickHeld = 0.14f, kStickPast = 0.16f;   // parts of its radius; of an eighth of a turn
+    private static readonly int[] kStickWays =   // from the right, turning left
+    {
+        BitOf(SnesButton.Right), BitOf(SnesButton.Right) | BitOf(SnesButton.Up), BitOf(SnesButton.Up), BitOf(SnesButton.Up) | BitOf(SnesButton.Left),
+        BitOf(SnesButton.Left), BitOf(SnesButton.Left) | BitOf(SnesButton.Down), BitOf(SnesButton.Down), BitOf(SnesButton.Down) | BitOf(SnesButton.Right),
+    };
+    private static Vector2 s_tilt;          // how far its knob is pushed, 1 the most
+    private static int s_stickWay = -1;     // the way it is held, -1 at rest
+
+    private static int Push(Vector2 v, float far)
+    {
+        s_tilt = v / Math.Max(far, s_dpadRadius * 0.6f);
+        if (far <= s_dpadRadius * (s_stickWay < 0 ? kStickRest : kStickHeld))
+        {
+            s_stickWay = -1;
+            return 0;
+        }
+        float turn = MathF.Atan2(-v.Y, v.X) / (MathF.PI / 4);
+        if (s_stickWay < 0 || Math.Abs(MathF.IEEERemainder(turn - s_stickWay, 8)) > 0.5f + kStickPast)
+            s_stickWay = (int)MathF.Round(turn) & 7;
+        return kStickWays[s_stickWay];
     }
 
     private static bool OnCross(Vector2 p) =>
@@ -622,16 +654,10 @@ internal static class TouchPad
         sb.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.LinearClamp);
         float k = Column > 0 ? 1 : s_top > 0 ? UprightSize : s_for.Size / 100f, u = s_unit * k;
         Round(sb, s_dpad, s_dpadRadius, new Color(20, 20, 30, Alpha(0.66f)));
-        int arm = (int)(s_dpadRadius * 0.62f), reach = (int)(s_dpadRadius * 0.92f);
-        int up = BitOf(SnesButton.Up), down = BitOf(SnesButton.Down), left = BitOf(SnesButton.Left), right = BitOf(SnesButton.Right);
-        var plain = new Color(235, 235, 245, Alpha(0.78f));
-        Color Way(int bit) => (Bits & bit) != 0 ? new Color(255, 226, 140, Alpha(1, held: true)) : plain;
-        int x = (int)s_dpad.X, y = (int)s_dpad.Y, half = arm / 2;
-        sb.Draw(pixel, new Rectangle(x - half, y - reach, arm, reach - half), Way(up));
-        sb.Draw(pixel, new Rectangle(x - half, y + half, arm, reach - half), Way(down));
-        sb.Draw(pixel, new Rectangle(x - reach, y - half, reach - half, arm), Way(left));
-        sb.Draw(pixel, new Rectangle(x + half, y - half, reach - half, arm), Way(right));
-        sb.Draw(pixel, new Rectangle(x - half, y - half, 2 * half, 2 * half), plain);
+        if (IsStick)
+            DrawStick(sb);
+        else
+            DrawCross(sb, pixel);
         foreach (var b in s_buttons)
         {
             bool held = (Bits & b.Bit) != 0;
@@ -654,6 +680,29 @@ internal static class TouchPad
         sb.End();
     }
 
+    private static void DrawCross(SpriteBatch sb, Texture2D pixel)
+    {
+        int arm = (int)(s_dpadRadius * 0.62f), reach = (int)(s_dpadRadius * 0.92f);
+        int up = BitOf(SnesButton.Up), down = BitOf(SnesButton.Down), left = BitOf(SnesButton.Left), right = BitOf(SnesButton.Right);
+        var plain = new Color(235, 235, 245, Alpha(0.78f));
+        Color Way(int bit) => (Bits & bit) != 0 ? new Color(255, 226, 140, Alpha(1, held: true)) : plain;
+        int x = (int)s_dpad.X, y = (int)s_dpad.Y, half = arm / 2;
+        sb.Draw(pixel, new Rectangle(x - half, y - reach, arm, reach - half), Way(up));
+        sb.Draw(pixel, new Rectangle(x - half, y + half, arm, reach - half), Way(down));
+        sb.Draw(pixel, new Rectangle(x - reach, y - half, reach - half, arm), Way(left));
+        sb.Draw(pixel, new Rectangle(x + half, y - half, reach - half, arm), Way(right));
+        sb.Draw(pixel, new Rectangle(x - half, y - half, 2 * half, 2 * half), plain);
+    }
+
+    // Its rim, then the knob pushed where the thumb is.
+    private static void DrawStick(SpriteBatch sb)
+    {
+        s_ring ??= Disc(sb.GraphicsDevice, 128, 0.93f);
+        bool held = s_stickWay >= 0;
+        sb.Draw(s_ring, new Rectangle((int)(s_dpad.X - s_dpadRadius), (int)(s_dpad.Y - s_dpadRadius), (int)(s_dpadRadius * 2), (int)(s_dpadRadius * 2)), new Color(235, 235, 245, Alpha(0.78f)));
+        Round(sb, s_dpad + s_tilt * (s_dpadRadius * 0.5f), s_dpadRadius * 0.46f, held ? new Color(255, 226, 140, Alpha(1, held: true)) : new Color(235, 235, 245, Alpha(0.9f)));
+    }
+
     /// <summary>The buttons' names and places, for whoever writes the letters (the UI's font): text, centre, height.</summary>
     public static IEnumerable<(string Text, Vector2 Center, float Height)> Labels()
     {
@@ -666,8 +715,8 @@ internal static class TouchPad
     private static void Round(SpriteBatch sb, Vector2 center, float radius, Color color) =>
         sb.Draw(s_disc, new Rectangle((int)(center.X - radius), (int)(center.Y - radius), (int)(radius * 2), (int)(radius * 2)), color);
 
-    // A white disc with a soft edge.
-    private static Texture2D Disc(GraphicsDevice gd, int size)
+    // A white disc with a soft edge; hollow up to that part of its radius.
+    private static Texture2D Disc(GraphicsDevice gd, int size, float hollow = 0)
     {
         var px = new Color[size * size];
         float r = size / 2f;
@@ -675,7 +724,7 @@ internal static class TouchPad
             for (int x = 0; x < size; x++)
             {
                 float far = MathF.Sqrt((x + 0.5f - r) * (x + 0.5f - r) + (y + 0.5f - r) * (y + 0.5f - r));
-                px[y * size + x] = new Color(255, 255, 255, (int)(255 * Math.Clamp(r - far, 0, 1)));
+                px[y * size + x] = new Color(255, 255, 255, (int)(255 * Math.Clamp(r - far, 0, 1) * (hollow > 0 ? Math.Clamp(far - r * hollow, 0, 1) : 1)));
             }
         var t = new Texture2D(gd, size, size);
         t.SetData(px);

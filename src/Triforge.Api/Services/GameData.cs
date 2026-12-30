@@ -116,30 +116,32 @@ public sealed partial class GameData
     {
         internal GameTables() { }
 
-        private Dictionary<string, FieldInfo> s_fields;
+        private Dictionary<string, MemberInfo> s_members;
 
-        private Dictionary<string, FieldInfo> Fields
+        private Dictionary<string, MemberInfo> Members
         {
             get
             {
-                if (s_fields != null)
-                    return s_fields;
-                var all = typeof(Ram).Assembly.GetTypes()
-                    .Where(t => t.Namespace == typeof(Ram).Namespace)
-                    .SelectMany(t => t.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static))
-                    .Where(f => f.FieldType.IsArray && f.Name.Length > 1 && f.Name[0] == 'k' && char.IsUpper(f.Name[1]))
+                if (s_members != null)
+                    return s_members;
+                const BindingFlags every = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+                static bool IsTable(string name, Type type) => type.IsArray && name.Length > 1 && name[0] == 'k' && char.IsUpper(name[1]);
+                var types = typeof(Ram).Assembly.GetTypes().Where(t => t.Namespace == typeof(Ram).Namespace).ToList();
+                // (the properties: the tables a version of the game holds differently, VersionTables; the array in use is given)
+                var all = types.SelectMany(t => t.GetFields(every)).Where(f => IsTable(f.Name, f.FieldType)).Cast<MemberInfo>()
+                    .Concat(types.SelectMany(t => t.GetProperties(every)).Where(p => IsTable(p.Name, p.PropertyType) && p.GetIndexParameters().Length == 0))
                     .ToList();
-                s_fields = new Dictionary<string, FieldInfo>(StringComparer.Ordinal);
-                foreach (var f in all)
-                    s_fields[$"{f.DeclaringType.Name}.{f.Name}"] = f;
-                foreach (var g in all.GroupBy(f => f.Name).Where(g => g.Count() == 1))
-                    s_fields[g.Key] = g.First();   // short name when no other table has it
-                return s_fields;
+                s_members = new Dictionary<string, MemberInfo>(StringComparer.Ordinal);
+                foreach (var m in all)
+                    s_members[$"{m.DeclaringType.Name}.{m.Name}"] = m;
+                foreach (var g in all.GroupBy(m => m.Name).Where(g => g.Count() == 1))
+                    s_members[g.Key] = g.First();   // short name when no other table has it
+                return s_members;
             }
         }
 
         /// <summary>Names of every table: "Class.kName", and "kName" alone when it is unique.</summary>
-        public IReadOnlyCollection<string> Names => Fields.Keys;
+        public IReadOnlyCollection<string> Names => Members.Keys;
 
         /// <summary>
         /// The game's own array (not a copy): changing its values changes the game. Its size cannot change.
@@ -147,15 +149,15 @@ public sealed partial class GameData
         /// </summary>
         public T[] Get<T>(string name)
         {
-            var a = Find(name).GetValue(null);
+            var a = Find(name) is FieldInfo f ? f.GetValue(null) : ((PropertyInfo)Find(name)).GetValue(null);
             return a as T[] ?? throw new ArgumentException($"Table '{name}' holds {a.GetType().GetElementType().Name}, not {typeof(T).Name}");
         }
 
         /// <summary>Element type of a table (byte, sbyte, ushort...).</summary>
-        public Type ElementType(string name) => Find(name).FieldType.GetElementType();
+        public Type ElementType(string name) => (Find(name) is FieldInfo f ? f.FieldType : ((PropertyInfo)Find(name)).PropertyType).GetElementType();
 
-        private FieldInfo Find(string name) =>
-            Fields.TryGetValue(name ?? "", out var f) ? f : throw new ArgumentException($"No table named '{name}'");
+        private MemberInfo Find(string name) =>
+            Members.TryGetValue(name ?? "", out var m) ? m : throw new ArgumentException($"No table named '{name}'");
     }
 
 }

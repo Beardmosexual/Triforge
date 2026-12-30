@@ -35,6 +35,7 @@ public static class DedicatedServer
     /// </summary>
     public static int Run(string folder)
     {
+        SystemCulture.Settle(LaunchArgs.Get("TF_CULTURE"));   // (before anything is written or read)
         folder = Path.GetFullPath(folder);
         Directory.CreateDirectory(folder);
         GameFolders.PlayProfile(folder);

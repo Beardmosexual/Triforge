@@ -80,6 +80,7 @@ public static class ConfigTranslation
             ("Features", "SkipIntroOnKeypress", B(y.SkipIntro)),
             ("Graphics", "DimFlashes", B(y.DimFlashes)),
             ("Graphics", "LinkHairColor", y.LinkHairColor ?? ""),
+            ("Graphics", "LinkClothes", y.LinkClothes ?? ""),
         };
         if (!string.IsNullOrEmpty(y.Language))
             l.Add(("General", "Language", y.Language));
@@ -118,5 +119,6 @@ public static class ConfigTranslation
         ("Features", "GameChangingBugFixes", B(o.GameChangingBugFixes)),
         ("Features", "CancelBirdTravel", B(o.CancelBirdTravel)),
         ("Features", "AutomaticTranslation", B(o.AutomaticTranslation)),
+        ("Features", "LeftHanded", B(o.LeftHanded)),
     };
 }

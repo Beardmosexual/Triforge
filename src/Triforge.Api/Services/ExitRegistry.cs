@@ -52,11 +52,12 @@ public sealed partial class ExitRegistry
     {
         if ((int)area < 0 || (int)area > 0x7f)
             throw new ArgumentOutOfRangeException(nameof(area));
-        int a = (int)area & 0x3f;
-        var baseX = GameData.Instance.Tables.Get<ushort>("kOverworld_OffsetBaseX");
-        var baseY = GameData.Instance.Tables.Get<ushort>("kOverworld_OffsetBaseY");
+        // (a cell of a large area that is not its first: that area; a hack's large areas are not the game's)
+        int a = Triforge.ZeldaGame.Overworld.GameAreaHead((int)area & 0x3f);
+        var baseX = Triforge.ZeldaGame.OwLayout.GameOffsetsX;
+        var baseY = Triforge.ZeldaGame.OwLayout.GameOffsetsY;
         int size = ModWorldRegistry.Instance.IsLarge(a) ? 1024 : 512;
-        return this[AddAt((int)area, baseX[a], baseY[a], size, size, tileX, tileY)];
+        return this[AddAt((int)area & 0x40 | a, baseX[a], baseY[a], size, size, tileX, tileY)];
     }
 
     // An exit at a tile of an area whose top left is world pixel (ox, oy), sizeX x sizeY pixels (a mod's world gives

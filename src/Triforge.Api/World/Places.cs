@@ -49,6 +49,14 @@ public sealed partial class WorldRegistry
     /// <summary>The overworld's secrets and the rooms' bombable walls.</summary>
     public SecretRegistry Secrets => SecretRegistry.Instance;
 
+    /// <summary>The things of the mods that answer to Link: plates, switches... (<see cref="SpotKind"/>).</summary>
+    public SpotRegistry Spots => SpotRegistry.Instance;
+    /// <summary>The puzzles of rooms: what they ask for, and what they do once solved.</summary>
+    public PuzzleRegistry Puzzles => PuzzleRegistry.Instance;
+
+    /// <summary>What strikes now: the swing of the sword, arrows in flight, a bomb going off... (<see cref="Blow"/>).</summary>
+    public System.Collections.Generic.IReadOnlyList<Blow> Blows => BlowRunner.Now;
+
     /// <summary>The mods' tiles: behaviors and pictures.</summary>
     public TileRegistry Tiles => TileRegistry.Instance;
 
@@ -115,7 +123,7 @@ public sealed class Room : IPlace
     /// <summary>Which room it is: one of the game's by its name, or a mod's (<see cref="RoomRegistry.NewId"/>).</summary>
     public RoomId Id => (RoomId)Number;
     /// <summary>Its <see cref="RoomId"/>'s name for a room that has one; else "room" and its number.</summary>
-    public string Name => Enum.IsDefined(Id) ? Id.ToString() : $"room 0x{Number:X3}";
+    public string Name => Enum.IsDefined(Id) && !ZeldaGame.ParallelWorlds.On ? Id.ToString() : $"room 0x{Number:X3}";   // (a hack's rooms are other ones)
     /// <summary>Always true: a room is never removed.</summary>
     public bool Exists => true;
     /// <inheritdoc/>
@@ -155,7 +163,38 @@ public sealed class Room : IPlace
                 throw new InvalidOperationException("one of the game's rooms is itself: a mod's new room stands for one (RoomRegistry.IsNewRoomId)");
             if ((int)room is < 0 or >= 0x128)
                 throw new ArgumentOutOfRangeException(nameof(value), "one of the game's rooms");
+            bool isNew = StandsFor != value;
             ZeldaGame.RoomStore.StandFor[Number] = (int)room;
+            if (isNew) TileRegistry.Instance.Carry(RoomLinks.SourceOf(Number), Number);
+        }
+    }
+
+    /// <summary>
+    /// The room whose things put there by mods show in this mod's room too, for a room that is another one under a number of its own, such as a
+    /// copy of it in a joined floor: the tiles, looks and pictures of <see cref="WorldRegistry.Tiles"/>, the Tiled maps, the spots and the puzzles, at the same places. What is there
+    /// already comes along, and so does what is put there later. Only that: chests, keys, doors, flags and saves stay this room's own.
+    /// <see cref="StandsFor"/> does this by itself, and shares those too. Null: only its own.
+    /// <code>
+    /// var mine = Game.World.Rooms[(RoomId)0x240];
+    /// mine.Set(Game.World.Rooms[RoomId.Sanctuary].Original);
+    /// mine.ShowsWhatIsPutIn = RoomId.Sanctuary;
+    /// </code>
+    /// </summary>
+    public RoomId? ShowsWhatIsPutIn
+    {
+        get => RoomLinks.Get(Number) is { } r ? (RoomId)r : StandsFor;
+        set
+        {
+            if (value is { } room)
+            {
+                if (IsGame)
+                    throw new InvalidOperationException("one of the game's rooms is itself: a mod's new room shows what is put in another (RoomRegistry.IsNewRoomId)");
+                if ((int)room == Number || RoomLinks.SourceOf((int)room) != (int)room)
+                    throw new ArgumentException("another room, and one that is not linked itself", nameof(value));
+            }
+            bool isNew = RoomLinks.Get(Number) != (int?)value;
+            RoomLinks.Set(Number, (int?)value);
+            if (isNew && value != null) TileRegistry.Instance.Carry((int)value, Number);
         }
     }
 
@@ -171,6 +210,70 @@ public sealed class Room : IPlace
         var d = Definition;
         change(d);
         Set(d);
+    }
+
+    /// <summary>
+    /// A part of another room brought into this one, with what is in it: its chests with what they hold, its torches, its blocks and its pots are real here too, and all of it
+    /// keeps the look of the room it is from. In tiles of 8 pixels (a room: 64 x 64).
+    /// <code>
+    /// Game.World.Rooms[RoomId.Sanctuary].Bring(RoomId.IcePalace1FEntrance, 20, 20, 16, 12, 24, 40);
+    /// </code>
+    /// </summary>
+    /// <param name="from">The room it is cut from, as the game has it (a mod's: as it is defined now).</param>
+    /// <param name="x">Tiles from that room's left.</param>
+    /// <param name="y">Tiles from its top.</param>
+    /// <param name="width">In tiles.</param>
+    /// <param name="height">In tiles.</param>
+    /// <param name="toX">Where it goes in this room, tiles from the left.</param>
+    /// <param name="toY">Tiles from the top.</param>
+    /// <returns>The ground of it, as it was laid.</returns>
+    /// <exception cref="InvalidOperationException">The room would have more chests than the game can keep (6).</exception>
+    public TilePatch Bring(RoomId from, int x, int y, int width, int height, int toX, int toY)
+    {
+        if (x < 0 || y < 0 || width < 1 || height < 1 || x + width > 64 || y + height > 64)
+            throw new ArgumentOutOfRangeException(nameof(width), "a part of the room's 64 x 64 tiles");
+        if (toX < 0 || toY < 0 || toX + width > 64 || toY + height > 64)
+            throw new ArgumentOutOfRangeException(nameof(toX), "it has to fit into the room's 64 x 64 tiles");
+        var source = RoomRegistry.Instance.AsMade(from);
+        var look = TileLook.Of(from);
+        bool In(int tx, int ty) => tx >= x && ty >= y && tx < x + width && ty < y + height;
+        static bool IsChest(RoomObject o) => o.SpecialId is { } id && (int)id is 0x19 or 0x1a or 0x31 or 0x32;
+        static bool Holds(RoomObject o) => o.SpecialId is { } id && (int)id is 0x19 or 0x31;
+        // what it is made of without them: the ground under them
+        var bare = source.Clone();
+        bare.Blocks.RemoveAll(b => In(b.X, b.Y & 63));
+        bare.Torches.RemoveAll(t => In(t.X, t.Y & 63));
+        var chests = new List<(int Layer, RoomObject Chest, RoomChest What)>();
+        int n = 0;
+        for (int layer = 0; layer < source.Objects.Length; layer++)
+            foreach (var o in source.Objects[layer])
+                if (Holds(o))
+                {
+                    if (n < source.Chests.Count && In(o.X, o.Y)) chests.Add((layer, o, source.Chests[n]));
+                    n++;
+                }
+        foreach (var list in bare.Objects)
+            list.RemoveAll(o => IsChest(o) && In(o.X, o.Y));
+        Change(d =>
+        {
+            if (d.Chests.Count + chests.Count > 6)
+                throw new InvalidOperationException($"{this} would have {d.Chests.Count + chests.Count} chests: the game keeps 6 of a room");
+            foreach (var b in source.Blocks.Where(b => In(b.X, b.Y & 63)))
+                d.Blocks.Add(new RoomBlock(b.X - x + toX, b.Y - y + toY, b.IsUpper) { Look = b.Look ?? look });
+            foreach (var t in source.Torches.Where(t => In(t.X, t.Y & 63)))
+                d.Torches.Add(new RoomTorch(t.X - x + toX, t.Y - y + toY, t.IsLit, t.IsUpper) { Look = t.Look ?? look });
+            foreach (var (layer, chest, what) in chests)
+            {
+                // (what the chests hold is listed in the order they are drawn)
+                int at = 0;
+                for (int l = 0; l <= layer; l++) at += d.Objects[l].Count(Holds);
+                d.Objects[layer].Add(new RoomObject((RoomSpecialObject)chest.SpecialId, chest.X - x + toX, chest.Y - y + toY) { Look = chest.Look ?? look });
+                d.Chests.Insert(Math.Min(at, d.Chests.Count), what);
+            }
+        });
+        var ground = TilePatch.OfRoom(from, bare, x, y, width, height, false);
+        TileRegistry.Instance.SetPatchInRoom((RoomId)Number, toX * 8, toY * 8, ground);
+        return ground;
     }
 
     /// <summary>The game loads this for it from now on.</summary>
@@ -189,6 +292,13 @@ public sealed class Room : IPlace
         RoomRegistry.Instance.Reset(Number);
         IsChanged = false;
     }
+
+    /// <summary>What kind of room it is, one type or several mixed (<c>Game.RoomTypes</c>, <see cref="ModContext.AddRoomType"/>); of rooms joined into one, the top left one's.</summary>
+    public RoomTypeList Types => _types ??= new();
+    private RoomTypeList _types;
+
+    /// <summary>How the room is scored, one with <see cref="Types"/>: counted from its start until it is won; null: it is not.</summary>
+    public Scoring Scoring { get; set; }
 
     /// <summary>The sprites the room starts with (a copy).</summary>
     public IReadOnlyList<RoomSprite> Sprites => Definition.Sprites;
@@ -251,6 +361,17 @@ public sealed class Room : IPlace
     /// </summary>
     public void ForgetState() => RoomRegistry.Instance.ForgetState(Number);
 
+    /// <summary>
+    /// The blocks to push and the torches that its <see cref="Definition"/> gives it are where it has them again, one that fell to another room
+    /// too; the doors, chests and keys stay as they are. In a big room Link is in, the pushed blocks go back at once (<see cref="BigRoomPart.PutBlocksBack"/>);
+    /// else he finds it so when he next comes in. For a room that a mod made or gave blocks or torches of its own.
+    /// </summary>
+    public void PutObjectsBack()
+    {
+        if (ZeldaGame.DungBigRoom.IsPart(Number)) ZeldaGame.DungBigRoom.PutBlocksBack(Number, true);
+        ZeldaGame.RoomStore.ForgetObjects(Number);
+    }
+
     /// <summary>The big room (several rooms seen as one) it is part of: its top left room and size in rooms, or null.</summary>
     public (RoomId TopLeftRoom, int WidthRooms, int HeightRooms)? BigRoom => RoomRegistry.Instance.BigRoomOf(Number) is { } b ? ((RoomId)b.TopLeftRoom, b.WidthRooms, b.HeightRooms) : null;
 
@@ -298,7 +419,8 @@ public sealed partial class Area : IPlace
     public AreaId Id { get; }
     int IPlace.Id => _id;
     /// <summary>Its name in the API ("LinksHouse"; "area 0x83" for one with none).</summary>
-    public string Name => Enum.IsDefined(Id) ? Id.ToString() : $"area 0x{_id:X2}";
+    public string Name => ZeldaGame.ParallelWorlds.On ? ZeldaGame.PwMapNames.OfArea(_id) ?? $"area 0x{_id:X2}"   // (a hack's areas are other ones)
+        : Enum.IsDefined(Id) ? Id.ToString() : $"area 0x{_id:X2}";
     /// <summary>Always true: an area is never removed.</summary>
     public bool Exists => true;
     /// <inheritdoc/>
@@ -572,7 +694,7 @@ public sealed class Dungeon
     /// <summary>Its name ("Eastern Palace"); set: one of its own (null: the game's again).</summary>
     public string Name
     {
-        get => OwnNames != null && _id < OwnNames.Length && OwnNames[_id] != null ? OwnNames[_id] : kNames[_id];
+        get => OwnNames != null && _id < OwnNames.Length && OwnNames[_id] != null ? OwnNames[_id] : OriginalName;
         set
         {
             OwnNames ??= new string[16];
@@ -581,7 +703,9 @@ public sealed class Dungeon
     }
 
     /// <summary>Its name in the game.</summary>
-    public string OriginalName => kNames[_id];
+    public string OriginalName => ZeldaGame.ParallelWorlds.On ? s_hackNames[_id] ??= ZeldaGame.PwMapNames.OfDungeon(_id) ?? $"dungeon {_id}" : kNames[_id];
+
+    private static readonly string[] s_hackNames = new string[16];   // (a hack's: as its own menu writes them)
 
     // the game data's own names (the editor's database), null each: the game's
     internal static string[] OwnNames;
@@ -642,7 +766,7 @@ public sealed class Dungeon
     private DungeonMap ReadMap()
     {
         var rooms = new List<(int, int, int, int, RoomQuarters)>();
-        var (low, high) = ZeldaGame.Messaging.DungeonFloors(_id);
+        var (low, high) = ZeldaGame.Messaging.DungeonsHaveMaps ? ZeldaGame.Messaging.DungeonFloors(_id) : (0, -1);   // (a hack's without: no floors)
         for (int floor = low; floor <= high; floor++)
         {
             var on = ZeldaGame.Messaging.DungeonFloorRooms(_id, floor);

@@ -136,9 +136,13 @@ public static class Events
         foreach (var s in model.Sprites(area, step).Where(s => Inside(s.X, s.Y)))
             list.Add(new MapEvent(EventKind.Sprite, s.X * 16 + 8, s.Y * 16 + 8, SpriteName(s.Type), "A sprite of the area") { Source = s });
         foreach (var s in model.Secrets(area).Where(s => Inside(s.X, s.Y)))
-            list.Add(new MapEvent(EventKind.Secret, s.X * 16 + 8, s.Y * 16 + 8, Events.SecretName((int)s.What), "Under a bush, a rock or the ground") { Source = s });
+            list.Add(SecretMark(s));
         return list;
     }
+
+    /// <summary>What an area or a map of the project's hides on a tile, as an event.</summary>
+    public static MapEvent SecretMark(OverworldSecret s) =>
+        new(EventKind.Secret, s.X * 16 + 8, s.Y * 16 + 8, SecretName((int)s.What), "Under a bush, a rock or the ground") { Source = s };
 
     /// <summary>The same events read straight from the game data loaded, as the game reads them (the self test's check).</summary>
     public static List<MapEvent> OfAreaInTheGame(int area, Func<int, string> roomName, int step = SpriteStep)

@@ -24,14 +24,17 @@ internal sealed class PhotinoLauncherWindow(PhotinoWindow window) : ILauncherWin
     public void Close() => window.Invoke(() => window.Close());
 
     public string[] OpenFiles(string title, bool several, params (string Name, string[] Patterns)[] kinds) =>
-        Ui(() => OperatingSystem.IsLinux() ? GtkFiles.Open(title, several, kinds) : window.ShowOpenFile(title, Documents, several, kinds));
+        PageAsks ? PageFiles.Show(this, PageFiles.Open, title, several, null, kinds.SelectMany(k => k.Patterns))
+        : Ui(() => OperatingSystem.IsLinux() ? GtkFiles.Open(title, several, kinds) : window.ShowOpenFile(title, Documents, several, kinds));
 
     public string OpenFolder(string title) =>
-        Ui(() => OperatingSystem.IsLinux() ? GtkFiles.Folder(title) : window.ShowOpenFolder(title, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))?.FirstOrDefault());
+        PageAsks ? PageFiles.Show(this, PageFiles.Folder, title, false, null, Array.Empty<string>())?.FirstOrDefault()
+        : Ui(() => OperatingSystem.IsLinux() ? GtkFiles.Folder(title) : window.ShowOpenFolder(title, Environment.GetFolderPath(Environment.SpecialFolder.UserProfile))?.FirstOrDefault());
 
     public string SaveFile(string title, string name, params (string Name, string[] Patterns)[] kinds)
     {
-        string file = Ui(() => OperatingSystem.IsLinux() ? GtkFiles.Save(title, FileName(name), kinds) : window.ShowSaveFile(title, Path.Combine(Documents, FileName(name)), kinds));
+        string file = PageAsks ? PageFiles.Show(this, PageFiles.Save, title, false, FileName(name), kinds.SelectMany(k => k.Patterns))?.FirstOrDefault()
+            : Ui(() => OperatingSystem.IsLinux() ? GtkFiles.Save(title, FileName(name), kinds) : window.ShowSaveFile(title, Path.Combine(Documents, FileName(name)), kinds));
         // (a Flatpak whose system has no dialog of its own to give, a Steam Deck in Gaming Mode: the program's own folders are shown)
         if (!string.IsNullOrEmpty(file) && !SharedFolders.Keeps(Path.GetDirectoryName(file)))
             throw new InvalidOperationException("A file put in this folder would be lost: choose the Downloads folder.");
@@ -39,6 +42,9 @@ internal sealed class PhotinoLauncherWindow(PhotinoWindow window) : ILauncherWin
     }
 
     public void Saved(string file) { }
+
+    // (a system that has no dialog to give a Flatpak: the launcher's page asks)
+    private bool PageAsks => OperatingSystem.IsLinux() && Ui(() => !GtkFiles.FromSystem);
 
     // (a profile's name may hold what no file's name can)
     private static string FileName(string name)

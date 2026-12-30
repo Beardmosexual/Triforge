@@ -152,9 +152,7 @@ textarea { resize: vertical; min-height: 128px; font: italic 16.5px/1.55 Fraunce
 .prof .phero { position: relative; height: 190px; margin: 0 0 0 14px; border-radius: 28px; overflow: hidden; box-shadow: 0 12px 34px #0a0408; }
 .prof .phero .bgband { position: absolute; inset: 0; opacity: .55; }
 .prof .phero .shade { position: absolute; inset: 0; background: linear-gradient(0deg, var(--bg) 0%, transparent 70%); }
-.prof .pin { position: absolute; left: 32px; top: 26px; right: 32px; }
-.prof .crumb { font-size: 12px; color: var(--mut); margin-bottom: 6px; display: flex; gap: 6px; }
-.prof .crumb span:last-child { color: var(--txt); }
+.prof .pin { position: absolute; left: 32px; top: 65px; right: 32px; }
 .prof h1 { font-size: 34px; line-height: 1.15; display: flex; align-items: center; gap: 12px; }
 .prof h1 span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .prof .stats { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
@@ -222,10 +220,6 @@ textarea { resize: vertical; min-height: 128px; font: italic 16.5px/1.55 Fraunce
 .orow.sel { background: #f2c17d1a; }
 .orow .dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--teal); margin-left: 8px; vertical-align: 2px; }
 .orow .rs { font-style: normal; font-size: 10.5px; color: var(--gold); background: #f2c17d18; padding: 1px 7px; border-radius: 99px; margin-left: 8px; }
-.stepper { display: flex; align-items: center; gap: 4px; }
-.stepper button { width: 28px; height: 28px; border-radius: 50%; color: var(--gold); font-size: 16px; line-height: 1; }
-.stepper button:hover { background: #ffffff12; } .stepper button:disabled { color: #ffffff30; cursor: default; background: none; }
-.stepper span { min-width: 110px; text-align: center; font-weight: 600; }
 .ofoot { margin-top: 14px; padding: 10px 10px 0; }
 .ohelp { padding: 20px; position: sticky; top: 0; }
 .ohelp h2 { font-size: 20px; color: var(--gold); margin-bottom: 8px; }
@@ -279,8 +273,6 @@ textarea { resize: vertical; min-height: 128px; font: italic 16.5px/1.55 Fraunce
 .mpage .top .shade { position: absolute; inset: 0; background: linear-gradient(0deg, #1d1219d9 0%, #1d121940 50%, transparent 80%); }
 .mpage .id { position: absolute; left: 32px; right: 32px; bottom: 24px; display: flex; gap: 20px; align-items: flex-end; }
 .mpage .id .icon { width: 112px; height: 112px; border-radius: 28px; box-shadow: 0 10px 30px #000a, 0 0 0 4px var(--bg); }
-.mpage .crumb { font-size: 12px; color: var(--mut); display: flex; gap: 6px; margin-bottom: 6px; }
-.mpage .crumb span:last-child { color: var(--txt); }
 .mpage h1 { font-size: 40px; line-height: 1.05; }
 .mpage .by { font-size: 13px; opacity: .8; margin: 4px 0 8px; }
 .mpage .tags { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -400,6 +392,12 @@ canvas.clip.on { opacity: 1; }
 .dlg .btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .dlg .list { max-height: 300px; overflow: auto; display: flex; flex-direction: column; gap: 6px; }
 .dlg .list button { text-align: left; padding: 10px 14px; border-radius: 16px; background: var(--soft); display: flex; justify-content: space-between; }
+.dlg .files .places, .dlg .files .at { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.dlg .files .at span { color: var(--mut); font-size: 13px; word-break: break-all; }
+.dlg .files .list { height: 300px; max-height: 40vh; margin-bottom: 12px; }
+.dlg .files .list button span { display: flex; align-items: center; gap: 10px; word-break: break-all; }
+.dlg .files .btn { display: inline-flex; align-items: center; gap: 7px; }
+.dlg .files svg { width: 16px; height: 16px; flex: none; }
 .dlg .list button:hover { background: #ffffff14; } .dlg .list button.on { background: linear-gradient(90deg, #f2a52b 4px, #5c452a 4px); }
 .romdlg { width: 520px; }
 .romdlg .btns .btn svg { width: 14px; height: 14px; vertical-align: -2px; }
@@ -627,12 +625,32 @@ h3.sec > :last-child:not(:first-child) { order: 2; }
 .orow.sel { background: var(--rowsel) !important; box-shadow: inset 4px 0 0 var(--gold) !important; }
 .orow.sel > :first-child { font-weight: 700; color: #fff; }
 .orow.sel > :last-child { background: var(--gold); color: var(--goldtxt); outline: 3px solid var(--ring); box-shadow: inset 0 0 0 3px var(--gap) !important; font-weight: 700; }
-.orow.sel .stepper button { color: var(--goldtxt); }
 .orow .rs { border-radius: 0; background: none; color: var(--sec); }
-.stepper { width: 100%; justify-content: space-between; }
-.stepper button { border-radius: 0; width: 28px; color: #a29d85; font-size: 17px; }
-.stepper button:hover { background: none; color: #fff; }
-.stepper span { flex: 1; font-weight: 600; font-size: 15.5px; }
+/* the choice in use, on the button that opens the list (app.js, openList) */
+.olistb { width: auto; gap: 8px; color: var(--txt); font-weight: 600; font-size: 15.5px; }
+.olistb span { flex: 1; min-width: 0; padding-left: 26px; text-align: center; overflow-wrap: anywhere; } .olistb svg { flex: none; width: 18px; height: 18px; color: #a29d85; }
+.olistb:hover svg { color: #fff; } .orow.sel .olistb svg { color: var(--goldtxt); }
+.listback { position: fixed; inset: 0; z-index: 88; }
+.menu.olistbox { position: fixed; right: auto; z-index: 89; padding: 4px; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: #ddb273 #140d06; scrollbar-width: thin; }
+.menu.olistbox button { justify-content: space-between; gap: 14px; min-height: 40px; padding: 8px 14px; font-size: 15.5px; } .menu.olistbox small { color: var(--mut); font-size: 12.5px; white-space: nowrap; }
+.menu.olistbox button.on { background: #574126; color: #fff6db; font-weight: 700; } .menu.olistbox button:focus { background: var(--rowsel); outline: 3px solid var(--ring); outline-offset: -3px; }
+/* a bar and its cursor, its value at its right */
+.orow > .obar { gap: 14px; padding: 6px 14px 6px 18px; background: var(--val) !important; color: var(--txt) !important; }
+.obar output { flex: none; min-width: 50px; text-align: right; font-weight: 600; font-size: 15.5px; font-variant-numeric: tabular-nums; }
+.obar input { -webkit-appearance: none; appearance: none; flex: 1; min-width: 0; height: 36px; margin: 0; background: none; cursor: pointer; outline: none !important; }
+.obar input::-webkit-slider-runnable-track { height: 8px; background: linear-gradient(90deg, var(--gold) var(--f), #140d06 var(--f)); box-shadow: 0 0 0 2px var(--line); }
+.obar input::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 28px; margin-top: -10px; background: #ddb273; box-shadow: 0 0 0 2px var(--gap); }
+.obar input:hover::-webkit-slider-thumb, .orow.sel .obar input::-webkit-slider-thumb { background: var(--ring); }
+.obar input::-moz-range-track { height: 8px; background: linear-gradient(90deg, var(--gold) var(--f), #140d06 var(--f)); box-shadow: 0 0 0 2px var(--line); }
+.obar input::-moz-range-thumb { width: 14px; height: 28px; border: 0; background: #ddb273; box-shadow: 0 0 0 2px var(--gap); }
+.obar:has(input:focus-visible) { outline: 3px solid var(--ring); outline-offset: -3px; }
+/* the way back to the page this one was opened from, always in sight on a mod's page (a profile's: over its picture) */
+.goback { position: sticky; top: 0; z-index: 6; margin-top: -8px; padding: 8px 0 12px 14px; background: var(--bg); }
+.goback button { display: flex; align-items: center; gap: 9px; max-width: min(420px, 60vw); height: 40px; padding: 0 18px 0 13px; background: var(--row); color: var(--txt); font-weight: 700; font-size: 15px; }
+.goback button:hover { background: var(--rowsel); color: #fff; } .goback svg { flex: none; width: 19px; height: 19px; color: var(--sec); }
+.goback span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prof > .goback { position: relative; height: 0; margin: 0; padding: 0 0 0 34px; } .prof > .goback button { transform: translateY(14px); background: #3b2e1ff2; }
+.soon > .goback { padding-left: 0; }
 .seg { border-radius: 0; background: var(--val); padding: 3px; }
 .seg button { border-radius: 0; padding: 7px 22px; font-size: 15px; color: var(--mut); }
 .seg button.on { background: #574126; color: #fff6db; font-weight: 700; }
@@ -764,14 +782,14 @@ h3.sec { font-size: 16px; }
 .pad :focus { outline: 3px solid var(--ring); outline-offset: 2px; scroll-margin: 56px 0; }
 .pad :is(.nav, .ptabbar, .otabs, .seg, .seg2, .wc, .menu) button:focus { outline-offset: -4px; }
 .pad :is(.main, .dlg, .onb-card):focus { outline: none; }
-.pad :is(.irow, .stepper) { scroll-margin: 56px 0; }
-.pad .stepper button:focus { outline: none; } .pad .stepper:focus-within { outline: 3px solid var(--ring); outline-offset: -4px; }
+.pad :is(.irow, .obar) { scroll-margin: 56px 0; }
+.pad .obar:focus-within { outline: 3px solid var(--ring) !important; outline-offset: -4px; }
 .pad .main { padding-bottom: 60px; }   /* (the end of the page above the signs) */
 .pad .irow input:focus + .box { outline: 3px solid var(--ring); outline-offset: 2px; }
 #padhints { display: none; position: fixed; right: 18px; bottom: 12px; z-index: 90; align-items: center; gap: 8px; padding: 7px 16px 7px 10px; border-radius: 99px;
   background: #17110af5; box-shadow: 0 6px 20px #0006, inset 0 0 0 1px #ffffff24; color: var(--txt); font-size: 13px; pointer-events: none; }
 .pad #padhints { display: flex; } #padhints.top { top: 10px; bottom: auto; }   /* (over a dialog: its own buttons are at the bottom) */
-.pad .orow.sel:not(:focus-within) > :is(.stepper, .seg2) { box-shadow: none; outline: none; }
+.pad .orow.sel:not(:focus-within) > :is(.olistb, .obar, .seg2) { box-shadow: none; outline: none; }
 #padhints b { min-width: 24px; height: 24px; padding: 0 7px; margin-left: 8px; border-radius: 99px; background: #ffffff1c; font-size: 12px; line-height: 24px; text-align: center; }
 #padhints b.s { border-radius: 7px; } #padhints b.s + b.s { margin-left: -2px; }
 .padkeys .dlg { width: 660px; max-width: calc(100vw - 40px); }
@@ -892,3 +910,13 @@ button.plc.new { border: 0; cursor: pointer; font: inherit; }
 /* a page's title and what is done there */
 .htools { display: flex; gap: 10px; align-items: center; }
 .htools input[type=text] { width: 230px; padding: 8px 12px; }
+
+/* what is asked before a profile is played: its mods, a card each */
+.umods { display: flex; flex-direction: column; gap: 8px; max-height: 46vh; overflow-y: auto; }
+.umod { display: flex; gap: 14px; padding: 12px 14px; background: var(--row); }
+.umod > img, .umod > .noic { width: 44px; height: 44px; flex: none; object-fit: cover; }
+.umod .tx { flex: 1; min-width: 0; }
+.umod .hd { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; }
+.umod .hd b { font-size: 14.5px; } .umod .hd span { font-size: 12.5px; color: var(--mut); } .umod em { font-style: normal; font-weight: 700; color: var(--sec); }
+.dlg .umod p { margin: 5px 0 0; font-size: 12.5px; line-height: 1.5; color: #e3d3cc; } .dlg .umod p.warn { color: #ffb59a; }
+.dlg p.after { margin: 12px 0 0; font-size: 12px; }

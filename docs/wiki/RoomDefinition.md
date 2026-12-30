@@ -9,7 +9,7 @@ public sealed class RoomDefinition
 
 Everything a dungeon room is made of, as the game stores it (zelda3 assets: kDungeonRoomHeaders, kDungeonRoom, kDungeonSprites, kDungeonSecrets, kDungeonRoomChests). Read one of the game's with [RoomRegistry.Get](RoomRegistry), change it or build one, and give it to [RoomRegistry.Set](RoomRegistry).
 
-**Reached with** `Game.Events.Bosses.Defeated[...].Room.Definition`, `Game.Events.Bosses.Defeated[...].Room.Original`
+**Reached with** `Game.Actors.Bosses[...].PicturesFrom.Definition`, `Game.Actors.Bosses[...].PicturesFrom.Original`, `Game.Floors.Current.Exit.Kind.Definition`
 
 **Constructors**
 
@@ -23,7 +23,7 @@ Everything a dungeon room is made of, as the game stores it (zelda3 assets: kDun
 |---|---|
 | `int? ArrivalQuadrant { get; set; }` | The quadrant (0 top left, 1 top right, 2 bottom left, 3 bottom right) Link comes into when he comes into this room by stairs from another one, at the same place within the quadrant as he left the stairs (the game keeps his place in the room: stairs and the way they lead to need not be in the same quadrant); null: the game's way. Set, the room's camera also follows its own layout's split (which quadrants are one view) whatever entrance led in (one copied from a room of another layout). |
 | `RoomBackground Background { get; set; }` | How the room's lower layer (BG2) is drawn. |
-| `List<RoomBlock> Blocks { get; }` | Pushable blocks (up to 16 blocks and torches together). A room of the game has its own here: change them as any other room's. |
+| `List<RoomBlock> Blocks { get; }` | Pushable blocks (up to 64 pots, blocks and torches together). A room of the game has its own here: change them as any other room's. |
 | `RoomArea? Bounds { get; set; }` | The room's own size: the part of its 512 x 512 that is the room (a small room, a long hall). The view stays in it (centerd on it where it is smaller than the view); null: the game's quadrants. Doors into it are [RoomDefinition.Portals](RoomDefinition) (the game's doors are on the 512 x 512's sides). |
 | `List<RoomChest> Chests { get; }` | Its chests' contents, in the order of its chest objects. |
 | `RoomCollision Collision { get; set; }` | Which layers Link walks on. |
@@ -31,10 +31,13 @@ Everything a dungeon room is made of, as the game stores it (zelda3 assets: kDun
 | `List<RoomDoorway> Doorways { get; }` | Doorways of the game's look anywhere in the room's walls. |
 | `RoomEffect Effect { get; set; }` | The room's effect (a moving floor, red flashes...). |
 | `int Floor1 { get; set; }` | The floor's pattern of the main layer (0-15). |
+| `TileLook Floor1Look { get; set; }` | The look of the main layer's floor: any room's or area's graphics and colors (null: the room's). |
 | `int Floor2 { get; set; }` | The floor's pattern of the second layer (0-15). |
+| `TileLook Floor2Look { get; set; }` | The look of the second layer's floor (null: the room's). |
 | `byte[] Header { get; }` | Its 14 header bytes as the game stores them (lights, palette, tile set, sprite graphics, effects, tags, stairs). Each has its own named member here; only tools working on the game's own data need the bytes. |
 | `RoomId HoleDestination { get; set; }` | Room under the room's hole (a full room id: another bank is fine). |
 | `RoomLayout Layout { get; set; }` | The room's layout: how its walls cut it into parts. |
+| `TileLook LayoutLook { get; set; }` | The look of the walls its [RoomDefinition.Layout](RoomDefinition) gives it (null: the room's). |
 | `bool LightsOut { get; set; }` | A dark room (the lamp's light only). |
 | `List<RoomModSprite> ModSprites { get; }` | The mods' sprites of the room (enemies, bosses, people), as many as wanted. |
 | `List<RoomObject>[] Objects { get; }` | Its objects, by layer (0 the main one, 1 the lower, 2 the upper). |
@@ -50,7 +53,7 @@ Everything a dungeon room is made of, as the game stores it (zelda3 assets: kDun
 | `RoomTag Tag2 { get; set; }` | The room's second tag. |
 | `MessageId TelepathyMessage { get; set; }` | The message of the room's telepathic tile. |
 | `int TileSet { get; set; }` | The room's tile set (its walls' and floors' graphics). |
-| `List<RoomTorch> Torches { get; }` | Lightable torches (up to 16 per room). |
+| `List<RoomTorch> Torches { get; }` | Lightable torches (up to 64 pots, blocks and torches together). |
 
 **Methods**
 
@@ -63,4 +66,4 @@ Everything a dungeon room is made of, as the game stores it (zelda3 assets: kDun
 | `RoomId StairDestination(int i)` | Room staircase 0-3 leads to (a full room id: another bank is fine). |
 | `static RoomDefinition Decode(byte[] data, int dataOff, byte[] hdr, int hdrOff, byte[] spr, int sprOff, byte[] sec, int secOff)` | A room read from the game's own formats: its objects' data, its 14-byte header, its sprites (from their sort byte to 0xFF), its secrets (pairs of a word and a byte, to 0xFFFF), each from its offset. |
 
-**Types used here:** [MessageId](MessageId), [RoomArea](RoomArea), [RoomBackground](RoomBackground), [RoomBlock](RoomBlock), [RoomChest](RoomChest), [RoomCollision](RoomCollision), [RoomDoor](RoomDoor), [RoomDoorway](RoomDoorway), [RoomEffect](RoomEffect), [RoomId](RoomId), [RoomLayout](RoomLayout), [RoomModSprite](RoomModSprite), [RoomObject](RoomObject), [RoomPortal](RoomPortal), [RoomSecret](RoomSecret), [RoomSprite](RoomSprite), [RoomTag](RoomTag), [RoomTorch](RoomTorch)
+**Types used here:** [MessageId](MessageId), [RoomArea](RoomArea), [RoomBackground](RoomBackground), [RoomBlock](RoomBlock), [RoomChest](RoomChest), [RoomCollision](RoomCollision), [RoomDoor](RoomDoor), [RoomDoorway](RoomDoorway), [RoomEffect](RoomEffect), [RoomId](RoomId), [RoomLayout](RoomLayout), [RoomModSprite](RoomModSprite), [RoomObject](RoomObject), [RoomPortal](RoomPortal), [RoomSecret](RoomSecret), [RoomSprite](RoomSprite), [RoomTag](RoomTag), [RoomTorch](RoomTorch), [TileLook](TileLook)

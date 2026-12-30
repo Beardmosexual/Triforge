@@ -84,8 +84,12 @@ public static partial class GameEngine
 
     private static void Boot(string assetsPath)
     {
+        // A reopened project starts a new entrance table. Cached preview
+        // numbers from the previous game can point to an unrelated room.
+        s_entrances.Clear();
         Config.ParseConfigFile(null);
         Assets.LoadAssets(assetsPath);
+        VersionTables.LoadBeside(assetsPath);   // (its version's own colours and tile sets, and the graphics sets changed here)
         GameFolders.UseAssets(assetsPath);   // (what the game reads beside its data: the database's pictures, the events' files)
         // a sprite's pictures taken where the original game puts it (not where this data's changes put it: a boss put in
         // Kakariko is seen as in its room)
@@ -377,6 +381,15 @@ public static partial class GameEngine
         return set.ToList();
     }
 
+    /// <summary>
+    /// Blended tiles as the project keeps them (<see cref="Triforge.Modding.BlendArt"/>), told from the game's tiles they were
+    /// made of: those of <paramref name="before"/>, the looks' own, every other the tools asked for.
+    /// </summary>
+    internal static byte[] Blend(List<uint[]> tiles, IEnumerable<(int Look, int Tile)> before, IEnumerable<int> looks) =>
+        Triforge.Modding.BlendArt.Write(tiles,
+            before.Concat(looks.SelectMany(l => LookTiles(l).Select(t => (l & 0x7f, t)))).Concat(Game.Graphics.DrawnTiles()).Where(s => s.Item2 < Game.World.Overworld.Map16Count),
+            Triforge.Modding.SurfaceRecipe.LocalTile);
+
     internal static IEnumerable<int> AllAreas()
     {
         for (int a = 0; a < 0x80; a++) yield return a;
@@ -637,7 +650,8 @@ public static partial class GameEngine
         Game.World.Rooms[kShownRoom].Set(d);
         Game.World.Rooms[kShownRoom].ForgetState();
         // (the room entered like the game's test enters it: an entrance into it or its dungeon's - its set of tiles)
-        int like = made ? -1 : Triforge.Modding.RoomArrival.EntranceLike(room);
+        int like = made ? (shape?.RockWalls == true ? (int)EntranceId.OldMansCaveUpper : -1)
+            : Triforge.Modding.RoomArrival.EntranceLike(room);
         if (like < 0) like = (int)EntranceId.DesertPalaceMain;
         if (!s_entrances.TryGetValue(like, out int entrance))
             s_entrances[like] = entrance = (int)Game.World.Entrances.AddLike((EntranceId)like, kShownRoom);

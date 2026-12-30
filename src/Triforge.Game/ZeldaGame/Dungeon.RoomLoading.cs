@@ -106,13 +106,14 @@ public static partial class Dungeon
         dung_unk5 = 0;
         dung_cur_door_idx = 0;
 
+        ObjectSlots.Clear();   // port: a mod's room's objects past the 16th
         for (int i = 0; i < 16; i++)
         {
             Set_dung_door_tilemap_address(i, 0);
             Set_door_type_and_slot(i, 0);
             Set_dung_door_direction(i, 0);
             Set_dung_torch_timers(i, 0);
-            Set_dung_replacement_tile_state(i, 0);
+            ObjectSlots.SetState(i, 0);
             Set_dung_object_pos_in_objdata(i, 0);
             Set_dung_object_tilemap_pos(i, 0);
         }
@@ -230,6 +231,19 @@ public static partial class Dungeon
     /// <summary>Port (modding, Game.Graphics): the main background palette (palette_main_indoors) of header byte 1.</summary>
     internal static int MainPaletteOf(int headerPalette) => kDungPalinfos[headerPalette].pal0;
 
+    /// <summary>Port (modding, TileLook): how many palettes a header's byte 1 chooses from.</summary>
+    internal static int PaletteCount => kDungPalinfos.Length;
+
+    /// <summary>Port (modding, TileLook): what a tile does in a room of a tile set (attributes_for_tile as Dungeon_LoadCustomTileAttr fills it), whatever is loaded.</summary>
+    internal static byte AttributeOf(int tileset, int number) => number switch
+    {
+        >= 0x140 and < 0x1c0 => Assets.g_asset_ptrs[Assets.kDungAttrsForTile_idx][Assets.g_asset_offsets[Assets.kDungAttrsForTile_idx]
+            + Assets.GetAssetU16(Assets.kDungAttrsForTile_Offs_idx, tileset) + number - 0x140],
+        < 0x140 => Misc.kDungeon_DefaultAttr[number],
+        < 0x200 => Misc.kDungeon_DefaultAttr[number - 0x80],
+        _ => 0,
+    };
+
     /// <summary>
     /// Port (modding, Game.Graphics): a room's data (<paramref name="data"/>, as kDungeonRoom holds a room's: floors,
     /// layout, the three layers' objects and doors) drawn as Dungeon_LoadRoom draws it - floors, the layout's objects,
@@ -237,9 +251,13 @@ public static partial class Dungeon
     /// its memory is put back as it was, nothing reaches the screen. The two tilemaps (main layer, layer 2; 64 x 64
     /// words each) and the main layer's attributes are returned.
     /// </summary>
-    internal static (ushort[] Main, ushort[] Upper, byte[] Attr) DrawRoomApart(byte[] data, int tileset)
+    /// <param name="pieces">Told which piece draws which tiles, when given.</param>
+    internal static (ushort[] Main, ushort[] Upper, byte[] Attr) DrawRoomApart(byte[] data, int tileset, RoomPieces pieces = null,
+        System.Collections.Generic.List<RoomPieces.Loose> loose = null)
     {
         var ram = (byte[])g_ram.Clone();
+        var slots = new System.IO.MemoryStream();   // (what the room loaded has past the game's 16)
+        ObjectSlots.Write(new System.IO.BinaryWriter(slots));
         var ptr = Assets.g_asset_ptrs[Assets.kDungeonRoom_idx];
         int ofs = Assets.g_asset_offsets[Assets.kDungeonRoom_idx];
         try
@@ -249,11 +267,18 @@ public static partial class Dungeon
             Array.Clear(g_ram, dung_bg2_offset, 0x4000);
             Array.Copy(kDungeon_DrawObjectOffsets_BG1, 0, g_ram, 0xBF, 33);
             dung_load_ptr_offs = 0;
+            dung_misc_objs_index = 0;
             RoomDraw_DrawFloors(0);
+            pieces?.FloorsDrawn();
             ushort old_offs = dung_load_ptr_offs;
             dung_layout_and_starting_quadrant = data[dung_load_ptr_offs];
             dung_load_ptr_offs = 0;
-            RoomDraw_DrawAllObjects_Default(Assets.GetAssetU16(Assets.kDungeonRoomDefaultOffs_idx, dung_layout_and_starting_quadrant >> 2));
+            int layout = Assets.GetAssetU16(Assets.kDungeonRoomDefaultOffs_idx, dung_layout_and_starting_quadrant >> 2);
+            if (pieces == null)
+                RoomDraw_DrawAllObjects_Default(layout);
+            else
+                pieces.Draw(RoomPieces.kLayout, () => RoomDraw_DrawAllObjects_Default(layout));
+            s_pieces = pieces;
             dung_load_ptr_offs = (ushort)(old_offs + 1);
             RoomDraw_DrawAllObjects(0);
             dung_load_ptr_offs += 2;
@@ -262,6 +287,9 @@ public static partial class Dungeon
             dung_load_ptr_offs += 2;
             Array.Copy(kDungeon_DrawObjectOffsets_BG1, 0, g_ram, 0xBF, 33);
             RoomDraw_DrawAllObjects(0);
+            for (int i = 0; loose != null && i < dung_misc_objs_index >> 1; i++)
+                loose.Add(new(Get_dung_object_tilemap_pos(i) >> 1 & 0x1fff, ObjectSlots.State(i),
+                    [Get_replacement_tilemap_UL(i), Get_replacement_tilemap_UR(i), Get_replacement_tilemap_LL(i), Get_replacement_tilemap_LR(i)]));
             aux_tile_theme_index = (byte)tileset;
             Dungeon_LoadCustomTileAttr();
             dung_draw_width_indicator = 0;
@@ -280,9 +308,12 @@ public static partial class Dungeon
         }
         finally
         {
+            s_pieces = null;
             Assets.g_asset_ptrs[Assets.kDungeonRoom_idx] = ptr;
             Assets.g_asset_offsets[Assets.kDungeonRoom_idx] = ofs;
             Array.Copy(ram, g_ram, ram.Length);
+            slots.Position = 0;
+            ObjectSlots.Read(new System.IO.BinaryReader(slots));
         }
     }
 
@@ -347,8 +378,9 @@ public static partial class Dungeon
     public static void DrawObjects_PushableBlock(ushort dsto_x2, ushort slot)
     {
         int x = dung_misc_objs_index >> 1;
+        if (!ObjectSlots.Take(x)) return;   // port
         dung_misc_objs_index += 2;
-        Set_dung_replacement_tile_state(x, 0);
+        ObjectSlots.SetState(x, 0);
         Set_dung_object_pos_in_objdata(x, slot);
         Set_dung_object_tilemap_pos(x, dsto_x2);
         int dstIdx = (dsto_x2 >> 1) & 0x1fff;
@@ -362,6 +394,7 @@ public static partial class Dungeon
     public static void DrawObjects_LightableTorch(ushort dsto_x2, int slot)
     {
         int x = dung_index_of_torches >> 1;
+        if (!ObjectSlots.Take(x)) return;   // port
         dung_index_of_torches += 2;
         Set_dung_object_tilemap_pos(x, dsto_x2);
         Set_dung_object_pos_in_objdata(x, (ushort)slot);
@@ -431,6 +464,12 @@ public static partial class Dungeon
         palette_sp0l = dpi.pal1;
         palette_sp5l = dpi.pal2;
         palette_sp6l = dpi.pal3;
+        if (VersionTables.Bytes("kRoomSpritePalettes", null) is { } own && hdrIdx * 3 + 2 < own.Length)
+        {   // port: a hack whose rooms each name their sprites' colours (Parallel Worlds), not by the header's palette
+            palette_sp0l = own[hdrIdx * 3];
+            palette_sp5l = own[hdrIdx * 3 + 1];
+            palette_sp6l = own[hdrIdx * 3 + 2];
+        }
         if (GameHost.Enemies.PalettesFrom(hdrIdx) is int sp and >= 0 && sp < kDungPalinfos.Length)
         {   // port: a mod's room whose sprites take another palette's colors (a boss moved: its own room's)
             palette_sp0l = kDungPalinfos[sp].pal1;
@@ -442,6 +481,8 @@ public static partial class Dungeon
         dung_hdr_collision_2 = h4;
         Set_dung_hdr_tag(0, h5);
         Set_dung_hdr_tag(1, h6);
+        if ((h5 == 0 || h6 == 0) && GameHost.World.HidesChests(hdrIdx))   // port: until a mod shows them
+            Set_dung_hdr_tag(h6 == 0 ? 1 : 0, kTagHidesChests);
         dung_hdr_hole_teleporter_plane = (byte)(h7 & 3);
         Set_dung_hdr_staircase_plane(0, (byte)((h7 >> 2) & 3));
         Set_dung_hdr_staircase_plane(1, (byte)((h7 >> 4) & 3));
@@ -461,6 +502,7 @@ public static partial class Dungeon
         dung_door_opened = (ushort)(x & 0xf000);
         dung_door_opened_incl_adjacent = (ushort)(dung_door_opened | 0xf00);
         DoorSlots.Clear();
+        DoorOrders.Forget(dungeon_room_index);   // port
         if (RoomStore.AllDoors(dungeon_room_index))   // port: a mod's room keeps all its doors' state, none starts open
         {
             ulong ext = RoomStore.GetExtDoors(dungeon_room_index);
@@ -834,6 +876,7 @@ public static partial class Dungeon
             ushort d = BitConverter.ToUInt16(ld, ldBase + level_data_off + dung_load_ptr_offs);
             if (d == 0xffff) return;
             if (d == 0xfff0) break;
+            if (s_pieces != null) { DrawPiece(d, level_data_off, false); continue; }   // port: drawn apart
             RoomData_DrawObject(d, level_data_off);
         }
         for (;;)
@@ -841,9 +884,16 @@ public static partial class Dungeon
             dung_load_ptr_offs += 2;
             ushort d = BitConverter.ToUInt16(ld, ldBase + level_data_off + dung_load_ptr_offs);
             if (d == 0xffff) return;
+            if (s_pieces != null) { DrawPiece(d, level_data_off, true); continue; }   // port: drawn apart
             RoomData_DrawObject_Door(d);
         }
     }
+
+    private static RoomPieces s_pieces;   // port: (DrawRoomApart)
+
+    private static void DrawPiece(ushort d, int level_data_off, bool door) => s_pieces.Draw(dung_load_ptr_offs, door
+        ? () => RoomData_DrawObject_Door(d)
+        : () => RoomData_DrawObject(d, level_data_off));
 
     public static void RoomData_DrawObject_Door(ushort a)
     {
@@ -2241,9 +2291,9 @@ public static partial class Dungeon
 
                 int h = -1;
                 byte ht0 = Get_dung_hdr_tag(0), ht1 = Get_dung_hdr_tag(1);
-                if (ht0 == 0x27 || ht0 == 0x3c || ht0 == 0x3e || (ht0 >= 0x29 && ht0 < 0x33))
+                if (ht0 == 0x27 || ht0 == 0x3c || ht0 == 0x3e || ht0 == kTagHidesChests || (ht0 >= 0x29 && ht0 < 0x33))
                     h = 0;
-                else if (ht1 == 0x27 || ht1 == 0x3c || ht1 == 0x3e || (ht1 >= 0x29 && ht1 < 0x33))
+                else if (ht1 == 0x27 || ht1 == 0x3c || ht1 == 0x3e || ht1 == kTagHidesChests || (ht1 >= 0x29 && ht1 < 0x33))
                     h = 1;
 
                 Set_dung_chest_locations(i, (ushort)(2 * (dsto | (dung_line_ptrs_row0 != 0x4000 ? 0 : 0x1000))));

@@ -41,6 +41,22 @@ public sealed class LauncherSettings
     }
     /// <summary>The last new version of Triforge the player was asked about at a start (then only the quiet line on Home).</summary>
     public string UpdateTold { get; set; }
+    /// <summary>What to go on with once Triforge is updated (the mod that needed it); null: nothing.</summary>
+    public AfterUpdate Next { get; set; }
+
+    /// <summary>A mod the player was installing when Triforge had to be updated first.</summary>
+    public sealed class AfterUpdate
+    {
+        /// <summary>The version of Triforge it was asked with: gone on with by a newer one only.</summary>
+        public string From { get; set; }
+        public DateTime At { get; set; }
+        /// <summary>The catalogue's mod and its version...</summary>
+        public string Id { get; set; }
+        public string Version { get; set; }
+        /// <summary>...or the .tfmod the player gave, kept in LauncherData\waiting.</summary>
+        public string File { get; set; }
+    }
+
     /// <summary>The window's place and size when it last closed (null: centered, 1280 x 800).</summary>
     public WindowPlace Window { get; set; }
 

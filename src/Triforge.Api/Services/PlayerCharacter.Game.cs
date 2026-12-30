@@ -19,6 +19,34 @@ public enum BodyPose : byte
     SwingingSword = 39,
 }
 
+/// <summary>The parts the game draws Link in (<see cref="PlayerCharacter.HiddenParts"/>).</summary>
+[Flags]
+public enum LinkParts
+{
+    /// <summary>None of him.</summary>
+    None = 0,
+    /// <summary>His body: head, arms and legs.</summary>
+    Body = 1,
+    /// <summary>What he holds: his sword, a rod, a cane, the hammer, the bow...</summary>
+    Held = 2,
+    /// <summary>His shield.</summary>
+    Shield = 4,
+    /// <summary>What is at his feet: his shadow, tall grass, ripples.</summary>
+    Ground = 8,
+    /// <summary>All of him, as <see cref="PlayerCharacter.IsHidden"/>.</summary>
+    All = Body | Held | Shield | Ground,
+}
+
+/// <summary>How the game showed Link in its last frame (<see cref="PlayerCharacter.Shown"/>).</summary>
+/// <param name="Pose">The pose of his body.</param>
+/// <param name="Step">Its step, from 0 (<see cref="PlayerCharacter.StepsOf"/>).</param>
+/// <param name="Facing">Which way he faces.</param>
+/// <param name="X">Where he was drawn, world pixels: on stairs a little beside <see cref="PlayerCharacter.X"/>.</param>
+/// <param name="Y">The top of his 16 x 24 picture, world pixels, his height above the ground not counted.</param>
+/// <param name="Z">His height above the ground.</param>
+/// <param name="IsSeen">False while he blinks out after a blow, wears the cape or is out of sight.</param>
+public readonly record struct LinkShown(BodyPose Pose, int Step, Facing Facing, int X, int Y, int Z, bool IsSeen);
+
 /// <summary>The game's player states (what Link is doing), for Game.Link.State.</summary>
 public enum LinkState : byte
 {
@@ -94,6 +122,99 @@ public sealed partial class PlayerCharacter
     /// </summary>
     public bool IsHidden { get => ModHost.Player.LinkHidden; set => ModHost.Player.LinkHidden = value; }
     /// <summary>
+    /// The parts of him the game does not draw: his body alone, so that a mod's own body has the game's sword and shield, or his
+    /// sword alone. It stays until set back. He strikes, blocks and is hurt as ever.
+    /// <code>
+    /// Game.Link.HiddenParts = LinkParts.Shield;   // his shield on his back: not seen, it still blocks
+    /// </code>
+    /// </summary>
+    public LinkParts HiddenParts { get => (LinkParts)ModHost.Player.HiddenLinkParts; set => ModHost.Player.HiddenLinkParts = (int)(value & LinkParts.All); }
+
+    /// <summary>
+    /// How the game showed him in its last frame: the pose it chose, whatever he does, also while a mod hides him
+    /// (<see cref="IsHidden"/>, <see cref="HiddenParts"/>). To draw a mod's picture for each pose.
+    /// </summary>
+    public LinkShown Shown => new((BodyPose)Triforge.ZeldaGame.LinkParts.Pose, Triforge.ZeldaGame.LinkParts.Step, (Facing)(Triforge.ZeldaGame.LinkParts.Facing >> 1),
+        Triforge.ZeldaGame.LinkParts.X, Triforge.ZeldaGame.LinkParts.Y, Z, Triforge.ZeldaGame.LinkParts.Seen);
+
+    private Func<LinkShown, ActorPicture> _body;
+    /// <summary>
+    /// A mod's pictures for his body, of any size and any colors, in its place among his things: before what he holds behind him and
+    /// behind what he holds before him. Asked each frame; null for a pose: the game's body. Null: the game's body in all of them.
+    /// The picture's place is from Link's own, its height counted by the game. It is not drawn while he blinks or is out of sight.
+    /// <code>
+    /// var tall = new Dictionary&lt;BodyPose, ActorPicture&gt; { [BodyPose.Walking] = new(ModImage.Load("tall.png"), -4, -8) };
+    /// Game.Link.BodyPicture = link =&gt; tall.GetValueOrDefault(link.Pose);
+    /// </code>
+    /// </summary>
+    public Func<LinkShown, ActorPicture> BodyPicture
+    {
+        get => _body;
+        set
+        {
+            _body = value;
+            ModHost.Player.LinkBody = _body == null && _whole == null ? null : DrawBody;
+        }
+    }
+
+    private LinkBody _whole;
+    /// <summary>
+    /// Link drawn whole: a picture of any size for each pose, with as many frames as wished, instead of the game's head, body and
+    /// arms (<see cref="LinkBody"/>). His sword and shield stay the game's, unless the pictures have their own
+    /// (<see cref="PosePictures.Hides"/>). A pose it has no picture for is the game's. Null: the game's Link. Where
+    /// <see cref="BodyPicture"/> has a picture, that one is shown.
+    /// <code>
+    /// Game.Link.Body = context.LoadLinkBody("Content/hero.aseprite");
+    /// </code>
+    /// </summary>
+    public LinkBody Body
+    {
+        get => _whole;
+        set
+        {
+            _whole = value;
+            ModHost.Player.LinkBody = _body == null && _whole == null ? null : DrawBody;
+        }
+    }
+
+    private int DrawBody(int entry, byte priority)
+    {
+        ActorPicture picture = null;
+        var hides = LinkParts.None;
+        try { picture = _body?.Invoke(Shown); }
+        catch (Exception ex)
+        {
+            BodyPicture = null;   // (told once: the game's body from here)
+            Game.Log.Error("Game.Link.BodyPicture", ex.Message, ex.ToString());
+        }
+        try
+        {
+            if (_whole?.Next(Shown, out var with) is { } whole && picture?.Image == null)
+                (picture, hides) = (whole, with);
+        }
+        catch (Exception ex)
+        {
+            Body = null;
+            Game.Log.Error("Game.Link.Body", ex.Message, ex.ToString());
+        }
+        if (picture?.Image == null)
+            return 0;
+        if (Shown.IsSeen)
+            GraphicsRegistry.Instance.DrawAtEntry(picture.Image, Shown.X + picture.OffsetX, Shown.Y - Z + picture.OffsetY, entry, priority);
+        return (int)(hides | LinkParts.Body);
+    }
+
+    /// <summary>
+    /// The side of him his shield covers now: where he faces, or, while he strikes, the side it has moved to. Null when it stops
+    /// nothing: he has none, carries something or is a bunny. What each shield stops: <see cref="Projectile"/>.
+    /// </summary>
+    public Facing? ShieldSide => link_shield_type == 0 || link_is_bunny_mirror != 0 || (link_state_bits & 0x80) != 0 ? null
+        : ShieldSideWhen(Facing, button_b_frames != 0);
+
+    /// <summary>The side his shield would cover facing that way, his sword out or not (the option for a left-handed Link counted).</summary>
+    public static Facing ShieldSideWhen(Facing facing, bool swordOut) => (Facing)(Triforge.ZeldaGame.Sprite.ShieldSide((int)facing * 2, swordOut) >> 1);
+
+    /// <summary>
     /// The body pose the game draws him in, chosen by the mod in place of the game's (he faces <see cref="Facing"/>); null: the
     /// game's own again. It stays until set back. His step in it: <see cref="PoseStep"/>.
     /// </summary>
@@ -157,6 +278,9 @@ public sealed partial class PlayerCharacter
     /// look and its place behind Link).
     /// </summary>
     public Follower Follower { get => (Follower)follower_indicator; set => follower_indicator = (byte)value; }
+
+    /// <summary>Him as he is there now, to draw something behind or before him, or to stand in line with him; null: nobody walks with Link.</summary>
+    public FollowerPlace FollowerNow => FollowerPlace.Now;
 
     /// <summary>He is no longer a bunny, at once (the game's own way out of it).</summary>
     public void ForceNotBunny() => ZeldaGame.Overworld.ForceNonbunnyStatus();

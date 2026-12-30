@@ -27,7 +27,7 @@ The places of the overworld's sprites, secrets, doors and holes of a game data, 
 
 | Member | What it does |
 |---|---|
-| `public static readonly int[] SecretCodes` | The secret codes the editor offers. |
+| `public static readonly int[] SecretCodes` | The secret codes the editor offers: things to take, creatures, one at random, the game's second ways of the same (a bomb, a heart that does not hop out), what opens. |
 
 **Methods**
 

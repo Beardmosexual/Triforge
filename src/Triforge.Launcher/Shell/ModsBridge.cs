@@ -45,6 +45,53 @@ internal static class ModsBridge
         return best != null && Versions.Compare(best, m.Version) > 0 ? (best, fromCatalogue) : null;
     }
 
+    /// <summary>
+    /// What to ask about before a profile is played: its mods turned on that have an update - not one the player skipped, nor
+    /// one that needs a mod that cannot be had - with what it brings, and those the game will not load that no update mends.
+    /// With what is known of the catalogue: a game never waits for the internet. With no internet, only the library's.
+    /// </summary>
+    public static object BeforePlay(Profile p)
+    {
+        var lib = Library.All();
+        var on = p.Mods.Where(m => !m.Off).ToList();
+        var updates = on.Select(m => (m, to: UpdateFor(p, m, lib)?.Version, stuck: GameApi.Loads(m.Api) == false))
+            .Where(x => x.to != null && (x.stuck || p.SkippedAt(x.m.Id) is not { } skipped || Versions.Compare(x.to, skipped) > 0) && CanHave(x.m.Id, x.to)).ToList();
+        object Of(InstalledMod m, string to) => new
+        {
+            folder = Path.GetFileName(m.Folder), id = m.Id, name = m.Name, version = m.Version, to,
+            icon = m.Icon != null ? DataOf(m.Icon) : null,
+            wants = GameApi.Wants(m.Api),
+            size = to == null ? 0 : Catalog.Find(m.Id)?.Find(to)?.Size ?? Library.Find(m.Id, to)?.Bytes ?? 0,
+            versions = to == null ? Array.Empty<object>() : Brings(m, to),
+        };
+        return new
+        {
+            updates = updates.Select(x => Of(x.m, x.to)).ToArray(),
+            stuck = on.Where(m => GameApi.Loads(m.Api) == false && updates.All(x => x.m != m)).Select(m => Of(m, null)).ToArray(),
+        };
+    }
+
+    // the notes of the versions between the one installed and the one offered, the newest first
+    private static object[] Brings(InstalledMod m, string to)
+    {
+        var listed = (Catalog.Find(m.Id)?.Versions ?? new()).Select(v => (v.Version, v.Changes)).ToList();
+        if (Library.Find(m.Id, to) is { } mine && !listed.Any(v => Versions.Same(v.Version, to)))
+            listed.Add((mine.Version, mine.Changes));
+        return listed.Where(v => !string.IsNullOrWhiteSpace(v.Changes) && Versions.Compare(v.Version, m.Version) > 0 && Versions.Compare(v.Version, to) <= 0)
+            .OrderByDescending(v => v.Version, Comparer<string>.Create(Versions.Compare)).Select(v => (object)new { version = v.Version, changes = v.Changes }).ToArray();
+    }
+
+    // whether that version of a mod and everything it needs can be had
+    private static bool CanHave(string id, string version)
+    {
+        if (Library.Find(id, version) == null && Catalog.Offline)
+            return false;
+        if (Catalog.Find(id) is not { } m || m.Find(version) is not { } v)
+            return true;
+        Catalog.Plan(m, v, out var missing, out var newer);
+        return missing.Count == 0 && newer.Count == 0;
+    }
+
     // ------------------------------------------------------------------ the mods of this computer
 
     /// <summary>Every mod of this computer: the library's, then those only some profile has (built here...).</summary>
@@ -72,7 +119,7 @@ internal static class ModsBridge
                 tags = info?.Tags ?? Array.Empty<string>(),
                 inLibrary = pkg != null,
                 origin = pkg != null ? Library.OriginOf(pkg.Source) : null,
-                loads = GameApi.Loads(info?.Api ?? first?.Api),
+                loads = GameApi.Loads(info?.Api ?? first?.Api), wants = GameApi.Wants(info?.Api ?? first?.Api),
                 // a newer version in the catalogue than the library's own
                 newer = pkg != null && listed != null && Versions.Compare(listed.Version, pkg.Version) > 0 ? listed.Version : null,
                 bytes = pkg?.Bytes ?? first?.Bytes ?? 0,
@@ -112,12 +159,12 @@ internal static class ModsBridge
         // every version known: the catalogue's, and the library's own that it does not list
         var versions = (listed?.Versions ?? new()).Select(v => new
             {
-                version = v.Version, date = v.Date, api = v.Api, size = v.Size, changes = v.Changes, loads = GameApi.Loads(v.Api),
+                version = v.Version, date = v.Date, api = v.Api, size = v.Size, changes = v.Changes, loads = GameApi.Loads(v.Api), wants = GameApi.Wants(v.Api),
                 inLibrary = mine.Any(m => Versions.Same(m.Version, v.Version)), inCatalogue = true,
             })
             .Concat(mine.Where(m => listed?.Find(m.Version) == null).Select(m => new
             {
-                version = m.Version, date = (string)null, api = m.Api, size = m.Bytes, changes = m.Changes, loads = GameApi.Loads(m.Api),
+                version = m.Version, date = (string)null, api = m.Api, size = m.Bytes, changes = m.Changes, loads = GameApi.Loads(m.Api), wants = GameApi.Wants(m.Api),
                 inLibrary = true, inCatalogue = false,
             }))
             .OrderByDescending(v => v.version, Comparer<string>.Create(Versions.Compare)).ToArray();
@@ -137,7 +184,7 @@ internal static class ModsBridge
                 id = listed.Id, name = listed.Name, version = best.Version, author = listed.Author, description = listed.Description,
                 website = listed.Website, repository = listed.Repository, api = best.Api, license = listed.License, changes = best.Changes,
                 tags = listed.Tags, bytes = best.Size, files = 0, inLibrary = false, builtHere = false, inCatalogue = true, origin = (string)null,
-                loads = GameApi.Loads(best.Api), latest = best.Version, downloads = listed.Downloads,
+                loads = GameApi.Loads(best.Api), wants = GameApi.Wants(best.Api), latest = best.Version, downloads = listed.Downloads,
                 icon = Catalog.Picture(listed.Icon, keptOnly: true), banner = Catalog.Picture(listed.Banner, keptOnly: true),
                 screenshots = Array.Empty<string>(),
                 remote = new { icon = listed.Icon != null, banner = listed.Banner != null, screenshots = listed.Screenshots.Length },
@@ -154,7 +201,7 @@ internal static class ModsBridge
             bytes = info.IsPackage ? info.Bytes : ProfileStore.All.SelectMany(p => p.Mods).FirstOrDefault(m => Same(m.Id, id))?.Bytes ?? 0,
             files = info.Files?.Count ?? 0, inLibrary = pkg != null, builtHere = false, inCatalogue = listed != null,
             origin = pkg != null ? Library.OriginOf(pkg.Source) : null,
-            loads = GameApi.Loads(info.Api), latest = best?.Version, downloads = listed?.Downloads ?? 0,
+            loads = GameApi.Loads(info.Api), wants = GameApi.Wants(info.Api), latest = best?.Version, downloads = listed?.Downloads ?? 0,
             icon, banner, screenshots = shots,
             remote = (object)null,
             needs = Needs(), versions,
@@ -183,6 +230,7 @@ internal static class ModsBridge
                 {
                     id = m.Id, name = m.Name, author = m.Author, description = m.Description, tags = m.Tags,
                     version = shown.Version, date = shown.Date, size = shown.Size, downloads = m.Downloads,
+                    wants = GameApi.Wants(shown.Api),
                     state = best == null ? "incompatible" : have == null ? null : Versions.Compare(best.Version, have) > 0 ? "update" : "installed",
                     icon = Catalog.Picture(m.Icon, keptOnly: true), hasIcon = m.Icon != null,
                 };
@@ -218,12 +266,12 @@ internal static class ModsBridge
     public static object Plan(string id, string version)
     {
         var (m, v) = Listed(id, version);
-        var plan = Catalog.Plan(m, v, out var missing);
+        var plan = Catalog.Plan(m, v, out var missing, out var newer);
         return new
         {
             id = m.Id, name = m.Name, version = v.Version, loads = GameApi.Loads(v.Api),
             downloads = plan.Select(x => new { id = x.Mod.Id, name = x.Mod.Name, version = x.Version.Version, size = x.Version.Size, self = Same(x.Mod.Id, m.Id) }).ToArray(),
-            missing, bytes = plan.Sum(x => x.Version.Size),
+            missing, newer, bytes = plan.Sum(x => x.Version.Size),
         };
     }
 
@@ -235,6 +283,7 @@ internal static class ModsBridge
     public static object Fetch(string id, string version, Action<string, object> tell)
     {
         var (m, v) = Listed(id, version);
+        Refuse(m.Name, v.Version, v.Api);
         var plan = Catalog.Plan(m, v, out _);
         // the mods it needs first: the one asked comes last, when everything it needs is there
         plan = plan.Where(x => !Same(x.Mod.Id, m.Id)).Concat(plan.Where(x => Same(x.Mod.Id, m.Id))).ToList();
@@ -261,12 +310,89 @@ internal static class ModsBridge
         return new { id = m.Id, version = v.Version, added };
     }
 
+    // A mod this game does not load is not installed, whatever the page asks.
+    private static void Refuse(string name, string version, string api)
+    {
+        if (GameApi.Wants(api) is { } wants)
+            throw new InvalidDataException(wants == "triforge" ? $"{name} {version} needs a newer Triforge." : $"{name} {version} needs an update from its author.");
+    }
+
+    // ------------------------------------------------------------------ what waits for a newer Triforge
+
+    private static string WaitingFolder => Path.Combine(ProfileStore.LauncherFolder, "waiting");
+
+    /// <summary>
+    /// Triforge is about to be updated for a mod: the catalogue's (its id and version), or a .tfmod the player gave (the
+    /// <paramref name="token"/> it waits under, its file kept). Gone on with by the newer Triforge (<see cref="Next"/>).
+    /// </summary>
+    public static void KeepForNewer(string id, string version, string token)
+    {
+        ForgetNext();
+        var next = new LauncherSettings.AfterUpdate { From = News.OwnVersion, At = DateTime.UtcNow, Id = id, Version = version };
+        if (!string.IsNullOrEmpty(token))
+        {
+            (string Path, string Sha, bool Temp) held;
+            lock (s_asked)
+                if (!s_asked.TryGetValue(token, out held))
+                    return;
+            Directory.CreateDirectory(WaitingFolder);
+            next.File = Shown(held.Path);
+            File.Copy(held.Path, Path.Combine(WaitingFolder, next.File), true);
+        }
+        else if (string.IsNullOrEmpty(id))
+            return;
+        LauncherSettings.Current.Next = next;
+        LauncherSettings.Current.Save();
+    }
+
+    /// <summary>
+    /// What the player was installing when Triforge had to be updated, once, by the newer Triforge: the catalogue's mod
+    /// ("id", "version"), or the .tfmod offered again ("offer", <see cref="Offer"/>). Null: nothing, or the update is not done.
+    /// </summary>
+    public static object Next()
+    {
+        if (LauncherSettings.Current.Next is not { } next)
+            return null;
+        bool old = DateTime.UtcNow - next.At > TimeSpan.FromDays(1);
+        if (!old && Versions.Compare(News.OwnVersion, next.From) <= 0)
+            return null;   // (a phone: the system may still be installing it)
+        object offer = null;
+        if (!old && next.File != null)
+        {
+            // (its own copy, offered as a dropped file is: deleted once added or refused)
+            string kept = Path.Combine(WaitingFolder, Path.GetFileName(next.File)), given = Path.Combine(Path.GetTempPath(), Temporary(Path.GetFileName(next.File)));
+            if (File.Exists(kept))
+            {
+                File.Move(kept, given);
+                offer = Offer(new[] { given }, temp: true);
+            }
+        }
+        ForgetNext();
+        return old || next.File != null && offer == null ? null : new { id = next.Id, version = next.Version, offer };
+    }
+
+    /// <summary>Nothing waits any more (the update was not made).</summary>
+    public static void ForgetNext()
+    {
+        try
+        {
+            if (Directory.Exists(WaitingFolder))
+                Directory.Delete(WaitingFolder, true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        if (LauncherSettings.Current.Next == null)
+            return;
+        LauncherSettings.Current.Next = null;
+        LauncherSettings.Current.Save();
+    }
+
     // ------------------------------------------------------------------ a .tfmod added by hand
 
     /// <summary>
     /// .tfmod files the player gave: those the catalogue lists (the very file), those that come with Triforge and
     /// those the player already said yes to are added at once; the others wait for the player's answer
-    /// (<see cref="Confirm"/>). What was added, what is asked, the problems.
+    /// (<see cref="Confirm"/>), and so does one this game does not load, whatever its origin ("wants": GameApi.Wants), which
+    /// is never added. What was added, what is asked, the problems.
     /// </summary>
     public static object Offer(IEnumerable<string> files, bool temp) => Offer(files.Select(f => (f, temp)));
 
@@ -285,7 +411,8 @@ internal static class ModsBridge
                     throw new InvalidDataException("this file is too big to be a mod");
                 var m = ModInfo.OfPackage(f);
                 string sha = Net.Sha256(f);
-                if (Catalog.BySha(sha) != null || Library.Accepted(sha) || Library.OriginOf(f) == "included")
+                string wants = GameApi.Wants(m.Api);
+                if (wants == null && (Catalog.BySha(sha) != null || Library.Accepted(sha) || Library.OriginOf(f) == "included"))
                 {
                     var (a, before) = Library.Add(f);
                     added.Add(new { id = a.Id, name = a.Name, version = a.Version, before });
@@ -295,7 +422,7 @@ internal static class ModsBridge
                 lock (s_asked)
                     s_asked[token] = (f, sha, temp);
                 held = true;
-                asked.Add(new { token, file = Shown(f), name = m.Name, version = m.Version, author = m.Author });
+                asked.Add(new { token, file = Shown(f), name = m.Name, version = m.Version, author = m.Author, wants, api = m.Api });
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException)
             {
@@ -328,6 +455,8 @@ internal static class ModsBridge
                 // the file is the one the player was asked about, not one put in its place meanwhile
                 if (!File.Exists(held.Path) || Net.Sha256(held.Path) != held.Sha)
                     throw new InvalidDataException("this file changed since it was chosen");
+                var said = ModInfo.OfPackage(held.Path);
+                Refuse(said.Name, said.Version, said.Api);
                 Library.Accept(held.Sha);
                 var (a, before) = Library.Add(held.Path);
                 added.Add(new { id = a.Id, name = a.Name, version = a.Version, before });
@@ -428,6 +557,7 @@ internal static class ModsBridge
     public static object Install(string id, string version, IEnumerable<string> profileIds, bool newProfile, bool keep)
     {
         var m = Library.Find(id, version) ?? throw new InvalidOperationException("This mod is not in the library: add its .tfmod first.");
+        Refuse(m.Name, m.Version, m.Api);
         var targets = profileIds.Select(ProfileStore.Find).Where(p => p != null).ToList();
         if (newProfile)
         {
@@ -476,7 +606,7 @@ internal static class ModsBridge
         if (update.FromCatalogue)
         {
             try { Fetch(installed.Id, update.Version, tell); }
-            catch (InvalidDataException ex) { return ex.Message; }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { return ex.Message; }
             m = Library.Find(installed.Id, update.Version);
         }
         else
@@ -497,13 +627,16 @@ internal static class ModsBridge
         return problems.Count == 0 ? null : string.Join("\n", problems);
     }
 
-    /// <summary>Every mod of a profile that has an update, updated (those kept at a version are left); what was done and the problems.</summary>
-    public static object UpdateAll(Profile p, Action<string, object> tell)
+    /// <summary>
+    /// Every mod of a profile that has an update, updated (those kept at a version are left) - only those of <paramref name="folders"/>
+    /// when given (<see cref="BeforePlay"/>) -; what was done and the problems.
+    /// </summary>
+    public static object UpdateAll(Profile p, Action<string, object> tell, IReadOnlyCollection<string> folders = null)
     {
         var lib = Library.All();
         var done = new List<string>();
         var problems = new List<string>();
-        foreach (var m in p.Mods.Where(m => UpdateFor(p, m, lib) != null).ToList())
+        foreach (var m in p.Mods.Where(m => (folders == null || !m.Off && folders.Contains(Path.GetFileName(m.Folder))) && UpdateFor(p, m, lib) != null).ToList())
         {
             string problem;
             try { problem = Update(p, Path.GetFileName(m.Folder), tell); }
@@ -514,6 +647,33 @@ internal static class ModsBridge
                 problems.Add(problem);
         }
         return new { done, problems };
+    }
+
+    /// <summary>A replay the game left, for the page: its mods, and what each takes. The catalogue is read when it could have one.</summary>
+    public static object OfReplay(ReplayWithMods.Waiting w)
+    {
+        var plan = ReplayWithMods.Plan(w);
+        if (plan.Any(m => m.Why == "unlisted"))
+        {
+            Catalog.Refresh(now: true);
+            plan = ReplayWithMods.Plan(w);
+        }
+        return new
+        {
+            name = w.Name, profile = w.Profile.Name, offline = Catalog.Offline,
+            mods = plan.Select(m => new
+            {
+                name = m.Name, version = m.Version, from = m.From.ToString().ToLowerInvariant(), size = m.Size, why = m.Why,
+                off = m.Mine?.Off == true, mine = m.Mine?.Version, icon = m.Mine?.Icon is { } icon ? DataOf(icon) : null,
+            }).ToArray(),
+        };
+    }
+
+    /// <summary>The player said yes: its profile made (ReplayWithMods.Make), each download told to the page.</summary>
+    public static (Profile Profile, string Replay, List<string> Problems) MakeReplay(Action<string, object> tell)
+    {
+        try { return ReplayWithMods.Make((m, index, count, f) => tell("download", new { id = m.Id, name = m.Name, version = m.Version, index, count, f })); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { throw new InvalidOperationException(ex.Message); }
     }
 
     /// <summary>An address of the internet opened in the system's browser (http and https only).</summary>

@@ -17,6 +17,11 @@ Past*, and the launcher builds the game data from it on your computer. See
 Eight official versions, unmodified: USA, Europe, France, Germany, Canada (French), Japan 1.0, Japan 1.1 and
 Japan 1.2. The list, with each ROM's SHA-1, is in [Supported game versions](Supported-Game-Versions).
 
+### Can I play a ROM hack?
+
+One: [Parallel Worlds](Parallel-Worlds), version 1.23, or its easier form, Parallel Remodel 1.1, from your own USA ROM and its authors' patch. Triforge does not play others: a
+hack changes the game's own program, so each one has to be brought to Triforge by hand.
+
 ### Is Triforge an emulator?
 
 No. An emulator imitates the console and runs the ROM's program on it. Triforge is a port: the game's own code,
@@ -107,8 +112,9 @@ profile's page. See [Saves and backups](Saves-and-Backups).
 ### Are mods safe?
 
 A mod is a program that runs on your computer with the game. The launcher checks that
-a mod's files are the ones its author packed; it does not judge what the mod does. A mod being listed in the
-catalogue does not mean its code was reviewed. Install mods from authors you trust.
+a mod's files are the ones its author packed; it does not judge what the mod does. Since 28 December 2026,
+a mod enters the catalogue only once its source code, open on GitHub, was read and compared with its package. This is no
+promise that it has no fault: install mods from authors you trust.
 
 ### Does a mod work on every version of the game?
 

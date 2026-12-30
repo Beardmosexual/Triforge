@@ -190,11 +190,68 @@ public sealed partial class MainWindow
         _ow.SetSprites(_open.Id, _spriteStep, l);
     }
 
+    // (a map of the project's keeps its own, an area has the game data's)
     private void SetSecretsOf(Action<List<OverworldSecret>> f)
     {
-        var l = _ow.Secrets(_open.Id).ToList();
+        var mine = _open.Kind == MapKind.Field ? _project.Map(_open.Id) : null;
+        IEnumerable<OverworldSecret> had = mine != null ? mine.Secrets ?? new() : _ow.Secrets(_open.Id);
+        var l = had.ToList();
         f(l);
-        _ow.SetSecrets(_open.Id, l);
+        if (mine != null) mine.Secrets = l.Count > 0 ? l : null;
+        else _ow.SetSecrets(_open.Id, l);
+    }
+
+    // what a bush or a rock can hide on the map open: on a map of one's own, things only (a door or a hole there is an event)
+    private int[] SecretCodesHere => _open.Kind == MapKind.Field ? OverworldPlaces.SecretCodes.Where(c => c < 0x80).ToArray() : OverworldPlaces.SecretCodes;
+
+    // each thing once (the game has some under two or three codes): the first code of a name, or the one there now
+    private static int[] Once(IEnumerable<int> codes, Func<int, string> nameOf, int now = -1) =>
+        codes.GroupBy(nameOf).Select(g => g.Contains(now) ? now : g.First()).ToArray();
+
+    // something hidden on a tile, in place of what was there
+    private OverworldSecret Hide(int x, int y, int code)
+    {
+        var s = new OverworldSecret(x, y, (SecretKind)code);
+        SetSecretsOf(l => { l.RemoveAll(o => o.X == x && o.Y == y); l.Add(s); });
+        return s;
+    }
+
+    /// <summary>The pot of the room open at a cell (8 pixels): the place its secret is known by, -1 when there is none.</summary>
+    private int PotAt(PixelPoint c)
+    {
+        if (!InRoomObjects) return -1;
+        var shape = _ro.Get(_open.Id);
+        for (int l = 2; l >= 0; l--)
+            for (int i = shape.Objects[l].Count - 1; i >= 0; i--)
+                if (shape.Objects[l][i] is var o && RoomObjectBytes.IsPot(o) && c.X >= o.X && c.X < o.X + 2 && c.Y >= o.Y && c.Y < o.Y + 2)
+                    return RoomObjectBytes.PotPlace(o, l);
+        return -1;
+    }
+
+    // what the pot at a place hides (code -1: as it is, nothing for one that hid nothing)
+    private RmSecret HideInPot(int place, int code)
+    {
+        RmSecret now = null;
+        SetRoomSecretsOf(l =>
+        {
+            int i = l.FindIndex(s => s.Position == place);
+            now = i < 0 ? new RmSecret((ushort)place, (byte)Math.Max(code, 0)) : code < 0 ? l[i] : l[i] with { Data = (byte)code };
+            if (i < 0) l.Add(now); else l[i] = now;
+        });
+        return now;
+    }
+
+    /// <summary>Something hidden in the pot at a cell of the room (8 pixels), or in a pot put there when there is none.</summary>
+    private RmSecret HideInRoom(PixelPoint c, int code)
+    {
+        int place = PotAt(c);
+        if (place < 0)
+        {
+            var pot = RoomObjectBytes.Make(3, 0x2f, c.X & ~1, c.Y & ~1);
+            NewRoomObject(pot, false);
+            place = RoomObjectBytes.PotPlace(pot, 0);
+        }
+        return HideInPot(place, code);
     }
 
     private void SetDoorsOf(bool holes, Action<List<OverworldDoor>> f)

@@ -27,7 +27,7 @@ public static class WorldMapLabels
             return s_labels[w];
         try
         {
-            s_font ??= content.Load<SpriteFont>("Fonts/MapNames");
+            s_font ??= content.Load<SpriteFont>(Language.Writes('\u4e00', '\u9fff') ? "Fonts/HanMapNames" : "Fonts/MapNames");
             var rt = new RenderTarget2D(gd, Size, Size, false, SurfaceFormat.Color, DepthFormat.None);
             var old = gd.GetRenderTargets();
             gd.SetRenderTarget(rt);

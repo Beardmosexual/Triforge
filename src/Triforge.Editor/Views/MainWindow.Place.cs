@@ -58,6 +58,20 @@ public sealed partial class MainWindow
         bool area = OpenPaints, field = _open.Kind == MapKind.Field;
 
         bool events = _layer == EditLayer.Events;
+        if (TerrainTools && !events && (area || room))
+        {
+            if (room) _paletteHost.Children.Add(ShapeButton());
+            if(room)
+            {
+                var furnish=new Button {Content="Furnish room…",HorizontalAlignment=HorizontalAlignment.Stretch,
+                    HorizontalContentAlignment=HorizontalAlignment.Center,Margin=new Thickness(4,0,4,4)};
+                furnish.Click+=(_,_)=>_ = ShapePaint("Furnish room");
+                _paletteHost.Children.Add(furnish);
+                if(HasHomeLinks(_open.Id))_paletteHost.Children.Add(HomeNavigation(_open.Id));
+            }
+        }
+        if (TerrainTools && area && !events) _paletteHost.Children.Add(BrushControls());
+        if (TerrainTools && room && !events) _paletteHost.Children.Add(RoomBrushControls());
         // the things used lately (this layer's, this kind of map's)
         var recent = _recent.Where(r => r.Room == room && (r.Key.StartsWith("o:") || r.Key.StartsWith("p:")) != events && Matches(r.Name, find)).Take(5).ToList();
         if (recent.Count > 0)
@@ -108,15 +122,9 @@ public sealed partial class MainWindow
             Way(PlaceKind.WayOut, Ui.WayOut, Ui.KindExit, "Way out of a room (where Link comes out)");
             if (!field) AddFamily("Doors & ways", Ui.KindEntrance, ways);
             if (field || _open.Id < 0x90) AddSpriteFamilies(find);
+            if (field || _open.Id < 0x80) AddSecrets(SecretCodesHere, Events.SecretName, "under a bush, a rock...", find);
             if (!field && _open.Id < 0x80)
             {
-                var secrets = new List<Control>();
-                foreach (int code in OverworldPlaces.SecretCodes)
-                {
-                    string name = Events.SecretName(code) + " (under a bush, a rock...)";
-                    if (Matches(name, find)) secrets.Add(PlaceTile(new PlaceBrush(PlaceKind.Secret, code, name), () => SecretPicture(code)));
-                }
-                AddFamily("Secrets", Ui.KindSecret, secrets);
                 // the world's ways: a gravestone, a whirlpool, the flute's places moved here
                 var world = new List<Control>();
                 void World(PlaceKind k, int v, (string, bool) icon, string name) { if (Matches(name, find)) world.Add(PlaceTile(new PlaceBrush(k, v, name), () => Ui.Badge(icon, Color.Parse("#7fc4f0"), 38))); }
@@ -168,13 +176,16 @@ public sealed partial class MainWindow
                 things.Add(t);
             }
             Thing(PlaceKind.Chest, Ui.Chest, Ui.KindThing, "Chest (five rupees in it: double click it to change)", true);
-            Thing(PlaceKind.Pot, Ui.Pot, Ui.KindThing, "Pot", true);
+            Thing(PlaceKind.Pot, Ui.Pot, Ui.KindThing, "Pot (nothing in it: double click it to change)", true);
             Thing(PlaceKind.Block, Ui.Block, Ui.KindThing, $"Pushable block ({_ro.FreeBlocks} free in the game)", _ro.FreeBlocks > 0 && slots < kMaxBlocksAndTorches);
             Thing(PlaceKind.Torch, Ui.Torch, Ui.KindThing, $"Torch ({_ro.FreeTorches} free in the game)", _ro.FreeTorches >= torchNeed && slots < kMaxBlocksAndTorches);
             AddFamily("Doors & things", Ui.KindEntrance, things);
         }
         else if (room)
+        {
             AddSpriteFamilies(find);
+            if (CanEditEvents) AddSecrets(RoomEvents.PotCodes.Where(c => c != 0), RoomEvents.PotName, "in a pot", find);
+        }
         if (events && CanEditEvents && Matches("Event with commands (talk, touch, a cutscene...)", find))
             AddFamily("Story events", Ui.KindEvent, new List<Control> { PlaceTile(new PlaceBrush(PlaceKind.Script, 0, "Event with commands (talk, touch, a cutscene...)"), () => Ui.Badge(Ui.Talk, Ui.KindEvent, 38)) });
         if (_paletteDim != null) _paletteDim.Opacity = 1;
@@ -183,6 +194,18 @@ public sealed partial class MainWindow
         if (_paletteHost.Children.Count == 1 && find.Length > 0) _paletteHost.Children.Add(Muted($"Nothing called \"{find}\" here."));
         if (sameMap) Avalonia.Threading.Dispatcher.UIThread.Post(() => _paletteScroll.Offset = offset, Avalonia.Threading.DispatcherPriority.Background);
         else _paletteScroll.Offset = default;
+    }
+
+    // the things to hide, as the palette's tiles
+    private void AddSecrets(IEnumerable<int> codes, Func<int, string> nameOf, string where, string find)
+    {
+        var tiles = new List<Control>();
+        foreach (int code in Once(codes, nameOf))
+        {
+            string name = $"{nameOf(code)} ({where})";
+            if (Matches(name, find)) tiles.Add(PlaceTile(new PlaceBrush(PlaceKind.Secret, code, name), () => SecretPicture(code)));
+        }
+        AddFamily("Secrets", Ui.KindSecret, tiles);
     }
 
     private static bool Matches(string name, string find) => find.Length == 0 || name.Contains(find, StringComparison.OrdinalIgnoreCase);
@@ -430,10 +453,16 @@ public sealed partial class MainWindow
         holder.Children.Add(Fitted(bmp, bmp.PixelSize.Width, bmp.PixelSize.Height));
     }
 
-    // a secret's picture: what it makes (a rupee, a bee...) as the game draws it, else its sign
+    // a secret's picture: what it makes (a rupee, a chicken...) as the game draws it, else its sign (one at random too)
     private Control SecretPicture(int code)
     {
-        int sprite = OverworldPlaces.SecretSprite(code);
+        int sprite = code == 4 ? -1 : OverworldPlaces.SecretSprite(code);
+        // (those that lie on the ground for a moment and are gone have no picture of their own: the item Link would hold up)
+        if ((SpriteId)sprite switch
+            {
+                SpriteId.GreenRupee => ReceiptId.OneRupee, SpriteId.BlueRupee => ReceiptId.FiveRupees, SpriteId.RedRupee => ReceiptId.TwentyRupees,
+                SpriteId.Arrows5 => ReceiptId.Arrow, SpriteId.SmallMagic => ReceiptId.SmallMagic, SpriteId.Bee => ReceiptId.Bee, _ => (ReceiptId?)null,
+            } is { } item) return ItemPictureControl((int)item);
         if (sprite >= 0) return SpritePictureControl(sprite);
         var icon = code switch { 0x80 => Ui.Hole, 0x82 => Ui.Warp, 0x84 => Ui.Stairs, 0x86 => Ui.Door, 0x88 => Ui.Switch, _ => Ui.Secret };
         return Ui.Badge(icon, Ui.KindSecret, 38);
@@ -474,6 +503,10 @@ public sealed partial class MainWindow
                 if (ev.Source is RmChest ch) ChestEdit(ch);
                 else if (ev.Source is RmSecret sec) PotEdit(sec);
             }
+            // a pot that hides nothing yet
+            if (_chosenItem.Kind == RoomItemKind.Object && _ro.Get(_open.Id).Objects[_chosenItem.Layer][_chosenItem.Index] is var pot && RoomObjectBytes.IsPot(pot)
+                && RoomObjectBytes.PotPlace(pot, _chosenItem.Layer) is var place && _rm.Secrets(_open.Id).All(s => s.Position != place))
+                PotEdit(new RmSecret(place, 0));
             _editHost.Children.Add(Muted("Arrows move it, Shift+arrows change a stretchable piece's size, Del deletes it."));
             return;
         }
@@ -515,6 +548,16 @@ public sealed partial class MainWindow
 
     private void MapPressed(PixelPoint c, bool right)
     {
+        if(GeneratorsOpen)return;
+        if(PaintingOnMap)
+        {
+            if(Shapes is {Inline:true} draft)
+            {
+                draft.CanvasMap.BeginDraft(c,right);
+                _map.InvalidateVisual();
+            }
+            return;
+        }
         if (_open == null) return;
         // the right button in a layer of tiles: what is under the mouse taken (RPG Maker's way; a drag: a block of tiles)
         if (right) { if (!EventsOn) PickAt(c); return; }
@@ -548,6 +591,7 @@ public sealed partial class MainWindow
             _ = Put(_placing, c);
             return;
         }
+        if (room && ActiveGroup != null) { StartGroup(c); return; }
         if (room) { _routed = 'r'; RoomPressed(c, false); return; }
         _routed = 't';
         if (!CanPaint) return;
@@ -568,10 +612,7 @@ public sealed partial class MainWindow
         {
             case PaintTool.Pencil:
                 // Shift: a straight line from the pencil's last place
-                if ((keys & KeyModifiers.Shift) != 0 && _lastStamp is { } last && last.Map == _open.Id)
-                    foreach (var p in LineCells(last.Cell, c)) Stamp(p);
-                else Stamp(c);
-                _lastStamp = (_open.Id, c);
+                PencilStart(c, (keys & KeyModifiers.Shift) != 0);
                 break;
             case PaintTool.Rectangle:
             case PaintTool.Ellipse: ShowRectangle(Span(c, c)); break;
@@ -589,16 +630,27 @@ public sealed partial class MainWindow
         _strokeBefore = (int[,])Painted.Clone();
         ClearTerrainStroke();
         ClearSurfaceStroke();
+        StartDepth();
         _rectShown = null;
     }
 
     private void MapDragged(PixelPoint c)
     {
+        if(PaintingOnMap)
+        {
+            if(Shapes is {Inline:true} draft)
+            {
+                draft.CanvasMap.DragDraft(c);
+                _map.InvalidateVisual();
+            }
+            return;
+        }
         switch (_routed)
         {
             case 'b' or 'm' or 'h': SelectDragged(c); return;
             case 'x': EraseGather(c); return;
             case 'e': EventDragged(EventCell(c)); return;
+            case 'j': DragGroup(c); return;
             case 'r': RoomDragged(c); return;
             case 't': break;
             default: return;
@@ -606,7 +658,7 @@ public sealed partial class MainWindow
         if (_picking) { _map.Chosen = Span(_strokeStart, c); return; }
         if (!_painting) return;
         // the pencil and the eraser leave no hole when the mouse goes fast
-        if (_tool == PaintTool.Pencil) { foreach (var p in LineCells(_dragLast, c)) Stamp(p); _lastStamp = (_open.Id, c); }
+        if (_tool == PaintTool.Pencil) PencilTo(c);
         else if (_tool == PaintTool.Terrain) { foreach (var p in LineCells(_dragLast, c)) GrowTerrain(p); }
         else if (_tool == PaintTool.Surface) { foreach(var p in LineCells(_dragLast,c)) GrowSurface(p); }
         else if (_tool == PaintTool.Eraser) EraseTiles(LineCells(_dragLast, c));
@@ -616,6 +668,22 @@ public sealed partial class MainWindow
 
     private void MapReleased(PixelPoint c)
     {
+        if(PaintingOnMap)
+        {
+            if(Shapes is {Inline:true} draft)
+            {
+                draft.CanvasMap.EndDraft(c);
+                if(draft.VisitRoom>0 && Find(Maps,MapKind.Room,draft.VisitRoom) is {} room)
+                {
+                    LeavePaint();
+                    _=Open(room);
+                    return;
+                }
+                _map.InvalidateVisual();
+                if(draft.Instant) ApplyPaint(true);
+            }
+            return;
+        }
         char routed = _routed;
         _routed = '\0';
         switch (routed)
@@ -623,6 +691,7 @@ public sealed partial class MainWindow
             case 'b' or 'm' or 'h': _routed = routed; SelectReleased(c); _routed = '\0'; return;
             case 'x': EraseRelease(); return;
             case 'e': EventReleased(EventCell(c)); return;
+            case 'j': EndGroup(c); return;
             case 'r': RoomReleased(c); return;
             case 't': break;
             default: return;
@@ -656,6 +725,7 @@ public sealed partial class MainWindow
         if (_tool == PaintTool.Surface && c != _dragLast)
             foreach(var p in LineCells(_dragLast,c)) GrowSurface(p);
         _painting = false;
+        _terrain = null;
         _map.Chosen = null;
         try { EndStroke(); }
         finally { ClearTerrainStroke(); ClearSurfaceStroke(); }
@@ -669,7 +739,8 @@ public sealed partial class MainWindow
         bool room = InRoomObjects;
         var ec = EventCell(c);
         int id = _open.Id;
-        if (_open.Kind == MapKind.Field)
+        bool field = _open.Kind == MapKind.Field;
+        if (field && b.Kind != PlaceKind.Secret)
         {
             // a project's map: no table of the game's; its people and enemies are events playing the game's sprite
             if (b.Kind == PlaceKind.Script) { await NewEvent(() => NewScript(ec.X, ec.Y)); return; }
@@ -701,7 +772,8 @@ public sealed partial class MainWindow
         {
             PlaceKind.Sprite when room => () => { var (t, v) = SpriteOfBrush(b.Value); var s = new RmSprite((byte)(ec.Y & 31), (byte)(ec.X & 31), (byte)t) { Variant = v }; SetRoomSpritesOf(l => l.Add(s)); return s; },
             PlaceKind.Sprite when id < 0x90 => () => { var (t, v) = SpriteOfBrush(b.Value); var s = new OverworldSprite(ec.X, ec.Y, t) { Variant = v }; SetSpritesOf(l => l.Add(s)); return s; },
-            PlaceKind.Secret when !room && id < 0x80 => () => { var s = new OverworldSecret(ec.X, ec.Y, (SecretKind)b.Value); SetSecretsOf(l => l.Add(s)); return s; },
+            PlaceKind.Secret when room => () => HideInRoom(c, b.Value),
+            PlaceKind.Secret when field || id < 0x80 => () => Hide(ec.X, ec.Y, b.Value),
             PlaceKind.Entrance when !room => () => { var d = new OverworldDoor(id, ec.X - 1, ec.Y - 1, 1); SetDoorsOf(false, l => l.Add(d)); return d; },
             PlaceKind.Hole when !room => () => { var d = new OverworldDoor(id, ec.X - 1, ec.Y - 1, 1); SetDoorsOf(true, l => l.Add(d)); return d; },
             PlaceKind.WayOut when !room => () =>

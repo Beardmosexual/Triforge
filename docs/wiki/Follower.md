@@ -9,7 +9,7 @@ public enum Follower
 
 Who follows Link ([PlayerCharacter.Follower](PlayerCharacter)), as the game numbers them.
 
-**Reached with** `Game.Link.Follower`
+**Reached with** `Game.Link.Follower`, `Game.Link.FollowerNow.Who`
 
 | Value | Number | What it is |
 |---|---|---|

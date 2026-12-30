@@ -31,7 +31,7 @@ public sealed partial class MainWindow
         if (_open == null || _props == null) return;
         if (_open.Kind == MapKind.Field) { await FieldProperties(_open.Id); return; }
         var n = _open;
-        string[] parts = n.Kind == MapKind.Room ? new[] { "props", "tables", "texts", $"ro:{n.Id}" } : new[] { "props", "tables", "texts" };
+        string[] parts = n.Kind == MapKind.Room ? new[] { "props", "tables", "texts", $"ro:{n.Id}", "rooms" } : new[] { "props", "tables", "texts" };
         var before = Begin("Change the properties of " + n.Name, parts);
         bool? large = null;
         var w = n.Kind == MapKind.Area ? AreaProperties(n, v => large = v) : RoomProperties(n);
@@ -306,6 +306,7 @@ public sealed partial class MainWindow
             g.Children.Add(EventWindow.Row("Collision", w.Choice(Named<RoomCollision>(8), h[0] >> 2 & 7, v => SetHeader(x => { x[0] = (byte)(x[0] & ~0x1c | v << 2); return true; }))));
             g.Children.Add(w.Check("Dark (Link needs the lamp)", (h[0] & 1) != 0, v => SetHeader(x => { x[0] = (byte)(x[0] & ~1 | (v ? 1 : 0)); return true; })));
 
+            RoomAtmosphere(w, r);
             var look = w.Page("Look");
             look.Children.Add(EventWindow.Row("Colours", w.Choice(UsedByRooms(1, "Colours"), h[1], v => SetHeader(x => { x[1] = (byte)v; return true; }))));
             look.Children.Add(EventWindow.Row("Graphics", w.Choice(UsedByRooms(2, "Graphics"), h[2], v => SetHeader(x => { x[2] = (byte)v; return true; }))));
@@ -344,9 +345,16 @@ public sealed partial class MainWindow
             }
 
             var entrances = Enumerable.Range(0, _tables.Entrances.Count).Where(x => _tables.Entrances.Get(E + "rooms", x) == r).ToList();
+            var custom = _placesBroken ? null : _places.Room(r);
+            var mu = custom != null || entrances.Count > 0 ? w.Page("Music") : null;
+            if (custom != null)
+            {
+                var choices = new List<(int, string)> { (0, "The entrance's music") };
+                choices.AddRange(Triforge.Modding.RoomBook.Indoor.Select(t => ((int)t, Events.Words(t.ToString()))));
+                mu.Children.Add(EventWindow.Row("The room's own", w.Choice(choices, custom.Music, value => custom.Music = value)));
+            }
             if (entrances.Count > 0)
             {
-                var mu = w.Page("Music");
                 mu.Children.Add(EventWindow.Note("The music each entrance into the room starts."));
                 foreach (int x in entrances)
                     mu.Children.Add(EventWindow.Row(Events.EntranceName(x), w.Choice(MusicChoices, _tables.Entrances.Get(E + "musicTrack", x), v => _tables.Entrances.Set(E + "musicTrack", x, v))));

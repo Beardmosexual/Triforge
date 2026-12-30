@@ -15,8 +15,10 @@ public abstract class ModSpriteType
     public virtual int Health => 4;
 
     /// <summary>
-    /// Damage dealt to Link on contact, as the game's damage classes: 0 = none... 1 = half a heart (green soldier),
-    /// 2 = one heart, 3 = two hearts, 4 = four hearts... Lowered by Link's mail like the game's enemies.
+    /// Damage dealt to Link on contact (<see cref="Sprite.CheckContactWithLink"/>): one of the game's ten damage classes, which are
+    /// not in order. 2 = none, 0 = a quarter of a heart, 1 = half a heart (green soldier), 3 = one heart, 5 = two hearts,
+    /// 8 = three, 6 = four, 9 = eight; Link's mail lowers all of them but 1. 4 = one heart, 7 = four, that the mail lowers less
+    /// or not at all. The exact numbers, and other ones: <see cref="EnemyRules"/>.
     /// </summary>
     public virtual int ContactDamage => 1;
 

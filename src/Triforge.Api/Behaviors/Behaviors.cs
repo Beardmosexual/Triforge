@@ -164,11 +164,25 @@ public static class Behaviors
 
     // ---- the ready ones ----
 
+    internal static MoveBehavior Steered(Action<Actor, bool> steer) => new SteerBehavior((a, d, blocked) => steer(a, blocked));
+
     private sealed class SteerBehavior : MoveBehavior
     {
         private readonly Action<Actor, MoveData, bool> _steer;
         public SteerBehavior(Action<Actor, MoveData, bool> steer) => _steer = steer;
         protected override void Steer(Actor actor, MoveData data, bool blocked) => _steer(actor, data, blocked);
+    }
+
+    /// <summary>
+    /// What to add to a target's place so that a shot's middle goes to its body's: Link's body is under his head, an arrow is four pixels high at the top of
+    /// its picture, and flew over him.
+    /// </summary>
+    internal static (int X, int Y) BodyFrom(Actor shot, IPlaced target)
+    {
+        if (target is not Actor t)
+            return (0, 0);
+        Box from = shot.HitBox, to = t.HitBox;
+        return (to.X + to.Width / 2 - t.X - (from.X + from.Width / 2 - shot.X), to.Y + to.Height / 2 - t.Y - (from.Y + from.Height / 2 - shot.Y));
     }
 
     private sealed class ShootBehavior : Behavior
@@ -206,7 +220,8 @@ public static class Behaviors
                     ZeldaGame.SpriteMakers.Set(made.Slot, maker.Slot);
                 _projectile.MakeReady(p);
                 var (x, y) = _ahead > 0 ? c.Track.Ahead(p, t, _speed, _ahead) : (t.X, t.Y);
-                p.SetVelocityToward(x, y, _speed);
+                var (ox, oy) = BodyFrom(p, t);
+                p.SetVelocityToward(x + ox, y + oy, _speed);
                 p.FaceMovement();
             });
         }
@@ -327,6 +342,8 @@ public abstract class MoveBehavior : Behavior
         if (look)
             actor.RunOriginal(move: false);
         if (!actor.Exists)
+            return;
+        if (actor is Sprite sprite && ZeldaGame.Sprite.StandsStill(sprite.Slot))   // (a menu or a text is open: only drawn)
             return;
         var d = Data<MoveData>(actor);
         Steer(actor, d, d.Blocked);

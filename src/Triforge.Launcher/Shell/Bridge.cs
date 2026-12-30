@@ -1,5 +1,6 @@
 using Triforge.RomData;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -149,7 +150,7 @@ internal sealed class Bridge
     }
 
     private const long MaxRom = 0x800000 + 0x200, MaxSharedGame = 512L * 1024 * 1024;
-    private static readonly string[] s_romExtensions = { ".sfc", ".smc" };
+    private static readonly string[] s_romExtensions = [".sfc", ".smc", .. GameData.PatchExtensions];   // (a ROM, or the patch of a hack)
 
     private Profile ProfileOf(JsonObject a) =>
         ProfileStore.Find(Str(a, "profile")) ?? throw new InvalidOperationException("This profile is no longer there.");
@@ -223,9 +224,11 @@ internal sealed class Bridge
         switch (what)
         {
             // ------------------------------------------------------------ a profile's ROM (GameData)
+            case "files.go" or "files.done":
+                return PageFiles.Receive(what, a);
             case "rom.pick":
             {
-                return Chosen(_window.OpenFiles(Language.Say("Your A Link to the Past ROM"), false, (Language.Say("SNES ROM"), new[] { "*.sfc", "*.smc" })));
+                return Chosen(_window.OpenFiles(Language.Say("Your A Link to the Past ROM"), false, (Language.Say("SNES ROM, or a patch"), new[] { "*.sfc", "*.smc", "*.ips", "*.ups", "*.zip" })));
             }
             case "rom.add":
             {
@@ -276,15 +279,28 @@ internal sealed class Bridge
                 NotWhilePlaying();
                 var u = _update ?? throw new InvalidOperationException("Triforge is up to date.");
                 int told = -1;
-                bool closes = ProgramUpdate.Run(u.Version, f =>
+                // the mod that needs it, gone on with by the new version
+                ModsBridge.KeepForNewer(Str(a, "id"), Str(a, "version"), Str(a, "token"));
+                bool closes;
+                try
                 {
-                    if ((int)(f * 100) is var pc && pc != told)
-                        Tell("update.progress", new { f, done = (told = pc) >= 90 });
-                });
+                    closes = ProgramUpdate.Run(u.Version, f =>
+                    {
+                        if ((int)(f * 100) is var pc && pc != told)
+                            Tell("update.progress", new { f, done = (told = pc) >= 90 });
+                    });
+                }
+                catch
+                {
+                    ModsBridge.ForgetNext();
+                    throw;
+                }
                 if (closes)
                     _window.Close();
                 return closes;
             }
+            case "update.next":
+                return ModsBridge.Next();
             case "asset":
                 return Assets.Read(Str(a, "name")) ?? throw new InvalidOperationException("No such picture.");
             case "ready":
@@ -365,8 +381,22 @@ internal sealed class Bridge
             case "select":
                 ProfileStore.Select(ProfileOf(a));
                 return State.Of(_playing, true);
+            case "play.before":
+                ReadCatalogue();   // (behind the page, when it was not read lately: for the next time)
+                return ModsBridge.BeforePlay(ProfileOf(a));
             case "play":
-                return Play(ProfileOf(a));
+            {
+                var p = ProfileOf(a);
+                // (the player chose to play without the mods that do not load: a shortcut no longer stops at them)
+                if (a["without"]?.GetValue<bool>() == true)
+                {
+                    p.Without = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    foreach (var m in p.NotLoading)
+                        p.Without[m.Id] = m.Version;
+                    p.Save();
+                }
+                return Play(p);
+            }
             case "create":
             {
                 var p = ProfileStore.Create(ProfileStore.FreeName(Str(a, "name") ?? "New profile"));
@@ -564,6 +594,20 @@ internal sealed class Bridge
             case "crash.next":
                 return CrashReports.Next() is { } crash ? new { profile = crash.Profile.Id, name = crash.Profile.Name, file = CrashReports.FileName, text = crash.Text } : null;
 
+            // a replay the game left to be opened with its own mods (ReplayWithMods): what each takes, or null
+            case "replay.next":
+                return ReplayWithMods.Next() is { } replay ? ModsBridge.OfReplay(replay) : null;
+            case "replay.open":
+            {
+                NotWhilePlaying();
+                var (p, file, problems) = ModsBridge.MakeReplay(Tell);
+                ReplayWithMods.Forget();
+                return problems.Count > 0 ? new { problems, state = State.Of(_playing, true) } : new { problems, state = Play(p, file) };
+            }
+            case "replay.leave":
+                ReplayWithMods.Forget();
+                return null;
+
             // ------------------------------------------------------------ a profile's game options (through the game)
             case "options.read":
                 return GameOptions.Read(ProfileOf(a));
@@ -664,9 +708,16 @@ internal sealed class Bridge
             case "mod.updateAll":
             {
                 NotWhilePlaying();
-                var done = ModsBridge.UpdateAll(ProfileOf(a), Tell);
+                var done = ModsBridge.UpdateAll(ProfileOf(a), Tell, (a["mods"] as JsonArray)?.Select(m => m!.GetValue<string>()).ToArray());
                 ProfileStore.Reload();
                 return new { result = done, state = State.Of(_playing, true) };
+            }
+            case "mod.skip":
+            {
+                var p = ProfileOf(a);
+                foreach (var m in a["mods"] as JsonArray ?? new())
+                    p.Skip(m!["id"]!.GetValue<string>(), m["version"]!.GetValue<string>());
+                return null;
             }
             case "open.url":
                 ModsBridge.OpenUrl(Str(a, "url"));
@@ -845,16 +896,17 @@ internal sealed class Bridge
         return new { state = State.Of(_playing, true), sha1 = e.Sha1, existed, name = e.Shown };
     }
 
-    private object Play(Profile p)
+    private object Play(Profile p, string replay = null)
     {
         if (_game is { HasExited: false })
             throw new InvalidOperationException("The game is running already.");
         _played = true;
-        ProfileStore.Select(p);
+        if (replay == null)
+            ProfileStore.Select(p);
         string mode = GameSystem.Current.Name == "android" ? "stay" : LauncherSettings.Current.WhilePlaying;   // (a phone: the game covers it)
         bool comeBack = mode == "minimize";
         bool gameOpensIt = comeBack && GameSystem.Current.IsSteamDeck;   // hidden there: closed, and opened again by the game as it ends
-        var game = GameInstall.Play(p, out string problem, gameOpensIt);
+        var game = GameInstall.Play(p, out string problem, gameOpensIt, replay);
         if (game == null)
             throw new InvalidOperationException(problem);
         _game = game;

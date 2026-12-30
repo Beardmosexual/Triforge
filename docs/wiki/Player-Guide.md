@@ -29,6 +29,7 @@ ROM, and the launcher builds the game data from it on your computer.
 | [Installing](Installing) | The file for each system, what each system needs, Android, starting Triforge, the warnings about unsigned programs, checking the download, moving and removing Triforge. |
 | [First start and your ROM](First-Start-and-Your-ROM) | What the launcher asks for at its first start, which files it accepts, what it does with your ROM, what it says when it refuses one. |
 | [Supported game versions](Supported-Game-Versions) | The versions of the game that can be played, with their language and SHA-1, and the versions that are only recognised. |
+| [Parallel Worlds](Parallel-Worlds) | A whole new adventure made by fans: what you need, adding it, its saves, its mods. |
 | [Profiles](Profiles) | Creating, renaming, duplicating, sharing and deleting profiles; a profile's page, its picture, its game data. |
 | [Game data](Game-Data) | The game data made from your ROMs: adding one, keeping several versions, choosing which profile plays which, projects and shared games. |
 | [Installing and updating mods](Installing-Mods) | The `.tfmod` file, the library (My mods), installing into profiles, turning off, updating, removing, the files a mod opens, the catalogue. |

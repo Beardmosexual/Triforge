@@ -33,7 +33,8 @@ Link's items and equipment ([Game.Items](Game)), by kind or by name.
 | `IReadOnlyList<DungeonPrize> Pendants { get; }` | The three pendants (1 Courage, 2 Power, 3 Wisdom): whether Link has each ([DungeonPrize.Has](DungeonPrize)), their pictures. |
 | `ItemPlaces Places { get; }` | The places where there is something to find, as the mod that moves the items about (the Randomizer) tells them. |
 | `ModImage RupeeIcon { get; }` | The HUD's rupee, as by the rupee counter. 8 x 8. |
-| `IReadOnlyList<Item> YItems { get; }` | The Y items in the item menu's order (the Bottle stands for the four [ItemRegistry.Bottles](ItemRegistry)). |
+| `Item Shovel { get; }` | The shovel where it has a place of its own, beside the flute's (Parallel Worlds); null in the game, whose shovel is level 1 of [ItemId.Flute](ItemId). |
+| `IReadOnlyList<Item> YItems { get; }` | The Y items in the item menu's order (the Bottle stands for the four [ItemRegistry.Bottles](ItemRegistry)); last the [ItemRegistry.Shovel](ItemRegistry) where it is an item of its own. |
 
 **Methods**
 

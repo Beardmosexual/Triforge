@@ -86,13 +86,35 @@ internal static class MotionSmoothing
     private static void ShiftFor()
     {
         ShiftDX = ShiftDY = 0;
+        PlaceStill();
         if (!s_applied || !s_shiftOk) return;
         int dx = s_prevShiftX - s_shiftX, dy = s_prevShiftY - s_shiftY;
         if (Math.Abs(dx) > 16 || Math.Abs(dy) > 16) return;
         ShiftDX = (int)Math.Round(dx * s_back);
         ShiftDY = (int)Math.Round(dy * s_back);
+        PlaceStill();
         if (s_log) GameLog.Log($"[SMOOTH] shift {s_prevShiftX},{s_prevShiftY} -> {s_shiftX},{s_shiftY} back {s_back:F2}: {ShiftDX},{ShiftDY} cam {CamDX},{CamDY}");
     }
+
+    // The windows among the mods' pictures, and the part of its picture each shows in the game's frame.
+    private static readonly System.Collections.Generic.List<(int At, int SrcX, int SrcY)> s_windows = new();
+
+    // What stays still on the screen while this picture's camera is on its way: the pictures behind (Ppu.stillX), and what is
+    // seen in the windows, which go with the ground themselves.
+    private static void PlaceStill()
+    {
+        var ppu = ZeldaRtl.Env.ppu;
+        (ppu.stillX, ppu.stillY) = (ShiftDX, -ShiftDY);
+        var ext = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(ppu.extObjs);
+        foreach (var (at, srcX, srcY) in s_windows)
+        {
+            if (at >= ext.Length) break;
+            ref var o = ref ext[at];
+            o.SrcX = Math.Clamp(srcX - CamDX - ShiftDX, 0, o.Image.Width - o.Width);
+            o.SrcY = Math.Clamp(srcY - CamDY + ShiftDY, 0, o.Image.Height - o.Height);
+        }
+    }
+
     private static readonly bool s_log = Triforge.LaunchArgs.Get("TF_SMOOTHLOG") == "1";
 
     /// <summary>BG1's own part of that shift (ZeldaRtl.ShiftBg1), in quarters of a pixel, and the parts of a pixel of the
@@ -347,6 +369,18 @@ internal static class MotionSmoothing
             ref var o = ref ext[n];
             s_saveExt[n] = (o.X, o.Y);
             if (o.Screen || o.Top) continue;
+            if (o.Window)
+            {
+                s_windows.Add((n, o.SrcX, o.SrcY));
+                (o.X, o.Y) = (o.X - CamDX, o.Y - CamDY);
+                continue;
+            }
+            if (o.EntryPlusOne > 0)   // (Link's body in a mod's picture: with him, whatever step it is of)
+            {
+                bool moves = odx[0] != int.MinValue;
+                (o.X, o.Y) = (o.X + camX - vcamX + (moves ? odx[0] : 0), o.Y + camY - vcamY + (moves ? ody[0] : 0));
+                continue;
+            }
             int wx = o.X + camX, wy = o.Y + camY, mx = 0, my = 0, bestD = 33;
             bool onScreen = false;
             foreach (var p in s_prev.Ext)
@@ -388,6 +422,10 @@ internal static class MotionSmoothing
         var ext = System.Runtime.InteropServices.CollectionsMarshal.AsSpan(ppu.extObjs);
         for (int n = 0; n < ext.Length; n++)
             (ext[n].X, ext[n].Y) = s_saveExt[n];
+        foreach (var (at, srcX, srcY) in s_windows)
+            (ext[at].SrcX, ext[at].SrcY) = (srcX, srcY);
+        s_windows.Clear();
+        (ppu.stillX, ppu.stillY) = (0, 0);
         MoveBack(s_backCamX, s_backCamY);
         s_applied = false;
     }

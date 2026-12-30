@@ -57,6 +57,7 @@ internal sealed class ConfirmScreen : UiScreen
     }
 
     internal override bool TouchSized => true;
+    internal override bool Over => true;
 
     public override void Update(UiInput input)
     {
@@ -143,7 +144,7 @@ internal sealed class ConfirmScreen : UiScreen
         p.Hints(x, box.Bottom - pad - p.LineHeight(UiTextSize.Small) + 2 * S, Hints(Stacked(p, w - 2 * pad)));
     }
 
-    private static float ButtonHeight(UiPainter p) => Math.Max(44 * p.S, p.LineHeight(UiTextSize.Normal) + 18 * p.S);
+    internal static float ButtonHeight(UiPainter p) => Math.Max(44 * p.S, p.LineHeight(UiTextSize.Normal) + 18 * p.S);
 
     // an answer too long for half the box: one under the other
     private bool Stacked(UiPainter p, float inner) =>
@@ -164,8 +165,8 @@ internal sealed class ConfirmScreen : UiScreen
              + 22 * S + p.LineHeight(UiTextSize.Small) + pad;
     }
 
-    // a button: the chosen one orange, ringed white (the Triforge look)
-    private static void Button(UiPainter p, Rectangle r, string text, bool selected)
+    /// <summary>A button: the chosen one orange, ringed white (the Triforge look).</summary>
+    internal static void Button(UiPainter p, Rectangle r, string text, bool selected)
     {
         p.Fill(r, selected ? UiTheme.Gold : UiTheme.Row);
         if (selected) p.Ringed(r);

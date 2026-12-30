@@ -14,13 +14,11 @@ const PAD = (() => {
   // ---- what can be reached: the dialog on top, else the menu that is open, else the page
   const isMenu = s => s.classList.contains('menu');
   const scope = () => [...document.querySelectorAll('.dlg-bg')].pop() || document.querySelector('.menu') || document.getElementById('app');
-  // (a value between its two arrows is one control, that left and right change: one of its arrows has the focus for both)
-  const stepper = x => x.closest('.stepper');
+  const isBar = x => x.type === 'range';   // (left and right move its cursor)
   const controls = s => [...s.querySelectorAll('button, input, select, textarea, a[href], [tabindex]')]
-    .filter(x => !x.disabled && x.tabIndex >= 0 && x.offsetParent !== null && getComputedStyle(x).visibility !== 'hidden')
-    .filter((x, i, all) => !stepper(x) || x === (stepper(x).contains(document.activeElement) && !document.activeElement.disabled ? document.activeElement : all.find(y => stepper(y) === stepper(x))));
-  // where it is seen (a box to tick: its whole line)
-  const seenAs = x => x.type === 'checkbox' && x.closest('label') || stepper(x) || x;
+    .filter(x => !x.disabled && x.tabIndex >= 0 && x.offsetParent !== null && getComputedStyle(x).visibility !== 'hidden');
+  // where it is seen (a box to tick: its whole line; a bar: with its value)
+  const seenAs = x => x.type === 'checkbox' && x.closest('label') || isBar(x) && x.closest('.obar') || x;
   const rectOf = x => seenAs(x).getBoundingClientRect();
   const current = s => { const a = document.activeElement; return a && s.contains(a) && a.tabIndex >= 0 && !a.disabled ? a : null; };
   const scroller = x => { for (let e = x; e; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; return null; };
@@ -87,11 +85,11 @@ const PAD = (() => {
   function move(way) {
     const x = keep();
     if (!x) return;
-    const [dx, dy] = WAYS[way], value = stepper(x);
-    if (dx && value) { value.querySelector(dx > 0 ? 'button:last-child' : 'button')?.click(); return; }
+    const [dx, dy] = WAYS[way];
+    if (dx && isBar(x)) { slide(x, dx); return; }
     // a text longer than its box is read first
     if (dy && scroller(x) === x && scroll(x, dy * 60)) return;
-    const s = scope(), to = next(s, x, way), box = scroller(x) || s.querySelector('.main');
+    const s = scope(), list = isMenu(s) && dy ? controls(s) : null, to = next(s, x, way) || list && list[dy > 0 ? 0 : list.length - 1], box = scroller(x) || s.querySelector('.main');
     // far below what is seen: the page scrolls there little by little (what is between is read)
     if (dy && box && box !== x) {
       const v = box.getBoundingClientRect(), b = to && box.contains(to) && rectOf(to);
@@ -99,13 +97,19 @@ const PAD = (() => {
     }
     focus(to);
   }
+  function slide(bar, by) {
+    const v = Math.max(+bar.min, Math.min(+bar.max, +bar.value + by));
+    if (v === +bar.value) return;
+    bar.value = v;
+    for (const what of ['input', 'change']) bar.dispatchEvent(new Event(what, { bubbles: true }));
+  }
   const scroll = (box, by) => { const y = box.scrollTop; box.scrollTop = y + by; return Math.abs(box.scrollTop - y) > 1; };
   function press() {
     const s = scope(), had = current(s), x = keep();
     if (!x || !had) return;   // (the ring was nowhere: it is shown first)
     if (x.tagName === 'SELECT') { x.selectedIndex = (x.selectedIndex + 1) % x.options.length; x.dispatchEvent(new Event('change', { bubbles: true })); return; }
+    if (isBar(x)) return;
     if (x.tagName === 'TEXTAREA' || x.tagName === 'INPUT' && x.type !== 'checkbox') { letters(x); return; }
-    if (stepper(x)) { move('right'); return; }
     if (!isMenu(s) && x.tagName === 'BUTTON') menuFrom = focusKey(x);
     x.click();
   }
@@ -114,8 +118,7 @@ const PAD = (() => {
     if (s.keysOver) { s.keysOver(); return; }
     if (s.id !== 'app') { (current(s) || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return; }
     if (!S.data || firstRun()) return;
-    const from = [...s.querySelectorAll('.main .crumb button.link')].pop();
-    if (from) from.click(); else if (S.page !== 'home') go('home');
+    if (!goBack() && S.page !== 'home') go('home');
   }
   function shoulder(by) {
     const s = scope();

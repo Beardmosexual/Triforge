@@ -40,7 +40,8 @@ Game.Events.Frame.Ended.Subscribe(e =>
 | `DrawWorldInFront` | At a world position, over everything of the world. |
 | `DrawScreen`, `DrawScreenInFront` | At a screen position. |
 | `DrawHud` | With the game's HUD, hidden when it is. |
-| `DrawBackdrop`, `DrawBackdropTiled`, `DrawBackdropWorld` | Behind the game's picture. |
+| `DrawBackdrop`, `DrawBackdropTiled`, `DrawBackdropWorld`, `DrawBackdropStill` | Behind the game's picture. |
+| `DrawWindowInFront` | A window in the room onto a picture that stays still. |
 | `DrawShadow` | The game's small shadow, at a world position. |
 
 ## See-through, turned, resized
@@ -66,6 +67,8 @@ Game.Events.Frame.Ended.Subscribe(e =>
 | `Opacity` | 1 as it is, 0.5 half seen, 0 not at all. |
 | `Adds` | Its colors are added to what is under it, as light: a flame, a spark, magic. |
 | `Angle`, `Scale`, `ScaleX`, `ScaleY` | Turned and resized around its middle, or around `PivotX`, `PivotY` (pixels from its top left corner). |
+| `FootY` | Where it stands, in pixels under the place it is drawn at. What stands lower is in front. For a thing in the air: the ground under it. |
+| `Stands` | It stands among Link and the enemies too, not only among the pictures of mods. |
 | `Tint` | Its colors multiplied by this one: one white picture gives sparks of every color. |
 | `Priority`, `InFront`, `FlipX`, `FlipY`, `Flash` | As for the other ways of drawing. |
 
@@ -241,6 +244,61 @@ Game.Graphics.Link.Reset();
 A `.zspr` holding the original game's sheet is the original game's data: never put one in a mod
 ([Rules and limits](Rules-and-Limits)).
 
+### Drawn whole, in any size
+
+`Game.Link.Body` shows one whole picture for each pose. There is no head apart from a body, the cells are as tall as you like, and a pose has as many frames as you like.
+
+```csharp
+Game.Link.Body = context.LoadLinkBody("Content/hero.aseprite");
+```
+
+**From Aseprite:** every tag is a pose, named in words, and each frame is shown as long as it is in Aseprite. Save the drawing while the game runs and Link changes at once.
+
+| Tag | When it is shown |
+|---|---|
+| `standing down`, `walking left` | that pose, facing there; without a direction: all four |
+| `running right` | with the Pegasus Boots |
+| `walking shield down`, `walking no shield down` | with a shield, without one |
+| `swinging sword up game` | `game`: the frames keep step with the game's own swing, however many there are |
+
+The names are those of [BodyPose](BodyPose) in words (`holding up one hand`, `falling into hole`), with `standing` and `running` added. A pose you haven't drawn stays the game's, so you can start with walking.
+A slice named `feet` tells where the ground under him is. Without it, that is the bottom of the drawing.
+
+**From a PNG:** a `.json` file beside it tells which cells are which pose.
+
+```json
+{
+  "image": "hero.png", "width": 32, "height": 48, "footX": 16, "footY": 44,
+  "pictures": [
+    { "pose": "standing down", "cells": 0 },
+    { "pose": "walking down", "cells": "1-8", "times": 4 },
+    { "pose": "swinging sword down", "cells": [9, 10, 11], "hides": "Held" }
+  ]
+}
+```
+
+`times` is in frames of the game, 60 a second: one number, or one for each cell. Without it the pictures keep step with the game's. `hides` leaves out the game's sword (`Held`) or `Shield`, for pictures that have
+their own. `mails` names other pictures for the blue and the red mail: `{ "Blue": "hero-blue.png" }`.
+
+**A sheet to start from:** `LinkBody.SaveTemplate("link.png")` writes every pose of Link's put together, a row for each, with its name before it, and the `.json` file that goes with it. Paint over it and load it.
+It holds the original game's Link, so never put it in a mod as it is ([Rules and limits](Rules-and-Limits)).
+
+**In code:** a [LinkBody](LinkBody) with [PosePictures](PosePictures), which can also ask for anything else (`When`).
+
+### A part of him
+
+`Game.Link.BodyPicture` is the same frame by frame: a function that gives the body to draw. His sword and his shield stay the game's, before or behind it as they should be. It is asked once a frame, with what the game shows:
+
+```csharp
+var walk = new ActorPicture(ModImage.Load("Content/walk.png"), OffsetX: -4, OffsetY: -8);
+Game.Link.BodyPicture = shown => shown.Pose == BodyPose.Walking ? walk : null;     // null: the game's body
+```
+
+`shown.Pose` tells walking from swimming or a swing, `shown.Step` which picture of it, `shown.Facing` where he looks.
+
+`Game.Link.HiddenParts` leaves out some of him and draws nothing instead: `LinkParts.Shield` is a shield nobody sees, and it still blocks. With `LinkParts.Body` in it there is no body at all,
+`BodyPicture`'s neither.
+
 ## Sky, colors and light
 
 `Game.Graphics.Sky` and `Game.Graphics.Grade` change the whole picture of the game, never the HUD or the text box.
@@ -268,6 +326,28 @@ Game.World.Lights.GameFires = true;             // the game's own fires light th
 ```
 
 `Sky.Reset()` and `Grade.Reset()` give the engine's own back.
+
+## Beside the HUD
+
+On a wide screen the HUD stands in the middle. `DrawBesideHud` counts from the HUD's left edge, so an `x` below 0 is left of it and one from 256 on right of it.
+`HudSide` is how many pixels there are on each side: 0 on a narrow screen.
+
+```csharp
+ModImage badge = ModImage.Load("Content/badge.png");
+if (Game.Graphics.HudSide >= 24)
+    Game.Graphics.DrawBesideHud(badge, 0, -20, 20);
+```
+
+## Reading the picture
+
+`ReadGamePicture` is the game's own picture of the frame before, `ReadWindow` the finished window with the lights and the HD effects in it. It comes a moment later:
+
+```csharp
+uint sky = Game.Graphics.ReadGamePicture().Average(0, 0, 64, 32);
+Game.Graphics.ReadWindow(copy => { using var to = File.Create("photo.png"); copy.SavePng(to); });
+```
+
+Reading a whole window takes time. Do it now and then, not every frame.
 
 ## Good to know
 

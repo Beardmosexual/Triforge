@@ -19,4 +19,7 @@ Game.Ui.Files.Keep("my map.json", new byte[] { 0x7B, 0x7D }, name => context.Log
 | Member | What it does |
 |---|---|
 | `void Choose(string title, IReadOnlyList<string> kinds, Action<string, byte[]> chosen)` | Asks the player for a file: `chosen` is given its name and its bytes, and is not called when they change their mind. `title`: What is asked for, at the top of the screen. `kinds`: The files shown, by their endings (".json"). `chosen`: What is done with it. |
+| `void Choose(string title, IReadOnlyList<string> kinds, Action<PlayerFile> chosen, IReadOnlyList<string> foldersWith = null)` | Asks the player for a file of any size, read where it is, or for a folder: `chosen` is given it, and is not called when they change their mind. `title`: What is asked for, at the top of the screen. `kinds`: The files shown, by their endings (".zip"). `chosen`: What is done with it ([PlayerFile.Unpack](PlayerFile)). `foldersWith`: A folder that holds files of these kinds (".ogg") can be chosen too; null: only a file. |
 | `void Keep(string name, byte[] bytes, Action<string> kept = null)` | Asks the player where to keep a file, and writes it: `kept` is told the name it was given there (another one if that name was taken), and is not called when they change their mind. `name`: The name offered, with its ending; what a file's name cannot hold is taken out. `bytes`: What is written. `kept`: What is done then (null: nothing). |
+
+**Types used here:** [PlayerFile](PlayerFile)

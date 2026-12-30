@@ -96,10 +96,17 @@ public sealed class UiPainter
     public float Foot { get; set; }
 
     /// <summary>
-    /// The height <paramref name="y"/>, or lower while the card of an achievement shows at the top of the picture: what a mod
-    /// draws there over the game goes down under that card as it comes, and back.
+    /// The height <paramref name="y"/> of what a mod draws at the top of the picture's middle, or lower while the card of an
+    /// achievement reaches it (it shows at the right, under the HUD: a narrow picture only): it goes down under that card, and back.
     /// </summary>
-    public float UnderAchievement(float y) => !Moved && AchievementToast.Place is { IsEmpty: false } card
+    public float UnderAchievement(float y) => UnderAchievement(y, Width * 0.25f, Width * 0.75f);
+
+    /// <summary>
+    /// The height <paramref name="y"/> of what a mod draws between <paramref name="left"/> and <paramref name="right"/> (window
+    /// pixels), or lower while the card of an achievement shows there: it goes down under that card as it comes, and back.
+    /// </summary>
+    public float UnderAchievement(float y, float left, float right) =>
+        !Moved && AchievementToast.Place is { IsEmpty: false } card && card.X < right * _size && card.Right > left * _size
         ? MathHelper.Lerp(y, Math.Max(y, card.Bottom / _size + 10 * S), AchievementToast.Presence) : y;
 
     internal UiPainter(SpriteBatch sb, GraphicsDevice gd, List<Texture2D> pool, double time)
@@ -321,6 +328,14 @@ public sealed class UiPainter
         }
     }
 
+    /// <summary>The same pointing down (a line whose list opens).</summary>
+    internal void TriangleDown(Vector2 c, float size, Color color)
+    {
+        int w = Math.Max(3, (int)size);
+        for (int i = 0; i < w; i++)
+            Fill(new Rectangle((int)(c.X - w / 2f) + i, (int)(c.Y - w / 4f), 1, Math.Max(1, (int)(w / 2f - Math.Abs(i - (w - 1) / 2f)))), color);
+    }
+
     /// <summary>A crisp disc.</summary>
     public void Circle(Vector2 c, float r, Color color) =>
         Put(UiTheme.Circle, new Rectangle((int)MathF.Round(c.X - r), (int)MathF.Round(c.Y - r), (int)MathF.Round(2 * r), (int)MathF.Round(2 * r)), null, color * Alpha);
@@ -432,15 +447,31 @@ public sealed class UiPainter
     public float LineHeight(UiTextSize size) => Font(size).LineSpacing * Scale(size);
 
     /// <summary>The width and height of a text of that size as drawn, window pixels (null: an empty text).</summary>
-    public Vector2 Measure(string text, UiTextSize size) => Font(size).MeasureString(Safe(Font(size), text ?? "")) * Scale(size);
+    public Vector2 Measure(string text, UiTextSize size)
+    {
+        var f = FontOf(text ??= "", size, out float scale);
+        return f.MeasureString(UiLetters.Safe(f, text)) * scale;
+    }
+
+    // The font a text of that size is written with, and its scale: a title with letters its font lacks (a mod's name in another script) is
+    // written whole in the text's font, as high.
+    private SpriteFont FontOf(string text, UiTextSize size, out float scale)
+    {
+        var f = Font(size);
+        scale = Scale(size);
+        if (f == UiTheme.TextFont || UiLetters.Has(f, text) || !UiLetters.Has(UiTheme.TextFont, text))
+            return f;
+        scale *= f.LineSpacing / (float)UiTheme.TextFont.LineSpacing;
+        return UiTheme.TextFont;
+    }
 
     /// <summary>Text with its top left at (x, y); returns its width.</summary>
     public float Text(string text, float x, float y, Color color, UiTextSize size = UiTextSize.Normal)
     {
         if (string.IsNullOrEmpty(text))
             return 0;
-        var f = Font(size);
-        return Write(f, Safe(f, text), x, y, color * Alpha, Scale(size));
+        var f = FontOf(text, size, out float scale);
+        return Write(f, UiLetters.Safe(f, text), x, y, color * Alpha, scale);
     }
 
     /// <summary>Text with its top left at (x, y), <paramref name="zoom"/> times its size's letters (a line that must fit); returns its width.</summary>
@@ -448,8 +479,8 @@ public sealed class UiPainter
     {
         if (string.IsNullOrEmpty(text))
             return 0;
-        var f = Font(size);
-        return Write(f, Safe(f, text), x, y, color * Alpha, Scale(size) * zoom);
+        var f = FontOf(text, size, out float scale);
+        return Write(f, UiLetters.Safe(f, text), x, y, color * Alpha, scale * zoom);
     }
 
     /// <summary>Text with its top right at (right, y).</summary>
@@ -465,9 +496,9 @@ public sealed class UiPainter
     {
         if (string.IsNullOrEmpty(text))
             return 0;
-        var f = Font(size);
-        string t = Safe(f, text);
-        float sc = Scale(size) * zoom;
+        var f = FontOf(text, size, out float sc);
+        string t = UiLetters.Safe(f, text);
+        sc *= zoom;
         Write(f, t, cx - f.MeasureString(t).X * sc / 2, y, color * Alpha, sc);
         return f.LineSpacing * sc;
     }
@@ -501,16 +532,31 @@ public sealed class UiPainter
 
     private static readonly char[] s_bars = { '\\', '/' };
 
-    /// <summary>The text cut into lines no wider than <paramref name="width"/>, at spaces (a word wider than that, a folder's path, goes on over the next lines); a line break in the text starts a new line. Past <paramref name="maxLines"/> the rest is dropped and the last line kept ends with "…".</summary>
+    /// <summary>The text cut into lines no wider than <paramref name="width"/>, at spaces (a word wider than that, a folder's path, goes on over the next lines; between any two characters in Chinese); a line break in the text starts a new line. Past <paramref name="maxLines"/> the rest is dropped and the last line kept ends with "…".</summary>
     public List<string> Wrap(string text, float width, UiTextSize size, int maxLines = int.MaxValue)
+    {
+        // (a screen asks for the same lines at every picture)
+        var asked = (text ?? "", width, Scale(size), size, maxLines);
+        if (!s_wrapped.TryGetValue(asked, out var lines))
+        {
+            if (s_wrapped.Count >= 400)
+                s_wrapped.Clear();
+            s_wrapped[asked] = lines = Lines(text, width, size, maxLines);
+        }
+        return new(lines);
+    }
+
+    private static readonly Dictionary<(string Text, float Width, float Scale, UiTextSize Size, int MaxLines), List<string>> s_wrapped = new();
+
+    private List<string> Lines(string text, float width, UiTextSize size, int maxLines)
     {
         var lines = new List<string>();
         foreach (string para in (text ?? "").Split('\n'))
         {
             var cur = new StringBuilder();
-            foreach (string word in para.Split(' ', StringSplitOptions.RemoveEmptyEntries).SelectMany(w => Pieces(w, width, size)))
+            foreach (var (word, space) in UiLetters.Parts(para).SelectMany(w => Pieces(w.Text, width, size).Select((p, i) => (p, w.Space || i > 0))))
             {
-                string next = cur.Length == 0 ? word : cur + " " + word;
+                string next = cur.Length == 0 ? word : cur + (space ? " " : "") + word;
                 if (cur.Length != 0 && Measure(next, size).X > width)
                 {
                     lines.Add(cur.ToString());
@@ -538,20 +584,6 @@ public sealed class UiPainter
         while (text.Length > 1 && Measure(text + "…", size).X > width)
             text = text[..^1];
         return text + "…";
-    }
-
-    // Letters the font lacks (other scripts) shown as '?' rather than failing.
-    internal static string Safe(SpriteFont f, string text)
-    {
-        foreach (char ch in text)
-            if (!f.Characters.Contains(ch))
-            {
-                var sb = new StringBuilder(text.Length);
-                foreach (char c in text)
-                    sb.Append(f.Characters.Contains(c) ? c : '?');
-                return sb.ToString();
-            }
-        return text;
     }
 
     /// <summary>A key or button name in a little box (control hints); returns its width.</summary>
@@ -1016,13 +1048,13 @@ public sealed class UiPainter
         return new Point(tex.Width, tex.Height);
     }
 
-    /// <summary>A picture made while the game runs (a live preview), smoothed, cut to fill <paramref name="dest"/> (its middle kept; <paramref name="keepTop"/>: its top).</summary>
-    internal void Picture(Texture2D tex, Rectangle dest, float topCut = 0f, bool keepTop = false)
+    /// <summary>A picture made while the game runs (a live preview), smoothed, cut to fill <paramref name="dest"/>: its middle
+    /// kept, or the part around (<paramref name="x"/>, <paramref name="y"/>), 0 to 1 across and down it, that much <paramref name="closer"/>.</summary>
+    internal void Picture(Texture2D tex, Rectangle dest, float x = 0.5f, float y = 0.5f, float closer = 1f)
     {
-        int top = (int)(tex.Height * topCut), th = tex.Height - top;
-        float k = Math.Max(dest.Width / (float)tex.Width, dest.Height / (float)th);
-        int sw = (int)(dest.Width / k), sh = (int)(dest.Height / k);
-        var src = new Rectangle((tex.Width - sw) / 2, top + (keepTop ? 0 : (th - sh) / 2), sw, sh);
+        float k = Math.Max(dest.Width / (float)tex.Width, dest.Height / (float)tex.Height) * Math.Max(1f, closer);
+        int sw = Math.Clamp((int)(dest.Width / k), 1, tex.Width), sh = Math.Clamp((int)(dest.Height / k), 1, tex.Height);
+        var src = new Rectangle(Math.Clamp((int)(tex.Width * x) - sw / 2, 0, tex.Width - sw), Math.Clamp((int)(tex.Height * y) - sh / 2, 0, tex.Height - sh), sw, sh);
         _sb.End();
         Begin(BlendState.Opaque, SamplerState.LinearClamp);
         Put(tex, dest, src, Color.White * Alpha);

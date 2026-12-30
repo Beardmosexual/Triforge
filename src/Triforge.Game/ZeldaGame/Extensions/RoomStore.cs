@@ -151,6 +151,8 @@ public static class RoomStore
 
     // Where each of them comes from: the room and the tile of its definition (kNoRoom: a block its mod took away).
     private static readonly List<(ushort room, ushort tile)> s_blockHomes = new();
+    /// <summary>Where a mod's room's block comes from (its place in <see cref="Blocks"/>).</summary>
+    public static (int Room, int Tile) BlockHome(int e) => e < s_blockHomes.Count ? s_blockHomes[e] : e < Blocks.Count ? Blocks[e] : default;
     private static readonly Dictionary<int, ushort[]> s_torchHomes = new();
     private static readonly HashSet<int> s_notYet = new();   // rooms a state speaks of that no mod has defined yet
     private const ushort kNoRoom = 0xffff;
@@ -359,9 +361,23 @@ public static class RoomStore
         }
     }
 
+    /// <summary>What was taken from the pots of a room past the 16th with something in it (bit = 1 &lt;&lt; its place in the room's list; the game's word holds 16).</summary>
+    public static readonly Dictionary<int, ulong> MorePots = new();
+
+    /// <summary>What a pot past the 16th holds is taken. False: it was already.</summary>
+    public static bool TakeFromPot(int room, int index)
+    {
+        if (index >= ObjectSlots.Max)
+            return true;
+        ulong taken = MorePots.GetValueOrDefault(room), bit = 1UL << index;
+        MorePots[room] = taken | bit;
+        return (taken & bit) == 0;
+    }
+
     /// <summary>The game clears the revealed pots on entering a dungeon (memset of pots_revealed_in_room).</summary>
     public static void ClearExtPots()
     {
+        MorePots.Clear();
         ExtPots?.Clear();
     }
 }

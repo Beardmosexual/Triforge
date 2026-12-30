@@ -54,9 +54,13 @@ public sealed class GameRunner
     {
         lock (_audio.Lock)
         {
+            Engine.Play.Trial.Before();   // a mod's trial: put back to a moment, or over
             Engine.Play.Replay.Controls = Modding.ModHooks.Started ? Modding.ModControls.HeldByPlayer() : 0;
             Engine.Play.Replay.Pointer = Modding.ModHooks.Started ? Api.GameMouse.Instance.OfPlayer() : default;
+            Engine.Play.Replay.Others = Modding.ModHooks.Started ? Modding.PlayerControllers.HeldByPlayers() : null;
             inputs = ReplayPlayer.Before(inputs);
+            if (!Engine.Play.Replay.Playing && !ReplayPlayer.Active)
+                inputs = Modding.ModHooks.PlayerButtons(inputs);   // a mod that plays: a replay keeps its buttons as the player's
             inputs = Engine.Play.Replay.Frame(inputs);   // a replay played gives the frame's input; one recorded keeps it
             inputs = Engine.Play.Rewind.Frame(inputs);   // the last seconds kept; going back, the frame is one of theirs
             BenchmarkMaker.Before(inputs);
@@ -94,6 +98,34 @@ public sealed class GameRunner
         Recorder.OnGameFrame(FrameCount);
         Recorder.Trace(FrameCount);
         Recorder.ApplySets(FrameCount);
+    }
+
+    /// <summary>
+    /// A frame of the game run by itself, for nobody to see (a benchmark's starts are made, its stretches played through): the mods' hooks
+    /// around it as ever, the replay played gives its buttons, and nothing of the program follows it.
+    /// </summary>
+    public void RunAside()
+    {
+        lock (_audio.Lock)
+        {
+            (Engine.Play.Replay.Controls, Engine.Play.Replay.Pointer) = (0, default);
+            bool given = Engine.Play.Replay.Playing;
+            int inputs = given ? Engine.Play.Replay.Frame(0) : 0;
+            if (!given)
+                ZeldaRtl.MusicPlayingGiven = 1;   // (the same on every device, whatever its sound does)
+            (Modding.ModHooks.InFrame, Engine.Play.Replay.Aside) = (true, true);
+            try
+            {
+                if (Modding.ModHooks.Started)
+                    inputs = Modding.ModHooks.BeforeFrame(inputs);
+                ZeldaRtl.RunFrame(inputs);
+                if (Modding.ModHooks.Started)
+                    Modding.ModHooks.AfterFrame();
+            }
+            finally { (Modding.ModHooks.InFrame, Engine.Play.Replay.Aside) = (false, false); }
+            Api.ModScreens.Instance.CloseNotShown();   // (what a mod opened then: nobody is there to answer)
+            ZeldaRtl.MusicPlayingGiven = -1;
+        }
     }
 
     /// <summary>A TF_SHOT run under a screen: the frames still count (for the held buttons and the pictures), none run.</summary>

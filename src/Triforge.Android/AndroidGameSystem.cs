@@ -94,7 +94,8 @@ internal sealed class AndroidGameSystem(LauncherActivity launcher) : GameSystem
         }
     }
 
-    public override string UpdateFile => "android.apk";
+    // (the 32-bit app is for a system that is 32-bit only, a Fire TV Cube: put on another by mistake, it brings the usual one)
+    public override string UpdateFile => IntPtr.Size == 4 && Android.OS.Build.Supported64BitAbis is not { Count: > 0 } ? "firetv-32bit.apk" : "android.apk";
 
     // The system's own installer, which asks the player and offers to open the new version.
     public override bool InstallUpdate(string file, string version)
@@ -128,9 +129,7 @@ internal sealed class AndroidGameSystem(LauncherActivity launcher) : GameSystem
         {
             try
             {
-                launcher.StartActivity(new Intent(Intent.ActionView).SetDataAndType(uri, Android.Provider.DocumentsContract.Document.MimeTypeDir)!
-                    .AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.GrantWriteUriPermission
-                              | ActivityFlags.NewTask | ActivityFlags.ClearTask));   // (opened already, it would show its last page again)
+                launcher.StartActivity(FilesProvider.Shows(uri));
             }
             catch (Exception ex) when (ex is ActivityNotFoundException or Java.Lang.SecurityException)
             {

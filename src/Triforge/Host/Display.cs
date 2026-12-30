@@ -263,11 +263,39 @@ public sealed class Display
         // uses; without, the FPS limit paces drawing by itself.
         _graphics.SynchronizeWithVerticalRetrace = Waits(cfg);
         _appliedDisplay = DisplayKey();
+        bool front = InFront();
         _graphics.ApplyChanges();
+        if (front && !InFront())
+            Raise();
+        Presentation.Ui.UiScreens.WindowChanged();
         ScreensChosen?.Invoke();   // (the window takes its new shape by itself, once the system has turned)
         if (MinWindow && !OperatingSystem.IsAndroid())
             try { SDL_SetWindowMinimumSize(_window.Handle, kMinWindowWidth, kMinWindowHeight); }
             catch (Exception ex) { GameLog.LogOnce("minsize", "window minimum size: " + ex.Message); }
+    }
+
+    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern uint SDL_GetWindowFlags(IntPtr window);
+
+    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void SDL_RaiseWindow(IntPtr window);
+
+    // The window has the keyboard: one that had it keeps it when it is made again (from the full screen to a window).
+    private bool InFront()
+    {
+        const uint InputFocus = 0x200;
+        try { return !OperatingSystem.IsAndroid() && (SDL_GetWindowFlags(_window.Handle) & InputFocus) != 0; }
+        catch (Exception ex)
+        {
+            GameLog.LogOnce("front", "the window in front: " + ex.Message);
+            return false;
+        }
+    }
+
+    private void Raise()
+    {
+        try { SDL_RaiseWindow(_window.Handle); }
+        catch (Exception ex) { GameLog.LogOnce("raise", "the window put in front: " + ex.Message); }
     }
 
     private static bool IsMode(int width, int height)
@@ -334,7 +362,7 @@ public sealed class Display
     public void UpdateTitle(bool autoTest)
     {
         _titlePerf = PerfCounter.InTitle;
-        string title = "The Legend of Zelda: A Link to the Past" + (autoTest ? " [AUTOTEST]" : "");
+        string title = GameCode.Revision.Game + (autoTest ? " [AUTOTEST]" : "");
         if (_titlePerf)
             title += " - " + PerfCounter.Text(PerfCounter.TitleMode);
         if (_window.Title != title)

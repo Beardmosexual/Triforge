@@ -100,13 +100,16 @@ public sealed partial class RoomRegistry
     {
         CheckId(room);
         ArgumentNullException.ThrowIfNull(definition);
-        if (definition.Blocks.Count + definition.Torches.Count > 16)
-            throw new ArgumentException("A room has room for 16 blocks and torches together (the game's per-room object slots)");
+        if (definition.Blocks.Count + definition.Torches.Count > ObjectSlots.Max)
+            throw new ArgumentException($"A room holds {ObjectSlots.Max} blocks, torches and pots together");
         GameTables();
         s_rooms[room] = definition.Clone();
         SetFrame(room, definition);
+        TileRegistry.Instance.PiecesChanged(room, definition.HasLooks);
         Rebuild();
     }
+
+    internal int OpenSidesOf(int room) => s_openSides.TryGetValue(room, out int open) ? open : 0;
 
     // the engine's view of a room's bounds, portals and doorways (ZeldaGame.RoomFrame)
     private void SetFrame(int room, RoomDefinition d)
@@ -144,6 +147,7 @@ public sealed partial class RoomRegistry
         Ram.Set_save_dung_info(room, 0);
         RoomStore.ExtDoors.Remove(room);
         if (RoomStore.ExtPots != null) RoomStore.SetExt(RoomStore.ExtPots, room, 0);
+        RoomStore.MorePots.Remove(room);
         RoomStore.ExtChestsOpen.Remove(room);
         Ram.sprite_where_in_room[room] = 0;
         RoomStore.ForgetObjects(room);
@@ -166,6 +170,8 @@ public sealed partial class RoomRegistry
     {
         RoomFrame.Rooms.Remove(room);
         RoomStore.StandFor.Remove(room);
+        RoomLinks.Set(room, null);
+        TileRegistry.Instance.PiecesChanged(room, false);
         if (s_rooms.Remove(room))
             Rebuild();
     }
@@ -213,11 +219,13 @@ public sealed partial class RoomRegistry
 
     internal void ClearGraphicsCopies(int room) => s_graphicsCopies.Remove(room);
 
-    // the object tiles shown in another room's graphics (ShowObjectFrom): each room's copies (8-px tiles), the game's
-    // tile data before, the tiles taken in each room
+    // the object tiles shown in another room's graphics (ShowObjectFrom): each room's copies (8-px tiles), the tiles taken
+    // in each room, what the object's tile data was before: the table changed, where, its words there. A mod may have put a
+    // table of its own in the game's place since (Game.Data.Assets.Replace), made from this one: both are put back
     private readonly Dictionary<int, List<(int From, int Tile, int To)>> s_tileCopies = new();
     private readonly Dictionary<int, HashSet<int>> s_tilesTaken = new();
-    private byte[] s_tileDataBefore;
+    private readonly List<(byte[] Table, int At, int Place, byte[] Words)> s_wordsBefore = new();
+    private const int kObjectWords = 80;   // 10 x 8 tiles
     // and their colors: each room's palette rows copied (from the room's row to this one's), the rows taken
     private readonly Dictionary<int, List<(int From, int Row, int To)>> s_rowCopies = new();
     private readonly HashSet<int> s_rowsTaken = new();
@@ -241,15 +249,17 @@ public sealed partial class RoomRegistry
         int src = Triforge.ZeldaGame.Dungeon.Subtype3TileData(objectId & 0x7f);
         if (src < 0)
             throw new ArgumentOutOfRangeException(nameof(obj), "Kholdstare's shell or Trinexx's");
-        s_tileDataBefore ??= (byte[])Assets.kPredefinedTileData_Ptr.Clone();
-        int at = Assets.kPredefinedTileData_Offset + (src >> 1) * 2;
+        int place = (src >> 1) * 2, at = Assets.kPredefinedTileData_Offset + place;
         var data = Assets.kPredefinedTileData_Ptr;
+        byte[] words = s_wordsBefore.Find(b => b.Place == place).Words ?? data[at..(at + kObjectWords * 2)];
+        if (!s_wordsBefore.Exists(b => b.Table == data && b.At == at))
+            s_wordsBefore.Add((data, at, place, words));
         // its tiles of the room's own graphics (tile set's sheets 0x2C00-0x3AFF; the animated ones after left)
         static bool Own(int t) => t >= 0x0c0 && t < 0x1b0;
         var tiles = new SortedSet<int>();
-        for (int i = 0; i < 80; i++)
-            if (Own(BitConverter.ToUInt16(s_tileDataBefore, at + i * 2) & 0x3ff))
-                tiles.Add(BitConverter.ToUInt16(s_tileDataBefore, at + i * 2) & 0x3ff);
+        for (int i = 0; i < kObjectWords; i++)
+            if (Own(BitConverter.ToUInt16(words, i * 2) & 0x3ff))
+                tiles.Add(BitConverter.ToUInt16(words, i * 2) & 0x3ff);
         // the rooms having it, and the tiles each of them uses without it
         var rooms = new List<int>();
         var used = new HashSet<int>();
@@ -284,9 +294,9 @@ public sealed partial class RoomRegistry
         }
         // each palette row (2-7; 0-1 the status bar's) kept where the rooms leave it, else moved to one none uses
         var rows = new Dictionary<int, int>();
-        for (int i = 0; i < 80; i++)
+        for (int i = 0; i < kObjectWords; i++)
         {
-            int row = BitConverter.ToUInt16(s_tileDataBefore, at + i * 2) >> 10 & 7;
+            int row = BitConverter.ToUInt16(words, i * 2) >> 10 & 7;
             if (row < 2 || rows.ContainsKey(row)) continue;
             int nr = row;
             if (usedRows.Contains(row))
@@ -294,9 +304,9 @@ public sealed partial class RoomRegistry
             rows[row] = nr;
             s_rowsTaken.Add(nr);
         }
-        for (int i = 0; i < 80; i++)
+        for (int i = 0; i < kObjectWords; i++)
         {
-            ushort w = BitConverter.ToUInt16(s_tileDataBefore, at + i * 2);
+            ushort w = BitConverter.ToUInt16(words, i * 2);
             if (to.TryGetValue(w & 0x3ff, out int n))
                 w = (ushort)(w & ~0x3ff | n);
             if (rows.TryGetValue(w >> 10 & 7, out int nr))
@@ -331,9 +341,13 @@ public sealed partial class RoomRegistry
     /// <summary>Every <see cref="ShowObjectFrom"/> undone (the game's tile data back).</summary>
     public void ClearObjectsFrom()
     {
-        if (s_tileDataBefore != null)
-            s_tileDataBefore.CopyTo(Assets.kPredefinedTileData_Ptr, 0);
-        s_tileDataBefore = null;
+        foreach (var (table, at, place, words) in s_wordsBefore)
+        {
+            words.CopyTo(table, at);
+            if (place + words.Length <= Assets.g_asset_sizes[Assets.kPredefinedTileData_idx])
+                words.CopyTo(Assets.kPredefinedTileData_Ptr, Assets.kPredefinedTileData_Offset + place);
+        }
+        s_wordsBefore.Clear();
         s_tileCopies.Clear();
         s_tilesTaken.Clear();
         s_rowCopies.Clear();
@@ -422,11 +436,12 @@ public sealed partial class RoomRegistry
         else
             SpawnModSprites(room);
         EventHub.Instance.World.RoomReady.Raise(new RoomArgs(WorldRegistry.Instance.Rooms[RoomStore.PlayedAs(room)]));
+        ModHooks.SpritesAreBack = false;
     }
 
     private void SpawnModSprites(int room)
     {
-        if (!s_rooms.TryGetValue(room, out var d) || d.ModSprites.Count == 0)
+        if (ModHooks.SpritesAreBack || !s_rooms.TryGetValue(room, out var d) || d.ModSprites.Count == 0)
             return;
         foreach (var s in d.ModSprites)
             ModSpriteRunner.Instance.Spawn(s.Type, WorldX(room, s.X), WorldY(room, s.Y));
@@ -460,6 +475,7 @@ public sealed partial class RoomRegistry
                 if (!IsNewRoomId(topLeftRoom + dx + dy * 16))
                     throw new ArgumentOutOfRangeException(nameof(topLeftRoom), $"Room {topLeftRoom + dx + dy * 16:x} is not a new room id");
         DungBigRoom.Define(topLeftRoom, widthRooms, heightRooms, openSeams);
+        DungBigRoom.SetRules(topLeftRoom, DungBigRoom.Rules.None);
         BossesAway.Start(anywhere: false);   // (the boss of a part Link did not come in by)
         for (int dy = 0; dy < heightRooms; dy++)
             for (int dx = 0; dx < widthRooms; dx++)
@@ -475,6 +491,16 @@ public sealed partial class RoomRegistry
             Rebuild();
         DungBigRoom.AllocExtSlot ??= ModSpriteRunner.Instance.AllocGameSlot;
         DungBigRoom.AttributesLoaded ??= TileRegistry.Instance.ApplyRoomAttributes;
+    }
+
+    /// <summary>
+    /// <see cref="SetBigRoom(RoomId, int, int, bool)"/>, its rooms doing by themselves what <paramref name="rules"/> say as Link walks from one to
+    /// another (<see cref="BigRoomRules.RoomByRoom"/>: each as if it were loaded by itself).
+    /// </summary>
+    public void SetBigRoom(RoomId topLeftRoom, int widthRooms, int heightRooms, bool openSeams, BigRoomRules rules)
+    {
+        SetBigRoom((int)topLeftRoom, widthRooms, heightRooms, openSeams);
+        DungBigRoom.SetRules((int)topLeftRoom, (DungBigRoom.Rules)rules);
     }
 
     /// <summary>The big room a room is part of (its top left room and size in rooms), null when none.</summary>
@@ -665,7 +691,13 @@ public sealed partial class RoomRegistry
             foreach (var (k, v) in doors)
                 RoomStore.ExtDoors[Convert.ToInt32(k, 16)] = v;   // (files saved before: the first 4 in save_dung_info)
         if (RoomStore.ExtFlags == null)
-            return;
+        {
+            if (!ModLoader.CoreFileData.Has("Rooms.Flags2"))
+                return;
+            // (rooms made later, a mod's while Link plays: what is known of them is kept for them)
+            RoomStore.ExtFlags = new Dictionary<int, ushort>();
+            RoomStore.ExtPots = new Dictionary<int, ushort>();
+        }
         RoomStore.ExtFlags.Clear();
         var f = ModLoader.CoreFileData.Get<Dictionary<string, ushort>>("Rooms.Flags2");
         if (f != null)

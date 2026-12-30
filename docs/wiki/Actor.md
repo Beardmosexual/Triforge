@@ -19,7 +19,7 @@ The base of every actor: what all share (place, speed, facing, body, the mods' d
 |---|---|
 | `IBehavior ActiveBehavior { get; }` | The behavior that runs it: its own, else its type's, else null (the game's own). |
 | `ILook ActiveLook { get; }` | The look it is drawn with: its own, else its type's, else null (the game's picture). |
-| `double ActiveScale { get; }` | The size it is drawn at: its own [Actor.Scale](Actor), else its type's, else 1. |
+| `double ActiveScale { get; }` | The size it is drawn at: its own [Actor.Scale](Actor), else its type's, else 1; a sprite's traits make it bigger or smaller still. |
 | `IBehavior Behavior { get; set; }` | This actor's own behavior, run every frame it is active instead of the game's (null: its type's, else the game's own). Sprites and ancillas; Link is the player's. |
 | `(int, int) Center { get; }` | The middle of its body, in world pixels. |
 | `abstract bool Exists { get; }` | The object is still there (an actor alive or dying; false once its slot is free or reused). |

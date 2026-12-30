@@ -24,9 +24,11 @@
   <ItemGroup>
     <!-- where the player's files are: the game's own rule -->
     <Compile Include="..\Triforge.Game\PlayerFolder.cs" Link="Model\PlayerFolder.cs" />
+    <Compile Include="..\Triforge.Game\ModsPerVersion.cs" Link="Model\ModsPerVersion.cs" />
     <Compile Include="..\Triforge.Game\SharedFolders.cs" Link="Model\SharedFolders.cs" />
     <Compile Include="..\Triforge.Game\SharedProfile.cs" Link="Model\SharedProfile.cs" />
     <Compile Include="..\Triforge.Game\Language.cs" Link="Model\Language.cs" />
+    <Compile Include="..\Triforge.Game\SystemCulture.cs" Link="Model\SystemCulture.cs" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Photino.NET" Version="4.0.16" />

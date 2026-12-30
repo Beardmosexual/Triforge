@@ -24,7 +24,7 @@ public sealed partial class GraphicsRegistry
     public void DrawWorld(ModImage image, int frame, int x, int y, int priority = 2, bool flipX = false,
                                  bool flipY = false, bool flash = false)
     {
-        DrawScreen(image, frame, x - BG2HOFS_copy2, y - BG2VOFS_copy2, priority, flipX, flipY, flash);
+        DrawScreen(image, frame, x - Triforge.ZeldaGame.FarObjects.ViewX, y - Triforge.ZeldaGame.FarObjects.ViewY, priority, flipX, flipY, flash);
     }
 
     /// <summary>
@@ -94,6 +94,24 @@ public sealed partial class GraphicsRegistry
     }
 
     /// <summary>
+    /// A window in front of everything, as <see cref="DrawScreenInFront"/>: a part of a picture (width x height pixels from srcX,
+    /// srcY) at a position on the screen. In the pictures the game's motion smoothing adds between two frames the window goes with
+    /// the ground, and what is seen in it stays still as a <see cref="DrawBackdropStill"/> does: give the picture some 48 pixels
+    /// more on each side of the part, for that.
+    /// </summary>
+    public void DrawWindowInFront(ModImage image, int srcX, int srcY, int width, int height, int x, int y)
+    {
+        if (image == null)
+            return;
+        if (width < 1 || height < 1 || srcX < 0 || srcY < 0 || srcX + width > image.Width || srcY + height > image.Height)
+            throw new ArgumentOutOfRangeException(nameof(width), "the part of the picture is not inside of it");
+        s_queue.Add((int.MaxValue - 1, s_queue.Count, new Ppu.ExtObj
+        {
+            Image = image.Pixels, SrcX = srcX, SrcY = srcY, Width = width, Height = height, X = x, Y = y, Priority = 3, Front = true, Window = true,
+        }));
+    }
+
+    /// <summary>
     /// Same as <see cref="DrawWorld(ModImage, int, int, int, int, bool, bool, bool)"/>, in front of the game's own sprites (Link included) where both
     /// overlap, as a post Link stands behind; among the mods' pictures the order by their foot stays.
     /// </summary>
@@ -102,8 +120,8 @@ public sealed partial class GraphicsRegistry
     {
         if (image == null)
             return;
-        int sy = y - BG2VOFS_copy2;
-        Queue(image, frame, x - BG2HOFS_copy2, sy, priority, flipX, flipY, flash, sy + image.FrameHeight, front: true);
+        int sy = y - Triforge.ZeldaGame.FarObjects.ViewY;
+        Queue(image, frame, x - Triforge.ZeldaGame.FarObjects.ViewX, sy, priority, flipX, flipY, flash, sy + image.FrameHeight, front: true);
     }
 
     /// <summary>
@@ -119,22 +137,31 @@ public sealed partial class GraphicsRegistry
             return;
         if (footY == int.MinValue)
             footY = y + image.FrameHeight;
-        int sx = x - BG2HOFS_copy2, sy = y - BG2VOFS_copy2, w = image.FrameWidth, h = image.FrameHeight;
+        int sx = x - Triforge.ZeldaGame.FarObjects.ViewX, sy = y - Triforge.ZeldaGame.FarObjects.ViewY;
+        Queue(image, frame, sx, sy, priority, flipX, false, false, footY - Triforge.ZeldaGame.FarObjects.ViewY,
+            rects: SpritesBehind(sx, sy, image.FrameWidth, image.FrameHeight, footY));
+    }
+
+    // Where a picture at that place of the screen, standing at world `footY`, is in front of the game's sprites: those whose feet are above it. Null: none.
+    private static int[] SpritesBehind(int sx, int sy, int w, int h, int footY)
+    {
         var rects = new System.Collections.Generic.List<int>();
         // what of a game sprite at (wx, wy) (its 16 x 16 body's top left, z up) may be drawn: a generous box (its
         // head, shield, sword and feet go past its body)
         void Behind(int wx, int wy, int z)
         {
-            int bx = wx - BG2HOFS_copy2 - 14, by = wy - z - BG2VOFS_copy2 - 30;
+            int bx = wx - Triforge.ZeldaGame.FarObjects.ViewX - 14, by = wy - z - Triforge.ZeldaGame.FarObjects.ViewY - 30;
             if (bx + 44 > sx && bx < sx + w && by + 60 > sy && by < sy + h)
                 rects.AddRange(new[] { bx, by, bx + 44, by + 60 });
         }
-        if (link_y_coord + 16 < footY)
-            Behind(link_x_coord, link_y_coord, (sbyte)link_z_coord);
+        if (link_y_coord + ZeldaRtl.WalkOffsetY + 16 < footY)
+            Behind(link_x_coord + ZeldaRtl.WalkOffsetX, link_y_coord + ZeldaRtl.WalkOffsetY, (sbyte)link_z_coord);
+        if (FollowerPlace.Now is { } follower && follower.Y + 24 < footY)
+            Behind(follower.X, follower.Y, 0);
         for (int k = 0; k < 16; k++)
             if (sprite_state[k] != 0 && Triforge.ZeldaGame.Sprite.Sprite_GetY(k) + 16 < footY)
                 Behind(Triforge.ZeldaGame.Sprite.Sprite_GetX(k), Triforge.ZeldaGame.Sprite.Sprite_GetY(k), sprite_z[k]);
-        Queue(image, frame, sx, sy, priority, flipX, false, false, footY - BG2VOFS_copy2, rects: rects.Count != 0 ? rects.ToArray() : null);
+        return rects.Count != 0 ? rects.ToArray() : null;
     }
 
     private void Queue(ModImage image, int frame, int x, int y, int priority, bool flipX, bool flipY, bool flash,
@@ -145,7 +172,18 @@ public sealed partial class GraphicsRegistry
         {
             Image = image.Pixels, SrcX = sx, SrcY = sy, Width = image.FrameWidth, Height = image.FrameHeight,
             X = x, Y = y, Priority = (byte)Math.Clamp(priority, 0, 3), HFlip = flipX, VFlip = flipY, Flash = flash,
-            Front = front, FrontRects = rects, Shadow = shadow,
+            Front = front, FrontRects = rects, Shadow = shadow, PassageSlotPlusOne = ItemOrigin.RunningSprite+1,
+        }));
+    }
+
+    // Link's body in a mod's picture: among the game's sprites, where his body's entry is.
+    internal void DrawAtEntry(ModImage image, int x, int y, int entry, byte priority)
+    {
+        x -= Triforge.ZeldaGame.FarObjects.ViewX;
+        y -= Triforge.ZeldaGame.FarObjects.ViewY;
+        s_queue.Add((y + image.FrameHeight, s_queue.Count, new Ppu.ExtObj
+        {
+            Image = image.Pixels, Width = image.FrameWidth, Height = image.FrameHeight, X = x, Y = y, Priority = priority, EntryPlusOne = entry + 1,
         }));
     }
 
@@ -180,6 +218,55 @@ public sealed partial class GraphicsRegistry
         }));
     }
 
+    /// <summary>
+    /// Same as <see cref="DrawHud"/>, over the whole width of the picture: beside the HUD too, where a wide screen shows more than the
+    /// game's 256 pixels. (0, 0) is the HUD's top left, so the left side is below 0 and the right one from 256 on; how much there is
+    /// tells <see cref="HudSide"/>. Above everything, the HUD included, in the game's colors whatever the time of day. The player's
+    /// Move the HUD leaves it where it is.
+    /// <code>
+    /// Game.Graphics.DrawBesideHud(ModImage.Load("clock.png"), 0, -Game.Graphics.HudSide + 8, 16);   // the picture's left edge
+    /// </code>
+    /// </summary>
+    public void DrawBesideHud(ModImage image, int frame, int x, int y)
+    {
+        if (image == null)
+            return;
+        image.FrameOrigin(frame, out int sx, out int sy);
+        s_queue.Add((int.MaxValue, s_queue.Count, new Ppu.ExtObj
+        {
+            Image = image.Pixels, SrcX = sx, SrcY = sy, Width = image.FrameWidth, Height = image.FrameHeight,
+            X = x, Y = y, Screen = true, Top = true, Priority = 3,
+        }));
+    }
+
+    /// <summary>The pixels the picture has on each side of the HUD's 256 (0: the console's own picture).</summary>
+    public int HudSide => Ppu.extraLeftRight;
+
+    /// <summary>
+    /// The game's picture as last drawn, before the night, the HD effects and what mods draw at the window's size are put on it: its
+    /// colors, pixel by pixel, to match a drawing to them. Null before the first one. It is a copy: ask for it when needed, not each frame.
+    /// </summary>
+    public ScreenCopy ReadGamePicture()
+    {
+        if (Ppu.LastPicture(out int width, out int height, out int scale) is not { } pixels)
+            return null;
+        return new ScreenCopy(width, height, scale, pixels);
+    }
+
+    /// <summary>
+    /// The next picture of the window, finished: with the night, the HD effects, the HUD and all the mods draw. <paramref name="then"/>
+    /// gets it once it is drawn, outside of the game's frames: keep it, save it, draw with it, and leave the game itself as it is.
+    /// </summary>
+    public void ReadWindow(Action<ScreenCopy> then)
+    {
+        ArgumentNullException.ThrowIfNull(then);
+        Triforge.Presentation.WindowPicture.Wanted += (width, height, pixels) =>
+        {
+            try { then(new ScreenCopy(width, height, 1, pixels)); }
+            catch (Exception ex) { Game.Log.Error("Game.Graphics.ReadWindow", ex.Message, ex.ToString()); }
+        };
+    }
+
     // ---- Backdrop: behind every layer of the game ----
 
     private readonly System.Collections.Generic.List<Ppu.ExtObj> s_back = new();
@@ -192,7 +279,15 @@ public sealed partial class GraphicsRegistry
     public void DrawBackdrop(ModImage image, int frame, int x, int y, bool flipX = false, bool flipY = false) =>
         Behind(image, frame, x, y, flipX, flipY, world: false);
 
-    private void Behind(ModImage image, int frame, int x, int y, bool flipX, bool flipY, bool world)
+    /// <summary>
+    /// Same as <see cref="DrawBackdrop"/>, and it stays at its place on the screen in the pictures the game's motion smoothing adds
+    /// between two frames too, while the room and the wide camera move over it: what is very far away (the land under a tower,
+    /// a sky). <see cref="DrawBackdrop"/> moves with the wide camera in them and trembles by a pixel or two.
+    /// </summary>
+    public void DrawBackdropStill(ModImage image, int frame, int x, int y, bool flipX = false, bool flipY = false) =>
+        Behind(image, frame, x, y, flipX, flipY, world: false, still: true);
+
+    private void Behind(ModImage image, int frame, int x, int y, bool flipX, bool flipY, bool world, bool still = false)
     {
         if (image == null)
             return;
@@ -200,7 +295,7 @@ public sealed partial class GraphicsRegistry
         s_back.Add(new Ppu.ExtObj
         {
             Image = image.Pixels, SrcX = sx, SrcY = sy, Width = image.FrameWidth, Height = image.FrameHeight,
-            X = x, Y = y, HFlip = flipX, VFlip = flipY, World = world,
+            X = x, Y = y, HFlip = flipX, VFlip = flipY, World = world, Still = still,
         });
     }
 
@@ -219,7 +314,7 @@ public sealed partial class GraphicsRegistry
     /// adds between two frames too (a floor, a pit's bottom, the sea under a bridge).
     /// </summary>
     public void DrawBackdropWorld(ModImage image, int frame, int x, int y, bool flipX = false, bool flipY = false) =>
-        Behind(image, frame, x - BG2HOFS_copy2, y - BG2VOFS_copy2, flipX, flipY, world: true);
+        Behind(image, frame, x - Triforge.ZeldaGame.FarObjects.ViewX, y - Triforge.ZeldaGame.FarObjects.ViewY, flipX, flipY, world: true);
 
     /// <summary>
     /// Fills the whole view's backdrop with a frame of a picture repeated, shifted by (offsetX, offsetY): e.g. a
@@ -242,12 +337,12 @@ public sealed partial class GraphicsRegistry
     public void DrawShadow(int x, int y)
     {
         s_shadow ??= MakeShadow();
-        Queue(s_shadow, 0, x - 6 - BG2HOFS_copy2, y - 2 - BG2VOFS_copy2, 2, false, false, false, int.MinValue);   // behind all
+        Queue(s_shadow, 0, x - 6 - Triforge.ZeldaGame.FarObjects.ViewX, y - 2 - Triforge.ZeldaGame.FarObjects.ViewY, 2, false, false, false, int.MinValue);   // behind all
     }
 
     // A sprite's shadow, the game's own, at a world position: behind every picture.
     internal void DrawGameShadow(ModImage image, int x, int y, int priority) =>
-        Queue(image, 0, x - BG2HOFS_copy2, y - BG2VOFS_copy2, priority, false, false, false, int.MinValue, shadow: true);
+        Queue(image, 0, x - Triforge.ZeldaGame.FarObjects.ViewX, y - Triforge.ZeldaGame.FarObjects.ViewY, priority, false, false, false, int.MinValue, shadow: true);
 
     private ModImage MakeShadow()
     {
@@ -266,6 +361,40 @@ public sealed partial class GraphicsRegistry
     internal int QueueMark => s_queue.Count;
 
     private readonly System.Collections.Generic.Dictionary<(Ppu.ExtImage, int, int, int, int, int, int), Ppu.ExtImage> s_scaled = new();
+    private readonly System.Collections.Generic.Dictionary<(Ppu.ExtImage, Func<uint, uint>), Ppu.ExtImage> _painted = new();
+
+    /// <summary>The pictures queued since <paramref name="mark"/>, each of their colors through a function (0xAABBGGRR); the game's shadows as they are.</summary>
+    internal void RecolorSince(int mark, Func<uint, uint> color)
+    {
+        for (int i = mark; i < s_queue.Count; i++)
+        {
+            var (depth, seq, o) = s_queue[i];
+            if (o.Shadow)
+                continue;
+            if (!_painted.TryGetValue((o.Image, color), out var img))
+            {
+                if (_painted.Count > 1024)
+                    _painted.Clear();
+                var made = new System.Collections.Generic.Dictionary<ushort, ushort>();
+                ushort[] Paint(ushort[] from) => from == null ? null : Array.ConvertAll(from, c =>
+                {
+                    if ((c & 0x8000) == 0)
+                        return c;
+                    if (!made.TryGetValue(c, out ushort to))
+                    {
+                        static uint Wide(int five) => (uint)(five << 3 | five >> 2);
+                        uint rgb = color(0xff000000u | Wide(c >> 10 & 31) << 16 | Wide(c >> 5 & 31) << 8 | Wide(c & 31));
+                        to = rgb >> 24 == 0 ? (ushort)0 : (ushort)(0x8000 | rgb >> 3 & 31 | (rgb >> 11 & 31) << 5 | (rgb >> 19 & 31) << 10);
+                        made[c] = to;
+                    }
+                    return to;
+                });
+                _painted[(o.Image, color)] = img = new Ppu.ExtImage(o.Image.Width, o.Image.Height, Paint(o.Image.Pixels), Paint(o.Image.Soft), o.Image.Alpha);
+            }
+            o.Image = img;
+            s_queue[i] = (depth, seq, o);
+        }
+    }
 
     /// <summary>
     /// The pictures queued since <paramref name="mark"/> drawn <paramref name="scale"/> times their size around a
@@ -322,7 +451,7 @@ public sealed partial class GraphicsRegistry
         var hud = Ppu.hudObjs;
         hud.Clear();
         foreach (var q in s_queue)
-            (q.obj.Screen ? hud : list).Add(q.obj);   // the HUD's pictures go into the game's HUD layer (BG3)
+            (q.obj.Screen && !q.obj.Top ? hud : list).Add(q.obj);   // the HUD's pictures go into the game's HUD layer (BG3)
         HudPlaces.See(CollectionsMarshal.AsSpan(hud), IsHudShown);
         // The backdrop's list is front to back too: the last drawn first.
         var back = Ppu.backObjs;

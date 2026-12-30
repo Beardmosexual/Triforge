@@ -65,8 +65,21 @@ internal sealed class SpeedTest
     // The ready choices of the picture (PicturePresets), then the last one in the widest and tallest picture: the most there is to draw.
     private static readonly string[] s_all = { "fast", "balanced", "beautiful", "wide" };
 
-    /// <summary>The sets of options it plays with. (Held upright, a phone has no wide picture.)</summary>
+    /// <summary>The sets of options it plays with, from the lightest to the heaviest. (Held upright, a phone has no wide picture.)</summary>
     public IReadOnlyList<string> Options { get; }
+
+    // With this memory or less, in GB, what is heavier than a set already too slow is not played: it could not go better, and it
+    // would take the memory of the programs around it, which the system then closes one after the other.
+    private const double kSmall = 3;
+    private readonly bool _small;
+    private int _heaviest;   // of Options, the last one still played
+    /// <summary>--TF_SPEEDTEST=FRAME,SET: that set is found too slow, as on a device with little memory.</summary>
+    internal string TestSlow { get; init; }
+    /// <summary>The set that is too slow already, the heavier ones left out for it; null: all are played.</summary>
+    public string TooSlow => _heaviest < Options.Count - 1 ? Options[_heaviest] : null;
+
+    /// <summary>Slower than this, the game cannot be played.</summary>
+    public const double PlayableFps = 40, PlayableSpeed = 90;
 
     /// <summary>The one going on, or null.</summary>
     public static SpeedTest Running { get; private set; }
@@ -93,6 +106,8 @@ internal sealed class SpeedTest
     {
         (_gd, _display, _sound, _apply, _alone) = (gd, display, sound, apply, alone);
         Options = display.IsUpright ? s_all[..^1] : s_all;
+        _heaviest = Options.Count - 1;
+        _small = DeviceInfo.ReadMemory() <= kSmall;
     }
 
     public IReadOnlyList<Result> Results => _results;
@@ -104,8 +119,9 @@ internal sealed class SpeedTest
     public bool Finished => _stage == Stage.Done;
 
     /// <summary>Which part it is at, of <see cref="Parts"/>.</summary>
-    public int Part => _place * Options.Count + _options + 1;
-    public int Parts => s_places.Length * Options.Count;
+    public int Part => _done + _options + 1;
+    public int Parts => _done + (Finished ? 0 : (s_places.Length - _place) * (_heaviest + 1));
+    private int _done;   // the parts of the places left behind
     public string OptionsNow => Options[_options];
 
     public DeviceInfo Device => DeviceInfo.Read(_gd, _display);
@@ -330,9 +346,15 @@ internal sealed class SpeedTest
                 if (_weighed != 0)
                     _results[^1] = _results[^1] with { Whole = Round(Ms(_whole) / _weighed + _results[^1].Game) };
                 GameLog.Log($"[SPEED] {_results[^1]}");
-                if (_options + 1 < Options.Count)
+                if (_options < _heaviest && (_small && (_results[^1].Fps < PlayableFps || _results[^1].Speed < PlayableSpeed) || Options[_options] == TestSlow))
+                    _heaviest = _options;
+                if (_options < _heaviest)
+                {
                     Begin(_options + 1);
-                else if (_place + 1 < s_places.Length)
+                    break;
+                }
+                _done += _options + 1;
+                if (_place + 1 < s_places.Length)
                     lock (_sound)
                         Go(_place + 1);
                 else

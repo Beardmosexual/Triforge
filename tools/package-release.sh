@@ -1,7 +1,7 @@
 #!/bin/bash
 # Makes Triforge's release packages (Git Bash): for each system, the game with its launcher, map editor and dedicated
 # server, self-contained (no .NET to install). No mod comes with it: the mods are published apart. The mod makers'
-# template (the NuGet package Triforge.Templates) is made too: in Windows' package (ModKit\, with the dev panel) and
+# template (the NuGet package Triforge.Templates) is made too: in each computer's package (ModKit/; Windows' has the dev panel too) and
 # beside the archives. Nothing is
 # published: the archives and their SHA256SUMS.txt are left in local/release/<version>/.
 # Never in a package: the ROM nor anything made from it (the game's data is made by the launcher from the player's
@@ -60,7 +60,8 @@ rm -rf "${OUT:?}"
 mkdir -p "$OUT"
 NUM=${V%%-*}
 
-# the mod template, at this version
+# the mod template, at this version (its script is read by bash: never with Windows' line ends)
+sed -i 's/\r$//' tools/ModTemplate/Triforge.Setup.sh || exit 1
 dotnet pack tools/TemplatePack -c Release -o "$OUT" -v q -nologo -p:Version="$V" > "$OUT/pack.log" 2>&1 || { grep -E "error" "$OUT/pack.log" | sort -u | head; echo "mod template: pack failed"; exit 1; }
 rm -f "$OUT/pack.log"
 KIT=$OUT/Triforge.Templates.$V.nupkg
@@ -76,7 +77,7 @@ for rid in $RIDS; do
   pub Triforge.Launcher "$S/Launcher"
   pub Triforge.Editor "$S/Editor"
   [[ $rid == win-* ]] && { dotnet publish src/Triforge.DevPanel -c Release -r "$rid" --self-contained false -o "$S/DevPanel" -v q -p:DebugType=none -p:Version="$NUM" > "$OUT/publish.log" 2>&1 || { echo "dev panel: publish failed"; exit 1; }; }
-  [[ $rid == win-* ]] && { mkdir -p "$S/ModKit"; cp "$KIT" "$S/ModKit/Triforge.Templates.nupkg"; cp "$R/docs/release/MODKIT.txt" "$S/ModKit/README.txt"; }
+  mkdir -p "$S/ModKit" && cp "$KIT" "$S/ModKit/Triforge.Templates.nupkg" && cp "$R/docs/release/MODKIT.txt" "$S/ModKit/README.txt" || exit 1
   rm -f "$OUT/publish.log"
   # x86: the libraries MonoGame and Photino do not ship for it, beside each program that uses them
   [[ $rid == win-x86 ]] && { cp "$X86"/{SDL2,openal}.dll "$S/" && cp "$X86"/{SDL2,openal}.dll "$S/Editor/" && cp "$X86"/{Photino.Native,WebView2Loader}.dll "$S/Launcher/" || exit 1; }
@@ -91,7 +92,7 @@ for rid in $RIDS; do
   if [[ $rid == osx-* ]]; then
     A=$OUT/stage/$rid/app
     mkdir -p "$A"
-    cp "$S"/{README,LICENSE,THIRD-PARTY-NOTICES}.txt "$A/" && rm "$S/README.txt" || exit 1
+    cp "$S"/{README,LICENSE,THIRD-PARTY-NOTICES}.txt "$A/" && rm "$S/README.txt" && mv "$S/ModKit" "$A/" || exit 1
     python tools/release/macos/make-app.py "$(cygpath -m "$S")" "$V" "$(cygpath -m "$A")" "$(cygpath -m "$SIGN")" || { echo "$rid: Triforge.app was not made"; exit 1; }
     mv "$A" "$S" || exit 1
   fi
@@ -102,8 +103,10 @@ done
 if [ $ANDROID = 1 ]; then
   IFS=. read -r a b c <<< "$NUM"
   n=99; [[ "$V" == *-* ]] && { n=$(grep -o '[0-9]*$' <<< "$V"); n=$((10#${n:-0} % 99)); [[ "$V" == *-trial* ]] && n=$((n + 99)); }
+  # each one from nothing: over what the other left, the app is made and stops as it opens (29/12/2026)
   A=$OUT/stage/android
   mkdir -p "$A"
+  rm -rf src/Triforge.Android/obj src/Triforge.Android/bin
   dotnet publish src/Triforge.Android -c Release -o "$(cygpath -w "$A")" -v q -p:Version="$NUM" -p:InformationalVersion="$V" \
     -p:ApplicationDisplayVersion="$V" -p:ApplicationVersion=$((a * 1000000 + b * 10000 + c * 100 + n)) "-p:AndroidSdkDirectory=$(cygpath -w "$SDK")" \
     -p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$(cygpath -w "$KEYS/triforge.keystore")" -p:AndroidSigningKeyAlias=triforge \
@@ -111,7 +114,18 @@ if [ $ANDROID = 1 ]; then
     > "$OUT/publish.log" 2>&1 || { grep -E "error" "$OUT/publish.log" | sort -u | head; echo "Android: publish failed"; exit 1; }
   rm -f "$OUT/publish.log"
   mv "$A"/*-Signed.apk "$OUT/Triforge-$V-android.apk" || exit 1
-  "$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)/apksigner.bat" verify "$(cygpath -w "$OUT/Triforge-$V-android.apk")" || { echo "Android: the apk's signature is not right"; exit 1; }
+  # the same for 32-bit systems (a Fire TV Cube), on Mono and on trial: never the one for a phone (docs/dev/android.md, "The 32-bit app")
+  rm -rf src/Triforge.Android/obj src/Triforge.Android/bin
+  dotnet publish src/Triforge.Android -c Release -o "$(cygpath -w "$A")" -v q -m:1 -p:RuntimeIdentifiers=android-arm -p:RuntimeIdentifier=android-arm \
+    -p:Version="$NUM" -p:InformationalVersion="$V" -p:ApplicationDisplayVersion="$V" -p:ApplicationVersion=$((a * 1000000 + b * 10000 + c * 100 + n)) \
+    "-p:AndroidSdkDirectory=$(cygpath -w "$SDK")" -p:AndroidKeyStore=true "-p:AndroidSigningKeyStore=$(cygpath -w "$KEYS/triforge.keystore")" -p:AndroidSigningKeyAlias=triforge \
+    "-p:AndroidSigningStorePass=file:$(cygpath -w "$KEYS/password.txt")" "-p:AndroidSigningKeyPass=file:$(cygpath -w "$KEYS/password.txt")" \
+    > "$OUT/publish.log" 2>&1 || { grep -E "error" "$OUT/publish.log" | sort -u | head; echo "Android, 32 bits: publish failed"; exit 1; }
+  rm -f "$OUT/publish.log"
+  mv "$A"/*-Signed.apk "$OUT/Triforge-$V-firetv-32bit.apk" || exit 1
+  for f in android firetv-32bit; do
+    "$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)/apksigner.bat" verify "$(cygpath -w "$OUT/Triforge-$V-$f.apk")" || { echo "Android: the signature of $f.apk is not right"; exit 1; }
+  done
   rm -rf "${A:?}"
 fi
 
@@ -119,7 +133,7 @@ fi
 # user's folder on the PC that made it (src/Directory.Build.props maps the sources' names)
 python - "$OUT" "$(cygpath -w ~)" <<'PY' || exit 1
 import os, re, sys, zipfile
-bad_ext = ('.sfc', '.smc', '.dat', '.tables', '.srm', '.bps', '.ips', '.spc', '.brr')
+bad_ext = ('.sfc', '.smc', '.dat', '.tables', '.srm', '.bps', '.ips', '.ups', '.spc', '.brr')
 bad_name = ('zelda3', 'sram', 'alttp')
 found = []
 home = re.compile(rb'[\\/]+'.join(re.escape(x.encode()) for x in re.split(r'[\\/]+', sys.argv[2])[1:]) + rb'[\\/]', re.I)

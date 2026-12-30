@@ -58,11 +58,11 @@ fault closes.
 - **Japanese versions.** The letters a mod adds to the font (accents...) do not exist there.
 - **Worlds.** A world is a grid of 8 x 8 cells of 512 pixels. For more, several worlds are joined by their edges.
   An area takes any rectangle of cells.
-- **Rooms.** A room is 512 x 512 pixels. A big room joins several, played as one. In a room: 16 pots, blocks and
+- **Rooms.** A room is 512 x 512 pixels. A big room joins several, played as one. In a room: 64 pots, blocks and
   torches at most, together.
-- **Controllers.** The second controller is not read.
-- **The mod kit** (the template, its setup, the dev panel) is for Windows. A finished mod runs wherever the game
-  runs.
+- **Controllers.** Four at most: Link's, and those of [three other players](Other-Players).
+- **The mod kit** works on Windows, Linux and macOS; its dev panel and publish panel are for Windows. A finished mod runs
+  wherever the game runs.
 
 ## The versions of the game
 

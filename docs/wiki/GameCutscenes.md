@@ -17,11 +17,14 @@ The cutscenes running (one at a time, in the order they were started).
 |---|---|
 | `Cutscene Current { get; }` | The cutscene running, or null. |
 | `bool IsRunning { get; }` | A cutscene is running (Link's buttons are its). |
+| `Buttons SkipButton { get; set; }` | The button held to skip a cutscene that can be skipped ([Cutscene.CanSkip](Cutscene)). |
+| `int SkipFrames { get; set; }` | How long it is held, frames (45). |
 
 **Methods**
 
 | Member | What it does |
 |---|---|
+| `void Skip()` | Skips the cutscene running, as when the player does: the picture goes dark, all that is left of it is done at once, and the picture comes back. It goes on from a question to the player ([Cutscene.Ask](Cutscene)), if there is one left. |
 | `void StopAll()` | Ends the cutscene running and drops the queued ones; the camera goes back to Link. |
 
-**Types used here:** [Cutscene](Cutscene)
+**Types used here:** [Buttons](Buttons), [Cutscene](Cutscene)

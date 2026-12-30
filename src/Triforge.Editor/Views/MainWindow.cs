@@ -151,7 +151,7 @@ public sealed partial class MainWindow : Window
             Hovered(c);
         };
         _map.CellDoubleClicked += MapDoubleClicked;
-        _map.MiddleClicked += c => { if (_open == null) return; PickAt(c); if (_picking) MapReleased(c); };   // (the pipette: one tile at once)
+        _map.MiddleClicked += c => { if (_open == null || PaintingOnMap) return; PickAt(c); if (_picking) MapReleased(c); };   // (the pipette: one tile at once)
         _map.Panned += d => _mapScroll.Offset += d;
         _map.ContextAt += MapContext;
         _map.Wheeled += (p, d) => StepZoom(d > 0 ? 1 : -1, p);
@@ -171,15 +171,17 @@ public sealed partial class MainWindow : Window
         AddLinkLayer(mapArea);
 
         var body = new DockPanel();
-        body.Children.Add(Docked(LeftColumn(), Dock.Left));
+        body.Children.Add(Docked(_paintHost = new Panel { Children = { LeftColumn() } }, Dock.Left));
         body.Children.Add(mapArea);
 
         var root = new DockPanel { Background = Ui.Bg };
-        root.Children.Add(Docked(MenuBar(), Dock.Top));
-        root.Children.Add(Docked(ToolStrip(), Dock.Top));
+        root.Children.Add(Docked(_paintBar = new Panel { Children={ ToolStrip() } }, Dock.Top));
         root.Children.Add(Docked(StatusBar(), Dock.Bottom));
+        root.Children.Add(Docked(_shelf,Dock.Bottom));
         root.Children.Add(body);
-        Content = new Panel { Children = { root, BrowserLayer(), TourLayer() } };
+        var title = MenuBar();
+        _paintChrome = [_tourTargets["menu"], root.Children[1], ..mapArea.Children.Skip(1)];
+        Content = new Panel { Children = { EditorPages(title, WorkflowBar(), root), BrowserLayer(), TourLayer() } };
         _tourTargets["map"] = mapArea;
         _tourTargets["go"] = _where;
 
@@ -190,6 +192,8 @@ public sealed partial class MainWindow : Window
         KeyDown += OnKey;
         KeyUp += OnKeyUp;
         Closing += OnClosing;
+        Closed += (_, _) => ReleaseBlends();
+        _ = Task.Run(ForgetOldBlends);
         Closed += (_, _) => StopTest();   // (a test still running closes with the editor)
         Closed += (_, _) => { ReleaseLock(); _autosave?.Stop(); try { if (_testGame is { HasExited: false }) _testGame.Kill(); } catch { } };
         UpdateButtons();
@@ -281,6 +285,21 @@ public sealed partial class MainWindow : Window
         // the first area of the Light World opened, as RPG Maker opens the first map (a project begun empty: its first map)
         var light = Maps[0].Children.FirstOrDefault(c => c.Name == "Light World");
         var first = EmptyProject ? FirstField() : light?.Children.FirstOrDefault(c => c.Id == 0x2c) ?? light?.Children.FirstOrDefault() ?? FirstField();
+        if (!SelfTesting && Environment.GetCommandLineArgs().Contains("--world-overview") &&
+            _project.Maps.FirstOrDefault(m=>m.Region!=null && (m.Look==NightLook || !Environment.GetCommandLineArgs().Contains("--dark-overview"))) is {} source && Find(Maps,MapKind.Field,source.Id) is {} initial)
+        {
+            await Open(initial);
+            ShowOverview();
+            return;
+        }
+        if(!SelfTesting && first!=null && Environment.GetCommandLineArgs().Contains("--build-pieces"))
+        {
+            TerrainTools=true;
+            await Open(first);
+            SwitchWorkspace(3);
+            if(Shapes is {BuildWorkspace:true} builder)builder.HouseTool.SelectedIndex=13;
+            return;
+        }
         if (first != null) Select(first);
         Avalonia.Threading.Dispatcher.UIThread.Post(TourOnFirstStart, Avalonia.Threading.DispatcherPriority.Background);
     }
@@ -422,6 +441,7 @@ public sealed partial class MainWindow : Window
     private void SetBrush(int[,] b)
     {
         _brush = b;
+        SyncEdgeToggle();
         _map.HoverSize = (_tool == PaintTool.Surface && SurfaceSampleReady || _tool == PaintTool.Terrain && TerrainBrushRules.IsSample(b)) ? new PixelSize(3,3) : _tool is PaintTool.Pencil or PaintTool.Terrain ? new PixelSize(b.GetLength(1), b.GetLength(0)) : new PixelSize(1, 1);
         UpdateGhost();
     }
@@ -431,14 +451,15 @@ public sealed partial class MainWindow : Window
     // the brush put with its top left on c (the pencil)
     private void Stamp(PixelPoint c)
     {
+        string stamp=TerrainTools && _brush.Length>1?Guid.NewGuid().ToString("N"):null;
         var t = Painted;
         var changes = new List<(int X, int Y, int Tile)>();
         for (int y = 0; y < _brush.GetLength(0); y++)
             for (int x = 0; x < _brush.GetLength(1); x++)
             {
                 int tx = c.X + x, ty = c.Y + y, v = _brush[y, x];
-                if (v < 0 || tx >= t.GetLength(1) || ty >= t.GetLength(0)) continue;
-                changes.Add((tx, ty, v));
+                if (v < 0 || tx < 0 || ty < 0 || tx >= t.GetLength(1) || ty >= t.GetLength(0)) continue;
+                if (KeepDepth(tx,ty,v,c.Y + _brush.GetLength(0),stamp)) changes.Add((tx, ty, v));
             }
         Apply(changes);
     }
@@ -454,7 +475,7 @@ public sealed partial class MainWindow : Window
         bool ellipse = _tool == PaintTool.Ellipse;
         for (int y = r.Y; y < r.Bottom; y++)
             for (int x = r.X; x < r.Right; x++)
-                changes.Add((x, y, !ellipse || InEllipse(r, x, y) ? BrushAt(x, y) : _strokeBefore[y, x]));
+                changes.Add((x, y, !ellipse || InEllipse(r, x, y) ? ShapeTile(r, x, y) : _strokeBefore[y, x]));
         _rectShown = r;
         _map.Chosen = r;
         Apply(changes);
@@ -489,9 +510,18 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>Tiles changed on the open area: its tiles, its picture.</summary>
-    private void Apply(IEnumerable<(int X, int Y, int Tile)> changes)
+    private void Apply(IEnumerable<(int X, int Y, int Tile)> changes, bool deferPictures = false)
     {
-        if (UpperPainting) { ApplyUpper(changes); return; }
+        if (UpperPainting)
+        {
+            var upper=UpperOf(OpenKey);
+            ApplyUpper(changes.Select(c=>
+            {
+                var p=new PixelPoint(c.X,c.Y);
+                return c.Tile<0 && Raised(p,upper[c.Y,c.X])?(c.X,c.Y,UnderStamp(p)):c;
+            }));
+            return;
+        }
         var t = Painted;
         var pic = _openPicture.Picture;
         int minX = int.MaxValue, minY = int.MaxValue, maxX = -1, maxY = -1;
@@ -499,7 +529,7 @@ public sealed partial class MainWindow : Window
         {
             if (t[y, x] == tile) continue;
             t[y, x] = tile;
-            if (PictureOf(tile) is { } px)
+            if (!deferPictures && PictureOf(tile) is { } px)
                 GameEngine.Blit(pic, px, x * 16, y * 16);
             _animDirty = true;
             minX = Math.Min(minX, x); minY = Math.Min(minY, y); maxX = Math.Max(maxX, x); maxY = Math.Max(maxY, y);
@@ -509,27 +539,33 @@ public sealed partial class MainWindow : Window
         _map.InvalidateVisual();
     }
 
-    private void EndStroke()
+    private void EndStroke(object tilesBefore = null, bool redrawTerrain = false, BlendChange blend = null, bool clearSite = false, InteriorEdit homes = null, Triforge.Modding.FieldOverlay sky = null)
     {
         if (_after) { AfterStrokeEnd(); return; }
+        if(blend==null || UpperPainting)GuardPassages();
         if (UpperPainting)
         {
             // the upper layer: kept in the book (no table of the game to fill)
             var up = UpperOf(OpenKey);
-            if (Same(_strokeBefore, up)) return;
+            if (Same(_strokeBefore, up) && !DepthChanged()) return;
             string uw = _tool switch { PaintTool.Eraser => "Erase the upper layer of ", PaintTool.Fill => "Fill the upper layer of ", _ => "Paint the upper layer of " };
             var us = Begin(uw + _open.Name, Array.Empty<string>(), session: false);
             us.Before[$"upper:{OpenKey}"] = _strokeBefore;
             us.After[$"upper:{OpenKey}"] = (int[,])up.Clone();
+            FinishDepth(us);
             Push(us);
+            if(_open?.Kind==MapKind.Field && us.After.ContainsKey("depth:"+DepthKey))ShowUpperView();
             return;
         }
         var after = _work[OpenKey];
-        if (Same(_strokeBefore, after) && !TerrainChanged()) return;
+        if (Same(_strokeBefore, after) && !DepthChanged() && !TerrainChanged() && blend?.Upper==null && blend?.After==null && homes==null) return;
         if (_tool == PaintTool.Surface) ForgetUnusedSurfaces();
         try { StoreTiles(OpenKey, after); }
         catch (TableFullException e)
         {
+            if (tilesBefore != null) _tiles.Restore(tilesBefore);
+            if (blend?.Before!=null) RestoreSheet(blend.Before);
+            if (blend?.Upper!=null) PutUpper(OpenKey,blend.Upper);
             // the stroke taken back: the map as it was
             var back = new List<(int, int, int)>();
             for (int y = 0; y < after.GetLength(0); y++)
@@ -542,11 +578,53 @@ public sealed partial class MainWindow : Window
             return;
         }
         string what = _tool switch { PaintTool.Eraser => "Erase on ", PaintTool.Rectangle => "Rectangle on ", PaintTool.Ellipse => "Ellipse on ", PaintTool.Fill => "Fill on ", PaintTool.Terrain => "Grow terrain on ", PaintTool.Surface => "Blend surfaces on ", _ => "Paint " };
+        if(blend==null && _marksBefore!=null && _upper.TryGetValue(OpenKey,out var existingUpper))
+        {
+            // A pencil or fill on the lower layer can invalidate a generated
+            // overlay. Never remove upper tiles the painter placed by hand.
+            var clear=new List<(int,int,int)>();
+            foreach(var (k,m) in _marksBefore)
+            {
+                int x=k&65535,y=k>>16;
+                if((uint)x>=after.GetLength(1) || (uint)y>=after.GetLength(0) || _strokeBefore[y,x]!=m.Tile || after[y,x]==m.Tile)continue;
+                int top=existingUpper[y,x];
+                if(top>=0 && (top==m.Detail || top==m.Crown))clear.Add((x,y,-1));
+            }
+            if(clear.Count>0)
+            {
+                blend=new(null,null,(int[,])existingUpper.Clone());
+                ApplyUpper(clear);
+            }
+        }
         var step = Begin(what + _open.Name, Array.Empty<string>(), session: false);
+        step.RedrawTerrain = redrawTerrain;
+        if(sky!=null && _open.Kind==MapKind.Field && _project.Map(_open.Id) is {} field)
+        {
+            step.Before[$"sky:{field.Id}"]=field.Overlay;
+            step.After[$"sky:{field.Id}"]=field.Overlay=sky;
+        }
+        if(blend?.Before!=null)
+        {
+            step.Before["blends"]=blend.Before;
+            step.After["blends"]=blend.After;
+        }
+        if(blend?.Upper!=null)
+        {
+            step.Before[$"upper:{OpenKey}"]=blend.Upper;
+            step.After[$"upper:{OpenKey}"]=(int[,])UpperOf(OpenKey).Clone();
+            if(clearSite)FinishSiteClearing(step,blend.Upper);
+        }
+        if (tilesBefore != null)
+        {
+            step.Before["tileset"] = tilesBefore;
+            step.After["tileset"] = _tiles.Snapshot();
+        }
         step.Before[$"tiles:{OpenKey}"] = _strokeBefore;
         step.After[$"tiles:{OpenKey}"] = (int[,])after.Clone();
         FinishTerrain(step);
         FinishSurface(step);
+        FinishDepth(step);
+        if(homes!=null)CommitHomes(step,homes);
         Push(step);
     }
 
@@ -653,6 +731,8 @@ public sealed partial class MainWindow : Window
     private bool _closeAsked;
     private async void OnClosing(object sender, WindowClosingEventArgs e)
     {
+        if(PaintingOnMap){ e.Cancel=true; _=AskCancelDraft(); return; }
+        if(Shapes?.Studio==true){ e.Cancel=true; FinishGenerator(false); return; }
         if (!Unsaved || _closeAsked) return;
         e.Cancel = true;
         int a = await Dialogs.Ask(this, "Save the changes?", $"\"{_data.Name}\" has changes that are not saved.", "Save", "Don't save", "Cancel");
@@ -773,6 +853,7 @@ public sealed partial class MainWindow : Window
     public void SetTool(PaintTool t)
     {
         if (_open != null && !CanUseTool(t)) return;
+        if (t != PaintTool.Pencil || _brushPiece != null || _placing != null || _templateBrush != null || _doorBrush) ActiveGroup = null;
         if (t is PaintTool.Rectangle or PaintTool.Ellipse or PaintTool.Fill or PaintTool.Eraser or PaintTool.Terrain or PaintTool.Surface) _placing = null;
         if (t != PaintTool.Select && _band != null) { _band = null; _map.Band = null; }
         if (t != PaintTool.Pencil) { _doorBrush = false; _templateBrush = null; }
@@ -879,6 +960,19 @@ public sealed partial class MainWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
+        if(_overview!=null)
+        {
+            if(e.Key==Key.Escape)ShowEditor();
+            else if(e.Key==Key.S && e.KeyModifiers.AsCtrl()==KeyModifiers.Control){_=SaveAsk();e.Handled=true;}
+            return;
+        }
+        if(GeneratorsOpen && Shapes==null && e.Key==Key.Escape){ HideGenerators(); e.Handled=true; return; }
+        if(PaintingOnMap) { PaintKey(e); return; }
+        if(Shapes?.Studio==true)
+        {
+            if(e.Key==Key.Escape) { FinishGenerator(false); e.Handled=true; }
+            return;
+        }
         // the guided tour: its own keys only
         if (TourShown)
         {
@@ -924,7 +1018,10 @@ public sealed partial class MainWindow : Window
         {
             if (e.Key == Key.Escape && _browser.IsVisible) { CloseBrowser(); e.Handled = true; return; }
             if (e.Key == Key.Escape && PlanOn) { ClosePlan(); e.Handled = true; return; }
-            if (e.Key == Key.Escape) { _placing = null; _templateBrush = null; _doorBrush = false; ClearSelection(); if (EventsOn) SetTool(PaintTool.Select); ShowGuides(); UpdateGhost(); UpdateHint(); e.Handled = true; return; }
+            if (e.Key == Key.Escape) { if (ActiveGroup != null) SetTool(PaintTool.Select); _placing = null; _templateBrush = null; _doorBrush = false; ClearSelection(); if (EventsOn) SetTool(PaintTool.Select); ShowGuides(); UpdateGhost(); UpdateHint(); e.Handled = true; return; }
+            if (TerrainTools && e.Key == Key.T && (CanPaint || InRoomObjects) && !EventsOn) { StartPaint(); e.Handled = true; return; }
+            if (TerrainTools && e.Key == Key.J && InRoomObjects && !EventsOn) { _ = CaptureGroup(); e.Handled = true; return; }
+            if (TerrainTools && e.Key == Key.J && CanPaint && !EventsOn) { _ = BuildBrush(); e.Handled = true; return; }
             if (e.Key == Key.F8) { _ = EditDatabase(); e.Handled = true; }
             else if (e.Key == Key.F9) { _ = TestPlay(); e.Handled = true; }
             else if (e.Key == Key.F5) { SetLayer(EditLayer.Lower); e.Handled = true; }

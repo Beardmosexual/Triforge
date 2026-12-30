@@ -26,9 +26,13 @@ public static class MapPlaceNames
         },
     };
 
-    /// <summary>The game data's own names (null: Triforge's).</summary>
+    /// <summary>The names of the game played: Triforge's, or Parallel Worlds' own, as its places are other ones.</summary>
+    public static (int X, int Y, string Name)[][] Usual =>
+        Triforge.ZeldaGame.ParallelWorlds.On ? Triforge.ZeldaGame.PwMapNames.All : Game;
+
+    /// <summary>The game data's own names (null: the usual ones).</summary>
     public static (int X, int Y, string Name)[][] Own { get; set; }
 
     /// <summary>The names shown.</summary>
-    public static (int X, int Y, string Name)[][] Now => Own ?? Game;
+    public static (int X, int Y, string Name)[][] Now => Own ?? Usual;
 }

@@ -25,6 +25,8 @@ sealed class MyScreen : ModHdScreen
 
 **Is a** [UiScreen](UiScreen)
 
+**Its kinds** [QuestLog](QuestLog), [ResultsScreen](ResultsScreen)
+
 **Properties**
 
 | Member | What it does |

@@ -17,7 +17,7 @@ namespace Triforge.Modding;
 /// </summary>
 internal sealed class FilesScreen : UiScreen
 {
-    private enum What { Save, Above, File, Folder }
+    private enum What { Save, Take, Above, File, Folder }
     private sealed record Row(What What, string Name, string Path, string About = "");
 
     private static string s_last;   // the folder left open the last time
@@ -25,6 +25,8 @@ internal sealed class FilesScreen : UiScreen
     private readonly string _title;
     private readonly IReadOnlyList<string> _kinds;
     private readonly Action<string, byte[]> _chosen;
+    private readonly Action<Api.PlayerFile> _whole;     // a file of any size, read where it is
+    private readonly IReadOnlyList<string> _foldersWith;   // a folder that holds these can be chosen too
     private readonly string _name;           // a file to keep: its name, its bytes
     private readonly byte[] _bytes;
     private readonly Action<string> _kept;
@@ -48,6 +50,13 @@ internal sealed class FilesScreen : UiScreen
             Open(place.Path);
             return;
         }
+        Start();
+    }
+
+    /// <summary>A file of any size; or a folder, that holds files of the kinds of <paramref name="foldersWith"/> (null: only files).</summary>
+    public FilesScreen(string title, IReadOnlyList<string> kinds, Action<Api.PlayerFile> chosen, IReadOnlyList<string> foldersWith) : this()
+    {
+        (_title, _kinds, _whole, _foldersWith) = (title, kinds, chosen, foldersWith);
         Start();
     }
 
@@ -121,10 +130,14 @@ internal sealed class FilesScreen : UiScreen
                     Add(drive.VolumeLabel is { Length: > 0 } label ? $"{label} ({drive.Name.TrimEnd('\\')})" : drive.Name, drive.Name);
             else
                 // (what is plugged in: a card, a stick)
+            {
+                if (OperatingSystem.IsLinux())
+                    Add("userdata", "/userdata");   // (Batocera: where all that is the player's is)
                 foreach (string at in OperatingSystem.IsMacOS() ? new[] { "/Volumes" } : new[] { "/run/media/" + Environment.UserName, "/media/" + Environment.UserName, "/run/media" })
                     if (Directory.Exists(at))
                         foreach (string card in Directory.GetDirectories(at).Where(d => Path.GetFileName(d) != Environment.UserName))
                             Add(Path.GetFileName(card), card);
+            }
         }
         catch (Exception ex) when (Fails(ex)) { }
         if (places.Count == 0)   // (a Flatpak that is given no folder: its own, which stays)
@@ -148,7 +161,9 @@ internal sealed class FilesScreen : UiScreen
             var dir = new DirectoryInfo(folder);
             if (_kinds != null)
                 foreach (var f in dir.EnumerateFiles().Where(f => _kinds.Any(k => f.Name.EndsWith(k, StringComparison.OrdinalIgnoreCase)) && !Hidden(f)).OrderByDescending(f => f.LastWriteTime))
-                    files.Add(new(What.File, f.Name, f.FullName, f.LastWriteTime.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)));
+                    files.Add(new(What.File, f.Name, f.FullName, (_whole != null ? Api.PlayerFile.Size(f.Length) + ",  " : "") + f.LastWriteTime.ToString("d MMM yyyy, HH:mm", CultureInfo.InvariantCulture)));
+            if (_foldersWith != null && dir.EnumerateFiles().Count(f => _foldersWith.Any(k => f.Name.EndsWith(k, StringComparison.OrdinalIgnoreCase)) && !Hidden(f)) is > 0 and var held)
+                files.Insert(0, new(What.Take, EngineTexts.FilesTakeFolder, folder, string.Format(EngineTexts.FilesCount, held)));
             foreach (var d in dir.EnumerateDirectories().Where(d => !Hidden(d)).OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
                 folders.Add(new(What.Folder, d.Name, d.FullName));
         }
@@ -235,6 +250,12 @@ internal sealed class FilesScreen : UiScreen
                 case What.Above:
                     Above();
                     break;
+                case What.File or What.Take when _whole != null:
+                    var whole = Api.PlayerFile.FromPath(row.Path);
+                    s_last = _folder;
+                    Close();
+                    _whole(whole);
+                    break;
                 case What.File:
                     if (new FileInfo(row.Path).Length > Presentation.Input.GivenFiles.Most)
                     {
@@ -302,7 +323,8 @@ internal sealed class FilesScreen : UiScreen
 
         var area = new Rectangle((int)(list.X + pad), (int)(list.Y + pad), (int)(list.Width - 2 * pad - 8 * S), (int)(list.Height - 2 * pad));
         float said = 0;
-        string word = _said ?? (_kinds != null && _rows.All(r => r.What != What.File) ? string.Format(EngineTexts.FilesNone, string.Join(", ", _kinds)) : null);
+        string word = _said ?? (_kinds != null && _rows.All(r => r.What is not (What.File or What.Take))
+            ? string.Format(_foldersWith != null ? EngineTexts.FilesNoneWithFolder : EngineTexts.FilesNone, string.Join(", ", _kinds)) : null);
         if (word != null)
             said = p.Paragraph(word, area.X + 6 * S, area.Y + 4 * S, area.Width - 12 * S, _said != null ? UiTheme.Bad : UiTheme.Dim) + 14 * S;
         area = new Rectangle(area.X, (int)(area.Y + said), area.Width, (int)(area.Height - said));
@@ -322,7 +344,7 @@ internal sealed class FilesScreen : UiScreen
             float x = r.X + 14 * S, about = p.Measure(row.About, UiTextSize.Small).X;
             if (row.What is What.Folder or What.Above)
                 x += Sign(p, x, r.Y + rowH / 2, row.What == What.Above) + 12 * S;
-            p.Text(p.Ellipsis(row.Name, r.Right - 28 * S - about - x, UiTextSize.Normal), x, r.Y + ty, row.What is What.Save ? UiTheme.Gold : UiTheme.Text);
+            p.Text(p.Ellipsis(row.Name, r.Right - 28 * S - about - x, UiTextSize.Normal), x, r.Y + ty, row.What is What.Save or What.Take ? UiTheme.Gold : UiTheme.Text);
             p.TextRight(row.About, r.Right - 14 * S, r.Y + (rowH - p.LineHeight(UiTextSize.Small)) / 2, UiTheme.Dim, UiTextSize.Small);
             _hit.Add((Rectangle.Intersect(r, area), false, i));
         }

@@ -22,6 +22,7 @@ namespace Triforge.Api;
 ///   "enemies": { "Slime": { "health": 5, "contactDamage": 1, "look": { "image": "Content/slime.png", "frameWidth": 16 },
 ///                           "behavior": { "wander": { "speed": 8, "radius": 48 } } } },
 ///   "spawns":  [ { "room": "LinksHouse", "type": "Slime", "x": 120, "y": 140 }, { "area": "LinksHouse", "type": "Octorok", "x": 300, "y": 200 } ],
+///   "maps":    [ { "file": "Maps/cellar.tmx", "room": "LinksHouse" } ],
 ///   "texts":   { "SignLostWoods": "Ah, [Name]!" },
 ///   "engineTexts": { "pause.continue": "Back to it" },
 ///   "palettes": { "MainSprites": { "3": "#FF0000" } },
@@ -169,20 +170,28 @@ internal static class Definitions
             return;
         }
         int entries = 0;
-        foreach (var (section, node) in root)
+        foreach (var (section, node) in root.OrderBy(s => s.Key switch { "statuses" => 0, "traits" => 1, "enemies" => 2, "breeds" => 3, "scorings" => 4, "waves" => 5, "roomTypes" => 6, "rooms" => 7, _ => 8 }))   // (the others may name them)
         {
             try
             {
                 entries += section switch
                 {
                     "enemies" => Each(f, node, "enemies", (k, v) => Enemy(f, k, v)),
+                    "statuses" => Each(f, node, "statuses", (k, v) => StatusEntry(f, k, v)),
+                    "traits" => Each(f, node, "traits", (k, v) => TraitEntry(f, k, v)),
+                    "breeds" => Each(f, node, "breeds", (k, v) => BreedEntry(f, k, v)),
+                    "scorings" => Each(f, node, "scorings", (k, v) => ScoringEntry(f, k, v)),
+                    "waves" => Each(f, node, "waves", (k, v) => WavesEntry(f, k, v)),
+                    "roomTypes" => Each(f, node, "roomTypes", (k, v) => RoomTypeEntry(f, k, v)),
+                    "rooms" => Each(f, node, "rooms", (k, v) => RoomEntry(f, k, v)),
                     "types" => Each(f, node, "types", (k, v) => TypeEntry(f, k, v)),
                     "spawns" => Spawns(f, node),
+                    "maps" => Maps(f, node),
                     "texts" => Each(f, node, "texts", (k, v) => TextEntry(f, k, v)),
                     "engineTexts" => Each(f, node, "engineTexts", (k, v) => EngineTextEntry(f, k, v)),
                     "palettes" => Each(f, node, "palettes", (k, v) => PaletteEntry(f, k, v)),
                     "sheets" => Each(f, node, "sheets", (k, v) => SheetEntry(f, k, v)),
-                    _ => throw new FormatException($"unknown section \"{section}\" (enemies, types, spawns, texts, engineTexts, palettes, sheets)"),
+                    _ => throw new FormatException($"unknown section \"{section}\" (statuses, traits, enemies, breeds, scorings, waves, roomTypes, rooms, types, spawns, maps, texts, engineTexts, palettes, sheets)"),
                 };
             }
             catch (Exception ex) { Problem(f, $"{section}: {ex.Message}"); }
@@ -295,11 +304,305 @@ internal static class Definitions
         }
         else if (o["health"] != null || o["contactDamage"] != null)
             throw new FormatException("health and contactDamage are for the game's sprite types (a mod's: its \"enemies\" entry)");
+        if (o["traits"] is { } traits)
+        {
+            var creature = type as CreatureType ?? throw new FormatException("only sprites have traits");
+            foreach (var t in TraitsOf(f, traits).Where(t => !creature.Traits.Contains(t)))
+            {
+                creature.Traits.Add(t);
+                f.Undo.Add(() => creature.Traits.Remove(t));
+            }
+        }
         if (o["look"] is { } look)
             SetLook(f, type, Look(f, look));
         if (o["behavior"] is { } b)
             SetBehavior(f, type, Behavior(f, b));
     }
+
+    // ---- traits, and the creatures made of them ----
+
+    private static readonly Dictionary<(string Mod, string Id), Trait> s_traits = new();
+    private static readonly Dictionary<(string Mod, string Id), Breed> s_breeds = new();
+
+    // (the same trait again when the file is read again: what has it keeps it)
+    private static void TraitEntry(FileState f, string id, JsonNode v)
+    {
+        var o = v.AsObject();
+        var key = (f.Context.Mod.Id, id);
+        if (!s_traits.TryGetValue(key, out var t))
+            s_traits[key] = t = f.Context.AddTrait(id);
+        t.Name = (string)o["name"] ?? id;
+        (t.Health, t.Speed, t.Damage, t.Scale) = (Number(o["health"], 1), Number(o["speed"], 1), Number(o["damage"], 1), Number(o["scale"], 1));
+        t.Hover = Int(o["hover"], 0);
+        t.PrizePack = o["prizePack"] is { } p ? Int(p) : null;
+        (t.Gives, t.Takes) = (AbilitiesOf(o["gives"]), AbilitiesOf(o["takes"]));
+        t.Color = o["tint"] is { } c ? Trait.Tint(Color(c), Number(o["tintStrength"], 0.75)) : null;
+        t.Shoots = o["shoots"] is { } s ? ShotOf(f, (string)s) : null;
+        (t.ShootEvery, t.ShootSpeed, t.ShootRange) = (Int(o["shootEvery"], 120), Int(o["shootSpeed"], 24), Int(o["shootRange"], 160));
+        (t.RushSpeed, t.RushRange, t.RushWindup, t.RushRest) = (Int(o["rushSpeed"], 0), Int(o["rushRange"], 112), Int(o["rushWindup"], 18), Int(o["rushRest"], 90));
+        t.Shield = FlagsOf<ShieldSides>(o["shield"], default);
+        t.ShieldStops = FlagsOf(o["shieldStops"], new Trait(null, "x").ShieldStops);
+        t.ShieldBreaks = FlagsOf<BlowKind>(o["shieldBreaks"], default);
+        t.ShowsShield = (bool?)o["showsShield"] ?? true;
+        t.Summons = o["summons"] is { } summons ? KindOf(f, (string)summons) : null;
+        (t.SummonEvery, t.SummonMost, t.SummonRange) = (Int(o["summonEvery"], 240), Int(o["summonMost"], 3), Int(o["summonRange"], 160));
+        (t.SummonedGoWithIt, t.SummonedCount) = ((bool?)o["summonedGoWithIt"] ?? true, (bool?)o["summonedCount"] ?? false);
+        (t.SplitsInto, t.SplitsAs) = (Int(o["splitsInto"], 0), o["splitsAs"] is { } parts ? KindOf(f, (string)parts) : null);
+        (t.BurstDamage, t.BurstRange, t.TakesMagic, t.TakesRupees) = (Int(o["burstDamage"], 0), Int(o["burstRange"], 40), Int(o["takesMagic"], 0), Int(o["takesRupees"], 0));
+        Array.Clear(t.Resists);
+        t.ForgetEffects();
+        foreach (var (effect, frames) in o["inflicts"] as JsonObject ?? new JsonObject())
+            t.Inflict(StatusOf(f, effect), frames == null ? null : Int(frames));
+        foreach (var (weapon, times) in o["against"] as JsonObject ?? new JsonObject())
+            _ = weapon.ToLowerInvariant() switch
+            {
+                "sword" => t.AgainstSword(Number(times, 1)),
+                "hammer" => t.AgainstHammer(Number(times, 1)),
+                "thrown" => t.AgainstThrown(Number(times, 1)),
+                _ when Enum.TryParse<Weapon>(weapon, true, out var w) => t.Against(w, Number(times, 1)),
+                _ when ElementOf(f, weapon) is { } element => t.Against(element, Number(times, 1)),
+                _ => t.Against(StatusOf(f, weapon, "no weapon, element or effect"), Number(times, 1)),
+            };
+        t.Includes.Clear();
+        foreach (var other in TraitsOf(f, o["includes"]))
+            t.Includes.Add(other);
+    }
+
+    // "Front", ["Front", "Back"]
+    private static T FlagsOf<T>(JsonNode v, T otherwise) where T : struct, Enum
+    {
+        if (v == null)
+            return otherwise;
+        string text = v is JsonArray list ? string.Join(",", list.Select(x => (string)x)) : (string)v;
+        return Enum.TryParse<T>(text, true, out var flags) ? flags : throw new FormatException($"\"{text}\" is no {typeof(T).Name}: {string.Join(", ", Enum.GetNames<T>())}");
+    }
+
+    private static readonly Dictionary<(string Mod, string Id), StatusEffect> s_statuses = new();
+
+    private static void StatusEntry(FileState f, string id, JsonNode v)
+    {
+        var o = v.AsObject();
+        var key = (f.Context.Mod.Id, id);
+        if (!s_statuses.TryGetValue(key, out var e))
+            s_statuses[key] = e = f.Context.AddStatus(id);
+        e.Name = (string)o["name"] ?? id;
+        e.Element = o["element"] is { } of ? ElementOf(f, (string)of) ?? throw new FormatException($"no element \"{(string)of}\"") : null;
+        (e.Duration, e.Rest, e.MaxStacks) = (Int(o["duration"], 180), Int(o["rest"], 0), Int(o["maxStacks"], 1));
+        e.DurationOnLink = o["durationOnLink"] is { } d ? Int(d) : null;
+        (e.Every, e.Damage, e.DamageOnLink) = (Int(o["every"], 0), Int(o["damage"], 0), Int(o["damageOnLink"], 0));
+        (e.Speed, e.Harm) = (Number(o["speed"], 1), Number(o["harm"], 1));
+        (e.Kills, e.Holds, e.HoldsBosses) = ((bool?)o["kills"] ?? true, (bool?)o["holds"] ?? false, (bool?)o["holdsBosses"] ?? false);
+        (e.HoldEvery, e.HoldFrames) = (Int(o["holdEvery"], 0), Int(o["holdFrames"], 0));
+        e.Color = o["tint"] is { } c ? Trait.Tint(Color(c), Number(o["tintStrength"], 0.6)) : null;
+        e.PutsOut.Clear();
+        foreach (var other in o["putsOut"] as JsonArray ?? new JsonArray())
+            e.PutsOut.Add(StatusOf(f, (string)other));
+    }
+
+    private static StatusEffect StatusOf(FileState f, string name, string none = "no effect") =>
+        Game.Statuses.Find($"{f.Context.Mod.Id}.{name}") ?? Game.Statuses.Find(name) ?? throw new FormatException($"{none} \"{name}\"");
+
+    private static Element ElementOf(FileState f, string name) => Game.Elements.Find($"{f.Context.Mod.Id}.{name}") ?? Game.Elements.Find(name);
+
+    private static void BreedEntry(FileState f, string id, JsonNode v)
+    {
+        var o = v.AsObject();
+        var type = FindType(f, (string)o["type"] ?? throw new FormatException("a breed needs \"type\"")) as CreatureType
+            ?? throw new FormatException("a breed's type must be a sprite type");
+        var traits = TraitsOf(f, o["traits"]);
+        var key = (f.Context.Mod.Id, id);
+        if (!s_breeds.TryGetValue(key, out var b))
+            s_breeds[key] = b = f.Context.AddBreed(id, type);
+        (b.Type, b.Name) = (type, (string)o["name"]);
+        b.Traits.Clear();
+        foreach (var t in traits)
+            b.Traits.Add(t);
+        b.Behavior = o["behavior"] is { } own ? Behavior(f, own) : null;
+        b.Look = o["look"] is { } look ? Look(f, look) : null;
+    }
+
+    // ---- fights in waves, and the kinds of rooms
+
+    private static readonly Dictionary<(string Mod, string Id), WaveSet> s_waves = new();
+    private static readonly Dictionary<(string Mod, string Id), RoomType> s_roomTypes = new();
+
+    private static void WavesEntry(FileState f, string id, JsonNode v)
+    {
+        var o = v.AsObject();
+        var list = new List<Wave>();
+        foreach (var node in o["list"] as JsonArray ?? new JsonArray())
+        {
+            var its = node.AsObject();
+            var wave = new Wave
+            {
+                Name = (string)its["name"], Rest = Maybe(its["rest"]), MaxAtOnce = Maybe(its["atOnce"]), Every = Maybe(its["every"]), TimeLimit = Maybe(its["timeLimit"]),
+                Where = its["where"] is { } w ? WhereOf(w) : null, Behavior = its["behavior"] is { } b ? Behavior(f, b) : null,
+            };
+            foreach (var g in its["enemies"] as JsonArray ?? throw new FormatException("a wave needs \"enemies\": [ ... ]"))
+                wave.With(KindOf(f, g), Int(g["count"], 1), TraitsOf(f, g["traits"]).ToArray());
+            list.Add(wave);
+        }
+        WaveBudget budget = null;
+        if (o["budget"] is JsonObject money)
+        {
+            budget = new WaveBudget(Int(money["points"], 6), Int(money["grow"], 3)) { MaxCount = Int(money["maxCount"], 40) };
+            foreach (var c in money["choices"] as JsonArray ?? throw new FormatException("a budget needs \"choices\": [ ... ]"))
+                budget.Choice(KindOf(f, c), Int(c["cost"], 1), Int(c["fromWave"], 1), Int(c["weight"], 1), TraitsOf(f, c["traits"]).ToArray());
+        }
+        if (list.Count == 0 && budget == null)
+            throw new FormatException("waves need a \"list\" or a \"budget\"");
+        var where = o["where"] is { } at ? WhereOf(at) : WavePlaces.Anywhere();
+        var behavior = o["behavior"] is { } mind ? Behavior(f, mind) : null;
+        var scoring = ScoringOf(f, o["scoring"]);
+        var key = (f.Context.Mod.Id, id);
+        if (!s_waves.TryGetValue(key, out var set))
+            s_waves[key] = set = f.Context.AddWaves(id);
+        (set.Name, set.Rest, set.MaxAtOnce, set.Every, set.Warning) = ((string)o["name"] ?? id, Int(o["rest"], 120), Int(o["atOnce"], 8), Int(o["every"], 15), Int(o["warning"], 40));
+        (set.TimeLimit, set.Total, set.InOrder, set.Where, set.Behavior, set.Budget) = (Maybe(o["timeLimit"]), Maybe(o["total"]), Bool(o["inOrder"], false), where, behavior, budget);
+        set.Scoring = scoring;
+        set.List.Clear();
+        foreach (var w in list)
+            set.List.Add(w);
+    }
+
+    private static readonly Dictionary<(string Mod, string Id), Scoring> s_scorings = new();
+
+    private static Scoring ScoringOf(FileState f, JsonNode v) => v == null ? null
+        : Game.Scorings.Find($"{f.Context.Mod.Id}.{(string)v}") ?? Game.Scorings.Find((string)v) ?? throw new FormatException($"no scoring \"{(string)v}\"");
+
+    // "rules": [ { "time": 60, "last": 180, "points": 2000 }, { "hits": 250 }, "accuracy", { "combo": 10 } ], "grades": { "S": 90, "A": 75 }
+    private static void ScoringEntry(FileState f, string id, JsonNode v)
+    {
+        var o = v.AsObject();
+        var rules = (o["rules"] as JsonArray ?? new JsonArray()).Select(RuleOf).ToList();
+        var grades = (o["grades"] as JsonObject)?.Select(g => new ScoreGrade(g.Key, (double)g.Value / 100)).ToList();
+        var key = (f.Context.Mod.Id, id);
+        if (!s_scorings.TryGetValue(key, out var scoring))
+            s_scorings[key] = scoring = f.Context.AddScoring(id);
+        var plain = new Scoring(f.Context.Mod, id);
+        (scoring.Name, scoring.ComboTime, scoring.HurtEndsCombo) = ((string)o["name"] ?? id, Int(o["comboTime"], plain.ComboTime), Bool(o["hurtEndsCombo"], true));
+        scoring.Rules.Clear();
+        foreach (var r in rules)
+            scoring.Rules.Add(r);
+        scoring.Grades.Clear();
+        foreach (var g in grades ?? plain.Grades)
+            scoring.Grades.Add(g);
+    }
+
+    private static ScoreRule RuleOf(JsonNode v)
+    {
+        var o = v as JsonObject ?? new JsonObject { [(string)v] = null };
+        var (kind, n) = o.FirstOrDefault(x => x.Key is not ("points" or "last" or "name"));   // (in any order)
+        int? points = Maybe(o["points"]);
+        double? last = o["last"] is { } l ? (double)l : null;
+        var rule = kind switch
+        {
+            "time" => ScoreRule.Time(n == null ? 60 : (double)n, last, points ?? 2000),
+            "hits" => ScoreRule.Hits(points ?? 2000, Int(n, 250)),
+            "damage" => ScoreRule.Damage(points ?? 2000, Int(n, 200)),
+            "accuracy" => ScoreRule.Accuracy(points ?? 1500),
+            "combo" => ScoreRule.Combo(Int(n, 10), points ?? 1500),
+            "blocks" => ScoreRule.Blocks(Int(n, 5), points ?? 500),
+            "variety" => ScoreRule.Variety(Int(n, 4), points ?? 1000),
+            "beaten" => ScoreRule.Beaten(Int(n, 10), points ?? 1000),
+            _ => throw new FormatException($"no rule \"{kind}\" (time, hits, damage, accuracy, combo, blocks, variety, beaten)"),
+        };
+        rule.Name = (string)o["name"] ?? rule.Name;
+        return rule;
+    }
+
+    private static int? Maybe(JsonNode v) => v == null ? null : Int(v);
+
+    private static ICreatureKind KindOf(FileState f, JsonNode v) => FindKind(f, (string)v["type"] ?? throw new FormatException("who comes needs \"type\""));
+
+    // "anywhere", { "anywhere": 64 }, { "around": 88 }, { "at": [[120, 140], ...] }
+    private static WavePlaces WhereOf(JsonNode v)
+    {
+        var o = v as JsonObject ?? new JsonObject { [(string)v] = null };
+        if (o.Count != 1)
+            throw new FormatException("\"where\" is one of anywhere, around, at");
+        var (kind, n) = o.First();
+        return kind switch
+        {
+            "anywhere" => WavePlaces.Anywhere(Int(n, 64)),
+            "around" => WavePlaces.Around(Int(n, 88)),
+            "at" => WavePlaces.At((n as JsonArray ?? throw new FormatException("\"at\" is a list of [x, y]")).Select(p => (Int(p.AsArray()[0]), Int(p.AsArray()[1]))).ToArray()),
+            _ => throw new FormatException($"no place \"{kind}\" (anywhere, around, at)"),
+        };
+    }
+
+    private static void RoomTypeEntry(FileState f, string id, JsonNode v)
+    {
+        var o = v.AsObject();
+        var with = (o["with"] as JsonArray ?? throw new FormatException("a room type needs \"with\": [ ... ], what it is made of")).Select(x => RoomTypeOf(f, x)).ToList();
+        var key = (f.Context.Mod.Id, id);
+        if (!s_roomTypes.TryGetValue(key, out var type))
+            s_roomTypes[key] = type = f.Context.AddRoomType(id);
+        if (with.Any(w => w.Type == type || w.Type.All().Contains(type)))
+            throw new FormatException("a type cannot come with itself");
+        (type.Name, type.ShutsDoors, type.HidesChests) = ((string)o["name"] ?? id, Bool(o["shutsDoors"], false), Bool(o["hidesChests"], false));
+        type.Included.Clear();
+        type.Included.AddRange(with);
+    }
+
+    // "survive", or { "type": "survive", "seconds": 30 }
+    private static (RoomType Type, RoomValues Settings) RoomTypeOf(FileState f, JsonNode v)
+    {
+        var o = v as JsonObject ?? new JsonObject { ["type"] = (string)v };
+        string name = (string)o["type"] ?? throw new FormatException("a room's type needs \"type\"");
+        var type = Game.RoomTypes.Find($"{f.Context.Mod.Id}.{name}") ?? Game.RoomTypes.Find(name) ?? throw new FormatException($"no room type \"{name}\"");
+        var settings = new RoomValues();
+        foreach (var (k, x) in o)
+            if (k != "type")
+                settings.Set(k, k == "waves" && x is JsonValue ? JsonValue.Create(WavesId((string)x)) : x);
+        return (type, settings);
+
+        // (this mod's, even when the file they are in is read later)
+        string WavesId(string its) => Game.Waves.Find($"{f.Context.Mod.Id}.{its}") is { } mine ? mine.FullId : its.Contains('.') ? its : $"{f.Context.Mod.Id}.{its}";
+    }
+
+    private static void RoomEntry(FileState f, string room, JsonNode v)
+    {
+        var o = v.AsObject();
+        var list = Game.World.Rooms[Id<RoomId>(JsonValue.Create(room))].Types;
+        var types = (o["types"] as JsonArray ?? throw new FormatException("a room needs \"types\": [ ... ]")).Select(x => RoomTypeOf(f, x)).ToList();
+        var place = Game.World.Rooms[Id<RoomId>(JsonValue.Create(room))];
+        var scoring = ScoringOf(f, o["scoring"]);
+        var before = (list.Entries.ToList(), list.Once, list.WhenLost, place.Scoring);
+        place.Scoring = scoring;
+        list.Clear();
+        foreach (var (type, settings) in types)
+            list.Add(type, settings);
+        (list.Once, list.WhenLost) = (Bool(o["once"], false), Bool(o["staysLost"], false) ? RoomLoss.StayLost : RoomLoss.StartOver);
+        f.Undo.Add(() =>
+        {
+            list.Clear();
+            foreach (var (type, settings) in before.Item1)
+                list.Add(type, settings);
+            (list.Once, list.WhenLost, place.Scoring) = (before.Once, before.WhenLost, before.Scoring);
+        });
+    }
+
+    private static List<Trait> TraitsOf(FileState f, JsonNode v) => (v as JsonArray ?? new JsonArray()).Select(x =>
+        Game.Traits.Find($"{f.Context.Mod.Id}.{(string)x}") ?? Game.Traits.Find((string)x) ?? throw new FormatException($"no trait \"{(string)x}\"")).ToList();
+
+    private static Abilities AbilitiesOf(JsonNode v) => (v as JsonArray ?? new JsonArray()).Select(x =>
+        Enum.TryParse<Abilities>((string)x, true, out var a) ? a : throw new FormatException($"no ability \"{(string)x}\"")).Aggregate(Abilities.None, (a, b) => a | b);
+
+    private static Shot ShotOf(FileState f, string name) => name.ToLowerInvariant() switch
+    {
+        "fireball" => Shot.Fireball,
+        "bone" => Shot.Bone,
+        _ => FindType(f, name) as CreatureType ?? throw new FormatException("what is shot must be a sprite type"),
+    };
+
+    // What can be put in the world: a type, or a breed.
+    private static ICreatureKind FindKind(FileState f, string name) =>
+        Game.Breeds.Find($"{f.Context.Mod.Id}.{name}") ?? Game.Breeds.Find(name) ?? (ICreatureKind)(FindType(f, name) as CreatureType)
+            ?? throw new FormatException($"{name} cannot be spawned (a sprite type or a breed)");
+
+    private static double Number(JsonNode v, double otherwise) =>
+        v == null ? otherwise : v is JsonValue j && j.TryGetValue<double>(out double d) ? d : throw new FormatException($"not a number: {v.ToJsonString()}");
 
     private static ActorType FindType(FileState f, string name)
     {
@@ -333,6 +636,20 @@ internal static class Definitions
         string path = f.Context.PathOf(image);
         if (!File.Exists(path))
             throw new FormatException($"no picture {image}");
+        if (AsepriteFile.IsOne(path))
+        {
+            var file = AsepriteFile.Load(path);
+            string tag = (string)o["tag"];
+            if (tag != null && !file.Tags.Any(t => t.Name.StartsWith(tag, StringComparison.OrdinalIgnoreCase)))   // (or "walk" for "walk-down", "walk-up"...)
+                throw new FormatException($"{image} has no tag \"{tag}\" (it has: {string.Join(", ", file.Tags.Select(t => t.Name))})");
+            var its = file.Look(tag);
+            its.Layers = (o["layers"] as JsonArray)?.Select(l => (string)l).ToArray();
+            its.Shadow = Bool(o["shadow"], false);
+            its.MirrorWhenFacingLeft = Bool(o["mirror"], false);
+            its.OffsetX += Int(o["offsetX"], 0);
+            its.OffsetY += Int(o["offsetY"], 0);
+            return its;
+        }
         int fw = Int(o["frameWidth"], 0), fh = Int(o["frameHeight"], fw);
         return new Look(ModImage.Load(path, fw, fh))
         {
@@ -385,7 +702,7 @@ internal static class Definitions
 
     private static int Spawns(FileState f, JsonNode node)
     {
-        var list = new List<(IPlace Place, ActorType Type, int X, int Y)>();
+        var list = new List<(IPlace Place, ICreatureKind Kind, Trait[] Traits, int X, int Y)>();
         int i = 0;
         foreach (var v in node.AsArray())
         {
@@ -395,32 +712,67 @@ internal static class Definitions
                 IPlace place = o["room"] is { } r ? Game.World.Rooms[Id<RoomId>(r)]
                     : o["area"] is { } a ? Game.World.Areas[Id<AreaId>(a)]
                     : throw new FormatException("a spawn needs \"room\" or \"area\"");
-                var type = FindType(f, (string)o["type"] ?? throw new FormatException("a spawn needs \"type\""));
-                if (type is not CreatureType)
-                    throw new FormatException($"{type.Name} cannot be spawned (a sprite type)");
-                list.Add((place, type, Int(o["x"]), Int(o["y"])));
+                var kind = FindKind(f, (string)o["type"] ?? throw new FormatException("a spawn needs \"type\""));
+                list.Add((place, kind, TraitsOf(f, o["traits"]).ToArray(), Int(o["x"]), Int(o["y"])));
             }
             catch (Exception ex) { Problem(f, $"spawns[{i}]: {ex.Message}"); }
             i++;
         }
         void Enter(IPlace here)
         {
-            foreach (var (place, type, x, y) in list)
+            if (ModHooks.SpritesAreBack)
+                return;
+            foreach (var (place, kind, traits, x, y) in list)
             {
                 if (place != here)
                     continue;
                 var (wx, wy) = place is Room room ? (room.WorldX(x), room.WorldY(y)) : AreaOrigin((Area)place, x, y);
-                ((CreatureType)type).Spawn(wx, wy);
+                kind.Spawn(wx, wy)?.Traits.Add(traits);
             }
         }
-        var rooms = EventHub.Instance.World.RoomEntered.Subscribe(e => Enter(e.Room));
+        var rooms = EventHub.Instance.World.RoomReady.Subscribe(e => Enter(e.Room));
         var areas = EventHub.Instance.World.AreaEntered.Subscribe(e => Enter(e.Area));
         f.Undo.Add(() => { rooms.Dispose(); areas.Dispose(); });
         return list.Count;
     }
 
+    // ---- maps: Tiled's, put in a room or an area ----
+
+    private static int Maps(FileState f, JsonNode node)
+    {
+        int n = 0, i = 0;
+        foreach (var v in node.AsArray())
+        {
+            try
+            {
+                var o = v.AsObject();
+                string file = (string)o["file"] ?? throw new FormatException("a map needs \"file\"");
+                if (!File.Exists(f.Context.PathOf(file)))
+                    throw new FormatException($"no map {file}");
+                var map = f.Context.LoadTiledMap(file);
+                int x = Int(o["x"], 0), y = Int(o["y"], 0);
+                TiledPlace place;
+                if (o["room"] is { } r)
+                    place = map.PutInRoom(Id<RoomId>(r), x, y);
+                else if (o["area"] is { } a)
+                {
+                    var area = Game.World.Areas[Id<AreaId>(a)];
+                    var (wx, wy) = AreaOrigin(area, x, y);
+                    place = map.PutOutdoors(null, wx, wy, area.IsDarkWorld);
+                }
+                else
+                    throw new FormatException("a map needs \"room\" or \"area\"");
+                f.Undo.Add(place.Remove);
+                n++;
+            }
+            catch (Exception ex) { Problem(f, $"maps[{i}]: {ex.Message}"); }
+            i++;
+        }
+        return n;
+    }
+
     // an area's pixel (x, y) in world pixels: the areas sit on a grid of 512-pixel cells, 8 a row
-    private static (int, int) AreaOrigin(Area area, int x, int y) => (((int)area.Id & 7) * 512 + x, (((int)area.Id & 0x3f) >> 3) * 512 + y);
+    internal static (int, int) AreaOrigin(Area area, int x, int y) => (((int)area.Id & 7) * 512 + x, (((int)area.Id & 0x3f) >> 3) * 512 + y);
 
     // ---- texts, engine texts ----
 

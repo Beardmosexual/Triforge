@@ -57,7 +57,8 @@ Only one editor works on a game data at a time.
 | Part | Where | What it holds |
 |---|---|---|
 | Menus | Top | **File**, **Edit**, **View**, **Mode**, **Map**, **Tools**, **Game**, **Help**: every command of the editor |
-| Toolbar | Under the menus | Save, undo, redo; the three layers; zoom 1× to 4×; the drawing tools and the grid; **Database**; **Resources**; **Test play** at the right |
+| Row of buttons | Under the menus | **Map Editor** and **World Overview**; **Stamp**, **Paint**, **Build** and **Generate**: how you work on the map. **Stamp** is the palette described here; the others have [their own page](GD-Editor-Paint-and-Generate) |
+| Toolbar | Under that row | Save, undo, redo; the three layers; zoom 1× to 4×; the drawing tools and the grid; **Database**; **Resources**; **Test play** at the right |
 | Chipset | Top left | The tiles to paint with. A *chipset* is the set of tiles a map is painted from. In the event layer it lists the things to put on the map instead |
 | Map tree | Bottom left | The game's maps and your own, in folders; **+ New map** under it |
 | Map | Right | The map open, drawn by the game's own code |
@@ -72,8 +73,8 @@ Only one editor works on a game data at a time.
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Duplicate, Delete, Select all, Properties of what is chosen..., Keep the tiles chosen as my object..., Find on the maps... |
 | **View** | Grid; Events on the tile layers; Links: where each door leads; The maps beside, named on the edges; Areas beside; After its event; The mirror's places; Tile types (what Link meets); A room's upper and lower floors; Hide the room's layer 1 / 2 / 3; Floor plan of the dungeon; World map (X)...; Story: Beginning / Middle / End; Zoom in; Zoom out; The whole map; **Interface size** (below); Inspector |
 | **Mode** | Lower layer, Upper layer, Events; Select, Pencil, Rectangle, Ellipse, Fill, Terrain brush, Blend surfaces, Eraser; the upper layer's passage |
-| **Map** | Go to a map..., Map properties..., Map details (rooms beside, shape, room left)..., New map..., New folder, Shift map..., The map above / below / on the left / on the right, Back to the map before |
-| **Tools** | Database..., Resources..., Game texts..., Switches..., Variables..., Common events..., Check my game..., What I changed... |
+| **Map** | Go to a map..., Map properties..., Map details (rooms beside, shape, room left)..., New map..., Draw dungeon…, Build dungeon facades…, Build cave entrances…, Generate cave…, New folder, Shift map..., The map above / below / on the left / on the right, Back to the map before |
+| **Tools** | Paint and Generate workflows (on or off), Database..., Resources..., Game texts..., Switches..., Variables..., Common events..., Check my game..., What I changed... |
 | **Game** | Test play |
 | **Help** | Keys..., Guided tour |
 
@@ -120,6 +121,7 @@ A project is listed among the game data as "Project · empty game" or "Project �
 | Page | What it covers |
 |---|---|
 | [Maps](GD-Editor-Maps) | The lower and upper layers, the painting tools, new maps and the map tree, map properties, your own tilesets, dungeon rooms, new dungeons, doors and entrances |
+| [Paint, Build, Generate](GD-Editor-Paint-and-Generate) | Brushes that draw paths, lakes, hills and forests; buildings with their rooms; a terrain, a village, a dungeon, a cave or a whole world made for you; all your maps side by side |
 | [Events](GD-Editor-Events) | The event layer: pages, conditions, triggers, the full list of event commands, switches, variables, common events, the real game's story as events |
 | [Database](GD-Editor-Database) | Every page of the database: characters, items, shops, dungeons, music, sounds, screens, texts; your own enemies, items, tilesets and files |
 | [Testing and sharing](GD-Editor-Testing-and-Sharing) | Test play, what placed sprites do, Check my game, Find on the maps, What I changed, export and import, saving and recovery, sharing a game as a `.tfgame` file |

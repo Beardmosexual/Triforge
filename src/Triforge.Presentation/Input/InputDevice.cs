@@ -126,13 +126,13 @@ internal static class InputDevice
                 break;
             }
         var moved = mouse.Position - s_prevMouse.Position;
-        if (Math.Abs(moved.X) + Math.Abs(moved.Y) > 6 || mouse.LeftButton == ButtonState.Pressed && s_prevMouse.LeftButton == ButtonState.Released
+        if (Math.Abs(moved.X) + Math.Abs(moved.Y) > 6 && !Ui.UiScreens.WindowMoving || mouse.LeftButton == ButtonState.Pressed && s_prevMouse.LeftButton == ButtonState.Released
             || mouse.ScrollWheelValue != s_prevMouse.ScrollWheelValue)
             s_style = GlyphStyle.Keyboard;
         for (int p = 0; p < 4; p++)
         {
-            var gp = GamePad.GetState(p);
-            if (gp.IsConnected && Used(gp))
+            var gp = InputBindings.PadState(p);
+            if (gp.IsConnected && !OtherPads.Taken(p) && Used(gp))
             {
                 PadInUse = p;
                 s_style = StyleOf(GamePad.GetCapabilities(p).DisplayName);
@@ -178,6 +178,33 @@ internal static class InputDevice
         }
         catch (Exception) { }   // no controller support (a tool without a window)
         return null;
+    }
+
+    /// <summary>The controller in use now (a button, the cross, a stick or a trigger well pushed): the name the system gives it; null: none.</summary>
+    public static string Pressed()
+    {
+        try
+        {
+            for (int p = 0; p < 4; p++)
+            {
+                var gp = GamePad.GetState(p);
+                if (gp.IsConnected && Used(gp))   // (not a worn trigger, that is never quite up)
+                    return GamePad.GetCapabilities(p).DisplayName ?? "";
+            }
+        }
+        catch (Exception) { }   // no controller support
+        return null;
+    }
+
+    /// <summary>
+    /// Its name is enough to know where its A, B, X and Y are: a PlayStation's shapes and an Xbox's letters never move. (Not on
+    /// Android: a console's own buttons often have an Xbox controller's name there, and a Nintendo's letters.)
+    /// </summary>
+    public static bool PlacesKnown(string name)
+    {
+        string n = (name ?? "").ToLowerInvariant();
+        return StyleOf(name) == GlyphStyle.PlayStation
+            || !OperatingSystem.IsAndroid() && (n.Contains("xbox") || n.Contains("x-box") || n.Contains("xinput") || n.Contains("steam deck") || n.Contains("steam controller"));
     }
 
     /// <summary>A controller's kind from the name the system gives it.</summary>

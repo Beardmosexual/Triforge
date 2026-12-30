@@ -57,7 +57,7 @@ internal static partial class HudPlaces
     {
         (HudPiece.Magic, EngineTexts.HudMagic), (HudPiece.ItemBox, EngineTexts.HudItemBox), (HudPiece.Rupees, EngineTexts.HudRupees),
         (HudPiece.Bombs, EngineTexts.HudBombs), (HudPiece.Arrows, EngineTexts.HudArrows), (HudPiece.Keys, EngineTexts.HudKeys),
-        (HudPiece.Life, EngineTexts.HudLife), (HudPiece.Floor, EngineTexts.HudFloor),
+        (HudPiece.Life, EngineTexts.HudLife), (HudPiece.Floor, EngineTexts.HudFloor), (HudPiece.PlaceName, EngineTexts.HudPlaceName),
     }.Select(p => new Piece { Id = p.Item1.ToString(), Name = () => p.Item2.Text, OfGame = p.Item1, Area = () => BoxOf(p.Item1) }).ToList();
 
     private static Rectangle BoxOf(HudPiece piece) => HudView.Box(piece) is var (x, y, w, h) ? new Rectangle(x, y, w, h) : Rectangle.Empty;
@@ -129,7 +129,8 @@ internal static partial class HudPlaces
     internal static bool TakeRedraw() => s_changed && !(s_changed = false);
 
     /// <summary>A piece may be elsewhere than the game has it, at another size, or with larger numbers.</summary>
-    public static bool Any => Set.HudSize != 100 || Set.LargeNumbers || Set.HudAtEdges && Side > 0 || Own.Count != 0;
+    public static bool Any => Set.HudSize != 100 || Set.LargeNumbers || Set.HudAtEdges && Side > 0 || Own.Count != 0
+        || Hud.StatusIsHigh && (s_found.Exists(f => f is { InHd: false, Now: true }) || s_pieces.Exists(p => p.OfGame == null && OnHighMagic(p.Area())));   // (a mod's line goes under its magic)
 
     /// <summary>The counters' numbers are asked for larger.</summary>
     internal static bool LargeNumbers => Set.LargeNumbers;
@@ -151,7 +152,7 @@ internal static partial class HudPlaces
             int reach = 1;   // from the middle of the picture to the farthest end
             foreach (var p in s_pieces)
                 if (p.OfGame != null && !Own.ContainsKey(p.Id) && p.Area() is { IsEmpty: false } box)
-                    reach = Math.Max(reach, Math.Max(128 - box.X - (p.OfGame == HudPiece.Magic ? 5 : 0), box.Right - 1 - 128));   // (what is seen in its tiles)
+                    reach = Math.Max(reach, Math.Max(128 - box.X - (p.OfGame == HudPiece.Magic && !Hud.StatusIsHigh ? 5 : 0), box.Right - 1 - 128));   // (what is seen in its tiles)
             return Math.Clamp((128 + side - kLeast) / (float)reach, 1, asked);
         }
     }
@@ -239,7 +240,7 @@ internal static partial class HudPlaces
         if (PieceAt(middle, ofMod: false) is { } on)
             return on.OfGame != null && !HudView.Editing && GameHost.Services.HudAway ? HudSpot.None : SpotOf(on);   // (that piece is on the panel)
         // under the counters or the hearts; a picture lower down, or a wide one, is not of the HUD's (nor the item menu's, over it)
-        return middle.Y is >= 0 and < kUnderHud && width <= kWidest ? Spread(PartAt(middle.X)) : HudSpot.Usual;
+        return middle.Y is >= 0 and < kUnderHud && width <= kWidest ? Spread(PartAt(middle.X, middle.Y)) : HudSpot.Usual;
     }
 
     // The game's piece at that point, or the one a mod declared there (before the game's it may lie on).
@@ -255,8 +256,10 @@ internal static partial class HudPlaces
                 continue;
             if (s_pieces[i].OfGame == HudPiece.Keys)
                 area.Width += 8;   // (the free column beside the keys: another kind of key)
-            else if (s_pieces[i].OfGame == HudPiece.Life && !ofMod)
+            else if (s_pieces[i].OfGame == HudPiece.Life && !ofMod && !Hud.StatusIsHigh)
                 area.Height += 40;   // (more rows of hearts under the game's, the engine's own)
+            else if (s_pieces[i].OfGame == HudPiece.Magic && Hud.StatusIsHigh)
+                area.Height -= 8;   // (a mod's line made for under the game's counters begins on its lower edge: UnderHigh)
             if (area.Contains(middle))
                 return s_pieces[i];
         }

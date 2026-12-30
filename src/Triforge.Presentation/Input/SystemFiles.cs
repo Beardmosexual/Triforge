@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.IO;
 
 namespace Triforge.Presentation.Input;
 
@@ -13,6 +14,12 @@ public static class SystemFiles
 {
     /// <summary>Asks for a file of these kinds (".json"); given its name and its bytes, null when the player changed their mind.</summary>
     public static Action<IReadOnlyList<string>, Action<string, byte[]>> Choose;
+
+    /// <summary>The same for a file that may weigh gigabytes: given its name, its length and how it is read, a null name when the player changed their mind.</summary>
+    public static Action<IReadOnlyList<string>, Action<string, long, Func<Stream>>> ChooseWhole;
+
+    /// <summary>Asks for a folder: given its name and the files in it (their names from there, their lengths, how they are read); a null name when the player changed their mind.</summary>
+    public static Action<Action<string, IReadOnlyList<(string Name, long Length, Func<Stream> Open)>>> ChooseFolder;
 
     /// <summary>Asks where to keep a file of that name with these bytes; told the name it was given, null when it is not kept.</summary>
     public static Action<string, byte[], Action<string>> Keep;

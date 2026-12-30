@@ -18,45 +18,59 @@ The whole game, as objects. Its types by kind, each with its numbers and events 
 | `static Registry<AncillaId, AncillaType> Ancillas { get; }` | Every ancilla type of the game (0x01-0x43): what Link's items and the scenes put in the world. |
 | `static GameBenchmarks Benchmarks { get; }` | Benchmarks: a recorded playthrough the game follows by itself, and how fast this device ran it. |
 | `static Registry<BossId, BossType> Bosses { get; }` | The game's bosses' types. |
+| `static BreedRegistry Breeds { get; }` | The creatures the mods made of a type and traits. |
 | `static GameCamera Camera { get; }` | The camera, led by a mod. |
+| `static CompanionRegistry Companions { get; }` | Those who go with Link: who he is, what he does, what he is told ([Companion](Companion)). |
 | `static GameControls Controls { get; }` | The player's controls: keys and controller buttons for each SNES button. |
 | `static GameCutscenes Cutscenes { get; }` | The cutscenes running. |
 | `static GameData Data { get; }` | The game's data: its assets' blocks and its code's tables. |
 | `static GameEdition Edition { get; }` | The version of the game the player's data comes from: region, revision, language of its texts. |
 | `static GameEffects Effects { get; }` | The game's own bombs, arrows and effects, started for a mod. |
+| `static ElementRegistry Elements { get; }` | What weapons and effects are made of: fire, ice, lightning... and the mods' own. |
 | `static Registry<EnemyId, EnemyType> Enemies { get; }` | The game's enemies' types. |
 | `static EventHub Events { get; }` | Every event a mod can listen to, by subject: Game.Events.Frame.Ended.Subscribe(...). |
 | `static Feuds Feuds { get; }` | The kinds of creatures that hate each other: they hurt one another, and those with a mind of their own go for each other. |
 | `static GameFile File { get; }` | The game file played: its counters, pendants, crystals, progress, flags, bytes. |
+| `static RandomFloorRegistry Floors { get; }` | The floors that are different each time ([RandomFloor](RandomFloor)). |
 | `static GraphicsRegistry Graphics { get; }` | Every graphic of the game and the engine: sheets, palettes, screen colors, Link, the font, the buttons. |
 | `static Registry<HazardId, HazardType> Hazards { get; }` | The game's hazards' types (traps, spikes...). |
 | `static ItemRegistry Items { get; }` | Link's items and equipment, the bottles. |
 | `static GameLaunch Launch { get; }` | The run's own settings, given when the game is started (`--NAME=value`): a mod's test switches. |
 | `static PlayerCharacter Link { get; }` | Link. |
 | `static ModsLog Log { get; }` | The mods' log: information, warnings and errors under a source. |
+| `static LootRegistry Loot { get; }` | What comes out of enemies, pots, chests and more, by the mods' loot tables, and what lies on the ground of it. |
 | `static GameMemory Memory { get; }` | The game's RAM, read and written directly, by address or by name. |
 | `static GameMods Mods { get; }` | The mods running with this one. |
 | `static ModTypeRegistry ModTypes { get; }` | The mods' sprite types, by id. |
 | `static GameMouse Mouse { get; }` | The mouse over the game: where it points in the world, its buttons, its wheel. |
 | `static GameNet Net { get; }` | The network: the session most mods use, a mod's own sessions, the remote actors' looks, the local network's games. |
 | `static Registry<NpcId, NpcType> Npcs { get; }` | The game's people's and animals' types. |
+| `static PerkRegistry Perks { get; }` | What Link may take on his way that makes him better: the mods' perks, their sets, and the numbers they change. |
 | `static Registry<PickupId, PickupType> Pickups { get; }` | The types of the things to pick up (hearts, rupees, keys...). |
 | `static GamePlayers Players { get; }` | The players of the game played together: who, their colors, their Links on each other's screens. |
 | `static Registry<ProjectileId, ProjectileType> Projectiles { get; }` | The game's shots' types. |
 | `static Registry<PropId, PropType> Props { get; }` | The game's objects' types (pots, signs, switches...). |
+| `static QuestRegistry Quests { get; }` | The mods' quests: which there are, how they stand, and how they are shown. |
 | `static GameRandom Random { get; }` | The mods' chance: seeded, apart from the game's, kept with the game file and save states (deterministic). |
 | `static GameReplay Replay { get; }` | Replays: the game recorded from now, played back frame for frame. |
+| `static RoomTypeRegistry RoomTypes { get; }` | The kinds of rooms there are: survive, waves, a floor that falls away... and the mods' own. |
 | `static GameRules Rules { get; }` | The game's rules a mod may turn around: the worlds', without a sword, the bosses', the enemies' numbers. |
+| `static ScoringRegistry Scorings { get; }` | The ways to score a fight the mods made, and the fights being scored. |
 | `static GameScripts Scripts { get; }` | The events with commands (RPG Maker's events): a book of one's own, switches, variables, commands run. |
 | `static GameShops Shops { get; }` | The mods' wares in the game's shops. |
 | `static GameSound Sound { get; }` | The game's sound effects and music, and the mods' sounds. |
 | `static Registry<SpriteId, SpriteType> Sprites { get; }` | Every sprite type of the game (0x00-0xF2), whatever its kind. |
+| `static StatusRegistry Statuses { get; }` | The effects that may be on a creature or on Link: burning, frozen, poisoned... and the mods' own. |
 | `static GameStory Story { get; }` | The main story's rules, starting points and ending. |
 | `static TextRegistry Texts { get; }` | Every text of the text box: the game's messages by number, the mods' ([TextRegistry](TextRegistry)). |
 | `static GameTime Time { get; }` | The world's time: the hour, the days, the seasons, the moon, the night (driven by the mod that makes time pass). |
+| `static ToolRegistry Tools { get; }` | What the game's items do to the world, for anything to do it anywhere ([Tool](Tool)), and the mods' own. |
+| `static TraitRegistry Traits { get; }` | The traits a creature may have: flying, huge, of fire... and the mods' own. |
 | `static UiLayer Ui { get; }` | What a mod shows over the game: its screens, HD drawings, notification cards, the debug overlay. |
 | `static Version Version { get; }` | The game's version (Triforge's own, major.minor.patch), as the launcher shows it. |
+| `static WaveRegistry Waves { get; }` | The fights in waves the mods made, and those going on. |
+| `static WeaponRegistry Weapons { get; }` | The mods' own weapons for Link: which there are, and which is on which button. |
 | `static GameWeather Weather { get; }` | The world's weather and the snow on the ground (driven by the mod that makes the weather). |
 | `static WorldRegistry World { get; }` | The world: the place Link is in, the rooms, the areas, the entrances, the dungeons. |
 
-**Types used here:** [ActorQuery](ActorQuery), [AncillaId](AncillaId), [AncillaType](AncillaType), [BossId](BossId), [BossType](BossType), [EnemyId](EnemyId), [EnemyType](EnemyType), [EventHub](EventHub), [Feuds](Feuds), [GameAchievements](GameAchievements), [GameBenchmarks](GameBenchmarks), [GameCamera](GameCamera), [GameControls](GameControls), [GameCutscenes](GameCutscenes), [GameData](GameData), [GameEdition](GameEdition), [GameEffects](GameEffects), [GameFile](GameFile), [GameLaunch](GameLaunch), [GameMemory](GameMemory), [GameMods](GameMods), [GameMouse](GameMouse), [GameNet](GameNet), [GamePlayers](GamePlayers), [GameRandom](GameRandom), [GameReplay](GameReplay), [GameRules](GameRules), [GameScripts](GameScripts), [GameShops](GameShops), [GameSound](GameSound), [GameStory](GameStory), [GameTime](GameTime), [GameWeather](GameWeather), [GraphicsRegistry](GraphicsRegistry), [HazardId](HazardId), [HazardType](HazardType), [ItemRegistry](ItemRegistry), [ModTypeRegistry](ModTypeRegistry), [ModsLog](ModsLog), [NpcId](NpcId), [NpcType](NpcType), [PickupId](PickupId), [PickupType](PickupType), [PlayerCharacter](PlayerCharacter), [ProjectileId](ProjectileId), [ProjectileType](ProjectileType), [PropId](PropId), [PropType](PropType), [Registry&lt;TId, TType&gt;](Registry-TId-TType), [SpriteId](SpriteId), [SpriteType](SpriteType), [TextRegistry](TextRegistry), [UiLayer](UiLayer), [WorldRegistry](WorldRegistry)
+**Types used here:** [ActorQuery](ActorQuery), [AncillaId](AncillaId), [AncillaType](AncillaType), [BossId](BossId), [BossType](BossType), [BreedRegistry](BreedRegistry), [CompanionRegistry](CompanionRegistry), [ElementRegistry](ElementRegistry), [EnemyId](EnemyId), [EnemyType](EnemyType), [EventHub](EventHub), [Feuds](Feuds), [GameAchievements](GameAchievements), [GameBenchmarks](GameBenchmarks), [GameCamera](GameCamera), [GameControls](GameControls), [GameCutscenes](GameCutscenes), [GameData](GameData), [GameEdition](GameEdition), [GameEffects](GameEffects), [GameFile](GameFile), [GameLaunch](GameLaunch), [GameMemory](GameMemory), [GameMods](GameMods), [GameMouse](GameMouse), [GameNet](GameNet), [GamePlayers](GamePlayers), [GameRandom](GameRandom), [GameReplay](GameReplay), [GameRules](GameRules), [GameScripts](GameScripts), [GameShops](GameShops), [GameSound](GameSound), [GameStory](GameStory), [GameTime](GameTime), [GameWeather](GameWeather), [GraphicsRegistry](GraphicsRegistry), [HazardId](HazardId), [HazardType](HazardType), [ItemRegistry](ItemRegistry), [LootRegistry](LootRegistry), [ModTypeRegistry](ModTypeRegistry), [ModsLog](ModsLog), [NpcId](NpcId), [NpcType](NpcType), [PerkRegistry](PerkRegistry), [PickupId](PickupId), [PickupType](PickupType), [PlayerCharacter](PlayerCharacter), [ProjectileId](ProjectileId), [ProjectileType](ProjectileType), [PropId](PropId), [PropType](PropType), [QuestRegistry](QuestRegistry), [RandomFloorRegistry](RandomFloorRegistry), [Registry&lt;TId, TType&gt;](Registry-TId-TType), [RoomTypeRegistry](RoomTypeRegistry), [ScoringRegistry](ScoringRegistry), [SpriteId](SpriteId), [SpriteType](SpriteType), [StatusRegistry](StatusRegistry), [TextRegistry](TextRegistry), [ToolRegistry](ToolRegistry), [TraitRegistry](TraitRegistry), [UiLayer](UiLayer), [WaveRegistry](WaveRegistry), [WeaponRegistry](WeaponRegistry), [WorldRegistry](WorldRegistry)

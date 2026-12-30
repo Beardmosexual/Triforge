@@ -62,6 +62,8 @@ chmod 755 "$G/Triforge" "$G/Triforge.Server" "$G/Launcher/TriforgeLauncher" "$G/
 # (the launcher is told which file it is in: it changes it for a newer one, Model/ProgramUpdate)
 cat > "$A/AppRun" <<'EOF'
 #!/bin/sh
+# (that folder by its real name: Batocera gives a link, /var/run, which .NET refuses; Host/SingleInstance)
+[ -d "$XDG_RUNTIME_DIR" ] && XDG_RUNTIME_DIR=$(readlink -f "$XDG_RUNTIME_DIR") && export XDG_RUNTIME_DIR
 exec "$(dirname "$(readlink -f "$0")")/usr/lib/triforge/Launcher/TriforgeLauncher" "--APPIMAGE=$APPIMAGE" "$@"
 EOF
 chmod 755 "$A/AppRun"

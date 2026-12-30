@@ -28,7 +28,35 @@ internal sealed class RoomBook
     /// <summary>The next place's id: ids are never given twice.</summary>
     public int NextPlaceId { get; set; } = 1;
 
+
+#if TRIFORGE_ENGINE
+    // Kept separate from the room bytes so original rooms can also opt in.
+    private static Dictionary<int,FieldOverlay> _effects;
+    private static readonly Dictionary<int,MusicTrack> _themes=new();
+    internal static readonly MusicTrack[] Indoor=
+    [
+        MusicTrack.Kakariko, MusicTrack.Shop, MusicTrack.Sanctuary, MusicTrack.HyruleCastle,
+        MusicTrack.Cave, MusicTrack.FairyFountain, MusicTrack.SecretWay, MusicTrack.LightWorldDungeon,
+        MusicTrack.DarkWorldDungeon, MusicTrack.FortuneTeller
+    ];
+    internal static void PlayTheme(int id)
+    {
+        if(_themes.TryGetValue(id,out var song))Game.Sound.PlayMusic(song);
+    }
+    internal static FieldOverlay EffectAt(int room)=>_effects?.GetValueOrDefault(room);
+    internal static bool HasEffects=>_themes.Count>0 || _effects?.Count>0 || RoomRelief.Any;
+    public Dictionary<int, FieldOverlay> Overlays { get; set; }
+    public bool IsEmpty => Places.Count == 0 && Rooms.Count == 0 && Overlays is not { Count: > 0 };
+
+    internal FieldOverlay Overlay(int room) => Overlays?.GetValueOrDefault(room);
+    internal void SetOverlay(int room, FieldOverlay value)
+    {
+        if (value?.Enabled == true) (Overlays ??= new())[room] = value;
+        else if (Overlays?.Remove(room) == true && Overlays.Count == 0) Overlays = null;
+    }
+#else
     public bool IsEmpty => Places.Count == 0 && Rooms.Count == 0;
+#endif
 
     private static readonly JsonSerializerOptions kJson = new()
     {
@@ -67,6 +95,16 @@ internal sealed class RoomBook
     public HashSet<int> BanksUsed() => Places.SelectMany(p => p.Floors.Select(f => f.Bank)).ToHashSet();
 
     /// <summary>A bank (a room id's high byte: 256 rooms, a 16 x 16 grid) no place has yet; -1: none left.</summary>
+#if TRIFORGE_ENGINE
+    public int FreeBank() => FreeBanks().FirstOrDefault(-1);
+
+    public IEnumerable<int> FreeBanks()
+    {
+        var used = BanksUsed();
+        // ids 0x200-0x7FF, then 0x800-0xFFF, then past the game's special exits (0x1000-0x10FF)
+        foreach (int b in Enumerable.Range(0x02, 0x0e).Concat(Enumerable.Range(0x11, 0x6f)))
+            if (!used.Contains(b)) yield return b;
+#else
     public int FreeBank()
     {
         var used = BanksUsed();
@@ -74,6 +112,7 @@ internal sealed class RoomBook
         foreach (int b in Enumerable.Range(0x02, 0x0e).Concat(Enumerable.Range(0x11, 0x6f)))
             if (!used.Contains(b)) return b;
         return -1;
+#endif
     }
 
     // ---------------------------------------------------------------- the game's start
@@ -91,6 +130,13 @@ internal sealed class RoomBook
     /// <summary>A room of the game data's own (read from the book).</summary>
     public static bool IsMade(int room) => s_rooms.ContainsKey(room);
 
+#if TRIFORGE_ENGINE
+    private static readonly HashSet<int> s_caves = new();
+
+    /// <summary>A room of a cave with walls of rock.</summary>
+    internal static bool RockWalls(int room) => s_caves.Contains(room);
+#endif
+
     /// <summary>
     /// Read beside the game data played: its rooms given to the game as a mod's, its dungeons made as a mod's (their
     /// keys, big key, map, compass; the map screen shows their floors). True when there are some.
@@ -100,6 +146,14 @@ internal sealed class RoomBook
         RoomBook book;
         try { book = Beside(assetsFile); }
         catch (Exception e) { Game.Log.Error("Rooms", "The game data's rooms could not be read: " + e.Message); return false; }
+#if TRIFORGE_ENGINE
+        _effects=book.Overlays;
+        _themes.Clear();
+        foreach(var room in book.Rooms)
+            if(Array.IndexOf(Indoor,(MusicTrack)room.Music)>=0)_themes[room.Id]=(MusicTrack)room.Music;
+        RoomRelief.Load(book.Rooms);
+        HomeExit.Load(book);
+#endif
         if (book.IsEmpty) return false;
         foreach (var r in book.Rooms)
         {
@@ -116,6 +170,9 @@ internal sealed class RoomBook
         foreach (var r in book.Rooms)
         {
             s_rooms[r.Id] = r.Place;
+#if TRIFORGE_ENGINE
+            if (book.Places.Any(p => p.Id == r.Place && p.RockWalls)) s_caves.Add(r.Id);
+#endif
             s_floors[r.Id] = r.Floor;
             if (s_dungeons.TryGetValue(r.Place, out var d)) d.AddRoom((RoomId)r.Id, r.Floor);
         }
@@ -131,6 +188,10 @@ internal enum PlaceKind { Dungeon, House, Cave }
 /// <summary>A place made: a dungeon, a house or a cave, its floors (each a bank of room ids: a 16 x 16 grid of its own).</summary>
 internal sealed class BookPlace
 {
+#if TRIFORGE_ENGINE
+    /// <summary>A cave with walls of rock, entered as the game's caves are (a place made before 1.0.9 keeps a house's).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public bool RockWalls { get; set; }
+#endif
     public int Id { get; set; }
     public string Name { get; set; }
     public PlaceKind Kind { get; set; }
@@ -151,6 +212,10 @@ internal sealed class BookFloor
 /// <summary>A room made: its id, name, place and floor, its bytes in the game's formats.</summary>
 internal sealed class BookRoom
 {
+#if TRIFORGE_ENGINE
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public RoomRelief Relief { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Music { get; set; }
+#endif
     public int Id { get; set; }
     public string Name { get; set; }
     /// <summary>The place it is in (the book's place id).</summary>

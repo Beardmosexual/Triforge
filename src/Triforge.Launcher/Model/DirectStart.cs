@@ -36,6 +36,11 @@ public static class DirectStart
                 : Language.Say("Your last game on another computer has not come here yet. Wait for your cloud drive to finish.");
             return null;
         }
+        if (p.NotLoading.FirstOrDefault(m => !p.PlaysWithout(m)) is { } left)
+        {
+            problem = string.Format(Language.Say("{0} will not load with this version of Triforge. Press Play to choose what to do."), left.Name);
+            return null;
+        }
         var started = DateTime.UtcNow;
         if (GameInstall.Play(p, out problem) is not { } game)
             return null;

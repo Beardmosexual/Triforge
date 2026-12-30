@@ -120,6 +120,8 @@ public sealed partial class MainWindow
     /// <summary>The hint over the map's top right: what the tool does where the mouse is, or what is chosen.</summary>
     private void UpdateHint()
     {
+        if(GeneratorsOpen){_eventInfo.Text="Generate   •   Choose a tool or press Esc to return to Stamp";return;}
+        if(Shapes is {Inline:true} draft){ _eventInfo.Text=draft.MapHint; return; }
         ShowBrushStatus();
         if (_eventInfo.Parent is not Control chip) return;
         string under = ThingName(_hoverCell);
@@ -153,7 +155,10 @@ public sealed partial class MainWindow
                 PaintTool.Pencil when _templateBrush != null && InRoomObjects => $"{TemplateName(_templateBrush.Value)}: click a part of the room to put it there",
                 PaintTool.Pencil when _doorBrush && InRoomObjects => "Door: click near a wall - it goes to the nearest of the game's places there",
                 _ when what != null => $"Click: put {what} · Esc: stop",
+                _ when InRoomObjects && ActiveGroup != null => "Drag to repeat " + ActiveGroup.Name + " · T: fill a shape",
                 _ when InRoomObjects => "Choose a piece at the left, then click the room",
+                _ when EdgeMode => "Drag to grow a 3 × 3 terrain patch · R: rectangle",
+                _ when Spaced => "Drag: repeat whole brushes · J: build brush · Shift+click: line",
                 _ => "Click and drag: paint · Shift+click: a straight line",
             };
             if (!EventsOn) text += " · right click: take what is under";
@@ -168,9 +173,16 @@ public sealed partial class MainWindow
     private void UpdateGhost()
     {
         _map.Ghost = null;
+        if(PaintingOnMap)return;
         if (_open == null || _openPicture == null) return;
         if (InRoomObjects)
         {
+            if (ActiveGroup is { } group && _tool == PaintTool.Pencil)
+            {
+                _map.Ghost = _groupGhost;
+                _map.GhostRect = new Rect(0,0,group.Width*8,group.Height*8);
+                return;
+            }
             if (_tool == PaintTool.Pencil && _placing == null && _brushPiece is { } p)
             {
                 var pic = new Picture(p.W * 8, p.H * 8);
@@ -284,7 +296,7 @@ public sealed partial class MainWindow
     private void PickAt(PixelPoint c)
     {
         var ec = EventCell(c);
-        var ev = EventsOn ? _events.FirstOrDefault(e => e.X == ec.X && e.Y == ec.Y && e.Source is OverworldSprite or RmSprite or OverworldSecret) : null;
+        var ev = EventsOn ? _events.FirstOrDefault(e => e.X == ec.X && e.Y == ec.Y && e.Source is OverworldSprite or RmSprite or OverworldSecret or RmSecret) : null;
         if (ev != null)
         {
             _placing = ev.Source switch
@@ -292,6 +304,7 @@ public sealed partial class MainWindow
                 OverworldSprite s => new PlaceBrush(PlaceKind.Sprite, s.Type, Engine.Events.SpriteName(s.Type)),
                 RmSprite s => new PlaceBrush(PlaceKind.Sprite, s.Type, Engine.Events.SpriteName(s.Type)),
                 OverworldSecret s => new PlaceBrush(PlaceKind.Secret, (int)s.What, Events.SecretName((int)s.What)),
+                RmSecret s => new PlaceBrush(PlaceKind.Secret, s.Data, RoomEvents.PotName(s.Data)),
                 _ => null,
             };
             _brushPiece = null;
@@ -332,6 +345,7 @@ public sealed partial class MainWindow
 
     private void MapContext(PixelPoint c, Point at)
     {
+        if(PaintingOnMap)return;
         if (_open == null) return;
         var items = ContextItems(c);
         LastMenu = items.OfType<MenuItem>().Select(i => (string)i.Header).ToList();
@@ -349,8 +363,12 @@ public sealed partial class MainWindow
     /// <summary>The last menu asked for (the test's eyes), and a click on one of its lines.</summary>
     internal List<string> LastMenu { get; private set; } = new();
     private List<Control> _lastMenuItems = new();
-    internal void TestMenuClick(string startsWith) =>
-        _lastMenuItems.OfType<MenuItem>().First(i => ((string)i.Header).StartsWith(startsWith, StringComparison.Ordinal)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+    internal void TestMenuClick(string startsWith) => TestClick(_lastMenuItems.OfType<MenuItem>(), startsWith);
+    private IEnumerable<MenuItem> QuickItems => _lastMenuItems.OfType<MenuItem>().First(i => (string)i.Header == "Quick event").Items.OfType<MenuItem>();
+    internal List<string> LastQuick => QuickItems.Select(i => (string)i.Header).ToList();
+    internal void TestQuickClick(string startsWith) => TestClick(QuickItems, startsWith);
+    private static void TestClick(IEnumerable<MenuItem> items, string startsWith) =>
+        items.First(i => ((string)i.Header).StartsWith(startsWith, StringComparison.Ordinal)).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
 
     /// <summary>The menu of a cell: what is there (open it, go where it leads, choose it), the choice's commands, take, paste, new things, the map.</summary>
     internal List<Control> ContextItems(PixelPoint c)
@@ -372,6 +390,9 @@ public sealed partial class MainWindow
             var e = ev;
             Item($"Open: {e.Title}…", () => _ = EditEvent(e), "Enter", CanEditEvents && e.Source != null);
         }
+        // (one that hides something is an event here already)
+        if (PotAt(c) >= 0 && here.All(e => e.Source is not RmSecret))
+            Item("What this pot hides…", () => _ = NewEvent(() => HideInRoom(c, -1)), null, CanEditEvents);
         if (here.Count == 0)
             Item("New event…", () => _ = NewEvent(() => NewScript(ec.X, ec.Y)), null, CanEditEvents);
         var quick = new MenuItem { Header = "Quick event", IsEnabled = CanEditEvents };
@@ -405,6 +426,7 @@ public sealed partial class MainWindow
 
     private void MapDoubleClicked(PixelPoint c)
     {
+        if(PaintingOnMap)return;
         if (_open == null) return;
         var ec = EventCell(c);
         if (EventsOn)
@@ -412,6 +434,7 @@ public sealed partial class MainWindow
             // RPG Maker's event layer: an event's window, or a new event on an empty cell
             var ev = _events.FirstOrDefault(e => e.X == ec.X && e.Y == ec.Y && e.Source != null);
             if (ev != null) { if (CanEditEvents) _ = EditEvent(ev); return; }
+            if (PotAt(c) >= 0) { if (CanEditEvents) _ = NewEvent(() => HideInRoom(c, -1)); return; }   // (a pot: what it hides)
             if (CanEditEvents && _events.All(e => e.X != ec.X || e.Y != ec.Y)) _ = NewEvent(() => NewScript(ec.X, ec.Y));
             return;
         }

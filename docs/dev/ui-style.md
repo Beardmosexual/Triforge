@@ -20,7 +20,7 @@ Colours measured on that picture.
 | case on | `#574126`, text `#FFF6DB` bold | two cases side by side (Off \| On, TV \| Handheld): the one in use |
 | case off | value colour, text `#B7B09D` | the other |
 | text | `#FFFBE9` | labels; muted `#B7B09D` |
-| arrows | `#A29D85` | the ◂ ▸ of a value with steps |
+| arrows | `#A29D85` | the triangle down of a value chosen in a list |
 | section | `#F6AC32` bold serif, then a 2 px line `#3F362D` to the right | a group's title |
 | help | title `#D8D0C2` serif, text `#D2CABE`; a note: a 3 px bar `#BDA373` at its left | the help panel |
 | warning | `#F6AC32` with a ◆ | "restart needed" |
@@ -39,12 +39,25 @@ part about half the width. Hover: the row lighter (`#5C4629`); focus and the cho
 - Questions (`ConfirmScreen`): panel, section-colour title, rows; No/Back chosen first, the first 0.25 s of input
   ignored; a timed one (Keep this display?) answers No by itself. The pause menu's two exits ask the same way.
 - Options rows: a gold square for a choice that is not the original game's, dependent lines indented and greyed
-  while their parent is off, read-only lines without arrows, the active case of two underlined in gold. The help
+  while their parent is off, read-only lines without a triangle, the active case of two underlined in gold. The help
   never cuts its text: the preview shrinks, then the text goes small, then the preview goes. An HD effect's preview is
   live (marked LIVE): a moment of the game (Game/ScenePicture) drawn with the current settings by the program's own
   renderer (Host/PreviewScenes), made once by a hidden run of the game (--TF_PREVIEWSCENE, SceneMaker) and kept in
-  saves/previews until the build or the game data change.
+  saves/previews until the build or the game data change. **A preview shows plainly what its setting does**: the scene and
+  the part of it looked at closely are chosen for that (`EffectPreviews.View`). A setting added with a preview, or a scene
+  changed: `TF_OPEN=options` with `--TF_OPTIONSTOUR=FOLDER` (Host/DevTools/OptionsTour) takes a picture of each choice of
+  every setting and writes `tour.txt`: no "NOT SEEN", and the pictures looked at.
+- **How a value is changed**, the same in the game's options, the mods' menus (`ModMenuScreen`) and the launcher:
+  two choices = two cases side by side with their names; more (and every `Choice` of a mod) = **a list that opens** under its line (`ChoiceListScreen`;
+  the launcher's `openList`): the one in use marked and chosen, in the middle, a choice taken by Confirm or a click, Back or a
+  click beside changes nothing; a quantity (volume, brightness, size) = **a bar with a cursor** (`Setting.Bar`, `ValueCell.Bar`,
+  `BarDrag`), dragged, or moved a notch by left and right. Never one value after the other. A list shows its choice live only
+  when the setting has a preview and asks nothing; else it applies once taken.
+- **The line chosen stays chosen**: while the window changes its size or shape (`UiScreens.WindowMoving`) a mouse that did not
+  move chooses nothing. "Keep this display?" comes once, alone, once the window is still, and gives back the same line.
 - Every sub-screen says where it is (`Options › Mods › name`, `Options › Buttons`) and Back keeps the focus.
+- **A page opened from another has its way back in sight** (the launcher: `enter`, `goBack`, "Back to ..."): the list is found again
+  where it was, its line in focus; Escape, Alt+Left, the mouse's back button and the controller's do the same.
 
 ## Fonts
 Titles and tabs: a bold serif (Fraunces without its soft and wonky axes). Text: a rounded sans (Nunito).
@@ -53,7 +66,7 @@ Titles and tabs: a bold serif (Fraunces without its soft and wonky axes). Text: 
 - Launcher: `src/Triforge.Launcher/ui/app.css`, its last section "THE TRIFORGE LOOK" (done 2026-11-14).
 - Engine menus (done 2026-11-14): `src/Triforge.Presentation/Ui/UiTheme.cs` (the colours), `UiPainter` (flat background,
   square shapes, `Ringed`, `Triangle`), `OptionsScreen` (tab bar, rows, two cases, help), `PauseScreen`; titles in
-  Fraunces (`Content/Fonts/LoadingTitle.spritefont`, OFL beside it; Vollkorn in a language with Cyrillic letters), text in Inter. Check: `TF_OPEN=options` / `pause:N`.
+  Fraunces (`Content/Fonts/LoadingTitle.spritefont`, OFL beside it; Vollkorn in a language with Cyrillic letters, Noto Serif SC in Chinese), text in Inter. Check: `TF_OPEN=options` / `pause:N`.
 - Map editor: since 2026-11-16 (its overhaul, the owner's choice) the launcher's "Evening" instead (plum, honey, cream,
   rounded): `src/Triforge.Editor/Theme.axaml`, `Views/Ui.cs`, `Program.cs` (docs/dev/editor.md, Layout).
 - Dev panel (`src/Triforge.DevPanel`, WPF): the same colours in App.xaml; the title bar is the gold bar (#B28C57, dark text), the state pill a #583B1D case; titles in "Triforge Serif" (`Assets/Fonts/TriforgeSerif.ttf`, a fixed instance of Fraunces, renamed as its OFL asks: WPF does not read the variable font); square corners.

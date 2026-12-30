@@ -84,6 +84,7 @@ internal static class Program
     private static int Run(string[] args)
     {
         LaunchArgs.Read(args);
+        SystemCulture.Settle(LaunchArgs.Get("TF_CULTURE"));   // (before anything is written or read)
         if (LaunchArgs.Get("VERSION") != null)   // (a new version tried by the one it is going to replace)
         {
             Console.Out.Write(News.OwnVersion);

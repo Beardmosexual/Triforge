@@ -23,17 +23,26 @@ public sealed partial class MainWindow
     {
         if (_checkWindow is { IsVisible: true }) { _checkWindow.Activate(); await _checkWindow.Fill(); return; }
         _checkWindow = new ToolListWindow("Check my game", "What would go wrong when it is played. Each is a click away from its map; what the original game has already is not said.",
-            async _ => (await Problems()).Select(p => new ToolListWindow.Row(p.Group, p.Title, p.Detail, () => GoToMap(p.Kind, p.Map), p.Fix != null ? "Fix" : null, p.Fix)).ToList());
+            async _ => (await Problems()).Select(p => new ToolListWindow.Row(p.Group, p.Title, p.Detail, () => GoToMap(p.Kind, p.Map), p.Fix != null ? "Fix" : null, p.Fix == null ? null : () => Drafting() ? Task.CompletedTask : p.Fix())).ToList());
         _checkWindow.Show(this);
     }
 
     /// <summary>A map opened (an area, a room) as a click in the maps' list would.</summary>
     internal async Task GoToMap(MapKind kind, int id)
     {
-        if (Find(Maps, kind, id) is not { } node) return;
+        if (Drafting() || Find(Maps, kind, id) is not { } node) return;
         Select(node);
         await Open(node);
         Activate();
+    }
+
+    // (the lists - what is wrong, what is found, what changed - stay on the screen while something is drawn: what they do waits)
+    private bool Drafting()
+    {
+        if (Shapes == null && !PaintingOnMap) return false;
+        _state.Text = "Apply or cancel what you are drawing first.";
+        Activate();
+        return true;
     }
 
     private sealed record Models(RoomObjects Ro, RoomEvents Rm, MapProperties Props, EventTables Tables, OverworldPlaces Ow);
@@ -131,9 +140,25 @@ public sealed partial class MainWindow
 
         if (!mine) return l;
 
+        // ---- the ways made of events: the doorsteps, landings and transfers into a room
+        var led = new Dictionary<string, List<int>>();
+        void Leads(string map, string title, IEnumerable<EventCommand> commands)
+        {
+            foreach (int to in commands.Where(c => c.Op == "transfer" && c.Arg(0) == 2).Select(c => c.Arg(1)).Distinct())
+            {
+                if (!led.TryGetValue(map, out var ways)) led[map] = ways = new();
+                ways.Add(to);
+                if (Known(to)) continue;
+                var (kind, id) = MapOfKey(map);
+                l.Add(new("Doors and exits", $"transfer:{map}:{title}:{to}", "An event that leads to a room that is not there", $"{title}: it leads to room {to}, which the game data does not have", kind, id));
+            }
+        }
+        foreach (var ev in _book.Events) Leads(ev.Map, ev.Name.Length > 0 ? ev.Name : "An event", ev.Pages.SelectMany(p => p.Commands));
+        foreach (var ev in _book.Common) Leads("", ev.Name.Length > 0 ? ev.Name : "A common event", ev.Commands);
+
         // ---- made rooms no way leads to
         var reached = new HashSet<int>();
-        var todo = new Queue<int>();
+        var todo = new Queue<int>(led.Where(w => !w.Key.StartsWith("room:")).SelectMany(w => w.Value));
         for (int e = 0; e < m.Tables.Entrances.Count; e++) todo.Enqueue(m.Tables.Entrances.Get(EventTables.E + "rooms", e));
         for (int s = 0; s < m.Tables.Starts.Count; s++) todo.Enqueue(m.Tables.Starts.Get(EventTables.S + "rooms", s));
         while (todo.Count > 0)
@@ -141,6 +166,7 @@ public sealed partial class MainWindow
             int r = todo.Dequeue();
             if (!reached.Add(r)) continue;
             foreach (var (_, to) in WaysOut(r)) todo.Enqueue(to);
+            foreach (int to in led.GetValueOrDefault(EventBook.MapKey(true, r)) ?? new()) todo.Enqueue(to);
             // (a made room's doors: the rooms of its place with doors of their own)
             if (_places.Room(r) is { } br)
                 foreach (var o in _places.Rooms.Where(x => x.Place == br.Place && x.Floor == br.Floor))

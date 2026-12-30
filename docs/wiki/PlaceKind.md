@@ -9,7 +9,7 @@ public enum PlaceKind
 
 What kind of place Link can be in.
 
-**Reached with** `Game.World.Here.Kind`, `Game.Events.Bosses.Defeated[...].Room.Kind`, `Game.Events.Sprites.Loading[...].Area.Kind`
+**Reached with** `Game.World.Here.Kind`, `Game.Actors.Bosses[...].PicturesFrom.Kind`, `Game.Loot.Rolled[...].Area.Kind`
 
 | Value | Number | What it is |
 |---|---|---|

@@ -9,6 +9,8 @@ public enum RoomCollision
 
 Which layers Link walks on in a room: its header's ([RoomDefinition.Collision](RoomDefinition)).
 
+**Reached with** `Game.Actors.Bosses[...].PicturesFrom.Definition.Collision`
+
 | Value | Number | What it is |
 |---|---|---|
 | `One` | 0 | One layer. |

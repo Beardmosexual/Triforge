@@ -7,7 +7,7 @@
 public sealed class FileGivenArgs
 ```
 
-A file the player gave the running game (`Game.Events.Program.FileGiven`).
+A file or a folder the player gave the running game (`Game.Events.Program.FileGiven`).
 
 **Reached with** `Game.Events.Program.FileGiven[...]`
 
@@ -15,7 +15,10 @@ A file the player gave the running game (`Game.Events.Program.FileGiven`).
 
 | Member | What it does |
 |---|---|
-| `byte[] Bytes { get; }` | What it holds. |
+| `byte[] Bytes { get; }` | What it holds. Empty for a folder and for a file of more than 64 MB: [FileGivenArgs.File](FileGivenArgs) reads those. |
+| `PlayerFile File { get; }` | The file or the folder, whatever its size: to be read or unpacked where it is. |
 | `bool Handled { get; set; }` | Set by the mod that takes it: the others leave it alone then. |
-| `string Kind { get; }` | Its ending, in small letters (".json"). |
+| `string Kind { get; }` | Its ending, in small letters (".json"); "" for a folder. |
 | `string Name { get; }` | Its name, with its ending. |
+
+**Types used here:** [PlayerFile](PlayerFile)

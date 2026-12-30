@@ -302,15 +302,10 @@ public sealed partial class MainWindow
 
     private void SecretEdit(OverworldSecret s)
     {
-        var codes = OverworldPlaces.SecretCodes;
-        var box = Combo(codes.Select(Events.SecretName), Array.IndexOf(codes, s.What));
-        box.SelectionChanged += (_, _) =>
-        {
-            if (box.SelectedIndex < 0 || codes[box.SelectedIndex] == (int)s.What) return;
-            int w = codes[box.SelectedIndex];
-            Change(() => SetSecretsOf(l => Replace(l, s, s with { What = (SecretKind)w })));
-        };
-        _editHost.Children.Add(Rows(("What it hides", box), ("Hidden under", Wrap("What is on this tile: a bush, a rock, a mound to dig (Link lifts, cuts or bombs it)"))));
+        var codes = Once(SecretCodesHere, Events.SecretName, (int)s.What);
+        var pics = PictureChoice(codes.Select(c => ((Func<Control>)(() => SecretPicture(c)), Events.SecretName(c), c == (int)s.What)).ToArray(),
+            k => { int w = codes[k]; Change(() => SetSecretsOf(l => Replace(l, s, s with { What = (SecretKind)w }))); });
+        _editHost.Children.Add(Rows(("What it hides", pics), ("Now", Wrap(Events.SecretName((int)s.What))), ("Hidden under", Wrap("What is on this tile: a bush, a rock, a mound to dig (Link lifts, cuts or bombs it)"))));
     }
 
     private void RoomSpriteEdit(RmSprite s)
@@ -459,18 +454,12 @@ public sealed partial class MainWindow
         _editHost.Children.Add(Muted(ch.Big ? "A big chest: the dungeon's big key opens it." : "A small chest: Link opens it from below."));
     }
 
+    // (a pot that hides nothing is not in the room's list yet)
     private void PotEdit(RmSecret sec)
     {
-        var codes = RoomEvents.PotCodes;
-        var box = Combo(codes.Select(RoomEvents.PotName), Array.IndexOf(codes, (int)sec.Data));
-        box.SelectionChanged += (_, _) =>
-        {
-            if (box.SelectedIndex < 0 || codes[box.SelectedIndex] == sec.Data) return;
-            byte v = (byte)codes[box.SelectedIndex];
-            Change(() => SetRoomSecretsOf(l => Replace(l, sec, sec with { Data = v })));
-        };
+        var codes = Once(RoomEvents.PotCodes, RoomEvents.PotName, sec.Data);
         var pics = PictureChoice(codes.Select(c => ((Func<Control>)(() => SecretPicture(c)), RoomEvents.PotName(c), c == sec.Data)).ToArray(),
-            k => { byte v = (byte)codes[k]; Change(() => SetRoomSecretsOf(l => Replace(l, sec, sec with { Data = v }))); });
+            k => { int v = codes[k]; Change(() => HideInPot(sec.Position, v)); });
         _editHost.Children.Add(Rows(("Hides", pics), ("Now", Wrap(RoomEvents.PotName(sec.Data)))));
     }
 

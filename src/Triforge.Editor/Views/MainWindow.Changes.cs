@@ -110,6 +110,7 @@ public sealed partial class MainWindow
     // one part put back as the original has it: a step of the journal
     private async Task PutBack(string title, string part, object was, MapKind kind, int id)
     {
+        if (Drafting()) return;
         var where = id >= 0 ? Find(Maps, kind, id) : null;
         var s = Begin($"{title}: as in the game", new[] { part }, where);
         await Put(part, was);
@@ -119,6 +120,7 @@ public sealed partial class MainWindow
 
     private async Task PutHeader(int room, byte[] h)
     {
+        if (Drafting()) return;
         var s = Begin($"{MapCatalog.Title(room)}: its properties as in the game", new[] { "props" }, Find(Maps, MapKind.Room, room));
         _props.SetHeader(room, h);
         End(s);

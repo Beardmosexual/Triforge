@@ -21,7 +21,10 @@ public sealed class Profile
     [JsonIgnore] public string InfoPath => Path.Combine(Folder, FileName);
     [JsonIgnore] public string ModsFolder => Path.Combine(Folder, "Mods");
     [JsonIgnore] public string OffFolder => Path.Combine(Folder, "Mods.off");
-    [JsonIgnore] public string SavesFolder => Path.Combine(Folder, "saves");
+    /// <summary>All its saves (what the copies hold): the game's, and in a folder of its own each hack's.</summary>
+    [JsonIgnore] public string AllSavesFolder => Path.Combine(Folder, "saves");
+    /// <summary>The saves of the game it plays now (a hack's are apart: GameData.Entry.OwnSaves).</summary>
+    [JsonIgnore] public string SavesFolder => Path.Combine(AllSavesFolder, GameData.Of(this)?.OwnSaves ?? "");
 
     public string Name { get; set; }
     /// <summary>The player's own notes about it.</summary>
@@ -49,6 +52,31 @@ public sealed class Profile
         Kept = kept.Count == 0 ? null : kept;
         Save();
     }
+
+    /// <summary>The updates the player does not want to be asked about before playing (mod id, the version skipped): a newer one is asked about again.</summary>
+    public Dictionary<string, string> Skipped { get; set; }
+
+    /// <summary>The version of a mod the player skipped in this profile, or null.</summary>
+    public string SkippedAt(string modId) =>
+        Skipped?.FirstOrDefault(k => string.Equals(k.Key, modId, StringComparison.OrdinalIgnoreCase)).Value;
+
+    /// <summary>Skips a mod's version: nothing is asked about it before playing (its Update button stays).</summary>
+    public void Skip(string modId, string version)
+    {
+        Skipped = new Dictionary<string, string>(Skipped ?? new(), StringComparer.OrdinalIgnoreCase) { [modId] = version };
+        Save();
+    }
+
+    /// <summary>The mods that do not load the player chose to play without (mod id, version): a shortcut (DirectStart) then starts the game as before.</summary>
+    public Dictionary<string, string> Without { get; set; }
+
+    /// <summary>The mods turned on that the game will not load.</summary>
+    [JsonIgnore]
+    public IReadOnlyList<InstalledMod> NotLoading => Mods.Where(m => !m.Off && GameApi.Loads(m.Api) == false).ToList();
+
+    /// <summary>Whether the player already chose to play without that mod, at that version.</summary>
+    public bool PlaysWithout(InstalledMod m) =>
+        Without != null && Without.Any(k => string.Equals(k.Key, m.Id, StringComparison.OrdinalIgnoreCase) && Versions.Same(k.Value, m.Version));
 
     /// <summary>
     /// The controller's button that confirms in its game's menus, by its name ("A", "B"...), where the player chose another than
@@ -127,7 +155,7 @@ public sealed class Profile
         {
             Id = Path.GetFileName(folder), Folder = folder,
             Name = string.IsNullOrWhiteSpace(p.Name) ? Path.GetFileName(folder) : p.Name, Notes = p.Notes ?? "",
-            LastPlayed = p.LastPlayed, Cover = p.Cover, Rom = p.Rom, Kept = p.Kept,
+            LastPlayed = p.LastPlayed, Cover = p.Cover, Rom = p.Rom, Kept = p.Kept, Skipped = p.Skipped, Without = p.Without,
         };
     }
 
@@ -209,6 +237,8 @@ public sealed class InstalledMod
     public string Api { get; init; }
     /// <summary>The kinds of files it opens (mod.json's opens).</summary>
     public string[] Opens { get; init; } = Array.Empty<string>();
+    /// <summary>Made for the original game: the game keeps it off with a hack (mod.json's originalGameOnly, else a list).</summary>
+    public bool OriginalOnly { get; init; }
     public string Folder { get; init; }
     /// <summary>Turned off: in the profile's Mods.off\, not loaded.</summary>
     public bool Off { get; init; }
@@ -226,6 +256,7 @@ public sealed class InstalledMod
         public string Description { get; set; }
         public string Api { get; set; }
         public string[] Opens { get; set; }
+        public bool? OriginalGameOnly { get; set; }
     }
 
     public static IReadOnlyList<InstalledMod> In(string modsFolder, bool off)
@@ -254,7 +285,7 @@ public sealed class InstalledMod
             catch (IOException) { }
             list.Add(new InstalledMod
             {
-                Id = m?.Id ?? name, Name = m?.Name ?? name, Version = m?.Version, Author = m?.Author, Description = m?.Description, Api = m?.Api, Opens = m?.Opens ?? Array.Empty<string>(), Folder = dir, Off = off, Bytes = bytes,
+                Id = m?.Id ?? name, Name = m?.Name ?? name, Version = m?.Version, Author = m?.Author, Description = m?.Description, Api = m?.Api, Opens = m?.Opens ?? Array.Empty<string>(), OriginalOnly = ModsPerVersion.OriginalOnly(m?.Id ?? name, m?.OriginalGameOnly), Folder = dir, Off = off, Bytes = bytes,
             });
         }
         return list;

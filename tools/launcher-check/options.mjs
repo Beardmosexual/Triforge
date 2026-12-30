@@ -1,0 +1,60 @@
+export default async ({ ev, key, mouse, at, click, shot, wait, say }) => {
+  const id = await ev(`S.data.profiles[0].id`);
+  await ev(`go('profiles')`);
+  await click('.plc [data-go=profile], [data-go=profile]');
+  say('a profile opened', await ev(`S.page`) === 'profile');
+  say('its way back', (await ev(`document.querySelector('.goback')?.textContent`)) === 'Back to Profiles', await ev(`document.querySelector('.goback')?.textContent`));
+  await click('.ptabbar [data-t=options]');
+  for (let i = 0; i < 60 && !(await ev(`!!S.opt`)); i++) await wait(100);
+  const cur = k => ev(`(()=>{const s=S.opt.tabs.flatMap(t=>t.settings).find(s=>s.key==='${k}');return s.choices[s.current]})()`);
+  const focus = () => ev(`(()=>{const a=document.activeElement;return a.className+'|'+(a.dataset.k||a.dataset.bar||a.dataset.i||'')})()`);
+  await click('.olistb[data-k=WindowSize]'); await wait(100);
+  say('the list opens', await ev(`!!document.querySelector('.olistbox')`), await ev(`document.querySelectorAll('.olistbox button').length+' choices, in use: '+document.querySelector('.olistbox .on')?.textContent`));
+  await shot('1_liste');
+  say('the choice in use has the focus', (await focus()).startsWith('on|'), await focus());
+  await key('ArrowDown'); await key('ArrowDown'); await shot('2_descendu');
+  await key('Escape');
+  say('Escape closes it, nothing changed, the page stays', !(await ev(`!!document.querySelector('.olistbox')`)) && await ev(`S.page`) === 'profile', await cur('WindowSize') + ' ' + await focus());
+  await key('Enter'); await wait(60);
+  say('Enter opens it from the keyboard', await ev(`!!document.querySelector('.olistbox')`));
+  for (const c of '1920') await key(c);
+  say('letters go to a choice', /1920/.test(await ev(`document.activeElement.textContent`)), await ev(`document.activeElement.textContent`));
+  await shot('3_tape');
+  await key('Enter'); await wait(100);
+  const w = await cur('WindowSize');
+  say('Enter takes it', /1920/.test(w), w);
+  say('the focus is back on the line', (await focus()) === 'olistb|WindowSize', await focus());
+  await wait(2500);
+  say('kept after the write', await cur('WindowSize') === w, await cur('WindowSize') + ' ' + await focus());
+  await click('.olistb[data-k=ExtendedAspectRatio]'); await wait(80); await shot('4_format');
+  await mouse('mouseMoved', 20, 300); await mouse('mousePressed', 20, 300, 'left', 1); await mouse('mouseReleased', 20, 300, 'left', 0); await wait(80);
+  say('a click beside closes it', !(await ev(`!!document.querySelector('.olistbox')`)));
+  await click('.olistb[data-k=ExtendedAspectRatio]'); await wait(80);
+  await click(`([...document.querySelectorAll('.olistbox button')].find(b=>b.textContent.startsWith('21:9')))`);
+  say('a click takes a choice', await cur('ExtendedAspectRatio') === '21:9', await cur('ExtendedAspectRatio'));
+  // the last line of the page: the list opens over it
+  await ev(`document.querySelector('.olistb[data-k=ShowUps]').scrollIntoView({block:'end',behavior:'instant'})`); await wait(400);
+  await click('.olistb[data-k=ShowUps]'); await wait(80); await shot('5_bas');
+  const b = await at('.olistbox'); say('whole in the window', b.t >= 0 && b.b <= await ev('innerHeight'), JSON.stringify(b)); await key('Escape');
+  // the bar
+  await ev(`document.querySelector('.main').scrollTo(0,260)`);
+  await click('.otabs [data-t=AUDIO]'); await wait(100); await shot('6_son');
+  let r = await at('input[data-bar=Volume]');
+  const x = f => r.l + 7 + (r.r - r.l - 14) * f;
+  const from = await cur('Volume');
+  await mouse('mouseMoved', x(.5), r.y); await mouse('mousePressed', x(.5), r.y, 'left', 1); await wait(60);
+  const seen = []; for (const f of [.4, .3, .25]) { await mouse('mouseMoved', x(f), r.y, 'left', 1); await wait(250); seen.push(await ev(`document.querySelector('input[data-bar=Volume]').nextElementSibling.textContent`)); }
+  await shot('7_tire');
+  await mouse('mouseReleased', x(.25), r.y, 'left', 0); await wait(120);
+  say('the bar dragged', seen.join(' ') === '40% 30% 25%' && await cur('Volume') === '25%', from + ' -> ' + seen.join(' ') + ' kept: ' + await cur('Volume'));
+  await wait(2200);
+  say('kept after the write', await cur('Volume') === '25%', await cur('Volume'));
+  await ev(`document.querySelector('input[data-bar=Volume]').focus()`); await key('ArrowRight'); await key('ArrowRight'); await key('ArrowLeft');
+  say('the arrows move it a notch', await cur('Volume') === '30%', await cur('Volume') + ' ' + await focus());
+  // a drag begun while the last change is being written
+  r = await at('input[data-bar=MusicPackVolume]');
+  await mouse('mousePressed', x(.6), r.y, 'left', 1); await wait(1600); await mouse('mouseMoved', x(.8), r.y, 'left', 1); await wait(60); await mouse('mouseReleased', x(.8), r.y, 'left', 0); await wait(150);
+  say('a write in the middle of a drag does not break it', await cur('MusicPackVolume') === '80%', await cur('MusicPackVolume'));
+  await wait(2000); await shot('8_fin');
+  await click('.otabs [data-t="HD EFFECTS"]'); await wait(80); await ev(`document.querySelector('[data-k=EnhWaterStyle]').scrollIntoView({block:'center'})`); await shot('9_hd');
+};

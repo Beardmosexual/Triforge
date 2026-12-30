@@ -59,6 +59,9 @@ public sealed partial class MainWindow
         for (int a = 0; a < 0x80; a++)
             foreach (var s in _ow.Secrets(a).Where(s => Has(Events.SecretName((int)s.What))))
                 l.Add(Row("Items", Events.SecretName((int)s.What), $"{MapCatalog.AreaName(a)}: under a bush, a rock or the ground", MapKind.Area, a));
+        foreach (var m in _project.Maps)
+            foreach (var s in (m.Secrets ?? new()).Where(s => Has(Events.SecretName((int)s.What))))
+                l.Add(Row("Items", Events.SecretName((int)s.What), $"{m.Name}: under a bush, a rock or the ground", MapKind.Field, m.Id));
 
         // ---- words of the game's messages: who says them, where
         if (_texts != null)

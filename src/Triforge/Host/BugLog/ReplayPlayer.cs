@@ -144,6 +144,48 @@ internal static class ReplayPlayer
             s_goal = Math.Min(at, Total);
     }
 
+    /// <summary>A game that goes on from one moment to the next without a jump: its frames of the replay, and the new game it begins with (null: a game that was played).</summary>
+    internal sealed record Stretch(int From, int To, List<ReplayPart> Parts)
+    {
+        public GameStart Begins => Parts[0].Begins;
+    }
+
+    public static List<Stretch> Stretches()
+    {
+        var all = new List<Stretch>();
+        int first = 0;
+        foreach (var p in s_parts)
+        {
+            if (all.Count != 0 && p.GoesOn)
+            {
+                all[^1].Parts.Add(p);
+                all[^1] = all[^1] with { To = first + p.Frames.Count };
+            }
+            else
+                all.Add(new(first, first + p.Frames.Count, new() { p }));
+            first += p.Frames.Count;
+        }
+        return all;
+    }
+
+    /// <summary>A new game comes after all there is, and is the player's to play. What was played here is kept with the recording.</summary>
+    public static void PlayNew(ReplayPart part)
+    {
+        var all = new ReplayRecording { About = s_original.About };
+        all.Parts.AddRange(s_parts.Append(part));
+        all.Lines.AddRange(s_original.Lines);
+        s_original = all;
+        AsRecorded(all.Parts.Sum(p => p.Frames.Count));
+        PlayFromHere();
+    }
+
+    /// <summary>The game was used for something else meanwhile: it is put back where it was.</summary>
+    public static void Again()
+    {
+        Paused = true;
+        Go(Done, afresh: true);
+    }
+
     /// <summary>What it is played with now.</summary>
     public static ReplaySetup Setup => s_parts[s_part].Setup;
     public static ReplayAbout About => s_original.About;
@@ -259,7 +301,7 @@ internal static class ReplayPlayer
             Add(goesOn: true, s_parts[s_part].Setup, s_parts[s_part].From + s_at);
         bool music = ZeldaRtl.MusicPlayingHeard;
         ZeldaRtl.MusicPlayingGiven = music ? 1 : 0;   // the frame takes what is kept
-        s_parts[s_part].Frames.Add(new FrameInput((ushort)buttons, music, Replay.Controls, Replay.Pointer));
+        s_parts[s_part].Frames.Add(new FrameInput((ushort)buttons, music, Replay.Controls, Replay.Pointer, Replay.Others));
         Total++;
         return buttons;
     }
@@ -279,7 +321,13 @@ internal static class ReplayPlayer
         s_editedFrom = Edited ? Math.Min(s_editedFrom, done) : done;
         Edited = true;
         Total = done;
-        Add(at > 0 || here.GoesOn, here.Setup, here.From + at);
+        if (at == 0 && here.Begins != null)   // (its first frame: it still begins with that new game)
+        {
+            s_parts.Add(here.UpTo(0));
+            (s_part, s_at) = (s_parts.Count - 1, 0);
+        }
+        else
+            Add(at > 0 || here.GoesOn, here.Setup, here.From + at);
         GameLog.Log($"[REPLAY] another game from {Clock(done)}");
     }
 
@@ -289,6 +337,9 @@ internal static class ReplayPlayer
         s_parts.Add(new ReplayPart(ZeldaRtl.CaptureState().ToBytes()) { From = from, GoesOn = goesOn, Setup = setup with { Same = SessionFingerprint.Current() } });
         (s_part, s_at) = (s_parts.Count - 1, 0);
     }
+
+    // (a benchmark's new game is played again unseen)
+    private static ulong Hash() => Stretches().Last(s => s.From < Math.Max(1, Done)).Begins != null ? SessionReplay.HashOfPlay() : SessionReplay.Hash();
 
     /// <summary>A frame was played: is this game still the recording's?</summary>
     public static void Check()
@@ -304,14 +355,14 @@ internal static class ReplayPlayer
             if (check < p.Hashes.Count)
             {
                 s_checked = true;
-                if (s_parted < 0 && SessionReplay.Hash() != p.Hashes[check])
+                if (s_parted < 0 && Hash() != p.Hashes[check])
                 {
                     s_parted = Done;
                     GameLog.Log($"[REPLAY] this game differs from the recording's from about {Clock(Total - s_parted)} before its end");
                 }
             }
             else if (Edited && check == p.Hashes.Count && s_part == s_parts.Count - 1)
-                p.Hashes.Add(SessionReplay.Hash());
+                p.Hashes.Add(Hash());
         }
         if (ReplayLog.On)
             ReplayLog.Played(p.From + s_at, p.Frames[s_at - 1].Buttons, Done >= Total || title, s_checked ? s_parted < 0 : null);
@@ -330,13 +381,13 @@ internal static class ReplayPlayer
         if (live)
         {
             if (title)
-                End();   // back on the title: the player's own game
+                Over();   // back on the title: the player's own game
             return;
         }
         if (s_at < p.Frames.Count)
         {
             if (title)
-                End();
+                Over();
             return;
         }
         if (s_part + 1 < s_parts.Count)
@@ -351,7 +402,21 @@ internal static class ReplayPlayer
         if (!Edited)
             GameLog.Log($"[REPLAY] played to its end{(s_parted < 0 && s_checked ? ", every second checked the same" : "")}");
         if (title)
-            End();
+            Over();
+    }
+
+    // The player is done with it.
+    private static void Over()
+    {
+        End();
+        LeaveOnly();
+    }
+
+    /// <summary>A run made for one replay (<see cref="ReplayMods.Only"/>) ends with it: the game under it is nobody's.</summary>
+    public static void LeaveOnly()
+    {
+        if (ReplayMods.Only)
+            GameHost.Services.Quit();
     }
 
     /// <summary>Once a picture, before the screens: what was asked meanwhile, and the inputs that open or close the controls.</summary>
@@ -444,11 +509,15 @@ internal static class ReplayPlayer
     {
         if (Edited && at > s_editedFrom)
             return null;
+        bool made = false;   // (a new game made for a benchmark: no session's)
         foreach (var p in s_original.Parts)
+        {
+            if (!p.GoesOn)
+                made = p.Begins != null;
             if (at < p.Frames.Count || p == s_original.Parts[^1])
-                return p.From + Math.Min(at, p.Frames.Count);
-            else
-                at -= p.Frames.Count;
+                return made ? null : p.From + Math.Min(at, p.Frames.Count);
+            at -= p.Frames.Count;
+        }
         return null;
     }
 
@@ -482,7 +551,7 @@ internal static class ReplayPlayer
     {
         if (!Active || UiScreens.IsOpen || s_goal < 0 && Now > s_hintUntil)
             return;
-        string text = s_goal >= 0 ? Language.Say("Going to that moment...") : s_live ? Language.Say("The game is yours. L3 or Tab: back to the replay") : Language.Say("L3 or Tab: controls");
+        string text = s_goal >= 0 ? Language.Say("Going to that moment...") : s_live && BenchmarkMaker.On ? Language.Say("Play the section. L3 or Tab: done, back to the editor") : s_live ? Language.Say("The game is yours. L3 or Tab: back to the replay") : Language.Say("L3 or Tab: controls");
         Say(p, text);
     }
 

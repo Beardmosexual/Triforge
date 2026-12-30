@@ -11,7 +11,7 @@ look at the game.
   "types": {
     "Octorok": {
       "health": 12,
-      "touchDamage": 2,
+      "contactDamage": 2,
       "look": { "image": "Content/slime.png", "frameWidth": 16, "frameHeight": 16, "frameTime": 10, "mirror": true },
       "behavior": { "chase": { "speed": 16 } }
     }
@@ -36,13 +36,23 @@ look at the game.
 
 | Section | What it does |
 |---|---|
-| `types` | Changes a type that exists: a sprite of the game (by its name), an ancilla, or a mod's own. `health`, `touchDamage`, `body` (`[x, y, width, height]`), `look`, `behavior`. |
+| `types` | Changes a type that exists: a sprite of the game (by its name), an ancilla, or a mod's own. `health`, `contactDamage`, `body` (`[x, y, width, height]`), `look`, `behavior`, and `traits` for every one of it. |
+| `traits` | Traits of this mod, to put on creatures: numbers, a tint, what hurts them. See [Enemy traits](Enemy-Traits). |
+| `statuses` | Effects of this mod, such as burning or frozen: how long, how much, a tint. See [Elements and effects](Elements-and-Effects). |
+| `scorings` | How fights are scored: rules and grades. See [Fight scores](Fight-Scores). |
+| `waves` | Fights in waves: enemies listed wave by wave, a budget, where they appear. See [Waves and room types](Waves-and-Room-Types). |
+| `roomTypes` | Kinds of rooms made of others, with settings. See [Waves and room types](Waves-and-Room-Types). |
+| `rooms` | Which types a room has. See [Waves and room types](Waves-and-Room-Types). |
+| `breeds` | Creatures made of a `type` and `traits`, with a `name`, a `behavior` and a `look` if wanted. |
 | `enemies` | New enemies of this mod, made from the file. Give a `look`: the type draws nothing itself. With no `behavior` it stays in place. |
-| `spawns` | Puts a type in a room or an area, by their names, each time Link comes in (`x`, `y` in the place's pixels). |
+| `spawns` | Puts a type or a breed in a room or an area, by their names, each time Link comes in (`x`, `y` in the place's pixels), with more `traits` if wanted. |
+| `maps` | Maps of Tiled: `file`, then `room` or `area` with `x`, `y` in the place's pixels. See [Tiled and Aseprite](Tiled-and-Aseprite). |
 | `texts` | The messages of the text box, by name ([MessageId](MessageId)). |
 | `engineTexts` | The engine's own texts, by key. |
 | `palettes` | Colors of a palette, by name ([PaletteId](PaletteId)) then by color number. |
 | `sheets` | A graphics sheet replaced by a picture and its colors (`"sprite Moldorm"`, `"background KakarikoArea1"`: [SpriteSheetId](SpriteSheetId), [BackgroundSheetId](BackgroundSheetId)). |
+
+A `look`'s picture may be a drawing of Aseprite: `{ "image": "Content/slime.aseprite", "tag": "hop" }`, with `layers` (a list of names) to pick what is shown.
 
 ## Behaviors, in a file
 
@@ -129,4 +139,25 @@ public sealed class MapsMod : Mod
 ```
 
 Treat such a file as anything from outside: check it before using it, and say on the screen what is wrong with one that
-cannot be read. A file of more than 64 MB is not given.
+cannot be read. `e.Bytes` is empty for a folder and for a file of more than 64 MB: `e.File` reads those.
+
+## Big files, archives and folders
+
+For a file that may weigh hundreds of megabytes, or for what players download as an archive, ask with an action that takes a
+[PlayerFile](PlayerFile). It is read where it is. With the last argument, the player can choose a folder too, when it holds
+files of these kinds:
+
+```csharp
+Game.Ui.Files.Choose("Choose a pack", new[] { ".zip", ".7z", ".rar" }, file =>
+    file.Unpack(context.PathOf("Packs/New"),
+        name => name.EndsWith(".ogg") ? name : null,        // which files to take, and under which name
+        end => context.Log(end.Error ?? $"{end.Count} files")),
+    foldersWith: new[] { ".ogg" });
+```
+
+`Unpack` takes the files out of an archive or a folder in the same way, beside the game. It gives a
+[FileUnpacking](FileUnpacking): how far it is, and what went wrong, in words made for the player (a password, a damaged file, not
+enough room). The new folder appears once everything is in it, and nothing is ever written outside it.
+
+`context.OpenFolder("Packs")` shows a folder of the mod's in the window the player's system has for files. It gives false when
+the system has none: tell the player where the folder is.

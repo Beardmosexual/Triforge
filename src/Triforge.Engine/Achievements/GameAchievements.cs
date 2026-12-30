@@ -31,6 +31,18 @@ internal static class GameAchievements
         new("turtle", "Turtle Rock", 12, true, 0xa4, "Trinexx"),
     };
 
+    // Those that say something else than what happens in Parallel Worlds: the normal game's story, dungeons, bosses and places.
+    private static readonly HashSet<string> kNormalStory = new()
+    {
+        "princess", "master_sword", "agahnim", "tempered", "face_ganon", "pendants", "crystals", "agahnim_flawless", "ganon_flawless",
+        "lost_woods", "death_mountain", "desert", "lake_hylia", "zora", "pyramid", "net_gain", "spotless_courage", "spotless_crystal",
+        "quick_rescue", "in_a_flash", "purist", "purple_chest",
+    };
+
+    /// <summary>The achievement is about what Parallel Worlds has too (the items, the collections, the end of the game).</summary>
+    public static bool HoldsInParallelWorlds(string id) =>
+        id[(id.IndexOf('.') + 1)..] is var own && !kNormalStory.Contains(own) && !Array.Exists(kDungeons, d => own == d.Id || own == d.Id + "_flawless");
+
     private static bool HasPrize(Dungeon d) =>
         ((d.Crystal ? link_has_crystals : link_which_pendants) & ZeldaRtl.kDungeonCrystalPendantBit[d.Palace]) != 0;
 
@@ -63,12 +75,12 @@ internal static class GameAchievements
         // ---- the bosses, beaten without being hurt
         foreach (var d in kDungeons)
         {
-            var f = new Flawless(d.BossRoom, () => HasPrize(d));
+            var f = new Flawless(d.Id, d.BossRoom, () => HasPrize(d));
             yield return A($"{d.Id}_flawless", $"Untouched: {Capital(d.Boss)}", $"Beat {d.Boss} in {d.Name} without being hurt.", f.Check);
         }
-        var aga = new Flawless(0x20, () => sram_progress_indicator >= 3);
+        var aga = new Flawless("agahnim", 0x20, () => sram_progress_indicator >= 3);
         yield return A("agahnim_flawless", "Untouched: Agahnim", "Defeat Agahnim in Hyrule Castle without being hurt.", aga.Check);
-        var ganon = new Flawless(0x00, () => main_module_index == 0x19);
+        var ganon = new Flawless("ganon", 0x00, () => main_module_index == 0x19);
         yield return A("ganon_flawless", "Untouched: Ganon", "Defeat Ganon without being hurt.", ganon.Check);
 
         // ---- the items
@@ -132,24 +144,23 @@ internal static class GameAchievements
         yield return A("game_over", "Not Quite Dead", "See the Game Over screen.", () => main_module_index == 0x12, hidden: true);
 
         // ---- challenges
-        var net = new NetOnly();
-        yield return A("net_gain", "Net Gain", "Defeat Agahnim in Hyrule Castle without swinging your sword: send his magic back with the bug net.", net.Check);
-        var fowl = new ChickenRevenge();
-        yield return A("fowl_play", "Fowl Play", "Anger the chickens and survive their revenge for 30 seconds.", fowl.Check);
-        int pond = -1;
+        yield return A("net_gain", "Net Gain", "Defeat Agahnim in Hyrule Castle without swinging your sword: send his magic back with the bug net.", NetOnly);
+        yield return A("fowl_play", "Fowl Play", "Anger the chickens and survive their revenge for 30 seconds.", ChickenRevenge);
         yield return new Achievement(Achievement.GameSource, "make_a_wish", "Make a Wish", "Throw 100 rupees into the Pond of Happiness.")
         {
             Goal = 100,
             Tally = () =>
             {
-                int now = link_rupees_in_pond, last = pond;
-                pond = now;
-                return last < 0 ? 0 : now >= last ? now - last : now + 100 - last;   // (a wish granted takes 100 off: Sprite_HappinessPond)
+                int now = link_rupees_in_pond;
+                int[] pond = PlayWatches.Find("pond");
+                int last = pond?[0] ?? now;
+                (pond ?? PlayWatches.Begin("pond", 1))[0] = now;
+                return now >= last ? now - last : now + 100 - last;   // (a wish granted takes 100 off: Sprite_HappinessPond)
             },
         };
-        var east = new Spotless(d => d == 2);
+        var east = new Spotless("courage", d => d == 2);
         yield return A("spotless_courage", "Spotless Courage", "Clear the Eastern Palace without taking a single hit.", east.Check);
-        var dark = new Spotless(d => Array.Exists(kDungeons, x => x.Palace == d && x.Crystal));
+        var dark = new Spotless("crystal", d => Array.Exists(kDungeons, x => x.Palace == d && x.Crystal));
         yield return A("spotless_crystal", "Spotless Crystal", "Clear a dungeon of the Dark World without taking a single hit.", dark.Check);
 
         // ---- the clock and the whole game (a game file begun with the achievements on: its time and Game Overs are known)
@@ -230,95 +241,120 @@ internal static class GameAchievements
     /// the swing's frames), then the story's step set by his defeat. His magic can only be sent back by the sword or the
     /// bug net (the hammer is not to be had before him): without the sword, the net it was.
     /// </summary>
-    private sealed class NetOnly
+    private static bool NetOnly()
     {
-        private bool _inside, _sword;
-
-        public bool Check()
+        const string kRule = "net";
+        int[] sword = PlayWatches.Find(kRule);
+        bool here = player_is_indoors != 0 && RoomStore.Here == 0x20 && main_module_index is 0x07 or 0x0e
+                 || sword != null && main_module_index is not (0x07 or 0x0e or 0x12);   // his fall and what follows
+        if (!here)
         {
-            bool here = player_is_indoors != 0 && RoomStore.Here == 0x20 && main_module_index is 0x07 or 0x0e
-                     || _inside && main_module_index is not (0x07 or 0x0e or 0x12);   // his fall and what follows
-            if (!here)
-            {
-                _inside = false;
-                return false;
-            }
-            if (!_inside)
-            {
-                _inside = true;
-                _sword = sram_progress_indicator >= 3;   // already beaten: nothing to prove
-            }
-            if (button_b_frames != 0)
-                _sword = true;
-            return !_sword && sram_progress_indicator >= 3;
+            PlayWatches.End(kRule);
+            return false;
         }
+        if (sword == null)
+        {
+            sword = PlayWatches.Begin(kRule, 1);
+            sword[0] = sram_progress_indicator >= 3 ? 1 : 0;   // already beaten: nothing to prove
+        }
+        if (button_b_frames != 0)
+            sword[0] = 1;
+        return sword[0] == 0 && sram_progress_indicator >= 3;
     }
 
     /// <summary>
     /// The chickens' revenge survived for 30 seconds: the avengers (a cucco with sprite_C set, called by one hit too
     /// often: Cucco_SummonAvenger) on the screen that long, a gap of a second at most, Link never falling.
     /// </summary>
-    private sealed class ChickenRevenge
+    private static bool ChickenRevenge()
     {
-        private int _frames, _gap;
-
-        public bool Check()
+        const string kRule = "chickens";
+        bool avengers = false;
+        if (player_is_indoors == 0 && main_module_index is 0x09 or 0x0e)
+            for (int k = 0; k < 16; k++)
+                if (sprite_state[k] != 0 && sprite_type[k] == 0x0b && sprite_C[k] != 0)
+                {
+                    avengers = true;
+                    break;
+                }
+        int[] seen = PlayWatches.Find(kRule);   // the frames, then those of the gap
+        if (main_module_index == 0x12 || link_health_current == 0)
         {
-            bool avengers = false;
-            if (player_is_indoors == 0 && main_module_index is 0x09 or 0x0e)
-                for (int k = 0; k < 16; k++)
-                    if (sprite_state[k] != 0 && sprite_type[k] == 0x0b && sprite_C[k] != 0)
-                    {
-                        avengers = true;
-                        break;
-                    }
-            if (main_module_index == 0x12 || link_health_current == 0)
-                _frames = 0;   // fallen: start over
-            else if (avengers)
-            {
-                _frames++;
-                _gap = 0;
-            }
-            else if (_frames > 0 && ++_gap > 60)
-                _frames = 0;
-            return _frames >= 30 * 60;
+            PlayWatches.End(kRule);   // fallen: start over
+            return false;
         }
+        if (avengers)
+        {
+            seen ??= PlayWatches.Begin(kRule, 2);
+            seen[0]++;
+            seen[1] = 0;
+        }
+        else if (seen != null && ++seen[1] > 60)
+            PlayWatches.End(kRule);
+        return seen != null && seen[0] >= 30 * 60;
+    }
+
+    /// <summary>
+    /// Whether Link was hurt since the watch began: his life gone down, a hit counted (one taken in the very frame a heart
+    /// fills him up), or a fall. A bottle's fairy brings him back where he fell and the fight goes on: he was hurt all the same.
+    /// </summary>
+    private static class Hurt
+    {
+        private const int kHurt = 0, kLife = 1, kHits = 2, kWhere = 3;
+
+        /// <param name="where">The room or the dungeon it is about.</param>
+        /// <param name="already">Its prize already won: nothing to prove there.</param>
+        public static void Begin(string rule, int where, bool already)
+        {
+            int[] seen = PlayWatches.Begin(rule, 4);
+            seen[kHurt] = already ? 1 : 0;
+            seen[kWhere] = where;
+            Note(seen);
+        }
+
+        public static int Where(int[] seen) => seen?[kWhere] ?? -1;
+
+        public static bool Check(int[] seen)
+        {
+            if (link_health_current < seen[kLife] || number_of_times_hurt_by_sprites > seen[kHits] || main_module_index == 0x12)
+                seen[kHurt] = 1;
+            Note(seen);
+            return seen[kHurt] != 0;
+        }
+
+        private static void Note(int[] seen) => (seen[kLife], seen[kHits]) = (link_health_current, number_of_times_hurt_by_sprites);
     }
 
     /// <summary>
     /// A whole dungeon cleared without being hurt: Link seen walking into it with its prize not won (a dungeon the
-    /// filter takes: the game's palace index), his life never going down until the prize is won; leaving the dungeon or
-    /// a Game Over starts it over.
+    /// filter takes: the game's palace index), never hurt until the prize is won; leaving the dungeon or a Game Over
+    /// starts it over.
     /// </summary>
     private sealed class Spotless
     {
+        private readonly string _rule;
         private readonly Func<int, bool> _which;
-        private int _palace = -1;
-        private bool _hurt;
-        private int _life;
 
-        public Spotless(Func<int, bool> which) => _which = which;
+        public Spotless(string rule, Func<int, bool> which) => (_rule, _which) = ("spotless." + rule, which);
 
         public bool Check()
         {
             int d = cur_palace_index_x2 == 0xff ? -1 : cur_palace_index_x2 >> 1;
-            bool inside = player_is_indoors != 0 && d >= 0 && _which(d) && main_module_index is 0x07 or 0x0e or 0x13 or 0x16;
-            if (!inside || main_module_index == 0x12)
+            int[] seen = PlayWatches.Find(_rule);
+            // (module 0x12: he falls; a fairy brings him back there, else the dungeon starts over)
+            bool inside = player_is_indoors != 0 && d >= 0 && _which(d)
+                && (main_module_index is 0x07 or 0x0e or 0x13 or 0x16 || Hurt.Where(seen) == d && main_module_index == 0x12);
+            if (!inside)
             {
-                _palace = -1;
+                PlayWatches.End(_rule);
                 return false;
             }
-            if (d != _palace)
+            if (d != Hurt.Where(seen))
             {
-                _palace = d;   // just walked in
-                _hurt = Won(d);   // its prize already won: nothing to prove
-                _life = link_health_current;
+                Hurt.Begin(_rule, d, Won(d));   // just walked in
                 return false;
             }
-            if (link_health_current < _life)
-                _hurt = true;
-            _life = link_health_current;
-            return !_hurt && Won(d);
+            return !Hurt.Check(seen) && Won(d);
         }
 
         private static bool Won(int palace)
@@ -329,44 +365,35 @@ internal static class GameAchievements
     }
 
     /// <summary>
-    /// A boss beaten without being hurt: Link seen walking into its room with its prize not won, his life never going
-    /// down there, then the prize won (in the room or in the scene that follows). Leaving the room before starts it over.
+    /// A boss beaten without being hurt: Link seen walking into its room with its prize not won, never hurt there, then
+    /// the prize won (in the room or in the scene that follows). Leaving the room before starts it over.
     /// </summary>
     private sealed class Flawless
     {
+        private readonly string _rule;
         private readonly int _room;
         private readonly Func<bool> _won;
-        private bool _inside, _hurt;
-        private int _life;
 
-        public Flawless(int room, Func<bool> won)
-        {
-            _room = room;
-            _won = won;
-        }
+        public Flawless(string rule, int room, Func<bool> won) => (_rule, _room, _won) = ("flawless." + rule, room, won);
 
         public bool Check()
         {
+            int[] seen = PlayWatches.Find(_rule);
             // in the room (a text box, the game's menu too), or what follows the boss there: the pendant's or the
-            // crystal's scene, the Triforce's room after Ganon
+            // crystal's scene, the Triforce's room after Ganon; 0x12: he falls (a fairy brings him back there)
             bool here = player_is_indoors != 0 && RoomStore.Here == _room && main_module_index is 0x07 or 0x0e
-                     || _inside && main_module_index is 0x13 or 0x16 or 0x19;
+                     || seen != null && main_module_index is 0x12 or 0x13 or 0x16 or 0x19;
             if (!here)
             {
-                _inside = false;
+                PlayWatches.End(_rule);
                 return false;
             }
-            if (!_inside)
+            if (seen == null)
             {
-                _inside = true;
-                _hurt = _won();   // its prize already won: nothing to prove here
-                _life = link_health_current;
+                Hurt.Begin(_rule, _room, _won());
                 return false;
             }
-            if (link_health_current < _life)
-                _hurt = true;
-            _life = link_health_current;
-            return !_hurt && _won();
+            return !Hurt.Check(seen) && _won();
         }
     }
 }

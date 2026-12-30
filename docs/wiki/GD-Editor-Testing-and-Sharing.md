@@ -62,7 +62,6 @@ Some sprites do not go everywhere. The editor refuses them and says why in the s
 | The pipes and the Cane of Somaria's platforms | Only in a room, on their rail or up and to the left of it: they ride a room's rail tiles |
 | Trinexx | Only in its own room: its shell and body are drawn in that room's background (Turtle Rock's) |
 | The storyteller | Only in its rooms (0E, 12, 14, 1A), where it knows which one it is |
-| The cannon trooper alone | Nowhere: the game never uses it. Put a wall cannon, which fires the cannonballs |
 | The telepathic tile | Nowhere: the game never uses it. A telepathic tile speaks through its room's tag |
 | The dialogue tester | Nowhere: a debug leftover of the game |
 
@@ -113,7 +112,7 @@ weather, both its layers and its tileset. What an import does depends on the fil
 | The file holds | Where it can go |
 |---|---|
 | A map of your own | A new map in the tree, or the map of yours that is open. An area of the game too, when it has the same size and the map has no tile of its own tileset |
-| One of the game's areas | An area of the same size, a new map of your own, or the map of yours that is open. On a map of your own, the game's characters and secrets are left out |
+| One of the game's areas | An area of the same size, a new map of your own, or the map of yours that is open. On a map of your own, the game's characters are left out |
 | A room | The room open |
 | Events | The map open, whatever it is |
 

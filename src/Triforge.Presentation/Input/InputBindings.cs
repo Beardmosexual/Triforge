@@ -166,15 +166,31 @@ internal static class InputBindings
 
     /// <summary>The pause menu's inputs held now: all of the keyboard's, or all of a controller's.</summary>
     public static bool MenuHeld(KeyboardState kb) => AllHeld(MenuKeyboard, kb) || AllHeld(MenuController, kb) || TouchPad.MenuHeld
-        || AllHeld(s_shoulders, kb) && MenuIsShoulders;
+        || ShouldersHeld(kb);
 
     /// <summary>The pause menu's inputs on one side as they work now (see <see cref="MenuIsShoulders"/>).</summary>
     public static InputBinding[] MenuInputs(bool keyboard) => keyboard ? MenuKeyboard : MenuIsShoulders ? s_shoulders : MenuController;
 
-    // A controller with no right stick to click, as the Super Nintendo's: L and R together open the pause menu, until the
-    // player chooses something else.
+    // A controller with no right stick to click, as the Super Nintendo's: L and R held together for a moment open the pause
+    // menu, until the player chooses something else. Pressed together and let go, they are the game's (and the mods': an item
+    // of a pair for the other).
     private static bool MenuIsShoulders => MenuController.AsSpan().SequenceEqual(DefaultMenuController) && InputDevice.NoRightStick;
     private static InputBinding[] s_shoulders = { Controller[(int)SnesButton.L], Controller[(int)SnesButton.R] };
+    private const int kShouldersOpen = 500;   // milliseconds
+    private static long s_shouldersSince;     // 0: not held together
+
+    private static bool ShouldersHeld(KeyboardState kb)
+    {
+        if (!MenuIsShoulders || !AllHeld(s_shoulders, kb))
+        {
+            s_shouldersSince = 0;
+            return false;
+        }
+        long now = Environment.TickCount64;
+        if (s_shouldersSince == 0)
+            s_shouldersSince = now;
+        return now - s_shouldersSince >= kShouldersOpen;
+    }
 
     // ---- Marking a moment for a bug report while playing: as the pause menu's, one input or several held together.
     // settings.json: controls.keyboardMark / gamepadMark ("none": nothing).
@@ -337,14 +353,14 @@ internal static class InputBindings
     }
 
     /// <summary>Those inputs are held now, all of them (none: false).</summary>
-    internal static bool AllHeld(InputBinding[] combo, KeyboardState kb)
+    internal static bool AllHeld(InputBinding[] combo, KeyboardState kb, bool link = false)
     {
         bool any = false;
         foreach (var b in combo)
         {
             if (b.IsNone)
                 continue;
-            if (!IsBindingHeld(b, kb) && !IsScripted(b))
+            if (!IsBindingHeld(b, kb, link) && !IsScripted(b))
                 return false;
             any = true;
         }
@@ -423,7 +439,8 @@ internal static class InputBindings
     public static InputBinding Injected { get; set; }
 
     /// <summary>One input held now (a key, or on any connected controller).</summary>
-    public static bool IsBindingHeld(InputBinding b, KeyboardState kb)
+    /// <param name="link">not on another player's controller</param>
+    public static bool IsBindingHeld(InputBinding b, KeyboardState kb, bool link = false)
     {
         if (!Injected.IsNone && b.Equals(Injected))
             return true;
@@ -436,8 +453,8 @@ internal static class InputBindings
             case BindingKind.Pad:
                 for (int p = 0; p < kPads; p++)
                 {
-                    var gp = GamePad.GetState(p);
-                    if (gp.IsConnected && IsDown(gp, (PadInput)b.Code))
+                    var gp = PadState(p);
+                    if (gp.IsConnected && !(link && OtherPads.Taken(p)) && IsDown(gp, (PadInput)b.Code))
                         return true;
                 }
                 return false;
@@ -446,7 +463,7 @@ internal static class InputBindings
             default:
                 for (int j = 0; j < kJoysticks; j++)
                 {
-                    if (IsGamepad(j))
+                    if (IsGamepad(j) || link && OtherPads.Taken(kPads + j))
                         continue;
                     var js = Joystick.GetState(j);
                     if (js.IsConnected && IsDown(js, b))
@@ -511,7 +528,24 @@ internal static class InputBindings
 
     // ---------------------------------------------------------------- reading the devices
 
-    private const int kPads = 4, kJoysticks = 8;
+    internal const int kPads = 4;
+    private const int kJoysticks = 8;
+
+    /// <summary>A recognised controller as it is now (a test run gives its own: TF_PAD).</summary>
+    internal static Func<int, GamePadState> PadState { get; set; } = p => GamePad.GetState(p);
+
+    /// <summary>The controllers connected now: 0-3 the recognised ones, <see cref="kPads"/> + n the others.</summary>
+    internal static List<int> ConnectedDevices()
+    {
+        var r = new List<int>();
+        for (int p = 0; p < kPads; p++)
+            if (PadState(p).IsConnected)
+                r.Add(p);
+        for (int j = 0; j < kJoysticks; j++)
+            if (!IsGamepad(j) && Joystick.GetState(j).IsConnected)
+                r.Add(kPads + j);
+        return r;
+    }
 
     /// <summary>The game's window has the focus (set each frame by the game): otherwise no key is held for it, so what is
     /// typed in another window, or a key left held when the focus went, does nothing.</summary>
@@ -536,15 +570,25 @@ internal static class InputBindings
     /// <summary>The SNES buttons (game joypad bits) held on any controller; <paramref name="menus"/>: as the menus read them.</summary>
     public static int ControllerBits(bool menus = false)
     {
-        var Controller = menus ? s_menusController : InputBindings.Controller;
         int bits = TouchPad.Bits;
         if (!ControllersActive)
             return 0;
-        for (int p = 0; p < kPads; p++)
+        for (int device = 0; device < kPads + kJoysticks; device++)
+            if (menus || !OtherPads.Taken(device))   // (another player's: in the menus only)
+                bits |= DeviceBits(device, menus);
+        return bits;
+    }
+
+    /// <summary>The SNES buttons held on one controller (<see cref="ConnectedDevices"/>' number), as the player bound them.</summary>
+    internal static int DeviceBits(int device, bool menus = false)
+    {
+        var Controller = menus ? s_menusController : InputBindings.Controller;
+        int bits = 0;
+        if (device < kPads)
         {
-            var gp = GamePad.GetState(p);
+            var gp = PadState(device);
             if (!gp.IsConnected)
-                continue;
+                return 0;
             for (int i = 0; i < Count; i++)
                 if (Controller[i].Kind == BindingKind.Pad && IsDown(gp, (PadInput)Controller[i].Code))
                     bits |= 1 << Bit[i];
@@ -557,18 +601,15 @@ internal static class InputBindings
                 if (s.X > Deadzone) bits |= 1 << Bit[(int)SnesButton.Right];
             }
         }
-        if (HasJoyBindings(Controller))
-            for (int j = 0; j < kJoysticks; j++)
-            {
-                if (IsGamepad(j))
-                    continue;
-                var js = Joystick.GetState(j);
-                if (!js.IsConnected)
-                    continue;
-                for (int i = 0; i < Count; i++)
-                    if (IsDown(js, Controller[i]))
-                        bits |= 1 << Bit[i];
-            }
+        else if (HasJoyBindings(Controller) && !IsGamepad(device - kPads))
+        {
+            var js = Joystick.GetState(device - kPads);
+            if (!js.IsConnected)
+                return 0;
+            for (int i = 0; i < Count; i++)
+                if (IsDown(js, Controller[i]))
+                    bits |= 1 << Bit[i];
+        }
         return bits;
     }
 
@@ -597,6 +638,34 @@ internal static class InputBindings
     {
         PadInput.A => PadInput.B, PadInput.B => PadInput.A, PadInput.X => PadInput.Y, PadInput.Y => PadInput.X, _ => p,
     };
+
+    /// <summary>A, B, X and Y are on the controller's buttons the game came with, in the menus too: the player moved none.</summary>
+    public static bool FaceButtonsAsTheyCame
+    {
+        get
+        {
+            foreach (var b in new[] { SnesButton.A, SnesButton.B, SnesButton.X, SnesButton.Y })
+                if (Controller[(int)b] != DefaultController[(int)b])
+                    return false;
+            return s_chosenController[0].IsNone && s_chosenController[1].IsNone;
+        }
+    }
+
+    /// <summary>
+    /// Where the player's own A, B, X and Y are was just told: the two pairs change places or not, and the game's four are on the buttons
+    /// they came with (moved by hand before, they would be wrong again). What the player chose to confirm and go back in the menus
+    /// stays on the same buttons of the controller.
+    /// </summary>
+    public static void SetLayout(bool swap)
+    {
+        foreach (var b in new[] { SnesButton.A, SnesButton.B, SnesButton.X, SnesButton.Y })
+            Controller[(int)b] = DefaultController[(int)b];
+        var kept = Array.ConvertAll(s_chosenController, b => b.Kind == BindingKind.Pad ? InputBinding.Pad(OnPad((PadInput)b.Code)) : b);
+        SettingsStore.General.Controls.SwapButtons = swap;
+        for (int i = 0; i < kept.Length; i++)
+            s_chosenController[i] = kept[i].Kind == BindingKind.Pad ? InputBinding.Pad(OnPad((PadInput)kept[i].Code)) : kept[i];
+        Save();
+    }
 
     private static bool IsDown(GamePadState gp, PadInput p) => OnPad(p) switch
     {
@@ -705,7 +774,7 @@ internal static class InputBindings
         var r = Controller.Where(b => !b.IsNone && IsScripted(b)).ToList();
         for (int p = 0; p < kPads; p++)
         {
-            var gp = GamePad.GetState(p);
+            var gp = PadState(p);
             if (!gp.IsConnected)
                 continue;
             foreach (PadInput i in Enum.GetValues<PadInput>())

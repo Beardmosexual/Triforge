@@ -12,6 +12,7 @@
 | `Triforge-<version>-linux-x64.AppImage` | Any Linux since 2022 (glibc 2.35), SteamOS: one file, nothing to install (`tools/release/appimage.sh`, [below](#the-appimage)) |
 | `Triforge-<version>-osx-x64.tar.gz`, `-osx-arm64.tar.gz` | macOS 14 or later (Intel, Apple silicon): `Triforge.app` (`tools/release/macos`) |
 | `Triforge-<version>-android.apk` | Android 8 and later (arm64, x64), signed: [android.md](android.md) |
+| `Triforge-<version>-firetv-32bit.apk` | A Fire TV Cube and other 32-bit Androids, on trial, not for phones: [android.md](android.md#the-32-bit-app) |
 | `Triforge.Templates.<version>.nupkg` | the mod template |
 | `SHA256SUMS.txt` | each file's SHA-256 |
 
@@ -126,7 +127,7 @@ the C library stays the system's, as AppImage's own list of excluded libraries s
   notarization (macOS).
 - **Which mods come with it**: none.
 - **Where**: a GitHub release with the archives, the mod template (`Triforge.Templates.<version>.nupkg`, also in
-  Windows' package: `ModKit\`, `docs/release/MODKIT.txt` as its README) and `SHA256SUMS.txt`.
+  Windows', Linux' and macOS' packages: `ModKit/`, `docs/release/MODKIT.txt` as its README) and `SHA256SUMS.txt`.
 
 ## Checking a package
 

@@ -8,12 +8,13 @@ using Triforge.Host;
 // The game plays a profile (GameFolders: its saves\, Mods\ and settings.json): --profile <folder> (the launcher's);
 // --assets <file>: the game's data to read (the launcher's, made from the profile's ROM; else Assets\zelda3_assets.dat);
 // --debug-profile, or --mods: the debug profile (Profiles\Debug; a mod maker's run, from Visual Studio). With neither,
-// it does not play: it says to start it from the launcher (LauncherGate).
+// it does not play: it opens the launcher (LauncherGate).
 // --launcher-after: the launcher, closed for the game, opened again once it is over (LauncherGate).
 // --language <file>: the menus in that language (Languages\es.po...: Language). --texts-export FILE: their texts, for the translators.
 // --shared-profile <computer>: the profile is in a folder shared between computers, that one plays it (SharedProfile).
 // --settings-export / --settings-set: no game; the profile's options read or stored (the launcher's Settings page).
 // --pack BUILD: no game; makes a mod's .tfmod from its build (the mod template's Publish; ModPackages.PackCommand).
+SystemCulture.Settle(LaunchArgs.Get("TF_CULTURE"));   // (before anything is written or read)
 Triforge.Presentation.Input.SdlLibrary.KnownTo(typeof(TriforgeEngine).Assembly);
 // A run nobody sees (a preview's scene, the launcher's title clip): on Windows made again on a hidden desktop.
 if (Triforge.Host.HiddenRun.Relay(args) is int hiddenExit)

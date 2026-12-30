@@ -127,12 +127,18 @@ internal static partial class UiScreens
             p.S = Math.Clamp(Math.Min(p.Width / kFingersWide, p.Height / (p.Height < 0.5f * p.Width ? 500f : kRoomy)), p.S, 1.45f * p.S);
         s_besideScale = p.S;
         p.Touching = top.TouchSized;
-        s_besideKeys.Clear();
         p.KeyAreas = s_besideKeys;
         p.Begin();
+        int first = s_beside.Count - 1;
+        while (first > 0 && s_beside[first].Over)
+            first--;
         try
         {
-            top.Draw(p);
+            for (int i = first; i < s_beside.Count; i++)
+            {
+                s_besideKeys.Clear();
+                s_beside[i].Draw(p);
+            }
             s_besideTouches.Back = s_beside.Count > 1 ? DrawBack(p, top) : Rectangle.Empty;   // (the first has nothing to go back to)
         }
         catch (Exception ex)

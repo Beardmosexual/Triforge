@@ -188,6 +188,8 @@ public sealed class ControlSettings
     public bool InBackground { get; set; }
     /// <summary>A and B change places on the controllers, X and Y too (one with a Nintendo's letters).</summary>
     public bool SwapButtons { get; set; }
+    /// <summary>The player was asked where the controller's buttons are, or chose it in the options.</summary>
+    public bool LayoutAsked { get; set; }
     /// <summary>1 the SNES's speed, 2 twice as fast.</summary>
     public int GameSpeed { get; set; } = 1;
     public bool TurboKey { get; set; } = true;
@@ -196,6 +198,7 @@ public sealed class ControlSettings
 }
 
 public enum TouchButtons { Auto, Always, Never }
+public enum TouchMoves { Cross, Stick }
 
 /// <summary>The buttons drawn over the game on a touch screen (a phone, a tablet).</summary>
 public sealed class TouchSettings
@@ -206,7 +209,9 @@ public sealed class TouchSettings
     public int Opacity { get; set; } = 40;
     /// <summary>In percent of the usual size: 70 to 130.</summary>
     public int Size { get; set; } = 100;
-    /// <summary>The cross goes under the thumb wherever it lands on the left of the screen.</summary>
+    /// <summary>What Link is moved with: the controller's cross, or a round stick.</summary>
+    public TouchMoves Moves { get; set; }
+    /// <summary>The cross (or the stick) goes under the thumb wherever it lands on the left of the screen.</summary>
     public bool FollowThumb { get; set; }
     public bool Vibration { get; set; }
     /// <summary>A button more: the game at the turbo speed.</summary>
@@ -231,6 +236,9 @@ public sealed class SystemSettings
     public string LinkGraphics { get; set; } = "";
     /// <summary>Link's hair as #RRGGBB (the Super Nintendo's 5 bits per channel), "" the game's own.</summary>
     public string LinkHairColor { get; set; } = "";
+    /// <summary>The colors of Link's clothes, "greenTunic=#RRGGBB, titansMitt=#RRGGBB..." (greenTunic, greenCap, greenSleeves, the same for
+    /// blue and red, powerGlove, titansMitt); what is not named, "" for all of it, is the game's own.</summary>
+    public string LinkClothes { get; set; } = "";
     /// <summary>The options show the debug menu (the debug mode, the bug logs).</summary>
     public bool DebugMenu { get; set; }
     /// <summary>The session is kept for a bug report (bug-log.jsonl, bug-log.tfreplay).</summary>
@@ -274,6 +282,8 @@ public sealed class GameFileOptions
     public bool CancelBirdTravel { get; set; }
     /// <summary>Once Link has the Book of Mudora, A reads the ancient texts without the book on Y.</summary>
     public bool AutomaticTranslation { get; set; }
+    /// <summary>Facing right too, Link has his sword in his left hand and his shield on his right arm.</summary>
+    public bool LeftHanded { get; set; }
     /// <summary>The world map shows only the places Link has been to (Host/Rendering/WorldMapArt).</summary>
     public bool MapFog { get; set; }
     /// <summary>The achievements of the game file (Achievements/AchievementBook): unlocked as it is played.</summary>
