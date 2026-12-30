@@ -688,7 +688,6 @@ public sealed partial class MainWindow : Window
             NotSaved(e);
             return false;
         }
-        EventFiles.Clear();
         MarkAllSaved();
         ShowTitle();
         UpdateButtons();

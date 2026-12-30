@@ -803,12 +803,14 @@ public sealed partial class MainWindow
     private async Task<List<EventCommand>> PickCommand(Window owner, ScriptEvent ev, EventPage activePage = null)
     {
         CommandKind k = null;
+        EventMusicPicker musicPicker = null;
         List<EventCommand> made = null;
         List<int> n = null;
         var tb = new System.Runtime.CompilerServices.StrongBox<string>("");
         var win = new EventWindow("Event commands", "Choose a command at the left (each says what it does), then its settings", w =>
         {
             if (k == null) { w.Page("Its settings").Children.Add(EventWindow.Note("Choose a command at the left: its settings come here.")); w.OkCheck = () => "Choose a command first."; return; }
+            if (musicPicker != null) { musicPicker.Show(w); return; }
             if (k.Params.Length == 0 && k.TextLabel == null) { w.Page(k.Name).Children.Add(EventWindow.Note(k.Help + ". Nothing to set.")); w.OkCheck = null; return; }
             CommandSettings(w, made[0], k, ev, true, n, tb, activePage);
         }, 1) { Width = 1240, Height = 760 };
@@ -820,6 +822,7 @@ public sealed partial class MainWindow
         {
             k = EventCommands.Kind(op);
             made = EventCommands.Make(op);
+            musicPicker = IsEventMusic(op) ? new EventMusicPicker(this, made[0]) : null;
             n = CommandNumbers(made[0], k);
             tb.Value = made[0].T ?? "";
             if (op == "enemyanimation" && CueLookForPage(activePage ?? ev?.Pages.FirstOrDefault()) == null)
@@ -883,7 +886,8 @@ public sealed partial class MainWindow
             await win.ShowDialog(owner);
             if (!win.Ok || k == null) return null;
         }
-        KeepSettings(made[0], k, n, tb.Value);
+        if (musicPicker != null) musicPicker.Apply(made[0], owner);
+        else KeepSettings(made[0], k, n, tb.Value);
         if (k.Op == "choices") FitAnswers(made, 0, made[0]);
         s_recentCommands.Remove(k.Op);
         s_recentCommands.Insert(0, k.Op);
@@ -896,10 +900,11 @@ public sealed partial class MainWindow
     internal Action<EventWindow> TestCommandWindow;
 
     /// <summary>A command's window: its numbers and text; OK keeps them in <paramref name="c"/>.</summary>
-    private async Task<bool> EditCommand(Window owner, EventCommand c, ScriptEvent ev, bool fresh = false, EventPage activePage = null)
+    internal async Task<bool> EditCommand(Window owner, EventCommand c, ScriptEvent ev, bool fresh = false, EventPage activePage = null)
     {
         var k = EventCommands.Kind(c.Op);
         if (k == null) return false;
+        if (IsEventMusic(c.Op)) return await EditEventMusic(owner, c);
         if (c.Op == "enemyplan") return await EditEnemyAttackPlan(owner, c);
         var n = CommandNumbers(c, k);
         var tb = new System.Runtime.CompilerServices.StrongBox<string>(c.T ?? "");
@@ -1037,14 +1042,6 @@ public sealed partial class MainWindow
                         break;
                 }
                 if (n[0] is 9 or 10 && string.IsNullOrEmpty(tb.Value)) tb.Value = DefaultRoom(ev);   // (shown is kept)
-                break;
-            case "musicfile":
-                p.Children.Add(EventWindow.Row("The music", w.Choice(new[] { (0, "Play a file of the game data"), (1, "The game's music back") }, n[0], v => n[0] = v, true)));
-                if (n[0] == 0)
-                {
-                    p.Children.Add(FileRow(w, "music", ".ogg|.mp3|.wav", "File", "(none)", "A music (.ogg, .mp3, .wav)", "Looping (an .ogg's loop point kept), instead of the game's music until The game's music back", tb.Value, v => tb.Value = v));
-                    p.Children.Add(EventWindow.Note("The game's own music comes back with \"The game's music back\", or when the game file is left."));
-                }
                 break;
             case "soundfile":
                 p.Children.Add(FileRow(w, "sounds", ".ogg|.mp3|.wav", "File", "(none)", "A sound (.ogg, .mp3, .wav)", "Played once, over the game's sounds", tb.Value, v => tb.Value = v));

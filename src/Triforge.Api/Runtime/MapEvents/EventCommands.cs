@@ -113,7 +113,7 @@ public static class EventCommands
             { new CommandParam("Who", ParamKind.Target, -1, 99999, -1), new CommandParam("Over and over", ParamKind.Number, 0, 1, 0), new CommandParam("Skip a blocked step", ParamKind.Number, 0, 1, 1), new CommandParam("Wait until done", ParamKind.Number, 0, 1, 1) }, "Steps", 6),
         new("waitroutes", "Wait for all movement", "Movement", "Waits until every move route given (Link's, the events') is done", Array.Empty<CommandParam>()),
         new("sound", "Play a sound", "Sound & screen", "One of the game's sound effects", new[] { new CommandParam("Sound", ParamKind.Sound, 0, 255, 0x0b) }),
-        new("music", "Play music", "Sound & screen", "One of the game's musics (or the music fading out)", new[] { new CommandParam("Music", ParamKind.Music, -1, 255, 2) }),
+        new("music", "Change music", "Sound & screen", "Play music by name. Choose a game track, project file, or playback action for the background music (BGM).", new[] { new CommandParam("Music", ParamKind.Music, -1, 255, 2) }),
         new("flash", "Flash the screen", "Sound & screen", "A flash of light", Array.Empty<CommandParam>()),
         new("musicvolume", "Music volume", "Sound & screen", "The music at full volume, or at half as in the game's houses", new[] { new CommandParam("Volume", ParamKind.Number, 0, 1) }),
         new("memorizemusic", "Memorize the music", "Sound & screen", "The music playing now kept (in the game file), to play again with Resume the music", Array.Empty<CommandParam>()),

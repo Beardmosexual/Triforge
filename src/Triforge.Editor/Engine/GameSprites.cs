@@ -577,9 +577,34 @@ public sealed partial class GameSprites
     private static string SoundName(int effect, string file) => $"sounds/{effect:X3}{Path.GetExtension(file).ToLowerInvariant()}";
 
     // the music and sound files copied beside the game data (those no longer used taken away)
-    private void WriteAudio(string folder)
+    private void WriteAudio(string folder, GameDatabase previous, GameDatabase next, EventBook events, IEnumerable<string> stagedFiles)
     {
-        void Put(string sub, IEnumerable<(string Name, string From)> files)
+        var staged = new HashSet<string>(stagedFiles ?? [], StringComparer.OrdinalIgnoreCase);
+        var referenced = new HashSet<string>(staged, StringComparer.OrdinalIgnoreCase);
+        if (events != null)
+        {
+            var commands = events.Events.SelectMany(e => e.Pages).SelectMany(p => p.Commands ?? []).Concat(events.Common.SelectMany(e => e.Commands ?? []));
+            foreach (var c in commands)
+            {
+                if (c?.Op == "musicfile" && c.Arg(0) == 0) referenced.Add("music/" + Path.GetFileName(c.T));
+                if (c?.Op == "soundfile") referenced.Add("sounds/" + Path.GetFileName(c.T));
+            }
+        }
+        // A project file can already have a slot's usual name (for example, music/02.wav).
+        // Give the replacement its own name and store that same path in the database.
+        string SlotPath(string usual, string prior)
+        {
+            prior = prior?.Replace('\\', '/');
+            string extension = Path.GetExtension(usual), stem = usual[..(usual.Length - extension.Length)];
+            string candidate = usual;
+            for (int suffix = 2; ; suffix++)
+            {
+                bool currentSlot = string.Equals(candidate, prior, StringComparison.OrdinalIgnoreCase) && !staged.Contains(candidate);
+                if (currentSlot || (!referenced.Contains(candidate) && !File.Exists(Path.Combine(folder, candidate)))) return candidate;
+                candidate = $"{stem} ({suffix}){extension}";
+            }
+        }
+        void Put(string sub, IEnumerable<(string Name, string From)> files, IEnumerable<string> previouslyOwned = null)
         {
             string dir = Path.Combine(folder, sub);
             var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -592,12 +617,32 @@ public sealed partial class GameSprites
             }
             if (Directory.Exists(dir))
             {
-                foreach (var f in Directory.GetFiles(dir)) if (!keep.Contains(Path.GetFileName(f))) File.Delete(f);
+                // Events and database replacements share the audio folders. Only retire
+                // a formerly registered replacement when no event still plays that file.
+                var retired = previouslyOwned?.Where(p => p != null).Select(p => p.Replace('\\', '/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
+                foreach (var file in Directory.GetFiles(dir))
+                {
+                    string name = Path.GetFileName(file), relative = sub + "/" + name;
+                    if (keep.Contains(name) || referenced.Contains(relative)) continue;
+                    if (retired == null || retired.Contains(relative)) File.Delete(file);
+                }
                 if (Directory.GetFileSystemEntries(dir).Length == 0) Directory.Delete(dir);
             }
         }
-        Put("music", Music.Select(p => (MusicName(p.Key, p.Value.File), p.Value.File)));
-        Put("sounds", Sounds.Select(p => (SoundName(p.Key, p.Value), p.Value)));
+        Put("music", Music.Select(p =>
+        {
+            string key = p.Key.ToString();
+            var row = next.Music[key];
+            row.File = SlotPath(row.File, previous.Music?.GetValueOrDefault(key)?.File);
+            return (row.File, p.Value.File);
+        }), events == null ? [] : previous.Music?.Values.Select(m => m?.File) ?? []);
+        Put("sounds", Sounds.Select(p =>
+        {
+            string key = $"0x{p.Key:X3}";
+            string path = SlotPath(next.Sounds[key], previous.Sounds?.GetValueOrDefault(key));
+            next.Sounds[key] = path;
+            return (path, p.Value);
+        }), events == null ? [] : previous.Sounds?.Values.AsEnumerable() ?? []);
         Put("items", More.ItemPictures.Select(p => (ItemPictureName(p.Key), p.Value)).Concat(More.OwnItems.Where(o => o.Icon != null).Select(o => (OwnIconName(o.Id), o.Icon))));
         Put("system", More.TitleMode == "picture" && More.TitlePicture != null ? new[] { (TitlePictureName, More.TitlePicture) } : Array.Empty<(string, string)>());
     }
@@ -652,9 +697,19 @@ public sealed partial class GameSprites
     /// <summary>The numbers and looks written beside a game data, the looks' pictures in its folder (nothing: no file).</summary>
     public void WriteTo(string assetsFile, bool copy = false)
     {
-        Database().Write(assetsFile);
+        EventBook events;
+        try { events = EventBook.Beside(assetsFile); }
+        catch { events = null; } // Unreadable events may still use a previously assigned audio file.
+        WriteTo(assetsFile, copy, events);
+    }
+
+    internal void WriteTo(string assetsFile, bool copy, EventBook events, IEnumerable<string> stagedFiles = null)
+    {
+        var previous = GameDatabase.Read(assetsFile);
+        var next = Database();
         string folder = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(assetsFile)) ?? "", GameDatabase.PicturesFolder);
-        WriteAudio(folder);
+        WriteAudio(folder, previous, next, events, stagedFiles);
+        next.Write(assetsFile);
         var keep = All.Where(s => s.Look != null).Select(s => (Name: SpritePicture(s.Id), s.Look))
             .Concat(Effects.Where(e => e.Look != null).Select(e => (Name: EffectPicture(e.Id), e.Look)))
             .Concat(Variants.Where(v => v.Look != null).Select(v => (Name: VariantPicture(v.Variant), v.Look))).ToList();
