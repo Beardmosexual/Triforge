@@ -117,7 +117,7 @@ public sealed partial class MainWindow : Window
     public Task Ready { get; }
 
     /// <summary>Changes not saved yet.</summary>
-    public bool Unsaved => !AtSaved;
+    public bool Unsaved => !AtSaved || _inlineDialogueStep != null && BookChanged;
 
     public MainWindow(GameDataChoice data)
     {
@@ -347,6 +347,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Opens a map: drawn by the game the first time, then kept (with its changes).</summary>
     public async Task Open(MapNode n)
     {
+        FinishInlineDialogue();
         int request = ++_request;
         if (_open != n) { LeaveAfter(); if (_mirrorView) { _mirrorView = false; _mirrorBonks = null; _map.Overlay = null; } _typeCell = null; if (n.Kind != MapKind.Area) _typesView = false; }
         if (_open != n) { _inspectCell = _roomHit = null; _inspectScroll.Offset = default; _evCell = null; _chosenEvent = null; _chosenItem = null; _items = new(); _roomCell = null; _pieces = new(); _selEvents.Clear(); _selItems.Clear(); _selTiles = null; _map.Chosen = null; ResetLayers(); }
@@ -680,6 +681,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Writes the changes into the game data open.</summary>
     public bool Save()
     {
+        FinishInlineDialogue();
         try { SaveWhole(); }
         catch (Exception e)
         {
@@ -720,6 +722,7 @@ public sealed partial class MainWindow : Window
     /// </summary>
     public bool SaveAs(string name)
     {
+        FinishInlineDialogue();
         try
         {
             string folder = Path.GetDirectoryName(_data.DataPath);

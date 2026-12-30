@@ -491,11 +491,11 @@ public sealed partial class MainWindow
         _editPage = Math.Clamp(_editPage, 0, e.Pages.Count - 1);
         _editHost.Children.Add(new StackPanel
         {
-            Orientation = Orientation.Horizontal, Spacing = 8, Margin = new Thickness(2, 8, 0, 0),
+            Spacing = 3, Margin = new Thickness(2, 8, 0, 0),
             Children =
             {
                 new TextBlock { Text = "What happens", Classes = { "title" }, FontSize = 14 },
-                new TextBlock { Text = "the last page whose conditions are met", Foreground = Ui.Muted, FontSize = 12, VerticalAlignment = VerticalAlignment.Center },
+                new TextBlock { Text = "The last matching state page runs in game.", Foreground = Ui.Muted, FontSize = 12, TextWrapping = TextWrapping.Wrap },
             },
         });
         var pages = new WrapPanel();
@@ -525,6 +525,7 @@ public sealed partial class MainWindow
         summary.Inlines.Add(new Avalonia.Controls.Documents.Run(starts) { Foreground = Ui.Cream, FontWeight = FontWeight.Bold });
         _editHost.Children.Add(new Border { Background = Ui.Bg, CornerRadius = new CornerRadius(10), Padding = new Thickness(10, 7), Child = summary });
         _editHost.Children.Add(Wrap("Only if: " + CampaignConditions(page)));
+        if (page.Commands.Any(c => c.Op == "text")) _editHost.Children.Add(EventWindow.Note("Edit dialogue below. Changes stay in the event; Save keeps the project on disk."));
 
         // the commands: a card each, blocks indented, their parts (an answer, Else) as headings
         var cmds = new StackPanel { Spacing = 0 };
@@ -618,7 +619,8 @@ public sealed partial class MainWindow
             list.RemoveRange(at, EventCommands.BlockLength(list, at));
         });
         var text = new StackPanel { Children = { new TextBlock { Text = name, FontSize = 13 } } };
-        if (detail.Length > 0) text.Children.Add(new TextBlock { Text = detail, Foreground = Ui.Muted, FontSize = 11.5, TextTrimming = TextTrimming.CharacterEllipsis });
+        if (c.Op == "text") text.Children.Add(InlineDialogue(id, pageIndex, c));
+        else if (detail.Length > 0) text.Children.Add(new TextBlock { Text = detail, Foreground = Ui.Muted, FontSize = 11.5, TextWrapping = TextWrapping.Wrap });
         var d = new DockPanel { LastChildFill = true };
         d.Children.Add(Docked(Ui.Badge(icon, color, 24), Dock.Left));
         d.Children.Add(Docked(del, Dock.Right));
@@ -630,7 +632,8 @@ public sealed partial class MainWindow
         card.PointerExited += (_, _) => del.Opacity = 0;
         card.PointerReleased += async (_, ev) =>
         {
-            if (ev.Source is Visual v && v.FindAncestorOfType<Button>() != null) return;
+            if (ev.Source is Visual v && (v is TextBox || v.FindAncestorOfType<TextBox>() != null || v.FindAncestorOfType<Button>() != null)) return;
+            if (c.Op == "text") return;
             if (EventCommands.Kind(c.Op) is { } k && k.Params.Length == 0 && k.TextLabel == null) return;   // (nothing to set)
             var copy = c.Copy();
             var before = Snapshot(_open.Id, "Change a command");
