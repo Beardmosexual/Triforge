@@ -34,6 +34,11 @@ public sealed class Profile
     public string Cover { get; set; }
     /// <summary>The ROM it plays (its SHA-1, GameData); null: the player chooses it before playing.</summary>
     public string Rom { get; set; }
+
+    /// <summary>The game data the player chose, while its patches are on (<see cref="Rom"/> is then the one made with them); null: none is on.</summary>
+    public string RomBefore { get; set; }
+    /// <summary>Its patches, the first one above the others (GameData.PatchList); null: none.</summary>
+    public List<GameData.PatchItem> Patches { get; set; }
     /// <summary>
     /// The mods kept at a version the player asked for by its number (mod id, version): no update is offered for
     /// them, "Update all" leaves them (the version a multiplayer server plays).
@@ -155,7 +160,7 @@ public sealed class Profile
         {
             Id = Path.GetFileName(folder), Folder = folder,
             Name = string.IsNullOrWhiteSpace(p.Name) ? Path.GetFileName(folder) : p.Name, Notes = p.Notes ?? "",
-            LastPlayed = p.LastPlayed, Cover = p.Cover, Rom = p.Rom, Kept = p.Kept, Skipped = p.Skipped, Without = p.Without,
+            LastPlayed = p.LastPlayed, Cover = p.Cover, Rom = p.Rom, RomBefore = p.RomBefore, Patches = GameData.Read(p.Patches), Kept = p.Kept, Skipped = p.Skipped, Without = p.Without,
         };
     }
 

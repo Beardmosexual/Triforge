@@ -53,7 +53,7 @@ foreach (var block in Game.World.Rooms.Blocks)
     if (block.HasMoved && !block.IsMoving)
         context.Log($"{block.Id} is at {block.X}, {block.Y} now");
 foreach (var torch in Game.World.Rooms.Torches)
-    torch.Light();
+    if (torch.Light()) break;       // one a frame: call it again for the next one
 ```
 
 `Blocks` ([RoomBlockNow](RoomBlockNow)), `Torches` ([RoomTorchNow](RoomTorchNow)), `Plates` ([RoomPlateNow](RoomPlateNow)), `Doors` ([RoomDoorNow](RoomDoorNow)).

@@ -20,8 +20,8 @@ public static class PicturePresets
     public static PicturePreset Of(EngineSettings s)
     {
         var now = PictureLook.Of(s);
-        // (with no effect the lines only count for the world map)
-        if (With(now, PicturePreset.Fast) with { RenderLines = now.RenderLines } == now)
+        // (with no effect the lines only count for the world map, whose style is the player's)
+        if (With(now, PicturePreset.Fast) with { RenderLines = now.RenderLines, WorldMap = now.WorldMap } == now)
             return PicturePreset.Fast;
         return With(now, PicturePreset.Balanced) == now ? PicturePreset.Balanced
             : With(now, PicturePreset.Beautiful) == now ? PicturePreset.Beautiful : PicturePreset.Custom;
@@ -39,8 +39,9 @@ public static class PicturePresets
             s.OwnPicture?.Give(s);
             return;
         }
-        // (Fast takes the filter off: kept too, when nothing of the player's own is yet)
-        if (Of(s) == PicturePreset.Custom || p == PicturePreset.Fast && s.OwnPicture == null && (now.Filter != "" || now.ScreenEffect != ""))
+        // (Fast takes the filter off, and a phone's drawn map: kept too, when nothing of the player's own is yet)
+        if (Of(s) == PicturePreset.Custom || p == PicturePreset.Fast && s.OwnPicture == null
+            && (now.Filter != "" || now.ScreenEffect != "" || With(now, p).WorldMap != now.WorldMap && Of(s) != PicturePreset.Fast))
             s.OwnPicture = now;
         With(now, p).Give(s);
     }
@@ -51,16 +52,17 @@ public static class PicturePresets
         if (p == PicturePreset.Fast)
             return now with
             {
-                Water = false, Lights = false, CloudShadows = false, DarkMiasma = false, Atmosphere = false, SoftShadows = false, ZoomEffects = false,
+                Water = false, Lights = false, CloudShadows = false, DarkMiasma = false, Atmosphere = false, SoftShadows = false, Ice = false, Glow = SoftGlow.Off, ZoomEffects = false,
                 Filter = "", ScreenEffect = "",
-                // (the drawn world maps: a computer makes them with ease, a small phone does not)
+                // (the drawn world maps: a computer makes them with ease, a small phone does not: the console's own there)
+                WorldMap = OperatingSystem.IsAndroid() && now.WorldMap != WorldMapStyle.OriginalHd ? WorldMapStyle.Original : now.WorldMap,
                 RenderLines = OperatingSystem.IsAndroid() ? Lines(now) : now.RenderLines,
             };
         bool all = p == PicturePreset.Beautiful;
         return now with
         {
             Water = true, WaterSurface = true, WaterFoam = true, Reflections = true, Lights = true, CloudShadows = true, Atmosphere = true, SoftShadows = true,
-            SkyReflection = all, WaterGlints = all, WaterMist = all, Caustics = all, Ambience = all, DarkMiasma = all, ZoomEffects = all,
+            SkyReflection = all, WaterGlints = all, WaterMist = all, Caustics = all, Ambience = all, Ice = all, DarkMiasma = all, ZoomEffects = all,
             WorldMap = now.WorldMap is WorldMapStyle.Original or WorldMapStyle.OriginalHd ? WorldMapStyle.RealWorld : now.WorldMap,
             RenderLines = all ? 0 : Lines(now),
         };
@@ -86,6 +88,8 @@ public sealed record PictureLook
     public bool DarkMiasma { get; init; }
     public bool Atmosphere { get; init; }
     public bool SoftShadows { get; init; }
+    public bool Ice { get; init; }
+    public SoftGlow Glow { get; init; }
     public bool ZoomEffects { get; init; }
     public WorldMapStyle WorldMap { get; init; }
     public int RenderLines { get; init; }
@@ -99,7 +103,7 @@ public sealed record PictureLook
         {
             Water = e.Water, WaterSurface = e.WaterSurface, WaterFoam = e.WaterFoam, WaterMist = e.WaterMist, Reflections = e.Reflections,
             SkyReflection = e.SkyReflection, WaterGlints = e.WaterGlints, Caustics = e.Caustics, Lights = e.Lights, Ambience = e.Ambience,
-            CloudShadows = e.CloudShadows, DarkMiasma = e.DarkMiasma, Atmosphere = e.Atmosphere, SoftShadows = e.SoftShadows,
+            CloudShadows = e.CloudShadows, DarkMiasma = e.DarkMiasma, Atmosphere = e.Atmosphere, SoftShadows = e.SoftShadows, Ice = e.Ice, Glow = e.Glow,
             ZoomEffects = e.ZoomEffects, WorldMap = e.WorldMap,
             RenderLines = d.RenderLines, Filter = d.Filter ?? "", ScreenEffect = d.ScreenEffect ?? "",
         };
@@ -110,7 +114,7 @@ public sealed record PictureLook
         var (d, e) = (s.Display, s.Effects);
         (e.Water, e.WaterSurface, e.WaterFoam, e.WaterMist, e.Reflections) = (Water, WaterSurface, WaterFoam, WaterMist, Reflections);
         (e.SkyReflection, e.WaterGlints, e.Caustics, e.Lights, e.Ambience) = (SkyReflection, WaterGlints, Caustics, Lights, Ambience);
-        (e.CloudShadows, e.DarkMiasma, e.Atmosphere, e.SoftShadows) = (CloudShadows, DarkMiasma, Atmosphere, SoftShadows);
+        (e.CloudShadows, e.DarkMiasma, e.Atmosphere, e.SoftShadows, e.Ice, e.Glow) = (CloudShadows, DarkMiasma, Atmosphere, SoftShadows, Ice, Glow);
         (e.ZoomEffects, e.WorldMap) = (ZoomEffects, WorldMap);
         (d.RenderLines, d.Filter, d.ScreenEffect) = (RenderLines, Filter, ScreenEffect);
     }

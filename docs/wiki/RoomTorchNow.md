@@ -21,7 +21,7 @@ A torch of the room that can be lit ([RoomRegistry.Torches](RoomRegistry)).
 
 | Member | What it does |
 |---|---|
-| `bool Light()` | It is lit, as with the lamp. False: it burns, or the game does something else at the moment. |
+| `bool Light()` | It is lit, as with the lamp. False: it burns, or the game does something else at the moment: it lights one torch a frame. |
 | `bool PutOut()` | It goes out. False: it doesn't burn, or the game does something else at the moment. |
 
 **From [RoomThing](RoomThing):** `Equals()`, `GetHashCode()`, `HomeX`, `HomeY`, `Id`, `IsHere`, `Layer`, `Room`, `ToString()`, `X`, `Y`
