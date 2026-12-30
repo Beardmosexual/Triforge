@@ -47,6 +47,7 @@ internal sealed partial class MapEventRunner
 
     private void ResetCombat()
     {
+        ResetEnemyDefaults();
         ResetEnemyPlans();
         foreach (var actor in _enemyControls.Keys.ToArray()) RestoreEnemy(actor);
         foreach (var a in _enemyAnimations.ToArray()) StopEnemyAnimation(a.Actor);
@@ -57,6 +58,7 @@ internal sealed partial class MapEventRunner
     {
         PruneEnemySetup();
         AttackPlanFrame();
+        EnemyDefaultsFrame();
         foreach (var pair in _enemyControls.ToArray())
             if (!pair.Key.IsAlive || pair.Key.Behavior != pair.Value.Applied && !PlanOwns(pair.Key)) _enemyControls.Remove(pair.Key);
         foreach (var a in _enemyAnimations.ToArray())
@@ -177,6 +179,7 @@ internal sealed partial class MapEventRunner
             }
             var target = CombatTarget(targetId);
             if (target == null) { CombatMiss($"{c.Op}: target is not a living enemy (event actors must use game behavior)"); return true; }
+            if (c.Op is "enemyplan" or "enemyplanstop" or "enemybehavior" or "enemyai" or "enemyshoot" or "enemypattern" or "enemyreset") _r.EnemyDefaultHandled(target);
             if (c.Op == "enemyplan")
             {
                 EnemyAttackPlan.Read(c.T, out var plan, out _);

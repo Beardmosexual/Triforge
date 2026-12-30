@@ -475,10 +475,12 @@ public sealed partial class DatabaseWindow
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, Margin = new Thickness(0, 14, 0, 10) };
         bool person = s.Variant == 0 && (People.Says.ContainsKey(s.Id) || People.Gives.ContainsKey(s.Id));
         var tabNames = customEnemy ? new[] { "Enemy Studio", "Look", "Stats", "Drops" } : s.Variant > 0 ? new[] { "Look", "Stats", "Drops" } : person ? new[] { "Look", "Says", "Stats", "Drops", "Where" } : new[] { "Look", "Stats", "Drops", "Where" };
+        if (s.Kind is ActorKind.Enemy or ActorKind.Boss) tabNames = tabNames.Take(1).Concat(new[] { "Attacks & AI" }).Concat(tabNames.Skip(1)).ToArray();
         if (!tabNames.Contains(_detailTab)) _detailTab = "Look";
         foreach (var t in tabNames)
         {
             var b = new ToggleButton { Content = t, Classes = { "pill" }, IsChecked = t == _detailTab, FontSize = 14 };
+            if (t == "Attacks & AI") b.Name = "EnemyAttacksTab";
             b.Click += (_, _) => { _detailTab = t; BuildDetail(); };
             tabs.Children.Add(b);
         }
@@ -489,6 +491,7 @@ public sealed partial class DatabaseWindow
             head.IsVisible = false;
             page.Children.Add(EnemyStudioPage(s, Detach(dup), Detach(remove)));
         }
+        else if (_detailTab == "Attacks & AI") page.Children.Add(EnemyAttacksPage(s));
         else if (_detailTab == "Stats") page.Children.Add(StatsPage(s));
         else if (_detailTab == "Drops") page.Children.Add(DropsPage(s));
         else if (_detailTab == "Where") page.Children.Add(WherePage(s));

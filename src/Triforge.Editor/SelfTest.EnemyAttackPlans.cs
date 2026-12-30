@@ -214,8 +214,11 @@ internal static partial class SelfTest
             PlaceTarget(48, 0); Run(Play(aimedBullet)); Frame(7); PlaceTarget(0, 80); Frame(30);
             Check(Game.Link.Health == 160, "dodging a planned bullet's path prevents damage"); Run(Stop());
             var lunge = One(new() { Kind = AttackPhaseKind.Melee, Melee = MeleePattern.Lunge, Aim = AttackAim.Fixed, Windup = 4, Duration = 16, Recovery = 2, Travel = 48, Damage = 0 });
-            int x = actor.X, y = actor.Y; PlaceTarget(-96, 0); Run(Play(lunge)); Frame(28);
-            Check(actor.X >= x && actor.X <= x + 48 && Math.Abs(actor.Y - y) <= 1 && actor.Behavior == previous,
+            PlaceTarget(-96, 0); Run(Play(lunge));
+            int x = actor.X, y = actor.Y; Frame(20); // wind-up plus active frames; native AI is still suspended
+            bool travelled = actor.X >= x && actor.X <= x + 48 && Math.Abs(actor.Y - y) <= 1;
+            Frame(8); // recovery ends, then the original AI is allowed to move again
+            Check(travelled && actor.Behavior == previous,
                 "lunge moves in its planned direction with bounded travel and restores native behavior");
             var native = One(new() { Shot = -1, Formation = AttackFormation.Fan, Count = 3, Windup = 2, Duration = 1, Recovery = 0, Life = 90, Aim = AttackAim.Fixed });
             var shots = new List<ActorSprite>();

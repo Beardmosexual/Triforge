@@ -192,6 +192,7 @@ public sealed partial class MainWindow
         // the left: conditions, look, start
         var left = new StackPanel { Spacing = 12 };
         left.Children.Add(EventDisclosure("EventAppearance", EventAppearanceHeading(page), GraphicOf(w, page), false));
+        left.Children.Add(EventEnemyCombatCard(w, page));
         var start = new StackPanel { Spacing = 6 };
         start.Children.Add(w.Choice(kTriggers, (int)page.Trigger, v => page.Trigger = (EventTrigger)v, true));
         if (page.Trigger == EventTrigger.Hit)
@@ -293,7 +294,7 @@ public sealed partial class MainWindow
         var frame = new Border { Width = 112, Height = 112, CornerRadius = new CornerRadius(0), Background = new SolidColorBrush(Color.Parse("#150d12")), Child = img };
         _ = ShowSprite(img, p.Sprite);
         var looks = new[] { (-1, "(none: an invisible event)") }.Concat(SpriteChoices.Select(c => (c.Type, c.Name))).ToList();
-        var list = WithFind(w, w.Choice(looks, p.Sprite, v => { p.Sprite = v; _ = ShowSprite(img, v); }), looks, async v => await SpritePicture(v), "sprite");
+        var list = WithFind(w, w.Choice(looks, p.Sprite, v => { p.Sprite = v; _ = ShowSprite(img, v); w.Rebuild(); }), looks, async v => await SpritePicture(v), "sprite");
         var move = w.Choice(new[] { ((int)EventMove.Fixed, "Stays where it is"), ((int)EventMove.Random, "Walks about at random"), ((int)EventMove.TowardLink, "Comes toward Link"), ((int)EventMove.Route, "Follows its route") }, (int)p.Move, v => p.Move = (EventMove)v, true);
         var speed = w.Choice(new[] { (1, "Slow"), (2, "Normal"), (3, "Fast"), (4, "Very fast") }, p.Speed, v => p.Speed = v);
         var priority = w.Choice(new[] { ((int)EventPriority.Below, "Under Link (a rug: never in his way)"), ((int)EventPriority.Same, "Like Link (in his way)"), ((int)EventPriority.Above, "Over Link (a bird)") }, (int)p.Priority, v => p.Priority = (EventPriority)v);
@@ -306,7 +307,7 @@ public sealed partial class MainWindow
         var routeRow = new StackPanel { Spacing = 4, IsVisible = p.Move == EventMove.Route, Children = { routeButton, routeSummary } };
         var own = new Control[] { move, speed, priority, through, stepping, fixedFacing, routeButton };
         foreach (var c in own) c.IsEnabled = !p.GameBehavior;
-        var ai = w.Check("Plays the game's own behavior (its AI)", p.GameBehavior, v => { p.GameBehavior = v; foreach (var c in own) c.IsEnabled = !v; });
+        var ai = w.Check("Plays the game's own behavior (its AI)", p.GameBehavior, v => { p.GameBehavior = v; foreach (var c in own) c.IsEnabled = !v; w.Rebuild(); });
         ToolTip.SetTip(ai, "Ticked: the game's sprite itself, moving, animating and fighting as in the game. Not ticked: the event's own figure, moved as chosen below, in Link's way (or not), never fighting.");
         return new StackPanel { Spacing = 8, Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { frame,
             new TextBlock { Text = "The event itself in the world while this page is at work, drawn with that sprite's own graphics and colours, anywhere. Its commands start where it is.", Classes = { "muted" }, FontSize = 12.5, TextWrapping = TextWrapping.Wrap, Width = 230, VerticalAlignment = VerticalAlignment.Center } } }, list,
@@ -1336,8 +1337,7 @@ public sealed partial class MainWindow
         {
             case "enemy":
                 e.Name = "Enemy encounter";
-                e.Pages[0] = new EventPage { Sprite = (int)EnemyId.Octorok, GameBehavior = true, Trigger = EventTrigger.Enter,
-                    Commands = { Cmd("enemyai", null, EventCombat.ThisEvent, 0, 16, 96, 256) } };
+                e.Pages[0] = new EventPage { Sprite = (int)EnemyId.Octorok, GameBehavior = true, Trigger = EventTrigger.Enter };
                 break;
             case "person":
                 e.Name = "Person";

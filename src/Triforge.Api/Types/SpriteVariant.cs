@@ -31,6 +31,8 @@ public sealed class SpriteVariant
     public IReadOnlyList<int> Colors { get; set; }
     /// <summary>Its look of its own (null: the game's pictures).</summary>
     public ILook Look { get; set; }
+    /// <summary>Default attacks and tactics. Null inherits the base enemy's database default.</summary>
+    public EnemyCombatSettings Combat { get; set; }
     /// <summary>Its traits (<see cref="Trait"/>), on top of its numbers.</summary>
     public IList<Trait> Traits { get; } = new List<Trait>();
 

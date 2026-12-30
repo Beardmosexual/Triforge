@@ -84,8 +84,8 @@ internal static partial class SelfTest
             MainWindow.MakeQuick(encounter, "enemy", false, 0x2c);
             Check(MainWindow.QuickEvents.Any(q => q.Kind == "enemy") && encounter.Pages.Count == 1
                 && encounter.Pages[0].GameBehavior && encounter.Pages[0].Trigger == EventTrigger.Enter
-                && encounter.Pages[0].Commands.Single().Arg(0) == EventCombat.ThisEvent,
-                "quick Enemy encounter creates a native enemy with editable setup commands");
+                && encounter.Pages[0].Combat == null && encounter.Pages[0].Commands.Count == 0,
+                "quick Enemy encounter inherits database attacks without a conflicting setup command");
             Check(EventCombat.PatternAngles(1, 3, 60).SequenceEqual(new double[] { -30, 0, 30 })
                 && EventCombat.PatternAngles(2, 4, 360).SequenceEqual(new double[] { 0, 90, 180, 270 }),
                 "fan and ring preview angles match runtime launch geometry");

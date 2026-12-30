@@ -226,6 +226,10 @@ public sealed class EventPage
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)]   // (always written: files from before, where true was the default, read back as they were)
     public bool GameBehavior { get; set; }
+    /// <summary>An Enemy Studio variant of Sprite, 0 uses its base definition.</summary>
+    public int EnemyVariant { get; set; }
+    /// <summary>This encounter's attacks and tactics. Null inherits its enemy definition.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public EnemyCombatSettings Combat { get; set; }
     /// <summary>How its look moves without the game's behavior (RPG Maker's movement type): it stays, walks about at random, or comes toward Link.</summary>
     public EventMove Move { get; set; } = EventMove.Fixed;
     /// <summary>How fast it walks: 1 slow, 2 normal, 3 fast, 4 very fast.</summary>

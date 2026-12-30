@@ -126,13 +126,7 @@ internal sealed partial class MapEventRunner
                 {
                     var state = _r.ControlEnemy(target);
                     int speed = c.Arg(2, 16), distance = c.Arg(3, 96), sight = c.Arg(4, 256);
-                    var tactic = c.Arg(1, 4) switch
-                    {
-                        1 => Tactics.Rush(speed), 2 => Tactics.Flank(speed, distance), 3 => Tactics.Surround(speed, distance, 4),
-                        4 => Tactics.KeepBack(distance, distance + 32, speed), 5 => Tactics.KeepBack(distance, distance + 32, speed, inLine: true),
-                        6 => Tactics.Retreat(speed, distance), 7 => Tactics.Hide(speed, distance), _ => null,
-                    };
-                    state.Movement = tactic == null ? state.Original : new Squad(tactic) { Sight = sight, Range = Math.Max(256, Math.Max(sight, distance + 64)), Idle = Behaviors.Watch() };
+                    state.Movement = CombatMovement(c.Arg(1, 4), speed, distance, sight, state.Original);
                     ApplyControl(target, state);
                     return true;
                 }

@@ -43,6 +43,8 @@ internal static class SpriteVariants
 
     internal static SpriteVariant Find(int id) => s_named.TryGetValue(id, out var v) ? v : null;
 
+    internal static SpriteVariant Of(Api.Sprite actor) => actor.Exists && s_slot[actor.Slot] is { } variant && variant.Base == actor.GameType ? variant : null;
+
     internal static void ClearRegistered()
     {
         s_named.Clear();

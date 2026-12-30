@@ -93,6 +93,7 @@ public sealed class EffectEntry
 /// <summary>A sprite type of the game for the database: its name, kind, and numbers (the game's and now).</summary>
 public sealed class SpriteEntry
 {
+    public EnemyCombatSettings Combat { get; set; }
     /// <summary>The game data's own sprite made from this type (its number in the database's "variants"), 0: the game's own type.</summary>
     public int Variant { get; init; }
     public LookModel Look { get; set; }
@@ -115,7 +116,7 @@ public sealed class SpriteEntry
     public int Speed { get; set; } = 100;
     /// <summary>How big it is, in percent of the game's (100: the game's).</summary>
     public int Size { get; set; } = 100;
-    public bool Changed => Variant > 0 || Health != OriginalHealth || Damage != OriginalDamage || Prize != OriginalPrize || Look != null || Name != OriginalName || Colors != null || Speed != 100 || Size != 100;
+    public bool Changed => Variant > 0 || Health != OriginalHealth || Damage != OriginalDamage || Prize != OriginalPrize || Look != null || Name != OriginalName || Colors != null || Speed != 100 || Size != 100 || Combat != null;
 }
 
 /// <summary>
@@ -228,7 +229,7 @@ public sealed class FramePicture
 /// in the game data's database file (<see cref="GameDatabase"/>, beside its zelda3_assets.dat: the game keeps them in
 /// its code), and each sprite's frames as the game draws them (Game.Sprites[id].Pictures).
 /// </summary>
-public sealed class GameSprites
+public sealed partial class GameSprites
 {
     public List<SpriteEntry> All { get; } = new();
     /// <summary>The game data's own sprites made from the game's (Duplicate), by number.</summary>
@@ -245,7 +246,7 @@ public sealed class GameSprites
         {
             Variant = id, Id = s.Id, Kind = b.Kind, Name = NextName(s.Name), OriginalName = b.OriginalName,
             OriginalHealth = b.OriginalHealth, OriginalDamage = b.OriginalDamage, OriginalPrize = b.OriginalPrize,
-            Health = s.Health, Damage = s.Damage, Prize = s.Prize, Speed = s.Speed, Size = s.Size, Traits = s.Traits.ToArray(), Colors = s.Colors?.ToArray(), Look = s.Look?.Clone(),
+            Health = s.Health, Damage = s.Damage, Prize = s.Prize, Speed = s.Speed, Size = s.Size, Traits = s.Traits.ToArray(), Colors = s.Colors?.ToArray(), Look = s.Look?.Clone(), Combat = s.Combat?.Copy(),
         };
         Variants.Add(v);
         return v;
@@ -276,7 +277,7 @@ public sealed class GameSprites
                     OriginalHealth = b.OriginalHealth, OriginalDamage = b.OriginalDamage, OriginalPrize = b.OriginalPrize,
                     Health = v.Health ?? b.OriginalHealth, Damage = v.Damage ?? b.OriginalDamage, Prize = v.Prize ?? b.OriginalPrize, Speed = v.Speed ?? 100, Size = v.Size ?? 100,
                     Colors = v.Colors is { Length: 15 } c ? c.ToArray() : null,
-                    Look = look?.Invoke(int.Parse(kv.Key), v.Look),
+                    Look = look?.Invoke(int.Parse(kv.Key), v.Look), Combat = v.Combat?.Copy(),
                 };
             }).OrderBy(v => v.Variant).ToList();
 
@@ -285,7 +286,7 @@ public sealed class GameSprites
         Base = v.Id, Name = v.Name, Health = v.Health != v.OriginalHealth ? v.Health : null, Damage = v.Damage != v.OriginalDamage ? v.Damage : null,
         Prize = v.Prize != v.OriginalPrize ? v.Prize : null, Speed = v.Speed != 100 ? v.Speed : null, Size = v.Size != 100 ? v.Size : null, Colors = v.Colors?.ToArray(),
         Traits = v.Traits.Length > 0 ? v.Traits.ToArray() : null,
-        Look = v.Look?.Data(VariantPicture(v.Variant)),
+        Look = v.Look?.Data(VariantPicture(v.Variant)), Combat = v.Combat?.Copy(),
     }));
     public List<EffectEntry> Effects { get; } = new();
     /// <summary>The gloves' colours (Super Nintendo words): the game's, and now.</summary>
@@ -429,7 +430,7 @@ public sealed class GameSprites
                 Kind = t.Kind, OriginalHealth = t.OriginalHealth, OriginalDamage = t.OriginalContactDamage,
                 Health = s?.Health ?? t.OriginalHealth, Damage = s?.Damage ?? t.OriginalContactDamage,
                 OriginalPrize = t.OriginalPrizePack, Prize = s?.Prize ?? t.OriginalPrizePack, Speed = s?.Speed is int sp0 && sp0 > 0 ? sp0 : 100, Size = s?.Size is int sz0 && sz0 > 0 ? sz0 : 100,
-                Look = s?.Look != null ? LookModel.From(s.Look, folder) : null,
+                Look = s?.Look != null ? LookModel.From(s.Look, folder) : null, Combat = s?.Combat?.Copy(),
             });
         }
         for (int id = 1; id <= 0x43; id++)
@@ -465,6 +466,7 @@ public sealed class GameSprites
         MapCatalog.OwnName = a => g.More.AreaNames.TryGetValue(a, out var an) ? an : null;
         g.OriginalPrizePacks = Enumerable.Range(0, 56).Select(i => (int)Triforge.ZeldaGame.Sprite.GamePrizeItem(i)).ToArray();
         g.PrizePacks = db.PrizePacks is { Length: 56 } pp ? pp.ToArray() : g.OriginalPrizePacks.ToArray();
+        g.AttackPatterns = db.AttackPatterns ?? new();
         g.Start = db.Start ?? new GameDatabase.StartData();
         g.World = db.World ?? new GameDatabase.WorldData();
         g.Shops = db.Shops?.Where(s => s.Wares is { Length: 3 } && s.Prices is { Length: 3 }).ToList() ?? new();
@@ -499,6 +501,7 @@ public sealed class GameSprites
     private GameDatabase Database()
     {
         var db = new GameDatabase();
+        if (AttackPatterns.Count > 0) db.AttackPatterns = new(AttackPatterns);
         foreach (var s in All.Where(s => s.Changed))
             db.Sprites[GameDatabase.Key(s.Id)] = new GameDatabase.SpriteNumbers
             {
@@ -509,7 +512,7 @@ public sealed class GameSprites
                 Name = s.Name != s.OriginalName ? s.Name : null,
                 Colors = s.Colors?.ToArray(),
                 Speed = s.Speed != 100 ? s.Speed : null,
-                Size = s.Size != 100 ? s.Size : null,
+                Size = s.Size != 100 ? s.Size : null, Combat = s.Combat?.Copy(),
             };
         foreach (var e in Effects.Where(e => e.Look != null))
             db.Effects[GameDatabase.Key(e.Id)] = new GameDatabase.EffectLook { Look = e.Look.Data(EffectPicture(e.Id)) };
@@ -611,11 +614,11 @@ public sealed class GameSprites
         Effects.Select(e => e.Look?.Clone()).ToArray(),
         Gloves?.ToArray(), PrizePacks?.ToArray(), System.Text.Json.JsonSerializer.Serialize(Start), ShopPrices?.ToArray(), MagicCosts?.ToArray(),
         new Dictionary<int, string>(Prizes), new Dictionary<int, (string, double?)>(Music), new Dictionary<int, string>(Sounds),
-        new Dictionary<string, (int, int, bool)>(Hud), System.Text.Json.JsonSerializer.Serialize(World), WeaponDamages?.ToArray(), System.Text.Json.JsonSerializer.Serialize(Limits), System.Text.Json.JsonSerializer.Serialize(Shops), System.Text.Json.JsonSerializer.Serialize(More), System.Text.Json.JsonSerializer.Serialize(VariantsData()), Variants.ToDictionary(v => v.Variant, v => v.Look?.Clone()), Json());
+        new Dictionary<string, (int, int, bool)>(Hud), System.Text.Json.JsonSerializer.Serialize(World), WeaponDamages?.ToArray(), System.Text.Json.JsonSerializer.Serialize(Limits), System.Text.Json.JsonSerializer.Serialize(Shops), System.Text.Json.JsonSerializer.Serialize(More), System.Text.Json.JsonSerializer.Serialize(VariantsData()), Variants.ToDictionary(v => v.Variant, v => v.Look?.Clone()), CombatJson(), Json());
 
     private sealed record Snap((int H, int D, int P, LookModel Look, string Name, int[] Colors, int Speed, int Size)[] Sprites, LookModel[] Effects, int[] Gloves, int[] Packs, string Start,
         int[] Prices, int[] Costs, Dictionary<int, string> Prizes, Dictionary<int, (string, double?)> Music, Dictionary<int, string> Sounds,
-        Dictionary<string, (int, int, bool)> Hud, string World, int[] Weapons, string Limits, string Shops, string More, string Variants, Dictionary<int, LookModel> VariantLooks, string Json);
+        Dictionary<string, (int, int, bool)> Hud, string World, int[] Weapons, string Limits, string Shops, string More, string Variants, Dictionary<int, LookModel> VariantLooks, string Combat, string Json);
 
     /// <summary>Whether two snapshots hold the same.</summary>
     public static bool Same(object a, object b) => ((Snap)a).Json == ((Snap)b).Json;
@@ -623,6 +626,7 @@ public sealed class GameSprites
     public void Restore(object snap)
     {
         var s = (Snap)snap;
+        RestoreCombat(s.Combat);
         for (int i = 0; i < All.Count && i < s.Sprites.Length; i++)
         {
             var (h, d, p, look, name, colors, speed, size) = s.Sprites[i];

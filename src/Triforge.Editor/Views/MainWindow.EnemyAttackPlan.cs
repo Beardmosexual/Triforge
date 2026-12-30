@@ -66,7 +66,7 @@ internal sealed class EnemyAttackPlanEditor : Grid
     private bool _filling, _scrubbing, _onlyPhase;
     private int _selected;
 
-    public EnemyAttackPlanEditor(EventWindow window, EnemyAttackPlan plan, List<int> numbers, List<(int, string)> targets)
+    public EnemyAttackPlanEditor(EventWindow window, EnemyAttackPlan plan, List<int> numbers, List<(int, string)> targets, bool definition = false)
     {
         _window = window; Plan = plan; _numbers = numbers; _targets = targets;
         Margin = new Thickness(18, 4, 18, 6); ColumnSpacing = 14;
@@ -78,15 +78,19 @@ internal sealed class EnemyAttackPlanEditor : Grid
         void Setting(int column, Control control) { Grid.SetColumn(control, column); settings.Children.Add(control); }
         _name = new TextBox { Name = "AttackPlanName", Text = Plan.Name };
         _name.TextChanged += (_, _) => { Plan.Name = _name.Text ?? ""; Changed(false); };
-        Setting(0, Field("Attack plan name", _name));
-        Setting(1, Field("Enemy", _window.Choice(targets, numbers[0], v => numbers[0] = v)));
+        var nameField = Field("Attack plan name", _name);
+        if (definition) Grid.SetColumnSpan(nameField, 2);
+        Setting(0, nameField);
+        if (!definition) Setting(1, Field("Enemy", _window.Choice(targets, numbers[0], v => numbers[0] = v)));
         var repeats = _window.Number(plan.Loops, 0, 99, v => { Plan.Loops = v; Changed(); }); repeats.Name = "AttackPlanLoops";
         Setting(2, Field("Cycles (0 = repeat)", repeats));
         var take = new CheckBox { Name = "AttackPlanControlsActor", Content = "Control enemy movement", IsChecked = plan.ControlsActor };
         take.IsCheckedChanged += (_, _) => { Plan.ControlsActor = take.IsChecked == true; Changed(); };
         var wait = new CheckBox { Name = "AttackPlanWait", Content = "Wait for plan to finish", IsChecked = numbers[1] != 0 };
         wait.IsCheckedChanged += (_, _) => { numbers[1] = wait.IsChecked == true ? 1 : 0; Changed(false); };
-        Setting(3, new StackPanel { Children = { take, wait } });
+        var controlSettings = new StackPanel { Children = { take } };
+        if (!definition) controlSettings.Children.Add(wait);
+        Setting(3, controlSettings);
         Setting(4, Field("Range (0 = any)", _window.Number(plan.Range, 0, 4096, v => { Plan.Range = v; Changed(); })));
         var left = new DockPanel(); Grid.SetRow(left, 1);
         var top = new StackPanel { Spacing = 7 };
