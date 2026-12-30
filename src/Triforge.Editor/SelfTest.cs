@@ -277,6 +277,7 @@ internal static partial class SelfTest
             if (Environment.GetCommandLineArgs().Contains("--storystudio")) StoryStudioTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--storyblank")) StoryBlankTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--enemystudio")) EnemyStudioTest(w, folder, assets, Log);
+            if (Environment.GetCommandLineArgs().Contains("--spritesheet")) SpriteSheetTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--enemyactions")) EnemyActionsTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--enemyplans")) EnemyAttackPlansTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--enemycombatlibrary")) EnemyCombatLibraryTest(w, folder, assets, Log);
