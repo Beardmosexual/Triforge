@@ -110,7 +110,12 @@ public sealed partial class MainWindow
                 ? NewQuick(QuickEvents[brush.Value - 1].Kind, cell.X, cell.Y)
                 : NewScript(cell.X, cell.Y));
             var created = _events.FirstOrDefault(e => made != null && Equals(e.Source, made));
-            if (created != null) FocusMapEvent(created, false);
+            if (created != null)
+            {
+                _eventCatalog = false;
+                _search.Text = "";
+                FocusMapEvent(created, false);
+            }
         }
         finally { _eventCreationPending = false; BuildPalette(); }
     }
@@ -152,7 +157,7 @@ public sealed partial class MainWindow
                     Margin = new Thickness(0, 0, 0, 4), Padding = new Thickness(8) };
                 button.Click += (_, _) => FocusMapEvent(ev);
                 button.DoubleTapped += (_, e) => { if (HasEventWindow(ev)) CampaignAction = EditEvent(ev); e.Handled = true; };
-                ToolTip.SetTip(button, "Click to find and inspect. Double-click to edit.");
+                ToolTip.SetTip(button, HasEventWindow(ev) ? "Click to find and inspect. Double-click to edit." : "Click to find and inspect this map object.");
                 _eventRows.Add((ev, button)); _paletteHost.Children.Add(button);
             }
         }

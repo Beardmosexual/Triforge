@@ -76,11 +76,15 @@ internal static partial class SelfTest
             Check(Words(win, "for an adventure.") && Words(win, "The path leads to the next map."), "dialogue shows every authored line rather than only the first line");
             win.TestOk();
         };
+        Click(FindControl<ToggleButton>("MapEventCatalog"));
+        w.GetVisualDescendants().OfType<TextBox>().Single(b => b.Watermark as string == "Find tiles and objects…").Text = "Octorok";
+        Settle();
         w.BeginEventPlacement(person);
         Pump(w.Put(new(MainWindow.PlaceKind.Script, person, "Person"), new PixelPoint(8, 8))); Settle();
         w.TestEventWindow = null; w.TestPickCommand = null; w.TestCommandWindow = null;
         string created = w.BookModel.ToJson();
         Check(!w.EventPlacementActive && w.ChosenEventTitle == "Person" && w.BookModel.Events.Last().Pages[0].Commands.Count == 2, "Done returns to the newly created event in selection mode");
+        Check(FindControl<ToggleButton>("MapEventBrowse").IsChecked == true, "creating from a filtered catalog returns to the map event list");
         Check(Rows().Any(b => b.Tag is MapEvent { Title: "Person" } && b.IsChecked == true), "the newly created event appears selected in the browser");
         Pump(w.UndoStep(true)); Settle();
         Check(w.BookModel.ToJson() == before && !Rows().Any(b => b.Tag is MapEvent { Title: "Person" }), "one undo removes the complete new event and refreshes the list");
