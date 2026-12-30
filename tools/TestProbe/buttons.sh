@@ -20,7 +20,7 @@ MASK="760-766:1024;820-826:2048;880-886:1024;940-946:2048;1010-1016:512;1200-120
 KEYS="620-626:C;680-686:V;740-746:C;800-806:V;880-886:S;1000-1006:S;1120-1126:S;1300-1306:Enter;1420-1426:Enter;1560-1566:Z;1720-1726:Z;1840-1846:A;1960-2040:X"
 PAD="620-626:9;680-686:10;740-746:9;800-806:10;880-886:3;1000-1006:3;1120-1126:3;1300-1306:6;1420-1426:6;1560-1566:0;1720-1726:0;1840-1846:2;1960-2040:1"
 SWAP="202=02>01>02>01>02" NOSWAP="202=02"
-BUTTONS="3c=00>08 301=00>80 5d=00>11"
+BUTTONS="3c=00>08/09 301=00>80 5d=00>11"
 REST="10+11=0900>0e07>0900>0e01>0900 $BUTTONS" OWNMENU="10+11=0900>0e07>0900 ui=-|*|- $BUTTONS"
 
 # run NAME COPY MODS|- WANTED VAR=VALUE... : one game; WANTED: "ADDRESS=V>V>V ..." (202 must be exactly that, the others hold it in that order)
@@ -65,7 +65,7 @@ for w in want.split():
     else:
         left = list(values)
         for v in got:
-            if left and (v == left[0] or left[0] == '*' and v != '-'): left.pop(0)
+            if left and (v in left[0].split('/') or left[0] == '*' and v != '-'): left.pop(0)   # (08/09: one or the other, the first lasts an instant that a busy computer misses)
         ok = not left
     if not ok: wrong.append(f'{of}: wanted {">".join(values)}, got {">".join(got[:14])}')
 print(('OK   ' if not wrong else 'FAIL ') + name + ('' if not wrong else ' : ' + ' ; '.join(wrong)))

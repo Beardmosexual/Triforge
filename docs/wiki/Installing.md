@@ -68,8 +68,8 @@ tar -xzf Triforge-<version>-linux-x64.tar.gz
 
 ### On a Linux ARM device
 
-For a computer or a handheld whose **Linux** runs on a 64-bit ARM processor (`uname -m` says `aarch64`). It is on trial: it was only
-tried in a simulated ARM system, never on a real device, so nobody can say yet how fast it is. On Android, take the `.apk` instead.
+For a computer or a handheld whose **Linux** runs on a 64-bit ARM processor (`uname -m` says `aarch64`). A player installed it and plays with it on a
+Retroid Pocket 6 with ArmadaOS. It is still on trial: no other device was tried. On Android, take the `.apk` instead.
 
 Open `Triforge-<version>-linux-arm64.flatpak` with the software center, or type:
 
@@ -203,11 +203,12 @@ the few other devices in the same case.
 - It is on trial: it has not been tried on every device, and what it is made with is no longer looked after for 32-bit systems. It may stop at a later
   version.
 - It is slow. In the profile's options, choose the **Fast** graphics; the HD effects are too much for it. On a Fire TV Cube, a player measured 38 to 50 pictures a second that way.
-- **What a player saw on other TVs and boxes**:
+- **What James Lovelace saw on other TVs and boxes**:
 
   | Device | Result |
   |---|---|
   | Toshiba Fire TV, 65 inches (Fire OS 8.1.8.5), version 1.11 | The game plays, with no mod and no HD effect. The sound crackles at times. |
+  | An older Toshiba Fire TV (Fire OS 7), version 1.11 | Plays badly, and the sound crackles, with everything at its lowest. |
   | Sony Bravia TV of 2022 (Android 14), Chromecast HD, version 1.10 | It installs and plays, very slowly, with everything at its lowest. |
   | Fire TV Stick (Fire OS 7), version 1.10 | Too slow to play. |
 

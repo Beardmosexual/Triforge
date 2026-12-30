@@ -61,6 +61,9 @@ Randomizer, Hyrule Below, and Item Map and Checklist.
 With Living World, the endless night of the Dark World starts switched off, as the Dark World is a full world of its own here. You can
 turn it on in the mod's options.
 
+With Dynamic Controller Prompts, the button icons of the item menu and the status display start switched off: they are drawn over pieces
+that are something else here, the frame of the menu and the digits. Its buttons in the dialogues stay.
+
 ## What is different
 
 - The status display, the item menu, the names of the places, the songs, the bosses and the ending are those of Parallel Worlds.
