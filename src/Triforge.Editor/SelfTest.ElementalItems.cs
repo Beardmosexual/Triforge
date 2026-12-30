@@ -126,6 +126,7 @@ internal static partial class SelfTest
                 Check(w.BookModel.Events.Any(e => e.Name == "Chest · " + names[index] &&
                     e.Pages[0].Commands.Any(c => c.Op == "ownitem" && c.Arg(0) == ids[index])), $"a playable map chest awards {names[index]}");
             }
+            int partsId = AuthorItemParts(w, folder, Check);
             w.World.Name = "Element practice";
             w.World.Map(field).Name = "Element practice";
             w.World.Start = new BookStart { Map = field, X = 15, Y = 14 };
@@ -133,6 +134,11 @@ internal static partial class SelfTest
             Pump(w.Put(new(MainWindow.PlaceKind.Sprite, (int)SpriteId.Octorok, "Octorok"), new PixelPoint(22, 20))); Settle();
             Check(w.Save(), "the elemental items and their map rewards save");
             var saved = GameDatabase.Read(w.DataPath).OwnItems;
+            var assembled = saved.Single(i => i.Id == partsId);
+            Check(assembled.Parts is { Stroke: ItemStroke.Thrust, StrokeReach: 36, Deflect: true, Hearts: 1, Magic: 5, GatherRadius: 34, WieldIcon: true } &&
+                assembled.Parts.Terrain.HasFlag(ToolWork.Rocks) && assembled.Effect is { Picture: CastPicture.Custom, UseSpriteColors: true } &&
+                assembled.Magic == 2 && File.Exists(Path.Combine(Path.GetDirectoryName(w.DataPath), "zelda3_database", assembled.Icon)),
+                "the assembled item saves its game sprite, terrain and combat parts, cast art and one magic cost");
             Check(ids.All(id => saved.Single(it => it.Id == id) is { Does: "effect", Effect: not null }), "all five database definitions load from disk");
             var petal = saved.Single(it => it.Id == ids[4]).Effect;
             var restored = ItemEffectArt.Strip(petal);
@@ -157,12 +163,24 @@ internal static partial class SelfTest
                         Check(FindControl<ComboBox>(win, "EffectShape").SelectedIndex == (int)ItemCast.Beam, "copying another item loads its complete form into a separate draft");
                         win.TestCancel();
                     };
-                    Click(FindControl<Button>(db, "DesignItemEffect")); db.Close();
+                    Click(FindControl<Button>(db, "DesignItemEffect"));
+                    db.TestSelectOwnItem(partsId); Settle();
+                    db.TestItemParts = win =>
+                    {
+                        win.Show(); Settle();
+                        Check(FindControl<NumericUpDown>(win, "PartGatherRadius").Value == 34 &&
+                            FindControl<CheckBox>(win, "PartGroundRocks").IsChecked == true &&
+                            FindControl<CheckBox>(win, "UsePartGameSprite").IsChecked == false,
+                            "reopening the assembled item restores its editable parts and preserves its saved icon by default");
+                        win.TestCancel();
+                    };
+                    Click(FindControl<Button>(db, "EditItemParts")); Pump(db.PendingItemParts);
+                    db.Close();
                 };
                 Pump(fresh.EditDatabase("Items", 0)); Settle();
             }
             finally { fresh.Close(); }
-            var play = GameEngine.Run(() => PlayElementalItems(w.DataPath, field, ids, folder, !w.EmptyProject)); Pump(play);
+            var play = GameEngine.Run(() => PlayElementalItems(w.DataPath, field, ids, partsId, folder, !w.EmptyProject)); Pump(play);
             foreach (var (ok, message) in play.Result) log($"ENGINE {(ok ? "ok" : "failed")} {message}");
             foreach (var (ok, message) in play.Result) Check(ok, message);
         }
@@ -170,7 +188,7 @@ internal static partial class SelfTest
         log($"Elemental items: {checks} passed");
     }
 
-    private static List<(bool Ok, string Message)> PlayElementalItems(string assets, int field, List<int> ids, string folder, bool nativeMaps)
+    private static List<(bool Ok, string Message)> PlayElementalItems(string assets, int field, List<int> ids, int partsId, string folder, bool nativeMaps)
     {
         var snapshot = ZeldaRtl.CaptureState();
         var runner = MapEventRunner.Instance;
@@ -179,9 +197,10 @@ internal static partial class SelfTest
         void Frame(Buttons buttons = Buttons.None)
         {
             GraphicsRegistry.Instance.BeginFrame();
+            LinkMoves.BeforeFrame();
             ZeldaRtl.RunFrame((int)runner.Filter(buttons, previous)); previous = buttons;
             ModItemRegistry.Instance.AfterFrame();
-            ToolRunner.AfterFrame(); ItemEffectRunner.AfterFrame();
+            WeaponRunner.AfterFrame(); ToolRunner.AfterFrame(); ItemEffectRunner.AfterFrame();
             runner.AfterFrame(); TextRegistry.Instance.AfterFrame(); GraphicsRegistry.Instance.SortForDrawing();
         }
         void Frames(int n) { for (int i = 0; i < n; i++) Frame(); }
@@ -304,6 +323,8 @@ internal static partial class SelfTest
             Game.Link.Floor = Game.Link.Floor == 0 ? 1 : 0;
             ItemEffectRunner.AfterFrame();
             results.Add((ItemEffectRunner.Count == 0, "leaving the cast's floor clears its remaining visuals and hits"));
+            Game.Link.Floor = Game.Link.Floor == 0 ? 1 : 0;
+            TestItemPartsInGame(partsId, ids[0], results, Stand, Equip, Frame, Frames, Capture, ox, oy);
             if (nativeMaps)
             {
                 Game.World.ModWorlds.Warp(null, 0x2c, 13, 24);
@@ -314,7 +335,7 @@ internal static partial class SelfTest
                     "the same saved item also casts directly on an original game area"));
             }
         }
-        finally { ItemEffectRunner.Clear(); foreach (int id in ids) ProjectItems.Give(id, false); runner.Use(new()); ZeldaRtl.RestoreState(snapshot); }
+        finally { ItemEffectRunner.Clear(); foreach (int id in ids.Append(partsId)) ProjectItems.Give(id, false); runner.Use(new()); ZeldaRtl.RestoreState(snapshot); }
         return results;
     }
 }

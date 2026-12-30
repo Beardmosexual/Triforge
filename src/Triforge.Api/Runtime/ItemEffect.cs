@@ -12,6 +12,8 @@ public sealed class ItemEffect
     public ItemCast Shape { get; set; }
     public CastPicture Picture { get; set; }
     public string SpriteStrip { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseSpriteColors { get; set; }
     public bool Particles { get; set; } = true;
     public int Range { get; set; } = 96;
     public int Speed { get; set; } = 4;

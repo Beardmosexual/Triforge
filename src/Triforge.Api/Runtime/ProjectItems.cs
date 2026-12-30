@@ -29,8 +29,12 @@ internal static class ProjectItems
         public string Label = "", Does = "", IconFile;
         public int Magic, Common;
         public ItemEffect Effect;
+        public ItemParts Parts;
         internal ModImage CastArt;
         private ModImage _icon;
+        private ModWeapon _weapon;
+        private Tool _groundTool;
+        private static readonly Tool Gather = new(null, "item-gather", "Gather") { Works = ToolWork.Collect };
 
         public override string Id => $"Own{Number}";
         public override string Name => Label;
@@ -47,10 +51,11 @@ internal static class ProjectItems
 
         public override void Use(ItemUse use)
         {
+            bool afterHook = Parts is { Stroke: not ItemStroke.None } && Does == "effect" && Effect?.Shape == ItemCast.Hook;
             switch (Does)
             {
                 case "effect":
-                    if (Effect != null) ItemEffectRunner.Cast(this, use);
+                    if (Effect != null) ItemEffectRunner.Cast(this, use, afterHook ? Strike : null);
                     break;
                 case "arrow": Game.Effects.ShootArrowWithoutBow(); break;
                 case "bomb": Game.Effects.PlaceBomb(); break;
@@ -60,6 +65,29 @@ internal static class ProjectItems
                 case "blast": Game.Effects.BigBlast(use.X + 8 + use.StepX * 24, use.Y + 8 + use.StepY * 24); break;
                 case "common": MapEventRunner.Instance.RunCommon(Common); break;
             }
+            if (Parts == null) return;
+            if (Parts.Terrain != ToolWork.None)
+            {
+                _groundTool ??= new Tool(null, $"item-ground-{Number}", Name) { Works = Parts.Terrain };
+                _groundTool.UseAhead(Game.Link, ahead: 16, reach: Parts.WorkRadius);
+            }
+            if (Parts.GatherRadius > 0) Gather.Use(use.X + 8, use.Y + 8, Parts.GatherRadius, Game.Link.Floor, Game.Link);
+            if (Parts.Hearts > 0 && Game.Link.Health < Game.Link.MaxHealth) Game.Link.Heal(Parts.Hearts * 8);
+            if (Parts.Magic > 0) Game.Link.Magic += Parts.Magic;
+            if (!afterHook && Parts.Stroke != ItemStroke.None) Strike();
+        }
+
+        private void Strike()
+        {
+            if (_weapon == null)
+            {
+                _weapon = WeaponRegistry.Instance.Add(s_owner, $"item-stroke-{Number}", Name);
+                _weapon.Breaks = false;
+                _weapon.Image = Parts.WieldIcon ? Icon : null;
+                if (Does == "effect" && Effect != null) _weapon.Element = Game.Elements.Find(Effect.Element);
+                _weapon.Strokes.Add(Parts.MakeStroke());
+            }
+            _weapon.Strike();
         }
     }
 

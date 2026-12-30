@@ -14,6 +14,7 @@ internal sealed class ItemCastMotion
         public bool Finished;
     }
     public ItemEffect Effect { get; }
+    public ItemEffectArt.Motif Art { get; }
     public readonly Ray[] Rays;
     public readonly double X, Y;
     public int Age { get; private set; }
@@ -23,6 +24,7 @@ internal sealed class ItemCastMotion
     public ItemCastMotion(ItemEffect effect, double x, double y, double angle)
     {
         Effect = effect;
+        Art = ItemEffectArt.Colors(effect);
         (X, Y) = (x, y);
         Rays = new Ray[effect.RayCount];
         for (int i = 0; i < Rays.Length; i++)
@@ -65,7 +67,7 @@ internal static class ItemCastDrawing
     public static void Draw(ItemCastMotion motion, Line line, Stamp stamp)
     {
         var e = motion.Effect;
-        var art = ItemEffectArt.Find(e.Element);
+        var art = motion.Art;
         double opacity = Math.Max(0.1, 1 - motion.Fade / (e.Shape == ItemCast.Beam ? 14.0 : 7.0));
         for (int rayIndex = 0; rayIndex < motion.Rays.Length; rayIndex++)
         {
@@ -142,9 +144,8 @@ internal static class ItemCastDrawing
         }
     }
 
-    public static void Hook(ItemEffect effect, int age, double x, double y, double headX, double headY, Line line, Stamp stamp)
+    public static void Hook(ItemEffect effect, ItemEffectArt.Motif art, int age, double x, double y, double headX, double headY, Line line, Stamp stamp)
     {
-        var art = ItemEffectArt.Find(effect.Element);
         double dx = headX - x, dy = headY - y, length = Math.Sqrt(dx * dx + dy * dy);
         line(x, y, headX, headY, 2, art.Body, 0.8);
         if (effect.Particles && length > 0.01)
