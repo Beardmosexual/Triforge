@@ -499,12 +499,13 @@ public class PixelGrid : Control
                 return true;
             }
             if (_pressed || _swallow || _panning) return true;
-            if (button == MouseButton.Right && !RightPicks)
+            bool pick = RightPicks || PaintDraft != null;
+            if (button == MouseButton.Right && !pick)
             {
                 if (CellAt(p) is { } rc) { _hover = rc; ContextAt?.Invoke(rc, p); }
                 return false;
             }
-            if (button != MouseButton.Left && !(button == MouseButton.Right && RightPicks)) return false;
+            if (button != MouseButton.Left && !(button == MouseButton.Right && pick)) return false;
         }
         else if (button is not (MouseButton.Left or MouseButton.Right)) return false;
         if (CellAt(p) is not { } c) return false;

@@ -901,13 +901,20 @@ public sealed partial class MainWindow : Window
         if (t != PaintTool.Pencil || _brushPiece != null || _placing != null || _templateBrush != null || _doorBrush) ActiveGroup = null;
         if (t is PaintTool.Rectangle or PaintTool.Ellipse or PaintTool.Fill or PaintTool.Eraser or PaintTool.Terrain or PaintTool.Surface) _placing = null;
         if (t != PaintTool.Select && _band != null) { _band = null; _map.Band = null; }
-        if (t != PaintTool.Pencil) { _doorBrush = false; _templateBrush = null; }
+        if (_doorBrush && (t != PaintTool.Pencil || _placing != null || _brushPiece != null || _templateBrush != null))
+        {
+            _doorBrush = false;
+            _map.Floating = null;
+            ShowRoomBoxes();
+        }
+        if (t != PaintTool.Pencil) _templateBrush = null;
         if (t != PaintTool.Select)
         {
             ForgetInspectCell();
             if (_inspectDock.IsVisible && _tab == SideTab.Edit) HideInspector(false);
         }
         _tool = t;
+        _map.RightPicks = !EventsOn && !InRoomObjects && t != PaintTool.Select;
         SurfacePicker.IsVisible=t==PaintTool.Surface;
         if (_layer != EditLayer.Events) _lastDrawTool = t;
         foreach (var (k, b) in _toolButtons) b.IsChecked = k == t;
@@ -1096,7 +1103,13 @@ public sealed partial class MainWindow : Window
         {
             if (e.Key == Key.Escape && _browser.IsVisible) { CloseBrowser(); e.Handled = true; return; }
             if (e.Key == Key.Escape && PlanOn) { ClosePlan(); e.Handled = true; return; }
-            if (e.Key == Key.Escape) { if (ActiveGroup != null) SetTool(PaintTool.Select); _placing = null; _templateBrush = null; _doorBrush = false; ClearSelection(); if (EventsOn) SetTool(PaintTool.Select); ShowGuides(); UpdateGhost(); UpdateHint(); e.Handled = true; return; }
+            if (e.Key == Key.Escape)
+            {
+                bool cancelPlacement = EventsOn || ActiveGroup != null || _doorBrush || _placing != null || _templateBrush != null || InRoomObjects && _brushPiece != null;
+                _placing = null; _templateBrush = null;
+                if (cancelPlacement) { _brushPiece = null; SetTool(PaintTool.Select); _state.Text = "Placement cancelled."; }
+                ClearSelection(); ShowGuides(); UpdateGhost(); UpdateHint(); e.Handled = true; return;
+            }
             if (TerrainTools && e.Key == Key.T && (CanPaint || InRoomObjects) && !EventsOn) { StartPaint(); e.Handled = true; return; }
             if (TerrainTools && e.Key == Key.J && InRoomObjects && !EventsOn) { _ = CaptureGroup(); e.Handled = true; return; }
             if (TerrainTools && e.Key == Key.J && CanPaint && !EventsOn) { _ = BuildBrush(); e.Handled = true; return; }

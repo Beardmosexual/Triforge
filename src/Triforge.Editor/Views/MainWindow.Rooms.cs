@@ -512,9 +512,9 @@ public sealed partial class MainWindow
 
     private static int Clamp(int v, int max) => Math.Clamp(v, 0, max);
 
-    private void PutPiece(PixelPoint c)
+    private void PutPiece(PixelPoint c, RoomPiece piece = null)
     {
-        var p = _brushPiece;
+        var p = piece ?? _brushPiece;
         int layer = Math.Max(_roomLayer, 0);
         // the picture's top left where the mouse is: the object's place is its picture's place less its offset
         int x = c.X - p.X0, y = c.Y - p.Y0;

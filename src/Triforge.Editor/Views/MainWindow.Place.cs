@@ -22,13 +22,16 @@ namespace Triforge.Editor.Views;
 public sealed partial class MainWindow
 {
     /// <summary>A thing put by a click (not tiles): what it is and its value (a sprite's type, a secret's code...).</summary>
-    public enum PlaceKind { Sprite, Secret, Entrance, Hole, WayOut, Script, Chest, Pot, Block, Torch, Grave, Whirlpool, Flute, RewardChest, InventoryChest, DungeonTrap }
+    public enum PlaceKind { Sprite, Secret, Entrance, Hole, WayOut, Script, Chest, Pot, Block, Torch, Grave, Whirlpool, Flute, RewardChest, InventoryChest, DungeonTrap, WallDoor, RoomPiece }
 
-    public sealed record PlaceBrush(PlaceKind Kind, int Value, string Name);
+    public sealed record PlaceBrush(PlaceKind Kind, int Value, string Name)
+    {
+        internal RoomPiece Piece { get; init; }
+    }
 
     private PlaceBrush _placing;
     private readonly StackPanel _editHost = new() { Spacing = 6, Margin = new Thickness(10, 10, 10, 12) };
-    private readonly TextBox _search = new() { Classes = { "search" }, Watermark = "Find tiles and objects...", Margin = new Thickness(0, 6, 0, 4) };
+    private readonly TextBox _search = new() { Classes = { "search" }, Watermark = "Find tiles and objects...", Margin = new Thickness(10, 3, 10, 3) };
     private readonly HashSet<string> _closedFamilies = new() { "Bosses", "Traps", "Things", "Secrets" };
     private readonly List<Recent> _recent = new();
     private (MapKind, int)? _paletteFor;
@@ -47,11 +50,13 @@ public sealed partial class MainWindow
         bool sameMap = _open != null && _paletteFor == (_open.Kind, _open.Id);
         var offset = _paletteScroll.Offset;
         _paletteHost.Children.Clear();
+        _doorThumbnails.Clear();
         _eventRows.Clear();
         _sections.Clear();
         _objectButtons.Clear();
         _objectSpots.Clear();
-        _paletteHost.Children.Add(_search);
+        _pinnedEvents.Child = null;
+        _pinnedEvents.IsVisible = false;
         if (_open == null || _openPicture == null) return;
         _paletteFor = (_open.Kind, _open.Id);
         string find = _search.Text?.Trim() ?? "";
@@ -59,11 +64,18 @@ public sealed partial class MainWindow
         bool area = OpenPaints, field = _open.Kind == MapKind.Field;
 
         bool events = _layer == EditLayer.Events;
-        if (room && CanEditEvents && find.Length == 0 && !(events && _trapCatalog)) _paletteHost.Children.Add(DungeonKit());
-        _search.Watermark = events && !_eventCatalog ? "Find an event on this map…" : "Find tiles and objects…";
+        if (room && !events) AddDoorPalette(find);
+        if (room && CanEditEvents && find.Length == 0 && (!events || _eventCatalog && !_trapCatalog)) _paletteHost.Children.Add(DungeonKit());
+        _search.Watermark = events && !_eventCatalog ? "Find an event on this map…" : room && !events ? "Find room pieces, doors, stairs…" : "Find tiles and objects…";
         if (events)
         {
-            _paletteHost.Children.Insert(0, EventPaletteHeader());
+            var header = EventPaletteHeader();
+            if (_compactPalette) _paletteHost.Children.Insert(0, header);
+            else
+            {
+                _pinnedEvents.Child = header;
+                _pinnedEvents.IsVisible = true;
+            }
             if (_trapCatalog)
             {
                 _search.Watermark = "Find a trap…";
@@ -78,11 +90,12 @@ public sealed partial class MainWindow
             if (!_eventCatalog)
             {
                 BuildMapEventBrowser(find);
+                if (room && CanEditEvents && find.Length == 0) _paletteHost.Children.Add(DungeonKit());
                 _paletteScroll.Offset = sameMap ? offset : default;
                 return;
             }
         }
-        if (TerrainTools && !events && (area || room))
+        if (TerrainTools && !events && (area || room) && find.Length == 0)
         {
             if (room) _paletteHost.Children.Add(ShapeButton());
             if(room)
@@ -94,10 +107,10 @@ public sealed partial class MainWindow
                 if(HasHomeLinks(_open.Id))_paletteHost.Children.Add(HomeNavigation(_open.Id));
             }
         }
-        if (TerrainTools && area && !events) _paletteHost.Children.Add(BrushControls());
-        if (room && !events)
+        if (TerrainTools && area && !events && find.Length == 0) _paletteHost.Children.Add(BrushControls());
+        if (room && !events && find.Length == 0)
         {
-            var connect = new Button { Content = "Connect on map", Name = "ConnectRoomObjects",
+            var connect = new Button { Content = "Connect puzzle objects…", Name = "ConnectRoomObjects",
                 HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(4,0,4,4) };
             connect.Click += (_,_) =>
@@ -106,7 +119,7 @@ public sealed partial class MainWindow
             };
             _paletteHost.Children.Add(connect);
         }
-        if (TerrainTools && room && !events) _paletteHost.Children.Add(RoomBrushControls());
+        if (TerrainTools && room && !events && find.Length == 0) _paletteHost.Children.Add(RoomBrushControls());
         // the things used lately (this layer's, this kind of map's)
         var recent = _recent.Where(r => r.Room == room && (r.Key.StartsWith("o:") || r.Key.StartsWith("p:")) != events && Matches(r.Name, find)).Take(5).ToList();
         if (recent.Count > 0)
@@ -123,7 +136,7 @@ public sealed partial class MainWindow
             var pass = new Button { Content = "★ / ■  Passage of the tiles chosen", HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(8, 2, 8, 6) };
             pass.Click += (_, _) => ToggleUpperSolid();
             ToolTip.SetTip(pass, "In the upper layer Link passes under a tile (★: a tree top, a roof) unless it is made to stop him (■). The map marks those in red.");
-            _paletteHost.Children.Add(new TextBlock { Text = "Drawn over Link. Right click on the map: take its upper tiles.", TextWrapping = TextWrapping.Wrap, Foreground = Ui.Muted, FontSize = 12, Margin = new Thickness(10, 2, 10, 4) });
+            _paletteHost.Children.Add(new TextBlock { Text = "Drawn over Link. Right-drag while drawing to sample upper tiles.", TextWrapping = TextWrapping.Wrap, Foreground = Ui.Muted, FontSize = 12, Margin = new Thickness(10, 2, 10, 4) });
             _paletteHost.Children.Add(pass);
         }
         if (area && !events)
@@ -174,7 +187,7 @@ public sealed partial class MainWindow
             // the lower layer of a room: its layer 1 or its layer 2 (the upper one is its layer 3, on top)
             if (_layer == EditLayer.Lower && find.Length == 0)
             {
-                var seg = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, Margin = new Thickness(8, 2, 8, 6) };
+                var seg = new StackPanel { Name = "RoomLayers", Orientation = Orientation.Horizontal, Spacing = 3, Margin = new Thickness(8, 2, 8, 6) };
                 foreach (var (l, text, tip) in new[] { (0, "Floor & walls", "The room's layer 1: its floor and walls"), (1, "Layer 2", "The room's layer 2: " + LayerTip(1).Replace("Layer 2 · ", "")) })
                 {
                     var b = new ToggleButton { Content = text, Classes = { "pill" }, IsChecked = _roomLowerLayer == l, FontSize = 12 };
@@ -188,20 +201,15 @@ public sealed partial class MainWindow
             // the pieces of this room's style (the game's rooms with its graphics use them), by heading; then the others
             foreach (var kind in RoomLook.Kinds)
             {
-                var list = _pieces.Where(p => p.Here && p.Kind == kind).ToList();
+                var list = _pieces.Where(p => p.Here && p.Kind == kind && !DoorPiece(p)).ToList();
                 if (list.Count == 0) continue;
                 bool all = Matches(kind, find);
                 AddFamily(kind, Color.Parse("#c98a5a"), list.Where(p => all || PieceMatches(p, find)).Select(p => (Control)PieceButton(p)).ToList());
             }
-            AddFamily(kOtherStyles, Color.Parse("#8a7a6a"), _pieces.Where(p => !p.Here && PieceMatches(p, find)).Select(p => (Control)PieceButton(p)).ToList(), closedFirst: true);
+            AddFamily(kOtherStyles, Color.Parse("#8a7a6a"), _pieces.Where(p => !p.Here && !DoorPiece(p) && PieceMatches(p, find)).Select(p => (Control)PieceButton(p)).ToList(), closedFirst: true);
             var shape = _ro.Get(_open.Id);
             bool extraRoom = _ro.IsExtra(_open.Id);
             var things = new List<Control>();
-            if (Matches("Door", find))
-            {
-                var door = Tile(Ui.Badge(Ui.Door, Ui.KindEntrance, 38), "Door: click near a wall, it goes to the nearest of the game's places (its type in pictures: double click it)", ChooseDoorBrush, _doorBrush && _tool == PaintTool.Pencil);
-                things.Add(door);
-            }
             void Thing(PlaceKind k, (string, bool) icon, Color c, string name, bool can)
             {
                 if (!Matches(name, find)) return;
@@ -213,7 +221,7 @@ public sealed partial class MainWindow
             Thing(PlaceKind.Pot, Ui.Pot, Ui.KindThing, "Pot (nothing in it: double click it to change)", true);
             Thing(PlaceKind.Block, Ui.Block, Ui.KindThing, extraRoom ? "Pushable block" : $"Pushable block ({_ro.FreeBlocks} free in the game)", RoomPropAvailable(shape, torch: false));
             Thing(PlaceKind.Torch, Ui.Torch, Ui.KindThing, extraRoom ? "Torch" : $"Torch ({_ro.FreeTorches} free in the game)", RoomPropAvailable(shape, torch: true));
-            AddFamily("Doors & things", Ui.KindEntrance, things);
+            AddFamily("Room props", Ui.KindThing, things);
         }
         else if (room)
         {
@@ -225,9 +233,8 @@ public sealed partial class MainWindow
         if (_paletteDim != null) _paletteDim.Opacity = 1;
         ShowLayerButtons();
 
-        if (_paletteHost.Children.Count == 1 && find.Length > 0) _paletteHost.Children.Add(Muted($"Nothing called \"{find}\" here."));
-        if (sameMap) Avalonia.Threading.Dispatcher.UIThread.Post(() => _paletteScroll.Offset = offset, Avalonia.Threading.DispatcherPriority.Background);
-        else _paletteScroll.Offset = default;
+        if (_paletteHost.Children.Count == (events && _compactPalette ? 1 : 0) && find.Length > 0) _paletteHost.Children.Add(Muted($"Nothing called \"{find}\" here."));
+        _paletteScroll.Offset = sameMap ? offset : default;
     }
 
     // the things to hide, as the palette's tiles
@@ -414,7 +421,10 @@ public sealed partial class MainWindow
             SetTool(PaintTool.Pencil);
             Remember(new Recent("p:" + p.Name + p.Family + p.Id + p.Sx + p.Sy, name, true, () => Fitted(bmp, pic.Width, pic.Height), Choose));
         }
-        return Tile(Fitted(bmp, pic.Width, pic.Height), name, Choose, p == _brushPiece && _placing == null);
+        var button = Tile(Fitted(bmp, pic.Width, pic.Height), name, Choose, p == _brushPiece && _placing == null);
+        var brush = new PlaceBrush(PlaceKind.RoomPiece, p.Id, p.Name) { Piece = p };
+        StartPlacementDrag(button, brush);
+        return button;
     }
 
     // a thing put by a click (a door, a sprite, a secret, an event...)
@@ -445,7 +455,13 @@ public sealed partial class MainWindow
         } : art;
         art.HorizontalAlignment = HorizontalAlignment.Center;
         var button = Tile(face, brush.Name, Choose, _placing == brush);
-        if (brush.Kind != PlaceKind.Sprite || !EventsOn) return button;
+        if (brush.Kind != PlaceKind.Sprite || !EventsOn)
+        {
+            if (brush.Kind is PlaceKind.Chest or PlaceKind.Pot or PlaceKind.Block or PlaceKind.Torch or PlaceKind.Script
+                or PlaceKind.Secret or PlaceKind.Entrance or PlaceKind.Hole or PlaceKind.WayOut)
+                StartPlacementDrag(button, brush);
+            return button;
+        }
         if (labeled)
         {
             button.Name = $"MapTrap_{brush.Value:X}";
@@ -552,7 +568,7 @@ public sealed partial class MainWindow
     });
 
     /// <summary>The search box: the palette shows what matches.</summary>
-    private void SearchChanged() => BuildPalette();
+    private void SearchChanged() { _paletteScroll.Offset = default; BuildPalette(); }
 
     // ---------------------------------------------------------------- the Edit tab
 

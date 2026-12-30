@@ -15,6 +15,8 @@ public sealed partial class MainWindow
     private static readonly DataFormat<string> MapPlacementFormat = DataFormat.CreateStringApplicationFormat("triforge-map-placement");
     private sealed record PlacementDrag(string Token, MapNode Map, PlaceBrush Brush);
     private PlacementDrag _placementDrag;
+    private PixelPoint? _dragPreviewCell;
+    private string _beforeDragStatus;
     private bool _placingRewardChest;
 
     private int RoomTrapCount() => _rm.Sprites(_open.Id).Count(s => s.IsOverlord && !s.IsKeyDrop);
@@ -26,6 +28,14 @@ public sealed partial class MainWindow
             tiles.Children.Add(DungeonKitTile(label, icon, kind, 0, help, enabled));
 
         var shape = _ro.Get(_open.Id);
+        if (EventsOn)
+        {
+            var doors = Ui.IconButton(Ui.Door, "Wall doors", "Show wall doors and entrance pieces in Stamp.", ShowDoorTools);
+            doors.Name = "DungeonKitDoors";
+            doors.Padding = new Thickness(6, 4);
+            doors.FontSize = 12;
+            tiles.Children.Add(doors);
+        }
         Add("Chest", Ui.Chest, PlaceKind.RewardChest, "Choose a reward, including a custom inventory item.");
         Add("Pot", Ui.Pot, PlaceKind.Pot, "Place a breakable pot. Edit it on the map to set its contents.");
         Add("Push block", Ui.Block, PlaceKind.Block, "Place a movable block.", RoomPropAvailable(shape, torch: false));
@@ -105,6 +115,7 @@ public sealed partial class MainWindow
 
     private void StartPlacementDrag(Button button, PlaceBrush brush)
     {
+        button.Tag = brush;
         PointerPressedEventArgs press = null;
         Point start = default;
         button.AddHandler(PointerPressedEvent, (_, args) =>
@@ -126,7 +137,7 @@ public sealed partial class MainWindow
             var drag = _placementDrag = new PlacementDrag(Guid.NewGuid().ToString("N"), _open, brush);
             try { await DragDrop.DoDragDropAsync(original, PlacementTransfer(drag), DragDropEffects.Copy); }
             catch (Exception ex) { _state.Text = "Could not drag this object: " + ex.Message; }
-            finally { _placementDrag = null; }
+            finally { ClearDropPreview(); _placementDrag = null; }
         }, RoutingStrategies.Tunnel, handledEventsToo: true);
     }
 
@@ -146,9 +157,13 @@ public sealed partial class MainWindow
         {
             if (_placementDrag is not { } drag || args.DataTransfer.TryGetValue(MapPlacementFormat) != drag.Token) return;
             var cell = _map.CellAt(args.GetPosition(_map));
-            args.DragEffects = CanDropPlacement(drag, cell) ? DragDropEffects.Copy : DragDropEffects.None;
+            bool allowed = CanDropPlacement(drag, cell);
+            args.DragEffects = allowed ? DragDropEffects.Copy : DragDropEffects.None;
+            if (cell is { } target) ShowDropPreview(drag.Brush, target, allowed);
+            else ClearDropPreview();
             args.Handled = true;
         });
+        DragDrop.AddDragLeaveHandler(_map, (_, _) => ClearDropPreview());
         DragDrop.AddDropHandler(_map, (_, args) =>
         {
             if (_placementDrag is not { } drag || args.DataTransfer.TryGetValue(MapPlacementFormat) != drag.Token) return;
@@ -156,16 +171,36 @@ public sealed partial class MainWindow
             bool canDrop = CanDropPlacement(drag, cell);
             args.DragEffects = canDrop ? DragDropEffects.Copy : DragDropEffects.None;
             args.Handled = true;
-            if (canDrop && cell is { } at) _ = Put(drag.Brush, at);
+            ClearDropPreview();
+            if (!canDrop || cell is not { } at) return;
+            if (drag.Brush.Kind == PlaceKind.WallDoor) PutDoor(at, drag.Brush.Value);
+            else if (drag.Brush.Kind == PlaceKind.RoomPiece) PutPiece(at, drag.Brush.Piece);
+            else _ = Put(drag.Brush, at);
         });
     }
 
-    private bool CanDragPlacement(PlaceBrush brush) => CanEditEvents && !_placingRewardChest && _openEventWindow == null
-        && Shapes == null && !_painting
-        && (brush.Kind == PlaceKind.Sprite ? EventsOn && SpritePlacementProblem(brush) == null : InRoomObjects);
+    private bool CanDragPlacement(PlaceBrush brush) => !_placingRewardChest && !_eventCreationPending && _openEventWindow == null
+        && Shapes == null && !_painting && !_committingPaint && !GeneratorsOpen && _openPicture != null
+        && brush.Kind switch
+        {
+            PlaceKind.WallDoor => InRoomObjects && !EventsOn && DoorLayerAvailable(),
+            PlaceKind.RoomPiece => InRoomObjects && !EventsOn && brush.Piece != null && _pieces.Contains(brush.Piece)
+                && !_layerLocked[Math.Max(0, _roomLayer)] && !_layerHidden[Math.Max(0, _roomLayer)],
+            PlaceKind.Sprite => EventsOn && SpritePlacementProblem(brush) == null,
+            PlaceKind.Script => CanEditEvents && EventsOn && !_bookBroken && brush.Value >= 0 && brush.Value <= QuickEvents.Length,
+            PlaceKind.RewardChest or PlaceKind.InventoryChest => CanEditEvents && !_bookBroken,
+            PlaceKind.Secret => CanEditEvents && EventsOn,
+            PlaceKind.Entrance or PlaceKind.Hole or PlaceKind.WayOut => CanEditEvents && EventsOn && _open.Kind == MapKind.Area,
+            _ => CanEditEvents && InRoomObjects
+        };
 
     private bool CanDropPlacement(PlacementDrag drag, PixelPoint? cell) => ReferenceEquals(_open, drag.Map)
-        && CanDragPlacement(drag.Brush) && cell is { } at && KitTileIsFree(EventCell(at));
+        && CanDragPlacement(drag.Brush) && cell is { } at && drag.Brush.Kind switch
+        {
+            PlaceKind.WallDoor => DoorAtSlot(at) == null,
+            PlaceKind.RoomPiece => true,
+            _ => KitTileIsFree(EventCell(at))
+        };
 
     private bool KitTileIsFree(PixelPoint tile) => !_events.Any(e => e.X == tile.X && e.Y == tile.Y && e.Source != null);
 

@@ -26,7 +26,7 @@ public sealed partial class MainWindow
         "sign" => ("Message or sign", "Read a message at this spot.", Ui.Talk),
         "chest" => ("Treasure chest", "Give an item once; remember it was opened.", Ui.Chest),
         "door" => ("Door or travel", "Move the player to another place.", Ui.Door),
-        "enemy" => ("Enemy encounter", "An enemy with editable setup commands.", Ui.Play),
+        "enemy" => ("Enemy encounter", "An enemy with editable attacks and behavior.", ("M3 3l4 1 12 12-3 3L4 7z M14 20l6-6 M17 17l4 4 M14 7l3-3 4-1-1 4-3 3 M4 14l6 6 M7 17l-4 4", true)),
         "touchreaction" => ("Touch reaction", "Touch an enemy for dialogue, a color flash, and an explosion.", Ui.Star),
         _ => ("Blank event", "Choose its trigger, appearance and commands.", Ui.Edit),
     };
@@ -63,7 +63,7 @@ public sealed partial class MainWindow
             Grid.SetColumn(tab, col); tabs.Children.Add(tab);
         }
         Tab("On this map", "MapEventBrowse", false, false, 0);
-        Tab("Object catalog", "MapEventCatalog", true, false, 1);
+        Tab("Objects", "MapEventCatalog", true, false, 1);
         Tab("Traps", "MapTrapCatalog", true, true, 2);
         _eventPlacementText = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
         var cancel = new Button { Content = "Cancel placement", Name = "CancelEventPlacement", FontSize = 12 };
@@ -71,7 +71,33 @@ public sealed partial class MainWindow
         _eventPlacementNotice = new Border { Background = Ui.Island, Padding = new Thickness(10), Child = new StackPanel {
             Spacing = 7, Children = { _eventPlacementText, cancel } } };
         UpdateEventPlacementHint();
-        return new StackPanel { Spacing = 8, Margin = new Thickness(0, 2, 0, 8), Children = { create, _eventPlacementNotice, tabs } };
+        var header = new StackPanel { Spacing = 5, Margin = new Thickness(0, 2, 0, 4) };
+        if (!_compactPalette || string.IsNullOrWhiteSpace(_search.Text))
+        {
+            header.Children.Add(create);
+            header.Children.Add(QuickEventBar());
+        }
+        header.Children.Add(_eventPlacementNotice);
+        header.Children.Add(tabs);
+        return header;
+    }
+
+    private Control QuickEventBar()
+    {
+        var tools = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*"), ColumnSpacing = 4 };
+        foreach (var (kind, label) in new[] { ("person", "Person"), ("enemy", "Enemy"), ("chest", "Chest"), ("door", "Travel") })
+        {
+            int preset = Array.FindIndex(QuickEvents, p => p.Kind == kind) + 1;
+            var (title, detail, icon) = EventPreset(kind);
+            var brush = kind == "chest" ? new PlaceBrush(PlaceKind.RewardChest, 0, title) : new PlaceBrush(PlaceKind.Script, preset, title);
+            if (kind == "chest") detail = "Choose a game or inventory reward.";
+            var tool = PlacementButton("QuickPlace_" + kind, label, Ui.Icon(icon, 16, Ui.Gold), brush,
+                detail + " Drag to an empty tile or click, then place.", kind == "chest" ? BeginRewardPlacement : () => BeginEventPlacement(preset));
+            tool.IsEnabled = CanEditEvents && !_bookBroken;
+            Grid.SetColumn(tool, tools.Children.Count);
+            tools.Children.Add(tool);
+        }
+        return tools;
     }
 
     private void SelectEventCatalog(bool catalog, bool traps)
@@ -89,6 +115,7 @@ public sealed partial class MainWindow
         if (!CanEditEvents || _eventCreationPending || _openEventWindow != null || preset < 0 || preset > QuickEvents.Length) return;
         string kind = preset == 0 ? "blank" : QuickEvents[preset - 1].Kind;
         _placing = new PlaceBrush(PlaceKind.Script, preset, EventPreset(kind).Title);
+        _doorBrush = false;
         _brushPiece = null; _templateBrush = null;
         SetTool(PaintTool.Pencil);
         UpdateGhost(); UpdateHint();

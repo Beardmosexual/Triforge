@@ -67,7 +67,7 @@ internal static partial class SelfTest
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Empty"));
                 if (Environment.GetCommandLineArgs().Contains("--tilesfrom") || Environment.GetCommandLineArgs().Contains("--secrets"))   // (beside the game's maps)
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Game"));
-                if (Environment.GetCommandLineArgs().Any(a => a is "--campaignstudio" or "--eventworkflow" or "--eventdraft" or "--inventorydungeon-blank"))
+                if (Environment.GetCommandLineArgs().Any(a => a is "--campaignstudio" or "--eventworkflow" or "--eventdraft" or "--inventorydungeon-blank" or "--placementtools-blank"))
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Empty"));
             }
             if (Environment.GetCommandLineArgs().Contains("--layers"))
@@ -340,6 +340,7 @@ internal static partial class SelfTest
             Snap(w, Path.Combine(folder, "win_zoom1_grid.png"));
             if (Environment.GetCommandLineArgs().Contains("--eventroutes")) EventRouteEditorTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--eventtransfers")) EventTransferEditorTest(w, folder, Log);
+            if (Environment.GetCommandLineArgs().Any(a => a is "--placementtools" or "--placementtools-blank")) PlacementToolsTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--eventmusic")) EventMusicTest(w, folder, Log);
             Log("OK");
             return 0;

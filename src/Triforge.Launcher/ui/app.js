@@ -597,7 +597,11 @@ function toolsPage() {
   const projects = S.data.roms.filter(r => r.edited).sort((a, b) => String(b.added || '').localeCompare(String(a.added || '')));
   const rows = projects.map(r => `<div class="trow"><i class="${r.project === 'Empty' ? 'pk-field' : 'pk-game'}"></i>
       <div class="ti"><div class="nm">${esc(r.name)}</div><div class="muted">${txt(dataKind(r))} · ${r.usedBy.length ? `played by ${esc(r.usedBy.join(', '))}` : 'in no profile yet'}</div></div>
-      <button class="btn" data-act="projectOpen" data-r="${esc(r.sha1)}">Open</button></div>`).join('');
+      <div class="project-actions">
+        <button class="btn" data-act="projectFolder" data-r="${esc(r.sha1)}">Open folder</button>
+        <button class="btn" data-act="dataRemove" data-r="${esc(r.sha1)}">Delete…</button>
+        <button class="btn gold" data-act="projectOpen" data-r="${esc(r.sha1)}">Open</button>
+      </div></div>`).join('');
   return `<section class="screen opts"><div class="ohead"><div><h1>Tools</h1>
       <p class="muted">Make a game of your own from A Link to the Past, without writing code.</p></div></div>
     <div class="panel tfeat"><div class="tic">${I.map}</div>
@@ -607,7 +611,8 @@ function toolsPage() {
           <li>Your game is a project of its own: your copy of the game stays as it is.</li>
           <li>Play it in any profile, and share it with other players.</li></ul></div>
       <button class="btn gold" data-act="toolOpen" data-tool="map">Open the GD Editor</button></div>
-    <h3 class="sec" aria-level="2" style="margin-top:22px">Your projects</h3>
+    <div class="project-heading"><h3 class="sec" aria-level="2">Your projects</h3>
+      <button class="btn" data-act="lfolder" data-text="deleted" data-tip="Open the launcher’s deleted files">Deleted files</button></div>
     ${rows ? `<div class="tlist">${rows}</div>` : `<div class="panel estate"><b>No project yet.</b><p class="muted">Open the GD Editor and choose “New project” to start one. It will be listed here.</p></div>`}</section>`;
 }
 
@@ -1911,6 +1916,7 @@ const ACTS = {
     else toast(`✓ Updated: ${r.result.done.join(', ')}`);
   },
   async projectOpen(el) { const st = await run('editor.open', { sha1: el.dataset.r }, 'Opening the GD Editor…'); if (st) setState(st); },
+  projectFolder(el) { return run('data.folder', { sha1: el.dataset.r }); },
   async license(el) {
     let r;
     try { r = await Bridge.call('license.text', { which: el.dataset.text }); } catch (e) { return ask({ title: 'Not shown', text: e.message }); }
@@ -1983,8 +1989,13 @@ const ACTS = {
     const r = S.data.roms.find(x => x.sha1 === el.dataset.r);
     if (!r) return;
     const used = r.usedBy.length ? `\n${r.usedBy.join(', ')} will ask for game data before playing.` : '';
-    if (await ask({ title: `Remove “${r.name}”?`, text: `It can be added again from its ROM.${used}`, buttons: ['Cancel', 'Remove'], main: 1, danger: true }) === 1)
-      setState(await run('data.remove', { sha1: r.sha1 }));
+    const message = r.edited
+      ? { title: `Delete project “${r.name}”?`, text: `The project and its backups will move to Deleted files. Your original game data stays in place. Adding the ROM again will not restore your edits.${used}`,
+          buttons: ['Cancel', 'Move to Deleted files'], main: 0 }
+      : { title: `Remove “${r.name}”?`, text: `It can be added again from its ROM.${used}`, buttons: ['Cancel', 'Remove'], main: 1, danger: true };
+    if (await ask(message) !== 1) return;
+    const state = await run('data.remove', { sha1: r.sha1 });
+    if (state) setState(state);
   },
   achSource(el) { S.achSource = el.dataset.s || null; render(); },
   achShow(el) { S.achShow = el.dataset.f; render(); },

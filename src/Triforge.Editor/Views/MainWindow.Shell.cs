@@ -86,6 +86,7 @@ public sealed partial class MainWindow
         var file = Top("_File",
             Item("Save", () => _ = SaveAsk(), "Ctrl+S"),
             Item("Save as a new game data...", () => _ = SaveAsAsk(), "Ctrl+Shift+S"),
+            Item("Open project folder", OpenProjectFolder),
             Item("Go back to an earlier save...", () => _ = RestoreBackupAsk()),
             S(),
             Item("Share my game...", () => _ = ShareMyGame()),
@@ -353,7 +354,18 @@ public sealed partial class MainWindow
         var head = new DockPanel { Margin = new Thickness(10, 8, 10, 4) };
         head.Children.Add(_paletteTitle);
         var palette = new DockPanel();
+        // On short windows, let the tools scroll away so the list remains usable.
+        palette.SizeChanged += (_, args) =>
+        {
+            bool compact = args.NewSize.Height < 360;
+            if (_compactPalette == compact) return;
+            _compactPalette = compact;
+            if (EventsOn) Avalonia.Threading.Dispatcher.UIThread.Post(BuildPalette);
+        };
         palette.Children.Add(Docked(head, Dock.Top));
+        palette.Children.Add(Docked(SetupRoomShortcuts(), Dock.Top));
+        palette.Children.Add(Docked(_pinnedEvents, Dock.Top));
+        palette.Children.Add(Docked(_search, Dock.Top));
         SurfacePicker.SelectionChanged += (_,_)=>SurfacePickerChanged();
         ToolTip.SetTip(SurfacePicker,"Surface material; original textures reconstructed from your game data.");
         palette.Children.Add(Docked(SurfacePicker,Dock.Top));
@@ -433,11 +445,16 @@ public sealed partial class MainWindow
     {
         if (l == EditLayer.Upper && _open != null && !UpperAllowed) { _state.Text = "This map has no upper layer."; ShowLayerButtons(); return; }
         ActiveGroup = null;
+        if (EventsOn != (l == EditLayer.Events))
+        {
+            _search.Text = "";
+            _paletteScroll.Offset = default;
+        }
         _layer = l;
-        _map.RightPicks = l != EditLayer.Events;
         _placing = null;
         _brushPiece = l == EditLayer.Events ? null : _brushPiece;
         _templateBrush = null;
+        if (_doorBrush) _map.Floating = null;
         _doorBrush = false;
         ClearSelection();
         if (InRoomObjects) SetRoomLayer(l switch { EditLayer.Lower => _roomLowerLayer, EditLayer.Upper => 2, _ => -1 });
@@ -462,7 +479,6 @@ public sealed partial class MainWindow
     {
         if (_layer == EditLayer.Upper && !UpperAllowed) _layer = EditLayer.Lower;
         if (InRoomObjects) _roomLayer = _layer switch { EditLayer.Lower => _roomLowerLayer, EditLayer.Upper => 2, _ => -1 };
-        _map.RightPicks = _layer != EditLayer.Events;
         if (_layer == EditLayer.Events && _tool != PaintTool.Select && _placing == null) _tool = PaintTool.Select;
         if (_layer != EditLayer.Events && _tool == PaintTool.Select && !InRoomObjects && _lastDrawTool != PaintTool.Select) _tool = _lastDrawTool;
         if (_tool == PaintTool.Terrain && !CanTerrain || _tool == PaintTool.Surface && !CanSurface) _tool = PaintTool.Pencil;
@@ -490,6 +506,9 @@ public sealed partial class MainWindow
 
     private void ShowLayerButtons()
     {
+        _map.RightPicks = !EventsOn && !InRoomObjects && _tool != PaintTool.Select;
+        _roomShortcuts.IsVisible = InRoomObjects && !EventsOn;
+        _paletteTitle.IsVisible = !_roomShortcuts.IsVisible;
         foreach (var (k, b) in _layerButtons)
         {
             b.IsChecked = k == _layer;
@@ -505,7 +524,7 @@ public sealed partial class MainWindow
         };
         _paletteTitle.Text = _layer switch
         {
-            EditLayer.Events => InRoomObjects || _open?.Kind == MapKind.Room ? "Events · put in the room" : "Events · put on the map",
+            EditLayer.Events => "Events · drag to the map or click to place",
             _ when InRoomObjects => "Room pieces · " + (_layer == EditLayer.Upper ? "Upper layer" : "Lower layer"),
             _ => "Tiles · " + (_layer == EditLayer.Upper ? "Upper layer" : "Lower layer"),
         };
@@ -577,6 +596,7 @@ public sealed partial class MainWindow
         if (_open != null)
         {
             if (_placing != null) s = _placing.Name;
+            else if (InRoomObjects && _doorBrush && !EventsOn) s = RoomLook.DoorTypeName(_doorType);
             else if (InRoomObjects && _brushPiece != null && !EventsOn) s = _brushPiece.Name;
             else if (OpenPaints && !EventsOn && _brush != null && _brush.Cast<int>().Any(t => t >= 0))
             {

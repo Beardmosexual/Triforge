@@ -164,7 +164,8 @@ public sealed partial class MainWindow
         ("Drawing (the lower and upper layers)", new[]
         {
             ("B / P", "The pencil"), ("R / O / G / E", "Rectangle, ellipse, fill, eraser"), ("S / V / A", "Inspect a tile or object. Drag to select a region."),
-            ("Right click (drag)", "Take the tiles under the mouse as the brush"), ("Shift + click", "A straight line"),
+            ("Right-drag", "Sample tiles while drawing"), ("Shift + click", "A straight line"),
+            ("Right-click", "Open actions in a room or in Inspect"), ("Alt + click", "Use a room piece as the brush"),
         }),
         ("The events (F7)", new[]
         {

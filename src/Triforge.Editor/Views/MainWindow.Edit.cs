@@ -79,6 +79,31 @@ public sealed partial class MainWindow
         if (_chosenEvent == null || !here.Contains(_chosenEvent)) _chosenEvent = here.FirstOrDefault(e => e.Source != null) ?? here.FirstOrDefault();
         if (_chosenEvent == null)
         {
+            if (_tool == PaintTool.Select && CanEditEvents && _openPicture != null)
+            {
+                _editHost.Children.Add(Head(EventsOn ? "Work with events" : "Inspect the map"));
+                _editHost.Children.Add(Muted(EventsOn
+                    ? "Drag a template onto an empty tile. Double-click an event to edit its pages and commands."
+                    : "Click to inspect a tile. Drag to select an area. Right-click for actions at that spot."));
+                if (InRoomObjects)
+                {
+                    _editHost.Children.Add(ContextAction(Ui.Door, "Doors & entrances", "Find wall doors and entrance pieces in Stamp.", ShowDoorTools));
+                    _editHost.Children.Add(ContextAction(Ui.Block, "Dungeon objects", "Place pots, blocks, torches and traps.", () =>
+                    {
+                        ShowDoorTools();
+                        JumpToRoomSection("DungeonKit");
+                    }));
+                }
+                if (!EventsOn)
+                    _editHost.Children.Add(ContextAction(Ui.LayerEvents, "Map events  (F7)", "Create events or edit existing ones.", () => _ = EnterMapEvents()));
+                if (!_bookBroken)
+                {
+                    _editHost.Children.Add(ContextAction(Ui.Warp, "Travel to another map", "Place a door event and choose its destination.", BeginTravelPlacement));
+                    _editHost.Children.Add(ContextAction(Ui.Chest, "Chest with a reward", "Place a chest and pick a game or inventory item.", BeginRewardPlacement));
+                }
+                _editHost.Children.Add(Muted("Right-click a tile and choose Play from here to try it without moving the game start."));
+                return;
+            }
             _editHost.Children.Add(Empty(_tool != PaintTool.Select ? "Press S to inspect the map without drawing." :
                 EventsOn ? "Double-click an event to edit its pages and commands. Use + New event or double-click an empty tile to create one." :
                 InRoomObjects ? "Click a room piece to see its settings. Use Events (F7) for characters and story events." :
