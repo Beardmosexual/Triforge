@@ -15,7 +15,7 @@ namespace Triforge.Editor;
 
 internal static partial class SelfTest
 {
-    private static void RoomPaintTest(MainWindow w,string folder,Action<string> log,bool originals=false)
+    private static void RoomPaintTest(MainWindow w,string folder,Action<string> log,bool originals=false,bool finish=false)
     {
         int count=0;
         void Check(bool pass,string what)
@@ -43,6 +43,150 @@ internal static partial class SelfTest
             w.MouseUp(z,button);Wait();
         }
         void Shot(string name)=>Snap(w,Path.Combine(folder,name+".png"));
+        if(finish)
+        {
+            int room=w.EmptyProject?w.TestMakePlace("Mixed room",0,0x91):0x91;
+            Wait();Pump(w.Open(Find(w.Maps,MapKind.Room,room)));Wait();
+            w.SetLayer(EditLayer.Lower);Click(w.PaintMode);w.FitMap();w.SetGrid(false);Wait();
+            var source=w.RoomModel.Get(room);
+            int style=w.PropsModel.Header(room)[2];
+            var edges=GameEngine.Run(()=>
+            {
+                // Add the same 3 x 3 stroke to bare floor and to a ring of old ceiling.
+                int Faces(int gap,bool pit=false,bool reserve=false,bool paint=false)
+                {
+                    var box=new RoomShape{LayoutByte=7<<2};
+                    var layer=box.Objects[0];
+                    if(gap>=0)
+                    {
+                        foreach(int edge in new[]{12-gap,40+gap})
+                        {
+                            RoomTemplates.Ceiling(layer,edge,16,4,24);
+                            RoomTemplates.Ceiling(layer,16,edge,24,4);
+                        }
+                        if(pit)for(int i=0;i<layer.Count;i++)layer[i]=new RoomObject(layer[i].B0,layer[i].B1,0xc2);
+                    }
+                    var plan=new RoomPaint{JoinedWalls=true};
+                    for(int y=16;y<40;y+=8)for(int x=16;x<40;x+=8)plan.Rock.Add(RoomPaint.Block(x,y));
+                    if(paint)for(int y=16;y<40;y+=4)plan.Ground[RoomPaint.Patch(12,y)]=0xc5;
+                    var keep=new HashSet<int>();
+                    if(reserve)for(int y=16;y<40;y++)keep.Add(y*64+14);
+                    plan.Rim=RoomCarving.Read(box,0,style,keep).FinishEdges(plan);
+                    // End caps outside the brush can share its X or Y. Count only
+                    // faces that overlap the stroke, not edges of the old ceiling.
+                    bool Overlaps(int start,RoomObject o)=>start<40 && start+2*(4*o.SizeX+o.SizeY)>16;
+                    return plan.Compile().Count(o=>RoomObjectBytes.Family(o)==1 && (RoomObjectBytes.Id(o) switch
+                    {
+                        0x62=>o.X==16 && Overlaps(o.Y,o),0x61=>o.X==36 && Overlaps(o.Y,o),
+                        2=>o.Y==16 && Overlaps(o.X,o),1=>o.Y==36 && Overlaps(o.X,o),_=>false
+                    }));
+                }
+                return new[]{Faces(-1),Faces(0),Faces(2),Faces(0,pit:true),Faces(2,reserve:true),Faces(2,paint:true)};
+            });
+            Pump(edges);
+            log("Wall faces at original stroke: "+string.Join(",",edges.Result));
+            Check(edges.Result[0]==4,"a freestanding wall has four exposed sides");
+            Check(edges.Result[1]==0 && edges.Result[2]==0,"all four sides join flush and across two bare tiles");
+            Check(edges.Result[3]==4,"pit backing is not a second wall");
+            Check(edges.Result[4]==1 && edges.Result[5]==1,"a protected strip or painted floor prevents a join");
+            Tool("Walls");
+            Stroke(9,17,9,34);
+            Shot("joined");
+            Stroke(9,17,9,34,true);
+            Check(!w.Shapes.RoomDirty,"removing a new wall restores the old border");
+            Stroke(9,17,9,34);
+            Stroke(9,17,9,34);
+            w.TestKey(Avalonia.Input.Key.Z,KeyModifiers.Control);Wait();
+            Check(!w.Shapes.RoomDirty,"drawing the same wall twice adds no extra face or undo step");
+            w.TestKey(Avalonia.Input.Key.Y,KeyModifiers.Control);Wait();
+            Tool("Apply");Pump(w.PaintCommit);Wait();
+            var joined=w.RoomModel.Get(room);
+            Check(!joined.SameAs(source),"the extension commits to the room");
+            var added=joined.Objects[0].Skip(source.Objects[0].Count).ToList();
+            log("Wall extension: "+string.Join(" ",added.Select(o=>$"{RoomObjectBytes.Family(o)}-{RoomObjectBytes.Id(o):X2}@{o.X},{o.Y}")));
+            Check(!added.Any(o=>RoomObjectBytes.Family(o)==1 && RoomObjectBytes.Id(o)==0x62 && o.X==8),"the buried side has no second wall face");
+            Check(added.Any(o=>RoomObjectBytes.Family(o)==1 && RoomObjectBytes.Id(o)==0x61 && o.X==12),"the exposed side keeps its native face");
+            Check(Enumerable.Range(2,12).All(x=>w.OpenPicture.Attributes[26*64+x]!=0),"there is no walkable slit between the two walls");
+            Pump(w.UndoStep(true));Wait();
+            Check(w.RoomModel.Get(room).SameAs(source),"one Undo restores every original object");
+            Pump(w.UndoStep(false));Wait();
+            Click(w.PaintMode);w.FitMap();Wait();
+            Tool("Furniture");
+            var bed=w.GetVisualDescendants().OfType<ToggleButton>().First(b=>b.Tag is RoomPiece{Name:"Bed",Look:not null});
+            var piece=(RoomPiece)bed.Tag;
+            Check(!piece.Here && piece.SourceRoom>=0,"a house furnishing is offered in a dungeon with its own graphics");
+            Click(bed);Stroke(18,18,18,18);
+            w.MouseMove(new Point(6,90));Wait();Shot("furniture");
+            Tool("Apply");Pump(w.PaintCommit);Wait();
+            var decorated=w.RoomModel.Get(room);
+            var placed=decorated.Objects[0].Single(o=>o.Look!=null);
+            Check(placed.Look==piece.Look,"Paint keeps the chosen graphics on just the furnishing");
+            int Match(Picture pic,int x0,int y0)
+            {
+                int matches=0;
+                for(int i=0;i<piece.Rgba.Length;i++)
+                {
+                    uint c=piece.Rgba[i];if(c>>24==0)continue;
+                    int off=4*((y0*8+i/(piece.W*8))*512+x0*8+i%(piece.W*8));
+                    if(pic.Bgra[off+2]>>3==(c&255)>>3 && pic.Bgra[off+1]>>3==(c>>8&255)>>3 && pic.Bgra[off]>>3==(c>>16&255)>>3)matches++;
+                }
+                return matches;
+            }
+            int ink=piece.Rgba.Count(c=>c>>24!=0);
+            int hit=Match(w.OpenPicture.Picture,18,18);
+            log($"Furniture {piece.Family}-{piece.Id:X2} from {piece.SourceRoom:X2} in {room:X2}, {piece.Look}, matched {hit}/{ink}");
+            Check(hit==ink && ink>32,"the room and source swatch agree on every opaque furnishing pixel");
+            w.TestPut(piece,new PixelPoint(18,33),0);Wait();
+            Check(w.RoomModel.Get(room).Objects[0].Count(o=>o.Look==piece.Look)==2,"Stamp uses the same appearance as Paint");
+            w.TestMove(w.RoomItems.Single(i=>i.Kind==RoomItemKind.Object && i.Layer==0 && i.Index==decorated.Objects[0].Count),1,0);Wait();
+            Check(Match(w.OpenPicture.Picture,19,33)==ink,"moving the stamp keeps its source pixels");
+            w.SetTool(PaintTool.Select);w.MapGrid.TestDoubleClick(new PixelPoint(20,34));Wait();
+            var toggle=w.GetVisualDescendants().OfType<CheckBox>().Single(b=>b.Name=="RoomSourceGraphics" && b.IsEffectivelyVisible);
+            Shot("inspector");
+            toggle.IsChecked=false;Wait();
+            Check(Match(w.OpenPicture.Picture,19,33)!=ink && Match(w.OpenPicture.Picture,18,18)==ink,"Stamp can use the room tiles for just the selected object");
+            Pump(w.UndoStep(true));Wait();
+            Check(Match(w.OpenPicture.Picture,19,33)==ink,"Undo restores the source graphics");
+            var finalRoom=w.RoomModel.Get(room);
+            Check(w.Save(),"the wall and both mixed-style objects save");
+            var keeps=RoomBook.Beside(w.DataPath).ObjectLooks[room];
+            Check(keeps.Count==2,"the room file records only the two borrowed graphics");
+            var savedPlan=w.DecorModel.RoomPaints[$"{room}/0"].Plan;
+            savedPlan.JoinedWalls=false; // Emulate a saved stroke from the previous wall brush.
+            Click(w.PaintMode);
+            Tool("Refresh");
+            Check(w.Shapes.RoomDirty && Named("RoomPaintApply").IsEnabled,"older saved walls can be refreshed without repainting them");
+            w.TestKey(Avalonia.Input.Key.Z,KeyModifiers.Control);Wait();
+            Check(!w.Shapes.RoomDirty,"refreshing saved paint can be undone as one step");
+            Click(w.StampMode);
+            savedPlan.JoinedWalls=true;
+            var stale=finalRoom.Clone();
+            stale.Objects[0][keeps[0].Index]=RoomObjectBytes.Make(1,1,6,4);
+            RoomBook.PieceLook.Restore(stale.Objects,keeps);
+            Check(stale.Objects[0][keeps[0].Index].Look==null,"changed object bytes never inherit unrelated art");
+            var fresh=new MainWindow(new GameDataChoice("Mixed room","",w.DataPath)){Width=1240,Height=820};
+            try
+            {
+                fresh.Show();Pump(fresh.Ready);Pump(fresh.Open(Find(fresh.Maps,MapKind.Room,room)));
+                Check(finalRoom.SameAs(fresh.RoomModel.Get(room)),"a fresh editor restores both piece looks with the native bytes");
+                Check(Match(fresh.OpenPicture.Picture,18,18)==ink && Match(fresh.OpenPicture.Picture,19,33)==ink,"reopened pixels match both swatches");
+                for(int i=0;i<300 && fresh.RoomBusy;i++)Pump(Task.Delay(15));
+                Check(fresh.RoomPieces.Any(p=>p.Name=="Bed" && p.Look==piece.Look),"new placements still use the source swatch after reopening");
+                var path=fresh.DataPath;
+                var game=GameEngine.Run(()=>
+                {
+                    RoomBook.Apply(path);
+                    var loaded=Game.World.Rooms[room].Definition;
+                    var drawing=Game.Graphics.RoomDrawing(loaded);
+                    return loaded.Objects[0].Count(o=>o.Look==piece.Look)==2 && drawing.LookAt(19,19)==piece.Look &&
+                        drawing.LookAt(20,34)==piece.Look && drawing.LookAt(16,16)==null;
+                });
+                Pump(game);Check(game.Result,"the gameplay loader assigns the source art to both objects and leaves the floor local");
+            }
+            finally{fresh.Close();}
+            log($"Room finish: {count} passed");
+            return;
+        }
         if(originals)
         {
             void Begin(int room)

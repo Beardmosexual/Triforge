@@ -17,6 +17,7 @@ public sealed partial class MainWindow
         private RoomPaint.Saved _range;
         private RoomShape _sourceRoom, _unpainted;
         private RoomCarving _carving;
+        private Task _readingWalls;
         private RoomPaint.Frame _compiledFrame;
         private int _insertAt;
         private int _paintRoom, _paintLayer;
@@ -52,6 +53,7 @@ public sealed partial class MainWindow
                 _insertAt-=frame.Bytes.Length;
             }
             _basePlan=_range?.Plan.Copy() ?? new RoomPaint();
+            if(_range!=null)_basePlan.ReadLooks(layer.Skip(_range.Start).Take(_range.Bytes.Length));
             _basePlan.PitsHurt=_w._tables.PitsHurt(_paintRoom);
             _plan=_basePlan.Copy();
             // A new project room with no destination would otherwise drop Link into a missing room.
@@ -76,11 +78,11 @@ public sealed partial class MainWindow
                 Reserve(item.X/8-margin,item.Y/8-margin,item.W/8+2*margin,item.H/8+2*margin);
             }
             foreach(var e in _w._events.Where(e=>e.Source!=null)) Reserve(2*e.X,2*e.Y,2,2);
-            Pending=FindRoomWalls(_w._props.Header(_paintRoom)[2]);
+            Pending=_readingWalls=FindRoomWalls(_w._props.Header(_paintRoom)[2]);
             CanvasMap.CellPressed+=(p,right)=>
             {
                 if(_w._preparingPaint || _dragging || _roomCompare.IsChecked==true)return;
-                if(_carving==null && _roomTool==RoomTool.Carve && !right && !Pending.IsCompleted)
+                if(_carving==null && _roomTool==RoomTool.Carve && !right && !_readingWalls.IsCompleted)
                 { _count.Text="Reading the room walls…"; return; }
                 _pressPlan=_plan;
                 _plan=_plan.Copy();
@@ -133,6 +135,29 @@ public sealed partial class MainWindow
             _plan=step;
             _pitReturn.IsChecked=step.PitsHurt;
             _skipped=0;
+            DrawRoomPreview();
+        }
+
+        private RoomPaint RefreshedRoom()
+        {
+            var next=_plan.Copy();
+            if(next.Rock.Count!=0)next.JoinedWalls=true;
+            string Source(int family,int id)=>_roomLibrary.FirstOrDefault(p=>p.Family==family && p.Id==id)?.Look?.ToString();
+            for(int i=0;i<next.Props.Count;i++)
+                if(next.Props[i] is {Look:null} p && Source(p.Family,p.Id) is {} art)
+                    next.Props[i]=p with {Look=art};
+            foreach(var (key,id) in next.Ground)
+                if(!next.FloorLooks.ContainsKey(key) && Source(1,id) is {} art)next.FloorLooks[key]=art;
+            return next;
+        }
+
+        private void RefreshSavedRoom()
+        {
+            if(_dragging || _carving==null || _roomCompare.IsChecked==true)return;
+            var next=RefreshedRoom();
+            if(next.Same(_plan))return;
+            RememberRoomStroke(_plan);
+            _plan=next;
             DrawRoomPreview();
         }
 
@@ -234,7 +259,11 @@ public sealed partial class MainWindow
                     _plan.Rock.Remove(block);
                     _plan.Cuts.Remove(patch);
                 }
-                if(_roomTool is RoomTool.Floors or RoomTool.Pits or RoomTool.Erase)_plan.Ground.Remove(patch);
+                if(_roomTool is RoomTool.Floors or RoomTool.Pits or RoomTool.Erase)
+                {
+                    _plan.Ground.Remove(patch);
+                    _plan.FloorLooks.Remove(patch);
+                }
                 if(_roomTool is RoomTool.Rails or RoomTool.Erase)
                 {
                     _plan.EraseRail(x,y);
@@ -246,6 +275,9 @@ public sealed partial class MainWindow
             {
                 if(x<8 || y<8 || x>=56 || y>=56 || Reserved(x,y,4,4) || _plan.Solid(x,y)) { _skipped++; return; }
                 _plan.Ground[patch]=_roomTool==RoomTool.Pits?0xa4:_floorId;
+                if(_roomTool==RoomTool.Floors && _roomLibrary.FirstOrDefault(p=>p.Family==1 && p.Id==_floorId)?.Look is {} look)
+                    _plan.FloorLooks[patch]=look.ToString();
+                else _plan.FloorLooks.Remove(patch);
                 return;
             }
             if(_paintPiece is not { } piece)return;
@@ -255,7 +287,7 @@ public sealed partial class MainWindow
             if(_plan.Props.Any(a=>x<a.X+a.W && y<a.Y+a.H && x+w>a.X && y+h>a.Y))return;
             for(int v=y;v<y+h;v++)for(int u=x;u<x+w;u++)
                 if(_plan.Solid(u,v)||_plan.Pit(u,v)) { _skipped++; return; }
-            _plan.Props.Add(new(piece.Family,piece.Id,piece.Sx,piece.Sy,x,y,w,h,piece.X0,piece.Y0));
+            _plan.Props.Add(new(piece.Family,piece.Id,piece.Sx,piece.Sy,x,y,w,h,piece.X0,piece.Y0,piece.Look?.ToString()));
         }
 
         private void RailTo(PixelPoint end)
@@ -318,6 +350,7 @@ public sealed partial class MainWindow
         {
             try
             {
+                await _readingWalls;
                 if(gen!=_generation)return;
                 if(_dragging)_lastFrame=_plan.Copy();
                 if(!RoomDirty)
@@ -327,7 +360,11 @@ public sealed partial class MainWindow
                         _roomTool==RoomTool.Carve?"Drag across a wall to open it.":"No pending changes.";
                     return;
                 }
-                if(_carving!=null)_plan.Rim=_carving.FinishEdges(_plan);
+                if(_carving!=null)
+                {
+                    _plan.Rim=_carving.FinishEdges(_plan);
+                    _plan.JoinedWalls=_plan.Rock.Count!=0;
+                }
                 var parts=_plan.Compile();
                 var frame=_paintLayer==0?RoomCarving.Join(_unpainted,_plan,_w._file):null;
                 if(parts.Count+(frame?.Bytes.Length??0)>256) { _count.Text="Over 256 pieces. Undo a stroke or erase some details."; return; }

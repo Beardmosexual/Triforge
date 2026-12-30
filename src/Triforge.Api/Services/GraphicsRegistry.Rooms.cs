@@ -95,18 +95,20 @@ public sealed partial class GraphicsRegistry
 
     // the GD Editor's form: family 1 stretchable, 2 single pieces, 3 special
     internal RoomObjectPicture Object(RoomId room, int family, int id, int sx = 0, int sy = 0, int layer = 0) => Object((int)room, family, id, sx, sy, layer);
-    internal RoomObjectPicture Object(int room, int family, int id, int sx = 0, int sy = 0, int layer = 0)
+    internal RoomObjectPicture Object(int room, int family, int id, int sx = 0, int sy = 0, int layer = 0, TileLook art = null)
     {
         if (family != 1) { sx = 0; sy = 0; }
         var key = (room, family, id, sx, sy, layer);
-        if (s_objects.TryGetValue(key, out var known))
+        if (art==null && s_objects.TryGetValue(key, out var known))
             return known;
-        return s_objects[key] = Drawn(room, d => d.Objects[Math.Min(layer, 1)].Add(family switch
+        var result = Drawn(room, d => d.Objects[Math.Min(layer, 1)].Add(family switch
         {
             1 => RoomObject.Make(id, At, At, sx, sy),
             2 => RoomObject.MakeHigh(id, At, At),
             _ => RoomObject.MakeExtended(id, At, At),
-        }), At, At);
+        }), At, At,art);
+        if(art==null)s_objects[key]=result;
+        return result;
     }
 
     /// <summary>
@@ -125,6 +127,13 @@ public sealed partial class GraphicsRegistry
 
     // the rooms whose look is not the one of the game's data: changed or made in the map editor
     private readonly Dictionary<int, RoomDefinition> s_roomLooks = new();
+
+    internal void ForgetRoomPreviews()
+    {
+        s_roomLooks.Clear();
+        s_bare.Clear();
+        ForgetColors();
+    }
 
     /// <summary>
     /// (The map editor's.) Room <paramref name="room"/> has this look from now on for <see cref="Object(int, int, int, int, int, int)"/>
@@ -149,7 +158,7 @@ public sealed partial class GraphicsRegistry
     private RoomDefinition LookOf(int room) => s_roomLooks.TryGetValue(room, out var d) ? d : RoomRegistry.Instance.Original(room);
 
     // what a change of the bare look draws (tiles from (atX, atY))
-    private RoomObjectPicture Drawn(int room, Action<RoomDefinition> add, int atX, int atY)
+    private RoomObjectPicture Drawn(int room, Action<RoomDefinition> add, int atX, int atY, TileLook art=null)
     {
         var look = LookOf(room);
         if (!s_bare.TryGetValue(room, out var bare))
@@ -191,8 +200,10 @@ public sealed partial class GraphicsRegistry
                 // layer 2 over the main one (the second layer shown on top), as the tool shows it; the pixels the room's
                 // bare floor shows the same left out (no square of the home's floor round the object)
                 Array.Clear(tile); Array.Clear(floor);
-                Char(vram, cg, now.main[t], tile);
-                Char(vram, cg, now.upper[t], tile);
+                if(art!=null && now.main[t]!=bare.main[t])art.DrawTile(now.main[t],tile);
+                else Char(vram, cg, now.main[t], tile);
+                if(art!=null && now.upper[t]!=bare.upper[t])art.DrawTile(now.upper[t],tile);
+                else Char(vram, cg, now.upper[t], tile);
                 Char(vram, cg, bare.main[t], floor);
                 Char(vram, cg, bare.upper[t], floor);
                 for (int py = 0; py < 8; py++)

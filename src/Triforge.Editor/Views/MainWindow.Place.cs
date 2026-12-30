@@ -414,6 +414,7 @@ public sealed partial class MainWindow
         }
         var bmp = Bitmaps.From(pic);
         string name = $"{p.Name} · {(p.Family == 1 ? "stretchable" : p.Family == 2 ? "a single piece" : "special")}, used {p.Count} times in the game's rooms";
+        if(p.Look!=null)name+=$" · Keeps the art from room {p.SourceRoom:X2}";
         void Choose()
         {
             _brushPiece = p;

@@ -91,6 +91,7 @@ public static partial class GameEngine
         Assets.LoadAssets(assetsPath);
         Triforge.Api.Game.World.Rooms.ForgetEditorTables();
         VersionTables.LoadBeside(assetsPath);   // (its version's own colours and tile sets, and the graphics sets changed here)
+        Triforge.Api.Game.Graphics.ForgetRoomPreviews();
         GameFolders.UseAssets(assetsPath);   // (what the game reads beside its data: the database's pictures, the events' files)
         // a sprite's pictures taken where the original game puts it (not where this data's changes put it: a boss put in
         // Kakariko is seen as in its room)
@@ -802,12 +803,23 @@ public static partial class GameEngine
     {
         var ppu = ZeldaRtl.Env.ppu;
         var vram = ppu.vram;
+        var pieces=Triforge.Api.TileRegistry.Instance.PiecesOf(kShownRoom);
+        int first=ramOffset==dung_bg1_offset?4096:0;
         for (int ty = 0; ty < 64; ty++)
             for (int tx = 0; tx < 64; tx++)
             {
                 int o = ramOffset + (ty * 64 + tx) * 2;
                 int w = g_ram[o] | g_ram[o + 1] << 8;
                 if ((w >> 13 & 1) != prio) continue;
+                // The PPU applies object looks after decoding VRAM. The editor reads VRAM
+                // directly, so resolve the same winning object and flipped tile here too.
+                if(pieces?.At(first+ty*64+tx,w) is {} art)
+                {
+                    var square=art.Square(w,0);
+                    for(int i=0;i<64;i++)
+                        if(square[i]!=0)Put(pic,(ty*8+i/8)*512+tx*8+i%8,Rgba(square[i]));
+                    continue;
+                }
                 int ch = w & 0x3ff, pal = w >> 10 & 7;
                 bool hf = (w & 0x4000) != 0, vf = (w & 0x8000) != 0;
                 int baseAdr = (tileAdr + ch * 16) & 0x7fff;

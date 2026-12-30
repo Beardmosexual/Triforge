@@ -1,4 +1,5 @@
 using Triforge.Api;
+using Triforge.Modding;
 
 namespace Triforge.Editor.Engine;
 
@@ -40,8 +41,8 @@ public static class RoomObjectBytes
         return o;
     }
 
-    public static RoomObject At(RoomObject o, int x, int y) => Make(Family(o), Id(o), x, y, SizeX(o), SizeY(o));
-    public static RoomObject Sized(RoomObject o, int sx, int sy) => Make(Family(o), Id(o), o.X, o.Y, sx, sy);
+    public static RoomObject At(RoomObject o, int x, int y) => Make(Family(o), Id(o), x, y, SizeX(o), SizeY(o)) with {Look=o.Look};
+    public static RoomObject Sized(RoomObject o, int sx, int sy) => Make(Family(o), Id(o), o.X, o.Y, sx, sy) with {Look=o.Look};
 
     // The game's tables of a room's special pieces, each of a fixed size in its memory (the C's: star_shaped_switches_tile
     // 0x6A0, dung_inter_starcases 0x6B0, dung_stairs_table_1 0x6B8, dung_stairs_table_2 0x6EC): the pieces that fill each
@@ -206,6 +207,28 @@ public sealed class RoomObjects
 
     /// <summary>A room's shape as it is now (a copy: change it and give it to <see cref="Set"/>).</summary>
     public RoomShape Get(int room) => room >= 0 && room < _rooms.Length ? _rooms[room].Clone() : _extra[room].Clone();
+
+    internal void LoadArt(RoomBook book,bool includeOriginals)
+    {
+        if(book.ObjectLooks==null)return;
+        foreach(var (id,looks) in book.ObjectLooks)
+        {
+            if(_extra.TryGetValue(id,out var made))RoomBook.PieceLook.Restore(made.Objects,looks);
+            else if(includeOriginals && (uint)id<_rooms.Length && RoomBook.PieceLook.Restore(_rooms[id].Objects,looks))
+                _saved[id]=_rooms[id].Clone();
+        }
+    }
+
+    internal void SaveArt(RoomBook book)
+    {
+        book.ObjectLooks=null;
+        void Keep(int id,RoomShape room)
+        {
+            if(RoomBook.PieceLook.Capture(room.Objects) is {} looks)(book.ObjectLooks??=new())[id]=looks;
+        }
+        for(int i=0;i<_rooms.Length;i++)Keep(i,_rooms[i]);
+        foreach(var (id,room) in _extra)Keep(id,room);
+    }
 
     // the game data's own rooms past the game's (RoomBook, zelda3_rooms.json): their blocks and torches are theirs, not
     // in the game's tables

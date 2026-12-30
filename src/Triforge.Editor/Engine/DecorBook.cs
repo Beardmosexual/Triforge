@@ -64,7 +64,7 @@ public sealed class DecorBook
         [property:JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)] int Home=0);
     public sealed record Passage(int X,int Y,int W,int H,bool Vertical,bool Tunnel,int Art,int Previous);
     public sealed record Part(int X, int Y, int Family, int Id, int Sx, int Sy, int W, int H,
-        int OffsetX, int OffsetY, RmChest Chest = null, RmSecret Pot = null);
+        int OffsetX, int OffsetY, RmChest Chest = null, RmSecret Pot = null,string Look=null);
     public sealed record Group(string Name, int Width, int Height, List<Part> Parts, int Style);
     public sealed record Run(int Start, int Foot, int[] Bytes);
     [JsonIgnore] public Dictionary<string, Dictionary<int, Mark>> Depth { get; set; } = new();

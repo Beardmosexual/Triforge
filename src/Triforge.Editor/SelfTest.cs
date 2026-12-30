@@ -67,7 +67,7 @@ internal static partial class SelfTest
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Empty"));
                 if (Environment.GetCommandLineArgs().Contains("--tilesfrom") || Environment.GetCommandLineArgs().Contains("--secrets"))   // (beside the game's maps)
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Game"));
-                if (Environment.GetCommandLineArgs().Any(a => a is "--campaignstudio" or "--eventworkflow" or "--eventdraft" or "--inventorydungeon-blank" or "--placementtools-blank" or "--itemeffects-blank" or "--roompaint-blank"))
+                if (Environment.GetCommandLineArgs().Any(a => a is "--campaignstudio" or "--eventworkflow" or "--eventdraft" or "--inventorydungeon-blank" or "--placementtools-blank" or "--itemeffects-blank" or "--roompaint-blank" or "--roomfinish-blank"))
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Empty"));
             }
             if (Environment.GetCommandLineArgs().Contains("--layers"))
@@ -344,6 +344,7 @@ internal static partial class SelfTest
             if (Environment.GetCommandLineArgs().Any(a => a is "--placementtools" or "--placementtools-blank")) PlacementToolsTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Any(a => a is "--roompaint" or "--roompaint-blank")) RoomPaintTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--nativecarve")) RoomPaintTest(w, folder, Log, originals:true);
+            if (Environment.GetCommandLineArgs().Any(a=>a is "--roomfinish" or "--roomfinish-blank")) RoomPaintTest(w,folder,Log,finish:true);
             if (Environment.GetCommandLineArgs().Contains("--eventmusic")) EventMusicTest(w, folder, Log);
             Log("OK");
             return 0;

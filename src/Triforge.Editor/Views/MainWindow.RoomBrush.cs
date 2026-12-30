@@ -57,7 +57,7 @@ public sealed partial class MainWindow
         var parts = items.Select(i => {
             var e = work.Layers[i.Layer][i.Index]; var o = e.O;
             return new DecorBook.Part(o.X-l,o.Y-t,RoomObjectBytes.Family(o),RoomObjectBytes.Id(o),
-                RoomObjectBytes.SizeX(o),RoomObjectBytes.SizeY(o),i.W/8,i.H/8,i.X/8-o.X,i.Y/8-o.Y,e.Chest,e.Pot);
+                RoomObjectBytes.SizeX(o),RoomObjectBytes.SizeY(o),i.W/8,i.H/8,i.X/8-o.X,i.Y/8-o.Y,e.Chest,e.Pot,o.Look?.ToString());
         }).ToList();
         var name = given ?? await Dialogs.AskText(this, "Room stamp", $"Keep {items.Count} objects from this layer. Doors, torches, blocks and events stay separate.", $"Stamp {_decor.Groups.Count+1}", "Keep and paint");
         if (string.IsNullOrWhiteSpace(name)) return;
@@ -74,7 +74,7 @@ public sealed partial class MainWindow
             var image = new Picture(g.Width*8,g.Height*8);
             foreach (var part in g.Parts)
             {
-                var obj = Game.Graphics.Object(room,part.Family,part.Id,part.Sx,part.Sy,Math.Min(layer,1));
+                var obj = Game.Graphics.Object(room,part.Family,part.Id,part.Sx,part.Sy,layer==1?1:0,RoomLook.Art(part.Look));
                 if (obj.IsEmpty) continue;
                 for (int y=0; y<obj.H*8; y++) for (int x=0; x<obj.W*8; x++)
                 {
@@ -132,7 +132,7 @@ public sealed partial class MainWindow
         {
             int x=p.X+a.X, y=p.Y+a.Y;
             if (x<0 || x>RoomObjectBytes.MaxX(a.Family) || y<0 || y>63) return null;
-            var o=RoomObjectBytes.Make(a.Family,a.Id,x,y,a.Sx,a.Sy);
+            var o=RoomObjectBytes.Make(a.Family,a.Id,x,y,a.Sx,a.Sy) with {Look=RoomLook.Art(a.Look)};
             if (o.X!=x || o.Y!=y) return null;
             parts.Add(new Ent { O=o, Chest=a.Chest, Pot=a.Pot });
         }

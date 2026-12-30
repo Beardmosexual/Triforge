@@ -209,6 +209,24 @@ public sealed partial class MainWindow
                     Text = $"{RoomLook.KindOf(fam, RoomObjectBytes.Id(o))} · {(fam == 1 ? "stretchable" : fam == 2 ? "a single piece" : "a special piece")}",
                     Classes = { "muted" }, FontSize = 12.5, TextWrapping = TextWrapping.Wrap,
                 });
+                var source=_pieces.FirstOrDefault(p=>p.Family==fam && p.Id==RoomObjectBytes.Id(o))?.Look??o.Look;
+                if(source!=null)
+                {
+                    var keep=new CheckBox{Name="RoomSourceGraphics",Content="Use source graphics",IsChecked=o.Look!=null};
+                    ToolTip.SetTip(keep,"Use the picture, palette and tile behavior of this piece’s original style. Clear to use this room’s tiles.");
+                    keep.IsCheckedChanged+=(_,_)=>
+                    {
+                        var target=keep.IsChecked==true?source:null;
+                        RoomChange(s=>
+                        {
+                            var objects=s.Layers[item.Layer];
+                            if(item.Index>=objects.Count || objects[item.Index].O!=o)return false;
+                            objects[item.Index].O=o with {Look=target};
+                            return true;
+                        },"Change room piece graphics");
+                    };
+                    stack.Children.Add(keep);
+                }
                 Label("Layer");
                 var layer = Combo(new[] { LayerName(0), LayerName(1), LayerName(2) }, item.Layer);
                 layer.SelectionChanged += (_, _) => { if (layer.SelectedIndex >= 0 && layer.SelectedIndex != item.Layer) MoveToLayer(item, layer.SelectedIndex); };
@@ -522,7 +540,7 @@ public sealed partial class MainWindow
         FloatPut(p, Clamp(x, RoomObjectBytes.MaxX(p.Family)), Clamp(y, 63));
         RoomChange(w =>
         {
-            var o = RoomObjectBytes.Make(p.Family, p.Id, Clamp(x, RoomObjectBytes.MaxX(p.Family)), Clamp(y, 63), p.Sx, p.Sy);
+            var o = RoomObjectBytes.Make(p.Family, p.Id, Clamp(x, RoomObjectBytes.MaxX(p.Family)), Clamp(y, 63), p.Sx, p.Sy) with {Look=p.Look};
             w.Layers[layer].Add(new Ent { O = o });
             _chosenItem = new RoomItem(RoomItemKind.Object, layer, w.Layers[layer].Count - 1, 0, 0, 0, 0, p.Name);
             return true;

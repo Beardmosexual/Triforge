@@ -93,6 +93,7 @@ public sealed partial class MainWindow
     {
         var b = _places.Clone();
         foreach (var r in b.Rooms) FillRoomBytes(r);
+        _ro.SaveArt(b);
         return b.ToJson();
     }
 
@@ -106,6 +107,7 @@ public sealed partial class MainWindow
         }
         _places = RoomBook.FromJson(json);
         foreach (var r in _places.Rooms) PutRoomModels(r);
+        _ro.LoadArt(_places,false);
         PlacesInTree();
         // the room open gone (its making undone): one of its place's, else the place's plan closed
         if (_open?.Kind == MapKind.Room && !_ro.Has(_open.Id))

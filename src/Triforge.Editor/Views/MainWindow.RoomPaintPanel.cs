@@ -21,7 +21,7 @@ public sealed partial class MainWindow
         private readonly TextBox _findPiece=new(){PlaceholderText="Find a piece…",Name="RoomPaintSearch"};
         private readonly ToggleButton _roomCollision=new(){Name="RoomPaintCollision",Content="Collision"};
         private readonly TextBlock _roomLegend=Muted("Red blocks movement · Dark purple marks a pit · Blue marks water");
-        private readonly CheckBox _allRoomStyles=new(){Content="Include other room styles"};
+        private readonly CheckBox _allRoomStyles=new(){Name="AllRoomStyles",Content="Include other room styles",IsChecked=true};
         private readonly CheckBox _pitReturn=new(){Name="RoomPaintPitReturn",Content="Damage and return Link"};
         internal bool RoomEllipseAllowed => _roomTool!=RoomTool.Rails;
         private readonly WrapPanel _paintSwatches=new(){ItemSpacing=4,LineSpacing=4};
@@ -68,6 +68,14 @@ public sealed partial class MainWindow
             _roomLegend.IsVisible=_roomCollision.IsChecked==true;
             _roomCollision.IsCheckedChanged+=(_,_)=>{ShowRoomFrame();_w._map.Focus();};
             controls.Children.Add(_roomCollision);
+            _roomLibrary.AddRange(_w._pieces);
+            if(_range!=null && !RefreshedRoom().Same(_plan))
+            {
+                var refresh=ActionButton("Refresh walls & art",RefreshSavedRoom);
+                refresh.Name="RoomPaintRefresh";
+                ToolTip.SetTip(refresh,"Preview connected walls and source graphics for saved paint on this layer. Undo or Cancel to keep the old appearance.");
+                controls.Children.Add(refresh);
+            }
             if(_roomLegend.IsVisible)ShowRoomFrame();
             PaintBar=new Border{Background=Ui.Island,Child=controls};
 
@@ -99,7 +107,7 @@ public sealed partial class MainWindow
             Shape.SelectionChanged+=(_,_)=>UpdateRoomCursor();
             _findPiece.TextChanged+=(_,_)=>{if(PropTool)ShowPaintSwatches();};
             _allRoomStyles.IsCheckedChanged+=(_,_)=>{if(PropTool)ShowPaintSwatches();};
-            ToolTip.SetTip(_allRoomStyles,"Pieces from other styles may use different graphics. Check the picture before placing.");
+            ToolTip.SetTip(_allRoomStyles,"Bring in furniture and decorations with their original graphics and colors.");
             var body=new StackPanel{Spacing=6,Margin=new Thickness(0,0,6,0),Children={
                 Head($"Room paint  ·  {_w.LayerName(_paintLayer)}"),grid,_roomLegend,_roomLabel,_help,_dimensions,_size,_roomOptions}};
             var cancel=ActionButton("Cancel",()=>_=_w.AskCancelDraft());
@@ -109,7 +117,6 @@ public sealed partial class MainWindow
             cancel.HorizontalAlignment=ApplyButton.HorizontalAlignment=HorizontalAlignment.Stretch;
             Grid.SetColumn(ApplyButton,1);actions.Children.Add(cancel);actions.Children.Add(ApplyButton);
             var footer=new StackPanel{Spacing=6,Margin=new Thickness(0,8,0,0),Children={_count,actions}};
-            _roomLibrary.AddRange(_w._pieces);
             PickRoomTool(RoomTool.Walls);
             return new Border { Padding=new Thickness(10),Background=Ui.Island,Child=new DockPanel {Children={
                 Docked(footer,Dock.Bottom),new ScrollViewer{Content=body,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}}}};
@@ -129,7 +136,7 @@ public sealed partial class MainWindow
                 RoomTool.Erase=>"Erase paint",_=>tool.ToString()};
             _help.Text=tool switch
             {
-                RoomTool.Walls=>"Drag to add solid walls. Right-drag to remove them. Choose Carve to open an original wall.",
+                RoomTool.Walls=>"Drag to add walls. They join nearby masonry across up to two bare tiles. Right-drag to remove your strokes.",
                 RoomTool.Carve=>"Drag from floor to floor through a wall. Right-drag over a cut to restore the original wall.",
                 RoomTool.Floors=>"Choose a surface, then paint. Right-drag to reveal the floor underneath.",
                 RoomTool.Pits=>"Drag to cut pits. Larger square areas join into a single pit. Right-drag to fill them back in.",
@@ -205,8 +212,6 @@ public sealed partial class MainWindow
                 if(!list.Contains(_paintPiece))_paintPiece=list.FirstOrDefault();
             }
             if(list.Count==0)_paintSwatches.Children.Add(Muted("No matches. Try another search or include other room styles."));
-            if(PropTool && _allRoomStyles.IsChecked==true)
-                _paintSwatches.Children.Add(Muted("Other styles may look different here. Check each picture."));
             foreach(var p in list)
             {
                 if(!_paintImages.TryGetValue(p,out var bmp))
@@ -216,7 +221,7 @@ public sealed partial class MainWindow
                     IsChecked=PropTool?_paintPiece==p:p.Id==_floorId,Tag=p,Content=new StackPanel{Spacing=2,Children={
                         new Border{Height=37,Child=Fitted(bmp,p.W*8,p.H*8,36),HorizontalAlignment=HorizontalAlignment.Center},
                         new TextBlock{Text=p.Name,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,FontSize=11,MaxLines=2,TextTrimming=TextTrimming.CharacterEllipsis}}}};
-                ToolTip.SetTip(chip,p.Name+(p.Here?"":" · From another style, shown with this room’s graphics"));
+                ToolTip.SetTip(chip,p.Name+(p.Look!=null?$" · Keeps the art from room {p.SourceRoom:X2}":" · Uses this room’s graphics"));
                 chip.Click+=(_,_)=>
                 {
                     if(PropTool) _selectedProp[_roomTool]=_paintPiece=p;

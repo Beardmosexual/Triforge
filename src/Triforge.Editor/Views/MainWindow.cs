@@ -272,6 +272,8 @@ public sealed partial class MainWindow : Window
         LoadDecor();
         bool variants = TagVariants();
         await GameEngine.Start(_data.DataPath);
+        RoomLook.ResetUsage(_places,_decor);
+        _ro.LoadArt(_places,true);
         if (variants) _sprites ??= await GameSprites.Load(_data.DataPath);   // (their names for the maps; their places written back on Save)
         _areaLooks = await GameEngine.Run(() => Enumerable.Range(0, 0x80).Select(a => Triforge.Api.Game.World.Overworld.GameAreaLook((Triforge.Api.AreaId)a)).ToArray());
         _doorStamps.Clear();

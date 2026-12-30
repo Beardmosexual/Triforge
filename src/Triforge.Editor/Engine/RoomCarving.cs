@@ -8,6 +8,8 @@ internal sealed class RoomCarving
 {
     private readonly HashSet<int> _available = new(), _blocked = new();
     private readonly bool[] _stone = new bool[4096];
+    private readonly bool[] _structural = new bool[4096];
+    private readonly bool[] _bare = new bool[4096];
     private readonly int _layer;
     private RoomCarving(int layer) => _layer=layer;
 
@@ -28,8 +30,17 @@ internal sealed class RoomCarving
     {
         var carving=new RoomCarving(layer);
         var walls=new HashSet<int>();
-        var bytes=room.Encode(out _, (offset,l,o)=>{if(l==layer && Masonry(o))walls.Add(offset);});
-        if(layer==0)walls.Add(RoomPieces.kLayout);
+        var structural=new HashSet<int>();
+        var bytes=room.Encode(out _, (offset,l,o)=>
+        {
+            if(l!=layer || !Masonry(o))return;
+            walls.Add(offset);
+            // Trim and the dark backing of a pit can be carved, but they are not a
+            // second wall to grow into. Only join solid masonry at the same height.
+            if((RoomObjectBytes.Family(o),RoomObjectBytes.Id(o)) is
+                (1,0 or 1 or 2 or 0x60 or 0x61 or 0x62 or 0xc0) or (2,<=7))structural.Add(offset);
+        });
+        if(layer==0){walls.Add(RoomPieces.kLayout);structural.Add(RoomPieces.kLayout);}
         var pieces=new RoomPieces();
         ZeldaGame.Dungeon.DrawRoomApart(bytes,tileset,pieces);
         for(int y=0;y<64;y+=4)
@@ -45,8 +56,10 @@ internal sealed class RoomCarving
                 {
                     wall=true;
                     carving._stone[tile]=!reserved.Contains(tile);
+                    carving._structural[tile]=!reserved.Contains(tile) && structural.Contains(owner);
                 }
                 else if(owner is not (RoomPieces.kFloor1 or RoomPieces.kFloor2))blocked=true;
+                else carving._bare[tile]=!reserved.Contains(tile);
             }
             if(wall)(blocked?carving._blocked:carving._available).Add(RoomPaint.Patch(x,y));
         }
@@ -70,34 +83,120 @@ internal sealed class RoomCarving
         yield return p; yield return p+1; yield return p+16; yield return p+17;
     }
 
-    // Wrap the exposed ends with this room's own faces and corners. Trace actual tiles rather
-    // than aligning to the brush grid. A standard partition starts two tiles off that grid.
+    // The room's wall faces are four tiles thick. The brush grid often ends two tiles
+    // short of them. Only bridge bare floor, never steps, doors, events or authored ground.
+    private void JoinWalls(RoomPaint plan,bool[] solid,bool[] cover)
+    {
+        var clear=(bool[])_bare.Clone();
+        foreach(var prop in plan.Props)
+            for(int y=prop.Y;y<prop.Y+prop.H;y++)
+            for(int x=prop.X;x<prop.X+prop.W;x++)solid[y*64+x]=clear[y*64+x]=false;
+        foreach(int t in plan.Across.Concat(plan.Down))solid[t]=clear[t]=false;
+        for(int t=0;t<4096;t++)
+        {
+            int x=t%64,y=t/64;
+            if(plan.Ground.ContainsKey(RoomPaint.Patch(x,y)))solid[t]=clear[t]=false;
+            if(plan.Solid(x,y))cover[t]=solid[t]=true;
+        }
+        foreach(int block in plan.Rock)
+        {
+            int x=block%8*8,y=block/8*8;
+            for(int a=0;a<8;a+=4)
+            {
+                Extend(x-1,y+a,-1,0); Extend(x+8,y+a,1,0);
+                Extend(x+a,y-1,0,-1); Extend(x+a,y+8,0,1);
+            }
+        }
+
+        void Extend(int x,int y,int dx,int dy)
+        {
+            int At(int n,int i)=>(y+dy*n+Math.Abs(dx)*i)*64+x+dx*n+Math.Abs(dy)*i;
+            if((uint)x>=64 || (uint)y>=64 || plan.Solid(x,y))return;
+            int gap=solid[At(0,0)]?0:2;
+            if((uint)(x+dx*(gap+3))>=64 || (uint)(y+dy*(gap+3))>=64)return;
+            for(int i=0;i<4;i++)
+            {
+                if(_structural[At(-1,i)])return;
+                for(int n=0;n<gap;n++)if(!clear[At(n,i)])return;
+                for(int n=gap;n<gap+4;n++)
+                {
+                    int t=At(n,i);
+                    if(!_structural[t] || !solid[t] || plan.Solid(t%64,t/64))return;
+                }
+            }
+            for(int i=0;i<4;i++)for(int n=0;n<gap+4;n++)cover[At(n,i)]=solid[At(n,i)]=true;
+        }
+    }
+
+    // Cover the former shared faces before drawing the exposed perimeter. Pack even
+    // strips as 2-tile ceiling runs, and larger rectangles as 4-tile ceiling blocks.
+    private static void Fill(List<RoomObject> parts,bool[] cover)
+    {
+        var pending=(bool[])cover.Clone();
+        bool Full(int x,int y)=>x<64 && y<64 && pending[y*64+x];
+        for(int y=0;y<64;y+=2)
+        for(int x=0;x<64;x+=2)
+        {
+            if(!Full(x,y))continue;
+            int width=2,height=2;
+            while(width<30 && Full(x+width,y))width+=2;
+            while(height<30 && y+height<64 && Enumerable.Range(0,width/2).All(i=>Full(x+2*i,y+height)))height+=2;
+            if(width>=4 && height>=4)
+            {
+                width=Math.Min(16,width&~3);height=Math.Min(16,height&~3);
+                RoomTemplates.Ceiling(parts,x,y,width,height);
+            }
+            else
+            {
+                int n=Math.Max(width,height)/2;
+                parts.Add(RoomObjectBytes.Make(1,width==2?0x60:0,x,y,n/4,n%4));
+            }
+            for(int v=y;v<y+height;v+=2)for(int u=x;u<x+width;u+=2)pending[v*64+u]=false;
+        }
+    }
+
+    // Both brushes share the same silhouette. Only redraw boundaries touched by a stroke.
     internal int[] FinishEdges(RoomPaint plan)
     {
-        if(plan.Cuts.Count==0)return [];
+        if(plan.Cuts.Count==0 && plan.Rock.Count==0)return [];
         var faces=new List<RoomObject>();
         var corners=new HashSet<RoomObject>();
-        for(int line=8;line<=56;line+=4)
+        var solid=(bool[])(plan.Rock.Count>0?_structural:_stone).Clone();
+        var cover=new bool[4096];
+        foreach(int p in plan.Cuts.Keys)
+            for(int y=0;y<4;y++)Array.Clear(solid,(p/16*4+y)*64+p%16*4,4);
+        if(plan.Rock.Count>0)
+        {
+            JoinWalls(plan,solid,cover);
+            Fill(faces,cover);
+        }
+        for(int line=2;line<=62;line+=2)
         foreach(bool vertical in new[]{false,true})
         foreach(int toward in new[]{-1,1})
         {
             int origin=toward>0?line-4:line;
+            if(origin<0 || origin>60)continue;
             int edge=toward>0?line:line-1;
             int X(int along,int across)=>vertical?across:along;
             int Y(int along,int across)=>vertical?along:across;
-            bool Open(int a,int b)=>plan.Cuts.ContainsKey(RoomPaint.Patch(X(a,b),Y(a,b)));
-            bool Stone(int a,int b)=>_stone[Y(a,b)*64+X(a,b)] && !Open(a,b);
+            int Index(int a,int b)=>Y(a,b)*64+X(a,b);
+            bool Stone(int a,int b)=>(uint)a<64 && solid[Index(a,b)];
             bool Backed(int a)
             {
                 for(int i=0;i<4;i++)if(!Stone(a,origin+i))return false;
                 return true;
             }
-            bool Exposed(int a)=>Open(a,edge) && Backed(a);
-            for(int at=8;at<56;)
+            bool Exposed(int a)
+            {
+                if(Stone(a,edge) || !Backed(a))return false;
+                return cover[Index(a,origin)] || cover[Index(a,origin+3)] ||
+                    plan.Cuts.ContainsKey(RoomPaint.Patch(X(a,edge),Y(a,edge)));
+            }
+            for(int at=0;at<64;)
             {
                 if(!Exposed(at)){at++;continue;}
                 int start=at;
-                while(at<56 && Exposed(at))at++;
+                while(at<64 && Exposed(at))at++;
                 int end=at;
                 void Corner(int a,int side,bool inner)
                 {
@@ -116,7 +215,7 @@ internal sealed class RoomCarving
                         int a=side<0?start-4:end;
                         if(Enumerable.Range(a,4).All(j=>Backed(j) && Stone(j,edge)))Corner(a,side,true);
                     }
-                    else if(end-start>=4 && !Backed(adjacent))
+                    else if((uint)adjacent<64 && end-start>=4 && !Backed(adjacent))
                     {
                         Corner(side<0?start:end-4,side,false);
                         if(side<0)start+=4;else end-=4;
