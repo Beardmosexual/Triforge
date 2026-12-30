@@ -629,16 +629,27 @@ internal static class HdScene
             {
                 float rx = Rows[row * 2], ry = Rows[row * 2 + 1];
                 int src = row * ppu.roomWidth + k - e;
-                for (int x = DrawnFrom; x < DrawnTo; x++)
-                    if ((TileAt((int)rx + x, ry) & 0xff) != 0)
+                for (int x = DrawnFrom, next; x < DrawnTo; x = next)
+                {
+                    // (a tile's run of pixels, as below)
+                    int wx = (int)rx + x;
+                    next = System.Math.Min(DrawnTo, x + (8 - (wx & 7)));
+                    if ((TileAt(wx, ry) & 0xff) == 0)
+                        continue;
+                    for (int i = x; i < next; i++)
                     {
-                        int layer = ppu.EnhLayer(src + x);
+                        int layer = ppu.EnhLayer(src + i);
                         if (layer == 0) bg1++;
                         else if (layer == 1) bg2++;
                     }
+                }
             }
             WaterOnBg1 = bg1 > bg2 || FloorSolid(ppu) && !LowerWater();
         }
+        uint ground = WaterOnBg1 ? 0u : 1u;
+        // the last colors met, each in a place of its own: s_colorCount is asked only when another one takes it
+        System.Span<int> colors = stackalloc int[1024], counts = stackalloc int[1024];
+        counts.Clear();
         for (int row = 0; row < Height; row++)
         {
             float rx = Rows[row * 2], ry = Rows[row * 2 + 1];
@@ -650,20 +661,37 @@ internal static class HdScene
                 int runEnd = System.Math.Min(DrawnTo, x + (8 - (wx & 7)));
                 // (in a room: a tile at the water's edge - a pool's rim drawn on it - teaches no color)
                 if ((TileAt(wx, ry) & 0xff) != 0 && !(Indoors && EdgeTile(wx, ry)))
-                    for (int i = x; i < runEnd; i++)
+                {
+                    var info = new System.ReadOnlySpan<uint>(ppu.enhInfo, src + x, runEnd - x);
+                    var shown = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(new System.ReadOnlySpan<byte>(pixels, row * scale * pitch + x * scale * 4, ((runEnd - x - 1) * scale + 1) * 4));
+                    for (int i = 0; i < info.Length; i++)
                     {
-                        int layer = ppu.EnhLayer(src + i);
-                        if (!(layer == 5 || (WaterOnBg1 ? layer == 0 : layer == 1)))
+                        uint layer = info[i] & 0xf;
+                        if (layer != 5 && layer != ground)
                             continue;
-                        int o = row * scale * pitch + i * scale * 4;
-                        int c = pixels[o + 2] | pixels[o + 1] << 8 | pixels[o] << 16;   // (BGRA bytes)
-                        s_colorCount[c] = s_colorCount.TryGetValue(c, out int n) ? n + 1 : 1;
-                        s_indexCount[ppu.enhInfo[src + i] >> 16 & 0xff]++;
+                        s_indexCount[info[i] >> 16 & 0xff]++;
                         total++;
+                        uint c = System.Buffers.Binary.BinaryPrimitives.ReverseEndianness(shown[i * scale]) >> 8;   // (BGRA bytes)
+                        int at = (int)(c * 2654435769u >> 22);
+                        if (counts[at] == 0 || colors[at] != (int)c)
+                        {
+                            if (counts[at] != 0)
+                                Count(colors[at], counts[at]);
+                            Count((int)c, 0);   // (the colors stay in the order they are met)
+                            colors[at] = (int)c;
+                            counts[at] = 0;
+                        }
+                        counts[at]++;
                     }
+                }
                 x = runEnd;
             }
         }
+        for (int i = 0; i < counts.Length; i++)
+            if (counts[i] != 0)
+                Count(colors[i], counts[i]);
+        static void Count(int c, int times) =>
+            System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrAddDefault(s_colorCount, c, out _) += times;
         HasWater = total != 0;
         WaterPixels = total;
         int min = System.Math.Max(16, total / 1000);
