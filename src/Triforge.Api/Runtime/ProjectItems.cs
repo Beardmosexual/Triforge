@@ -83,11 +83,30 @@ internal static class ProjectItems
             {
                 _weapon = WeaponRegistry.Instance.Add(s_owner, $"item-stroke-{Number}", Name);
                 _weapon.Breaks = false;
-                _weapon.Image = Parts.WieldIcon ? Icon : null;
+                if (Parts.WieldIcon) SetWeaponArt(_weapon, Icon);
                 if (Does == "effect" && Effect != null) _weapon.Element = Game.Elements.Find(Effect.Element);
                 _weapon.Strokes.Add(Parts.MakeStroke());
             }
             _weapon.Strike();
+        }
+
+        private static void SetWeaponArt(ModWeapon weapon, ModImage icon)
+        {
+            weapon.Image = icon;
+            var pixels = icon.GetPixels();
+            if (ItemEffectArt.Palette(pixels) is not { } palette) return;
+            weapon.Handle = new ModImage(1, 3, new[] { palette.Ink, palette.Body, palette.Ink });
+            // Put the grip on an opaque pixel on the near edge, including pictures with transparent margins.
+            for (int x = 0; x < icon.FrameWidth; x++)
+            {
+                int best = -1;
+                for (int y = 0; y < icon.FrameHeight; y++)
+                    if (pixels[y * icon.Width + x] >> 24 >= 128 && (best < 0 || Math.Abs(2 * y - icon.FrameHeight) < Math.Abs(2 * best - icon.FrameHeight)))
+                        best = y;
+                if (best < 0) continue;
+                weapon.GripX = x + 0.5; weapon.GripY = best + 0.5;
+                return;
+            }
         }
     }
 

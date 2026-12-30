@@ -38,13 +38,18 @@ internal static class ItemEffectArt
     {
         var motif = Find(effect.Element);
         if (!effect.UseSpriteColors || effect.Picture != CastPicture.Custom || !TryStrip(effect.SpriteStrip, out var pixels)) return motif;
+        return Palette(pixels) is { } palette ? motif with { Ink = palette.Ink, Body = palette.Body, Spark = palette.Spark } : motif;
+    }
+
+    internal static (uint Ink, uint Body, uint Spark)? Palette(uint[] pixels)
+    {
         static int Light(uint c) => 299 * (int)(c & 255) + 587 * (int)(c >> 8 & 255) + 114 * (int)(c >> 16 & 255);
         var colors = pixels.Where(c => c >> 24 >= 128).Select(c => c | 0xff000000u).GroupBy(c => c)
             .OrderBy(g => Light(g.Key)).ThenBy(g => g.Key).ToArray();
-        if (colors.Length == 0) return motif;
+        if (colors.Length == 0) return null;
         // Reserve the lightest color for the glint and favor a frequent midtone for the body of the trail.
         var body = colors.Length < 3 ? colors[0] : colors.Skip(1).Take(colors.Length - 2).MaxBy(g => g.Count());
-        return motif with { Ink = colors[0].Key, Body = body.Key, Spark = colors[^1].Key };
+        return (colors[0].Key, body.Key, colors[^1].Key);
     }
     // The element shapes the moving beam core and the wake as well as the tip.
     internal static double Drift(string id, int step, int age)

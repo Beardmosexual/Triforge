@@ -134,6 +134,9 @@ internal static partial class SelfTest
         var swing = WeaponRunner.Swing;
         results.Add((swing?.Stroke.Name == "thrust" && swing.Stroke.Deflects && swing.Weapon.Image == item.Icon && ItemEffectRunner.Count == 1,
             "a single press casts the project sprite and starts the configured deflecting thrust using the inventory artwork"));
+        var weapon = swing?.Weapon;
+        results.Add((weapon?.Handle is { Width: 1, Height: 3 } && weapon.Image.GetPixels()[(int)weapon.GripY.Value * weapon.Image.Width + (int)weapon.GripX] >> 24 >= 128,
+            "the stroke extends a palette-matched handle from an opaque grip pixel and preserves the source sprite's dimensions"));
         capture("item-parts-in-game");
         results.Add((!near.Exists && far.Exists && Game.Link.Rupees == 1, "the gathering part collects a loose rupee inside its radius and leaves the distant one in place"));
         results.Add((Game.Link.Magic == 27, $"recovery applies after a single magic cost (24 - 2 + 5 = {Game.Link.Magic})"));
