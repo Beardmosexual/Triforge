@@ -647,7 +647,6 @@ public sealed partial class DatabaseWindow
         [0x77] = (0x15, -1, -1, -1), [0x98] = (0x95, -1, -1, -1), [0xBE] = (0xBD, -1, -1, -1), [0xA3] = (0xA2, -1, -1, -1),
         [0x85] = (0xA7, 0x05, -1, -1), [0x90] = (-1, 0x09, -1, -1), [0x94] = (-1, 0x10, -1, -1), [0x9C] = (-1, 0x16, -1, -1),
         [0x76] = (-1, -1, 0x80, -1), [0xDF] = (-1, -1, 0x12, -1), [0xE6] = (-1, -1, 0x12, -1), [0xAB] = (-1, -1, 0x5A, -1), [0xEA] = (-1, -1, 0xC8, -1), [0xE5] = (-1, -1, 0xC8, -1),
-        [0xC2] = (-1, -1, -1, 0x03),
         [0xD6] = (-1, -1, 0x00, -1), [0xD7] = (-1, -1, 0x00, -1), [0xCE] = (-1, -1, 0xAC, -1), [0xB6] = (-1, -1, -1, 0x5E),
     };
 
@@ -702,7 +701,7 @@ public sealed partial class DatabaseWindow
             var im = id is 0xd9 or 0xda or 0xdb ? Triforge.Api.Game.Items.RupeePicture((Triforge.Api.SpriteId)id)
                 : id is 0xe1 or 0xe2 ? Triforge.Api.Game.Items.ArrowIcon : null;
             if (im != null) return (im.Width, im.Height, im.GetPixels());
-            var pics = Triforge.Api.Game.Sprites[(Triforge.Api.SpriteId)id].Pictures;
+            var pics = id == (int)SpriteId.Boulder ? SpritePictures.OutdoorBoulder : Game.Sprites[(SpriteId)id].Pictures;
             var fr = kFaces.TryGetValue(id, out var face) ? pics.Frame(face.G, face.D, face.B) ?? pics.Frame(0) : pics.Frame(0);
             if (fr != null && fr.Width > 0 && fr.Image.GetPixels().Any(p => p >> 24 != 0)) return (fr.Width, fr.Height, fr.Image.GetPixels());
             return StandIn(id) is { } st ? (st.Width, st.Height, st.Image.GetPixels()) : null;

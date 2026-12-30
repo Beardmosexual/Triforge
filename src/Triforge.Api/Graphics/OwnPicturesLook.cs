@@ -38,15 +38,30 @@ internal static class OwnGraphics
 {
     private static readonly Dictionary<SpriteId, Triforge.Snes.Ppu.AreaBank> s_banks = new();
     private static readonly ConditionalWeakTable<Sprite, Triforge.Snes.Ppu.AreaBank> s_authored = new();
+    private static (SpriteFrame Frame, Triforge.Snes.Ppu.AreaBank Bank) s_outdoorBoulder;
 
     // An authored actor has no native placement carrying its area's bank. In particular, a type existing
     // in a neighbouring area does not mean its sheets are loaded at this event's position.
     internal static void GiveActor(Sprite actor) => GiveActor(actor, actor.GameType);
     private static void GiveActor(Sprite actor, SpriteId source)
     {
-        if (BankOf(source) is not { } bank) return;
+        if (BankOf(source) is { } bank) BindActor(actor, bank);
+    }
+
+    // The same native type is Lanmola's shrapnel indoors, with its own art from the room.
+    internal static void GiveOutdoorBoulder(Sprite actor)
+    {
+        var frame = SpritePictures.OutdoorBoulder.Frame(0);
+        if (!ReferenceEquals(frame, s_outdoorBoulder.Frame))
+            s_outdoorBoulder = (frame, BankFromFrame(frame));
+        if (s_outdoorBoulder.Bank is { } bank) BindActor(actor, bank);
+    }
+
+    private static void BindActor(Sprite actor, Triforge.Snes.Ppu.AreaBank bank)
+    {
         s_authored.Remove(actor); s_authored.Add(actor, bank); HookOn();
     }
+
     private static bool s_on;
 
     // An authored projectile can be fired by any enemy. It must not borrow that enemy's unrelated sheets.
@@ -160,16 +175,18 @@ internal static class OwnGraphics
         // unseen yet: their graphics are taken from a later one)
         var pictures = Game.Sprites[type].Pictures;
         var f = pictures.Frame(0) ?? pictures.Frame(2, 0, 1) ?? pictures.Frame(2, 0, 2);
-        Triforge.Snes.Ppu.AreaBank bank = null;
-        if (f?.SpriteVram != null && f.Colours.Length >= 128)
-        {
-            bank = new Triforge.Snes.Ppu.AreaBank { LowChars = new ushort[Triforge.Snes.Ppu.AreaBank.LowWords] };
-            Array.Copy(f.SpriteVram, 0, bank.LowChars, 0, bank.LowChars.Length);
-            Array.Copy(f.SpriteVram, Triforge.Snes.Ppu.AreaBank.ObjFirst - Triforge.Snes.Ppu.AreaBank.LowFirst, bank.ObjChars, 0, bank.ObjChars.Length);
-            for (int c = 0; c < 128; c++) bank.Colors[0x80 + c] = f.Colours[c];
-            bank.MakeRows();
-        }
-        return s_banks[type] = bank;
+        return s_banks[type] = BankFromFrame(f);
+    }
+
+    private static Triforge.Snes.Ppu.AreaBank BankFromFrame(SpriteFrame frame)
+    {
+        if (frame?.SpriteVram == null || frame.Colours.Length < 128) return null;
+        var bank = new Triforge.Snes.Ppu.AreaBank { LowChars = new ushort[Triforge.Snes.Ppu.AreaBank.LowWords] };
+        Array.Copy(frame.SpriteVram, 0, bank.LowChars, 0, bank.LowChars.Length);
+        Array.Copy(frame.SpriteVram, Triforge.Snes.Ppu.AreaBank.ObjFirst - Triforge.Snes.Ppu.AreaBank.LowFirst, bank.ObjChars, 0, bank.ObjChars.Length);
+        for (int c = 0; c < 128; c++) bank.Colors[0x80 + c] = frame.Colours[c];
+        bank.MakeRows();
+        return bank;
     }
 }
 
@@ -210,6 +227,12 @@ internal static class SpriteFit
         var type = (SpriteId)sprite_type[s.Slot];
         bool room = player_is_indoors != 0;
         if (s_original != null && Original(room, room ? dungeon_room_index : overworld_area_index, (int)type)) return;
+        if (!room && type == SpriteId.Boulder)
+        {
+            // The native mountain spawner already has the right area graphics.
+            if (byte_7E0FFD == 0) OwnGraphics.GiveOutdoorBoulder(s);
+            return;
+        }
         // its own graphics always (not only where they differ now: the open world loads another area's sheets as Link
         // walks on, under a sprite that fitted where it appeared)
         bool fits = Fits(type);

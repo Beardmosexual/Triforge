@@ -17,10 +17,11 @@ internal sealed partial class MapEventRunner
     }
     private void EnemyDefaultHandled(Api.Sprite actor) { CheckEnemyDefaultsMap(); _enemyDefaultsSeen.Add(actor); }
 
-    private Api.Sprite SpawnEventEnemy(Live live, EventPage page, int x, int y) =>
+    private Api.Sprite SpawnNativeEventActor(Live live, EventPage page, int x, int y) =>
         Game.Sprites[(SpriteId)page.Sprite].Spawn(x, y, actor =>
         {
             if (actor.Kind is ActorKind.Enemy or ActorKind.Boss) OwnGraphics.GiveActor(actor);
+            else if (actor.GameType == SpriteId.Boulder && !Game.World.IsIndoors) OwnGraphics.GiveOutdoorBoulder(actor);
             if (page.EnemyVariant <= 0) return;
             var variant = SpriteVariants.Find(page.EnemyVariant);
             if (variant?.Base == actor.GameType) SpriteVariants.Apply(actor, variant);

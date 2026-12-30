@@ -696,7 +696,7 @@ internal sealed partial class MapEventRunner
             try
             {
                 l.Sprite = p.GameBehavior
-                    ? SpawnEventEnemy(l, p, ox + l.Event.X * 16, oy + l.Event.Y * 16)   // native setup, then the selected enemy definition
+                    ? SpawnNativeEventActor(l, p, ox + l.Event.X * 16, oy + l.Event.Y * 16)
                     : EventActorType.Put(p.Sprite, p, ox + l.Event.X * 16, oy + l.Event.Y * 16);
                 if (!p.GameBehavior && stands is { } at && l.Sprite is { } moved && moved.Data<EventActorType.State>() is { } st)
                 {

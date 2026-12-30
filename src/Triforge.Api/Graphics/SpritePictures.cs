@@ -31,6 +31,9 @@ public sealed class SpritePictures
         return p;
     }
 
+    // The outdoor Boulder is spawned by Death Mountain's trap and has no placement to look up.
+    internal static SpritePictures OutdoorBoulder => Of(SpriteId.Boulder, AreaId.DeathMountainWest);
+
     private readonly Dictionary<(int, int, int), SpriteFrame> _frames = new();
     private readonly AreaId? _asked;
     private readonly int _askedRoom = -1;

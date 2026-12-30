@@ -117,7 +117,14 @@ internal static partial class SelfTest
                 db.Close();
             };
             Pump(w.EditDatabase("Items", 0)); Settle();
-            Check(w.Save(), "the room kit and inventory item save together");
+            int boulderField = w.EmptyProject ? field.Id : w.MakeField("Boulder graphics test", 0, 30, 30, 0x2c);
+            Pump(w.Open(Find(w.Maps, MapKind.Field, boulderField)));
+            var boulderTile = new PixelPoint(15, 10);
+            Pump(w.Put(new(MainWindow.PlaceKind.Sprite, (int)SpriteId.Boulder, "Boulder"), boulderTile));
+            int boulderId = w.BookModel.Events.Single(e => e.Map == EventBook.FieldKey(boulderField) && e.X == boulderTile.X
+                && e.Y == boulderTile.Y && e.Pages[0].Sprite == (int)SpriteId.Boulder).Id;
+
+            Check(w.Save(), "the room kit, boulder and inventory item save together");
             var savedDb = GameDatabase.Read(w.DataPath);
             var savedChest = EventBook.Beside(w.DataPath).Events.Single(e => e.Id == chest.Id);
             var savedItem = savedDb.OwnItems.Single(i => i.Id == itemId);
@@ -152,6 +159,13 @@ internal static partial class SelfTest
             var runtime = GameEngine.Run(() => PlayInventoryChest(w.DataPath, savedChest, itemId, savedUse));
             Pump(runtime);
             foreach (var (ok, title) in runtime.Result) Check(ok, title);
+
+            var boulder = EventBook.Beside(w.DataPath).Events.Single(e => e.Id == boulderId);
+            Check(boulder.Pages[0].Sprite == (int)SpriteId.Boulder && boulder.Pages[0].GameBehavior,
+                "the trap palette writes a native Boulder event on the custom field");
+            var rock = GameEngine.Run(() => PlayBoulder(w.DataPath, boulderField, boulder, folder));
+            Pump(rock);
+            foreach (var (ok, title) in rock.Result) Check(ok, title);
         }
         finally
         {
@@ -287,6 +301,81 @@ internal static partial class SelfTest
         w.TestInventoryCommandsWindow = null; w.TestPickCommand = null; w.TestCommandWindow = null;
         db.GetVisualDescendants().OfType<NumericUpDown>().Single(c => c.Name == "InventoryMagicCost").Value = 6;
         Pump(Task.Delay(75));
+    }
+
+    private static List<(bool, string)> PlayBoulder(string path, int field, ScriptEvent boulder, string output)
+    {
+        var snapshot = ZeldaRtl.CaptureState();
+        var runner = MapEventRunner.Instance;
+        var results = new List<(bool, string)>();
+        void Frame()
+        {
+            GraphicsRegistry.Instance.BeginFrame();
+            ZeldaRtl.RunFrame((int)runner.Filter(Buttons.None, Buttons.None));
+            runner.AfterFrame(); TextRegistry.Instance.AfterFrame();
+            GraphicsRegistry.Instance.SortForDrawing();
+        }
+        void Capture(string name)
+        {
+            int side = ZeldaRtl.Env.ppu.extraLeftRight, width = 256 + side * 2;
+            var buffer = new byte[width * 240 * 4];
+            ZeldaRtl.DrawPpuFrame(buffer, width * 4, Triforge.Snes.Ppu.kPpuRenderFlags_NewRenderer);
+            var pixels = new uint[256 * 224];
+            for (int y = 0; y < 224; y++)
+                for (int x = 0; x < 256; x++)
+                {
+                    int at = (y * width + x + side) * 4;
+                    pixels[y * 256 + x] = 0xff000000u | (uint)buffer[at + 2] | (uint)buffer[at + 1] << 8 | (uint)buffer[at] << 16;
+                }
+            Controls.Png.Write(Path.Combine(output, name), pixels, 256, 224);
+        }
+        try
+        {
+            runner.Use(new());
+            sram_progress_indicator = 2;
+            WorldBook.Apply(path);
+            var world = WorldBook.WorldOf(field);
+            Game.World.ModWorlds.Warp(world, world.AddExit(0, 15, 14), Facing.Up);
+            for (int i = 0; i < 600 && !(main_module_index == 9 && submodule_index == 0 && i > 50); i++) Frame();
+            foreach (var sprite in Game.Actors.Sprites.ToArray()) sprite.Remove();
+
+            var source = Game.Sprites[SpriteId.Boulder].Pictures.In(AreaId.DeathMountainWest).Frame(0);
+            var preview = DatabaseWindow.CardPixels((int)SpriteId.Boulder);
+            if (source?.SpriteVram == null || preview == null) throw new InvalidOperationException("The Boulder reference could not be captured.");
+            var (previewWidth, previewHeight, previewPixels) = preview.Value;
+            Controls.Png.Write(Path.Combine(output, "boulder-card.png"), previewPixels, previewWidth, previewHeight);
+            results.Add((source.Image.GetPixels().SequenceEqual(previewPixels), "the Boulder card shows the original outdoor rock"));
+
+            runner.Use(new EventBook { Events = [boulder] });
+            for (int i = 0; i < 8; i++) Frame();
+            var actor = runner.LookOf(boulder.Id);
+            var bank = actor == null ? null : Triforge.ZeldaGame.Sprite.BankOf(actor.Slot);
+            Capture("boulder-field.png");
+            results.Add((actor is { GameType: SpriteId.Boulder, IsAlive: true } && MapEventRunner.MapNow() == EventBook.FieldKey(field),
+                "the native Boulder spawns on the saved custom field"));
+            int offset = Triforge.Snes.Ppu.AreaBank.ObjFirst - Triforge.Snes.Ppu.AreaBank.LowFirst;
+            bool MatchesRock(Triforge.Snes.Ppu.AreaBank art) =>
+                art != null && art.ObjChars.SequenceEqual(source.SpriteVram.Skip(offset).Take(art.ObjChars.Length))
+                && art.Colors.Skip(128).Take(128).SequenceEqual(source.Colours.Take(128));
+            results.Add((MatchesRock(bank),
+                $"the field Boulder uses the mountain rock's graphics and palette (bank {(bank == null ? "missing" : "present")})"));
+            var positions = new HashSet<(int X, int Y, int Z)>();
+            for (int i = 0; i < 25 && actor?.IsAlive == true; i++) { positions.Add((actor.X, actor.Y, actor.Z)); Frame(); }
+            results.Add((positions.Count > 5 && positions.Select(p => p.Z).Distinct().Count() > 3,
+                "the Boulder still moves and bounces with native behavior"));
+
+            runner.Use(new());
+            Game.World.ModWorlds.Warp(null, 0x2c, 18, 12);
+            for (int i = 0; i < 600 && !(main_module_index == 9 && submodule_index == 0 && i > 50); i++) Frame();
+            var outdoor = Game.Sprites[SpriteId.Boulder].Spawn(Game.Link.X + 48, Game.Link.Y - 32);
+            for (int i = 0; i < 5; i++) Frame();
+            // GameEngine runs the emulated frames without the game host's end-of-frame event dispatch.
+            if (outdoor is { IsAlive: true }) EventHub.Instance.Sprites.Spawned.Raise(new SpriteArgs(outdoor));
+            var outdoorBank = outdoor?.IsAlive == true ? Triforge.ZeldaGame.Sprite.BankOf(outdoor.Slot) : null;
+            results.Add((MatchesRock(outdoorBank), $"the native outdoor spawn handler also binds the right rock art (bank {(outdoorBank == null ? "missing" : "present")})"));
+        }
+        finally { runner.Use(new()); ZeldaRtl.RestoreState(snapshot); }
+        return results;
     }
 
     private static List<(bool, string)> PlayInventoryChest(string assets, ScriptEvent chest, int itemId, CommonEvent use)
