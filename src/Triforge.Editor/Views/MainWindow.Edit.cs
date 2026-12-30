@@ -80,7 +80,7 @@ public sealed partial class MainWindow
         if (_chosenEvent == null)
         {
             _editHost.Children.Add(Empty(_tool != PaintTool.Select ? "Press S to inspect the map without drawing." :
-                EventsOn ? "Click a person, door or event for its settings. Click an empty spot to add an event." :
+                EventsOn ? "Double-click an event to edit its pages and commands. Use + New event or double-click an empty tile to create one." :
                 InRoomObjects ? "Click a room piece to see its settings. Use Events (F7) for characters and story events." :
                 "Click a tile for actions or drag to select a region. Use Events (F7) to see people, doors and story events."));
             return;
@@ -480,10 +480,14 @@ public sealed partial class MainWindow
     private void ScriptEdit(MapEvent ev, ScriptEvent e)
     {
         if (e.Pages.Count == 0) e.Pages.Add(new EventPage());   // (an event always has a page)
-        var quick = ContextAction(Ui.Edit, "Edit in Story Studio", "Open this event in the story inspector", () => { OpenStoryEvent(e.Id); StoryForm(e); });
+        var quick = ContextAction(Ui.Edit, "Edit event…", "Edit this event's pages, conditions and commands", () => CampaignAction = EditEvent(ev));
+        quick.Name = "MapEventCommands";
         _editHost.Children.Add(quick);
-        var story = ContextAction(Ui.Map, "Show in Story Overview", "See incoming and outgoing story links", () => OpenStoryEvent(e.Id));
-        _editHost.Children.Add(story);
+        if (LegacyStoryEnabled)
+        {
+            var story = ContextAction(Ui.Map, "Story Overview (deferred)", "Open the preserved Story experiment", () => { OpenStoryEvent(e.Id); StoryForm(e); });
+            _editHost.Children.Add(story);
+        }
         _editPage = Math.Clamp(_editPage, 0, e.Pages.Count - 1);
         _editHost.Children.Add(new StackPanel
         {

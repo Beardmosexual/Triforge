@@ -51,6 +51,7 @@ public sealed partial class MainWindow
 
     private void EnterStory()
     {
+        if (!LegacyStoryEnabled) { ShowCampaign(); return; }
         if (_storyView != null) { ShowStory(_storyId); return; }
         var focus = _overview?.View.FocusedStory;
         _storyMap = focus?.Map ?? StoryAddress(_overview?.View.Selected?.Node) ?? OpenMapKey;

@@ -140,7 +140,7 @@ public sealed partial class MainWindow
             if (_band != null) text = "Release: choose what is inside";
             else if (under != null) text = $"{under}: drag to move · double click: its settings";
             else if (HasSelection) text = $"Chosen: {SelectionName()} · drag or arrows move it · Ctrl+C / X / V / D · Del";
-            else if (EventsOn) text = "Click an event to inspect it or an empty spot to create one.";
+            else if (EventsOn) text = "Click to inspect · double-click an event to edit it or an empty tile to create one.";
             else text = "Click to inspect. Drag to select a region · right click: take what is under";
         }
         else

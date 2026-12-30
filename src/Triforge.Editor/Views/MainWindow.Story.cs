@@ -161,6 +161,7 @@ public sealed partial class MainWindow
 
     internal void ShowStory(int id, bool puzzles = false)
     {
+        if (!LegacyStoryEnabled && !puzzles && !_npcStudio) { ShowCampaign(3,id); return; }
         if (_openPicture == null || _painting || _picking || _committingPaint || PaintingOnMap || Shapes != null)
         {
             _storyTab.IsChecked = false;

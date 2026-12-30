@@ -17,13 +17,17 @@ public sealed partial class MainWindow
 
     internal sealed partial class OverviewPanel
     {
-        internal readonly CheckBox StoryLayer = new() { Content = "Story", Margin = new Thickness(8, 0) };
+        internal readonly CheckBox StoryLayer = new() { Content = "Events", Margin = new Thickness(8, 0) };
 
         private void AddStoryLayer(WrapPanel bar)
         {
-            ToolTip.SetTip(StoryLayer, "Show event markers. Click a violet dot to open its story.");
+            ToolTip.SetTip(StoryLayer, "Show map events. Select a violet dot to inspect or edit it.");
             bar.Children.Add(StoryLayer);
-            View.OpenStory = id => { if (View.FocusedStory?.Id == id) _owner.ShowStory(id); else FocusStory(id); };
+            View.OpenStory = id => {
+                if (View.FocusedStory?.Id != id) { FocusStory(id); return; }
+                if (LegacyStoryEnabled) _owner.ShowStory(id);
+                else _owner.CampaignAction = _owner.EditCampaignEvent(id);
+            };
             StoryLayer.IsCheckedChanged += (_, _) =>
             {
                 View.ShowStories = StoryLayer.IsChecked == true;
@@ -53,14 +57,16 @@ public sealed partial class MainWindow
         {
             if (View.FocusedStory is { } selected && m.Stories.Contains(selected))
             {
-                _details.Children.Add(ActionButton("Story Overview", () => _owner.ShowStory(selected.Id)));
-                _details.Children.Add(_owner.StoryInspector(selected, View.StoryLinks,
-                    id => { if (!FocusStory(id)) _owner.ShowStory(id); },
-                    () => _ = _owner.EditStory(selected.Id), () => _ = _owner.LocateStory(selected.Id)));
+                _details.Children.Add(ActionButton("Edit event", () => _owner.CampaignAction = _owner.EditCampaignEvent(selected.Id)));
+                _details.Children.Add(ActionButton("Find on map", () => _owner.CampaignAction = _owner.LocateStory(selected.Id)));
+                if (LegacyStoryEnabled)
+                    _details.Children.Add(_owner.StoryInspector(selected, View.StoryLinks,
+                        id => { if (!FocusStory(id)) _owner.ShowStory(id); },
+                        () => _ = _owner.EditStory(selected.Id), () => _ = _owner.LocateStory(selected.Id)));
             }
             heading($"Story events ({m.Stories.Count})");
             if (m.Stories.Count == 0) _details.Children.Add(Note("No events on this map."));
-            else _details.Children.Add(Note("Select a violet marker to inspect it. Select again for the graph."));
+            else _details.Children.Add(Note("Select an event, then edit its pages or find it on the map."));
             foreach (var e in m.Stories.OrderByDescending(e => e == View.FocusedStory).ThenBy(e => e.Id))
             {
                 string name = string.IsNullOrWhiteSpace(e.Name) ? "Event" : e.Name;

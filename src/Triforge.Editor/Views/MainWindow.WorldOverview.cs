@@ -15,7 +15,7 @@ namespace Triforge.Editor.Views;
 
 public sealed partial class MainWindow
 {
-    private readonly ToggleButton _editorTab=new(){Content="Map Editor",IsChecked=true};
+    private readonly ToggleButton _editorTab=new(){Content="Map",IsChecked=true};
     internal readonly ToggleButton OverviewTab=new(){Content="World Overview"};
     internal OverviewPanel _overview;
     private Panel _pages;
@@ -25,8 +25,13 @@ public sealed partial class MainWindow
     private Control EditorPages(Control title,Control tools,Control editor)
     {
         _pages=new Panel{Children={editor}};
+        _storyTab.Content=LegacyStoryEnabled?"Story Overview":"Campaign";
+        _storyTab.Name=LegacyStoryEnabled?"StoryTab":"CampaignTab";
+        var events=new Button{Content="Events (F7)",Name="MapEventsButton"};
+        events.Bind(IsEnabledProperty,_editorTab.GetObservable(IsEnabledProperty));
+        events.Click+=(_,_)=>CampaignAction=EnterMapEvents();
         var tabs=new StackPanel{Orientation=Orientation.Horizontal,Spacing=5,Margin=new Thickness(10,4,6,4),
-            Children={_editorTab,OverviewTab,_storyTab}};
+            Children={_editorTab,events,OverviewTab,_storyTab}};
         ToolTip.SetTip(OverviewTab,"All the maps side by side, as they join each other");
         _storyTab.Click += (_, _) => EnterStory();
         _mapTools=tools;
@@ -42,6 +47,7 @@ public sealed partial class MainWindow
     }
     internal void ShowOverview()
     {
+            CloseCampaign();
             CloseStory();
             OverviewTab.IsChecked=true;
             if(_overview!=null)return;
@@ -58,6 +64,7 @@ public sealed partial class MainWindow
     }
     internal void ShowEditor()
     {
+        CloseCampaign();
         CloseStory();
         if(_overview!=null){_overview.Stop();_pages.Children.Remove(_overview);_overview=null;_tourTargets["menu"].IsEnabled=!PaintingOnMap;}
         _pages.Children[0].IsVisible=true;

@@ -288,7 +288,7 @@ public sealed partial class MainWindow : Window
         // the first area of the Light World opened, as RPG Maker opens the first map (a project begun empty: its first map)
         var light = Maps[0].Children.FirstOrDefault(c => c.Name == "Light World");
         var first = EmptyProject ? FirstField() : light?.Children.FirstOrDefault(c => c.Id == 0x2c) ?? light?.Children.FirstOrDefault() ?? FirstField();
-        if (!SelfTesting && first != null && Environment.GetCommandLineArgs().Contains("--story-overview"))
+        if (!SelfTesting && LegacyStoryEnabled && first != null && Environment.GetCommandLineArgs().Contains("--story-overview"))
         {
             _npcStudio = Environment.GetCommandLineArgs().Contains("--npc-studio");
             var entry = _npcStudio ? _book.Events.FirstOrDefault(e => NpcRole(e) == "Shopkeeper") : _book.Events.FirstOrDefault();
@@ -329,7 +329,15 @@ public sealed partial class MainWindow : Window
             FitMap();
             return;
         }
-        if (first != null) Select(first);
+        if (first != null)
+        {
+            await Open(first);
+            if (!SelfTesting && !LegacyStoryEnabled)
+            {
+                await EnterMapEvents();
+                if (Environment.GetCommandLineArgs().Contains("--campaign")) ShowCampaign();
+            }
+        }
         Avalonia.Threading.Dispatcher.UIThread.Post(TourOnFirstStart, Avalonia.Threading.DispatcherPriority.Background);
     }
 
@@ -1006,9 +1014,15 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if(_overview!=null || _storyView != null)
+        if(_overview!=null || _storyView != null || _campaignView != null)
         {
-            if (e.Key==Key.Escape && _cancelStoryGesture!=null)
+            if (_campaignView != null && e.Key == Key.F7) { CampaignAction = EnterMapEvents(); e.Handled = true; }
+            else if (_campaignView != null && !Typing(e.Source) && e.KeyModifiers.AsCtrl() == KeyModifiers.Control && e.Key is Key.Z or Key.Y)
+            {
+                CampaignAction = CampaignHistory(e.Key == Key.Z);
+                e.Handled = true;
+            }
+            else if (e.Key==Key.Escape && _cancelStoryGesture!=null)
             {
                 _cancelStoryGesture();
                 e.Handled=true;

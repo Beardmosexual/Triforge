@@ -117,12 +117,35 @@ public sealed partial class MainWindow
             "Use Tools → Check my game to look for issues. Save the project separately after playtesting.")
     ];
 
+    private static readonly Lesson[] CampaignLessons = [
+        new("Campaign", "Build your campaign on the map", "Choose a map, then Events (F7). The map stays at the center of event authoring.",
+            "Double-click an empty tile to create an event. Double-click an existing event to edit its pages, appearance, conditions and commands.",
+            "Each page describes one state of the event. The last page whose conditions are met is active. A trigger says when that page's commands run.",
+            "Apply the event, save the project and use Test play to check it in game."),
+        new("Campaign", "Track progress across maps", "Campaign holds progress flags, variables, shared events and a searchable index of event states.",
+            "Add a progress flag such as Found the key. In a map event, use Control switches to turn it on. Another map's event page can require that flag.",
+            "Use a variable for a changing number, such as reputation. Select it in Campaign to see where events read or write it.",
+            "Use an event's self switches A–D for changes that belong only to that event, such as a chest that has already opened. Event states shows those page conditions.",
+            "Campaign lists the definitions used by your game. Their values change during play."),
+        new("Campaign", "Reuse shared events", "A shared event holds commands that many map events can call.",
+            "Open Campaign → Shared events → Manage shared events. Choose New, give it a name and add commands.",
+            "Use Call common event from any map event to run that sequence. Choose an autorun or parallel trigger only when it should run while a switch is on."),
+        new("Campaign", "Characters and enemies", "Place an event on the map and edit its appearance, movement and command list.",
+            "Use the event's own movement for a scripted character, or game behavior for the selected native enemy. Test the result in game.",
+            "Database (F8) contains shared character and enemy definitions. Check whether a change should affect this event or a shared definition."),
+        new("Campaign", "Puzzles and doors", "Rooms can keep their existing puzzle groups while you build campaign events on the map.",
+            "Open a room and use its puzzle controls to choose torches, switches, blocks and the door they affect.",
+            "Test each group separately. Use a campaign switch when a solved puzzle should enable an event on another map.")
+    ];
+    private IEnumerable<Lesson> GuideLessons => LegacyStoryEnabled ? Lessons : Lessons.Where(l => l.Section != "Story").Concat(CampaignLessons);
+
     internal Window GuideWindow;
     private Action<string> _guideTopic;
 
     private void OpenGuide()
     {
-        var topic = _storyView != null ? "Story" : _overview != null ? "World" :
+        var topic = _campaignView != null ? "Campaign" : _storyView != null ? "Story" : _overview != null ? "World" :
+            EventsOn && !LegacyStoryEnabled ? "Campaign" :
             GenerateMode.IsChecked == true ? "Generate" : BuildMode.IsChecked == true ? "Build" :
             PaintMode.IsChecked == true ? "Paint" : "Stamp";
         if (GuideWindow != null) { _guideTopic(topic); GuideWindow.Activate(); return; }
@@ -199,6 +222,15 @@ public sealed partial class MainWindow
                 actions.Children.Add(go);
             }
             var keys = new Button { Content = "Keyboard shortcuts" };
+            if (lesson.Section == "Campaign")
+            {
+                var go = new Button { Content = "Map events", Classes = { "gold" } };
+                go.Click += (_, _) => { window.Close(); CampaignAction = EnterMapEvents(); };
+                actions.Children.Add(go);
+                var globals = new Button { Content = "Campaign globals" };
+                globals.Click += (_, _) => { window.Close(); ShowCampaign(); };
+                actions.Children.Add(globals);
+            }
             keys.Click += (_,_) => ShowKeys();
             actions.Children.Add(keys);
             page.Children.Add(actions);
@@ -209,7 +241,7 @@ public sealed partial class MainWindow
             links.Clear();
             chapters.Children.Clear();
             string section = null;
-            foreach (var item in Lessons)
+            foreach (var item in GuideLessons)
             {
                 string body = $"{item.Section} {item.Title} {item.Intro} {string.Join(" ",item.Steps)}";
                 if (!words.All(word=>body.Contains(word,StringComparison.OrdinalIgnoreCase))) continue;

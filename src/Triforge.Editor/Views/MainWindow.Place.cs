@@ -58,6 +58,17 @@ public sealed partial class MainWindow
         bool area = OpenPaints, field = _open.Kind == MapKind.Field;
 
         bool events = _layer == EditLayer.Events;
+        if (events && CanEditEvents && find.Length == 0)
+        {
+            var create = PlaceTile(new PlaceBrush(PlaceKind.Script,0,"New event"),()=>Ui.Badge(Ui.Talk,Ui.KindEvent,38));
+            create.Name="MapNewEvent";
+            create.Content="+ New event";
+            create.Width=double.NaN;create.Height=36;
+            create.HorizontalAlignment=HorizontalAlignment.Stretch;
+            create.Margin=new Thickness(0,0,0,6);
+            ToolTip.SetTip(create,"Choose this, then click a tile to edit a new event's pages and commands. Escape cancels placement.");
+            _paletteHost.Children.Add(create);
+        }
         if (TerrainTools && !events && (area || room))
         {
             if (room) _paletteHost.Children.Add(ShapeButton());
