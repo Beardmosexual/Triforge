@@ -92,6 +92,7 @@ internal static partial class ModHooks
     // (withMods: the state had them), or those of its game file as last saved.
     private static void StateReplaced(bool withMods)
     {
+        ItemEffectRunner.Clear();
         if (!withMods)
         {
             ModSpriteRunner.Instance.Clear();
@@ -171,6 +172,7 @@ internal static partial class ModHooks
     // what a mod holds of the game for a moment (the sprites waiting, Link's pose): never into another game file or state
     private static void LetGo()
     {
+        ItemEffectRunner.Clear();
         ModHost.Enemies.AllHeld = false;
         ModHost.World.WhirlpoolRow = -1;   // (a passage cut short by a save state)
         ModHost.Player.LinkPose = -1;
@@ -766,6 +768,7 @@ internal static partial class ModHooks
         PerkRunner.AfterFrame();
         WeaponRunner.AfterFrame();
         ToolRunner.AfterFrame();
+        ItemEffectRunner.AfterFrame();
         BlowRunner.AfterFrame();
         SpotRunner.AfterFrame();
         MapEventRunner.Instance.SyncPuzzleRoom();

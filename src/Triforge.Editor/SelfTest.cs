@@ -67,7 +67,7 @@ internal static partial class SelfTest
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Empty"));
                 if (Environment.GetCommandLineArgs().Contains("--tilesfrom") || Environment.GetCommandLineArgs().Contains("--secrets"))   // (beside the game's maps)
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Game"));
-                if (Environment.GetCommandLineArgs().Any(a => a is "--campaignstudio" or "--eventworkflow" or "--eventdraft" or "--inventorydungeon-blank" or "--placementtools-blank"))
+                if (Environment.GetCommandLineArgs().Any(a => a is "--campaignstudio" or "--eventworkflow" or "--eventdraft" or "--inventorydungeon-blank" or "--placementtools-blank" or "--itemeffects-blank"))
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Empty"));
             }
             if (Environment.GetCommandLineArgs().Contains("--layers"))
@@ -287,6 +287,7 @@ internal static partial class SelfTest
             if (Environment.GetCommandLineArgs().Contains("--mapspriteart")) MapSpriteArtTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--actorcues")) ActorCuesTest(w, folder, assets, Log);
             if (Environment.GetCommandLineArgs().Any(a => a is "--inventorydungeon" or "--inventorydungeon-blank")) InventoryDungeonTest(w, folder, Log);
+            if (Environment.GetCommandLineArgs().Any(a => a is "--itemeffects" or "--itemeffects-blank")) ElementalItemsTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--db7d")) Db7D(w, folder, assets, Log);
             if (Environment.GetCommandLineArgs().Contains("--db7e")) Db7E(w, folder, assets, Log);
             if (Environment.GetCommandLineArgs().Contains("--db7f")) Db7F(w, folder, assets, Log);

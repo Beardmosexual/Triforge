@@ -321,6 +321,7 @@ internal sealed class GameDatabase
         [JsonPropertyName("name")] public string Name { get; set; } = "";
         /// <summary>Its 16 x 16 icon, in the database's folder ("items/own_1.png").</summary>
         [JsonPropertyName("icon"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Icon { get; set; }
+        [JsonPropertyName("effect"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public ItemEffect Effect { get; set; }
         /// <summary>What it does: "arrow", "bomb", "firerod", "icerod", "somaria", "blast", "common" (<see cref="Common"/>).</summary>
         [JsonPropertyName("does")] public string Does { get; set; } = "";
         [JsonPropertyName("common"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] public int Common { get; set; }
@@ -573,7 +574,7 @@ internal sealed class GameDatabase
         if (db.OwnItems is { Count: > 0 } ownItems)
             n += ProjectItems.Use(ownItems.Where(o => o.Id > 0).Select(o => new ProjectItems.Item
             {
-                Number = o.Id, Label = o.Name, Does = o.Does ?? "", Common = o.Common, Magic = Math.Clamp(o.Magic, 0, 128),
+                Number = o.Id, Label = o.Name, Does = o.Does ?? "", Common = o.Common, Magic = Math.Clamp(o.Magic, 0, 128), Effect = o.Effect?.ForPlay(),
                 IconFile = string.IsNullOrEmpty(o.Icon) ? null : Path.Combine(folder, o.Icon),
             }).ToList());
         // the title screen: the database's choice, else the project's (an empty project: its name; the real game: the game's)
@@ -586,7 +587,7 @@ internal sealed class GameDatabase
 #if TRIFORGE_ENGINE
         else if (project.Maps.Count > 0) SpriteFit.Start(null, loadedIsOriginal: true);
 #endif
-        return looks > 0 || prizes > 0 || edited;   // (a prize pack is given to each new sprite by the hooks)
+        return looks > 0 || prizes > 0 || edited || db.OwnItems is { Count: > 0 };
     }
 
     /// <summary>The original game data an edited one was made from (rom.json's base, followed back), or null.</summary>

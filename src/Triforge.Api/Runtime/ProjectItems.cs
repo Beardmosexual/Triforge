@@ -28,24 +28,30 @@ internal static class ProjectItems
         public int Number;
         public string Label = "", Does = "", IconFile;
         public int Magic, Common;
+        public ItemEffect Effect;
+        internal ModImage CastArt;
         private ModImage _icon;
 
         public override string Id => $"Own{Number}";
         public override string Name => Label;
         public override int MagicCost => Magic;
+        public override int Cooldown => Does == "effect" && Effect != null ? Effect.Cooldown : base.Cooldown;
         public override ModImage Icon => _icon ??= LoadIcon();
 
         private ModImage LoadIcon()
         {
             try { if (IconFile != null && File.Exists(IconFile)) return ModImage.Load(IconFile, 16, 16); }
             catch (Exception e) { Game.Log.Write("database", $"{IconFile}: icon not read ({e.Message})"); }
-            return new ModImage(16, 16, DefaultIconPixels());
+            return new ModImage(16, 16, Does == "effect" && Effect != null ? ItemEffectArt.InventoryFrame(Effect) : DefaultIconPixels());
         }
 
         public override void Use(ItemUse use)
         {
             switch (Does)
             {
+                case "effect":
+                    if (Effect != null) ItemEffectRunner.Cast(this, use);
+                    break;
                 case "arrow": Game.Effects.ShootArrowWithoutBow(); break;
                 case "bomb": Game.Effects.PlaceBomb(); break;
                 case "firerod": Game.Effects.ShootFireRod(); break;

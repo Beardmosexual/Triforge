@@ -27,7 +27,7 @@ public sealed partial class DatabaseWindow
         ("", "No use action"),
         ("arrow", "Shoot an arrow"), ("bomb", "Place a bomb"), ("firerod", "Fire rod shot"),
         ("icerod", "Ice rod shot"), ("somaria", "Create a Somaria block"), ("blast", "Blast in front of Link"),
-        ("common", "Run event commands"),
+        ("common", "Run event commands"), ("effect", "Elemental effect"),
     };
 
     private static string OwnItemName(GameSprites.OwnItem item) => string.IsNullOrWhiteSpace(item.Name) ? $"Item {item.Id}" : item.Name;
@@ -112,6 +112,7 @@ public sealed partial class DatabaseWindow
         {
             if (action.SelectedIndex < 0 || kOwnDoes[action.SelectedIndex].Does == item.Does) return;
             item.Does = kOwnDoes[action.SelectedIndex].Does;
+            if (item.Does == "effect") item.Effect ??= ItemEffect.Preset(0);
             if (item.Does.Length == 0) item.Magic = 0;
             Checkpoint();
             ShowItems();
@@ -119,7 +120,11 @@ public sealed partial class DatabaseWindow
         var edit = new Button { Name = "EditInventoryBehavior", Content = custom && behavior != null ? "Edit commands…" : "Write commands…",
             IsEnabled = EditInventoryCommands != null, HorizontalAlignment = HorizontalAlignment.Left };
         edit.Click += async (_, _) => await ChangeItemCommands(item);
-        var content = new StackPanel { Spacing = 8, Children = { action, edit } };
+        var content = new StackPanel { Spacing = 8, Children = { action } };
+        if (item.Does == "effect" && item.Effect is { } current)
+            content.Children.Add(EventWindow.Note($"{ItemEffectArt.Find(current.Element).Name} · {ItemEffect.ShapeName(current.Shape)}"));
+        content.Children.Add(DesignItemEffectButton(item));
+        content.Children.Add(edit);
 
         if (custom && behavior != null)
         {
@@ -146,7 +151,7 @@ public sealed partial class DatabaseWindow
             FormatString = "0", Width = 115, HorizontalAlignment = HorizontalAlignment.Left, IsEnabled = !string.IsNullOrEmpty(item.Does) };
         magic.ValueChanged += (_, _) => { if (magic.Value is decimal d && (int)d != item.Magic) { item.Magic = (int)d; Checkpoint(); } };
         content.Children.Add(RowOf("Magic cost", magic));
-        return DetailCard("When Link presses Y", "Choose a built-in action or write your own commands. A full magic meter holds 128.", content);
+        return DetailCard("When Link presses Y", "Design an elemental effect, choose a built-in action, or write commands. A full magic meter holds 128.", content);
     }
 
     private async Task ChangeItemCommands(GameSprites.OwnItem item)
@@ -225,7 +230,7 @@ public sealed partial class DatabaseWindow
             }
             catch (Exception) { } // Unreadable legacy artwork uses the game's default icon.
         }
-        return Modding.ProjectItems.DefaultIconPixels();
+        return item.Does == "effect" && item.Effect != null ? ItemEffectArt.InventoryFrame(item.Effect) : Modding.ProjectItems.DefaultIconPixels();
     }
 
     internal static uint[] FitItemIcon(uint[] pixels, int width, int height)
@@ -313,7 +318,7 @@ public sealed partial class DatabaseWindow
         _sprites.More.OwnItems.Add(new GameSprites.OwnItem
         {
             Id = id, Name = name, Icon = source?.Icon, Does = source?.Does ?? "",
-            Common = source?.Common ?? 0, Magic = source?.Magic ?? 0,
+            Common = source?.Common ?? 0, Magic = source?.Magic ?? 0, Effect = source?.Effect?.Copy(),
         });
         _item = -1;
         _ownItem = _sprites.More.OwnItems.Count - 1;
