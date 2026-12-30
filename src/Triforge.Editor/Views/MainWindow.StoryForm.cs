@@ -33,7 +33,7 @@ public sealed partial class MainWindow
         Pages = new() { new EventPage { Trigger = EventTrigger.Call } }
     }, true);
 
-    private void StoryForm(ScriptEvent source, bool fresh = false)
+    private void StoryForm(ScriptEvent source, bool fresh = false, EventCommand guard = null, int guardPage = 0)
     {
         if (_storyDraft != null || _storyView == null || source == null || source.Pages.Count == 0) return;
         bool shared = source.Id < 0;
@@ -49,7 +49,13 @@ public sealed partial class MainWindow
             profile.Text = v == null ? "" : $"{v.Name}  /  {v.Habit}";
         }
         Profile(voice);
-        int index = 0;
+        int index = guardPage;
+        if (guard!=null)
+        {
+            // This is a private copy until Apply. Preserve existing nested branches.
+            pages[index].Commands.Insert(0,guard);
+            pages[index].Commands.Add(new EventCommand("end"));
+        }
         var name = new TextBox { Name = "DraftName", Text = source.Name, PlaceholderText = "Event name" };
         var body = new StackPanel { Spacing = 8, Margin = new Thickness(0, 0, 10, 0) };
         var scroll = new ScrollViewer { Content = body };
@@ -67,6 +73,7 @@ public sealed partial class MainWindow
         header.Children.Add(Label(shared ? "Common event  ·  available everywhere" :
             $"{StoryMap(source.Map)?.Name ?? source.Map}  ·  tile {source.X}, {source.Y}", Ui.Gold));
         header.Children.Add(name);
+        if (guard!=null) header.Children.Add(Label("Review condition · "+EventCommands.Describe(guard,_book),Ui.Gold));
         header.Children.Add(profile);
         var tabs = new WrapPanel();
         if (!shared) header.Children.Add(new ScrollViewer { Content = tabs, MaxHeight = 90 });
@@ -376,8 +383,10 @@ public sealed partial class MainWindow
             {
                 var cmd = new EventCommand(kind.Op, "", kind.Params.Select(x => x.Default).ToArray());
                 if (kind.Op == "transfer") cmd.N[1] = 0x2c;
-                commands.Add(cmd);
-                Draw(commands.Count - 1);
+                int insert=guard!=null && index==guardPage && commands.LastOrDefault()?.Op=="end"
+                    ? commands.Count-1 : commands.Count;
+                commands.Insert(insert,cmd);
+                Draw(insert);
                 Avalonia.Threading.Dispatcher.UIThread.Post(() => scroll.ScrollToEnd(), Avalonia.Threading.DispatcherPriority.Loaded);
             }
             choose.SelectionChanged += (_, _) => { if (choose.SelectedIndex >= 0) Append(library[choose.SelectedIndex]); };
@@ -400,7 +409,7 @@ public sealed partial class MainWindow
             body.Children.Add(quick);
             body.Children.Add(choose);
         }
-        int initial = _npcStudio ? pages[0].Commands.FindIndex(c => c.Op is "shop" or "inn" or "text") : -1;
+        int initial = guard!=null && fresh ? 1 : _npcStudio ? pages[0].Commands.FindIndex(c => c.Op is "shop" or "inn" or "text") : -1;
         Draw(initial, true);
         if (initial >= 0 && pages[0].Commands[initial].Op == "shop")
             Avalonia.Threading.Dispatcher.UIThread.Post(() => scroll.Offset = new Vector(0, 148), Avalonia.Threading.DispatcherPriority.Loaded);

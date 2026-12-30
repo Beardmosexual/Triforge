@@ -42,6 +42,48 @@ internal static partial class SelfTest
             uncle.Pages[0].Sprite<0 && priest.Pages[0].Sprite<0,"shared native sprite uses distinct role portraits without changing pages");
         w.ShowStory(uncle.Id);
         var map=Map();
+        Pump(w.StoryIndexTask); Flush();
+        var game=w.StoryIndexTask.Result;
+        log($"Game index: {game.Maps} maps, {game.Entries.Count} entries, {game.Errors.Count} errors");
+        foreach (var error in game.Errors.Take(4)) log(error);
+        foreach (var g in game.Entries.GroupBy(e=>e.Group)) log($"  {g.Key}: {g.Count()}");
+        File.WriteAllLines(Path.Combine(folder,"story-entries.tsv"),game.Entries.Select(e=>$"{e.Group}\t{e.Place}\t{e.Title}\t{e.Sprite}\t{e.Phases}\t{e.Detail}"));
+        Check(game.Errors.Count==0 && game.Maps>=300,"index real rooms and overworld without missing map reads");
+        Check(Scene("OldManFollows").Map=="room:0F0" && Scene("OldManHome").Map=="room:0E4" &&
+            Scene("FluteKidDone").Map=="area:6A","original placements distinguish the escort start from home and the two flute boys");
+        Check(Enum.GetValues<StoryEvent>().All(s=>GameScenes.All.Count(x=>x.Event==s)==1),"all native Scene dispatch points covered once");
+        Check(Enum.GetValues<StoryRule>().All(r=>game.Entries.Any(e=>e.Rule==r)),"all story rules indexed");
+        Check(game.Entries.Count(e=>e.Group==MainWindow.GameGroup.Bosses)==16 &&
+            game.Entries.Any(e=>e.Key=="room:006" && e.Group==MainWindow.GameGroup.Bosses && e.Sprite==0x8c),
+            "boss encounters group the moving parts by room");
+        Check(game.Entries.Any(e=>e.Source=="Sprite_Aginah" && e.Words.Contains(0x125) && !e.Words.Contains(0x33)) &&
+            game.Entries.Any(e=>e.Source=="Sprite_Sahasrahla" && !e.Words.Contains(0x125) && e.Words.Contains(0x38)),
+            "separate dialogue for Aginah and Sahasrahla");
+        Check(game.Entries.Any(e=>e.Sprite==0x73 && e.Key=="room:012" && e.Title=="Priest" && !e.Words.Contains(0x0e)) &&
+            game.Entries.Any(e=>e.Sprite==0x73 && e.Key=="room:055" && e.Title=="Uncle" && e.Words.Contains(0x0e)),
+            "separate Uncle and Priest game entries");
+        Check(game.Entries.Any(e=>e.Phases==6) && game.Entries.Any(e=>e.Phases==1) && game.Entries.Any(e=>e.Phases==4),
+            "early-only, late-only and shared sprite placements retained");
+        Check(game.Entries.Any(e=>e.After && e.Key=="area:5B") && game.Entries.Any(e=>e.Slot>=0 && e.Key=="room:000") &&
+            game.Entries.Any(e=>e.Words.Contains(0x173) && e.Key=="room:000"),"pyramid opening, Ganon door and ending");
+        Check(game.Entries.Any(e=>e.Group==MainWindow.GameGroup.Text && e.Node==null && e.Words.Contains(0)) &&
+            game.Entries.Where(e=>e.Group==MainWindow.GameGroup.Text && e.Node==null).SelectMany(e=>e.Words).Distinct().Count()>390,
+            "message library includes shared and dynamically chosen lines");
+        Check(game.Entries.Count(e=>e.Sprite==0x3f && e.Quest && e.Words.SequenceEqual(Enumerable.Range(0x0f,7)))==8 &&
+            game.Entries.Any(e=>e.Key=="area:1B" && e.Sprite==0x3f && e.Words.SequenceEqual(new[]{0xb2})) &&
+            game.Entries.Any(e=>e.Key=="area:1B" && e.Sprite==0x3f && e.Words.SequenceEqual(new[]{0xb3})),
+            "guard rotation and two fixed castle messages");
+        Check(game.Entries.Any(e=>e.Key=="area:58" && e.Sprite==0x25 && e.Words.SequenceEqual(new[]{0x7d,0x7e})) &&
+            game.Entries.Any(e=>e.Key=="area:58" && e.Sprite==0x25 && e.Words.SequenceEqual(new[]{0x82})),
+            "tree hints respect both area and the half-tile sprite adjustment");
+        Check(game.Entries.Any(e=>e.Sprite==0xb9 && e.Words.SequenceEqual(Enumerable.Range(0x15b,4))) &&
+            game.Entries.Any(e=>e.Sprite==0xc8 && e.Words.Contains(0x15a)) &&
+            game.Entries.Any(e=>e.Sprite==0x65 && e.Words.Contains(0x88)) &&
+            game.Entries.Any(e=>e.Sprite==0xd5 && e.Words.Contains(0x18a)),
+            "Moon Pearl dialogue, healing and minigame messages");
+        Check(game.Entries.Any(e=>e.Sprite==0xd6 && e.Words.SequenceEqual(new[]{0x16f,0x170})) &&
+            game.Entries.Any(e=>e.Sprite==0xce && e.Words.Contains(0x123)),"Ganon and Blind battle dialogue");
+        log($"Game index detail: {game.Entries.Count(e=>e.Quest)} quest entries, {game.Entries.Count(e=>e.Slot>=0)} room rules, {game.Entries.Count(e=>e.Chest>=0)} chest placements, {game.Entries.Count(e=>e.Group==MainWindow.GameGroup.Text && e.Node==null)} messages");
         Check(map.Ready && map.Key=="room:104" && map.Objects.Count>0 && map.Writable,"current room and actual map objects");
         Check(map.TileAt(map.Center(26,23))==new PixelPoint(26,23) && map.TileAt(new Point(-1,-1))==null,"tile and gutter hit testing");
         map.Zoom(1.5,map.Center(26,23));
@@ -58,6 +100,69 @@ internal static partial class SelfTest
         Field<ComboBox>("StoryMapRange").SelectedIndex=2;
         Flush();
         Check(Field<TextBlock>("StoryListCount").Text.Contains("24 of 24"),"world includes common events");
+        Button Entry(Func<MainWindow.GameEntry,bool> predicate) => w.GetVisualDescendants().OfType<Button>()
+            .First(b=>b.Tag is MainWindow.GameEntry e && predicate(e));
+        void UseEntry(Func<MainWindow.GameEntry,bool> predicate)
+        {
+            var row=Entry(predicate);
+            row.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Flush(); map=Map();
+        }
+        void Search(int scope,string text)
+        {
+            Field<ComboBox>("StoryScope").SelectedIndex=scope;
+            Field<TextBox>("StorySearch").Text=text;
+            Flush();
+        }
+        Click("ExploreQuests");
+        Check(Field<ComboBox>("StoryScope").SelectedIndex==4 && Field<ComboBox>("StoryMapRange").SelectedIndex==2,
+            "explore jumps directly to whole-world story and quest filter");
+        Check(Field<Button>("GameNext").IsEnabled,"whole world story filter and paging");
+        Click("GameNext"); Click("GamePrevious");
+        Search(4,"Kiki");
+        UseEntry(e=>e.Sprite==0xb6);
+        Check(map.Key=="area:5E" && map.Ready && map.SelectedGame.Sprite==0xb6 &&
+            Field<Button>("GameText"+0x11b).IsVisible && Field<Button>("GamePerson").IsVisible,
+            "Kiki location and dialogue branches directly accessible");
+        Snap(w,Path.Combine(folder,"story-kiki.png"));
+        var beforeText=w.TextsModel.Get(0x11b);
+        string opened=null;
+        w.TestDatabaseWindow=window=>{
+            window.Show(); Flush();
+            window.TestTypeText("Kiki test");
+            Flush();
+            opened=window.TextsModel.Get(0x11b);
+            log($"Text selection: {window.TestPage}, {Enumerable.Range(0,window.TextsModel.Count).FirstOrDefault(i=>window.TextsModel.Get(i)=="Kiki test",-1)}");
+            Snap(window,Path.Combine(folder,"story-edit-kiki.png"));
+            window.Close();
+        };
+        try
+        {
+            Click("GameText"+0x11b);
+            Pump(w.StoryDatabaseTask); Flush();
+        }
+        finally { w.TestDatabaseWindow=null; }
+        Pump(w.StoryIndexTask); Flush();
+        Check(opened=="Kiki test","selected shared line opens in Texts");
+        Pump(Task.Delay(300));
+        Check(w.TextsModel.Get(0x11b)==beforeText,"cancel restores original Kiki line after delayed validation");
+        Check(Map().SelectedGame?.Sprite==0xb6,"return from Texts to the selected native actor");
+        Search(4,"0x142");
+        UseEntry(e=>e.Sprite==0x52);
+        Check(map.Key=="area:81" && Field<TextBlock>("GameEntryTitle").Text.Contains("flippers"),
+            "King Zora found via indirect text ID");
+        Search(4,"Ganon");
+        UseEntry(e=>e.Key=="room:000" && e.Sprite==0xd6);
+        Check(map.Key=="room:000" && map.SelectedGame.Condition==null,"final boss has no fake prize condition");
+        Snap(w,Path.Combine(folder,"story-ganon.png"));
+        Search(7,"");
+        UseEntry(e=>e.Key=="room:0C8" && e.Group==MainWindow.GameGroup.Bosses);
+        Check(map.Key=="room:0C8" && map.SelectedGame.Condition==10 &&
+            Field<Button>("RelatedScript"+Scene("PendantGot").Id).IsVisible,"Eastern Palace connected to pendant common scene");
+        Snap(w,Path.Combine(folder,"story-boss.png"));
+        Search(0,"");
+        Check(w.BookModel.ToJson()==before,"browsing game entries creates no project events");
+        w.ShowStory(priest.Id); map=Map();
         Click("StoryInventory");
         Click("StoryAdd");
         map.Drop(0,new PixelPoint(8,9));
@@ -149,6 +254,76 @@ internal static partial class SelfTest
         Check(w.BookModel.ToJson()==placed,"both ends of a connection undo together");
         Pump(w.UndoStep(true)); Flush();
         Check(w.BookModel.ToJson()==before,"original book restored after authoring tests");
+        w.ShowStory(uncle.Id); map=Map();
+        UseEntry(e=>e.Key=="room:104" && e.Chest==0);
+        Check(map.SelectedGame.Mark.Kind==EventKind.Chest && Field<Button>("GameLocate").IsVisible,"Lamp chest can open the native editor");
+        Click("GameConditional");
+        map.Drop(0,new PixelPoint(24,24)); Flush();
+        Click("DraftCancel"); map=Map();
+        Check(before==w.BookModel.ToJson(),"conditional event cancel is side-effect free");
+        UseEntry(e=>e.Key=="room:104" && e.Chest==0);
+        Click("GameConditional");
+        var destination=(Flyout)Field<Button>("StoryChooseMap").Flyout;
+        destination.ShowAt(Field<Button>("StoryChooseMap")); Flush();
+        var panel=(Control)destination.Content;
+        panel.GetVisualDescendants().OfType<TextBox>().Single(b=>b.Name=="StoryMapSearch").Text="room:012"; Flush();
+        panel.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="GoMaproom012")
+            .RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+        map=Map();
+        Check(map.Creating && map.Key=="room:012","chest condition follows placement across rooms");
+        map.Drop(0,new PixelPoint(10,10)); Flush();
+        Field<TextBox>("DraftName").Text="After the Lamp";
+        Field<TextBox>("DraftText1").Text="You found the Lamp."; Flush();
+        Snap(w,Path.Combine(folder,"story-guard.png"));
+        Click("DraftApply"); map=Map();
+        var afterLamp=w.BookModel.Events.Single(s=>s.Name=="After the Lamp");
+        var cmds=afterLamp.Pages[0].Commands;
+        Check(afterLamp.Map=="room:012" && cmds.Count==3 && cmds[0].Op=="if" && cmds[0].T=="room:104" &&
+            cmds[0].Arg(0)==9 && cmds[0].Arg(1)==0 && cmds[1].Op=="text" && cmds[2].Op=="end","saved cross-room chest check");
+        var ghost=EventBook.FromJson(w.BookModel.ToJson());
+        var entry=game.Entries.Single(e=>e.Key=="room:104" && e.Chest==0);
+        Check(MainWindow.GameRelation(entry,ghost.Events.Single(e=>e.Id==afterLamp.Id))=="Checks this state","saved reference survives reload");
+        Field<ComboBox>("StoryMapRange").SelectedIndex=2; Flush();
+        Search(7,"room:0C8");
+        UseEntry(e=>e.Key=="room:0C8" && e.Group==MainWindow.GameGroup.Bosses);
+        var beforeBoss=w.BookModel.ToJson();
+        Click("GameGuard"); Click("DraftCancel"); map=Map();
+        Check(w.BookModel.ToJson()==beforeBoss,"wrapping an existing page can be cancelled");
+        UseEntry(e=>e.Key=="room:0C8" && e.Group==MainWindow.GameGroup.Bosses);
+        Click("GameGuard"); Click("DraftApply"); map=Map();
+        var paired=EventBook.FromJson(w.BookModel.ToJson());
+        var nested=paired.Events.Single(s=>s.Id==afterLamp.Id).Pages[0].Commands;
+        Check(nested.Count==5 && nested[0].Arg(0)==10 && nested[0].T=="room:0C8" && nested[1].Arg(0)==9,"boss check preserves inner chest condition");
+        bool conditions=false;
+        Pump(GameEngine.Run(()=>
+        {
+            var runner=MapEventRunner.Instance;
+            var original=Ram.g_ram.ToArray();
+            try
+            {
+                nested[2]=EventCommand.SetSwitch(3333,true);
+                paired.Events.Single(s=>s.Id==uncle.Id).Pages[0].Commands=nested;
+                runner.Use(paired);
+                bool Run(bool chest,bool boss)
+                {
+                    runner.SetSwitch(3333,false);
+                    EventWorld.SetChest("room:104",0,chest);
+                    EventWorld.SetBoss("room:0C8",boss);
+                    GameStory.Instance.OnEventForTest((int)StoryEvent.UncleLeftHouse);
+                    return runner.Switch(3333);
+                }
+                conditions=!Run(false,false) && !Run(false,true) && !Run(true,false) && Run(true,true);
+                runner.SetSwitch(3333,false);
+            }
+            finally { runner.Reset(); original.CopyTo(Ram.g_ram,0); }
+            return true;
+        }));
+        Check(conditions,"engine passes only the combined chest and boss state");
+        Pump(w.UndoStep(true)); Flush();
+        Check(w.BookModel.ToJson()==beforeBoss,"undo restores exact precondition commands");
+        Pump(w.UndoStep(true)); Flush();
+        Check(w.BookModel.ToJson()==before,"no residual script or game-entry changes after undo");
+        Search(0,"");
         w.ShowEditor();
     }
 }

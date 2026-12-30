@@ -40,6 +40,18 @@ public sealed partial class MainWindow
         internal bool Ready => _ready;
         internal bool Writable => Ready && _owner.StoryWritable(_node);
         internal int Selected;
+        internal GameEntry SelectedGame;
+        internal async Task Highlight(GameEntry entry)
+        {
+            SelectedGame=entry;
+            InvalidateVisual();
+            if (entry?.Mark is not {} at) return;
+            await Pending;
+            if (SelectedGame!=entry || Key!=entry.Key || !Ready) return;
+            var center=Center(at.X,at.Y);
+            if (!new Rect(Bounds.Size).Contains(center)) Reveal(at.X,at.Y);
+            InvalidateVisual();
+        }
         internal bool Moving => _press!=null;
 
         internal StorySurface(MainWindow owner, Action<int> pick, Action<PixelPoint,List<MapEvent>> tile,
@@ -180,7 +192,7 @@ public sealed partial class MainWindow
 
         internal void Describe()
         {
-            if (Ready) _report($"{Key}   ·   {_events.Count} events   ·   {Objects.Count} map objects   ·   {(_art.PixelSize.Width/16)} × {_art.PixelSize.Height/16}");
+            if (Ready) _report($"{Key}   ·   {_events.Count} scripts   ·   {Objects.Count} map objects   ·   {(_art.PixelSize.Width/16)} × {_art.PixelSize.Height/16}");
         }
         internal void Fit()
         {
@@ -306,6 +318,12 @@ public sealed partial class MainWindow
                 var box=new Rect(center.X-14,center.Y-14,28,28);
                 dc.DrawRectangle(Ui.MapBack,new Pen(pin.Id==Selected?Ui.Gold:Ui.Cream,pin.Id==Selected?3:1),box,5,5);
                 _owner.DrawStoryTile(dc,box.Deflate(2),pin.Pages.FirstOrDefault(),false,source:pin);
+            }
+            if (SelectedGame is { Mark:{} mark } entry && entry.Key==Key)
+            {
+                var center=At(mark.Px/16d,mark.Py/16d);
+                dc.DrawEllipse(null,new Pen(Ui.MapBack,5),center,13,13);
+                dc.DrawEllipse(null,new Pen(Ui.Gold,3),center,13,13);
             }
             if (_hover is {} c && _ghost>0 && _owner.Script(_ghost) is {} moving && !FixedScene(moving))
             {
