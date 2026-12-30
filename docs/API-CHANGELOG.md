@@ -2,6 +2,13 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.40
+
+- **What mods put in a room shows in its copies too.** `Room.ShowsWhatIsPutIn`: a mod's room that is another one under a number of its own (a part of a joined floor, say) shows the tiles, patches, looks,
+  pictures, recolors, Tiled maps, spots and puzzles that mods put in that one, before or after. Nothing else is shared: chests, keys, doors, flags and saves stay its own. `Room.StandsFor` does it by itself.
+- `RoomThing.Room` and `Id` name that room, so an id kept in a puzzle is the same with and without the mod that joins the rooms.
+- A puzzle in a joined floor was solved twice when the shutters of the floor's other rooms moved just then (14.38 and 14.39): it stays solved now.
+
 ## 14.39
 
 - **The two levels of a room told apart.** Blocks, torches and floor plates at the same place on two levels, one over the other, are different things now: `RoomThing.Layer` (0 the upper one, 1 the lower

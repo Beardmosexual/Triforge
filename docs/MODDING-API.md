@@ -504,6 +504,7 @@ only), then their steering, `Step()`, `FaceMovement()`; write one with `Steer(ac
   switches of a mod's own (`ModContext.AddSpot`), what strikes (`Game.World.Blows`, `World.Struck`), why something didn't start (`Spots.Trace`), four more event triggers, seven more ready traits, `Room.Bring`.
   The guides: docs/wiki/Puzzles-and-Switches.md, docs/wiki/Enemy-Traits.md.
 - 14.39: the two levels of a room told apart (`RoomThing.Layer`, a level for `PuzzleInput.Plate`, `Torch`, `BlockMoved`, `BlockOn`, `AnyBlockOn`), and a thing found by its id (`Game.World.Rooms.FindThing`).
+- 14.40: what mods put in a room shows in a mod's copy of it too (`Room.ShowsWhatIsPutIn`; `Room.StandsFor` does it by itself).
 - 14.37: any tiles in any room or area (`TileLook`, `TilePatch`, `Tiles.SetLookInRoom`, `SetPatch`, `SetPatchInRoom`, `RoomObject.Look`, `RoomBlock.Look`, `RoomTorch.Look`, `RoomDefinition.Floor1Look`), things to cut and lift in them (`LooseKind`), tiles changed or new (`Tiles.SetTile`, `SetTileInRooms`, `TileLook.WithTile`, `TilePatch.OfPicture`). The guide: docs/wiki/The-World.md.
 - 14.36: Link drawn whole (`Game.Link.Body`, `LinkBody`), Link in parts (`Game.Link.Shown`, `HiddenParts`, `BodyPicture`, `ShieldSide`); `Tiles.BehaviorAt` on a whole joined floor; `Game.Replay.Try` (`GameTrial`, `GameMoment`);
   `Game.Graphics.ReadGamePicture`, `ReadWindow` (`ScreenCopy`), `DrawBesideHud`, `HudSide`. The guides: docs/wiki/Graphics.md, docs/wiki/Bug-Reports-and-Replays.md.

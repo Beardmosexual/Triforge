@@ -16,8 +16,8 @@ public abstract class RoomThing
     private protected RoomThing(int room, int tile) => (RoomNumber, HomeX, HomeY, Layer) = (room, tile & 63, tile >> 6 & 63, tile >> 12 & 1);
     internal int RoomNumber { get; }
 
-    /// <summary>The room it belongs to.</summary>
-    public RoomId Room => (RoomId)RoomNumber;
+    /// <summary>The room it belongs to: the one that room is, when another mod plays it under a number of its own (<see cref="Api.Room.ShowsWhatIsPutIn"/>).</summary>
+    public RoomId Room => (RoomId)RoomLinks.SourceOf(RoomNumber);
     /// <summary>The tile of the room it is on as the room has it (8 pixels a tile, 0-63), x.</summary>
     public int HomeX { get; }
     /// <summary>The tile it is on as the room has it, y.</summary>
@@ -31,7 +31,7 @@ public abstract class RoomThing
     /// </summary>
     public string Id => Layer == 0 ? PlaceId : $"{PlaceId},{Layer}";
     // (before 14.39 the id said no level)
-    internal string PlaceId => $"{Word} {RoomNumber:x}:{HomeX},{HomeY}";
+    internal string PlaceId => $"{Word} {(int)Room:x}:{HomeX},{HomeY}";
     /// <summary>Where it is now, x (world pixels, its top left).</summary>
     public virtual int X => RoomRegistry.Instance.WorldX(RoomNumber, HomeX * 8);
     /// <summary>Where it is now, y.</summary>

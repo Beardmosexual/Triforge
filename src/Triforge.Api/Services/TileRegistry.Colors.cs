@@ -82,7 +82,7 @@ public sealed partial class TileRegistry
     public TileRecolor RecolorInRoom(RoomId room, int x, int y, int width, int height, Func<uint, uint> color)
     {
         ArgumentNullException.ThrowIfNull(color);
-        int left = RoomRegistry.Instance.WorldX(room, x), top = RoomRegistry.Instance.WorldY(room, y);
+        int left = RoomRegistry.Instance.WorldX((int)room, x), top = RoomRegistry.Instance.WorldY((int)room, y);
         return Add(new TileRecolor(color, null, null) { HasPlace = true, Room = (int)room, Left = left, Top = top, Right = left + width, Bottom = top + height });
     }
 

@@ -143,7 +143,10 @@ public sealed partial class TileRegistry
     /// In a room: the 8-pixel tile (x, y) (0-63, room tiles like RoomObject) of the lower layer (or the upper one)
     /// behaves as <paramref name="behavior"/> from the next time Link enters it; null puts the game's back.
     /// </summary>
-    public void SetInRoom(RoomId room, int x, int y, TileBehavior? behavior, bool upper = false) => SetInRoom((int)room, x, y, behavior, upper);
+    public void SetInRoom(RoomId room, int x, int y, TileBehavior? behavior, bool upper = false)
+    {
+        foreach (int r in RoomLinks.All((int)room)) SetInRoom(r, x, y, behavior, upper);
+    }
     internal void SetInRoom(int room, int x, int y, TileBehavior? behavior, bool upper = false)
     {
         if (!s_rooms.TryGetValue(room, out var d))
@@ -183,7 +186,10 @@ public sealed partial class TileRegistry
     /// table (the lower one for Ground, the upper one for Upper / Top) from the next time Link enters.
     /// </summary>
     public void SetPictureInRoom(RoomId room, int x, int y, ModImage image, int frame = 0, TileLayer layer = TileLayer.Ground,
-                                        TileBehavior? behavior = null) => SetPictureInRoom((int)room, x, y, image, frame, layer, behavior);
+                                        TileBehavior? behavior = null)
+    {
+        foreach (int r in RoomLinks.All((int)room)) SetPictureInRoom(r, x, y, image, frame, layer, behavior);
+    }
     internal void SetPictureInRoom(int room, int x, int y, ModImage image, int frame = 0, TileLayer layer = TileLayer.Ground,
                                         TileBehavior? behavior = null)
     {
@@ -206,7 +212,10 @@ public sealed partial class TileRegistry
     }
 
     /// <summary>Takes away the pictures' tiles of a w x h pixel rectangle of a room (both layers).</summary>
-    public void ClearPictureInRoom(RoomId room, int x, int y, int w, int h) => ClearPictureInRoom((int)room, x, y, w, h);
+    public void ClearPictureInRoom(RoomId room, int x, int y, int w, int h)
+    {
+        foreach (int r in RoomLinks.All((int)room)) ClearPictureInRoom(r, x, y, w, h);
+    }
     internal void ClearPictureInRoom(int room, int x, int y, int w, int h)
     {
         if (s_roomPictures.TryGetValue(room, out var maps))

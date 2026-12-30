@@ -20,7 +20,7 @@ One of the things of the room Link is in, told apart from the others of its kind
 | `string Id { get; }` | Its id, for good: its kind, its room and its place there ("block 12:20,30"), on the lower level with ",1" after it ("plate 12:20,30,1"). [RoomRegistry.FindThing](RoomRegistry) finds it again. |
 | `bool IsHere { get; }` | It is in the room Link is in now. |
 | `int Layer { get; }` | The level it is on in a room with two, one over the other: 0 the upper one, 1 the lower one (as [IPlaced.Floor](IPlaced)). |
-| `RoomId Room { get; }` | The room it belongs to. |
+| `RoomId Room { get; }` | The room it belongs to: the one that room is, when another mod plays it under a number of its own ([Room.ShowsWhatIsPutIn](Room)). |
 | `virtual int X { get; }` | Where it is now, x (world pixels, its top left). |
 | `virtual int Y { get; }` | Where it is now, y. |
 

@@ -40,7 +40,7 @@ public sealed class PuzzleInput
 
     private static string Level(int? layer) => layer switch { null => "", 0 => " (upper level)", _ => " (lower level)" };
     private static int Checked(int layer) => layer is 0 or 1 ? layer : throw new ArgumentOutOfRangeException(nameof(layer), "0: the upper level, 1: the lower one");
-    private static IEnumerable<RoomBlockNow> BlocksOf(Puzzle p) => RoomThings.Blocks().Where(b => b.Room == p.Room);
+    private static IEnumerable<RoomBlockNow> BlocksOf(Puzzle p) => RoomThings.Blocks().Where(b => RoomLinks.IsIn((int)p.Room, b.RoomNumber));
 
     /// <summary>The torch there burns, or with <paramref name="burns"/> false is out.</summary>
     public static PuzzleInput Torch(int x, int y, bool burns = true) => Torch(x, y, burns, (int?)null);
@@ -78,7 +78,7 @@ public sealed class PuzzleInput
         RoomThings.Blocks().Any(b => (layer == null || b.Layer == layer) && On(p, b, toX, toY)) ? null : "no block is on it");
 
     private static bool On(Puzzle p, RoomBlockNow b, int x, int y) =>
-        b.RestsOn(RoomRegistry.Instance.WorldX((int)p.Room, x * 8 + 4), RoomRegistry.Instance.WorldY((int)p.Room, y * 8 + 4));
+        b.RestsOn(RoomRegistry.Instance.WorldX(b.RoomNumber, x * 8 + 4), RoomRegistry.Instance.WorldY(b.RoomNumber, y * 8 + 4));
 
     /// <summary>The room's enemies are beaten.</summary>
     public static PuzzleInput EnemiesBeaten() => new("the enemies are beaten", _ => PerkRunner.Foes(f => f.IsAlive).Any() ? "there are enemies left" : null);
