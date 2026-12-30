@@ -297,15 +297,18 @@ public sealed partial class MainWindow
     private readonly Dictionary<int, Avalonia.Media.Imaging.WriteableBitmap> _spritePictures = new();
 
     /// <summary>A game sprite's picture as the game draws it (its first frame), made once; null when the game has none.</summary>
-    internal async Task<Avalonia.Media.Imaging.WriteableBitmap> SpritePicture(int sprite)
+    internal async Task<Avalonia.Media.Imaging.WriteableBitmap> SpritePicture(int sprite, int room = -1)
     {
         if (sprite < 0) return null;
-        if (_spritePictures.TryGetValue(sprite, out var known)) return known;
+        int key = room < 0 ? sprite : StoryRoomPortrait(sprite, room);
+        if (_spritePictures.TryGetValue(key, out var known)) return known;
         var px = await GameEngine.Run(() =>
         {
             try
             {
-                var f = Game.Sprites[(SpriteId)sprite].Pictures.Frame(0);
+                var frames = Game.Sprites[(SpriteId)sprite].Pictures;
+                var f = room < 0 ? frames.Frame(0) :
+                    sprite == 0x76 ? StoryFollowerFrame(frames) : frames.InRoom(room).Frame(0);
                 return f == null ? null : (f.Width, f.Height, f.Image.GetPixels());
             }
             catch { return ((int, int, uint[])?)null; }
@@ -322,7 +325,7 @@ public sealed partial class MainWindow
             }
             bmp = Bitmaps.From(pic);
         }
-        _spritePictures[sprite] = bmp;
+        _spritePictures[key] = bmp;
         return bmp;
     }
 

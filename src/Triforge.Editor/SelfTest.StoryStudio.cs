@@ -1,4 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Headless;
 using Avalonia.VisualTree;
 using Triforge.Api;
 using Triforge.Editor.Engine;
@@ -57,6 +60,38 @@ internal static partial class SelfTest
             button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Settle();
         }
+        void Drag(Point start,Point finish)
+        {
+            w.MouseMove(start);
+            w.MouseDown(start,MouseButton.Left);
+            w.MouseMove(start+(finish-start)*.5);
+            w.MouseMove(finish);
+            w.MouseUp(finish,MouseButton.Left);
+            Settle();
+        }
+        MainWindow.StoryGraph Graph() => w.GetVisualDescendants().OfType<MainWindow.StoryGraph>().Single();
+        MainWindow.StorySurface Surface() => w.GetVisualDescendants().OfType<MainWindow.StorySurface>().Single();
+        Point Card(int id) => Graph().TranslatePoint(Graph().CardCenter(id),w).Value;
+        Point Tile(int x,int y) => Surface().TranslatePoint(Surface().Center(x,y),w).Value;
+        Pump(Surface().Pending); Settle();
+        var create=w.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="StoryAdd");
+        Drag(create.TranslatePoint(new Rect(create.Bounds.Size).Center,w).Value,Tile(11,15));
+        Check(w.GetVisualDescendants().OfType<TextBox>().Any(b=>b.Name=="DraftName"),"drag new event from toolbar onto map");
+        Click("DraftCancel"); Pump(Surface().Pending); Settle();
+        var was=Card(guide);
+        Drag(was,was+new Point(-18,38));
+        Check(Card(guide)!=was && w.BookModel.ToJson()==before,"drag rearranges a node without editing game data");
+        Graph().Arrange(); Settle();
+        Drag(Card(guide),Tile(15,20));
+        Check(w.BookModel.Events.Single(e=>e.Id==guide) is { X:15, Y:20 },"drag graph card onto a real map tile");
+        Pump(w.UndoStep(true)); w.ShowStory(gate); Settle();
+        Pump(Surface().Pending);
+        Drag(Tile(21,9),Tile(17,11));
+        Check(w.BookModel.Events.Single(e=>e.Id==guide) is { X:17, Y:11 },"drag map pin onto another tile");
+        Pump(w.UndoStep(true)); w.ShowStory(gate); Settle();
+        Drag(Card(gate),Card(guide));
+        Check(w.BookModel.ToJson()==before && w.GetVisualDescendants().OfType<Button>().Any(b=>b.Name=="StoryAppend" && b.IsEffectivelyVisible),"card to card opens review without a data edit");
+        Click("StoryStop");
         Click("StoryConnect");
         Click($"StoryEvent{guide}");
         Check(before == w.BookModel.ToJson(), "target selection leaves the draft unchanged");

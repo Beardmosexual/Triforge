@@ -1004,7 +1004,12 @@ public sealed partial class MainWindow : Window
         }
         if(_overview!=null || _storyView != null)
         {
-            if(e.Key==Key.Escape)ShowEditor();
+            if (e.Key==Key.Escape && _cancelStoryGesture!=null)
+            {
+                _cancelStoryGesture();
+                e.Handled=true;
+            }
+            else if(e.Key==Key.Escape)ShowEditor();
             else if(e.Key==Key.S && e.KeyModifiers.AsCtrl()==KeyModifiers.Control){_=SaveAsk();e.Handled=true;}
             return;
         }

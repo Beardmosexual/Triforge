@@ -92,6 +92,7 @@ internal static partial class SelfTest
         Check("custom gate replaces default pendant route", !PathExists("PendantGot","MasterSwordDrawn"));
         w2.BookModel.Gates = previousGates;
         string originalBook = w2.BookModel.ToJson();
+        StoryMapChecks(w2,folder,Log);
         w2.ShowStory(crystal.Id);
         for (int i = 0; i < 20; i++) Pump(Task.Delay(15));
         Snap(w2, Path.Combine(folder, "original-scenes.png"));

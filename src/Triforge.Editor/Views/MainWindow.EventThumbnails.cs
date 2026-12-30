@@ -4,6 +4,11 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Triforge.Api;
+using Triforge.Modding;
+using Triforge.Editor.Engine;
+using Triforge.Editor.Controls;
+using Triforge.ZeldaGame;
+using static Triforge.ZeldaGame.Ram;
 
 namespace Triforge.Editor.Views;
 
@@ -88,16 +93,66 @@ public sealed partial class MainWindow
         dc.DrawGeometry(null,new Pen(ink,stroke,lineCap:PenLineCap.Round,lineJoin:PenLineJoin.Round),geometry);
     }
 
-    private void DrawStoryTile(DrawingContext dc, Rect r, EventPage page, bool common, string puzzle = null)
+    // Scene pages deliberately have no display sprite. Resolve the actor for this view
+    // only, so browsing a scene can never spawn another copy of its actor in play.
+    private static int StoryRoomPortrait(int sprite, int room) => 0x10000 + room * 256 + sprite;
+    internal static int StoryPortrait(EventPage page)
+    {
+        if (page == null) return -1;
+        if (page.Sprite >= 0) return page.Sprite;
+        if (page.Trigger != EventTrigger.Scene || GameScenes.Of(page.Scene) is not {} scene) return -1;
+        if (scene.Sprite == 0x76) return StoryRoomPortrait(scene.Sprite,0x80);
+        if (scene.Sprite == (int)SpriteId.UncleAndPriest)
+            return StoryRoomPortrait(scene.Sprite, page.Scene switch
+            {
+                "UncleLeftHouse" => 0x104, "UncleGaveSword" => 0x55, _ => 0x12
+            });
+        return scene.Sprite;
+    }
+
+    // In the cell the actor is drawn with the follower tiles, updated by the
+    // game's frame transfer. A still capture normally misses this transfer.
+    // Run on the engine thread and restore all temporary state even on failure.
+    private static SpriteFrame StoryFollowerFrame(SpritePictures pictures)
+    {
+        var ram=(byte[])g_ram.Clone();
+        var vram=(ushort[])ZeldaRtl.Env.vram.Clone();
+        try
+        {
+            follower_indicator=1;
+            LoadGfx.LoadFollowerGraphics();
+            follower_indicator=0;
+            sram_progress_flags &= 0xfb;
+            // Front-facing, standing pose from CrystalMaiden_Draw, Misc and Nmi.
+            for (int half=0;half<2;half++)
+            for (int row=0;row<2;row++)
+            {
+                int src=0xb940+(half==0?0:0xa0)*2+row*0x200;
+                int dst=0x4200+half*0x20+row*0x100;
+                Buffer.BlockCopy(g_ram,src,ZeldaRtl.Env.vram,dst*2,0x40);
+            }
+            return pictures.InRoom(0x80).Frame(0,1,0);
+        }
+        finally
+        {
+            ram.CopyTo(g_ram,0);
+            vram.CopyTo(ZeldaRtl.Env.vram,0);
+        }
+    }
+
+    private void DrawStoryTile(DrawingContext dc, Rect r, EventPage page, bool common, string puzzle = null,
+        ScriptEvent source = null)
     {
         string kind = puzzle ?? Subject(page,common);
         dc.DrawRectangle(Ui.MapBack,null,r,r.Width*.18,r.Width*.18);
-        if (puzzle == null && page is { Sprite: >= 0 } && _spritePictures.GetValueOrDefault(page.Sprite) is {} portrait)
+        if (puzzle == null && _spritePictures.GetValueOrDefault(StoryPortrait(page)) is {} portrait)
         {
             double scale = .85 * r.Width / Math.Max(portrait.Size.Width,portrait.Size.Height);
             var size = portrait.Size * scale;
             dc.DrawImage(portrait,new Rect(r.Center.X-size.Width/2,r.Center.Y-size.Height/2,size.Width,size.Height));
         }
+        else if (puzzle == null && source?.Id > 0 && _storyCrops.TryGetValue(source.Id, out var crop))
+            dc.DrawImage(crop, r);
         else Symbol(dc,kind,r.Deflate(r.Width*.13),SymbolColor(kind));
         if (puzzle == null && page != null)
         {
@@ -113,7 +168,8 @@ public sealed partial class MainWindow
     private async Task LoadPortrait(int id,Control target)
     {
         if (id < 0 || _spritePictures.ContainsKey(id)) return;
-        if (!_portraitLoads.TryGetValue(id,out var task)) _portraitLoads[id] = task = SpritePicture(id);
+        if (!_portraitLoads.TryGetValue(id,out var task))
+            _portraitLoads[id] = task = id >= 0x10000 ? SpritePicture(id & 255, (id - 0x10000) >> 8) : SpritePicture(id);
         try { await task; target.InvalidateVisual(); }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
         finally { _portraitLoads.Remove(id); }
@@ -141,18 +197,18 @@ public sealed partial class MainWindow
     {
         private readonly MainWindow _owner;
         private readonly EventPage _page;
-        private readonly bool _common;
-        internal PageTile(MainWindow owner, EventPage page, bool common)
+        private readonly ScriptEvent _source;
+        internal PageTile(MainWindow owner, EventPage page, ScriptEvent source)
         {
-            _owner=owner; _page=page; _common=common;
+            _owner=owner; _page=page; _source=source;
             Name="EventThumbnail";
             Width=Height=37;
             Margin=new Thickness(0,1,9,5);
             VerticalAlignment=VerticalAlignment.Center;
             RenderOptions.SetBitmapInterpolationMode(this,BitmapInterpolationMode.None);
-            if (page?.Sprite>=0) _ = owner.LoadPortrait(page.Sprite,this);
+            _ = owner.PrepareStoryTile(source,page,this);
         }
-        public override void Render(DrawingContext dc) => _owner.DrawStoryTile(dc,new Rect(Bounds.Size),_page,_common);
+        public override void Render(DrawingContext dc) => _owner.DrawStoryTile(dc,new Rect(Bounds.Size),_page,_source.Id<0,source:_source);
     }
 
     private Control EventRow(ScriptEvent ev, string name, EventPage page = null, bool detail = false)
@@ -162,8 +218,8 @@ public sealed partial class MainWindow
             TextWrapping=TextWrapping.Wrap,MaxLines=2,TextTrimming=TextTrimming.CharacterEllipsis};
         var texts = new StackPanel { Spacing=2, VerticalAlignment=VerticalAlignment.Center, Children={title} };
         if (!detail && page!=null)
-            texts.Children.Add(new TextBlock { Text=TriggerLabel(page.Trigger)+(ev.Pages.Count>1?$" · {ev.Pages.Count} pages":""),
+            texts.Children.Add(new TextBlock { Text=TriggerLabel(page.Trigger)+(ev.Id>0 ? $" · {StoryMap(ev.Map)?.Name ?? ev.Map}" : " · Common")+(ev.Pages.Count>1?$" · {ev.Pages.Count} pages":""),
                 Foreground=SymbolColor(page.Trigger.ToString()),FontSize=12,TextTrimming=TextTrimming.CharacterEllipsis });
-        return new DockPanel {Children={Docked(new PageTile(this,page,ev.Id<0),Dock.Left),texts}};
+        return new DockPanel {Children={Docked(new PageTile(this,page,ev),Dock.Left),texts}};
     }
 }

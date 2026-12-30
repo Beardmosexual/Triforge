@@ -77,6 +77,11 @@ public sealed partial class MainWindow
             "Choose a world. Fit World frames the whole layout. Zoom in and select a map to see its neighbors and connection warnings.",
             "Toggle names, boundaries, entrances and collision to check a crossing. Adjacent edges alone do not guarantee a walkable route.",
             "Double-click a map to open it. Check both ends of a connection and test the route in play."),
+        new("Story", "Plan a story across maps", "Story Overview opens on your map. The menu above the picture finds maps by name, folder or ID, even places without events.",
+            "Check several locations and choose Show selected, or use Whole world. The list stays in scope. The graph also includes events linked directly to those places. Focus links isolates one event.",
+            "On map lists the objects and exits. Click a tile to add an event. Drag a custom pin or a card onto a tile to move it. For a different destination, choose Whole world, then open the destination from the map menu and drag the source card there. Undo restores its map and coordinates.",
+            "Drag a card to empty graph space to rearrange it for this session. Arrange resets the layout. Drag a card onto another card to review a connection from page 1. Use Connect to pick a different source page.",
+            "Append call runs commands here. Enable page after adds a saved switch so the destination page can run there. Original scenes stay at their native locations and can unlock a custom page. Try conditions previews which page wins under your assumptions."),
         new("Story", "Events and connections", "Start with a place on the map or look for an existing event in Story Overview.",
             "In Stamp press F7 and select an event. Open Story Overview to follow related events, switches and conditions.",
             "Select a card and read the trigger, requirements and actions. A shared switch can relate two cards without making one call the other.",
@@ -84,7 +89,7 @@ public sealed partial class MainWindow
         new("Story", "Puzzles and doors", "Open a room, then Story Overview → Puzzles to inspect how environmental objects interact.",
             "Look for torches, switches and blocks. Identify the input and the door it should affect. Check each group separately when a room has multiple puzzles.",
             "Test the unsolved state, solve just one group and confirm only its intended door changes. For persistent puzzles, save in play and revisit the room."),
-        new("Story", "Read event thumbnails", "The large picture shows the first page’s sprite or an action from its commands. The small colored badge shows what starts that page.",
+        new("Story", "Read event thumbnails", "The large picture shows the actor, a map location or a command symbol for shared events. The small colored badge shows what starts that page.",
             "Look for footprints for player touch, an arrow through a door for map entry, a speech bubble for Action and a sword for a hit. Type a trigger name into the event search field to narrow the list.",
             "Select an event. Each page has its own picture and trigger. The last page whose conditions are met runs. Drag a divider to widen either side. Double-click a divider to reset both panels."),
         new("Story", "Test a puzzle", "Make a group from a room’s torches, floor switches or movable blocks. Choose its shutter or key door and how many inputs must be active.",
@@ -177,7 +182,7 @@ public sealed partial class MainWindow
                 actions.Children.Add(practice);
                 page.Children.Add(Text("Practice uses your current map. Only your own edits change it.",13));
             }
-            if (lesson.Title is "Test a puzzle" or "Puzzles and doors" or "Read event thumbnails" or "Enemy traits")
+            if (lesson.Title is "Test a puzzle" or "Puzzles and doors" or "Read event thumbnails" or "Plan a story across maps" or "Enemy traits")
             {
                 bool enemies = lesson.Title == "Enemy traits", puzzles = lesson.Title is "Test a puzzle" or "Puzzles and doors";
                 var go = new Button { Content = enemies ? "Open Database" : puzzles ? "Open Puzzles" : "Open Story Overview", Classes = { "gold" } };

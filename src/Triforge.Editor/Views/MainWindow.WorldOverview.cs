@@ -28,7 +28,7 @@ public sealed partial class MainWindow
         var tabs=new StackPanel{Orientation=Orientation.Horizontal,Spacing=5,Margin=new Thickness(10,4,6,4),
             Children={_editorTab,OverviewTab,_storyTab}};
         ToolTip.SetTip(OverviewTab,"All the maps side by side, as they join each other");
-        _storyTab.Click += (_, _) => ShowStory(_overview?.View.FocusedStory?.Id ?? (_storyView == null && _chosenEvent?.Source is ScriptRef r ? r.Id : _storyId));
+        _storyTab.Click += (_, _) => EnterStory();
         _mapTools=tools;
         _editorTab.Click+=(_,_)=>ShowEditor();
         OverviewTab.Click+=(_,_)=>ShowOverview();

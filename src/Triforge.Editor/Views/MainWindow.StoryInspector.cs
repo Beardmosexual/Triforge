@@ -81,7 +81,7 @@ public sealed partial class MainWindow
         }
         body.Children.Add(Line(EventTitle(s), Ui.Gold, 18));
         if (VoiceOf(s) is { } voice) body.Children.Add(Line($"{voice.Name}  /  {voice.Habit}", Ui.Ok));
-        body.Children.Add(Line(s.Id < 0 ? $"Common event C{-s.Id}" : $"#{s.Id} · {s.Map} · ({s.X}, {s.Y})", Ui.Muted, 12));
+        body.Children.Add(Line(StoryPlace(s), Ui.Muted, 12));
         var open = new Button { Name = "StoryEdit", Content = Ui.WithText(Ui.Edit, "Advanced", 15), Margin = new Thickness(0, 0, 6, 4) };
         var find = new Button { Name = "StoryLocate", Content = Ui.WithText(Ui.Map, "Locate", 15) };
         find.IsVisible = s.Id > 0;
@@ -105,6 +105,7 @@ public sealed partial class MainWindow
             body.Children.Add(Line(role == "Shopkeeper" ? "Edit this shop’s greeting, stock and prices. Locate shows its map." : "Edit this person’s dialogue and actions. Locate shows their map.", Ui.Cream));
 
         var byId = StoryNodes().ToLookup(e => e.Id);
+        if (!_npcStudio && StoryStatePreview(s,edges,select) is {} preview) body.Children.Add(preview);
         var connected = edges.Where(x => x.From == s.Id || x.To == s.Id).ToList();
         if (connected.Count == 0) body.Children.Add(Line("No calls, state dependencies or mapped routes found.", Ui.Muted, 12));
         foreach (bool outgoing in new[] { false, true })
@@ -119,6 +120,7 @@ public sealed partial class MainWindow
                 if (byId[id].FirstOrDefault() is not { } other) continue;
                 var text = new StackPanel { Spacing = 3 };
                 text.Children.Add(Line($"{EventTitle(other)} · {StoryKey(id)}", Ui.Cream));
+                text.Children.Add(Line(StoryPlace(other),Ui.Muted,12));
                 foreach (var edge in group) text.Children.Add(Line(edge.Label, LinkInk(edge.Label), 12));
                 var link = new Button
                 {

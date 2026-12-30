@@ -62,6 +62,7 @@ public sealed partial class MainWindow
         if (_storyView != null)
         {
             _pages.Children.Remove(_storyView);
+            ReleaseStoryPictures();
             _tourTargets["menu"].IsEnabled = true;
         }
         _storyView = null;
@@ -175,7 +176,12 @@ public sealed partial class MainWindow
         var events = StoryNodes();
         ScriptEvent Node(int key) => events.FirstOrDefault(e => e.Id == key);
         var edges = StoryEdges();
-        _storyId = (Node(id) ?? events.FirstOrDefault(s => s.Map == OpenMapKey) ?? events.FirstOrDefault())?.Id ?? 0;
+        if (Node(id) is { Id: >0 } named && StoryMap(named.Map)!=null) _storyMap=named.Map;
+        if (StoryMap(_storyMap)==null) _storyMap=OpenMapKey;
+        if (id<0) _storyRange=2;
+        _storyPins.RemoveWhere(k=>StoryMap(k)==null);
+        if (_storyRange==1) _storyPins.Add(_storyMap);
+        _storyId=(Node(id) ?? events.FirstOrDefault(s=>s.Map==_storyMap) ?? (_storyRange==2?events.FirstOrDefault():null))?.Id ?? 0;
         var roles = new[] { "All NPCs", "Villager", "Shopkeeper", "Innkeeper" };
         var npcs = events.Where(e => NpcRole(e) != null).ToList();
         if (_npcStudio && id != 0 && Node(id) is { } selected && NpcRole(selected) == null) _npcStudio = false;
@@ -184,14 +190,17 @@ public sealed partial class MainWindow
         var info = new StackPanel { Spacing = 10, Margin = new Thickness(12) };
         var list = new StackPanel { Spacing = 4 };
         var finder = new TextBox { Text = _npcStudio ? _npcSearch : _storySearch, PlaceholderText = _npcStudio ? "Find a person or home" : "Find an event or map" };
-        var bar = new WrapPanel { Margin = new Thickness(6) };
+        var bar = new WrapPanel { Margin = new Thickness(4) };
         var graph = new ContentControl { HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch };
-        var focus = new CheckBox { Name = "StoryFocus", Content = "Focus links", IsChecked = _focusStory ?? events.Count > 12, Margin = new Thickness(5) };
+        var focus = new CheckBox { Name = "StoryFocus", Content = "Focus links", IsChecked = _focusStory ?? false, Margin = new Thickness(5) };
         var notice = new TextBlock { TextWrapping = TextWrapping.Wrap, Foreground = Ui.Muted, Margin = new Thickness(10, 5) };
         int? connecting = null;
         int page = 0;
         var confirm = new Button { Name = "StoryAppend", Content = "Append call", Classes = { "gold" } };
-        var stop = new Button { Content = "Cancel link" };
+        var stop = new Button { Name="StoryStop", Content = "Cancel" };
+        var unlock=new Button { Name="StoryGate",Content="Enable page after",Classes={"gold"} };
+        var destinationPage=new ComboBox { Name="StoryTargetPage",VerticalAlignment=VerticalAlignment.Center };
+        var add = new Button { Name="StoryAdd",Content=_npcStudio?"+ Villager":"+ Event",Margin=new Thickness(3) };
         static Button ActionButton(string label, Action action)
         {
             var b = new Button { Content = label, Margin = new Thickness(3) };
@@ -207,12 +216,224 @@ public sealed partial class MainWindow
         });
         reset.Name = "StoryResetFilters";
         var graphCount = new TextBlock { Name = "StoryGraphCount", Foreground = Ui.Cream, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(10, 2) };
-        var showAll = ActionButton("Show all nodes", () => focus.IsChecked = false);
+        var showAll = ActionButton("Show all", () => focus.IsChecked = false);
         showAll.Name = "StoryShowAll";
         ToolTip.SetTip(focus, "Limit the graph to the selected event and its direct connections. Search only filters the list.");
         var visibleNpcs = new List<ScriptEvent>();
         var voices = ActionButton("Give voices", () => VillageVoices(visibleNpcs));
         voices.Name = "VoiceBatch";
+        var mapStatus = new TextBlock { Foreground=Ui.Muted, Margin=new Thickness(8,4), FontSize=12,
+            TextTrimming=TextTrimming.CharacterEllipsis, VerticalAlignment=VerticalAlignment.Center };
+        StorySurface mapView=null;
+        var scrollInfo = new ScrollViewer { Width=404, Content=info };
+        var maps = StoryMaps(Maps).DistinctBy(StoryAddress).ToList();
+        var mapName = new Button { Margin=new Thickness(3) };
+        mapName.Name="StoryChooseMap";
+        mapName.HorizontalAlignment=HorizontalAlignment.Stretch;
+        mapName.HorizontalContentAlignment=HorizontalAlignment.Left;
+        var mapLabel = new TextBlock { TextTrimming=TextTrimming.CharacterEllipsis, Foreground=Ui.Gold };
+        mapName.Content=mapLabel;
+        var mapRange = new ComboBox { Name="StoryMapRange", ItemsSource=new[]{"This map","Selected maps","Whole world"},
+            SelectedIndex=_storyRange, HorizontalAlignment=HorizontalAlignment.Stretch };
+        mapView=new StorySurface(this,Pick,(at,things)=>InspectTile(at,things),text=>mapStatus.Text=text,DropOnMap);
+        var mapPanel = new DockPanel { Background=Ui.Page };
+        var stage = new Grid { RowDefinitions=new RowDefinitions("5*,6,4*") };
+        var divider = new GridSplitter { Background=Ui.Line, ResizeDirection=GridResizeDirection.Rows,
+            HorizontalAlignment=HorizontalAlignment.Stretch, VerticalAlignment=VerticalAlignment.Stretch };
+        var split = new ComboBox { Name="StoryLayout", ItemsSource=new[]{"Map + links","Map only","Links only"},
+            SelectedIndex=_storyLayout, VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(3) };
+        void Layout()
+        {
+            _storyLayout=split.SelectedIndex;
+            mapPanel.IsVisible=_storyLayout!=2;
+            graph.IsVisible=_storyLayout!=1;
+            divider.IsVisible=_storyLayout==0;
+            stage.RowDefinitions[0].Height=new GridLength(_storyLayout==2?0:5,GridUnitType.Star);
+            stage.RowDefinitions[1].Height=new GridLength(divider.IsVisible?6:0);
+            stage.RowDefinitions[2].Height=new GridLength(_storyLayout==1?0:4,GridUnitType.Star);
+        }
+        Grid.SetRow(divider,1);
+        Grid.SetRow(graph,2);
+        stage.Children.Add(mapPanel); stage.Children.Add(divider); stage.Children.Add(graph);
+        split.SelectionChanged+=(_,_)=>Layout();
+        Layout();
+        bool InRange(ScriptEvent e) => _npcStudio || connecting!=null || _storyRange==2 ||
+            (_storyRange==1 ? _storyPins.Contains(e.Map) : e.Map==_storyMap);
+        void MapHeader()
+        {
+            var n=StoryMap(_storyMap);
+            mapLabel.Text=$"▾  {n?.Name ?? _storyMap}  ·  {_storyMap}";
+            ToolTip.SetTip(mapName,$"{n?.Path} · Choose a different map or select several maps");
+            if (n!=null) mapView.ShowMap(n,_storyId);
+            if (connecting==null) add.IsEnabled=StoryWritable(n);
+        }
+        void ChangeMap(string key)
+        {
+            if (StoryMap(key)==null) return;
+            _storyMap=key;
+            if (_storyRange==1) _storyPins.Add(key);
+            if (connecting!=null)
+            {
+                confirm.Tag=null;
+                confirm.IsVisible=unlock.IsVisible=destinationPage.IsVisible=false;
+                notice.Text="Choose a target event on this map or in the list.";
+            }
+            if (connecting==null && _storyRange==0)
+                _storyId=events.FirstOrDefault(e=>e.Map==key)?.Id ?? 0;
+            MapHeader();
+            Filter(); Inspect(); DrawGraph();
+        }
+        var chooser = new Flyout();
+        mapName.Flyout=chooser;
+        var findMap = new TextBox { Name="StoryMapSearch", PlaceholderText="Find by place, folder or ID" };
+        var choices = new StackPanel { Spacing=3 };
+        var pins = new TextBlock { Foreground=Ui.Muted, VerticalAlignment=VerticalAlignment.Center };
+        var selectedMaps = ActionButton("Show selected",()=>
+        {
+            if (_storyPins.Count==0) return;
+            chooser.Hide();
+            string target=_storyPins.Contains(_storyMap)?_storyMap:_storyPins.First();
+            mapRange.SelectedIndex=1;
+            ChangeMap(target);
+        });
+        void CountPins()
+        {
+            pins.Text=$"{_storyPins.Count} selected";
+            selectedMaps.IsEnabled=_storyPins.Count>0;
+        }
+        var countByMap=events.Where(e=>e.Id>0).ToLookup(e=>e.Map);
+        void Browse()
+        {
+            choices.Children.Clear();
+            string q=findMap.Text?.Trim() ?? "";
+            foreach (var m in maps.Where(m=>$"{m.Path} {StoryAddress(m)}".Contains(q,StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(m=>_storyPins.Contains(StoryAddress(m))).ThenByDescending(m=>countByMap.Contains(StoryAddress(m))))
+            {
+                string key=StoryAddress(m);
+                var check=new CheckBox { IsChecked=_storyPins.Contains(key), Name="PinMap"+key.Replace(":","") };
+                ToolTip.SetTip(check,"Include in Selected maps");
+                check.IsCheckedChanged+=(_,_)=>{
+                    if(check.IsChecked==true) _storyPins.Add(key); else _storyPins.Remove(key);
+                    CountPins();
+                };
+                var go=ActionButton("",()=>{ chooser.Hide(); ChangeMap(key); });
+                go.Name="GoMap"+key.Replace(":","");
+                go.HorizontalAlignment=HorizontalAlignment.Stretch;
+                go.HorizontalContentAlignment=HorizontalAlignment.Left;
+                go.Background=key==_storyMap?Ui.Sel:Ui.Island;
+                go.Content=new TextBlock { Text=$"{m.Path}  ·  {key}  ·  {countByMap[key].Count()} events", TextWrapping=TextWrapping.Wrap, FontSize=13 };
+                choices.Children.Add(new DockPanel { Children={Docked(check,Dock.Left),go} });
+            }
+            if (choices.Children.Count==0) choices.Children.Add(Wrap("No matching maps."));
+            CountPins();
+        }
+        var pickTools=new WrapPanel { Children={selectedMaps,ActionButton("Clear",()=>{ _storyPins.Clear(); Browse(); }),pins} };
+        var choosePanel=new StackPanel { Width=385,Spacing=6,Children={findMap,pickTools,new ScrollViewer { Content=choices,MaxHeight=340 }} };
+        chooser.Content=choosePanel;
+        findMap.TextChanged+=(_,_)=>Browse();
+        chooser.Opening+=(_,_)=>{ findMap.Text=""; Browse(); };
+        chooser.Closed+=(_,_)=>{
+            if (_storyView==null || _storyRange!=1) return;
+            if (_storyPins.Count==0) mapRange.SelectedIndex=0;
+            else if (!_storyPins.Contains(_storyMap)) ChangeMap(_storyPins.First());
+            else { Filter(); DrawGraph(); }
+        };
+        mapRange.SelectionChanged+=(_,_)=>{
+            if (mapRange.SelectedIndex<0) return;
+            _storyRange=mapRange.SelectedIndex;
+            if (_storyRange==1 && _storyPins.Count==0) { _storyPins.Add(_storyMap); chooser.ShowAt(mapName); }
+            if (_storyRange==1 && !_storyPins.Contains(_storyMap)) { ChangeMap(_storyPins.First()); return; }
+            if (connecting==null && Node(_storyId) is {} ev && !InRange(ev))
+                _storyId=events.FirstOrDefault(InRange)?.Id??0;
+            MapHeader(); Filter(); Inspect(); DrawGraph();
+        };
+        var objects = new CheckBox { Name="StoryObjects", Content="Objects", IsChecked=_showStoryObjects, Margin=new Thickness(4) };
+        ToolTip.SetTip(objects,"Green for sprites, gold for chests and secrets, blue for ways through, red for story gates.");
+        objects.IsCheckedChanged+=(_,_)=>{ _showStoryObjects=objects.IsChecked==true; mapView.InvalidateVisual(); };
+        var inventory = ActionButton("On map",()=>InspectTile(null,mapView.Objects));
+        inventory.Name="StoryInventory";
+        ToolTip.SetTip(inventory,"List the characters, objects and exits on this map.");
+        var fitMap=ActionButton("Fit",mapView.FitMap);
+        var controls=new WrapPanel { Children={inventory,objects,fitMap} };
+        var mapHeading=new DockPanel { Children={Docked(controls,Dock.Right),mapName} };
+        mapPanel.Children.Add(Docked(mapStatus,Dock.Bottom));
+        mapPanel.Children.Add(mapView);
+        void InspectTile(PixelPoint? at,List<MapEvent> things)
+        {
+            if (connecting!=null || !mapView.Ready) return;
+            info.Children.Clear();
+            scrollInfo.Offset=default;
+            var n=StoryMap(_storyMap);
+            info.Children.Add(Wrap($"{n?.Path} · {_storyMap}"));
+            if (at is {} t)
+            {
+                info.Children.Add(Wrap($"Tile {t.X}, {t.Y}"));
+                if (mapView.Writable) info.Children.Add(ActionButton("+ Event here",()=>DropOnMap(0,t)));
+            }
+            foreach (var ev in events.Where(e=>e.Map==_storyMap && (at==null || e.X==at.Value.X && e.Y==at.Value.Y)))
+                info.Children.Add(ActionButton($"{StoryKey(ev.Id)}  {EventTitle(ev)}  ({ev.X}, {ev.Y})",()=>Pick(ev.Id)));
+            foreach (var group in things.GroupBy(o=>o.Kind))
+            {
+                info.Children.Add(new TextBlock { Text=$"{group.Key}  ·  {group.Count()}",Foreground=Ui.Gold });
+                foreach (var thing in group)
+                {
+                    var button=ActionButton("",()=>{ mapView.Reveal(thing.X,thing.Y); InspectTile(new PixelPoint(thing.X,thing.Y),
+                        mapView.Objects.Where(m=>m.X==thing.X && m.Y==thing.Y).ToList()); });
+                    button.Content=Wrap($"{thing.Title}  ·  {thing.X}, {thing.Y}");
+                    button.HorizontalAlignment=HorizontalAlignment.Stretch;
+                    ToolTip.SetTip(button,thing.Detail);
+                    info.Children.Add(button);
+                    if (at!=null)
+                    {
+                        info.Children.Add(Wrap(thing.Detail));
+                        if (thing.Leads && Find(thing.ToKind,thing.To) is {} dest)
+                            info.Children.Add(ActionButton("Go to "+dest.Name,()=>ChangeMap(StoryAddress(dest))));
+                    }
+                }
+            }
+            if (at!=null) info.Children.Add(ActionButton("All map objects",()=>InspectTile(null,mapView.Objects)));
+            if (_storyId!=0) info.Children.Add(ActionButton("Back to event",Inspect));
+        }
+
+        void DropOnMap(int key,PixelPoint tile)
+        {
+            if (connecting!=null || _storyDraft!=null || !mapView.Writable) return;
+            if (key==0)
+            {
+                mapView.Creating=false;
+                StopLink();
+                StoryForm(new ScriptEvent { Name="New event",Map=_storyMap,X=tile.X,Y=tile.Y },true);
+                return;
+            }
+            if (Script(key) is not {} moving) return;
+            string where=_storyMap;
+            void CommitMove()
+            {
+                if (_storyView!=null && _storyDraft==null && ReferenceEquals(Script(key),moving) &&
+                    MoveStoryEvent(key,where,tile)) _=RefreshBook(key);
+            }
+            if (moving.Map!=where && moving.Pages.Any(p=>!string.IsNullOrEmpty(p.SelfSwitch) || p.Commands.Any(c=>c.Op=="selfswitch")))
+            {
+                info.Children.Clear();
+                info.Children.Add(Wrap($"Move {EventTitle(moving)} to {StoryMap(where).Name} ({tile.X}, {tile.Y})?"));
+                info.Children.Add(Wrap("Self switches in existing saves belong to the old map. This event will start with fresh self switches on the new map."));
+                info.Children.Add(ActionButton("Move event",CommitMove));
+                info.Children.Add(ActionButton("Cancel",Inspect));
+                scrollInfo.Offset=default;
+                return;
+            }
+            CommitMove();
+        }
+        async Task RefreshBook(int key)
+        {
+            var active=_storyView;
+            active.IsEnabled=false;
+            try { if (_open!=null) await LoadEvents(_open); }
+            finally
+            {
+                if (_storyView==active) ShowStory(key);
+            }
+        }
         void Filter()
         {
             list.Children.Clear();
@@ -238,7 +459,7 @@ public sealed partial class MainWindow
                 }
                 return;
             }
-            foreach (var ev in events.Where(e => $"{e.Name} {e.Map} {StoryKey(e.Id)} {string.Join(" ", e.Pages.Select(p => p.Scene + " " + TriggerLabel(p.Trigger)))}".Contains(_storySearch, StringComparison.OrdinalIgnoreCase)))
+            foreach (var ev in events.Where(e => InRange(e) && $"{e.Name} {StoryPlace(e)} {StoryKey(e.Id)} {string.Join(" ", e.Pages.Select(p => p.Scene + " " + TriggerLabel(p.Trigger)))}".Contains(_storySearch, StringComparison.OrdinalIgnoreCase)))
             {
                 if (_storyScope == 1 && !ev.Pages.Any(p => p.Trigger == EventTrigger.Scene) ||
                     _storyScope == 2 && ev.Id > 0 || _storyScope == 3 && ev.Id < 0) continue;
@@ -247,11 +468,14 @@ public sealed partial class MainWindow
                 row.Name = $"StoryEvent{ev.Id}";
                 row.HorizontalAlignment = HorizontalAlignment.Stretch;
                 row.Background = ev.Id == _storyId ? Ui.Sel : Ui.Island;
-                ToolTip.SetTip(row, ev.Id < 0 ? "Common event" : $"{ev.Map}  ({ev.X}, {ev.Y})");
+                ToolTip.SetTip(row,StoryPlace(ev));
                 list.Children.Add(row);
             }
-            resultCount.Text = $"List · {list.Children.Count} of {events.Count}";
-            if (list.Children.Count == 0 && events.Count > 0) list.Children.Add(Wrap("No matches. Clear the list filters to see all events."));
+            int total=events.Count(InRange);
+            resultCount.Text = connecting!=null ? $"Choose a target · {list.Children.Count} across all maps" :
+                $"{list.Children.Count} of {total} events" + (_storyRange==1?$" · {_storyPins.Count} maps":"");
+            if (list.Children.Count==0) list.Children.Add(Wrap(total==0
+                ? "No events here yet. Click a tile to add one or choose another map." : "No matches. Clear the list filters."));
         }
         void Inspect()
         {
@@ -266,6 +490,7 @@ public sealed partial class MainWindow
                 info.Children.Add(Wrap("The selected person is outside this filter. Select a visible person or clear the filters."));
                 return;
             }
+            scrollInfo.Offset=default;
             var s = Node(_storyId);
             var inspector = StoryInspector(s, edges, Pick, () => _ = EditStory(s.Id), () => _ = LocateStory(s.Id));
             info.Children.Add(inspector);
@@ -274,20 +499,11 @@ public sealed partial class MainWindow
             var extra = new WrapPanel();
             if (s.Id > 0 && s.Map?.StartsWith("room:") == false)
                 extra.Children.Add(ActionButton("Show in world", () => { if (!ShowStoryOnWorld(s.Id)) ShowStory(s.Id); }));
-            if (!_npcStudio && s.Pages.Any(p => p.Trigger != EventTrigger.Scene) && events.Count > 1)
+            if (!_npcStudio && s.Pages.Count>0 && events.Count>1)
             {
                 var pages = new ComboBox { ItemsSource = Enumerable.Range(1, s.Pages.Count).Select(n => $"Page {n}").ToArray(), SelectedIndex = 0 };
-                var connect = ActionButton("Add call", () =>
-                {
-                    if (pages.SelectedIndex < 0 || s.Pages[pages.SelectedIndex].Trigger == EventTrigger.Scene)
-                    { notice.Text = "Scene calls can delay native story changes. Choose a regular page."; return; }
-                    connecting = s.Id;
-                    DrawGraph();
-                    page = pages.SelectedIndex;
-                    notice.Text = $"Choose a target for {s.Name}, page {page + 1}. Confirm to append a call.";
-                    confirm.IsVisible = false;
-                    stop.IsVisible = true;
-                });
+                var connect = ActionButton("Connect…", () => StartLink(s.Id,pages.SelectedIndex));
+                pages.IsVisible=s.Pages.Count>1;
                 connect.Name = "StoryConnect";
                 extra.Children.Add(pages);
                 extra.Children.Add(connect);
@@ -295,16 +511,61 @@ public sealed partial class MainWindow
             info.Children.Insert(0, extra);
             if (s.Id > 0 && StoryMap(s.Map) == null) info.Children.Insert(0, Wrap("Map unavailable. Check the event location."));
         }
+        void StartLink(int from,int pageIndex)
+        {
+            if (Node(from) is not {} source || (uint)pageIndex>=source.Pages.Count) return;
+            if (_storyScope!=0) scope.SelectedIndex=0;
+            if (_storySearch!="") { finder.Text=""; _storySearch=""; }
+            connecting=from;
+            _storyId=from;
+            page=pageIndex;
+            mapView.Creating=false;
+            add.Content="+ Event";
+            add.IsEnabled=false;
+            confirm.IsVisible=unlock.IsVisible=destinationPage.IsVisible=false;
+            stop.IsVisible=true;
+            notice.Text=$"From {EventTitle(source)} · page {page+1}. Choose a target on any map.";
+            Filter(); DrawGraph();
+        }
+        void Wire(int from,int to)
+        {
+            if (connecting==null) { StartLink(from,0); Inspect(); }
+            if (connecting!=null) Pick(to);
+        }
+        void Review()
+        {
+            if (connecting is not int from || Node(from) is not {} source ||
+                confirm.Tag is not int target || Node(target) is not {} dest) return;
+            int index=destinationPage.SelectedIndex;
+            bool scene=source.Pages[page].Trigger==EventTrigger.Scene;
+            string error=StoryGateProblem(source,page,dest,index);
+            confirm.IsVisible=!scene && !FixedScene(dest) && dest.Pages.Count>0;
+            unlock.IsVisible=error==null;
+            destinationPage.IsVisible=dest.Pages.Count>1 && !FixedScene(dest);
+            notice.Text=$"{EventTitle(source)} (p{page+1}) → {EventTitle(dest)} · {StoryPlace(dest)}\n"+
+                (confirm.IsVisible?"Call runs the active commands here. ":"")+
+                (error??$"Enable adds a saved switch. Page {index+1} can then run there when its other conditions match.");
+        }
         void Pick(int target)
         {
             if (connecting is int from)
             {
-                if (target == from) { notice.Text = "Choose a different event."; confirm.IsVisible = false; return; }
-                if (Node(target)?.Pages.Any(p => p.Trigger == EventTrigger.Scene) == true)
-                { notice.Text = "The game triggers this scene. Calling its commands would skip native actions."; confirm.IsVisible = false; return; }
-                confirm.Tag = target;
-                confirm.IsVisible = true;
-                notice.Text = $"After {Node(from)?.Name} (page {page + 1}), run the active commands of {Node(target)?.Name} here. This does not move the player.";
+                confirm.IsVisible=unlock.IsVisible=destinationPage.IsVisible=false;
+                if (target==from || Node(target) is not {} dest)
+                { confirm.Tag=null; notice.Text="Choose a different event."; return; }
+                confirm.Tag=target;
+                destinationPage.ItemsSource=Enumerable.Range(1,dest.Pages.Count).Select(n=>$"Page {n}").ToArray();
+                destinationPage.SelectedIndex=0;
+                if (target>0 && StoryMap(dest.Map)!=null)
+                {
+                    _storyMap=dest.Map;
+                    if (_storyRange==1) _storyPins.Add(_storyMap);
+                    MapHeader();
+                    mapView.Selected=target;
+                    mapView.InvalidateVisual();
+                }
+                HighlightStoryNode(graph.Content as Control,target);
+                Review();
                 return;
             }
             if (_npcStudio && !visibleNpcs.Any(e => e.Id == target))
@@ -313,21 +574,44 @@ public sealed partial class MainWindow
                 ShowStory(target);
                 return;
             }
+            bool redraw=false;
+            if (!_npcStudio && Node(target) is {} picked)
+            {
+                redraw=!InRange(picked);
+                if (target<0 && _storyRange!=2) mapRange.SelectedIndex=2;
+                else if (target>0 && StoryMap(picked.Map)!=null)
+                {
+                    _storyMap=picked.Map;
+                    if (_storyRange==1) _storyPins.Add(_storyMap);
+                }
+            }
             _storyId = target;
+            if (!_npcStudio) MapHeader();
             Filter();
             if (!_npcStudio) Inspect();
-            if (!_npcStudio && focus.IsChecked == true) DrawGraph();
+            if (!_npcStudio && (redraw || focus.IsChecked == true)) DrawGraph();
             else HighlightStoryNode(graph.Content as Control, target);
         }
-        const string help = "Gold calls run commands. Green state links and blue routes are inferred. Select a card to inspect its links.";
+        const string help = "Drag + Event onto a tile to create · Drag a pin or card to move · Drag card to card to connect";
         void StopLink()
         {
-            HighlightStoryNode(graph.Content as Control, _storyId);
-            bool wasConnecting = connecting != null;
-            connecting = null;
-            if (wasConnecting) DrawGraph();
-            stop.IsVisible = confirm.IsVisible = false;
-            notice.Text = _npcStudio ? "Select a person to inspect their home and actions. Edit to change dialogue or stock." : help;
+            bool wasConnecting=connecting!=null;
+            connecting=null;
+            confirm.Tag=null;
+            mapView.Creating=false;
+            if (!_npcStudio)
+            {
+                add.Content="+ Event";
+                add.IsEnabled=StoryWritable(StoryMap(_storyMap));
+            }
+            if (wasConnecting)
+            {
+                if (Node(_storyId) is { Id: >0 } current) _storyMap=current.Map;
+                Pick(_storyId);
+            }
+            if (wasConnecting) { DrawGraph(); Inspect(); }
+            stop.IsVisible=confirm.IsVisible=unlock.IsVisible=destinationPage.IsVisible=false;
+            notice.Text=_npcStudio?"Select a person to inspect their home and actions. Edit to change dialogue or stock.":help;
         }
         void Place(int kind = -1)
         {
@@ -343,6 +627,7 @@ public sealed partial class MainWindow
             if (_storyView != null) ShowStory(_storyId);
         }
         left.Children.Add(new TextBlock { Text = _npcStudio ? $"NPC Studio  ({npcs.Count})" : $"Story events  ({events.Count})", Classes = { "title" }, FontSize = 16 });
+        if (!_npcStudio) left.Children.Add(mapRange);
         left.Children.Add(scope);
         scope.SelectionChanged += (_, _) => { if (scope.SelectedIndex < 0) return; if (_npcStudio) _npcRole = scope.SelectedIndex; else _storyScope = scope.SelectedIndex; Filter(); };
         left.Children.Add(finder);
@@ -359,10 +644,31 @@ public sealed partial class MainWindow
         var puzzlesButton = ActionButton("Puzzles", () => ShowStory(_storyId, true));
         puzzlesButton.Name = "RoomPuzzles";
         bar.Children.Add(puzzlesButton);
-        if (!_npcStudio) { bar.Children.Add(focus); bar.Children.Add(showAll); }
+        if (!_npcStudio) { bar.Children.Insert(0,split); bar.Children.Add(focus); bar.Children.Add(showAll); }
         focus.IsCheckedChanged += (_, _) => { _focusStory = focus.IsChecked; DrawGraph(); };
-        var add = ActionButton(_npcStudio ? "+ Villager" : "+ Place event", () => Place(_npcStudio ? -2 : -1));
-        add.IsEnabled = CanEditEvents;
+        add.Click+=(_,_)=>{
+            if (_npcStudio) { Place(-2); return; }
+            if (mapView.Creating) { StopLink(); return; }
+            if (_storyLayout==2) split.SelectedIndex=0;
+            mapView.Creating=true;
+            add.Content="Placing…";
+            stop.IsVisible=true;
+            notice.Text="Click a tile to draft a new event. Apply to keep it or press Esc to cancel placement.";
+        };
+        if (!_npcStudio)
+        {
+            ToolTip.SetTip(add,"Click and choose a tile, or drag this button onto the map.");
+            add.AddHandler(PointerMovedEvent,(_,e)=>{
+                if (!e.GetCurrentPoint(add).Properties.IsLeftButtonPressed || !mapView.IsEffectivelyVisible) return;
+                mapView.Preview(e.GetPosition(mapView),0);
+            },Avalonia.Interactivity.RoutingStrategies.Tunnel,true);
+            add.AddHandler(PointerReleasedEvent,(_,e)=>{
+                if (e.InitialPressMouseButton!=Avalonia.Input.MouseButton.Left || !mapView.IsEffectivelyVisible) return;
+                mapView.ClearPreview();
+                if (mapView.TileAt(e.GetPosition(mapView)) is {} cell) mapView.Drop(0,cell);
+            },Avalonia.Interactivity.RoutingStrategies.Tunnel,true);
+        }
+        add.IsEnabled=CanEditEvents;
         add.Classes.Add("gold");
         bar.Children.Add(add);
         var shared = _npcStudio ? ActionButton("+ Shopkeeper", () => Place(-3)) : ActionButton("+ Common", NewSharedStory);
@@ -372,7 +678,15 @@ public sealed partial class MainWindow
         if (_npcStudio) bar.Children.Add(voices);
         bar.Children.Add(ActionButton("Undo", () => _ = History(true)));
         bar.Children.Add(ActionButton("Redo", () => _ = History(false)));
+        bar.Children.Add(destinationPage);
+        bar.Children.Add(unlock);
         bar.Children.Add(stop);
+        destinationPage.SelectionChanged+=(_,_)=>Review();
+        unlock.Click+=(_,_)=>{
+            if (connecting is not int from || confirm.Tag is not int to) return;
+            if (GateStory(from,page,to,destinationPage.SelectedIndex)>0) _=RefreshBook(to);
+            else notice.Text="Could not add a condition. Check the target page and available switches.";
+        };
         bar.Children.Add(confirm);
         stop.Click += (_, _) => StopLink();
         confirm.Click += (_, _) =>
@@ -385,26 +699,45 @@ public sealed partial class MainWindow
         };
         StopLink();
         var rail = new DockPanel { Width = 218, Margin = new Thickness(10), Children = { Docked(left, Dock.Top), new ScrollViewer { Content = list } } };
-        var right = new ScrollViewer { Width = 404, Content = info };
+        var right=scrollInfo;
         graphCount.IsVisible = !_npcStudio;
-        var center = new DockPanel { Background = Ui.MapBack, Children = { Docked(bar, Dock.Top), Docked(graphCount, Dock.Top), Docked(notice, Dock.Top), graph } };
+        notice.FontSize=12;
+        var center = new DockPanel { Background = Ui.MapBack, Children = { Docked(bar, Dock.Top), Docked(notice,Dock.Top) } };
+        if (!_npcStudio)
+        {
+            graphCount.FontSize=12;
+            center.Children.Add(Docked(graphCount,Dock.Top));
+            center.Children.Add(Docked(mapHeading,Dock.Top));
+            center.Children.Add(stage);
+            MapHeader();
+            _cancelStoryGesture=()=>{
+                var view=(graph.Content as Grid)?.Children.FirstOrDefault() as StoryGraph;
+                if (!mapView.Moving && view?.Moving!=true && !mapView.Creating && connecting==null) { ShowEditor(); return; }
+                mapView.Cancel(); view?.CancelMove();
+                StopLink();
+            };
+        }
+        else center.Children.Add(graph);
         _storyView = StoryPanes(rail,center,right);
         _pages.Children.Add(_storyView);
         void DrawGraph()
         {
             if (_npcStudio) return;
-            bool near = focus.IsChecked == true && connecting == null;
-            var links = near ? edges.Where(e => e.From == _storyId || e.To == _storyId).ToList() : edges;
-            var ids = links.SelectMany(e => new[] { e.From, e.To }).Append(_storyId).ToHashSet();
-            var shown = near && links.Count > 0 ? events.Where(e => ids.Contains(e.Id)).ToList() : events;
-            showAll.IsVisible = shown.Count < events.Count;
-            focus.IsEnabled = connecting == null && events.Count > 0;
-            graphCount.Text = $"Graph · {shown.Count} of {events.Count}" + (near && events.Count > 0
-                ? (links.Count > 0 ? $" · Links to {EventTitle(Node(_storyId))}" : " · No direct links, showing all events")
-                : "");
-            graph.Content = events.Count == 0 ? Empty("Place an event on the current map to start your story.") :
-                StoryCanvas(shown, near && links.Count == 0 ? edges : links, _storyId, Pick,
-                    target => { if (connecting == null) StoryForm(Node(target)); });
+            bool near=focus.IsChecked==true && connecting==null && _storyId!=0;
+            var local=events.Where(InRange).ToList();
+            var ids=near ? new HashSet<int>{_storyId} : local.Select(n=>n.Id).ToHashSet();
+            // Only expand one hop. Keep every event on the selected maps, even isolated ones.
+            var links=edges.Where(e=>ids.Contains(e.From) || ids.Contains(e.To)).ToList();
+            ids.UnionWith(links.SelectMany(e=>new[]{e.From,e.To}));
+            var shown=events.Where(e=>ids.Contains(e.Id)).ToList();
+            int external=shown.Count(e=>!InRange(e));
+            showAll.IsVisible=near;
+            focus.IsEnabled=connecting==null && _storyId!=0;
+            graphCount.Text=$"{(near?"Direct links":_storyRange==2 || connecting!=null?"Whole world":_storyRange==1?"Selected maps":"This map")} · {shown.Count-external} {(shown.Count-external==1?"event":"events")}"+
+                (external>0?$" + {external} linked elsewhere":"")+"    ·    Gold calls   Green state   Blue routes";
+            graph.Content=shown.Count==0 ? Empty("Click a map tile to start this part of the story.") :
+                StoryCanvas(shown,links,_storyId,Pick,target=>{ if(connecting==null) StoryForm(Node(target)); },
+                    map:mapView,connect:Wire);
         }
         DrawGraph();
         Filter();
