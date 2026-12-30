@@ -5,14 +5,23 @@ namespace Triforge.Api;
 
 public static partial class EventCombat
 {
-    public static readonly string[] Tactics = { "Previous / native AI", "Rush", "Flank", "Circle the player", "Keep back", "Line up a ranged attack", "Retreat", "Hide behind cover" };
+    public static readonly string[] Tactics = { "Previous / native AI", "Rush", "Flank", "Circle the player", "Keep back", "Line up a ranged attack", "Retreat", "Hide behind cover", "Stand still", "Look around", "Wander near home", "Find a path to Link" };
+    public static readonly string[] TacticHelp = {
+        "Keeps this enemy's own movement, animation and attacks. Its variant speed is a percentage of its native speed.",
+        "Approaches the target using the API's combat navigation.", "Approaches from the target's side or behind.",
+        "Moves around the target at the preferred distance.", "Backs away when too close and approaches when too far.",
+        "Keeps distance and lines up vertically or horizontally for native cardinal attacks.", "Moves away until it reaches the preferred distance.",
+        "Finds nearby cover that hides it from the target.", "Keeps the native appearance and attacks while staying in place.",
+        "Stays in place and looks around using the native directional poses.", "Wanders within the preferred distance of its starting position.",
+        "Uses the API's pathfinding around walls, pits and water; preferred distance is its search reach."
+    };
     public static readonly string[] Patterns = { "Single shot", "Fan", "Ring", "Burst" };
 
     private static CommandKind[] SetupCommands() => new CommandKind[]
     {
         new("enemyai", "Set enemy tactics", Group,
-            "Uses the combat system's existing AI: rush, flank, circle, keep back, line up, retreat or hide. Each enemy keeps its base type's native attacks. Distance shapes the tactic; sight 0 means always aware. Repeating attacks are kept.",
-            new[] { Target(), new CommandParam("Tactic", ParamKind.EnemyTactic, 0, 7, 4), Speed(), new CommandParam("Distance (pixels)", ParamKind.Number, 16, 2048, 96), new CommandParam("Sight (pixels; 0: always aware)", ParamKind.Number, 0, 4096, 256) }),
+            "Uses the existing movement and combat API: native AI, rush, flank, circle, keep back, line up, retreat, hide, still, watch, wander or pathfind. Each enemy keeps its base type's native attacks. Distance shapes the tactic; sight applies to the combat tactics. Repeating attacks are kept.",
+            new[] { Target(), new CommandParam("Tactic", ParamKind.EnemyTactic, 0, 11, 4), Speed(), new CommandParam("Distance (pixels)", ParamKind.Number, 16, 2048, 96), new CommandParam("Sight (pixels; 0: always aware)", ParamKind.Number, 0, 4096, 256) }),
         new("enemyappearance", "Change enemy appearance", Group,
             "Borrows a base enemy's walking pictures or a saved variant's custom look. The enemy keeps its native AI, health and attacks. Choose its native AI with Spawn or the event page's enemy. Restore appearance also restores palette changes made by these commands.",
             new[] { Target(), new CommandParam("Appearance", ParamKind.EnemyAppearance, -1, 99999, (int)EnemyId.Octorok), new CommandParam("Size (%)", ParamKind.Number, 25, 400, 100), new CommandParam("Copy variant palette", ParamKind.YesNo, 0, 1, 1) }),

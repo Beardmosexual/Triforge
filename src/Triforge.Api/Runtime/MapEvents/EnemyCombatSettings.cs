@@ -18,7 +18,7 @@ public sealed class EnemyCombatSettings
         (!string.IsNullOrEmpty(PatternId) && patterns.TryGetValue(PatternId, out var shared) ? shared : null);
     public string Problem(IReadOnlyDictionary<string, EnemyAttackPlan> patterns)
     {
-        if (Tactic is < 0 or > 7 || Speed is < 1 or > 127 || Distance is < 16 or > 2048 || Sight is < 0 or > 4096) return "AI settings are outside their supported range.";
+        if (Tactic < 0 || Tactic >= EventCombat.Tactics.Length || Speed is < 1 or > 127 || Distance is < 16 or > 2048 || Sight is < 0 or > 4096) return "AI settings are outside their supported range.";
         if (Plan != null && !string.IsNullOrEmpty(PatternId)) return "Choose a shared pattern or a local pattern.";
         if (!string.IsNullOrEmpty(PatternId) && (!patterns.TryGetValue(PatternId, out var shared) || shared == null)) return "The assigned reusable pattern is missing. Choose another pattern or make a local one.";
         return Resolve(patterns)?.Problem();

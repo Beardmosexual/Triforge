@@ -59,6 +59,7 @@ public sealed class Shot
     internal void MakeReady(Sprite shot)
     {
         _ready?.Invoke(shot);
+        Triforge.Modding.OwnGraphics.GiveShot(shot);
         // Authored arrows may fly between the native four directions, even in games with no custom looks.
         if (shot.GameType == SpriteId.Arrow) LookRunner.Install();
     }

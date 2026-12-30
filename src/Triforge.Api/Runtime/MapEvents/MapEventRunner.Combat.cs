@@ -150,6 +150,7 @@ internal sealed partial class MapEventRunner
                 var actor = Game.Sprites[(SpriteId)baseType].Spawn(x, y, s =>
                 {
                     s.Floor = floor;
+                    OwnGraphics.GiveActor(s);
                     if (variant != null) SpriteVariants.Apply(s, variant);
                     ready = true;
                 });

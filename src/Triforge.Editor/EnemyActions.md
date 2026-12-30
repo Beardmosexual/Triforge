@@ -20,7 +20,7 @@ An example ranged encounter:
 | Select an enemy on the map | Type, tile and radius; nearest living enemy on the player's floor |
 | Spawn an enemy or variant | Base enemy AI or saved Enemy Studio variant, tile |
 | Change enemy movement | Restore, still, watch, wander, chase, hunt, flee, keep distance; speed and radius |
-| Set enemy tactics | Native/previous AI, rush, flank, circle, keep back, ranged alignment, retreat, hide; speed, distance and sight |
+| Set enemy tactics | Native/previous AI, rush, flank, circle, keep back, ranged alignment, retreat, hide, stand still, look around, wander, pathfind; speed, distance and applicable sight |
 | Change enemy appearance | Base walking pictures or variant custom look; size; optional variant palette |
 | Change enemy palette | Per-enemy indexed colors, picture preview, swatches and RGB; restore |
 | Fire a projectile | Prepared fireball/bone or game projectile, speed and aim |

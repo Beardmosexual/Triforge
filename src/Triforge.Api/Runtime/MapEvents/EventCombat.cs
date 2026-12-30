@@ -92,7 +92,7 @@ public static partial class EventCombat
             "enemyshoot" => c.Arg(2, 60) == 0 ? $"{Who()}: stop scripted shooting" : $"{Who()}: {ShotName()} every {c.Arg(2, 60)} frames, {Aims[Math.Clamp(c.Arg(5), 0, 5)].ToLowerInvariant()}, speed {c.Arg(3, 32)}, range {c.Arg(4)}",
             "enemytrait" => $"{Who()}: {TraitChanges[Math.Clamp(c.Arg(1), 0, 2)]}" + (c.Arg(1) == 2 ? "" : $" {Traits[Math.Clamp(c.Arg(2, 6), 0, Traits.Length - 1)]}"),
             "enemyanimation" => $"{Who()}: " + (string.IsNullOrWhiteSpace(c.T) ? "restore animation" : $"animation ‘{c.T}’" + (c.Arg(1) != 0 ? " (loop)" : c.Arg(2, 1) != 0 ? " (wait)" : " (once)")),
-            "enemyai" => $"{Who()}: {Tactics[Math.Clamp(c.Arg(1, 4), 0, 7)]}, speed {c.Arg(2, 16)}, distance {c.Arg(3, 96)}",
+            "enemyai" => $"{Who()}: {Tactics[Math.Clamp(c.Arg(1, 4), 0, Tactics.Length - 1)]}, speed {c.Arg(2, 16)}, distance {c.Arg(3, 96)}",
             "enemyappearance" => c.Arg(1) == -1 ? $"{Who()}: restore appearance" : $"{Who()}: look {W(ParamKind.EnemyTemplate, c.Arg(1))}, size {c.Arg(2, 100)}%",
             "enemypalette" => $"{Who()}: " + (c.Arg(1) == 1 ? "restore palette" : $"change {Enumerable.Range(4, 15).Count(i => c.Arg(i, -1) >= 0)} palette colors"),
             "enemypattern" => c.Arg(2, 90) == 0 ? $"{Who()}: stop scripted attacks" : $"{Who()}: {Patterns[Math.Clamp(c.Arg(6, 1), 0, 3)]}, {ShotName()}, {c.Arg(7, 3)} shots, rest {c.Arg(2, 90)} frames" + (c.Arg(10) > 0 ? $", {c.Arg(10)} volleys" : " (repeat)"),

@@ -223,7 +223,9 @@ internal sealed class EnemyAttackPlanEditor : Grid
             Pair(Number("Wind-up (frames)", "AttackWindup", p.Windup, 0, 600, v => p.Windup = v), Number("Recovery (frames)", "AttackRecovery", p.Recovery, 0, 600, v => p.Recovery = v));
         _fields.Children.Add(Number(p.Kind == AttackPhaseKind.Rest ? "Rest duration (frames)" : "Active duration (frames)", "AttackDuration", p.Duration, 1, 1800, v => p.Duration = v));
         if (p.Kind == AttackPhaseKind.Rest) return;
-        Choice("Aim", "AttackAim", new[] { "Lock player at wind-up", "Track the player", "Enemy facing", "Fixed direction" }, (int)p.Aim, v => p.Aim = (AttackAim)v);
+        Choice("Aim", "AttackAim", new[] { "Lock player at wind-up", "Track the player", "Enemy facing", "Fixed direction", "Lead Link (predict movement)" }, (int)p.Aim, v => p.Aim = (AttackAim)v);
+        if (p.Aim == AttackAim.LeadPlayer)
+            _fields.Children.Add(EventWindow.Note("Uses the API's ShootAhead prediction to aim where Link is going. Move the target during replay to try it. Native shots with their own steering may change direction after launch."));
         _fields.Children.Add(Number("Angle / offset (degrees; 0 = right)", "AttackAngle", p.Angle, -360, 360, v => p.Angle = v));
         if (p.Kind == AttackPhaseKind.Melee)
         {

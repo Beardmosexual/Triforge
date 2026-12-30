@@ -23,7 +23,7 @@ public sealed class SpriteVariant
     public int? ContactDamage { get; set; }
     /// <summary>Its prize pack (0-7; null: its type's).</summary>
     public int? PrizePack { get; set; }
-    /// <summary>Its speed (1/16 of its type's per 16: 16 the same, 32 twice; null: its type's).</summary>
+    /// <summary>Its speed in percent of the native movement (100 the same, 200 twice; null: its type's).</summary>
     public int? Speed { get; set; }
     /// <summary>Its size: 1.00 the game's, 0.25 to 4 (its picture and its hit box, as <see cref="Actor.Scale"/>; null: its type's).</summary>
     public double? Scale { get; set; }

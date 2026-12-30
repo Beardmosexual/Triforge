@@ -2544,9 +2544,9 @@ public static partial class Sprite
         for (int i = limit; i >= 0; i--)
         {
             if (garnish_type[i] == 0)
-                return i;
+                return GarnishGraphics.Clear(i);
         }
-        return ExtAncillaSlots.FreeGarnish();   // port: -1 unless a mod allowed more garnish
+        return GarnishGraphics.Clear(ExtAncillaSlots.FreeGarnish());   // port: -1 unless a mod allowed more garnish
     }
 
     public static int GarnishAllocForce()
@@ -2556,11 +2556,11 @@ public static partial class Sprite
         while (k >= 0)
         {
             if (garnish_type[k] == 0)
-                return k;
+                return GarnishGraphics.Clear(k);
             k--;
         }
         int ext = ExtAncillaSlots.FreeGarnish();   // port: a slot a mod allowed before taking slot 0
-        return ext >= 0 ? ext : 0;
+        return GarnishGraphics.Clear(ext >= 0 ? ext : 0);
     }
 
     // C: sprite_main.c:9686
@@ -4197,7 +4197,7 @@ public static partial class Sprite
                 byte_7E0FF8 = 29;
             k = byte_7E0FF8;
         }
-        return k;
+        return GarnishGraphics.Clear(k);
     }
     public static int GarnishAllocLow() { return GarnishAllocLimit(14) /* GarnishAllocLow */; }
     public static int GarnishAlloc() { return GarnishAllocLimit(29) /* GarnishAlloc */; }
@@ -4255,7 +4255,7 @@ public static partial class Sprite
                 byte_7E0FF8 = 14;
             k = byte_7E0FF8;
         }
-        return k;
+        return GarnishGraphics.Clear(k);
     }
 
     public static void Sprite_InitializeSecondaryItemMinigame(int what)

@@ -37,6 +37,9 @@ public sealed class EnemyAttackSimulation
     private bool _started, _meleeHit;
     private int _volley, _visualFrame;
     private double _locked;
+    private readonly TargetTrack _track = new();
+    private readonly AimPoint _target = new(), _origin = new();
+    private sealed class AimPoint : IPlaced { public int X { get; set; } public int Y { get; set; } public int Z { get; set; } public int Floor { get; set; } }
     public EnemyAttackSimulation(EnemyAttackPlan plan)
     {
         if (plan.Problem() is { } error) throw new ArgumentException(error);
@@ -46,6 +49,9 @@ public sealed class EnemyAttackSimulation
     public void Advance(double x, double y, double playerX, double playerY, double facing = 0, bool advancePhase = true)
     {
         Frame++; X = x; Y = y; MoveX = MoveY = 0; Emitted.Clear();
+        _target.X = (int)Math.Round(playerX); _target.Y = (int)Math.Round(playerY);
+        _origin.X = (int)Math.Round(x); _origin.Y = (int)Math.Round(y);
+        _track.Follow(_target);
         for (int i = Bullets.Count - 1; i >= 0; i--)
         {
             var b = Bullets[i];
@@ -73,7 +79,11 @@ public sealed class EnemyAttackSimulation
         var p = Current;
         double aimed = Math.Atan2(playerY - y, playerX - x) * 180 / Math.PI;
         if (!_started) { _started = true; _locked = aimed; _volley = 0; _meleeHit = false; }
-        Angle = (p.Aim switch { AttackAim.LockAtWindup => _locked, AttackAim.TrackPlayer => aimed, AttackAim.Facing => facing, _ => 0 }) + p.Angle;
+        // The same API predictor used by Behaviors.ShootAhead and Fighter.Shoot, in game and rehearsal.
+        var ahead = p.Aim == AttackAim.LeadPlayer ? _track.Ahead(_origin, _target, p.Speed) : (X: 0, Y: 0);
+        Angle = (p.Aim switch { AttackAim.LockAtWindup => _locked, AttackAim.TrackPlayer => aimed,
+            AttackAim.LeadPlayer => Math.Atan2(ahead.Y - y, ahead.X - x) * 180 / Math.PI,
+            AttackAim.Facing => facing, _ => 0 }) + p.Angle;
         _visualFrame = PhaseFrame++;
         if (!Active) return;
         if (p.Kind == AttackPhaseKind.Melee)

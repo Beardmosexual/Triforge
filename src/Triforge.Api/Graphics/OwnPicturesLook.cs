@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Triforge.Api;
 using static Triforge.ZeldaGame.Ram;
 
@@ -36,7 +37,35 @@ internal sealed class OwnPicturesLook : ILook
 internal static class OwnGraphics
 {
     private static readonly Dictionary<SpriteId, Triforge.Snes.Ppu.AreaBank> s_banks = new();
+    private static readonly ConditionalWeakTable<Sprite, Triforge.Snes.Ppu.AreaBank> s_authored = new();
+
+    // An authored actor has no native placement carrying its area's bank. In particular, a type existing
+    // in a neighbouring area does not mean its sheets are loaded at this event's position.
+    internal static void GiveActor(Sprite actor) => GiveActor(actor, actor.GameType);
+    private static void GiveActor(Sprite actor, SpriteId source)
+    {
+        if (BankOf(source) is not { } bank) return;
+        s_authored.Remove(actor); s_authored.Add(actor, bank); HookOn();
+    }
     private static bool s_on;
+
+    // An authored projectile can be fired by any enemy. It must not borrow that enemy's unrelated sheets.
+    // Native parent-spawned projectiles still use their original inheritance, including boss-specific forms.
+    internal static void GiveShot(Sprite shot)
+    {
+        SpriteId? source = shot.GameType switch
+        {
+            SpriteId.OctorokRock => SpriteId.Octorok, SpriteId.Arrow => SpriteId.BlueArcher,
+            SpriteId.Cannonball => SpriteId.CannonTrooper, SpriteId.HelmasaurFireball => SpriteId.HelmasaurKing,
+            SpriteId.AgahnimBalls => SpriteId.Agahnim, SpriteId.KodongoFire => SpriteId.Kodongo,
+            SpriteId.MothulaBeam => SpriteId.Mothula, SpriteId.FallingIce => SpriteId.Kholdstare,
+            SpriteId.VitreousLightning => g_ram[0x48e] == 0x20 ? SpriteId.Agahnim : SpriteId.Vitreous,
+            _ => null,
+        };
+        if (source is { } type) GiveActor(shot, type);
+    }
+
+    internal static bool IsAuthored(Sprite actor) => s_authored.TryGetValue(actor, out _);
 
     /// <summary>
     /// The sprites of <paramref name="type"/> drawn with its own graphics from now on, wherever the original game does
@@ -60,6 +89,7 @@ internal static class OwnGraphics
             {
                 // (a boss's explosions are sprites of type 0, a raven, that blow up: the graphics that are always loaded)
                 if (sprite_state[k] == 0 || sprite_state[k] == 4 && sprite_A[k] != 0) return null;
+                if (ActorTable.Peek(k) is { } actor && s_authored.TryGetValue(actor, out var own)) return own;
                 var t = (SpriteId)sprite_type[k];
                 if (Inherited(k) is { } kin && kin.Type == t) return kin.Bank;
                 return s_banks.TryGetValue(t, out var bank) && bank != null && !SpriteFit.OriginalHere((int)t) ? bank : null;
@@ -176,6 +206,7 @@ internal static class SpriteFit
     public static void Check(Sprite s)
     {
         if (s == null || s.Look != null || s.Type?.Look != null || s.Slot < 0) return;
+        if (OwnGraphics.IsAuthored(s)) return;
         var type = (SpriteId)sprite_type[s.Slot];
         bool room = player_is_indoors != 0;
         if (s_original != null && Original(room, room ? dungeon_room_index : overworld_area_index, (int)type)) return;

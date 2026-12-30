@@ -28,10 +28,11 @@ internal sealed class EnemyCombatSettingsEditor : StackPanel
     internal static string Summary(EnemyCombatSettings value, IReadOnlyDictionary<string, EnemyAttackPlan> patterns)
     {
         if (value == null) return "Native AI · no planned attack";
-        string tactic = value.Tactic == 0 ? "Native AI" : EventCombat.Tactics[Math.Clamp(value.Tactic, 0, 7)];
+        string tactic = value.Tactic == 0 ? "Native AI" : EventCombat.Tactics[Math.Clamp(value.Tactic, 0, EventCombat.Tactics.Length - 1)];
         if (value.Problem(patterns) is { } error) return error;
         var plan = value.Resolve(patterns);
-        return tactic + " · " + (plan == null ? "no planned attack" : (value.Plan != null ? "Local: " : "Shared: ") + plan.Name);
+        return (plan?.ControlsActor == true ? "Movement held by pattern (AI paused)" : tactic) + " · "
+            + (plan == null ? "no planned attack" : (value.Plan != null ? "Local: " : "Shared: ") + plan.Name);
     }
 
     private EnemyCombatSettings Effective() => (_get() ?? _inherited())?.Copy() ?? new();
@@ -107,16 +108,35 @@ internal sealed class EnemyCombatSettingsEditor : StackPanel
         var ai = new ComboBox { Name = "EnemyCombatTactic", ItemsSource = tactics, SelectedIndex = effective.Tactic, HorizontalAlignment = HorizontalAlignment.Stretch };
         ai.SelectionChanged += (_, _) => { if (ai.SelectedIndex >= 0) { var next = Effective(); next.Tactic = ai.SelectedIndex; Change(next); } };
         Children.Add(Field("Tactic", ai));
-        var numbers = new WrapPanel();
-        void Number(string name, string label, int number, int min, int max, Action<EnemyCombatSettings, int> set)
+        Children.Add(EventWindow.Note(EventCombat.TacticHelp[Math.Clamp(effective.Tactic, 0, EventCombat.TacticHelp.Length - 1)]));
+        var plan = effective.Resolve(_model.AttackPatterns);
+        if (effective.Tactic != 0 || plan?.ControlsActor == true)
         {
-            var box = new NumericUpDown { Name = name, Value = number, Minimum = min, Maximum = max, FormatString = "0", Width = 140, IsEnabled = effective.Tactic != 0 };
+            bool lunges = plan?.Phases.Any(p => p.Kind == AttackPhaseKind.Melee && p.Melee == MeleePattern.Lunge) == true;
+            var native = Action("EnemyCombatKeepNativeMovement", "Keep native movement & animation", () =>
+            {
+                var next = Effective(); next.Tactic = 0;
+                if (next.Resolve(_model.AttackPatterns) is { ControlsActor: true } held)
+                {
+                    next.Plan = held.Copy(); next.Plan.ControlsActor = false; next.PatternId = "";
+                }
+                Change(next);
+            });
+            native.IsEnabled = !lunges;
+            Children.Add(native);
+            Children.Add(EventWindow.Note(lunges ? "This pattern contains a lunge, which needs movement control. Edit the pattern to remove the lunge before restoring native movement."
+                : "Keeps this enemy's own movement and animations. If the shared pattern holds movement, this makes a local copy; other enemies keep their settings."));
+        }
+        var numbers = new WrapPanel();
+        void Number(string name, string label, int number, int min, int max, Action<EnemyCombatSettings, int> set, bool enabled = true)
+        {
+            var box = new NumericUpDown { Name = name, Value = number, Minimum = min, Maximum = max, FormatString = "0", Width = 140, IsEnabled = effective.Tactic != 0 && enabled };
             box.ValueChanged += (_, _) => { if (box.Value is { } n) { var next = Effective(); set(next, (int)n); Change(next, false); } };
             var field = Field(label, box); field.Margin = new Avalonia.Thickness(0, 0, 10, 0); numbers.Children.Add(field);
         }
         Number("EnemyCombatSpeed", "Speed (16 = 1 px/frame)", effective.Speed, 1, 127, (p, n) => p.Speed = n);
         Number("EnemyCombatDistance", "Preferred distance (px)", effective.Distance, 16, 2048, (p, n) => p.Distance = n);
-        Number("EnemyCombatSight", "Sight (0 = always aware)", effective.Sight, 0, 4096, (p, n) => p.Sight = n);
+        Number("EnemyCombatSight", "Sight (0 = always aware)", effective.Sight, 0, 4096, (p, n) => p.Sight = n, effective.Tactic is > 0 and < 8);
         Children.Add(numbers);
         Children.Add(EventWindow.Note("A pattern with Control enemy movement enabled takes over movement while it runs. Turn that off in the pattern to combine it with these tactics."));
         if (value?.Problem(_model.AttackPatterns) is { } error) Children.Add(new TextBlock { Text = error, Foreground = Brushes.Salmon, TextWrapping = TextWrapping.Wrap });

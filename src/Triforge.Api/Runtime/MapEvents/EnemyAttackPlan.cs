@@ -8,7 +8,7 @@ namespace Triforge.Api;
 
 public enum AttackPhaseKind { Projectiles, Melee, Rest }
 public enum AttackFormation { Stream, Fan, Ring, Spiral }
-public enum AttackAim { LockAtWindup, TrackPlayer, Facing, Fixed }
+public enum AttackAim { LockAtWindup, TrackPlayer, Facing, Fixed, LeadPlayer }
 public enum MeleePattern { Sweep, Thrust, Lunge, Slam }
 
 /// <summary>An authored attack sequence, reusable from the database or embedded in an event page or command.</summary>

@@ -10,7 +10,7 @@ Database defaults apply to native map enemies as well as event enemies. A varian
 
 1. Choose **Spiral barrage**, **Aimed fan & ring**, **Melee combo** or **Mixed boss sequence**, then **Use preset**.
 2. Select a phase on the left. Add projectile, melee or recovery phases; duplicate, reorder or remove them to shape the sequence.
-3. Set each phase's warning, active time and recovery. **60 frames is one second.** The gold warning is harmless; red shows active melee damage. **Lock player at wind-up** leaves a predictable opening to dodge. Tracking aim continues following the player.
+3. Set each phase's warning, active time and recovery. **60 frames is one second.** The gold warning is harmless; red shows active melee damage. **Lock player at wind-up** leaves a predictable opening to dodge. Tracking aim follows the player's current position. **Lead Link (predict movement)** uses the existing `TargetTrack` API behind `Behaviors.ShootAhead` to anticipate where the player is going. Try it with **Moving target** during rehearsal.
 4. Use **Play**, **Step**, **Restart** and the timeline. Drag the green target or enable **Moving target**. **Rehearse only the selected phase** lets you work on one block without changing the saved sequence. Scrubbing covers the first 60 seconds; Play can continue beyond it.
 5. Set **Cycles**: 0 repeats; a positive number finishes. A finite default runs once for that enemy; it does not automatically restart after finishing.
 6. Save the pattern and use the event page's **Test draft** or the map's **Test play** to fight the enemy in the actual level. Save the project to keep changes on disk.
@@ -45,6 +45,16 @@ A melee phase can damage the player once. Player invulnerability and dungeon flo
 With **Control enemy movement** checked, the plan owns movement and attacks while running. The enemy remains vulnerable to the player's attacks. Uncheck it to add projectile, sweep, thrust or slam phases alongside the enemy's current AI and attacks.
 
 The projectile presets leave this unchecked so guards keep their native movement and animations. Melee and mixed presets enable it for lunges. Applying a preset also sets this option; existing saved plans retain their choice. For an older projectile plan that holds its guard still, uncheck **Control enemy movement**. Projectile tracking no longer turns a held guard to follow every change in firing angle.
+
+**Attacks & AI → Keep native movement & animation** restores native AI and releases a pattern's movement ownership. A shared pattern becomes a local copy, so other enemies keep their assignments. A lunge must first be removed because it needs movement ownership. The active-settings caption explicitly reports when a pattern pauses AI.
+
+The same panel exposes the API's stand still, look around, wander and pathfinding behaviors alongside the combat tactics. Native AI keeps the enemy's own gait and movement rules. Choosing a replacement movement behavior deliberately replaces its motion while retaining its native drawing and attacks. The database's **Speed (%)** scales native speed; tactic speed is measured in 1/16 pixel per frame.
+
+Custom enemies placed from the palette onto custom maps now retain their variant reference, including size, palette, speed and traits. For enemies placed by an older build, open the event's **Attacks & AI** card and select the saved custom enemy again. Existing entries are not matched by name automatically because names can be changed or duplicated.
+
+Authored native projectiles carry their source graphics instead of borrowing an unrelated nearby enemy's sheet. Lightning and Mothula trails retain those graphics too. Native boss shots keep their existing inheritance and motion. Prediction changes the launch aim; projectiles such as lightning can still follow their engine-owned movement afterward.
+
+See the [enemy API exposure inventory](EnemyApiCoverage.md) for the available controls and remaining API gaps.
 
 **Range** gates phase progression; 0 means any distance. Existing bullets continue travelling when the player leaves the range. Holding actors pauses the plan. A new plan replaces that enemy's previous scripted attack. **Stop enemy attack plan** clears its bullets and owned native shots and restores its previous movement and appearance. **Restore enemy control** also restores the other event-authored appearance and palette overrides.
 

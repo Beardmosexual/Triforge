@@ -781,13 +781,13 @@ public sealed partial class MainWindow
             // a project's map: no table of the game's; its people and enemies are events playing the game's sprite
             if (b.Kind == PlaceKind.Script) { await NewEvent(() => NewScript(ec.X, ec.Y)); return; }
             if (b.Kind != PlaceKind.Sprite) { _state.Text = "This cannot go on this map."; return; }
-            var (st, _) = SpriteOfBrush(b.Value);
+            var (st, variant) = SpriteOfBrush(b.Value);
             if (BossOnlyHome(st) is { } whyField) { _state.Text = whyField; return; }
             if (RailOnly(st) is { } whyRail) { _state.Text = whyRail; return; }
             _lastSpriteType = st;
             var step = Snapshot(id);
             var e = new Triforge.Api.ScriptEvent { Id = _book.NewEventId(), Map = OpenMapKey, X = ec.X, Y = ec.Y, Name = b.Name };
-            e.Pages[0] = new Triforge.Api.EventPage { Sprite = st, GameBehavior = true };
+            e.Pages[0] = new Triforge.Api.EventPage { Sprite = st, EnemyVariant = variant, GameBehavior = true };
             _book.Events.Add(e);
             PushEventStep(step);
             await RefreshEvents(true);
