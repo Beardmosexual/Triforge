@@ -100,7 +100,10 @@ internal sealed class Bridge
         _window.Send(json);
     }
 
-    private void Tell(string evt, object data)
+    /// <summary>A game is being played: the launcher leaves it the controllers.</summary>
+    public bool IsPlaying => _game is { HasExited: false };
+
+    public void Tell(string evt, object data)
     {
         string json = JsonSerializer.Serialize(new { @event = evt, data }, State.Json);
         _window.Send(json);

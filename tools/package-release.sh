@@ -98,6 +98,10 @@ for rid in $RIDS; do
     python tools/release/macos/make-app.py "$(cygpath -m "$S")" "$V" "$(cygpath -m "$A")" "$(cygpath -m "$SIGN")" || { echo "$rid: Triforge.app was not made"; exit 1; }
     mv "$A" "$S" || exit 1
   fi
+  # what the build of this system leaves beside its package: 1 to 2 GB, copied again into the next systems' (30/12/2026: 12 GB, the disk was full)
+  for p in Triforge/bin/Release/net9.0 Triforge.Server/bin/Release/net9.0 Triforge.Launcher/bin/Release/net9.0 Triforge.Editor/bin/Release/net9.0 Triforge.DevPanel/bin/Release/net9.0-windows; do
+    rm -rf "${R:?}/src/$p/${rid:?}"
+  done
 done
 
 # the Android app. Its version code must grow with each release: 1.2.3 is 1020399, its betas 10203<their number>; a trial

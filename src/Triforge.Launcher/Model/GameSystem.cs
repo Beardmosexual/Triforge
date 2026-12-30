@@ -43,11 +43,17 @@ public class GameSystem
     /// desktop's (its buttons typing Escape and Enter) while the game is played.
     /// </summary>
     public virtual bool IsSteamDeck => LaunchArgs.Get("TF_DECK") != null || OperatingSystem.IsLinux()
-        && OnSteamOS(TextOf(File.Exists("/.flatpak-info") ? "/run/host/os-release" : "/etc/os-release"), TextOf("/sys/devices/virtual/dmi/id/product_name"));
+        && OnSteamOS(TextOf(File.Exists("/.flatpak-info") ? "/run/host/os-release" : "/etc/os-release"), Machine);
+
+    /// <summary>A Steam Deck itself, with its own controller: not another machine on SteamOS.</summary>
+    public bool HasDeckController => LaunchArgs.Get("TF_DECK") != null || OperatingSystem.IsLinux() && IsDeck(Machine);
+
+    private static string Machine => TextOf("/sys/devices/virtual/dmi/id/product_name");
+    private static bool IsDeck(string machine) => machine.Trim() is "Jupiter" or "Galileo";
 
     /// <summary>What a system says of itself (its os-release file) and of its machine is SteamOS's, or a Steam Deck's with another Linux.</summary>
     internal static bool OnSteamOS(string osRelease, string machine) =>
-        osRelease.Split('\n').Any(l => l.Trim().Replace("\"", "") == "ID=steamos") || machine.Trim() is "Jupiter" or "Galileo";
+        osRelease.Split('\n').Any(l => l.Trim().Replace("\"", "") == "ID=steamos") || IsDeck(machine);
 
     private static string TextOf(string file)
     {

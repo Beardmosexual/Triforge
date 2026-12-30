@@ -57,6 +57,23 @@ internal static class LinuxDesktop
         catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException or BadImageFormatException or Win32Exception) { }
     }
 
+    [DllImport("libgtk-3.so.0")] private static extern IntPtr gtk_window_list_toplevels();
+    [DllImport("libgtk-3.so.0")] private static extern int gtk_window_is_active(IntPtr window);
+    [DllImport("libgtk-3.so.0")] private static extern IntPtr gtk_window_get_title(IntPtr window);
+    [DllImport("libglib-2.0.so.0")] private static extern IntPtr g_list_nth_data(IntPtr list, uint n);
+    [DllImport("libglib-2.0.so.0")] private static extern void g_list_free(IntPtr list);
+
+    /// <summary>The window of that title is the one the keys go to. Called on the window's thread.</summary>
+    public static bool IsInFront(string title)
+    {
+        IntPtr windows = gtk_window_list_toplevels();
+        bool isInFront = false;
+        for (uint n = 0; g_list_nth_data(windows, n) is var w && w != IntPtr.Zero; n++)
+            isInFront |= gtk_window_is_active(w) != 0 && Marshal.PtrToStringUTF8(gtk_window_get_title(w)) == title;
+        g_list_free(windows);
+        return isInFront;
+    }
+
     // the library the system did not find, from the message of its loader ("libx.so.1: cannot open shared object file")
     private static string Lacking(string message)
     {

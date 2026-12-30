@@ -320,6 +320,10 @@ menu's pages or a dialog's tabs, the right stick scrolls. A field opens a keyboa
 left and right; a list opens on a press, up and down go round in it. The buttons are named as the controller names them (Xbox, PlayStation, Nintendo) in a line at
 the foot of the page. It listens only while the launcher has the focus and no game it started is being played (the state's
 `playing`: what a system says of the focus is not enough), once every button is released.
+On Linux the launcher reads the controllers itself, by the game's own SDL (`Shell/SdlControllers.cs`), and tells them to the page ("pads"): the web
+view reads them by a library of its own, which left out a Retroid Pocket 6's (ArmadaOS). They are let go while a game is played. Not on a Steam
+Deck: SDL would take its trackpads from the desktop. Tried without a controller: `--TF_PAD=9000:12,11500:1` presses SDL's buttons (12 the cross's down, 1
+the right one) of one that does not exist, at those milliseconds.
 The rule for every page added: **what can be clicked can be reached with the cross, then pressed; what the controller does, the
 mouse does too.** The system's own file window (choosing the ROM) is not the launcher's: it needs the mouse or the keyboard.
 
