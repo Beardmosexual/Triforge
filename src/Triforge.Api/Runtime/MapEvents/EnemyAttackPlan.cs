@@ -11,14 +11,14 @@ public enum AttackFormation { Stream, Fan, Ring, Spiral }
 public enum AttackAim { LockAtWindup, TrackPlayer, Facing, Fixed }
 public enum MeleePattern { Sweep, Thrust, Lunge, Slam }
 
-/// <summary>An authored attack sequence. Kept in the event command, so copy, undo and shared events carry it together.</summary>
+/// <summary>An authored attack sequence, reusable from the database or embedded in an event page or command.</summary>
 public sealed class EnemyAttackPlan
 {
     public int Version { get; set; } = 1;
     public string Name { get; set; } = "Enemy attack plan";
     public int Loops { get; set; } = 0;
-    public bool ControlsActor { get; set; } = true;
-    public int Range { get; set; } = 320;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public bool ControlsActor { get; set; } = true;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Range { get; set; } = 320;
     public List<EnemyAttackPhase> Phases { get; set; } = new();
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
     public string ToJson() => JsonSerializer.Serialize(this, Json);
@@ -69,14 +69,15 @@ public sealed class EnemyAttackPhase
 {
     public string Name { get; set; } = "Projectile phase";
     public AttackPhaseKind Kind { get; set; }
-    public int Windup { get; set; } = 30;
+    // Event books omit CLR defaults; explicit zero values must survive their round-trip too.
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Windup { get; set; } = 30;
     public int Duration { get; set; } = 90;
-    public int Recovery { get; set; } = 30;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Recovery { get; set; } = 30;
     public AttackAim Aim { get; set; }
     public int Angle { get; set; }
-    public AttackFormation Formation { get; set; } = AttackFormation.Ring;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public AttackFormation Formation { get; set; } = AttackFormation.Ring;
     public int Count { get; set; } = 12;
-    public int Arc { get; set; } = 90;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Arc { get; set; } = 90;
     public int Rotation { get; set; }
     public int Interval { get; set; } = 30;
     public int Speed { get; set; } = 32;
@@ -84,13 +85,13 @@ public sealed class EnemyAttackPhase
     public int Curve { get; set; }
     public int Life { get; set; } = 180;
     public int Radius { get; set; } = 3;
-    public int Damage { get; set; } = 4;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Damage { get; set; } = 4;
     public int Color { get; set; }
-    public int Shot { get; set; } = -3; // -3: planned bullets, otherwise EventCombat's native projectile ids
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Shot { get; set; } = -3; // -3: planned bullets, otherwise EventCombat's native projectile ids
     public MeleePattern Melee { get; set; }
     public int Reach { get; set; } = 48;
     public int Width { get; set; } = 12;
-    public int Travel { get; set; } = 64;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Travel { get; set; } = 64;
     [JsonIgnore] public int Frames => Kind == AttackPhaseKind.Rest ? Duration : Windup + Duration + Recovery;
     public EnemyAttackPhase Copy() => (EnemyAttackPhase)MemberwiseClone();
     public string Problem()

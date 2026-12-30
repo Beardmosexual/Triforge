@@ -28,7 +28,6 @@ public sealed partial class DatabaseWindow
             () => sprite.Variant > 0 ? inherited?.Combat : null, sprite.Variant > 0 ? "Use the base enemy's default" : "Use original enemy behavior",
             "Local pattern for this enemy definition", () => { SprMark(); Checkpoint(); updateUsage?.Invoke(); }, TestAttackPlanner);
         var page = new StackPanel { Spacing = 12 };
-        page.Children.Add(DetailCard("Attacks & AI", $"Default for {sprite.Name}. All placements use this unless their event page overrides it.", editor));
         var library = new StackPanel { Spacing = 8 };
         var keys = _sprites.AttackPatterns.Keys.OrderBy(id => _sprites.AttackPatterns[id]?.Name).ToList();
         if (!keys.Contains(_combatLibrarySelection ?? "")) _combatLibrarySelection = keys.Contains(sprite.Combat?.PatternId ?? "") ? sprite.Combat?.PatternId : keys.FirstOrDefault();
@@ -83,6 +82,7 @@ public sealed partial class DatabaseWindow
         pick.SelectionChanged += (_, _) => { _combatLibrarySelection = pick.SelectedIndex >= 0 ? keys[pick.SelectedIndex] : null; updateUsage(); };
         updateUsage(); library.Children.Add(actions);
         page.Children.Add(DetailCard("Reusable attack patterns", "Shared across this project's enemies and encounters. Names can change without breaking assignments.", library));
+        page.Children.Add(DetailCard("Attacks & AI", $"Default for {sprite.Name}. All placements use this unless their event page overrides it.", editor));
         return page;
     }
 }

@@ -17,6 +17,15 @@ internal sealed partial class MapEventRunner
     }
     private void EnemyDefaultHandled(Api.Sprite actor) { CheckEnemyDefaultsMap(); _enemyDefaultsSeen.Add(actor); }
 
+    private Api.Sprite SpawnEventEnemy(Live live, EventPage page, int x, int y) =>
+        Game.Sprites[(SpriteId)page.Sprite].Spawn(x, y, actor =>
+        {
+            if (page.EnemyVariant <= 0) return;
+            var variant = SpriteVariants.Find(page.EnemyVariant);
+            if (variant?.Base == actor.GameType) SpriteVariants.Apply(actor, variant);
+            else Game.Log.Write("Enemies", $"Event {live.Event.Name}: enemy variant {page.EnemyVariant} is missing or has a different base enemy.");
+        });
+
     private void EnemyDefaultsFrame()
     {
         if (!Game.World.IsPlaying || Game.Actors.AreHeld) return;
@@ -29,12 +38,6 @@ internal sealed partial class MapEventRunner
             if (Game.Memory.sprite_state[actor.Slot] != 9 || !_enemyDefaultsSeen.Add(actor)) continue;
             var live = _live.FirstOrDefault(l => l.Sprite == actor);
             if (live?.Page is { GameBehavior: false }) continue;
-            if (live?.Page is { GameBehavior: true, EnemyVariant: > 0 } page)
-            {
-                var variant = SpriteVariants.Find(page.EnemyVariant);
-                if (variant?.Base == actor.GameType) SpriteVariants.Apply(actor, variant);
-                else Game.Log.Write("Enemies", $"Event {live.Event.Name}: enemy variant {page.EnemyVariant} is missing or has a different base enemy.");
-            }
             var combat = live?.Page?.Combat ?? EnemyCombatLibrary.For(actor);
             if (combat == null) continue;
             if (combat.Problem(EnemyCombatLibrary.Patterns) is { } error)

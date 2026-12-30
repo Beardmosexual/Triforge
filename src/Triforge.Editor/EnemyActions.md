@@ -1,6 +1,8 @@
 # Enemy encounters in map events
 
-Work from the map event editor. The quick event **an enemy encounter** places a native enemy with a setup event. Its page sprite supplies its native AI; keep **game behavior** enabled. **When entering the map** runs its setup once on entry. Commands can target **This event's enemy**.
+Start in **Database → Enemies → Attacks & AI** to create reusable patterns and assign enemy defaults. For a specific fight, place **New event → Enemy encounter** on the map and open the event page's visible **Attacks & AI** card. Choose the base enemy or an Enemy Studio variant, then inherit its default, select a shared pattern, or customize a local override. Keep enemy AI and combat enabled on the page. See the [attack pattern guide](EnemyAttackPlans.md) for projectile, melee and bullet-hell sequences.
+
+Commands remain available for changes during the fight. **When entering the map** runs setup commands once on entry; those commands can target **This event's enemy**. New quick encounters inherit their database settings without requiring an AI setup command.
 
 The command library's **Enemy actions** group connects events to Enemy Studio variants, existing tactical AI, palettes, projectiles and named custom animations. With a separate controller event, begin with **Select an enemy on the map** or **Spawn an enemy or variant**, then use **Selected enemy**. Selection belongs to that running event, including common-event calls. An explicit event ID targets that event's live native enemy.
 

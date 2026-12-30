@@ -95,6 +95,7 @@ internal static partial class SelfTest
                 {
                     settings.Show(); Settle();
                     Press(settings, "EnemyCombatCustomize");
+                    Snap(settings, Path.Combine(folder, "encounter-attacks-ai.png"));
                     Check(settings.TestOk() == null, "encounter override accepts an edited local pattern");
                 };
                 Press(win, "EventEnemyCombat");
@@ -114,12 +115,17 @@ internal static partial class SelfTest
                 w.TestEnemyCombatWindow = settings => { settings.Show(); Settle(); FindControl<ComboBox>(settings, "EnemyCombatSource").SelectedIndex = 0; Check(settings.TestOk() == null, "encounter can return to its database default"); };
                 Press(win, "EventEnemyCombat");
                 Check(Page().Combat == null, "Use database default removes the local override");
-                win.TestCancel();
+                win.AskClose = () => Task.FromResult(1); win.TestCancel(); Settle();
             };
             Pump(w.EditEvent(w.OpenEvents.Single(e => e.Source is ScriptRef r && r.Id == eventId)));
             Check(w.BookModel.ToJson() == pageSaved, "Cancel on the outer event page restores combat settings and commands together");
             var roundtrip = EventBook.FromJson(w.BookModel.ToJson()).Events.Single(e => e.Id == eventId).Pages[0];
-            Check(roundtrip.Combat.Plan.Name == "Encounter only", "event-page combat survives save and reopen");
+            Check(roundtrip.Combat.Plan.ToJson() == Page().Combat.Plan.ToJson(), "event-page combat survives save and reopen without changing phase timings");
+            var zeroPlan = new EnemyAttackPlan { ControlsActor = false, Range = 0, Phases = new() { new() {
+                Formation = AttackFormation.Stream, Windup = 0, Recovery = 0, Arc = 0, Damage = 0, Travel = 0 } } };
+            var zeroBook = new EventBook { Events = new() { new() { Pages = new() { new() { Combat = new() { Plan = zeroPlan, Sight = 0 } } } } } };
+            var zeros = EventBook.FromJson(zeroBook.ToJson()).Events[0].Pages[0].Combat;
+            Check(zeros.Plan.ToJson() == zeroPlan.ToJson() && zeros.Sight == 0, "zero timings, harmless damage, stream formation and movement ownership survive event serialization");
             string store = Path.Combine(folder, "library-fixture", "zelda3_assets.dat"); Directory.CreateDirectory(Path.GetDirectoryName(store));
             model.WriteTo(store, copy: true);
             var saved = GameDatabase.Read(store);
@@ -130,9 +136,12 @@ internal static partial class SelfTest
             var onlyPatterns = new GameDatabase { AttackPatterns = new() { ["unused"] = EnemyAttackPlan.Preset(0) } };
             Check(!onlyPatterns.Empty && GameDatabase.FromJson(onlyPatterns.ToJson()).AttackPatterns.Count == 1, "an unassigned reusable library is still saved");
             Check(new EnemyCombatSettings { PatternId = "missing" }.Problem(model.AttackPatterns) != null, "missing shared references are reported instead of running a fallback attack");
+            w.TestBook(book => book.Events.Single(e => e.Id == eventId).Pages.Add(new() { Switch1 = 777, Combat = new() { PatternId = pattern } }));
             w.TestDatabaseWindow = win =>
             {
                 win.Show(); Settle(); Pump(win.ChooseSprite(original)); win.TestDetailTab("Attacks & AI"); Settle();
+                FindControl<ComboBox>(win, "EnemyCombatSource").SelectedIndex = 0; Settle();
+                Check(!FindControl<Button>(win, "EnemyPatternDelete").IsEnabled, "an inactive event-page reference protects a shared pattern even without enemy defaults");
                 win.TestAttackPlanner = dialog => Planner(dialog, "Discard database changes"); Press(win, "EnemyPatternEdit"); win.Close();
             };
             Pump(w.EditDatabase()); w.TestDatabaseWindow = null;
@@ -159,7 +168,7 @@ internal static partial class SelfTest
             Phases = new() { new() { Name = name, Windup = 2, Duration = 1, Recovery = 30, Count = count, Life = 180, Damage = 0 } } };
         var db = new GameDatabase { AttackPatterns = new() { ["a"] = Plan("Shared A", 3), ["b"] = Plan("Shared B", 5) },
             Sprites = new() { [GameDatabase.Key((int)EnemyId.Octorok)] = new() { Combat = new() { PatternId = "a" } } },
-            Variants = new() { ["998"] = new() { Base = (int)EnemyId.Octorok, Combat = new() { PatternId = "b" } } } };
+            Variants = new() { ["998"] = new() { Base = (int)EnemyId.Octorok, Health = 20, Combat = new() { PatternId = "b" } } } };
         string fixture = Path.Combine(folder, "runtime-library", "zelda3_assets.dat"); Directory.CreateDirectory(Path.GetDirectoryName(fixture)); db.Write(fixture);
         try
         {
@@ -177,6 +186,11 @@ internal static partial class SelfTest
             for (int i = 1; i <= 6; i++) book.Events.Add(new() { Id = i, Name = "Encounter " + i, Map = "area:2C", X = 14 + (i - 1) % 3 * 3, Y = i > 3 ? 22 : 24,
                 Pages = new() { new() { Sprite = (int)EnemyId.Octorok, GameBehavior = true, Trigger = EventTrigger.Call, EnemyVariant = i == 5 ? 998 : 0,
                     Combat = i switch { 2 => new() { PatternId = "b" }, 3 => new() { Plan = local }, 4 => new(), 6 => new() { Tactic = 4 }, _ => null } } } });
+            book.Events.Add(new() { Id = 7, Map = "area:2C", X = 20, Y = 20, Pages = new() { new() {
+                Sprite = (int)EnemyId.Octorok, GameBehavior = true, EnemyVariant = 998, Trigger = EventTrigger.Enter,
+                Commands = new() { new("enemyai", "", EventCombat.ThisEvent, 0, 16, 96, 256) } } } });
+            book.Events.Add(new() { Id = 8, Map = "area:2C", X = 17, Y = 20, Pages = new() { new() {
+                Sprite = (int)EnemyId.Octorok, GameBehavior = false, Combat = new() { PatternId = "a" }, Trigger = EventTrigger.Call } } });
             book.Events.Add(new() { Id = 99, Map = "area:2C", Pages = new() { new() { Trigger = EventTrigger.Call, Commands = new() { new("enemyplanstop", "", 1) } } } });
             runner.Use(book); Frame(20);
             Check(runner.TestAttackPlan(runner.LookOf(1))?.Emitted == 3, "event enemies inherit database patterns without setup commands");
@@ -185,6 +199,8 @@ internal static partial class SelfTest
             Check(runner.TestAttackPlan(runner.LookOf(4)) == null, "no planned pattern explicitly overrides an inherited default");
             Check(runner.TestAttackPlan(runner.LookOf(5))?.Emitted == 5, "event-page variant selection uses the variant's combat default");
             Check(runner.LookOf(6)?.Behavior is Squad && runner.TestAttackPlan(runner.LookOf(6)) == null, "page AI tactics run even without a planned attack");
+            Check(runner.LookOf(7)?.Health == 20 && runner.TestAttackPlan(runner.LookOf(7)) == null, "explicit setup commands override attacks while retaining the selected variant's stats");
+            Check(runner.LookOf(8)?.ModType != null && runner.TestAttackPlan(runner.LookOf(8)) == null, "disabled combat leaves an event actor peaceful even with stored attack settings");
             runner.StartEvent(99); Frame(12);
             Check(runner.TestAttackPlan(runner.LookOf(1)) == null, "an explicit stop command is not undone by automatic defaults");
             var old = runner.LookOf(2);

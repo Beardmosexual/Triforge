@@ -11,7 +11,7 @@ public sealed class EnemyCombatSettings
     public int Tactic { get; set; }
     public int Speed { get; set; } = 16;
     public int Distance { get; set; } = 96;
-    public int Sight { get; set; } = 256;
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Sight { get; set; } = 256;
 
     public EnemyCombatSettings Copy() => new() { PatternId = PatternId, Plan = Plan?.Copy(), Tactic = Tactic, Speed = Speed, Distance = Distance, Sight = Sight };
     public EnemyAttackPlan Resolve(IReadOnlyDictionary<string, EnemyAttackPlan> patterns) => Plan ??

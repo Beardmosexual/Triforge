@@ -312,7 +312,7 @@ public sealed partial class MainWindow
         var frame = new Border { Width = 112, Height = 112, CornerRadius = new CornerRadius(0), Background = new SolidColorBrush(Color.Parse("#150d12")), Child = img };
         _ = ShowSprite(img, p.Sprite);
         var looks = new[] { (-1, "(none: an invisible event)") }.Concat(SpriteChoices.Select(c => (c.Type, c.Name))).ToList();
-        var list = WithFind(w, w.Choice(looks, p.Sprite, v => { p.Sprite = v; _ = ShowSprite(img, v); w.Rebuild(); }), looks, async v => await SpritePicture(v), "sprite");
+        var list = WithFind(w, w.Choice(looks, p.Sprite, v => { if (p.Sprite != v) p.EnemyVariant = 0; p.Sprite = v; _ = ShowSprite(img, v); w.Rebuild(); }), looks, async v => await SpritePicture(v), "sprite");
         var move = w.Choice(new[] { ((int)EventMove.Fixed, "Stays where it is"), ((int)EventMove.Random, "Walks about at random"), ((int)EventMove.TowardLink, "Comes toward Link"), ((int)EventMove.Route, "Follows its route") }, (int)p.Move, v => p.Move = (EventMove)v, true);
         var speed = w.Choice(new[] { (1, "Slow"), (2, "Normal"), (3, "Fast"), (4, "Very fast") }, p.Speed, v => p.Speed = v);
         var priority = w.Choice(new[] { ((int)EventPriority.Below, "Under Link (a rug: never in his way)"), ((int)EventPriority.Same, "Like Link (in his way)"), ((int)EventPriority.Above, "Over Link (a bird)") }, (int)p.Priority, v => p.Priority = (EventPriority)v);

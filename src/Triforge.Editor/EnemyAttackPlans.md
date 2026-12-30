@@ -1,6 +1,10 @@
 # Visual enemy attack plans
 
-Open an enemy's map event, choose **Add command → Enemy actions → Design enemy attack plan**, then **Open visual attack planner…**. Reopening that command goes straight to the planner. For a quick start, place **New event → Enemy encounter** and target **This event's enemy**. Its **When entering the map** page starts the setup once; a repeating attack plan keeps running afterwards.
+Open **Database → Enemies (or Bosses) → Attacks & AI**. Choose **New pattern & assign…** to design a reusable attack and make it this enemy's default. Base enemies and Enemy Studio variants both have the tab. The pattern library shows where each pattern is assigned; rename or edit a shared pattern without breaking its references, duplicate it for a new version, or delete an unused pattern.
+
+On the map, choose **New event → Enemy encounter**, then open the visible **Attacks & AI** card on its event page. Choose a base enemy or saved variant, keep its database default, assign another reusable pattern, or customize a local copy. AI tactics, speed, preferred distance and sight are beside the pattern controls. No setup command is required.
+
+Database defaults apply to native map enemies as well as event enemies. A variant can inherit its base enemy's default. A page override applies only while that state page is active; switching pages replaces it with the new page's settings. **Native attacks / no planned pattern** explicitly disables an inherited plan; **Use the enemy's database default** restores inheritance. Turn off **Enable enemy AI and combat on this page** for a peaceful event actor.
 
 ## Build an encounter
 
@@ -8,10 +12,12 @@ Open an enemy's map event, choose **Add command → Enemy actions → Design ene
 2. Select a phase on the left. Add projectile, melee or recovery phases; duplicate, reorder or remove them to shape the sequence.
 3. Set each phase's warning, active time and recovery. **60 frames is one second.** The gold warning is harmless; red shows active melee damage. **Lock player at wind-up** leaves a predictable opening to dodge. Tracking aim continues following the player.
 4. Use **Play**, **Step**, **Restart** and the timeline. Drag the green target or enable **Moving target**. **Rehearse only the selected phase** lets you work on one block without changing the saved sequence. Scrubbing covers the first 60 seconds; Play can continue beyond it.
-5. Set **Cycles**: 0 repeats; a positive number finishes. **Wait for plan to finish** requires a finite count and includes surviving projectiles. Leave it unchecked for a continuing encounter.
-6. Save the command and use the map's **Test play** to fight the enemy in the actual level.
+5. Set **Cycles**: 0 repeats; a positive number finishes. A finite default runs once for that enemy; it does not automatically restart after finishing.
+6. Save the pattern and use the event page's **Test draft** or the map's **Test play** to fight the enemy in the actual level. Save the project to keep changes on disk.
 
-The plan is stored inside one event command. Copying the command carries the whole sequence; Cancel discards changes to the planner. It works with page conditions and Campaign switches/variables, so different event states can start different attack plans.
+**Edit shared pattern** updates every assignment using that library entry. **Preview / customize a local copy** opens an independent copy: Cancel leaves the assignment alone; saving makes it local to that enemy definition or event page. The source pattern stays unchanged. Cancel and undo also restore library edits and assignments.
+
+For scripted changes during a fight, **Add command → Enemy actions → Design enemy attack plan** remains available. That command stores its own sequence and exposes the enemy target and **Wait for plan to finish**; waiting requires a finite cycle count and includes surviving projectiles. Explicit enemy-control commands can override page defaults. Older quick encounters contain a Native AI setup command: saving their direct Attacks & AI settings replaces that exact legacy setup, while preserving other commands.
 
 ## Projectile phases
 
@@ -40,4 +46,4 @@ With **Control enemy movement** checked, the plan owns movement and attacks whil
 
 Use the existing [enemy actions](EnemyActions.md) to select a base enemy or Enemy Studio variant, set tactics, borrow art, edit palettes or play named custom animations. The attack planner's rehearsal shares timing and hit geometry with the game; the map test supplies scenery, native AI and native projectile behavior.
 
-Use a matching editor/game pair. `--enemyplans` exercises sequence timing, collision, visual controls, persistence, Cancel, native shots, actor ownership and runtime damage. `--enemyactions` and `--enemystudio` cover the existing enemy tools alongside it.
+Use a matching editor/game pair. `--enemycombatlibrary` checks database and event-page entry points, inheritance, shared references, local overrides, save/reopen, Cancel/undo, and automatic runtime behavior. `--enemyplans` exercises sequence timing, collision, visual controls, persistence, Cancel, native shots, actor ownership and runtime damage. `--enemyactions` and `--enemystudio` cover the existing enemy tools alongside it.
