@@ -1405,9 +1405,12 @@ async function loadMod(id) {
   if (S.page === 'mod' && S.modId === id) render();
 }
 
+// a mod "Update all" brings to its newest version: in a profile, or only in the library (not one a profile keeps at a version)
+const updatable = m => m.profiles.some(p => p.update) || !!m.newer && !m.profiles.some(p => p.kept);
 function myMods() {
+  const all = (S.mods || []).filter(updatable).length;
   const head = `<div class="head"><h1>My mods</h1><div class="htools"><input type="text" id="modsearch" aria-label="Search my mods" placeholder="Search…" value="${esc(S.modSearch)}">
-      <button class="btn" data-go="browse">Browse</button><button class="btn gold" data-act="addMods">+ Add a .tfmod</button></div></div>
+      ${all ? `<button class="btn" data-act="modsUpdateEverywhere">Update all (${all})</button>` : ''}<button class="btn" data-go="browse">Browse</button><button class="btn gold" data-act="addMods">+ Add a .tfmod</button></div></div>
 `;
   if (!S.mods) return `<section class="screen mymods">${head}<div class="loading" role="status">Reading the mods…</div></section>`;
   const hasUpdate = m => !!m.newer || m.profiles.some(p => p.update);
@@ -1831,6 +1834,19 @@ function optionsOf(p) {
       <div class="ofoot"><button class="btn" data-act="optReset" ${resettable ? '' : 'disabled'}>Back to the original game's</button></div></div>${side}</div>`;
 }
 
+// "Update all", a profile's or My mods' (then: the page read again before its answer is said)
+async function updateMods(what, args, then) {
+  S.keepScroll = true;
+  progressDlg = progressDialog('Updating the mods');
+  const r = await run(what, args);
+  progressDlg.close(); progressDlg = null;
+  if (!r) return;
+  setState(r.state);
+  if (then) await then();
+  if (r.result.problems.length) await ask({ title: r.result.done.length ? 'Updated, with problems' : 'The mods could not be updated', text: r.result.problems.join('\n') });
+  else toast(`✓ Updated: ${r.result.done.join(', ')}`);
+}
+
 // ------------------------------------------------------------------ what the buttons do
 const ACTS = {
   async rom() { const p = profileById(S.profile); if (p) await romDialog(p); },
@@ -1849,18 +1865,8 @@ const ACTS = {
     await useRom(p, el.dataset.r);
   },
   moreMenu() { S.moreOpen = !S.moreOpen; S.dataMenu = false; S.keepScroll = true; render(); },
-  async modsUpdateAll() {
-    const p = profileById(S.profile);
-    if (!p) return;
-    S.keepScroll = true;
-    progressDlg = progressDialog('Updating the mods');
-    const r = await run('mod.updateAll', { profile: p.id });
-    progressDlg.close(); progressDlg = null;
-    if (!r) return;
-    setState(r.state);
-    if (r.result.problems.length) await ask({ title: r.result.done.length ? 'Updated, with problems' : 'The mods could not be updated', text: r.result.problems.join('\n') });
-    else toast(`✓ Updated: ${r.result.done.join(', ')}`);
-  },
+  async modsUpdateAll() { const p = profileById(S.profile); if (p) await updateMods('mod.updateAll', { profile: p.id }); },
+  async modsUpdateEverywhere() { await updateMods('mods.updateAll', {}, () => { S.modFilter = 'all'; return loadMods(); }); },
   async projectOpen(el) { const st = await run('editor.open', { sha1: el.dataset.r }, 'Opening the GD Editor…'); if (st) setState(st); },
   async license(el) {
     let r;

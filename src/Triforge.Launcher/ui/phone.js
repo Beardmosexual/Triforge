@@ -329,11 +329,13 @@ function phMods() {
     return phPage(title, `${cases}<div class="m-none"><h2>No mod yet</h2><p class="muted">Find mods in Browse, or add a .tfmod file you already have.</p>
       <button class="btn gold" data-act="modsCase" data-t="browse">Browse mods</button><button class="btn" data-act="addMods">Add a .tfmod file</button></div>`, { tools });
   const hasUpdate = m => !!m.newer || m.profiles.some(p => p.update), updates = S.mods.filter(hasUpdate).length, only = S.modFilter === 'updates' && updates;
+  const all = S.mods.filter(updatable);
   const q = S.modSearch.trim().toLowerCase();
   const list = S.mods.filter(m => (!only || hasUpdate(m)) && (!q || (m.name + ' ' + (m.author || '') + ' ' + (m.tags || []).join(' ') + ' ' + (m.description || '')).toLowerCase().includes(q)));
   const rows = list.map(m => phModRow(m, 'openMod', [m.loads === false ? notFor(m) : '', hasUpdate(m) ? `<span class="chip gold">Update${m.newer ? `: ${esc(m.newer)}` : ' available'}</span>` : '',
     m.profiles.length ? `<span class="chip">In ${m.profiles.length > 2 ? plural(m.profiles.length, 'profile') : m.profiles.map(p => esc(p.name)).join(', ')}</span>` : '<span class="chip">In no profile</span>'].join(''))).join('');
   return phPage(title, `${cases}${S.mods.length > 6 ? `<input type="text" id="modsearch" aria-label="Search my mods" placeholder="Search my mods…" value="${esc(S.modSearch)}">` : ''}
+    ${all.length ? `<button class="btn gold wide" data-act="modsUpdateEverywhere">Update ${all.length === 1 ? esc(all[0].name) : `all (${all.length})`}</button>` : ''}
     ${updates ? phLines(phLine({ act: 'onlyUpdates', icon: PI.again, title: only ? 'Show all the mods' : plural(updates, 'update') + ' available', next: only ? '' : PI.next, cls: only ? 'quiet' : '' })) : ''}
     <div class="m-lines">${rows || '<p class="muted m-say" role="status">None by that name.</p>'}</div>`, { tools });
 }

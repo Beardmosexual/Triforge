@@ -747,6 +747,13 @@ internal sealed class Bridge
                 ProfileStore.Reload();
                 return new { result = done, state = State.Of(_playing, true) };
             }
+            case "mods.updateAll":   // (in every profile)
+            {
+                NotWhilePlaying();
+                var done = ModsBridge.UpdateEverywhere(Tell);
+                ProfileStore.Reload();
+                return new { result = done, state = State.Of(_playing, true) };
+            }
             case "mod.skip":
             {
                 var p = ProfileOf(a);
