@@ -125,7 +125,10 @@ internal static partial class SelfTest
                     .Select(c=>$"{e.Id} {e.Map} {e.X} {e.Y} {string.Join(",",c.N)}"))));
                 Check(w.StoryEdges().Any(edge=>edge.To==shop.Id && edge.Label.StartsWith("Place /")),"Shop linked to its entrance");
                 string npcBefore=w.BookModel.ToJson(),doors=Doors();
-                w.ShowStory(shop.Id);Wait();Snap(w,Path.Combine(folder,"door-links.png"));Click("NpcToggle");
+                w.ShowStory(shop.Id);Wait();Snap(w,Path.Combine(folder,"door-links.png"));
+                Field<ComboBox>("StoryLayout").SelectedIndex=1;Wait();
+                Click("NpcToggle");
+                Check(Field<Button>($"NpcCard{shop.Id}").IsEffectivelyVisible,"NPC roster stays visible when changing from map-only view");
                 Snap(w,Path.Combine(folder,"roster.png"));
                 Click($"NpcCard{shop.Id}");Click("StoryQuick");
                 Field<TextBox>("DraftName").Text="Mira";

@@ -252,11 +252,14 @@ public sealed partial class MainWindow
             stage.RowDefinitions[1].Height=new GridLength(divider.IsVisible?6:0);
             stage.RowDefinitions[2].Height=new GridLength(_storyLayout==1?0:4,GridUnitType.Star);
         }
-        Grid.SetRow(divider,1);
-        Grid.SetRow(graph,2);
-        stage.Children.Add(mapPanel); stage.Children.Add(divider); stage.Children.Add(graph);
-        split.SelectionChanged+=(_,_)=>Layout();
-        Layout();
+        if (!_npcStudio)
+        {
+            Grid.SetRow(divider,1);
+            Grid.SetRow(graph,2);
+            stage.Children.Add(mapPanel); stage.Children.Add(divider); stage.Children.Add(graph);
+            split.SelectionChanged+=(_,_)=>Layout();
+            Layout();
+        }
         bool InRange(ScriptEvent e) => _npcStudio || connecting!=null || _storyRange==2 ||
             (_storyRange==1 ? _storyPins.Contains(e.Map) : e.Map==_storyMap);
         void MapHeader()
