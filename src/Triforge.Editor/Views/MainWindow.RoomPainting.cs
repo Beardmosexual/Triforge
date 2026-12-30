@@ -15,7 +15,10 @@ public sealed partial class MainWindow
         private RoomTool _roomTool;
         private RoomPaint _plan, _basePlan, _pressPlan;
         private RoomPaint.Saved _range;
-        private RoomShape _sourceRoom;
+        private RoomShape _sourceRoom, _unpainted;
+        private RoomCarving _carving;
+        private RoomPaint.Frame _compiledFrame;
+        private int _insertAt;
         private int _paintRoom, _paintLayer;
         private string _paintKey;
         private bool _roomErase;
@@ -35,8 +38,18 @@ public sealed partial class MainWindow
             var layer=_sourceRoom.Objects[_paintLayer];
             if (_w._decor.RoomPaints.TryGetValue(_paintKey,out var previous))
             {
-                if (previous.Matches(layer)) _range=previous;
+                if (previous.Matches(layer) && (previous.Frame==null ||
+                    _paintLayer==0 && previous.Frame.Applied==_sourceRoom.LayoutByte)) _range=previous;
                 else _count.Text="Stamp edits changed the previous paint. Those pieces stay in place.";
+            }
+            _unpainted=_sourceRoom.Clone();
+            _insertAt=_range?.Start??layer.Count;
+            if(_range!=null)_unpainted.Objects[_paintLayer].RemoveRange(_range.Start,_range.Bytes.Length);
+            if(_range?.Frame is {} frame)
+            {
+                _unpainted.Objects[0].RemoveRange(0,frame.Bytes.Length);
+                _unpainted.LayoutByte=frame.Original;
+                _insertAt-=frame.Bytes.Length;
             }
             _basePlan=_range?.Plan.Copy() ?? new RoomPaint();
             _basePlan.PitsHurt=_w._tables.PitsHurt(_paintRoom);
@@ -63,9 +76,12 @@ public sealed partial class MainWindow
                 Reserve(item.X/8-margin,item.Y/8-margin,item.W/8+2*margin,item.H/8+2*margin);
             }
             foreach(var e in _w._events.Where(e=>e.Source!=null)) Reserve(2*e.X,2*e.Y,2,2);
+            Pending=FindRoomWalls(_w._props.Header(_paintRoom)[2]);
             CanvasMap.CellPressed+=(p,right)=>
             {
                 if(_w._preparingPaint || _dragging || _roomCompare.IsChecked==true)return;
+                if(_carving==null && _roomTool==RoomTool.Carve && !right && !Pending.IsCompleted)
+                { _count.Text="Reading the room walls…"; return; }
                 _pressPlan=_plan;
                 _plan=_plan.Copy();
                 _dragging=true;
@@ -84,6 +100,16 @@ public sealed partial class MainWindow
                 _pressPlan=null;
                 DrawRoomPreview();
             };
+        }
+
+        private async Task FindRoomWalls(int tileset)
+        {
+            try
+            {
+                _carving=await GameEngine.Run(()=>RoomCarving.Read(_unpainted,_paintLayer,tileset,_reserved));
+                if(_count.Text=="Reading the room walls…")_count.Text="Drag across a wall to open it.";
+            }
+            catch(Exception ex) { _count.Text="Couldn’t read the original walls. "+ex.Message; }
         }
 
         private bool Reserved(int x,int y,int w,int h)
@@ -116,6 +142,7 @@ public sealed partial class MainWindow
             var saved=_plan;
             _plan=saved.Copy();
             _plan.Rock.Clear();
+            if(!solid)_plan.Cuts.Clear();
             if(solid)
                 for(int y=0;y<64;y+=8)for(int x=0;x<64;x+=8)
                     if(!Reserved(x,y,8,8))_plan.Rock.Add(RoomPaint.Block(x,y));
@@ -183,17 +210,30 @@ public sealed partial class MainWindow
             int block=RoomPaint.Block(x,y), patch=RoomPaint.Patch(x,y);
             if(_roomTool is RoomTool.Walls or RoomTool.Carve)
             {
-                if((_roomTool==RoomTool.Walls) != _roomErase)
+                // A restoring drag usually starts and ends on ordinary floor. Don't build rock there.
+                if(_roomTool==RoomTool.Carve && _roomErase && _pressPlan.Cuts.Count!=0)
+                {
+                    foreach(int p in RoomCarving.Sections(x,y))_plan.Cuts.Remove(p);
+                }
+                else if((_roomTool==RoomTool.Walls) != _roomErase)
                 {
                     if(Reserved(x,y,8,8)) { _skipped++; return; }
                     _plan.Rock.Add(block);
                 }
-                else _plan.Rock.Remove(block);
+                else
+                {
+                    _plan.Rock.Remove(block);
+                    if(_roomTool==RoomTool.Carve)_skipped+=_carving?.Cut(_plan,x,y)??0;
+                }
                 return;
             }
             if(_roomErase)
             {
-                if(_roomTool==RoomTool.Erase)_plan.Rock.Remove(block);
+                if(_roomTool==RoomTool.Erase)
+                {
+                    _plan.Rock.Remove(block);
+                    _plan.Cuts.Remove(patch);
+                }
                 if(_roomTool is RoomTool.Floors or RoomTool.Pits or RoomTool.Erase)_plan.Ground.Remove(patch);
                 if(_roomTool is RoomTool.Rails or RoomTool.Erase)
                 {
@@ -284,15 +324,20 @@ public sealed partial class MainWindow
                 {
                     ShowRoomFrame();
                     _count.Text=_skipped>0?"Keep clear of edges, doors and occupied tiles.":
-                        _roomTool==RoomTool.Carve && _plan.Rock.Count==0?"Use Fill & carve to start with solid walls.":"No pending changes.";
+                        _roomTool==RoomTool.Carve?"Drag across a wall to open it.":"No pending changes.";
                     return;
                 }
+                if(_carving!=null)_plan.Rim=_carving.FinishEdges(_plan);
                 var parts=_plan.Compile();
-                if(parts.Count>256) { _count.Text="Over 256 pieces. Undo a stroke or erase some details."; return; }
-                var shape=_sourceRoom.Clone();
-                var layer=shape.Objects[_paintLayer];
-                if(_range!=null)layer.RemoveRange(_range.Start,_range.Bytes.Length);
-                layer.InsertRange(_range?.Start??layer.Count,parts);
+                var frame=_paintLayer==0?RoomCarving.Join(_unpainted,_plan,_w._file):null;
+                if(parts.Count+(frame?.Bytes.Length??0)>256) { _count.Text="Over 256 pieces. Undo a stroke or erase some details."; return; }
+                var shape=_unpainted.Clone();
+                shape.Objects[_paintLayer].InsertRange(_insertAt,parts);
+                if(frame!=null)
+                {
+                    shape.Objects[0].InsertRange(0,frame.Objects);
+                    shape.LayoutByte=frame.Applied;
+                }
                 var header=_w._props.Header(_paintRoom);
                 string full=await GameEngine.RoomTablesFull(_paintRoom,header,shape);
                 if(gen!=_generation)return;
@@ -301,10 +346,12 @@ public sealed partial class MainWindow
                 if(gen!=_generation)return;
                 if(!rendered.ByTheGame){_count.Text="This room could not be drawn. Undo the last stroke.";return;}
                 _compiled=parts;
+                _compiledFrame=frame;
                 _paintValid=true;
                 _lastPreview=rendered;
                 ShowRoomFrame();
-                _count.Text=$"{parts.Count} painted pieces"+(_skipped>0?" · Skipped blocked tiles":" · Preview");
+                _count.Text=(frame!=null?"Camera follows the opening":$"{parts.Count} painted pieces")+
+                    (_skipped>0?" · Skipped protected tiles":" · Preview");
                 ApplyButton.IsEnabled=!_dragging && _roomCompare.IsChecked!=true;
             }
             catch(Exception ex) { if(gen==_generation)_count.Text=ex.Message; }
@@ -319,20 +366,23 @@ public sealed partial class MainWindow
                 if(_w.Shapes!=this || !_w.InRoomObjects || _w._open.Id!=_paintRoom || _w._layerHidden[_paintLayer] ||
                     _w._layerLocked[_paintLayer] || !_sourceRoom.SameAs(_w._ro.Get(_paintRoom)))
                 { _count.Text="Room or layer changed. Cancel and reopen Paint."; return false; }
-                int start=_range?.Start??_sourceRoom.Objects[_paintLayer].Count;
+                int start=_insertAt+(_compiledFrame?.Bytes.Length??0);
                 bool committed=false;
                 bool changePits=_plan.HasPits && _plan.PitsHurt!=_w._tables.PitsHurt(_paintRoom);
                 await _w.RoomChangeNow(work=>
                 {
                     var layer=work.Layers[_paintLayer];
                     if(_range!=null)layer.RemoveRange(_range.Start,_range.Bytes.Length);
-                    layer.InsertRange(start,_compiled.Select(o=>new Ent{O=o}));
+                    if(_range?.Frame is {} oldFrame)layer.RemoveRange(0,oldFrame.Bytes.Length);
+                    layer.InsertRange(_insertAt,_compiled.Select(o=>new Ent{O=o}));
+                    if(_compiledFrame!=null)layer.InsertRange(0,_compiledFrame.Objects.Select(o=>new Ent{O=o}));
+                    work.Shape.LayoutByte=_compiledFrame?.Applied??_unpainted.LayoutByte;
                     return true;
                 },"Paint dungeon room",alsoDo:()=>
                 {
                     if(changePits)_w._tables.SetPitsHurt(_paintRoom,_plan.PitsHurt);
                     if(_compiled.Count==0)_w._decor.RoomPaints.Remove(_paintKey);
-                    else _w._decor.RoomPaints[_paintKey]=new(start,_compiled.Select(RoomPaint.Pack).ToArray(),_plan.Copy());
+                    else _w._decor.RoomPaints[_paintKey]=new(start,_compiled.Select(RoomPaint.Pack).ToArray(),_plan.Copy(),_compiledFrame);
                     committed=true;
                 },includeBrushes:true,includeTables:changePits);
                 if(!committed)_count.Text=_w._state.Text;

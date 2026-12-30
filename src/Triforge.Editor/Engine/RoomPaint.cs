@@ -11,6 +11,8 @@ internal sealed class RoomPaint
     }
 
     public HashSet<int> Rock { get; set; } = new();       // 8 x 8 modules, each contains four native wall sections
+    public Dictionary<int,int> Cuts { get; set; } = new(); // native floor placed over original wall sections
+    public int[] Rim { get; set; } = []; // generated wall ends, kept for deterministic recompilation
     public Dictionary<int, int> Ground { get; set; } = new(); // 4 x 4 floor and pit blocks
     public HashSet<int> Across { get; set; } = new();
     public HashSet<int> Down { get; set; } = new();
@@ -19,9 +21,10 @@ internal sealed class RoomPaint
     // Part of the draft's undo history. The applied value belongs to the room, across all layers.
     internal bool PitsHurt;
     internal bool HasPits => Ground.ContainsValue(0xa4);
-    public RoomPaint Copy() => new() { Rock = new(Rock), Ground = new(Ground), Across = new(Across), Down = new(Down), Props = new(Props), PitsHurt=PitsHurt };
+    public RoomPaint Copy() => new() { Rock = new(Rock), Cuts = new(Cuts), Rim = Rim, Ground = new(Ground), Across = new(Across), Down = new(Down), Props = new(Props), PitsHurt=PitsHurt };
     public bool Same(RoomPaint other) => Rock.SetEquals(other.Rock) && Across.SetEquals(other.Across)
         && (!HasPits || PitsHurt==other.PitsHurt)
+        && Cuts.Count == other.Cuts.Count && Cuts.All(p=>other.Cuts.GetValueOrDefault(p.Key)==p.Value)
         && Down.SetEquals(other.Down) && Props.SequenceEqual(other.Props) && Ground.Count == other.Ground.Count
         && Ground.All(pair => other.Ground.TryGetValue(pair.Key, out int value) && value == pair.Value);
     internal static int Block(int x, int y) => (y / 8) * 8 + x / 8;
@@ -46,17 +49,24 @@ internal sealed class RoomPaint
     }
 
     // Never infer authorship from a type or position. Rebuild only the exact command range we last emitted.
-    internal sealed record Saved(int Start, int[] Bytes, RoomPaint Plan)
+    internal sealed record Frame(byte Original, byte Applied, int[] Bytes)
+    {
+        internal IEnumerable<RoomObject> Objects => Bytes.Select(Unpack);
+    }
+    internal sealed record Saved(int Start, int[] Bytes, RoomPaint Plan, Frame Frame = null)
     {
         internal bool Matches(List<RoomObject> objects) => Start >= 0 && Bytes is {Length: > 0} && Plan != null &&
+            (Frame==null || Frame.Bytes is {Length: > 0} && Start>=Frame.Bytes.Length && objects.Take(Frame.Bytes.Length).Select(Pack).SequenceEqual(Frame.Bytes)) &&
             Start <= objects.Count - Bytes.Length && objects.Skip(Start).Take(Bytes.Length).Select(Pack).SequenceEqual(Bytes);
     }
     internal static int Pack(RoomObject o) => o.B0 << 16 | o.B1 << 8 | o.B2;
+    private static RoomObject Unpack(int b) => RoomObject.FromStored((byte)(b>>16),(byte)(b>>8),(byte)b);
 
     internal List<RoomObject> Compile()
     {
-        var parts = new List<RoomObject>();
-        var ground = new Dictionary<int,int>(Ground);
+        var parts = Rim.Select(Unpack).ToList();
+        var ground = new Dictionary<int,int>(Cuts);
+        foreach(var p in Ground)ground[p.Key]=p.Value;
         // Place floors first. A painted wall temporarily covers a surface, carving reveals it again.
         for (int y=0; y<16; y++)
         for (int x=0; x<16; x++)

@@ -343,6 +343,7 @@ internal static partial class SelfTest
             if (Environment.GetCommandLineArgs().Contains("--eventtransfers")) EventTransferEditorTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Any(a => a is "--placementtools" or "--placementtools-blank")) PlacementToolsTest(w, folder, Log);
             if (Environment.GetCommandLineArgs().Any(a => a is "--roompaint" or "--roompaint-blank")) RoomPaintTest(w, folder, Log);
+            if (Environment.GetCommandLineArgs().Contains("--nativecarve")) RoomPaintTest(w, folder, Log, originals:true);
             if (Environment.GetCommandLineArgs().Contains("--eventmusic")) EventMusicTest(w, folder, Log);
             Log("OK");
             return 0;

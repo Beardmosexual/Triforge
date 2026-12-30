@@ -322,6 +322,7 @@ public sealed partial class MainWindow : Window
             await Open(painting);
             SetLayer(EditLayer.Lower);
             await ChangeWorkspace(1);
+            if(Environment.GetCommandLineArgs().Contains("--carve"))Shapes?.StartCarving();
             _mapScroll.UpdateLayout();
             FitMap();
             return;

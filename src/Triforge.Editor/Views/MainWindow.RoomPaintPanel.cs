@@ -115,6 +115,8 @@ public sealed partial class MainWindow
                 Docked(footer,Dock.Bottom),new ScrollViewer{Content=body,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}}}};
         }
 
+        internal void StartCarving()=>PickRoomTool(RoomTool.Carve);
+
         private void PickRoomTool(RoomTool tool)
         {
             if(_dragging)return;
@@ -127,8 +129,8 @@ public sealed partial class MainWindow
                 RoomTool.Erase=>"Erase paint",_=>tool.ToString()};
             _help.Text=tool switch
             {
-                RoomTool.Walls=>"Drag to add solid walls. Corners join automatically. Right-drag to cut through them.",
-                RoomTool.Carve=>"Drag through painted walls to open floor. To draw a room from scratch, start with Fill & carve.",
+                RoomTool.Walls=>"Drag to add solid walls. Right-drag to remove them. Choose Carve to open an original wall.",
+                RoomTool.Carve=>"Drag from floor to floor through a wall. Right-drag over a cut to restore the original wall.",
                 RoomTool.Floors=>"Choose a surface, then paint. Right-drag to reveal the floor underneath.",
                 RoomTool.Pits=>"Drag to cut pits. Larger square areas join into a single pit. Right-drag to fill them back in.",
                 RoomTool.Rails=>"Drag a straight rail in either direction. Rectangle fences an area. Right-click to remove a run.",
@@ -146,10 +148,11 @@ public sealed partial class MainWindow
                 fill.Name="RoomPaintFill";
                 fill.Classes.Add("gold");
                 ToolTip.SetTip(fill,"Preview solid rock around doors and events, then carve walkable space. Undo restores the previous layout.");
-                var clear=ActionButton("Clear walls",()=>FillRock(false));
+                var clear=ActionButton("Reset walls",()=>FillRock(false));
+                ToolTip.SetTip(clear,"Remove painted walls and close all cuts on this layer. Keep floors and decorations.");
                 clear.Name="RoomPaintClearWalls";
                 _roomOptions.Children.Add(Row(fill,clear));
-                _roomOptions.Children.Add(Muted("Only painted walls can be carved. Doors and placed events keep space around them."));
+                _roomOptions.Children.Add(Muted("Carve works on original and painted walls. The outer border, doors and occupied tiles stay protected."));
             }
             if(PropTool || tool==RoomTool.Floors)
             {

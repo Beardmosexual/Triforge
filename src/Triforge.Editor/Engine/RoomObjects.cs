@@ -88,14 +88,18 @@ public sealed class RoomShape
     /// after 0xFFF0 in their layer (the game's rooms: always one list, maybe empty, in the last layer); and where the
     /// door list starts (kDungeonRoomDoorOffs points at it).
     /// </summary>
-    public byte[] Encode(out int doorsAt)
+    public byte[] Encode(out int doorsAt, Action<int,int,RoomObject> onObject = null)
     {
         var o = new List<byte> { FloorByte, LayoutByte };
         doorsAt = -1;
         int doorLayer = Doors[0].Count > 0 ? 0 : Doors[1].Count > 0 ? 1 : 2;
         for (int l = 0; l < 3; l++)
         {
-            foreach (var ob in Objects[l]) { o.Add(ob.B0); o.Add(ob.B1); o.Add(ob.B2); }
+            foreach (var ob in Objects[l])
+            {
+                onObject?.Invoke(o.Count,l,ob);
+                o.Add(ob.B0); o.Add(ob.B1); o.Add(ob.B2);
+            }
             if (Doors[l].Count > 0 || l == doorLayer)
             {
                 o.Add(0xf0); o.Add(0xff);

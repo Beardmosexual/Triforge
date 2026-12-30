@@ -15,7 +15,7 @@ namespace Triforge.Editor;
 
 internal static partial class SelfTest
 {
-    private static void RoomPaintTest(MainWindow w,string folder,Action<string> log)
+    private static void RoomPaintTest(MainWindow w,string folder,Action<string> log,bool originals=false)
     {
         int count=0;
         void Check(bool pass,string what)
@@ -43,6 +43,110 @@ internal static partial class SelfTest
             w.MouseUp(z,button);Wait();
         }
         void Shot(string name)=>Snap(w,Path.Combine(folder,name+".png"));
+        if(originals)
+        {
+            void Begin(int room)
+            {
+                Wait();Pump(w.Open(Find(w.Maps,MapKind.Room,room)));Wait();
+                w.SetLayer(EditLayer.Lower);Click(w.PaintMode);w.FitMap();w.SetGrid(false);Wait();Tool("Carve");
+            }
+            void Apply(){Tool("Apply");Pump(w.PaintCommit);Wait();}
+            const int mire=0x91;
+            var rooms=Enumerable.Range(0,MapCatalog.RoomCount).Select(i=>
+                (Room:w.RoomModel.Get(i),Tileset:w.PropsModel.Header(i)[2])).ToList();
+            var trace=GameEngine.Run(()=>
+            {
+                foreach(var r in rooms)RoomCarving.Read(r.Room,0,r.Tileset,new());
+                return rooms.Count;
+            });
+            Pump(trace);
+            Check(trace.Result==MapCatalog.RoomCount,"the wall trace reads all "+trace.Result+" native rooms");
+            Begin(mire);
+            var before=w.RoomModel.Get(mire);
+            var events=w.BookModel.ToJson();
+            var attrs=w.OpenPicture.Attributes;
+            Shot("original");
+            Stroke(12,26,18,26);
+            Check(!w.Shapes.RoomDirty,"Carve leaves original floor untouched");
+            Stroke(2,14,2,42);
+            Check(!w.Shapes.RoomDirty,"the outer boundary cannot be opened");
+            Stroke(18,27,41,27);
+            log($"Carve preview: {w.Shapes._count.Text}");
+            Shot("passage");
+            Check(w.Shapes.RoomDirty && w.Shapes.ApplyButton.IsEnabled && before.SameAs(w.RoomModel.Get(mire)),"a single drag opens a draft through an original layout wall");
+            w.TestKey(Avalonia.Input.Key.Z,KeyModifiers.Control);Wait();
+            Check(!w.Shapes.RoomDirty,"stroke undo restores the original partition");
+            w.TestKey(Avalonia.Input.Key.Y,KeyModifiers.Control);Wait();
+            Check(w.Shapes.RoomDirty,"stroke redo reopens the passage");
+            Apply();
+            var cut=w.RoomModel.Get(mire);
+            var paint=w.DecorModel.RoomPaints[$"{mire}/0"];
+            Check(RoomTemplates.LayoutOf(cut.LayoutByte)==7 && (cut.LayoutByte&3)==(before.LayoutByte&3),"camera spans the new passage and keeps the starting quadrant");
+            Check(paint.Frame?.Original==before.LayoutByte && paint.Matches(cut.Objects[0]),"the original frame and the cut are tracked separately");
+            var stamped=cut.Clone();
+            stamped.Objects[0][0]=RoomObjectBytes.Make(1,0x61,1,2);
+            Check(!paint.Matches(stamped.Objects[0]),"Stamp edits to the retained frame detach it safely");
+            Check(before.Objects[0].SequenceEqual(cut.Objects[0].Skip(paint.Frame.Bytes.Length).Take(before.Objects[0].Count)) &&
+                before.Objects[1].SequenceEqual(cut.Objects[1]) && before.Objects[2].SequenceEqual(cut.Objects[2]),"all authored objects retain their order on all layers");
+            Check(before.Doors.Zip(cut.Doors).All(p=>p.First.SequenceEqual(p.Second)) && events==w.BookModel.ToJson() &&
+                before.Blocks.SequenceEqual(cut.Blocks) && before.Torches.SequenceEqual(cut.Torches),"doors, events, blocks and torches survive the cut");
+            log("Passage collision: "+string.Join(" ",Enumerable.Range(20,22).Select(x=>$"{x}={attrs[28*64+x]:X2}/{w.OpenPicture.Attributes[28*64+x]:X2}")));
+            Check(Enumerable.Range(23,17).All(x=>w.OpenPicture.Attributes[28*64+x]==attrs[28*64+20]),"the entire opening has ordinary floor collision");
+            Check(paint.Plan.Rim.Length==6,"both wall ends have a face and two matching corners");
+            Check(Enumerable.Range(0,4096).All(t=>t/64 is >=20 and <36 && t%64 is >=24 and <40 ||
+                attrs[t]==w.OpenPicture.Attributes[t]),"all collision outside the passage and its end caps is unchanged");
+            Pump(w.UndoStep(true));Wait();
+            Check(before.SameAs(w.RoomModel.Get(mire)) && !w.DecorModel.RoomPaints.ContainsKey($"{mire}/0"),"one map Undo restores exact room bytes and removes paint metadata");
+            Pump(w.UndoStep(false));Wait();
+            Check(cut.SameAs(w.RoomModel.Get(mire)) && w.Save(),"redo and save the original dungeon edit");
+            var fresh=new MainWindow(new GameDataChoice("Carved layout","",w.DataPath)){Width=1240,Height=820};
+            var first=w;
+            try
+            {
+                w=fresh;w.Show();Pump(w.Ready);Begin(mire);
+                Check(cut.SameAs(w.RoomModel.Get(mire)) && !w.Shapes.RoomDirty,"a fresh editor sees the saved passage as the starting room");
+                var reloaded=w.RoomModel.Get(mire);
+                var walk=GameEngine.Run(()=>WalkOriginalRoom(mire,reloaded));
+                Pump(walk);
+                foreach(var (success,label) in walk.Result)Check(success,label);
+                Stroke(18,27,41,27,true);
+                Check(w.Shapes.ApplyButton.IsEnabled,"right-drag restores saved original masonry");
+                Apply();
+                Check(before.SameAs(w.RoomModel.Get(mire)) && !w.DecorModel.RoomPaints.ContainsKey($"{mire}/0"),"closing the cut restores the exact original layout, wall objects and camera");
+                Begin(0x12);
+                var sanctuary=w.RoomModel.Get(0x12);
+                Stroke(10,28,20,28);
+                Shot("side-wall");
+                Check(w.Shapes.ApplyButton.IsEnabled,"an explicit wall and the ceiling behind it can be carved");
+                Apply();
+                log("Recess collision: "+string.Join(" ",Enumerable.Range(8,14).Select(x=>$"{x}={w.OpenPicture.Attributes[27*64+x]:X2}")));
+                Check(w.RoomModel.Get(0x12).LayoutByte==sanctuary.LayoutByte && w.OpenPicture.Attributes[27*64+15]==0 &&
+                    w.OpenPicture.Attributes[27*64+10]==0,"a recess opens without changing an unsplit camera");
+                Check(sanctuary.Objects[0].SequenceEqual(w.RoomModel.Get(0x12).Objects[0].Take(sanctuary.Objects[0].Count)),"original side-wall and furnishing commands are intact");
+                Begin(0x63);
+                Stroke(14,35,14,35);
+                Check(!w.Shapes.RoomDirty,"a door in the divider protects its landing from a direct cut");
+                Click(w.StampMode);
+                const int three=0x96;
+                Begin(three);
+                var split=w.RoomModel.Get(three);
+                var oldAttrs=w.OpenPicture.Attributes;
+                Stroke(51,19,51,41);
+                Shot("horizontal");
+                Check(w.Shapes.ApplyButton.IsEnabled,"the same brush cuts a horizontal partition");
+                Apply();
+                Check(RoomTemplates.LayoutOf(w.RoomModel.Get(three).LayoutByte)==1,"only the two right quarters join while the left half stays separate");
+                log("Horizontal divider: "+string.Join(" ",Enumerable.Range(24,16).Select(y=>$"{y}={w.OpenPicture.Attributes[y*64+51]:X2}")));
+                Check(Enumerable.Range(24,16).All(y=>w.OpenPicture.Attributes[y*64+51]==0),"both faces and the ceiling of a horizontal divider become walkable");
+                Check(split.Doors.Zip(w.RoomModel.Get(three).Doors).All(p=>p.First.SequenceEqual(p.Second)) &&
+                    Enumerable.Range(0,4096).All(i=>i%64>=32 || oldAttrs[i]==w.OpenPicture.Attributes[i]),"the other half and all doors retain their original collision and data");
+                Begin(three);Tool("ClearWalls");Apply();
+                Check(split.SameAs(w.RoomModel.Get(three)),"Reset walls restores the original three-part layout");
+            }
+            finally {fresh.Close();w=first;}
+            log($"Original dungeon carving: {count} passed");
+            return;
+        }
         int id=w.EmptyProject?w.TestMakePlace("Dungeon paint",0,w.TestLooks(0).First().Room):0xc9;
         Wait();var node=Find(w.Maps,MapKind.Room,id);
         Pump(w.Open(node));Wait();Pump(w.EnterMapEvents());Wait();
@@ -123,7 +227,8 @@ internal static partial class SelfTest
         log($"Applied: {w.StateText} {w.Shapes?._count.Text}");
         Check(w.Shapes==null && !painted.SameAs(original),"Apply updates the room and returns to Stamp");
         Check(w.BookModel.ToJson()==book && original.Doors.Zip(painted.Doors).All(p=>p.First.SequenceEqual(p.Second)),"event book and door list preserved");
-        Check(original.Objects[0].SequenceEqual(painted.Objects[0].Take(original.Objects[0].Count)) && original.Objects[1].SequenceEqual(painted.Objects[1]) && original.Objects[2].SequenceEqual(painted.Objects[2]),"original room objects and other layers intact");
+        int prefix=w.DecorModel.RoomPaints[$"{id}/0"].Frame?.Bytes.Length??0;
+        Check(original.Objects[0].SequenceEqual(painted.Objects[0].Skip(prefix).Take(original.Objects[0].Count)) && original.Objects[1].SequenceEqual(painted.Objects[1]) && original.Objects[2].SequenceEqual(painted.Objects[2]),"original room objects and other layers intact");
         Check(w.OpenPicture.ByTheGame,"the game renders the committed room");
         log("Painted types: "+string.Join(" ",painted.Objects[0].Skip(original.Objects[0].Count).GroupBy(RoomObjectBytes.Id).Select(g=>$"{g.Key:X2}x{g.Count()}")));
         log("Attributes: "+string.Join(", ",new[]{(2,2),(12,12),(18,27),(32,27),(42,41),(37,34),(49,37),(26,45)}.Select(q=>$"{q.Item1},{q.Item2}={w.OpenPicture.Attributes[q.Item2*64+q.Item1]:X2}")));
@@ -186,6 +291,42 @@ internal static partial class SelfTest
             Check(w.Save(),"the house and painted dungeon save together");
         }
         log($"Room painting: {count} passed");
+    }
+
+    private static List<(bool,string)> WalkOriginalRoom(int id,RoomShape shape)
+    {
+        var results=new List<(bool,string)>();
+        var snapshot=ZeldaRtl.CaptureState();
+        var runner=MapEventRunner.Instance;
+        void Frame(Buttons input=Buttons.None)
+        {
+            GraphicsRegistry.Instance.BeginFrame();
+            ZeldaRtl.RunFrame((int)runner.Filter(input,Buttons.None));
+            runner.AfterFrame(); TextRegistry.Instance.AfterFrame();
+            GraphicsRegistry.Instance.SortForDrawing();
+        }
+        try
+        {
+            runner.Use(new());Ram.sram_progress_indicator=2;
+            Game.World.ModWorlds.Warp(null,0x2c,18,12);
+            for(int i=0;i<500 && !(i>45 && Ram.main_module_index==9 && Ram.submodule_index==0);i++)Frame();
+            Game.Link.MaxHealth=160;Game.Link.Health=160;Ram.link_player_handler_state=0;
+            var d=Game.World.Rooms[id].Original;
+            GameEngine.ShapeInto(d,shape);
+            Game.World.Rooms[id].Set(d);
+            Game.World.Rooms.Enter(id,10,13);
+            string map=EventBook.MapKey(true,id);
+            for(int i=0;i<600 && !(i>55 && Game.World.IsIndoors && MapEventRunner.MapNow()==map && Ram.submodule_index==0);i++)Frame();
+            results.Add((Game.World.IsIndoors && MapEventRunner.MapNow()==map,"the engine enters the edited native dungeon"));
+            var from=MapEventRunner.LinkCell(map);
+            int camera=Ram.BG2HOFS_copy2;
+            for(int i=0;i<220 && MapEventRunner.LinkCell(map).X<20;i++)Frame(Buttons.Right);
+            var to=MapEventRunner.LinkCell(map);
+            results.Add((from.X<13 && to.X>=20 && MapEventRunner.MapNow()==map,$"the player walks all the way across the original partition ({from} to {to})"));
+            results.Add((Ram.BG2HOFS_copy2>camera+80,$"the camera scrolls across the opening ({camera} to {Ram.BG2HOFS_copy2})"));
+        }
+        finally {Game.World.Rooms[id].Reset();runner.Use(new());ZeldaRtl.RestoreState(snapshot);}
+        return results;
     }
 
     private static List<(bool,string)> WalkPaintedRoom(string assets,int id,string folder)
