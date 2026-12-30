@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -88,15 +88,16 @@ public sealed partial class MainWindow
         open.Click += (_, _) => edit();
         find.Click += (_, _) => locate();
         var buttons = new WrapPanel();
-        var quick = new Button { Name = "StoryQuick", Content = "Edit", Classes = { "gold" }, Margin = new Thickness(0, 0, 4, 4) };
+        var quick = new Button { Name = "StoryQuick", Content = _npcStudio ? "Edit" : "Edit & play this scene", Classes = { "gold" }, Margin = new Thickness(0, 0, 4, 4) };
         quick.Click += (_, _) => { if (_storyView == null) ShowStory(s.Id); StoryForm(s); };
-        ToolTip.SetTip(quick, "Edit this event in the inspector. Apply changes to update the project, then save.");
+        ToolTip.SetTip(quick, "Open the map, actors and action sequence. Edit, preview, then apply your changes.");
         ToolTip.SetTip(open, "Open the full command editor for branches, movement routes and complex actions.");
         ToolTip.SetTip(find, "Show this event on its map.");
         buttons.Children.Add(quick);
         buttons.Children.Add(open);
         buttons.Children.Add(find);
         body.Children.Add(buttons);
+        if (!_npcStudio) body.Children.Add(Line("Start here: Edit & play this scene opens its visual editor. Select an actor or action there to change it.", Ui.Cream));
         if (s.Pages.Any(p => p.Trigger == EventTrigger.Scene))
             body.Children.Add(Line("Original scene · The game controls timing and movement. Edit the story updates here. Original dialogue and gifts may be shared.", Ui.Gold));
         else if (s.Id < 0)

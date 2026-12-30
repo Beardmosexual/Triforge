@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Layout;
@@ -251,25 +251,25 @@ public sealed partial class MainWindow
         var stage = new Grid { RowDefinitions=new RowDefinitions("5*,6,4*") };
         var divider = new GridSplitter { Background=Ui.Line, ResizeDirection=GridResizeDirection.Rows,
             HorizontalAlignment=HorizontalAlignment.Stretch, VerticalAlignment=VerticalAlignment.Stretch };
-        var split = new ComboBox { Name="StoryLayout", ItemsSource=new[]{"Map + links","Map only","Links only"},
+        var split = new ComboBox { Name="StoryLayout", ItemsSource=new[]{"Map + links","Map only","Links only","Story + map","Story only"},
             SelectedIndex=_storyLayout, VerticalAlignment=VerticalAlignment.Center, Margin=new Thickness(3) };
         mapView=new StorySurface(this,Pick,(at,things)=>InspectTile(at,things),text=>mapStatus.Text=text,DropOnMap);
         void Layout()
         {
             _storyLayout=split.SelectedIndex;
-            mapPanel.IsVisible=_storyLayout!=2;
+            mapPanel.IsVisible=_storyLayout is not (2 or 4);
             graph.IsVisible=_storyLayout!=1;
-            divider.IsVisible=_storyLayout==0;
-            stage.RowDefinitions[0].Height=new GridLength(_storyLayout==2?0:5,GridUnitType.Star);
+            divider.IsVisible=_storyLayout is 0 or 3;
+            stage.RowDefinitions[0].Height=new GridLength(_storyLayout is 2 or 4 ? 0 : _storyLayout==3 ? 3 : 5,GridUnitType.Star);
             stage.RowDefinitions[1].Height=new GridLength(divider.IsVisible?6:0);
-            stage.RowDefinitions[2].Height=new GridLength(_storyLayout==1?0:4,GridUnitType.Star);
+            stage.RowDefinitions[2].Height=new GridLength(_storyLayout==1 ? 0 : _storyLayout==3 ? 7 : 4,GridUnitType.Star);
         }
         if (!_npcStudio)
         {
             Grid.SetRow(divider,1);
             Grid.SetRow(graph,2);
             stage.Children.Add(mapPanel); stage.Children.Add(divider); stage.Children.Add(graph);
-            split.SelectionChanged+=(_,_)=>Layout();
+            split.SelectionChanged+=(_,_)=>{ Layout(); DrawGraph(); };
             Layout();
         }
         bool InRange(ScriptEvent e) => _npcStudio || connecting!=null || _storyRange==2 ||
@@ -286,6 +286,7 @@ public sealed partial class MainWindow
                 var result=await (StoryIndexTask=ReadStoryIndex(maps));
                 if (active!=_storyView) return;
                 game=result;
+                _storyContext=result;
                 byMap=game.Entries.Where(e=>e.Node!=null).ToLookup(e=>e.Key);
                 indexStatus=game.Errors.Count>0 ? $"{game.Errors.Count} maps could not be read." : "";
                 ToolTip.SetTip(summary,game.Errors.Count>0 ? string.Join("\n",game.Errors) :
@@ -304,6 +305,7 @@ public sealed partial class MainWindow
                 e.Group==GameGroup.Text && e.Words.SequenceEqual(back.Words))) is {} restored)
                 SelectGame(restored);
             else Filter();
+            DrawGraph();
         }
         void ClearGame()
         {
@@ -530,7 +532,7 @@ public sealed partial class MainWindow
         }
         void BeginPlacement(EventCommand condition)
         {
-            if (_storyLayout==2) split.SelectedIndex=0;
+            if (_storyLayout is 2 or 4) split.SelectedIndex=_storyLayout==4?3:0;
             pendingGuard=condition;
             mapView.Creating=true;
             add.Content="Placing…";
@@ -621,7 +623,7 @@ public sealed partial class MainWindow
                 }
                 return;
             }
-            foreach (var ev in events.Where(e => (_storyScope<=4 || connecting!=null) && InRange(e) && $"{e.Name} {StoryPlace(e)} {StoryKey(e.Id)} {string.Join(" ", e.Pages.Select(p => p.Scene + " " + TriggerLabel(p.Trigger)))}".Contains(_storySearch, StringComparison.OrdinalIgnoreCase)))
+            foreach (var ev in events.Where(e => (_storyScope<=4 || connecting!=null) && InRange(e) && StoryMatches(e,_storySearch)))
             {
                 if (_storyScope == 1 && !ev.Pages.Any(p => p.Trigger == EventTrigger.Scene) ||
                     _storyScope == 2 && ev.Id > 0 || _storyScope == 3 && ev.Id < 0) continue;
@@ -663,6 +665,11 @@ public sealed partial class MainWindow
             info.Children.Add(inspector);
             if (!_npcStudio) info.Children.Add(references);
             if (s == null) return;
+            if (!_npcStudio)
+            {
+                var next=ActionButton("Continue on another map…",()=>NewStoryScene(s.Map,s.Id));
+                next.Name="StoryContinue"; info.Children.Add(next);
+            }
             if (_npcStudio) info.Children.Insert(0, Wrap($"{NpcRole(s)}  /  {NpcHome(s)}"));
             var extra = new WrapPanel();
             if (s.Id > 0 && s.Map?.StartsWith("room:") == false)
@@ -676,7 +683,7 @@ public sealed partial class MainWindow
                 extra.Children.Add(pages);
                 extra.Children.Add(connect);
             }
-            info.Children.Insert(0, extra);
+            info.Children.Add(new Expander { Name="StoryConnections",Header="Connect scenes / world location",Content=extra });
             if (s.Id > 0 && StoryMap(s.Map) == null) info.Children.Insert(0, Wrap("Map unavailable. Check the event location."));
         }
         void StartLink(int from,int pageIndex)
@@ -685,6 +692,7 @@ public sealed partial class MainWindow
             if (_storyScope!=0) scope.SelectedIndex=0;
             if (_storySearch!="") { finder.Text=""; _storySearch=""; }
             connecting=from;
+            if (_storyLayout>=3) split.SelectedIndex=0;
             _storyId=from;
             page=pageIndex;
             mapView.Creating=false;
@@ -759,7 +767,7 @@ public sealed partial class MainWindow
             if (!_npcStudio) MapHeader();
             Filter();
             if (!_npcStudio) Inspect();
-            if (!_npcStudio && (redraw || focus.IsChecked == true)) DrawGraph();
+            if (!_npcStudio && (redraw || focus.IsChecked == true || _storyLayout>=3)) DrawGraph();
             else HighlightStoryNode(graph.Content as Control, target);
         }
         const string help = "Drag + Event onto a tile to create · Drag a pin or card to move · Drag card to card to connect";
@@ -800,13 +808,14 @@ public sealed partial class MainWindow
         left.Children.Add(new TextBlock { Text = _npcStudio ? $"NPC Studio  ({npcs.Count})" : "Story Overview", Classes = { "title" }, FontSize = 16 });
         if (!_npcStudio) { left.Children.Add(summary); left.Children.Add(mapRange); }
         left.Children.Add(scope);
-        scope.SelectionChanged += (_, _) => { if (scope.SelectedIndex < 0) return; if (_npcStudio) _npcRole = scope.SelectedIndex; else _storyScope = scope.SelectedIndex; gamePage=0; listScroll.Offset=default; Filter(); };
+        scope.SelectionChanged += (_, _) => { if (scope.SelectedIndex < 0) return; if (_npcStudio) _npcRole = scope.SelectedIndex; else _storyScope = scope.SelectedIndex; gamePage=0; listScroll.Offset=default; Filter(); if (!_npcStudio && _storyLayout>=3) DrawGraph(); };
         if (!_npcStudio && _project.Kind==Triforge.Modding.ProjectKind.Game)
         {
             var explore=GameAction("Explore all quests",()=>{
                 if (connecting!=null) StopLink();
                 finder.Text=""; mapRange.SelectedIndex=2; scope.SelectedIndex=4;
-                if (game?.Entries.FirstOrDefault(e=>e.Quest && e.Key==_storyMap) is {} local) SelectGame(local);
+                split.SelectedIndex=4;
+                DrawGraph();
             },"ExploreQuests");
             ToolTip.SetTip(explore,"Whole world · story scenes, characters, bosses and world changes");
             explore.HorizontalAlignment=HorizontalAlignment.Stretch;
@@ -815,7 +824,7 @@ public sealed partial class MainWindow
         left.Children.Add(finder);
         left.Children.Add(resultCount);
         left.Children.Add(reset);
-        finder.TextChanged += (_, _) => { if (_npcStudio) _npcSearch = finder.Text?.Trim() ?? ""; else _storySearch = finder.Text?.Trim() ?? ""; gamePage=0; listScroll.Offset=default; Filter(); };
+        finder.TextChanged += (_, _) => { if (_npcStudio) _npcSearch = finder.Text?.Trim() ?? ""; else _storySearch = finder.Text?.Trim() ?? ""; gamePage=0; listScroll.Offset=default; Filter(); if (!_npcStudio && _storyLayout>=3) DrawGraph(); };
         var roster = ActionButton(_npcStudio ? "Story graph" : "NPC Studio", () =>
         {
             _npcStudio = !_npcStudio;
@@ -849,6 +858,12 @@ public sealed partial class MainWindow
         add.IsEnabled=CanEditEvents;
         add.Classes.Add("gold");
         bar.Children.Add(add);
+        if (!_npcStudio)
+        {
+            var scene = ActionButton("+ Scene", () => NewStoryScene(_storyMap));
+            scene.Name="StoryNewScene"; scene.Classes.Add("gold");
+            bar.Children.Add(scene);
+        }
         var shared = _npcStudio ? ActionButton("+ Shopkeeper", () => Place(-3)) : ActionButton("+ Common", NewSharedStory);
         shared.IsEnabled = !_npcStudio || CanEditEvents;
         shared.Name = "StoryNewCommon";
@@ -901,6 +916,20 @@ public sealed partial class MainWindow
         void DrawGraph()
         {
             if (_npcStudio) return;
+            if (_storyLayout>=3)
+            {
+                var readable=events.Where(e=>InRange(e) && _storyScope<=4 && StoryMatches(e,_storySearch) &&
+                    (_storyScope!=1 || FixedScene(e)) && (_storyScope!=2 || e.Id<0) && (_storyScope!=3 || e.Id>0)).ToList();
+                var terms=_storySearch.Split(' ',StringSplitOptions.RemoveEmptyEntries);
+                var context=game?.Entries.Where(e=>InGameRange(e) && (_storyScope==4 ? e.Quest : _storyScope is 0 or >=5) &&
+                    (_storyScope<6 || (int)e.Group==_storyScope-6) && terms.All(t=>e.Search.Contains(t,StringComparison.OrdinalIgnoreCase))).ToList() ?? new();
+                showAll.IsVisible=false; focus.IsEnabled=false;
+                graphCount.Text=$"Story outline · {readable.Count} events · {context.Count:N0} game references";
+                if (!mapView.Creating && connecting==null) notice.Text="Read the story below · Click an action to edit · + Scene starts a draft on any map";
+                graph.Content=StoryOutline(readable,context,edges,Pick,SelectGame,ChangeMap,key=>NewStoryScene(key),
+                    (key,id)=>StoryDatabaseTask=Database(key,id),currentEntry);
+                return;
+            }
             if (currentEntry!=null)
             {
                 showAll.IsVisible=false;

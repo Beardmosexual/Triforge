@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Triforge.Api;
@@ -29,6 +29,7 @@ internal static partial class SelfTest
         }
         void Click(string name)
         {
+            if(name=="StoryConnect") {Field<Expander>("StoryConnections").IsExpanded=true;Flush();}
             var b=Field<Button>(name);
             if (!b.IsEffectivelyVisible || !b.IsEffectivelyEnabled) throw new InvalidOperationException(name+" unavailable");
             b.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
@@ -89,6 +90,14 @@ internal static partial class SelfTest
         map.Zoom(1.5,map.Center(26,23));
         Check(map.TileAt(map.Center(26,23))==new PixelPoint(26,23),"pointer zoom preserves coordinates");
         map.Fit();
+        Check(Field<ComboBox>("StoryLayout").SelectedIndex==3 && w.GetVisualDescendants().OfType<Control>().Any(c=>c.Name=="StoryOutline"),"loaded base game opens a readable outline with map context");
+        Snap(w,Path.Combine(folder,"base-story-outline.png"));
+        var native=w.GetVisualDescendants().OfType<Button>().First(b=>b.Tag is MainWindow.GameEntry e && e.Key=="room:104" && e.Words.Length>0);
+        native.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)); Flush();
+        Check(w.GetVisualDescendants().OfType<Button>().Any(b=>b.Content is TextBlock t && t.Text.StartsWith("Edit shared message")) && w.BookModel.ToJson()==before,"native dialogue is readable and directly editable without creating scripts");
+        Snap(w,Path.Combine(folder,"base-dialogue-context.png"));
+        w.ShowStory(uncle.Id); Map();
+        Field<ComboBox>("StoryLayout").SelectedIndex=0; Flush();
         Check(Field<TextBlock>("StoryListCount").Text.Contains("1 of 1") &&
             Field<TextBlock>("StoryGraphCount").Text.Contains("linked elsewhere"),"one-map graph includes external context");
         Snap(w,Path.Combine(folder,"story-house.png"));
@@ -155,6 +164,7 @@ internal static partial class SelfTest
         UseEntry(e=>e.Key=="room:000" && e.Sprite==0xd6);
         Check(map.Key=="room:000" && map.SelectedGame.Condition==null,"final boss has no fake prize condition");
         Snap(w,Path.Combine(folder,"story-ganon.png"));
+        Field<ComboBox>("StoryLayout").SelectedIndex=0; Flush();
         Search(7,"");
         UseEntry(e=>e.Key=="room:0C8" && e.Group==MainWindow.GameGroup.Bosses);
         Check(map.Key=="room:0C8" && map.SelectedGame.Condition==10 &&

@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Headless;
@@ -51,11 +51,13 @@ internal static partial class SelfTest
         bool Linked(int from, int to) => w.StoryEdges().Any(edge => edge.From == from && edge.To == to);
         string before = w.BookModel.ToJson();
         w.ShowStory(gate); Settle();
+        w.GetVisualDescendants().OfType<ComboBox>().Single(c=>c.Name=="StoryLayout").SelectedIndex=0; Settle();
         Check(w.GetVisualDescendants().OfType<Control>().Count(c=>c.Name=="EventThumbnail")>=4, "list and page trigger thumbnails");
         Check(w.GetVisualDescendants().OfType<Control>().Any(c=>c.Name=="StoryInspectorSizer"), "adjustable inspector");
         Check(Linked(beacon, gate) && !Linked(gate, beacon) && !Linked(gate, guide), "directed switch dependency");
         void Click(string name)
         {
+            if(name=="StoryConnect") {w.GetVisualDescendants().OfType<Expander>().Single(e=>e.Name=="StoryConnections").IsExpanded=true;Settle();}
             var button = w.GetVisualDescendants().OfType<Button>().Single(x => x.Name == name && x.IsEffectivelyVisible);
             button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Settle();
@@ -229,5 +231,47 @@ internal static partial class SelfTest
             && beforeGraph == w.BookModel.ToJson(), "item and arrival dependencies coexist without changing commands");
         w.BookModel.Events.Remove(arrival);
         w.BookModel.Events.Remove(giver);
+        // Exercise the reading and multi-map authoring workflow through its controls.
+        w.ShowStory(guide); Settle();
+        Field<ComboBox>("StoryLayout").SelectedIndex = 3; Settle();
+        string workflowBefore = w.BookModel.ToJson();
+        Check(w.GetVisualDescendants().Any(c => c is Control { Name: "StoryOutline" }), "story reading surface available beside map");
+        Field<TextBox>("StorySearch").Text = "summit Follow"; Settle();
+        Check(w.GetVisualDescendants().OfType<Button>().Any(b => b.Name == "OutlineEvent" + guide), "outline search finds dialogue with unordered terms");
+        Check(w.BookModel.ToJson() == workflowBefore, "reading and searching do not create executable pages");
+        Field<TextBox>("StorySearch").Text = ""; Settle();
+        Click("OutlineAction" + guide + "_0_0");
+        Check(Field<TextBox>("DraftText0").Text == "Follow me to the summit." &&
+            Field<Control>("StoryDraftWorkspace").Bounds.Width > 800, "action opens a wide contextual draft at the selected command");
+        Click("DraftCancel");
+        Click("StoryContinue");
+        Field<TextBox>("DraftName").Text = "Uncommitted follow-up";
+        Click("DraftCancel");
+        Check(w.BookModel.ToJson() == workflowBefore, "cancel continuation leaves events, IDs and switches unchanged");
+        Click("StoryContinue");
+        Field<TextBox>("DraftName").Text = "At the sanctuary";
+        Field<TabControl>("SceneWorkspaceTabs").SelectedIndex=1; Settle();
+        var destinations = Field<ComboBox>("DraftMap");
+        destinations.SelectedIndex = destinations.Items.Cast<string>().ToList().FindIndex(s => s.Contains("room:012")); Settle();
+        Field<TextBox>("DraftText0").Text = "You reached the sanctuary.";
+        Settle(); Snap(w, Path.Combine(folder, "scene-workspace.png"));
+        ApplyDraft();
+        var continuation = w.BookModel.Events.Single(e => e.Name == "At the sanctuary");
+        int bridge = continuation.Pages[0].Switch1;
+        Check(continuation.Map == "room:012" && continuation.Pages[0].Trigger == EventTrigger.Enter && bridge > 0 &&
+            continuation.Pages.Count == 2 && continuation.Pages[1].SelfSwitch == "A" &&
+            w.BookModel.Events.Single(e => e.Id == guide).Pages[0].Commands.Last() is { Op: "switch" } enable && enable.Arg(0) == bridge,
+            "continuation runs once on destination entry after source enables it");
+        string workflowAfter = w.BookModel.ToJson();
+        Pump(w.UndoStep(true)); Settle();
+        Check(w.BookModel.ToJson() == workflowBefore, "one undo removes continuation and its bridge without touching source actions");
+        Pump(w.UndoStep(false)); Settle();
+        Check(w.BookModel.ToJson() == workflowAfter && w.Save() && EventBook.Beside(w.DataPath).ToJson() == workflowAfter,
+            "continuation redo and save/reopen retain map, pages and dependency");
+        w.ShowStory(guide); Settle();
+        Field<ComboBox>("StoryMapRange").SelectedIndex = 2; Settle();
+        Field<ComboBox>("StoryScope").SelectedIndex = 3; Settle();
+        Field<ComboBox>("StoryLayout").SelectedIndex = 4; Settle();
+        Snap(w, Path.Combine(folder, "story-outline.png"));
     }
 }

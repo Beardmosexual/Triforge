@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -231,6 +231,7 @@ public sealed partial class MainWindow
                     _=>""
                 };
                 var item=GameAction((branch.Length==0?"":branch+" · " )+$"0x{line:X3} · {_texts.Short(line)}",()=>database("Texts",line),"GameText"+line);
+                info.Children.Add(Wrap(StoryReadable(_texts.Get(line))));
                 ToolTip.SetTip(item,_texts.Get(line));
                 item.HorizontalAlignment=HorizontalAlignment.Stretch;
                 info.Children.Add(item);

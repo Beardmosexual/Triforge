@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text;
 using Avalonia;
 using Avalonia.Controls;
@@ -253,7 +253,14 @@ public sealed partial class MainWindow
         string dataDir = Path.Combine(root, "data"), profile = Path.Combine(root, "profile");
         string data = Path.Combine(dataDir, Path.GetFileName(_data.DataPath));
         WriteTestRomJson(dataDir, root);
-        WriteDataInto(data);   // (the changes still to save: the editor's dot stays)
+        WriteDataInto(data);
+        if (_sceneTest is {} replay)
+        {
+            var copy=Triforge.Api.EventBook.Beside(data);
+            PrepareSceneReplay(copy,replay.Id,replay.Setup);
+            copy.WriteBeside(data);
+        }
+        // (the changes still to save: the editor's dot stays)
         if (_testFromStart)
         {
             TestArguments = new() { "--profile", profile, "--assets", data, "--TF_TESTHERE=start", "--TF_NOTOASTS=1" };

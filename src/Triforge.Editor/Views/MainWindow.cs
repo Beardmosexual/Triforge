@@ -299,7 +299,11 @@ public sealed partial class MainWindow : Window
                 _puzzleRoom=example.Room;
             if (puzzleStart && connect != null && StoryMap("room:" + connect.Split('=').Last()) is {} room && _ro.Has(room.Id))
                 ConnectFromRoom(room, null);
-            else ShowStory(entry?.Id ?? 0, puzzleStart);
+            else
+            {
+                ShowStory(entry?.Id ?? 0, puzzleStart);
+                if (!puzzleStart && entry!=null && Environment.GetCommandLineArgs().Contains("--scene-stage")) StoryForm(entry);
+            }
             return;
         }
         if (!SelfTesting && Environment.GetCommandLineArgs().Contains("--world-overview") &&

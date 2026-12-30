@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Triforge.Api;
@@ -11,7 +11,7 @@ namespace Triforge.Editor.Views;
 public sealed partial class MainWindow
 {
     private string _storyMap;
-    private int _storyRange, _storyLayout;
+    private int _storyRange, _storyLayout = 3;
     private bool _showStoryObjects = true;
     private readonly HashSet<string> _storyPins = new();
     private readonly Dictionary<int, Point> _storyPositions = new();
