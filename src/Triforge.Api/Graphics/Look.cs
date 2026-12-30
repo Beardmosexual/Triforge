@@ -204,7 +204,7 @@ internal static class LookRunner
         if (s_installed)
             return;
         s_installed = true;
-        ModHost.Enemies.LookWatches = k => ActorTable.At(k) is { } a && (a.ActiveLook != null || a.IsScaled || TraitRunner.Colors(k));
+        ModHost.Enemies.LookWatches = k => ActorTable.At(k) is { } a && (a.ActiveLook != null || a.IsScaled || TraitRunner.Colors(k) || ArrowFlightLook.For(a as Sprite) != null);
         ModHost.Enemies.LookDrawn = SpriteDrawn;
         ModHost.Items.AncillaBeforeDraw = AncillaDrawing;
         ModHost.Items.AncillaAfterDraw = AncillaDrawn;
@@ -222,7 +222,7 @@ internal static class LookRunner
         var a = ActorTable.At(k);
         if (a == null)
             return;
-        var look = a.ActiveLook;
+        var look = a.ActiveLook ?? ArrowFlightLook.For(a as Sprite);
         bool scaled = a.IsScaled, painted = TraitRunner.Colors(k) && a.State is (SpriteState)6 or (SpriteState)9 or (SpriteState)10 or (SpriteState)11;   // (not its flames, its splash)
         if (look == null && !scaled && !painted)
             return;

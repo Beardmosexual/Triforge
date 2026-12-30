@@ -85,10 +85,15 @@ internal sealed class EnemyAttackPlanEditor : Grid
         var repeats = _window.Number(plan.Loops, 0, 99, v => { Plan.Loops = v; Changed(); }); repeats.Name = "AttackPlanLoops";
         Setting(2, Field("Cycles (0 = repeat)", repeats));
         var take = new CheckBox { Name = "AttackPlanControlsActor", Content = "Control enemy movement", IsChecked = plan.ControlsActor };
-        take.IsCheckedChanged += (_, _) => { Plan.ControlsActor = take.IsChecked == true; Changed(); };
+        var movementHint = new TextBlock { Name = "AttackPlanMovementHint", FontSize = 11, TextWrapping = TextWrapping.Wrap };
+        void MovementHint() => movementHint.Text = take.IsChecked == true
+            ? "Holds the enemy in place except for lunges. Its normal AI is paused."
+            : "Keeps the enemy's normal movement, animations and attacks.";
+        MovementHint();
+        take.IsCheckedChanged += (_, _) => { Plan.ControlsActor = take.IsChecked == true; MovementHint(); Changed(); };
         var wait = new CheckBox { Name = "AttackPlanWait", Content = "Wait for plan to finish", IsChecked = numbers[1] != 0 };
         wait.IsCheckedChanged += (_, _) => { numbers[1] = wait.IsChecked == true ? 1 : 0; Changed(false); };
-        var controlSettings = new StackPanel { Children = { take } };
+        var controlSettings = new StackPanel { Spacing = 3, Children = { take, movementHint } };
         if (!definition) controlSettings.Children.Add(wait);
         Setting(3, controlSettings);
         Setting(4, Field("Range (0 = any)", _window.Number(plan.Range, 0, 4096, v => { Plan.Range = v; Changed(); })));
@@ -100,6 +105,7 @@ internal sealed class EnemyAttackPlanEditor : Grid
         {
             var made = EnemyAttackPlan.Preset(preset.SelectedIndex);
             Plan.Phases = made.Phases; Plan.Name = made.Name; _name.Text = made.Name; _selected = 0;
+            Plan.ControlsActor = made.ControlsActor; take.IsChecked = made.ControlsActor; MovementHint();
             Changed(); BuildFields();
         });
         top.Children.Add(use);

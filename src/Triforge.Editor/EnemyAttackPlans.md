@@ -27,6 +27,8 @@ Planned bullets use their visible circles as hit areas and pass through scenery.
 
 Choose a native projectile to reuse the existing game attack. These retain their own motion, damage and collision after launch. The preview draws their initial flight paths as hollow circles and does not count native hits. Actual behavior and available sprite slots are checked in Test play. Native volleys have at most 16 shots.
 
+Native enemy arrows point along their actual flight vector at any angle. Their native art, colors, wall impacts and shield response are retained. Custom projectile looks keep their own rendering.
+
 ## Melee phases
 
 | Pattern | Controls |
@@ -41,6 +43,8 @@ A melee phase can damage the player once. Player invulnerability and dungeon flo
 ## Enemy control and game state
 
 With **Control enemy movement** checked, the plan owns movement and attacks while running. The enemy remains vulnerable to the player's attacks. Uncheck it to add projectile, sweep, thrust or slam phases alongside the enemy's current AI and attacks.
+
+The projectile presets leave this unchecked so guards keep their native movement and animations. Melee and mixed presets enable it for lunges. Applying a preset also sets this option; existing saved plans retain their choice. For an older projectile plan that holds its guard still, uncheck **Control enemy movement**. Projectile tracking no longer turns a held guard to follow every change in firing angle.
 
 **Range** gates phase progression; 0 means any distance. Existing bullets continue travelling when the player leaves the range. Holding actors pauses the plan. A new plan replaces that enemy's previous scripted attack. **Stop enemy attack plan** clears its bullets and owned native shots and restores its previous movement and appearance. **Restore enemy control** also restores the other event-authored appearance and palette overrides.
 

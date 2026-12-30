@@ -99,7 +99,9 @@ internal sealed partial class MapEventRunner
                 sim.Advance(x, y, px, py, facing, runPhase);
                 if (runPhase && sim.Plan.ControlsActor)
                 {
-                    if (!sim.SequenceDone && sim.Current.Kind != AttackPhaseKind.Rest)
+                    // Projectile aim belongs to the shot; do not spin the enemy through four poses
+                    // every time tracking or a spiral crosses a cardinal boundary.
+                    if (!sim.SequenceDone && sim.Current.Kind == AttackPhaseKind.Melee)
                         actor.Facing = Math.Abs(Math.Cos(sim.Angle * Math.PI / 180)) >= Math.Abs(Math.Sin(sim.Angle * Math.PI / 180))
                             ? Math.Cos(sim.Angle * Math.PI / 180) >= 0 ? Facing.Right : Facing.Left
                             : Math.Sin(sim.Angle * Math.PI / 180) >= 0 ? Facing.Down : Facing.Up;

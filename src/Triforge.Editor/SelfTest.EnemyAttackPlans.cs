@@ -24,6 +24,12 @@ internal static partial class SelfTest
             var preset = EnemyAttackPlan.Preset(i);
             Check(preset.Problem() == null && EnemyAttackPlan.Read(preset.ToJson(), out var back, out _) && back.ToJson() == preset.ToJson(), "preset roundtrip: " + preset.Name);
         }
+        Check(!EnemyAttackPlan.Preset(0).ControlsActor && !EnemyAttackPlan.Preset(1).ControlsActor
+            && EnemyAttackPlan.Preset(2).ControlsActor && EnemyAttackPlan.Preset(3).ControlsActor,
+            "projectile presets keep normal movement; lunge presets own movement");
+        var heldPlan = EnemyAttackPlan.Preset(1); heldPlan.ControlsActor = true;
+        Check(EnemyAttackPlan.Read(heldPlan.ToJson(), out var heldBack, out _) && heldBack.ControlsActor,
+            "existing explicit movement ownership survives save and reopen");
         Check(!EnemyAttackPlan.Read("{broken", out _, out _) && !EnemyAttackPlan.Read("null", out _, out _), "malformed plans fail without creating a fallback attack");
         var invalid = EnemyAttackPlan.Preset(0); invalid.Phases[0].Count = 65;
         Check(invalid.Problem() != null, "oversized formations rejected");
@@ -81,6 +87,13 @@ internal static partial class SelfTest
         w.TestCommandWindow = win =>
         {
             win.Show(); Dispatcher.UIThread.RunJobs();
+            var movement = win.GetVisualDescendants().OfType<CheckBox>().Single(c => c.Name == "AttackPlanControlsActor");
+            var presets = win.GetVisualDescendants().OfType<ComboBox>().Single(c => c.Name == "AttackPlanPreset");
+            presets.SelectedIndex = 2; Click(win, "AttackPlanUsePreset");
+            Check(movement.IsChecked == true, "using a lunge preset enables required movement ownership");
+            presets.SelectedIndex = 0; Click(win, "AttackPlanUsePreset");
+            Check(movement.IsChecked == false && win.GetVisualDescendants().OfType<TextBlock>().Single(c => c.Name == "AttackPlanMovementHint").Text.Contains("normal movement"),
+                "using a projectile preset restores normal movement with visible explanation");
             var list = win.GetVisualDescendants().OfType<ListBox>().Single(c => c.Name == "AttackPhaseList");
             int before = list.ItemCount;
             Click(win, "AttackAddMelee"); Dispatcher.UIThread.RunJobs();
@@ -182,6 +195,8 @@ internal static partial class SelfTest
             var held = runner.TestAttackPlan(actor); Game.Actors.AreHeld = true; Frame(20);
             Check(runner.TestAttackPlan(actor) == held, "holding actors pauses the attack plan and its bullets");
             Game.Actors.AreHeld = false;
+            actor.Facing = Facing.Left; Frame(10);
+            Check(actor.Facing == Facing.Left, "projectile aim does not force a held enemy through cardinal body poses");
             Run(Stop());
             Check(runner.TestAttackPlan(actor) == null && actor.Behavior == previous && actor.Look == look, "stop clears planned bullets and restores previous control and art");
             var rings = One(new() { Formation = AttackFormation.Ring, Count = 12, Windup = 12, Duration = 90, Interval = 18, Speed = 32, Life = 120, Damage = 0 });
@@ -235,6 +250,89 @@ internal static partial class SelfTest
             Check(runner.Switch(734) && !runner.Busy, "long finite plans are treated as deliberate waits instead of stuck events");
             Run(Play(dense)); Frame(18); actor.Remove(); Frame(2);
             Check(runner.TestAttackPlan(actor) == null, "owner death or removal clears its attack plan");
+            runner.Use(new EventBook()); Frame(2);
+            foreach (var s in Game.Actors.Sprites.ToArray()) s.Remove();
+            Game.Link.X = BG2HOFS_copy2 + 24; Game.Link.Y = BG2VOFS_copy2 + 184;
+            var vectors = new (int X, int Y)[] { (48, 13), (37, 29), (13, 48), (-13, 48), (-48, 13), (-48, -13), (-13, -48), (13, -48), (48, -13) };
+            int arrowX = BG2HOFS_copy2 + 128, arrowY = BG2VOFS_copy2 + 112;
+            for (int n = 0; n < vectors.Length; n++)
+            {
+                var v = vectors[n];
+                var arrow = Game.Projectiles[ProjectileId.Arrow].Spawn(arrowX, arrowY, s =>
+                {
+                    s.VelocityX = v.X; s.VelocityY = v.Y; s.FaceMovement(); s.Floor = Game.Link.Floor;
+                    sprite_E[s.Slot] = 1; // open-flight rendering fixture; native collision is not changed by the look
+                });
+                Frame(3);
+                double heading = Math.Atan2(v.Y, v.X) * 180 / Math.PI;
+                var rotated = ZeldaRtl.Env.ppu.extObjs.Where(o => o.Style != null).ToArray();
+                var drawn = Capture($"arrow-flight-{n + 1:00}");
+                ZeldaRtl.Env.ppu.extObjs.RemoveAll(o => o.Style != null);
+                var behind = Capture($"arrow-background-{n + 1:00}");
+                ZeldaRtl.Env.ppu.extObjs.AddRange(rotated);
+                var pixels = Enumerable.Range(0, drawn.Length).Where(i => drawn[i] != behind[i]).Select(i => (X: (double)(i % 256), Y: (double)(i / 256))).ToArray();
+                double axis = 0;
+                if (pixels.Length > 0)
+                {
+                    double cx = pixels.Average(p => p.X), cy = pixels.Average(p => p.Y);
+                    double xx = pixels.Sum(p => (p.X - cx) * (p.X - cx)), yy = pixels.Sum(p => (p.Y - cy) * (p.Y - cy)), xy = pixels.Sum(p => (p.X - cx) * (p.Y - cy));
+                    axis = Math.Atan2(2 * xy, xx - yy) / 2;
+                }
+                Check(arrow.IsAlive && ArrowFlightLook.For(arrow) is { } flight && Math.Abs(flight.Heading - heading) < 0.01
+                    && pixels.Length > 8 && Math.Abs(Math.Cos(axis - heading * Math.PI / 180)) > 0.96,
+                    $"native arrow pixels align with flight at {heading:0.0} degrees");
+                int ax = arrow.X, ay = arrow.Y; Frame(8);
+                Check(Math.Abs(arrow.X - ax - v.X / 2.0) <= 1 && Math.Abs(arrow.Y - ay - v.Y / 2.0) <= 1,
+                    $"rotated arrow retains native movement at {heading:0.0} degrees");
+                if (n == 0)
+                {
+                    arrow.VelocityX = -48; arrow.VelocityY = 13; arrow.FaceMovement(); Frame();
+                    Check(ArrowFlightLook.For(arrow) is { } turned && Math.Abs(turned.Heading - Math.Atan2(13, -48) * 180 / Math.PI) < 0.01,
+                        "an arrow changing velocity follows its new flight angle");
+                }
+                if (n == 1)
+                {
+                    arrow.Timer = 48; sprite_A[arrow.Slot] = 2; Frame(8);
+                    Check(ArrowFlightLook.For(arrow) is { } stuck && Math.Abs(stuck.Heading - heading) < 0.01,
+                        "wall impact animation keeps the incoming angle during native wobble");
+                    arrow.Look = new Look(new ModImage(2, 2, Enumerable.Repeat(0xffffffffu, 4).ToArray()));
+                    Check(ArrowFlightLook.For(arrow) == null, "custom arrow artwork keeps ownership of its rendering");
+                    arrow.Look = null; sprite_state[arrow.Slot] = 6;
+                    Check(ArrowFlightLook.For(arrow) == null, "deflected arrows use their native falling and spinning animation");
+                }
+                arrow.Remove(); Frame();
+            }
+            bool cardinal = true;
+            foreach (var v in new (int X, int Y)[] { (48, 0), (0, 48), (-48, 0), (0, -48) })
+            {
+                var arrow = Game.Projectiles[ProjectileId.Arrow].Spawn(arrowX, arrowY, s =>
+                {
+                    s.VelocityX = v.X; s.VelocityY = v.Y; s.FaceMovement(); s.Floor = Game.Link.Floor; sprite_E[s.Slot] = 1;
+                });
+                Frame(2); cardinal &= arrow.IsAlive && ArrowFlightLook.For(arrow) == null; arrow.Remove(); Frame();
+            }
+            Check(cardinal, "arrows already pointing along their flight retain the unchanged native drawing path");
+            runner.Use(new EventBook { Events =
+            {
+                new() { Id = 1, Name = "Arrow controller", Map = "area:2C", Pages = new() { controller } },
+                new() { Id = 2, Name = "Blue archer", Map = "area:2C", X = 16, Y = 24, Pages = new() { new() { Trigger = EventTrigger.Call, Sprite = (int)EnemyId.BlueArcher, GameBehavior = true } } },
+            } }); Frame(12);
+            actor = runner.LookOf(2); actor.Facing = Facing.Right; actor.AiState = 1; actor.Timer = 100;
+            var mobile = EnemyAttackPlan.Preset(1); mobile.Loops = 1; mobile.Range = 0;
+            mobile.Phases = new() { new() { Name = "Arrow fan", Shot = (int)ProjectileId.Arrow, Formation = AttackFormation.Fan, Count = 3,
+                Aim = AttackAim.Fixed, Angle = -24, Arc = 50, Windup = 5, Duration = 90, Interval = 24, Recovery = 0, Life = 60 } };
+            Run(Play(mobile));
+            var places = new HashSet<(int, int)>(); var nativeFrames = new HashSet<int>();
+            bool ownArt = true;
+            for (int f = 0; f < 55; f++)
+            {
+                Frame(); places.Add((actor.X, actor.Y)); nativeFrames.Add(actor.Frame); ownArt &= actor.ActiveLook == null;
+                if (f == 24) Capture("native-archer-arrow-fan");
+            }
+            Check(ownArt && places.Count > 5 && nativeFrames.Count > 1,
+                "blue archer keeps its native walking animation and movement while firing an authored fan");
+            Run(Stop());
+            Check(actor.ActiveLook == null && actor.Behavior == null, "stopping the mobile arrow plan leaves native guard behavior and art intact");
         }
         finally { Game.Actors.AreHeld = false; runner.Use(new EventBook()); ZeldaRtl.RestoreState(snapshot); }
         return results;

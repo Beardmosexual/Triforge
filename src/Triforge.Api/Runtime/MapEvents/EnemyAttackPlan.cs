@@ -58,7 +58,8 @@ public sealed class EnemyAttackPlan
         var lunge = new EnemyAttackPhase { Kind = AttackPhaseKind.Melee, Name = "Lunge", Melee = MeleePattern.Lunge, Windup = 36, Duration = 20, Recovery = 42, Reach = 24, Travel = 72, Width = 14, Damage = 8 };
         var slam = new EnemyAttackPhase { Kind = AttackPhaseKind.Melee, Name = "Ground slam", Melee = MeleePattern.Slam, Windup = 48, Duration = 8, Recovery = 54, Reach = 52, Damage = 8 };
         var rest = new EnemyAttackPhase { Kind = AttackPhaseKind.Rest, Name = "Recovery", Windup = 0, Duration = 48, Recovery = 0 };
-        return new EnemyAttackPlan { Name = PresetNames[Math.Clamp(preset, 0, 3)], Phases = preset switch
+        preset = Math.Clamp(preset, 0, 3);
+        return new EnemyAttackPlan { Name = PresetNames[preset], ControlsActor = preset >= 2, Phases = preset switch
         {
             1 => new() { fan, ring, rest }, 2 => new() { sweep, lunge, slam, rest }, 3 => new() { fan, sweep, spiral, lunge, rest }, _ => new() { spiral, rest },
         } };
