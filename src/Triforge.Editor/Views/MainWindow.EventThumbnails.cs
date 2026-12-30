@@ -174,7 +174,7 @@ public sealed partial class MainWindow
             _portraitLoads[id] = task = id >= 0x10000 ? SpritePicture(id & 255, (id - 0x10000) >> 8) : SpritePicture(id);
         try { await task; target.InvalidateVisual(); }
         catch (Exception e) { System.Diagnostics.Debug.WriteLine(e); }
-        finally { _portraitLoads.Remove(id); }
+        finally { if (_portraitLoads.GetValueOrDefault(id) == task) _portraitLoads.Remove(id); }
     }
 
     private sealed class TriggerTile : Control

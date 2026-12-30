@@ -61,6 +61,13 @@ internal static partial class SelfTest
             var pink = Preview(sprite, variantId);
             Check(pink != null && ColorCount(pink, 255, 0, 255) > 20, "a native-art variant displays its own palette");
             Check(Pixels(Preview(sprite)).SequenceEqual(nativePixels), "the variant palette never leaks into its base enemy");
+            Edit(() => model.All.Single(s => s.Id == sprite).Colors = Enumerable.Repeat(0x03e0, 15).ToArray());
+            Check(ColorCount(Preview(sprite), 0, 255, 0) > 20, "editing a base enemy's palette updates its preview too");
+            Check(ColorCount(Preview(sprite, variantId), 255, 0, 255) > 20, "a variant's own palette takes precedence over the edited base palette");
+            Edit(() => Variant().Colors = null);
+            Check(ColorCount(Preview(sprite, variantId), 0, 255, 0) > 20, "a variant without its own palette inherits the base enemy's colours");
+            Pump(w.UndoStep(true)); Pump(w.UndoStep(true)); Settle();
+            Check(Pixels(Preview(sprite)).SequenceEqual(nativePixels), "Undo restores the original base appearance without a stale cached recolour");
             Edit(() => Variant().Size = 200);
             var large = Preview(sprite, variantId);
             Check(large.PixelSize.Width == pink.PixelSize.Width * 2 && large.PixelSize.Height == pink.PixelSize.Height * 2,

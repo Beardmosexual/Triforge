@@ -121,7 +121,7 @@ public sealed partial class MainWindow
     {
         _spritePreviewGeneration++;
         _spritePreviews.Clear(); _spritePreviewLoads.Clear();
-        _spritePictures.Clear(); _picturesAsked.Clear();
+        _spritePictures.Clear(); _portraitLoads.Clear(); _picturesAsked.Clear();
         BuildPalette();
         ShowMarkers();
     }
