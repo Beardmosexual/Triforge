@@ -31,7 +31,7 @@ public sealed partial class DatabaseWindow
         new("Bosses", "Characters", new[] { ActorKind.Boss }, "The dungeons' guardians and their parts"),
         new("People", "Characters", new[] { ActorKind.Npc }, "People and animals of the world"),
         new("Traps", "Characters", new[] { ActorKind.Hazard }, "Sparks, rollers, laser eyes, spike blocks..."),
-        new("Items", "Things", null, "Link's items: the magic they take, the swords' damage"),
+        new("Items", "Things", null, "Create inventory items, place them in chests, and tune the game’s items"),
         new("Drops", "Things", null, "What defeated enemies leave: the game's seven prize packs"),
         new("Shops", "Things", null, "What the shops sell, and at what price"),
         new("Dungeons", "World", null, "The dungeons: their boss, their reward, their rooms"),

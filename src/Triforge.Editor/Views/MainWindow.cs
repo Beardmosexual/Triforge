@@ -159,6 +159,7 @@ public sealed partial class MainWindow : Window
         _map.CellPressed += MapPressed;
         _map.CellDragged += MapDragged;
         _map.CellReleased += MapReleased;
+        EnableKitDrops();
         _search.TextChanged += (_, _) => SearchChanged();
 
         // the map alone on the right (RPG Maker's): only the views that belong to the map over it
@@ -1205,6 +1206,7 @@ public sealed partial class MainWindow : Window
         _sets ??= await SpriteSetsModel.Load();
         var step = Begin("Change the database", new[] { "db", "texts", "props", "tables", "rmall", "book", "world" }, MapNode.None);
         var w = new DatabaseWindow(_sheets, _sprites, _link, _sets, _data.Name);
+        w.CanPlaceInventoryChest = CanEditEvents && _openEventWindow == null;
         var places = SpritePlaces();
         w.UseWhere(t => places.TryGetValue(t, out var l) ? l : new List<SpritePlace>());
         w.UseWorld(DungeonRooms);
@@ -1236,6 +1238,7 @@ public sealed partial class MainWindow : Window
         if (w.Ok && step.Before.Count > 0 && _open != null) { foreach (var k in _drawn.Keys.ToList()) if (k != (_open.Kind, _open.Id)) _drawn.Remove(k); }
         ShowTitle();
         UpdateButtons();
+        if (w.Ok && w.InventoryChestReward > 0) await ArmInventoryChest(w.InventoryChestReward);
     }
 
     /// <summary>

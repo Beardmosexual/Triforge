@@ -403,7 +403,7 @@ public class PixelGrid : Control
     }
 
     /// <summary>The cell at a point of the control (clamped inside the picture when <paramref name="clamp"/>).</summary>
-    private PixelPoint? CellAt(Point p, bool clamp = false)
+    internal PixelPoint? CellAt(Point p, bool clamp = false)
     {
         if (_bitmap == null) return null;
         int x = (int)Math.Floor(p.X / (_cell * _zoom)), y = (int)Math.Floor(p.Y / (_cell * _zoom));

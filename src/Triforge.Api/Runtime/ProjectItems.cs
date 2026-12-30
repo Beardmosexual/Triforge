@@ -39,7 +39,7 @@ internal static class ProjectItems
         {
             try { if (IconFile != null && File.Exists(IconFile)) return ModImage.Load(IconFile, 16, 16); }
             catch (Exception e) { Game.Log.Write("database", $"{IconFile}: icon not read ({e.Message})"); }
-            return new ModImage(16, 16, new uint[256]);
+            return new ModImage(16, 16, DefaultIconPixels());
         }
 
         public override void Use(ItemUse use)
@@ -59,6 +59,19 @@ internal static class ProjectItems
 
     private static readonly ProjectOwner s_owner = new();
     private static readonly Dictionary<int, Item> s_items = new();
+
+    internal static uint[] DefaultIconPixels()
+    {
+        var icon = new uint[16 * 16];
+        for (int y = 2; y < 14; y++)
+            for (int x = 2; x < 14; x++)
+            {
+                int edge = Math.Abs(x * 2 - 15) + Math.Abs(y * 2 - 15);
+                if (edge <= 12)
+                    icon[y * 16 + x] = edge == 12 ? 0xff35445eu : y < 7 ? 0xfface7ffu : 0xff54b2eau;
+            }
+        return icon;
+    }
 
     /// <summary>The project's items registered (once: a second game data's items are added to them).</summary>
     public static int Use(IEnumerable<Item> items)

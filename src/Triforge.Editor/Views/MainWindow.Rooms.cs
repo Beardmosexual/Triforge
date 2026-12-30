@@ -646,6 +646,13 @@ public sealed partial class MainWindow
         return true;
     });
 
+    private bool RoomPropAvailable(RoomShape shape, bool torch)
+    {
+        if (shape.Blocks.Count + shape.Torches.Count >= kMaxBlocksAndTorches) return false;
+        if (_ro.IsExtra(_open.Id)) return true;
+        return torch ? _ro.FreeTorches >= RoomObjects.TorchPlacesNeeded(shape.Torches.Count, shape.Torches.Count + 1) : _ro.FreeBlocks > 0;
+    }
+
     private void AddBlockOrTorch(bool torch, PixelPoint at) => RoomChange(w =>
     {
         ushort place = (ushort)((Math.Clamp(at.Y, 0, 62) * 64 + Math.Clamp(at.X, 0, 62)) * 2);

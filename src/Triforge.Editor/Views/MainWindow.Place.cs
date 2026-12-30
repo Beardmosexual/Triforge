@@ -22,7 +22,7 @@ namespace Triforge.Editor.Views;
 public sealed partial class MainWindow
 {
     /// <summary>A thing put by a click (not tiles): what it is and its value (a sprite's type, a secret's code...).</summary>
-    public enum PlaceKind { Sprite, Secret, Entrance, Hole, WayOut, Script, Chest, Pot, Block, Torch, Grave, Whirlpool, Flute }
+    public enum PlaceKind { Sprite, Secret, Entrance, Hole, WayOut, Script, Chest, Pot, Block, Torch, Grave, Whirlpool, Flute, RewardChest, InventoryChest, DungeonTrap }
 
     public sealed record PlaceBrush(PlaceKind Kind, int Value, string Name);
 
@@ -59,6 +59,7 @@ public sealed partial class MainWindow
         bool area = OpenPaints, field = _open.Kind == MapKind.Field;
 
         bool events = _layer == EditLayer.Events;
+        if (room && CanEditEvents && find.Length == 0) _paletteHost.Children.Add(DungeonKit());
         _search.Watermark = events && !_eventCatalog ? "Find an event on this map…" : "Find tiles and objects…";
         if (events)
         {
@@ -183,8 +184,7 @@ public sealed partial class MainWindow
             }
             AddFamily(kOtherStyles, Color.Parse("#8a7a6a"), _pieces.Where(p => !p.Here && PieceMatches(p, find)).Select(p => (Control)PieceButton(p)).ToList(), closedFirst: true);
             var shape = _ro.Get(_open.Id);
-            int slots = shape.Blocks.Count + shape.Torches.Count;
-            int torchNeed = RoomObjects.TorchPlacesNeeded(shape.Torches.Count, shape.Torches.Count + 1);
+            bool extraRoom = _ro.IsExtra(_open.Id);
             var things = new List<Control>();
             if (Matches("Door", find))
             {
@@ -200,8 +200,8 @@ public sealed partial class MainWindow
             }
             Thing(PlaceKind.Chest, Ui.Chest, Ui.KindThing, "Chest (five rupees in it: double click it to change)", true);
             Thing(PlaceKind.Pot, Ui.Pot, Ui.KindThing, "Pot (nothing in it: double click it to change)", true);
-            Thing(PlaceKind.Block, Ui.Block, Ui.KindThing, $"Pushable block ({_ro.FreeBlocks} free in the game)", _ro.FreeBlocks > 0 && slots < kMaxBlocksAndTorches);
-            Thing(PlaceKind.Torch, Ui.Torch, Ui.KindThing, $"Torch ({_ro.FreeTorches} free in the game)", _ro.FreeTorches >= torchNeed && slots < kMaxBlocksAndTorches);
+            Thing(PlaceKind.Block, Ui.Block, Ui.KindThing, extraRoom ? "Pushable block" : $"Pushable block ({_ro.FreeBlocks} free in the game)", RoomPropAvailable(shape, torch: false));
+            Thing(PlaceKind.Torch, Ui.Torch, Ui.KindThing, extraRoom ? "Torch" : $"Torch ({_ro.FreeTorches} free in the game)", RoomPropAvailable(shape, torch: true));
             AddFamily("Doors & things", Ui.KindEntrance, things);
         }
         else if (room)
@@ -772,6 +772,20 @@ public sealed partial class MainWindow
         if (!CanEditEvents && b.Kind is not PlaceKind.Block and not PlaceKind.Torch) return;
         bool room = InRoomObjects;
         var ec = EventCell(c);
+        if (b.Kind is PlaceKind.InventoryChest or PlaceKind.RewardChest)
+        {
+            await PlaceRewardChest(b, ec);
+            return;
+        }
+        if (b.Kind == PlaceKind.DungeonTrap)
+        {
+            if (!room || !KitTileIsFree(ec) || (b.Value != (int)TrapKind.RollingBalls && b.Value != (int)TrapKind.RoomCannons)) return;
+            if (RoomTrapCount() >= 8)
+            {
+                _state.Text = "This room already uses all eight trap slots.";
+                return;
+            }
+        }
         if (b.Kind == PlaceKind.Script && b.Value is -1 or -2 or -3) { PlaceStoryDraft(ec.X, ec.Y, b.Value); return; }
         if (b.Kind == PlaceKind.Script && b.Value >= 0) { CampaignAction = PlaceEventPreset(b, ec); await CampaignAction; return; }
         int id = _open.Id;
@@ -807,6 +821,12 @@ public sealed partial class MainWindow
         Func<object> make = b.Kind switch
         {
             PlaceKind.Sprite when room => () => { var (t, v) = SpriteOfBrush(b.Value); var s = new RmSprite((byte)(ec.Y & 31), (byte)(ec.X & 31), (byte)t) { Variant = v }; SetRoomSpritesOf(l => l.Add(s)); return s; },
+            PlaceKind.DungeonTrap when room => () =>
+            {
+                var trap = new RmSprite((byte)(ec.Y & 31), (byte)(0xe0 | (ec.X & 31)), (byte)b.Value);
+                SetRoomSpritesOf(sprites => sprites.Add(trap));
+                return trap;
+            },
             PlaceKind.Sprite when id < 0x90 => () => { var (t, v) = SpriteOfBrush(b.Value); var s = new OverworldSprite(ec.X, ec.Y, t) { Variant = v }; SetSpritesOf(l => l.Add(s)); return s; },
             PlaceKind.Secret when room => () => HideInRoom(c, b.Value),
             PlaceKind.Secret when field || id < 0x80 => () => Hide(ec.X, ec.Y, b.Value),
