@@ -170,6 +170,7 @@ public sealed partial class RoomRegistry
     {
         RoomFrame.Rooms.Remove(room);
         RoomStore.StandFor.Remove(room);
+        RoomLinks.Set(room, null);
         TileRegistry.Instance.PiecesChanged(room, false);
         if (s_rooms.Remove(room))
             Rebuild();

@@ -202,13 +202,13 @@ public sealed class Spot : IPlaced
     /// <summary>Where it is, x (world pixels, its top left). Set: it is moved there.</summary>
     public int X
     {
-        get => Room is { } r ? RoomRegistry.Instance.WorldX(ZeldaGame.RoomStore.Played((int)r), PlaceX) : PlaceX;
+        get => Room is { } r ? RoomRegistry.Instance.WorldX(RoomLinks.Played((int)r), PlaceX) : PlaceX;
         set => PlaceX += value - X;
     }
     /// <summary>Where it is, y.</summary>
     public int Y
     {
-        get => Room is { } r ? RoomRegistry.Instance.WorldY(ZeldaGame.RoomStore.Played((int)r), PlaceY) : PlaceY;
+        get => Room is { } r ? RoomRegistry.Instance.WorldY(RoomLinks.Played((int)r), PlaceY) : PlaceY;
         set => PlaceY += value - Y;
     }
     /// <summary>Its height above the ground: none.</summary>

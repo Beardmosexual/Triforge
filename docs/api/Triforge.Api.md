@@ -16702,6 +16702,7 @@ A room of a building, a cave or a dungeon: what the game loads for it (its [Room
 | `RoomDefinition Original { get; }` | The game's own room (a copy). |
 | `PropertyBag Properties { get; }` | The mods' own data on this object, by key (see [PropertyKey](#propertykey-t)). |
 | `Scoring Scoring { get; set; }` | How the room is scored, one with [Room.Types](#room): counted from its start until it is won; null: it is not. |
+| `RoomId? ShowsWhatIsPutIn { get; set; }` | The room whose things put there by mods show in this mod's room too, for a room that is another one under a number of its own, such as a copy of it in a joined floor: the tiles, looks and pictures of [WorldRegistry.Tiles](#worldregistry), the Tiled maps, the spots and the puzzles, at the same places. What is there already comes along, and so does what is put there later. Only that: chests, keys, doors, flags and saves stay this room's own. [Room.StandsFor](#room) does this by itself, and shares those too. Null: only its own. `var mine = Game.World.Rooms[(RoomId)0x240]; mine.Set(Game.World.Rooms[RoomId.Sanctuary].Original); mine.ShowsWhatIsPutIn = RoomId.Sanctuary;` |
 | `IReadOnlyList<RoomSprite> Sprites { get; }` | The sprites the room starts with (a copy). |
 | `RoomId? StandsFor { get; set; }` | The game's room this mod's room is: the same one drawn another way, put elsewhere or joined with others. Null: a room of its own. Everything takes it for that one. What is done in it is done in that room, both ways: chests, keys, doors, pots, enemies beaten, the boss, what the map shows. What the game does by a room's number happens in it too: its people, its way out, its special places. And [WorldRegistry.Room](#worldregistry), the events, the items' sources, the shops and the sprites' colors name that room: a randomizer or a tracker works in it with nothing to change. The room itself is [WorldRegistry.LoadedRoom](#worldregistry). Its chests, its sprites and its first four doors go in the order the game's room has them. `// Kakariko's tavern a second time, its walls and floor to change as one likes: its chest is the same one var game = Game.World.Rooms[RoomId.KakarikoTavernAndInn]; var mine = Game.World.Rooms[(RoomId)0x240]; mine.Set(game.Original); mine.StandsFor = game.Id;` |
 | `RoomTypeList Types { get; }` | What kind of room it is, one type or several mixed (`Game.RoomTypes`, [ModContext.AddRoomType](#modcontext)); of rooms joined into one, the top left one's. |
@@ -18311,7 +18312,7 @@ One of the things of the room Link is in, told apart from the others of its kind
 | `string Id { get; }` | Its id, for good: its kind, its room and its place there ("block 12:20,30"), on the lower level with ",1" after it ("plate 12:20,30,1"). [RoomRegistry.FindThing](#roomregistry) finds it again. |
 | `bool IsHere { get; }` | It is in the room Link is in now. |
 | `int Layer { get; }` | The level it is on in a room with two, one over the other: 0 the upper one, 1 the lower one (as [IPlaced.Floor](#iplaced)). |
-| `RoomId Room { get; }` | The room it belongs to. |
+| `RoomId Room { get; }` | The room it belongs to: the one that room is, when another mod plays it under a number of its own ([Room.ShowsWhatIsPutIn](#room)). |
 | `virtual int X { get; }` | Where it is now, x (world pixels, its top left). |
 | `virtual int Y { get; }` | Where it is now, y. |
 

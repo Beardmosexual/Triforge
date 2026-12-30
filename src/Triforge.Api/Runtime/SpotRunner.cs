@@ -149,7 +149,7 @@ internal static class SpotRunner
     {
         var w = WorldRegistry.Instance;
         if (s.Room is { } room)
-            return w.IsIndoors && (w.Room == room || w.LoadedRoom == room || w.BigRoom is { } big && big.Parts.Any(p => p.Room.Id == room));
+            return w.IsIndoors && (w.Room == room || RoomLinks.IsIn((int)room, w.LoadedRoomNumber) || w.BigRoom is { } big && big.Parts.Any(p => RoomLinks.IsIn((int)room, p.Room.Number)));
         return !w.IsIndoors && w.ModWorld == s.World && (s.World != null || s.DarkWorld == ((overworld_screen_index & 0x40) != 0));
     }
 
