@@ -119,7 +119,7 @@ public sealed partial class MainWindow
     internal Task<bool> TestHere(PixelPoint? at = null) => _open == null || _openPicture == null ? Task.FromResult(false) : RunTest(at, false);
 
     // the copy made in the background, then the game started
-    private async Task<bool> RunTest(PixelPoint? at, bool fromStart, MapNode testRoom = null)
+    private async Task<bool> RunTest(PixelPoint? at, bool fromStart, MapNode testRoom = null, Func<bool> continueTest = null)
     {
         if (_testMaking) return false;
         string exe = Path.Combine(GameFolder, OperatingSystem.IsWindows() ? "Triforge.exe" : "Triforge");
@@ -137,10 +137,12 @@ public sealed partial class MainWindow
         _state.Text = "Making the test (a copy of the game data with your changes)...";
         try
         {
+            if (BeforeTestCopy != null) await BeforeTestCopy();
             await PrepareTestAsync(TestRoot);
         }
         catch (Exception e) { _state.Text = "The test could not be made: " + e.Message; return false; }
         finally { _testMaking = false; _testRoom = null; }
+        if (continueTest?.Invoke() == false) { _state.Text = "Test cancelled. Continue editing."; return false; }
         var psi = new ProcessStartInfo(exe) { WorkingDirectory = GameFolder, UseShellExecute = false, RedirectStandardError = true };
         foreach (var a in TestArguments) psi.ArgumentList.Add(a);
         if (TestStart != null) { TestStart(psi); return true; }
@@ -296,6 +298,7 @@ public sealed partial class MainWindow
 
     // ---- the self test's hands
     internal Action<ProcessStartInfo> TestStart;
+    internal Func<Task> BeforeTestCopy;
     internal Action<string> TestReported;
     internal IReadOnlyList<string> TestArgs => TestArguments;
     internal PixelPoint? LastHover { get => _lastHover; set => _lastHover = value; }

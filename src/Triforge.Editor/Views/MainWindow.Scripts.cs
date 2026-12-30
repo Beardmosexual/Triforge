@@ -71,9 +71,23 @@ public sealed partial class MainWindow
         _scriptPage = 0;
         _eventDisclosures.Clear();
         _eventSettingsScroll = null;
+        _eventTestStart = NearbyEventStart(ev);
+        _eventTestStarted = false;
         var w = new EventWindow(EventTitle(ev), $"An event with commands - {ev.Map}", win => ScriptBody(win, ev));
+        _state.PropertyChanged += EventDraftStateChanged;
+        w.KeyDown += (_, e) => {
+            if (e.Key != Avalonia.Input.Key.F9) return;
+            EventDraftTestAction = RunEventDraftTest(w, ev); e.Handled = true;
+        };
+        w.Closed += (_, _) => {
+            _eventDraftTestGeneration++;
+            _state.PropertyChanged -= EventDraftStateChanged;
+            _eventMapPreview = null; _eventDraftReading = _eventTestLocation = null;
+            if (_eventTestStarted) StopTest();
+        };
         w.AcceptLabel = "Done";
         w.MinWidth = 950;
+        w.MinHeight = 680;
         w.OkCheck = WarnOnce(() => string.Join(" ", ev.Pages.Select((p, i) => Problems(p.Commands, $"Page {i + 1}", p.Trigger)).Where(x => x != null)));
         AskBeforeClosing(w);
         return w;
@@ -140,10 +154,10 @@ public sealed partial class MainWindow
         // the top: name, place, the pages' buttons
         int n = _open?.Kind == MapKind.Room ? 31 : _open != null && MapCatalog.IsLarge(_open.Id) ? 63 : 31, ny = n;
         if (_open?.Kind == MapKind.Field && _project.Map(_open.Id) is { } fm) { n = fm.Width - 1; ny = fm.Height - 1; }
-        var name = w.Text(ev.Name, v => ev.Name = v);
+        var name = w.Text(ev.Name, v => { ev.Name = v; w.SetTitle(EventTitle(ev), $"{StoryMap(ev.Map)?.Path ?? ev.Map} · tile {ev.X}, {ev.Y} · Edit this event, then return to the map."); });
         name.Width = 240;
-        var x = w.Number(ev.X, 0, n, v => ev.X = v); x.Width = 110;
-        var y = w.Number(ev.Y, 0, ny, v => ev.Y = v); y.Width = 110;
+        var x = w.Number(ev.X, 0, n, v => { ev.X = v; MoveDraftLocation(ev); }); x.Width = 110; x.Name = "EventDraftX";
+        var y = w.Number(ev.Y, 0, ny, v => { ev.Y = v; MoveDraftLocation(ev); }); y.Width = 110; y.Name = "EventDraftY";
         Control Label(string t) => new TextBlock { Text = t, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
         var place = new WrapPanel();
         foreach (var c in new[] { Label("Name"), name, Label("   X"), x, Label("  Y"), y }) { c.Margin = new Thickness(0, 0, 6, 0); place.Children.Add(c); }
@@ -225,7 +239,11 @@ public sealed partial class MainWindow
         Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (_eventSettingsScroll == leftScroll) leftScroll.Offset = scrollOffset; }, Avalonia.Threading.DispatcherPriority.Background);
 
         // the right: the commands
-        var right = Box("What happens · in order", CommandList(w, page.Commands, ev), fill: true);
+        var right = new DockPanel();
+        var context = EventDraftContext(w, ev, page);
+        DockPanel.SetDock(context, Dock.Top);
+        right.Children.Add(context);
+        right.Children.Add(Box("What happens · in order", CommandList(w, page.Commands, ev), fill: true));
         var body = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,14,*"), Margin = new Thickness(18, 0, 18, 0) };
         body.Children.Add(leftScroll);
         Grid.SetColumn(right, 2);
@@ -727,7 +745,7 @@ public sealed partial class MainWindow
         var d = new DockPanel();
         DockPanel.SetDock(buttons, Dock.Bottom);
         d.Children.Add(buttons);
-        d.Children.Add(new Border { CornerRadius = new CornerRadius(0), ClipToBounds = true, Child = list, MinHeight = 200 });
+        d.Children.Add(new Border { CornerRadius = new CornerRadius(0), ClipToBounds = true, Child = list, MinHeight = 60 });
         return d;
     }
 
