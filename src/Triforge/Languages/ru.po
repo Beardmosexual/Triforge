@@ -4184,6 +4184,130 @@ msgid "L3 or Tab: controls"
 msgstr "L3 или Tab: управление"
 
 #. the game
+msgid "Bow"
+msgstr "Лук"
+
+#. the game
+msgid "Bow and arrows"
+msgstr "Лук и стрелы"
+
+#. the game
+msgid "Bow and silver arrows"
+msgstr "Лук и серебряные стрелы"
+
+#. the game
+msgid "Boomerang"
+msgstr "Бумеранг"
+
+#. the game
+msgid "Magical boomerang"
+msgstr "Магический бумеранг"
+
+#. the game
+msgid "Hookshot"
+msgstr "Крюк-кошка"
+
+#. the game; a piece of the HUD, its name (options, Video, Move the HUD)
+msgid "Bombs"
+msgstr "Бомбы"
+
+#. the game
+msgid "Mushroom"
+msgstr "Гриб"
+
+#. the game
+msgid "Magic powder"
+msgstr "Магический порошок"
+
+#. the game
+msgid "Fire rod"
+msgstr "Огненный жезл"
+
+#. the game
+msgid "Ice rod"
+msgstr "Ледяной жезл"
+
+#. the game
+msgid "Bombos"
+msgstr "Бомбос"
+
+#. the game
+msgid "Ether"
+msgstr "Этер"
+
+#. the game
+msgid "Quake"
+msgstr "Квейк"
+
+#. the game
+msgid "Lamp"
+msgstr "Лампа"
+
+#. the game
+msgid "Magic hammer"
+msgstr "Магический молот"
+
+#. the game
+msgid "Shovel"
+msgstr "Лопата"
+
+#. the game
+msgid "Flute"
+msgstr "Флейта"
+
+#. the game
+msgid "Bug net"
+msgstr "Сачок"
+
+#. the game
+msgid "Book of Mudora"
+msgstr "Книга Мудоры"
+
+#. the game
+msgid "Cane of Somaria"
+msgstr "Трость Сомарии"
+
+#. the game
+msgid "Cane of Byrna"
+msgstr "Трость Бирны"
+
+#. the game
+msgid "Magic cape"
+msgstr "Магический плащ"
+
+#. the game
+msgid "Magic mirror"
+msgstr "Магическое зеркало"
+
+#. the game
+msgid "Empty bottle"
+msgstr "Пустая бутылка"
+
+#. the game
+msgid "Red potion"
+msgstr "Красное зелье"
+
+#. the game
+msgid "Green potion"
+msgstr "Зелёное зелье"
+
+#. the game
+msgid "Blue potion"
+msgstr "Синее зелье"
+
+#. the game
+msgid "Fairy"
+msgstr "Фея"
+
+#. the game
+msgid "Bee"
+msgstr "Пчела"
+
+#. the game
+msgid "Good bee"
+msgstr "Хорошая пчела"
+
+#. the game
 msgid "Zoom in"
 msgstr "Ближе"
 
@@ -5267,7 +5391,7 @@ msgstr "Все HD-эффекты"
 msgid "Your own choices"
 msgstr "Ваш собственный выбор"
 
-#. the lower screen (or the part under the game on a phone held upright): its page of items
+#. the lower screen (or the part under the game on a phone held upright): its page of items; the lower screen: the game's item menu there
 msgid "Items"
 msgstr "Предметы"
 
@@ -5275,9 +5399,65 @@ msgstr "Предметы"
 msgid "Map"
 msgstr "Карта"
 
-#. the lower screen: its page of the mods' menus, while none is chosen
-msgid "Menus"
-msgstr "Меню"
+#. the lower screen: the page with the menu the game opens with Start
+msgid "Start menu"
+msgstr "Меню Start"
+
+#. the lower screen: the game's item menu there
+msgid "Do"
+msgstr "Действия"
+
+#. the lower screen: the game's item menu there
+msgid "Pendants"
+msgstr "Кулоны"
+
+#. the lower screen: the game's item menu there
+msgid "Crystals"
+msgstr "Кристаллы"
+
+#. the lower screen: the game's item menu there
+msgid "Bottles"
+msgstr "Бутылки"
+
+#. the lower screen: the game's item menu there
+msgid "Equipment"
+msgstr "Снаряжение"
+
+#. the lower screen: the game's item menu there
+msgid "Dungeon"
+msgstr "Подземелье"
+
+#. the lower screen: the game's item menu there
+msgid "Pieces of heart"
+msgstr "Части сердца"
+
+#. the lower screen: the game's item menu there
+msgid "Nothing"
+msgstr "Пусто"
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Lift"
+msgstr "Поднять"
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Read"
+msgstr "Читать"
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Talk"
+msgstr "Говорить"
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Pull"
+msgstr "Тащить"
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Dash"
+msgstr "Бежать"
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Swim"
+msgstr "Плыть"
 
 #. the lower screen: the list of the mods' menus
 msgid "Which menu to show here?"
@@ -5322,10 +5502,6 @@ msgstr "Предмет"
 #. a piece of the HUD, its name (options, Video, Move the HUD)
 msgid "Rupees"
 msgstr "Рупии"
-
-#. a piece of the HUD, its name (options, Video, Move the HUD)
-msgid "Bombs"
-msgstr "Бомбы"
 
 #. a piece of the HUD, its name (options, Video, Move the HUD)
 msgid "Arrows"

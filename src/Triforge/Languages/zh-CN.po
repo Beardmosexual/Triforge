@@ -4184,6 +4184,130 @@ msgid "L3 or Tab: controls"
 msgstr "L3 或 Tab：操作说明"
 
 #. the game
+msgid "Bow"
+msgstr ""
+
+#. the game
+msgid "Bow and arrows"
+msgstr ""
+
+#. the game
+msgid "Bow and silver arrows"
+msgstr ""
+
+#. the game
+msgid "Boomerang"
+msgstr ""
+
+#. the game
+msgid "Magical boomerang"
+msgstr ""
+
+#. the game
+msgid "Hookshot"
+msgstr ""
+
+#. the game; a piece of the HUD, its name (options, Video, Move the HUD)
+msgid "Bombs"
+msgstr "炸弹"
+
+#. the game
+msgid "Mushroom"
+msgstr ""
+
+#. the game
+msgid "Magic powder"
+msgstr ""
+
+#. the game
+msgid "Fire rod"
+msgstr ""
+
+#. the game
+msgid "Ice rod"
+msgstr ""
+
+#. the game
+msgid "Bombos"
+msgstr ""
+
+#. the game
+msgid "Ether"
+msgstr ""
+
+#. the game
+msgid "Quake"
+msgstr ""
+
+#. the game
+msgid "Lamp"
+msgstr ""
+
+#. the game
+msgid "Magic hammer"
+msgstr ""
+
+#. the game
+msgid "Shovel"
+msgstr ""
+
+#. the game
+msgid "Flute"
+msgstr ""
+
+#. the game
+msgid "Bug net"
+msgstr ""
+
+#. the game
+msgid "Book of Mudora"
+msgstr ""
+
+#. the game
+msgid "Cane of Somaria"
+msgstr ""
+
+#. the game
+msgid "Cane of Byrna"
+msgstr ""
+
+#. the game
+msgid "Magic cape"
+msgstr ""
+
+#. the game
+msgid "Magic mirror"
+msgstr ""
+
+#. the game
+msgid "Empty bottle"
+msgstr ""
+
+#. the game
+msgid "Red potion"
+msgstr ""
+
+#. the game
+msgid "Green potion"
+msgstr ""
+
+#. the game
+msgid "Blue potion"
+msgstr ""
+
+#. the game
+msgid "Fairy"
+msgstr ""
+
+#. the game
+msgid "Bee"
+msgstr ""
+
+#. the game
+msgid "Good bee"
+msgstr ""
+
+#. the game
 msgid "Zoom in"
 msgstr "放大"
 
@@ -5267,7 +5391,7 @@ msgstr "所有高清特效"
 msgid "Your own choices"
 msgstr "自定义选择"
 
-#. the lower screen (or the part under the game on a phone held upright): its page of items
+#. the lower screen (or the part under the game on a phone held upright): its page of items; the lower screen: the game's item menu there
 msgid "Items"
 msgstr "道具"
 
@@ -5275,9 +5399,65 @@ msgstr "道具"
 msgid "Map"
 msgstr "地图"
 
-#. the lower screen: its page of the mods' menus, while none is chosen
-msgid "Menus"
-msgstr "菜单"
+#. the lower screen: the page with the menu the game opens with Start
+msgid "Start menu"
+msgstr ""
+
+#. the lower screen: the game's item menu there
+msgid "Do"
+msgstr ""
+
+#. the lower screen: the game's item menu there
+msgid "Pendants"
+msgstr ""
+
+#. the lower screen: the game's item menu there
+msgid "Crystals"
+msgstr ""
+
+#. the lower screen: the game's item menu there
+msgid "Bottles"
+msgstr ""
+
+#. the lower screen: the game's item menu there
+msgid "Equipment"
+msgstr ""
+
+#. the lower screen: the game's item menu there
+msgid "Dungeon"
+msgstr ""
+
+#. the lower screen: the game's item menu there
+msgid "Pieces of heart"
+msgstr ""
+
+#. the lower screen: the game's item menu there
+msgid "Nothing"
+msgstr ""
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Lift"
+msgstr ""
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Read"
+msgstr ""
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Talk"
+msgstr ""
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Pull"
+msgstr ""
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Dash"
+msgstr ""
+
+#. the lower screen: the game's item menu there: what Link can do
+msgid "Swim"
+msgstr ""
 
 #. the lower screen: the list of the mods' menus
 msgid "Which menu to show here?"
@@ -5322,10 +5502,6 @@ msgstr "道具"
 #. a piece of the HUD, its name (options, Video, Move the HUD)
 msgid "Rupees"
 msgstr "卢比"
-
-#. a piece of the HUD, its name (options, Video, Move the HUD)
-msgid "Bombs"
-msgstr "炸弹"
 
 #. a piece of the HUD, its name (options, Video, Move the HUD)
 msgid "Arrows"

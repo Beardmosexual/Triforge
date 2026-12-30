@@ -48,11 +48,12 @@ The release's apk is made by `tools/package-release.sh` (`<version> android` for
   pieces (a mod's item on Y, the hearts past twenty); what a mod draws elsewhere on the HUD stays in the picture.
 - **The panel's map** has three buttons at its right (`PanelPainter.Zooms`): nearer, further, the whole world. The step is kept
   in `Display.PanelMapZoom`, and the map glides to it (`PanelPainter.Glide`, drawn at each picture meanwhile). A dungeon's page has none.
-- **A menu on the panel** (`Host/Panel/PanelMenus`, `UiScreens.Beside`): its third page is a mod's screen from `ModContext.AddMenu`, HD or
-  described, or the achievements, made as the options make it and not changed for it. It lives beside the game, not over it: it is
+- **A menu on the panel** (`Host/Panel/PanelMenus`, `UiScreens.Beside`): its third page is the game's Start menu (`StartMenuPage`,
+  the first in the list, shown until the player chooses another), the achievements, or a mod's screen from `ModContext.AddMenu`, HD or
+  described, made as the options make it and not changed for it. It lives beside the game, not over it: it is
   updated after the game's frames, gets the finger and no key of its own, and a screen it opens stays there unless it needs the
   keyboard. As such a screen expects a game that is paused, an HD one is made anew when Link has a new item or opened something, but
-  not within 20 seconds of a touch on it. Where the page would be too low for a mod's full layout (a phone held upright), it takes the
+  not within 20 seconds of a touch on it. Where the page would be too low for it (`PanelMenus.Fits`: a phone held upright, or a 4:3 screen for a mod's), it takes the
   place of the hearts and the counters, and those are drawn over the game again (`PanelPainter.HasStatus`).
 - **The surface kept** (`KeptSurface`): MonoGame makes its surface again at each turn of the phone, and draws on nothing for good when
   the system refuses it once. A few times a second the game's activity looks whether there is one, of its view's size, and asks for it again.

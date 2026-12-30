@@ -184,7 +184,7 @@ On Android, in place of **Fullscreen** and **Resolution**:
 | Lower screen | Auto, Always, Never | Auto | Shows the hearts, the counters, the item menu, the map and a menu of your choice (below) on the lower screen, while the game has the upper one. Auto does it on the consoles with two screens (AYN Thor, Ayaneo Pocket DS). Always does it on any screen connected, a television too: it then shows this instead of a copy of the game. |
 | Show the HUD on | Upper screen, Lower screen | Lower screen | Where the hearts, the magic and the counters are: over the game on the upper screen, or on the lower screen. Never on both. In portrait, the lower screen is the part under the game. |
 
-On the lower screen, or under the game in portrait, the third tab holds any menu your mods add to the options (a randomizer's tracker, a checklist), or the achievements, while you play. Touch the tab to open it, touch it again to choose another menu. The choice is kept. Menus made in the look of the original game are not in the list. On the map of the overworld, the buttons at the right go nearer, further, and to the whole world.
+On the lower screen, or under the game in portrait, the third tab holds the game's Start menu while you play: touch an item there to put it on Y. It can hold the achievements instead, or any menu your mods add to the options (a randomizer's tracker, a checklist). Touch the tab to open it, touch it again to choose another menu. The choice is kept. Menus made in the look of the original game are not in the list. On the map of the overworld, the buttons at the right go nearer, further, and to the whole world.
 
 ### How much you see
 
