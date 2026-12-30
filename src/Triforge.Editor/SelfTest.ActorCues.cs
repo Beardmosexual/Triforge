@@ -186,7 +186,8 @@ internal static partial class SelfTest
             GameDatabase.Apply(fixture);
             placed.Id = 1; placed.Map = "area:2C"; placed.X = 21; placed.Y = 12;
             placed.Pages[0].Commands.Add(EventCommand.SetSwitch(841, true));
-            var neighbor = new ScriptEvent { Id = 2, Map = placed.Map, X = 23, Y = 12, Pages = [new() { Sprite = placed.Pages[0].Sprite, GameBehavior = true, Trigger = EventTrigger.Call }] };
+            // Leave room for the neighbor's native walk to stay in view for both tint frames.
+            var neighbor = new ScriptEvent { Id = 2, Map = placed.Map, X = 20, Y = 10, Pages = [new() { Sprite = placed.Pages[0].Sprite, GameBehavior = true, Trigger = EventTrigger.Call }] };
             var person = new ScriptEvent { Id = 3, Map = placed.Map, X = 19, Y = 14, Pages = [new() { Sprite = (int)SpriteId.KakarikoAdult, Trigger = EventTrigger.Call }] };
             var control = new ScriptEvent { Id = 4, Map = placed.Map, X = 18, Y = 14, Pages = [new() { Trigger = EventTrigger.Call }] };
             runner.Use(new EventBook { Events = [placed, neighbor, person, control] });
