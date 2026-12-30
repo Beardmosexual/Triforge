@@ -455,6 +455,7 @@ internal sealed class GameDatabase
                     Game.Items.SetHeldPicture((ReceiptId)r, Path.Combine(folder, f));
             n++;
         }
+        SpriteVariants.ClearRegistered();
         if (db.Variants is { Count: > 0 } vs)
         {
             SpriteVariant.ClearAll();
@@ -464,6 +465,7 @@ internal sealed class GameDatabase
                 {
                     var made = own[id] = v.MakeVariant();
                     if (v.Look != null && DatabaseLook.Make(v.Look, folder, v.Base) is { } vl) { made.Look = vl; looks++; }
+                    SpriteVariants.Register(id, made);
                 }
             foreach (var (place, id) in db.Placed ?? new())
             {

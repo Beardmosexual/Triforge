@@ -91,6 +91,8 @@ public sealed partial class MainWindow
             if (!labels.Contains(j)) l.Add($"it jumps to the label \"{j}\", which it has not");
         foreach (var c in cmds.Where(c => c.Op == "common").Select(c => c.Arg(0)).Distinct())
             if (!_book.Common.Any(x => x.Id == c)) l.Add($"it calls the common event {c:D3}, deleted");
+        foreach (var c in cmds.Where(c => EventCombat.IsCommand(c.Op)))
+            if (EnemyCommandProblem(c) is { } why) l.Add(why);
         // an Autorun ends when its own conditions change: a switch, a self switch, a variable, its erasing, Link sent elsewhere
         bool Stops(EventCommand c) => c.Op is "switch" or "selfswitch" or "variable" or "erase" or "transfer"
             || c.Op == "common" && _book.Common.Any(x => x.Id == c.Arg(0)) || c.Op == "callevent";   // (what is called may stop it)
@@ -466,7 +468,7 @@ public sealed partial class MainWindow
         ParamKind.Common => _book.Common.Select(c => (c.Id, $"{c.Id:D3}: {c.Name}")).ToList(),
         ParamKind.Event => new List<(int, string)> { (0, "This event") }.Concat(_book.Events.OrderBy(e => e.Map != OpenMapKey).ThenBy(e => e.Id)
             .Select(e => (e.Id, $"{e.Id:D3}: {EventTitle(e)}" + (e.Map == OpenMapKey ? "" : $" ({e.Map})")))).ToList(),
-        _ => null,
+        _ => EnemyChoices(k),
     };
 
     private const int kMyRoom = 100;   // ("Transfer Link": a room made, in the window's list only)
@@ -869,7 +871,7 @@ public sealed partial class MainWindow
     private static List<int> CommandNumbers(EventCommand c, CommandKind k)
     {
         var n = c.N.ToList();
-        while (n.Count < Math.Max(k.Params.Length, 6)) n.Add(0);
+        while (n.Count < Math.Max(k.Params.Length, 6)) n.Add(n.Count < k.Params.Length ? k.Params[n.Count].Default : 0);
         return n;
     }
 
@@ -906,6 +908,18 @@ public sealed partial class MainWindow
         }
         switch (c.Op)
         {
+            case "enemypattern": EnemyPatternSettings(w, p, k, n); break;
+            case "enemypalette": EnemyPaletteSettings(w, p, k, n); break;
+            case "enemyappearance":
+                p.Children.Add(EventWindow.Row(k.Params[0].Label, Field(0, k.Params[0])));
+                p.Children.Add(EventWindow.Row(k.Params[1].Label, w.Choice(Choices(ParamKind.EnemyAppearance), n[1], v => n[1] = v, true)));
+                if (n[1] != -1)
+                {
+                    p.Children.Add(EventWindow.Row(k.Params[2].Label, Field(2, k.Params[2])));
+                    p.Children.Add(EventWindow.Row(k.Params[3].Label, Field(3, k.Params[3])));
+                    w.Page("Appearance preview").Children.Add(EnemyAppearancePreview(n[1]));
+                }
+                break;
             case "if":
                 p.Children.Add(EventWindow.Row("Condition", w.Choice(EventCommands.IfKinds.Select((s, i) => (i, s)), n[0], v => { n[0] = v; n[1] = v is 0 or 2 ? (v == 0 ? 1 : 0) : v == 12 ? -1 : v is 15 or 16 ? 1 : v == 20 && ev != null ? -1 : v == 20 ? RouteTargets(ev).FirstOrDefault(x => x.Item1 > 0).Item1 : 0; n[4] = 0; n[2] = v == 12 ? 0 : 1; n[3] = 0; }, true)));
                 switch (n[0])
@@ -1166,10 +1180,12 @@ public sealed partial class MainWindow
                 _ = TextBoxPreview.Show(preview, tb.Value);
                 TestTextPreview = preview;
             }
+            else if (c.Op == "enemyanimation") p.Children.Add(EnemyAnimationField(tb.Value, v => tb.Value = v));
             else p.Children.Add(w.Text(tb.Value, v => tb.Value = v, k.TextLines));
             if (c.Op == "choices") p.Children.Add(EventWindow.Note("The first line asks; the next two or three are the answers (each with its commands: When ...). [Var 12] in a line: variable 12's number when it shows."));
         }
-        w.OkCheck = () => c.Op == "text" && _texts?.Check(System.Text.RegularExpressions.Regex.Replace(tb.Value ?? "", @"\[Var \d+\]", "0")) is { } why ? why : null;
+        w.OkCheck = () => EventCombat.IsCommand(c.Op) ? EnemyCommandProblem(new EventCommand(c.Op, tb.Value, n.ToArray()))
+            : c.Op == "text" && _texts?.Check(System.Text.RegularExpressions.Regex.Replace(tb.Value ?? "", @"\[Var \d+\]", "0")) is { } why ? why : null;
     }
 
     private List<(int, string)> AllMapKeys()
@@ -1271,7 +1287,7 @@ public sealed partial class MainWindow
 
     internal static readonly (string Kind, string Name)[] QuickEvents =
     {
-        ("person", "a person who talks"), ("sign", "a sign to read"), ("chest", "a chest (an item, once)"), ("door", "a door to elsewhere"),
+        ("person", "a person who talks"), ("sign", "a sign to read"), ("chest", "a chest (an item, once)"), ("door", "a door to elsewhere"), ("enemy", "an enemy encounter"),
     };
 
     /// <summary>
@@ -1294,6 +1310,11 @@ public sealed partial class MainWindow
         EventCommand Cmd(string op, string text, params int[] n) => new() { Op = op, N = n, T = text ?? "" };
         switch (kind)
         {
+            case "enemy":
+                e.Name = "Enemy encounter";
+                e.Pages[0] = new EventPage { Sprite = (int)EnemyId.Octorok, GameBehavior = true, Trigger = EventTrigger.Enter,
+                    Commands = { Cmd("enemyai", null, EventCombat.ThisEvent, 0, 16, 96, 256) } };
+                break;
             case "person":
                 e.Name = "Person";
                 e.Pages[0] = new EventPage { Sprite = (int)SpriteId.KakarikoAdult, GameBehavior = false, Move = EventMove.Random, Speed = 1, Trigger = EventTrigger.Action,

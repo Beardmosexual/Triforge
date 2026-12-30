@@ -280,6 +280,7 @@ internal sealed partial class MapEventRunner
 
     internal void Reset()
     {
+        ResetCombat();
         foreach (var l in _live) RemoveLook(l);
         DropAway();
         // the commands at work stopped (a fade they were making finished: never a screen left half dark)
@@ -938,6 +939,7 @@ internal sealed partial class MapEventRunner
             ScreenFrame();
             BalloonFrame();
             PictureFrame();
+            CombatFrame();
             // the tiles the events changed here, a few a frame (as the game sends tiles to the screen)
             for (int n = 0; n < 8 && _tilesBack.Count > 0 && (Game.Memory.main_module_index is 7 or 9) && Game.Memory.submodule_index == 0; n++) EventWorld.PutBack(_map, _tilesBack.Dequeue());
             foreach (var l in _live) { Refresh(l); KeepPlaced(l); Look(l); }
@@ -1128,7 +1130,7 @@ internal sealed partial class MapEventRunner
     // ---------------------------------------------------------------- the commands
 
     /// <summary>One event's commands being run: where it is, what it waits for.</summary>
-    private sealed class Interp
+    private sealed partial class Interp
     {
         private readonly MapEventRunner _r;
         private readonly Stack<(List<EventCommand> Cmds, int Pc)> _calls = new();
@@ -1338,6 +1340,7 @@ internal sealed partial class MapEventRunner
 
         private void Run(EventCommand c)
         {
+            if (RunCombat(c)) return;
             var link = Game.Link;
             switch (c.Op)
             {

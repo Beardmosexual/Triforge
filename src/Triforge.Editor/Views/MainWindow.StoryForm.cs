@@ -325,7 +325,7 @@ public sealed partial class MainWindow
             }
             body.Children.Add(Label(focusAction ? "Edit selected action" : "What happens  ·  in order", Ui.Gold));
             var commands = p.Commands;
-            var supported = "route waitroutes common callevent if text message shop inn transfer wait switch variable selfswitch item equip follower rupees hearts fullheal maxhearts magic bombs arrows keys doors story sprite waitenemies erase sound music flash musicvolume memorizemusic resumemusic shake weather camera fade savemenu gameover endgame title comment".Split(' ');
+            var supported = "route waitroutes common callevent if text message shop inn transfer wait switch variable selfswitch item equip follower rupees hearts fullheal maxhearts magic bombs arrows keys doors story sprite waitenemies erase sound music flash musicvolume memorizemusic resumemusic shake weather camera fade savemenu gameover endgame title comment".Split(' ').Concat(EventCombat.Commands.Select(k => k.Op)).ToArray();
             bool CanEdit(EventCommand c) => (c.Op != "if" || c.Arg(0) == 0) && supported.Contains(c.Op) && (!scene || GameScenes.AtOnce(new[] { c })) &&
                 (c.Op != "variable" || c.Arg(3) == 0) && (c.Op is not ("switch" or "variable") || c.Arg(0) == c.Arg(1));
             bool Plain(EventCommand c) => CanEdit(c) && !EventCommands.Kind(c.Op).OpensBlock;
@@ -356,7 +356,8 @@ public sealed partial class MainWindow
                 card.Children.Add(toggle);
                 if (expanded != i) continue;
                 if (c.Op != "shop") card.Children.Add(Label(k.Help, Ui.Muted));
-                if (k.TextLabel != null)
+                if (c.Op == "enemyanimation") card.Children.Add(EnemyAnimationField(c.T, v => c.T = v));
+                else if (k.TextLabel != null)
                 {
                     var line = new TextBox { Name = $"DraftText{i}", AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
                         MinHeight = c.Op is "shop" or "inn" ? 42 : 80, Text = c.T, PlaceholderText = c.Op == "route" ? "Drag an actor on the stage, or enter one route step per line…" : c.Op == "shop" ? "What will you buy?" : c.Op == "inn" ? "Rest here?" : "Write dialogue…" };

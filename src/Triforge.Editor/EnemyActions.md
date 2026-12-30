@@ -1,0 +1,41 @@
+# Enemy encounters in map events
+
+Work from the map event editor. The quick event **an enemy encounter** places a native enemy with a setup event. Its page sprite supplies its native AI; keep **game behavior** enabled. **When entering the map** runs its setup once on entry. Commands can target **This event's enemy**.
+
+The command library's **Enemy actions** group connects events to Enemy Studio variants, existing tactical AI, palettes, projectiles and named custom animations. With a separate controller event, begin with **Select an enemy on the map** or **Spawn an enemy or variant**, then use **Selected enemy**. Selection belongs to that running event, including common-event calls. An explicit event ID targets that event's live native enemy.
+
+An example ranged encounter:
+
+1. Choose the base enemy on the page, or spawn a saved Enemy Studio variant. This chooses native AI and initial stats.
+2. **Set enemy tactics: Keep back**, distance 96, sight 256.
+3. Optionally **Change enemy appearance** to another enemy's walking pictures or variant custom art. Native AI, health and contact damage stay with the original actor.
+4. **Change enemy palette**: choose a matching preview source, select a swatch, enable its override and edit RGB. Copy preview palette transfers all fifteen colors. Unchecked swatches keep current colors.
+5. **Set enemy attack pattern: Fan**, Fireball, 3 shots across 60 degrees, wind-up 30, rest 90. Volleys 0 repeats; a positive number finishes after that many volleys.
+6. **Restore enemy control** restores behavior, appearance and palettes and stops scripted attacks and animations. Trait changes remain until explicitly removed.
+
+| Action | Settings |
+| --- | --- |
+| Select an enemy on the map | Type, tile and radius; nearest living enemy on the player's floor |
+| Spawn an enemy or variant | Base enemy AI or saved Enemy Studio variant, tile |
+| Change enemy movement | Restore, still, watch, wander, chase, hunt, flee, keep distance; speed and radius |
+| Set enemy tactics | Native/previous AI, rush, flank, circle, keep back, ranged alignment, retreat, hide; speed, distance and sight |
+| Change enemy appearance | Base walking pictures or variant custom look; size; optional variant palette |
+| Change enemy palette | Per-enemy indexed colors, picture preview, swatches and RGB; restore |
+| Fire a projectile | Prepared fireball/bone or game projectile, speed and aim |
+| Set repeating projectile attack | Simple interval, speed, range and aim; interval 0 stops |
+| Set enemy attack pattern | Single, fan, ring or burst; count, fan width, shot gap, wind-up, rest, finite/repeating volleys, rotation and range |
+| Change an enemy trait | Add, remove or clear existing Enemy Studio traits; Huge/Tiny are exclusive |
+| Play an enemy animation | Name from the target custom look; once/loop and optional wait |
+| Restore enemy control | Restore previous behavior, appearance and palettes; stop scripted attacks and animations |
+
+Tactics reuse the existing Squad/Tactics behaviors. A borrowed appearance does not transplant another native enemy's internal state: select that enemy as the base and use a separate appearance when combining them. Native attacks continue alongside scripted projectiles. Native projectiles retain their behavior after launch, so the direction preview is not a full combat simulation. Use the map's game test to play the encounter.
+
+Speed 16 is one pixel per frame; 60 frames is one second. Pattern wind-up precedes the first shot. Rest starts after the last shot in the volley/burst. Range and floor gate the pattern clock. A new repeating attack or pattern replaces the previous scripted attack on that enemy; rest 0 stops it. Available sprite slots limit simultaneous projectiles.
+
+Palettes apply to indexed art, including borrowed walking pictures. Custom PNG looks use their image colors; edit those in the existing art tools. The palette preview source is a reference and does not change the target's appearance. Explicit palettes 0-7 target a row; -1 uses the actor's main palette, mapped onto a borrowed appearance's main palette.
+
+Animation names come from **Database > Enemies > Animations**, including borrowed variant looks. They do not name arbitrary original-game AI states. A missing animation leaves current playback alone. Looping animations cannot be waited for. Empty name stops playback; a single play restores the previous look when its frame durations finish.
+
+Missing/dead targets and missing variants write a game-log diagnostic and leave other actors alone. Map-entry commands wait briefly for native initialization. A missed selection clears the previous target. Actor identity prevents a reused sprite slot from inheriting a dead enemy's controls. Changes affect individual live actors and never rewrite the source variant.
+
+Use matching editor and game builds. `--enemyactions` checks command UI, JSON, cancel, quick encounters, native initialization, targeting, slot reuse, tactics, borrowed appearances, palette rendering/restoration, prepared projectiles, patterns, traits and animation timing. `--enemystudio` checks the existing variant authoring workflow. The suite no longer requires Story Overview.

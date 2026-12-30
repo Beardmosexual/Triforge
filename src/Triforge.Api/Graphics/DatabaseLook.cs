@@ -62,6 +62,26 @@ internal sealed class DatabaseLook : ILook
         Game.Graphics.DrawWorld(_image, a.Frames[n], actor.X - _data.OriginX, actor.Y - _data.OriginY - actor.Z, priority);
     }
 
+    /// <summary>A named animation with a private clock; never changes the type's shared look.</summary>
+    internal Playback Play(string name, bool loop) => _anims.TryGetValue(name, out var a) ? new Playback(this, a, loop) : null;
+
+    internal sealed class Playback : ILook
+    {
+        private readonly DatabaseLook _source;
+        private readonly (int[] Frames, int[] Times, int Total) _anim;
+        private readonly bool _loop;
+        private int _frame;
+        internal bool Done => !_loop && _frame >= _anim.Total;
+        internal Playback(DatabaseLook source, (int[] Frames, int[] Times, int Total) anim, bool loop) => (_source, _anim, _loop) = (source, anim, loop);
+        internal void Tick() => _frame = _loop ? (_frame + 1) % _anim.Total : Math.Min(_frame + 1, _anim.Total);
+        public void Draw(Actor actor, int priority)
+        {
+            int t = Math.Min(_frame, _anim.Total - 1), n = 0;
+            while (t >= _anim.Times[n]) { t -= _anim.Times[n]; n++; }
+            Game.Graphics.DrawWorld(_source._image, _anim.Frames[n], actor.X - _source._data.OriginX, actor.Y - _source._data.OriginY - actor.Z, priority);
+        }
+    }
+
     // the game's own picture, as the game drew it this frame (its OAM pieces, hidden for the look)
     private static void DrawGame(int priority)
     {

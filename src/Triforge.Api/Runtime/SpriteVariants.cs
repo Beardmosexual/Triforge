@@ -14,6 +14,7 @@ namespace Triforge.Modding;
 internal static class SpriteVariants
 {
     private static readonly Dictionary<string, SpriteVariant> s_placed = new();
+    private static readonly Dictionary<int, SpriteVariant> s_named = new();
     private static readonly SpriteVariant[] s_slot = new SpriteVariant[ExtSpriteSlots.Most];
 
     /// <summary>The key of a place: "r:C8:12:7" (a room, its tile), "a:18:10:20" (an area, its tile).</summary>
@@ -30,12 +31,36 @@ internal static class SpriteVariants
     public static void Clear()
     {
         s_placed.Clear();
+        s_named.Clear();
         Hook();
+    }
+
+    internal static void Register(int id, SpriteVariant variant)
+    {
+        s_named[id] = variant;
+        Hook();
+    }
+
+    internal static SpriteVariant Find(int id) => s_named.TryGetValue(id, out var v) ? v : null;
+
+    internal static void ClearRegistered()
+    {
+        s_named.Clear();
+        Hook();
+    }
+
+    /// <summary>Apply after the game's spawn setup, just as a variant placed on a map.</summary>
+    internal static void Apply(Api.Sprite actor, SpriteVariant variant)
+    {
+        if (!actor.Exists || actor.GameType != variant.Base) return;
+        ModHost.Enemies.SpriteSlotSpeeds ??= new byte[ExtSpriteSlots.Most];
+        s_slot[actor.Slot] = variant;
+        Starts(actor.Slot, true);
     }
 
     private static void Hook()
     {
-        bool any = s_placed.Count > 0;
+        bool any = s_placed.Count > 0 || s_named.Count > 0;
         ModHost.Enemies.Starts = any ? Starts : null;
         ModHost.Enemies.SpriteSlotSpeeds = any || TraitRunner.Any ? ModHost.Enemies.SpriteSlotSpeeds ?? new byte[ExtSpriteSlots.Most] : null;
     }
