@@ -620,6 +620,8 @@ internal static class HdScene
         System.Array.Clear(s_indexCount);
         int e = ppu.extraLeftRight, total = 0;
         int k = ppu.roomSide;
+        // (neighbours are mostly alike: a color is looked up once for all of them)
+        int color = -1, alike = 0;
         // in a room: which of BG1 and BG2 the water is drawn on (the other's pixels on its tiles are not water)
         WaterOnBg1 = false;
         if (Indoors)
@@ -657,12 +659,24 @@ internal static class HdScene
                             continue;
                         int o = row * scale * pitch + i * scale * 4;
                         int c = pixels[o + 2] | pixels[o + 1] << 8 | pixels[o] << 16;   // (BGRA bytes)
-                        s_colorCount[c] = s_colorCount.TryGetValue(c, out int n) ? n + 1 : 1;
+                        if (c != color)
+                        {
+                            Count(color, alike);
+                            color = c;
+                            alike = 0;
+                        }
+                        alike++;
                         s_indexCount[ppu.enhInfo[src + i] >> 16 & 0xff]++;
                         total++;
                     }
                 x = runEnd;
             }
+        }
+        Count(color, alike);
+        static void Count(int c, int times)
+        {
+            if (times != 0)
+                System.Runtime.InteropServices.CollectionsMarshal.GetValueRefOrAddDefault(s_colorCount, c, out _) += times;
         }
         HasWater = total != 0;
         WaterPixels = total;
