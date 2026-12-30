@@ -1,7 +1,9 @@
 using System;
 using System.IO;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 namespace Triforge.Snes
 {
@@ -112,6 +114,7 @@ namespace Triforge.Snes
         public readonly int[] interpH = new int[4], interpV = new int[4];
 
         public byte[] brightnessMult = new byte[32 + 31];
+        private readonly uint[] shownColors = new uint[0x8000];   // each color as it is seen at that brightness
         public byte[] brightnessMultHalf = new byte[32 * 2];
         public ushort[] cgram = new ushort[0x100];
         public byte[] mosaicModulo;
@@ -292,6 +295,8 @@ namespace Triforge.Snes
                 }
                 for (int i = 32; i < 32 + 31; i++)
                     brightnessMult[i] = brightnessMult[31];
+                for (int c = 0; c < shownColors.Length; c++)
+                    shownColors[c] = brightnessMult[c >> 10] | (uint)brightnessMult[c >> 5 & 0x1f] << 8 | (uint)brightnessMult[c & 0x1f] << 16;
             }
 
             if (GetCurrentRenderScale(renderFlags) == 4)
@@ -336,8 +341,7 @@ namespace Triforge.Snes
 
         private void ClearBackdrop(ushort[] buf)
         {
-            for (int i = 0; i < buf.Length; i++)
-                buf[i] = kBackdrop;
+            Array.Fill(buf, kBackdrop);
         }
 
         // Window calculation helper struct
@@ -473,6 +477,37 @@ namespace Triforge.Snes
         }
 
         // ---- Background rendering (new renderer) ----
+
+        // For each byte of a tile's row, its 8 bits as 8 bytes of 0 or 1: the first pixel in the lowest byte, and the same mirrored.
+        private static readonly ulong[] s_bitsToRight = SpreadBits(false), s_bitsToLeft = SpreadBits(true);
+
+        private static ulong[] SpreadBits(bool flip)
+        {
+            var spread = new ulong[256];
+            for (int b = 0; b < 256; b++)
+                for (int i = 0; i < 8; i++)
+                    spread[b] |= (ulong)(b >> (flip ? i : 7 - i) & 1) << 8 * i;
+            return spread;
+        }
+
+        /// <summary>A tile's row, 8 bits of each of its 4 planes, as the numbers of its 8 pixels, a byte each.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static ulong EightPixels(uint bits, bool flip)
+        {
+            ulong[] spread = flip ? s_bitsToLeft : s_bitsToRight;
+            return spread[bits & 0xff] | spread[bits >> 8 & 0xff] << 1 | spread[bits >> 16 & 0xff] << 2 | spread[bits >> 24] << 3;
+        }
+
+        /// <summary>Lays 8 pixels at once over those that are farther back; 0 is see-through.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void LayTile(ulong pixels, ushort z, ushort[] dstz, int at)
+        {
+            var row = dstz.AsSpan(at, 8);
+            var under = Vector128.Create<ushort>(row);
+            var over = Vector128.WidenLower(Vector128.CreateScalar(pixels).AsByte());
+            var shows = Vector128.GreaterThan(over, Vector128<ushort>.Zero) & Vector128.GreaterThan(Vector128.Create(z), under);
+            Vector128.ConditionalSelect(shows, over + Vector128.Create(z), under).CopyTo(row);
+        }
 
         private void DrawBackground_4bpp(int y, bool sub, int layer, ushort zhi, ushort zlo)
         {
@@ -619,24 +654,7 @@ namespace Triforge.Snes
                     {
                         int palOff = (int)((tile & 0x1c00) >> 6);
                         z = (ushort)(z + palOff);
-                        if ((tile & 0x4000) != 0)
-                        {
-                            for (int i = 0; i < 8; i++)
-                            {
-                                int pixel = (int)((bits >> i) & 1 | (bits >> (7 + i)) & 2 | (bits >> (14 + i)) & 4 | (bits >> (21 + i)) & 8);
-                                if ((bits & (0x01010101u << i)) != 0 && z > dstz[dstzBase + i])
-                                    dstz[dstzBase + i] = (ushort)(z + pixel);
-                            }
-                        }
-                        else
-                        {
-                            for (int i = 0; i < 8; i++)
-                            {
-                                int pixel = (int)((bits >> (7 - i)) & 1 | (bits >> (14 - i)) & 2 | (bits >> (21 - i)) & 4 | (bits >> (28 - i)) & 8);
-                                if ((bits & (0x80808080u >> i)) != 0 && z > dstz[dstzBase + i])
-                                    dstz[dstzBase + i] = (ushort)(z + pixel);
-                            }
-                        }
+                        LayTile(EightPixels(bits, (tile & 0x4000) != 0), z, dstz, dstzBase);
                     }
                     dstzBase += 8;
                     w -= 8;
@@ -1040,11 +1058,11 @@ namespace Triforge.Snes
                 }
                 else
                 {
+                    ReadOnlySpan<ushort> src = objBuffer.AsSpan(srcBase, width);
+                    Span<ushort> dst = bgBuffers[subIdx].AsSpan(dstBase, width);
                     for (int i = 0; i < width; i++)
-                    {
-                        if (objBuffer[srcBase + i] > bgBuffers[subIdx][dstBase + i])
-                            bgBuffers[subIdx][dstBase + i] = objBuffer[srcBase + i];
-                    }
+                        if (src[i] > dst[i])
+                            dst[i] = src[i];
                 }
             }
         }
@@ -1922,25 +1940,41 @@ namespace Triforge.Snes
             int row = y - 1;
             if ((uint)row >= (uint)roomLines)
                 return;
-            int o = row * roomWidth;
-            var main = bgBuffers[0];
-            for (int i = 0; i < roomWidth; i++)
+            var main = bgBuffers[0].AsSpan(0, roomWidth);
+            var info = enhInfo.AsSpan(row * roomWidth, roomWidth);
+            int i = 0;
+            // Nearly always the same bits of each pixel, moved to where the effects look for them.
+            if (!extObjLine && !oamHasFire)
+                for (; i <= info.Length - Vector<ushort>.Count; i += Vector<ushort>.Count)
+                {
+                    Vector.Widen(new Vector<ushort>(main[i..]), out var left, out var right);
+                    Told(left).CopyTo(info[i..]);
+                    Told(right).CopyTo(info[(i + Vector<uint>.Count)..]);
+                }
+            for (; i < info.Length; i++)
             {
-                uint layer = (uint)((main[i] >> 8) & 0xf);
-                if ((layer == 4 || layer == 6) && (main[i] & 0x8f) == 0x80 && extObjLine)
+                uint v = main[i], layer = v >> 8 & 0xf;
+                if ((layer == 4 || layer == 6) && (v & 0x8f) == 0x80 && extObjLine)
                     layer = 7;   // a mod's picture (GraphicsRegistry): told apart for the HD effects (no flame there)
                 else if (oamHasFire && layer is 4 or 6 && objFire[i])
                     layer = 8;   // one of the game's fires (oamFire): a flame, where the other sprites are none
-                enhInfo[o + i] = layer | (uint)(main[i] >> 12) << 8 | (uint)(main[i] & 0xff) << 16;
-                int p = objBuffer[i] & 0xff;
+                info[i] = layer | v >> 12 << 8 | (v & 0xff) << 16;
+            }
+            static Vector<uint> Told(Vector<uint> v) =>
+                v >>> 8 & new Vector<uint>(0xf) | v >>> 12 << 8 | (v & new Vector<uint>(0xff)) << 16;
+
+            // The sprites alone: mostly there is nothing.
+            var objs = objBuffer.AsSpan(0, roomWidth);
+            var seen = enhObj.AsSpan(row * roomWidth, roomWidth);
+            seen.Clear();
+            for (i = lineHasSprites ? 0 : roomWidth; i < objs.Length; i++)
+            {
+                int p = objs[i] & 0xff;
                 if (p == 0)
-                {
-                    enhObj[o + i] = 0;
                     continue;
-                }
                 uint c = (p & 0x8f) == 0x80 && extObjLine ? extObjColor[i] : cgram[p];
-                enhObj[o + i] = brightnessMult[c & 0x1f] | (uint)brightnessMult[(c >> 5) & 0x1f] << 8 |
-                                (uint)brightnessMult[(c >> 10) & 0x1f] << 16 | 0xff000000;
+                seen[i] = brightnessMult[c & 0x1f] | (uint)brightnessMult[(c >> 5) & 0x1f] << 8 |
+                          (uint)brightnessMult[(c >> 10) & 0x1f] << 16 | 0xff000000;
             }
             enhBg2H[row] = bgLayer[1].hScroll;
             enhBg2V[row] = bgLayer[1].vScroll;
@@ -2294,7 +2328,21 @@ namespace Triforge.Snes
                 uint math_enabled_cur = (cw_clip_math & 0x100) != 0 ? math_enabled : 0;
                 uint fixed_color = (uint)(fixedColorR | fixedColorG << 5 | fixedColorB << 10);
 
-                if (math_enabled_cur == 0 || (fixed_color == 0 && !halfColor && !rendered_subscreen))
+                if ((math_enabled_cur == 0 || (fixed_color == 0 && !halfColor && !rendered_subscreen)) && clip_color_mask != 0)
+                {
+                    // Nothing mixed: most of what is seen. What is not one of the console's 256 colors (Color) ends in 0.
+                    ReadOnlySpan<ushort> from = bgBuffers[0].AsSpan(left, right - left);
+                    var to = MemoryMarshal.Cast<byte, uint>(renderBuffer.AsSpan(dstBase, 4 * from.Length));
+                    ReadOnlySpan<ushort> colors = cgram.AsSpan(0, 256);
+                    uint[] shown = shownColors;
+                    for (int i = 0; i < from.Length; i++)
+                    {
+                        ushort v = from[i];
+                        to[i] = shown[((v & 0xf) != 0 ? colors[v & 0xff] : Color(v, left + i)) & 0x7fff];
+                    }
+                    dstBase += 4 * from.Length;
+                }
+                else if (math_enabled_cur == 0 || (fixed_color == 0 && !halfColor && !rendered_subscreen))
                 {
                     for (int i = left; i < right; i++)
                     {
