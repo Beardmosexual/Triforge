@@ -149,39 +149,39 @@ msgstr "存档 {0}"
 
 #. the launcher
 msgid "Needs an update from its author"
-msgstr ""
+msgstr "需要作者更新"
 
 #. the launcher
 msgid "Needs a newer Triforge"
-msgstr ""
+msgstr "需要更高版本的 Triforge"
 
 #. the launcher
 msgid "{0} will not load: it needs an update from its author."
-msgstr ""
+msgstr "{0} 无法加载：需要作者更新。"
 
 #. the launcher
 msgid "{0} will not load: it needs a newer Triforge."
-msgstr ""
+msgstr "{0} 无法加载：需要更高版本的 Triforge。"
 
 #. the launcher
 msgid "{0} mods will not load with this version of Triforge."
-msgstr ""
+msgstr "{0} 个模组无法在此版本的 Triforge 中加载。"
 
 #. the launcher
 msgid "Press Play to choose what to do, or turn it off."
-msgstr ""
+msgstr "点击“开始游戏”选择后续操作，或将其关闭。"
 
 #. the launcher
 msgid "Press Play to choose what to do, or turn them off."
-msgstr ""
+msgstr "点击“开始游戏”选择后续操作，或将它们关闭。"
 
 #. the launcher
 msgid "{0} {1} will not load with this version of Triforge."
-msgstr ""
+msgstr "{0} {1} 无法在此版本的 Triforge 中加载。"
 
 #. the launcher
 msgid "Off with {0}: this mod is made for the original game."
-msgstr ""
+msgstr "已关闭 {0}：此模组是为原版游戏制作的。"
 
 #. the launcher
 msgid "From the catalogue"
@@ -229,7 +229,7 @@ msgstr "保存"
 
 #. the launcher
 msgid "Choose this folder"
-msgstr ""
+msgstr "选择此文件夹"
 
 #. the launcher; the game; the keys' help; a mod's page: a settings button; the options, tab VIDEO, "Move the HUD"; the options, tab CONTROLS, "Change buttons"
 msgid "Open"
@@ -245,7 +245,7 @@ msgstr "上"
 
 #. the launcher
 msgid "Nothing to choose here."
-msgstr ""
+msgstr "此处没有可选内容。"
 
 #. the launcher; the game
 msgid "Name"
@@ -253,11 +253,11 @@ msgstr "名称"
 
 #. the launcher
 msgid "Replace this file?"
-msgstr ""
+msgstr "要替换此文件吗？"
 
 #. the launcher
 msgid "Replace"
-msgstr ""
+msgstr "替换"
 
 #. the launcher
 msgid "That did not work"
@@ -265,7 +265,7 @@ msgstr "操作失败"
 
 #. the launcher
 msgid "Or a patch of the USA version, .ips, .ups or .zip"
-msgstr ""
+msgstr "或美国版补丁（.ips、.ups 或 .zip）"
 
 #. the launcher
 msgid "Your ROM, a file on this phone"
@@ -365,11 +365,11 @@ msgstr "来自 {0}"
 
 #. the launcher
 msgid "GD Editor"
-msgstr ""
+msgstr "GD 编辑器"
 
 #. the launcher
 msgid "The Game Data Editor: every map of the game: the worlds, the dungeons, the houses, drawn as the game draws them."
-msgstr ""
+msgstr "游戏数据编辑器：以游戏内的绘制方式查看所有地图，包括世界地图、迷宫和房屋。"
 
 #. the launcher
 msgid "Tools"
@@ -381,7 +381,7 @@ msgstr "无需编写代码，即可基于《塞尔达传说：众神的三角力
 
 #. the launcher
 msgid "The GD Editor (Game Data Editor) changes the game itself: draw its maps, place its people, chests and enemies, write what they say and what happens."
-msgstr ""
+msgstr "GD 编辑器（游戏数据编辑器）可以修改游戏本身：绘制地图、放置人物、宝箱和敌人，编写对白和事件。"
 
 #. the launcher
 msgid "Start from an empty field, from the real game, or from a small example."
@@ -397,7 +397,7 @@ msgstr "可在任意配置中游玩，也可以与其他玩家分享。"
 
 #. the launcher
 msgid "Open the GD Editor"
-msgstr ""
+msgstr "打开 GD 编辑器"
 
 #. the launcher
 msgid "Your projects"
@@ -409,7 +409,7 @@ msgstr "暂无项目。"
 
 #. the launcher
 msgid "Open the GD Editor and choose “New project” to start one. It will be listed here."
-msgstr ""
+msgstr "打开 GD 编辑器并选择“新建项目”以开始创建；项目会显示在这里。"
 
 #. the launcher
 msgid "Played by {0}"
@@ -457,7 +457,7 @@ msgstr "示例项目"
 
 #. the launcher
 msgid "“The Lost Gem”: a small game made with the GD Editor from an empty one: two maps of its own tiles, an elder, a cave, a chest, an item of its own. Open it to see how it is done."
-msgstr ""
+msgstr "“失落的宝石”：一个使用 GD 编辑器从空白项目制作的小型游戏，包含两张自制图块地图、一位长者、一个洞穴、一个宝箱和一件自制道具。打开它即可了解制作方法。"
 
 #. the launcher
 msgid "The project is a copy: your game data stays as it is."
@@ -561,11 +561,11 @@ msgstr "瑞典语"
 
 #. the launcher
 msgid "Russian"
-msgstr ""
+msgstr "俄语"
 
 #. the launcher
 msgid "Chinese"
-msgstr ""
+msgstr "简体中文"
 
 #. the launcher
 msgid "Portuguese"
@@ -617,7 +617,7 @@ msgstr "使用上方按钮添加你的《众神的三角力量》ROM：Triforge 
 
 #. the launcher
 msgid "A game someone made with the GD Editor (.tfgame), played with your own ROM"
-msgstr ""
+msgstr "他人使用 GD 编辑器制作的游戏（.tfgame），可用你自己的 ROM 游玩。"
 
 #. the launcher
 msgid "Game data"
@@ -781,7 +781,7 @@ msgstr "下载中…"
 
 #. the launcher
 msgid "{0} is installed next."
-msgstr ""
+msgstr "接下来将安装 {0}。"
 
 #. the launcher
 msgid "Close the game first"
@@ -805,7 +805,7 @@ msgstr "打开下载页面"
 
 #. the launcher
 msgid "No newer Triforge was found. Check your internet connection, or try again later."
-msgstr ""
+msgstr "未找到更新版本的 Triforge。请检查网络连接，或稍后重试。"
 
 #. the launcher
 msgid "Your profiles, game files and mods stay as they are."
@@ -813,39 +813,39 @@ msgstr "你的配置、游戏存档和模组都会保持原样。"
 
 #. the launcher
 msgid "Get it from its download page."
-msgstr ""
+msgstr "请从其下载页面获取。"
 
 #. the launcher
 msgid "Update Triforge"
-msgstr ""
+msgstr "更新 Triforge"
 
 #. the launcher
 msgid "This mod cannot be installed"
-msgstr ""
+msgstr "此模组无法安装"
 
 #. the launcher
 msgid "{0} {1} uses modding API {2}, which this Triforge no longer supports."
-msgstr ""
+msgstr "{0} {1} 使用的模组 API {2} 已不受此版本 Triforge 支持。"
 
 #. the launcher
 msgid "It needs an update from its author."
-msgstr ""
+msgstr "需要作者更新。"
 
 #. the launcher
 msgid "Update Triforge to install this mod"
-msgstr ""
+msgstr "更新 Triforge 以安装此模组"
 
 #. the launcher
 msgid "{0} {1} was made for a newer Triforge than yours ({2})."
-msgstr ""
+msgstr "{0} {1} 是为比你当前使用的版本（{2}）更新的 Triforge 制作的。"
 
 #. the launcher
 msgid "Made for a newer Triforge than yours."
-msgstr ""
+msgstr "此模组适用于比你当前使用版本更新的 Triforge。"
 
 #. the launcher
 msgid "{0} will not load"
-msgstr ""
+msgstr "{0} 无法加载"
 
 #. the launcher
 msgid "Some mods will not load"
@@ -853,31 +853,31 @@ msgstr "部分模组无法加载"
 
 #. the launcher
 msgid "Play with it off"
-msgstr ""
+msgstr "关闭此模组后继续游戏"
 
 #. the launcher
 msgid "Play with them off"
-msgstr ""
+msgstr "关闭这些模组后继续游戏"
 
 #. the launcher
 msgid "One of your mods has an update"
-msgstr ""
+msgstr "你的一个模组有更新"
 
 #. the launcher
 msgid "{0} of your mods have updates"
-msgstr ""
+msgstr "你的 {0} 个模组有更新"
 
 #. the launcher
 msgid "Skip these versions"
-msgstr ""
+msgstr "跳过这些版本"
 
 #. the launcher
 msgid "Play without updating"
-msgstr ""
+msgstr "不更新并开始游戏"
 
 #. the launcher
 msgid "Update and play"
-msgstr ""
+msgstr "更新并开始游戏"
 
 #. the launcher
 msgid "What is new"
@@ -885,11 +885,11 @@ msgstr "更新内容"
 
 #. the launcher
 msgid "Playing online? Everyone needs the same versions of each mod."
-msgstr ""
+msgstr "在线游玩时，所有人都需要使用相同版本的每个模组。"
 
 #. the launcher
 msgid "Will not load until it is updated."
-msgstr ""
+msgstr "更新前无法加载。"
 
 #. the launcher
 msgid "Updating the mods"
@@ -977,19 +977,19 @@ msgstr "▶ 已选中"
 
 #. the launcher
 msgid "News"
-msgstr ""
+msgstr "新闻"
 
 #. the launcher
 msgid "Reading the news…"
-msgstr ""
+msgstr "正在读取新闻…"
 
 #. the launcher
 msgid "Older news"
-msgstr ""
+msgstr "更早的新闻"
 
 #. the launcher
 msgid "No news for now."
-msgstr ""
+msgstr "暂无新闻。"
 
 #. the launcher
 msgid "See the project's page"
@@ -1613,7 +1613,7 @@ msgstr "你另一台电脑上的配置仍在同步到此文件夹。"
 
 #. the launcher
 msgid "Your {0} {1} there."
-msgstr ""
+msgstr "你的 {0} 将存放在那里（{1}）。"
 
 #. the launcher
 msgid "A profile is"
@@ -1665,7 +1665,7 @@ msgstr "上次的游戏进度仍在同步中"
 
 #. the launcher
 msgid "You played on your other computer until {0}. {1} of that game {2} not here yet."
-msgstr ""
+msgstr "你在另一台电脑上玩到 {0}。该游戏的 {1} 尚未同步到此处（{2}）。"
 
 #. the launcher
 msgid "Wait for your cloud drive to finish. If you play now, you may lose that game."
@@ -1881,7 +1881,7 @@ msgstr "✓ 已更新：{0}"
 
 #. the launcher
 msgid "Opening the GD Editor…"
-msgstr ""
+msgstr "正在打开 GD 编辑器…"
 
 #. the launcher
 msgid "Not shown"
@@ -1953,19 +1953,19 @@ msgstr "可通过其 ROM 再次添加。{0}"
 
 #. the launcher
 msgid "{0} {1} needs a newer Triforge"
-msgstr ""
+msgstr "{0} {1} 需要更高版本的 Triforge"
 
 #. the launcher
 msgid "Install {0} instead"
-msgstr ""
+msgstr "改为安装 {0}"
 
 #. the launcher
 msgid "You have Triforge {0}. {1} {2} is the last one made for it."
-msgstr ""
+msgstr "你使用的是 Triforge {0}。{1} {2} 是适用于此版本的最后一个版本。"
 
 #. the launcher
 msgid "{0} needs {1}, made for a newer Triforge than yours ({2})."
-msgstr ""
+msgstr "{0} 需要 {1}，它是为比你当前使用的版本（{2}）更新的 Triforge 制作的。"
 
 #. the launcher; the game; the pause menu
 msgid "Continue"
@@ -2093,11 +2093,11 @@ msgstr "此配置包含 {0}。"
 
 #. the launcher
 msgid "{0} not come from the catalogue. A mod is a program: only import profiles from people you trust."
-msgstr ""
+msgstr "{0} 不来自模组目录。模组是一种程序：只从你信任的人那里导入配置。"
 
 #. the launcher
 msgid "One of them does"
-msgstr ""
+msgstr "其中一个"
 
 #. the launcher
 msgid "Profile imported"
@@ -2369,75 +2369,75 @@ msgstr "无法复制：该文件位于配置文件夹中。"
 
 #. the launcher
 msgid "The mod browser could not be reached. Check your internet connection."
-msgstr ""
+msgstr "无法连接模组目录。请检查网络连接。"
 
 #. the launcher
 msgid "This version is not in the mod browser. Ask whoever sent the replay for its .tfmod, and add it on the My mods page."
-msgstr ""
+msgstr "模组目录中没有此版本。请向回放发送者索取对应的 .tfmod 文件，并在“我的模组”页面添加。"
 
 #. the launcher
 msgid "From the mod browser."
-msgstr ""
+msgstr "来自模组目录。"
 
 #. the launcher
 msgid "Already on this computer."
-msgstr ""
+msgstr "此电脑上已有。"
 
 #. the launcher
 msgid "You have it, turned off. It is on for this replay."
-msgstr ""
+msgstr "已安装但已关闭。此回放中已启用。"
 
 #. the launcher
 msgid "You have it."
-msgstr ""
+msgstr "已安装。"
 
 #. the launcher
 msgid "Yours is {0}."
-msgstr ""
+msgstr "你当前的版本是 {0}。"
 
 #. the launcher
 msgid "Open without it"
-msgstr ""
+msgstr "不使用此模组打开"
 
 #. the launcher
 msgid "Open without them"
-msgstr ""
+msgstr "不使用这些模组打开"
 
 #. the launcher
 msgid "Download and open"
-msgstr ""
+msgstr "下载并打开"
 
 #. the launcher
 msgid "Open the replay"
-msgstr ""
+msgstr "打开回放"
 
 #. the launcher
 msgid "Open the replay with its own mods?"
-msgstr ""
+msgstr "使用回放自带的模组打开？"
 
 #. the launcher
 msgid "This replay was made without mods."
-msgstr ""
+msgstr "此回放创建时未使用模组。"
 
 #. the launcher
 msgid "Its mods"
-msgstr ""
+msgstr "回放所用模组"
 
 #. the launcher
 msgid "They are only used for this replay."
-msgstr ""
+msgstr "这些模组仅用于此回放。"
 
 #. the launcher
 msgid "Your profile “{0}” keeps its own mods and game files."
-msgstr ""
+msgstr "配置“{0}”有自己的模组和游戏存档。"
 
 #. the launcher
 msgid "Getting the replay ready"
-msgstr ""
+msgstr "正在准备回放…"
 
 #. the launcher
 msgid "The replay was not opened"
-msgstr ""
+msgstr "未能打开回放"
 
 #. the launcher
 msgid "Putting it in place… Triforge opens again by itself."
@@ -2733,7 +2733,7 @@ msgstr "游戏数据从你自己的《塞尔达传说：众神的三角力量》
 
 #. the launcher
 msgid "A shared game (.tfgame) is made by someone with the GD Editor: it is played with your own ROM."
-msgstr ""
+msgstr "他人使用 GD 编辑器制作的共享游戏（.tfgame），可用你自己的 ROM 游玩。"
 
 #. the launcher
 msgid "The last profile"
@@ -2873,7 +2873,7 @@ msgstr "你在另一台电脑上进行的上一场游戏尚未同步到这里。
 
 #. the launcher
 msgid "{0} will not load with this version of Triforge. Press Play to choose what to do."
-msgstr ""
+msgstr "{0} 无法在此版本的 Triforge 中加载。点击“开始游戏”选择后续操作。"
 
 #. the launcher
 msgid "This game data is no longer there."
@@ -2889,19 +2889,19 @@ msgstr "无法从此 ROM 提取游戏数据。"
 
 #. the launcher
 msgid "This is a patch: it changes the USA version of A Link to the Past. Add your USA ROM first, then this file."
-msgstr ""
+msgstr "这是一个补丁，可修改美国版《塞尔达传说：众神的三角力量》。请先添加美国版 ROM，再添加此文件。"
 
 #. the launcher
 msgid "This patch is not one Triforge knows, or it is damaged. Triforge plays: {0}."
-msgstr ""
+msgstr "Triforge 无法识别此补丁，或文件已损坏。Triforge 支持运行：{0}。"
 
 #. the launcher
 msgid "This .zip could not be read: it may be damaged. Download it again."
-msgstr ""
+msgstr "无法读取此 .zip 文件：它可能已损坏。请重新下载。"
 
 #. the launcher
 msgid "There is no patch (.ips or .ups) in this .zip. If your ROM is in it, take it out first."
-msgstr ""
+msgstr "此 .zip 中没有补丁（.ips 或 .ups）。如果其中包含 ROM，请先将其取出。"
 
 #. the launcher
 msgid "This file is empty: it holds no game."
@@ -2925,7 +2925,7 @@ msgstr "游戏文件缺失，请重新安装 Triforge。"
 
 #. the launcher
 msgid "The GD Editor is missing. Install Triforge again."
-msgstr ""
+msgstr "找不到 GD 编辑器。请重新安装 Triforge。"
 
 #. the launcher
 msgid "Choose this profile's ROM first."
@@ -3053,7 +3053,7 @@ msgstr "此 Triforge 副本无法自行更新。"
 
 #. the launcher
 msgid "Close the game and the GD Editor first, then update."
-msgstr ""
+msgstr "请先关闭游戏和 GD 编辑器，再进行更新。"
 
 #. the launcher
 msgid "There is not enough room on the disk: about 1 GB is needed."
@@ -3097,11 +3097,11 @@ msgstr "无法安装新版本：可能有其他程序正在使用 Triforge 的�
 
 #. the launcher
 msgid "This replay is no longer waiting."
-msgstr ""
+msgstr "此回放已不再处于等待状态。"
 
 #. the launcher
 msgid "{0} {1} could not be installed."
-msgstr ""
+msgstr "无法安装 {0} {1}。"
 
 #. the launcher
 msgid "Your A Link to the Past ROM"
@@ -3109,11 +3109,11 @@ msgstr "你的《塞尔达传说：众神的三角力量》ROM"
 
 #. the launcher
 msgid "SNES ROM, or a patch"
-msgstr ""
+msgstr "SNES ROM 或补丁"
 
 #. the launcher
 msgid "A game shared with the GD Editor"
-msgstr ""
+msgstr "使用 GD 编辑器分享的游戏"
 
 #. the launcher
 msgid "Triforge game"
@@ -3181,7 +3181,7 @@ msgstr "没有此图片。"
 
 #. the launcher
 msgid "This game data is already open in the GD Editor."
-msgstr ""
+msgstr "此游戏数据已在 GD 编辑器中打开。"
 
 #. the launcher
 msgid "Unknown setting: {0}"
@@ -3253,11 +3253,11 @@ msgstr "模组目录中没有此版本。"
 
 #. the launcher
 msgid "{0} {1} needs a newer Triforge."
-msgstr ""
+msgstr "{0} {1} 需要更高版本的 Triforge。"
 
 #. the launcher
 msgid "{0} {1} needs an update from its author."
-msgstr ""
+msgstr "{0} {1} 需要作者更新。"
 
 #. the launcher
 msgid "this file is too big to be a mod"
@@ -3301,11 +3301,11 @@ msgstr "这不是网址。"
 
 #. the launcher
 msgid "A folder has this name already."
-msgstr ""
+msgstr "已有同名文件夹。"
 
 #. the launcher
 msgid "This folder cannot be read."
-msgstr ""
+msgstr "无法读取此文件夹。"
 
 #. the launcher
 msgid "A file put in this folder would be lost: choose the Downloads folder."
@@ -3353,15 +3353,15 @@ msgstr "游戏的另一个版本"
 
 #. the game
 msgid "New best!"
-msgstr ""
+msgstr "新纪录！"
 
 #. the game
 msgid "Best so far"
-msgstr ""
+msgstr "目前最佳"
 
 #. the game
 msgid "Total"
-msgstr ""
+msgstr "总计"
 
 #. the game
 msgid "Where to?"
@@ -3393,7 +3393,7 @@ msgstr "英雄形象与原版游戏相同。"
 
 #. the game
 msgid "Hold {0} to skip"
-msgstr ""
+msgstr "按住 {0} 跳过"
 
 #. the game
 msgid "Press Start"
@@ -3401,63 +3401,63 @@ msgstr "按下 Start"
 
 #. the game
 msgid "Quests"
-msgstr ""
+msgstr "任务"
 
 #. the game
 msgid "No quests yet."
-msgstr ""
+msgstr "暂无任务。"
 
 #. the game
 msgid "To take on"
-msgstr ""
+msgstr "接取"
 
 #. the game
 msgid "Over"
-msgstr ""
+msgstr "已结束"
 
 #. the game
 msgid "Hide on the HUD"
-msgstr ""
+msgstr "在游戏界面隐藏"
 
 #. the game
 msgid "Show on the HUD"
-msgstr ""
+msgstr "在游戏界面显示"
 
 #. the game
 msgid "Give up"
-msgstr ""
+msgstr "放弃"
 
 #. the game
 msgid "Give this quest up? What was done of it is lost."
-msgstr ""
+msgstr "要放弃此任务吗？此前完成的进度会丢失。"
 
 #. the game
 msgid "Take it on"
-msgstr ""
+msgstr "接取任务"
 
 #. the game
 msgid "(if you like)"
-msgstr ""
+msgstr "（可选）"
 
 #. the game
 msgid "Reward"
-msgstr ""
+msgstr "奖励"
 
 #. the game
 msgid "Link has to be standing or walking somewhere: in a room or outdoors, with no message open."
-msgstr ""
+msgstr "林克必须站在或走在某处：室内或室外皆可，且当前没有打开消息。"
 
 #. the game
 msgid "The game cannot start in this place by itself (the Master Sword's glade, Zora's Domain). Go outside it and start there."
-msgstr ""
+msgstr "游戏无法在此地点单独开始（大师之剑圣地、佐拉领地）。请先离开这里，再从外面开始游戏。"
 
 #. the game
 msgid "Quest done"
-msgstr ""
+msgstr "任务完成"
 
 #. the game
 msgid "Quest failed"
-msgstr ""
+msgstr "任务失败"
 
 #. the game; the inspector
 msgid "Pause"
@@ -3489,7 +3489,7 @@ msgstr "新建片段"
 
 #. the game
 msgid "New game here"
-msgstr ""
+msgstr "在此处开始新游戏"
 
 #. the game
 msgid "Try it"
@@ -3545,7 +3545,7 @@ msgstr "正在跳转到该时刻…"
 
 #. the game
 msgid "Play the section. L3 or Tab: done, back to the editor"
-msgstr ""
+msgstr "游玩此片段。按 L3 或 Tab 完成并返回编辑器。"
 
 #. the game
 msgid "The game is yours. L3 or Tab: back to the replay"
@@ -3557,11 +3557,11 @@ msgstr "L3 或 Tab：操作说明"
 
 #. the game
 msgid "A section cannot start here"
-msgstr ""
+msgstr "无法从此处开始录制片段"
 
 #. the game
 msgid "The game makes a new game file with the items you have now and puts Link where he stands. Play the section, then press L3 or Tab: you can cut it and save it. The file holds the place, the items and the buttons you press, nothing of the game itself, so it can be part of a mod."
-msgstr ""
+msgstr "游戏会根据你当前持有的道具创建一个新存档，并将林克放在当前位置。游玩该片段后，按 L3 或 Tab 即可剪辑并保存。文件只包含地点、道具和按键操作，不包含游戏本身，因此可以作为模组的一部分。"
 
 #. the game
 msgid "Your own game ends here: go back and save it first if you want to keep it."
@@ -3569,15 +3569,15 @@ msgstr "你的游戏进度会在此处结束：如果想保留进度，请先返
 
 #. the game
 msgid "Record a benchmark from here"
-msgstr ""
+msgstr "从这里录制基准测试"
 
 #. the game
 msgid "Begin"
-msgstr ""
+msgstr "开始"
 
 #. the game
 msgid "A new benchmark"
-msgstr ""
+msgstr "新建基准测试"
 
 #. the game
 msgid "Choose a replay or a benchmark"
@@ -3653,7 +3653,7 @@ msgstr "正在生成基准测试："
 
 #. the game
 msgid "These sections cannot be given to others"
-msgstr ""
+msgstr "这些片段无法分享给他人"
 
 #. the game
 msgid "Save the benchmark"
@@ -3669,7 +3669,7 @@ msgstr "用途说明（选填）"
 
 #. the game
 msgid "A section of a mod's benchmark has to begin with a new game, so that the file holds nothing of the original one. In the benchmark editor, go to the place, press New game here, and play the section from there."
-msgstr ""
+msgstr "模组基准测试中的片段必须从新游戏开始，这样文件就不会包含原游戏内容。在基准测试编辑器中，前往该地点，按“在此处开始新游戏”，再从那里游玩并录制片段。"
 
 #. the game
 msgid "Saved in {0}:"
@@ -3685,15 +3685,15 @@ msgstr "没有足够长的片段：至少需要 1 秒。"
 
 #. the game
 msgid "The benchmark was not made"
-msgstr ""
+msgstr "基准测试未创建"
 
 #. the game
 msgid "Look at it before you give it"
-msgstr ""
+msgstr "分享前请先查看"
 
 #. the game
 msgid "The game did not play these sections as you did: a mod may use chances of its own. Try it, and see whether Link goes the way you want."
-msgstr ""
+msgstr "游戏运行这些片段时的结果与你的操作不同：模组可能会使用自己的随机机制。请试玩一下，看看林克的行动是否符合你的预期。"
 
 #. the game
 msgid "Not made."
@@ -3933,47 +3933,47 @@ msgstr "当前使用的林克图像有自己的配色，发色将保留原样。
 
 #. the colors of his clothes: the title; the options, tab VIDEO, "Link's clothes"
 msgid "Link's clothes"
-msgstr ""
+msgstr "林克的服装"
 
 #. the colors of Link's clothes: his first tunic
 msgid "Green mail"
-msgstr ""
+msgstr "绿色盔甲"
 
 #. the colors of Link's clothes: his second tunic
 msgid "Blue mail"
-msgstr ""
+msgstr "蓝色盔甲"
 
 #. the colors of Link's clothes: his third tunic
 msgid "Red mail"
-msgstr ""
+msgstr "红色盔甲"
 
 #. the colors of Link's clothes
 msgid "Tunic"
-msgstr ""
+msgstr "战衣"
 
 #. the colors of Link's clothes
 msgid "Cap"
-msgstr ""
+msgstr "帽子"
 
 #. the colors of Link's clothes
 msgid "Sleeves"
-msgstr ""
+msgstr "袖子"
 
 #. the colors of Link's clothes: the item
 msgid "Power Glove"
-msgstr ""
+msgstr "力量手套"
 
 #. the colors of Link's clothes: the item
 msgid "Titan's Mitt"
-msgstr ""
+msgstr "泰坦手套"
 
 #. the colors of Link's clothes: a button, puts all the game's colors back
 msgid "All original"
-msgstr ""
+msgstr "恢复原始颜色"
 
 #. the colors of Link's clothes
 msgid "Link's graphics in use have their own colors: his clothes keep them."
-msgstr ""
+msgstr "当前使用的林克图像有自己的配色，其服装颜色将保留原样。"
 
 #. the pause menu; the options' title; the buttons (options, Controls, Change buttons)
 msgid "Options"
@@ -4277,7 +4277,7 @@ msgstr "{0}：最低帧率为 {1}/60 帧/秒，长时间停顿 {2} 次"
 
 #. the speed test: a result, a picture quality that was not tried ({0}: the lighter one that was too slow)
 msgid "Too slow, as {0} is already"
-msgstr ""
+msgstr "太慢了，{0} 已经如此"
 
 #. the speed test's results: a button
 msgid "Copy the details"
@@ -4309,11 +4309,11 @@ msgstr "创建测试"
 
 #. the benchmarks: a button
 msgid "Record one from here"
-msgstr ""
+msgstr "从这里录制"
 
 #. the benchmarks: a button's help
 msgid "Go where a section should begin, then come here: the game makes a new game with your items in that place, and you play it. The file holds only the place, the items and the buttons, so this is the kind a mod can bring."
-msgstr ""
+msgstr "前往片段的起点，再回到这里：游戏会在该地点使用你当前的道具创建新游戏，然后你就可以游玩。文件只包含地点、道具和按键操作，因此模组可以包含这类文件。"
 
 #. the benchmarks: a button
 msgid "From what you just played"
@@ -4321,7 +4321,7 @@ msgstr "根据刚才的游玩过程"
 
 #. the benchmarks: a button's help
 msgid "All that you played since you opened the game is there: play the places to measure, then come here. The benchmark editor opens: mark the sections to play, cut out what is not needed, save. It is for yourself: moments of the game are in the file."
-msgstr ""
+msgstr "自打开游戏后游玩的所有内容都会记录在这里：先游玩要测量的地点，再回到此处。基准测试编辑器会打开，你可以标记要游玩的片段、剪掉不需要的部分并保存。此记录仅供自己使用：文件中包含游戏片段。"
 
 #. the benchmarks: a button
 msgid "From a replay file…"
@@ -4777,7 +4777,7 @@ msgstr "仅在使用实景地图或羊皮纸地图时生效。"
 
 #. the options' help: a line for what Parallel Worlds does by itself
 msgid "Parallel Worlds always does this."
-msgstr ""
+msgstr "Parallel Worlds 始终如此。"
 
 #. the options' help: Wide camera
 msgid "Works only with a wide or taller screen."
@@ -4929,7 +4929,7 @@ msgstr "楼层／大炸弹倒计时"
 
 #. a piece of the HUD, its name: Parallel Worlds writes there where Link is (options, Video, Move the HUD)
 msgid "Name of the place"
-msgstr ""
+msgstr "地点名称"
 
 #. a piece of the HUD, its name: the mods' cards at the right (options, Video, Move the HUD)
 msgid "Messages of what is found"
@@ -5017,31 +5017,31 @@ msgstr "{0}：{1}。{2} 将改为绑定 {3}。"
 
 #. the question where the controller's buttons are
 msgid "Your controller's buttons"
-msgstr ""
+msgstr "你的控制器按键"
 
 #. the question where the controller's buttons are
 msgid "A, B, X and Y are not at the same places on every controller. Two presses, and the game knows where yours are."
-msgstr ""
+msgstr "不同控制器上的 A、B、X、Y 按键位置可能不同。按两次按键，游戏就能识别你所用控制器上的按键位置。"
 
 #. the question where the controller's buttons are
 msgid "Press the button on the right"
-msgstr ""
+msgstr "按右侧的按键"
 
 #. the question where the controller's buttons are
 msgid "Now the one at the bottom"
-msgstr ""
+msgstr "现在按下方的按键"
 
 #. the question where the controller's buttons are
 msgid "That was another one. Press the button on the right"
-msgstr ""
+msgstr "刚才按的是另一个按键。请按右侧的按键"
 
 #. the question where the controller's buttons are
 msgid "Done! This is where the game's buttons are"
-msgstr ""
+msgstr "完成！游戏中的按键位置已设置"
 
 #. the question where the controller's buttons are
 msgid "It can be done later in the options, Controls: Find the button layout."
-msgstr ""
+msgstr "之后也可以在选项的“控制”中进行设置：选择“查找按键布局”。"
 
 #. the buttons (options, Controls, Change buttons)
 msgid "Down"
@@ -5537,35 +5537,35 @@ msgstr "无法读取此文件"
 
 #. the player's files ({0}: the kinds asked for)
 msgid "No {0} file here. Open the folder that holds the files: it can be chosen too."
-msgstr ""
+msgstr "此处没有 {0} 文件。打开包含这些文件的文件夹；也可以直接选择该文件夹。"
 
 #. a phone: what to choose, a file or a folder ({0}: the kinds of files)
 msgid "A file ({0})"
-msgstr ""
+msgstr "文件（{0}）"
 
 #. a phone: what to choose, a file or a folder
 msgid "A folder"
-msgstr ""
+msgstr "文件夹"
 
 #. a file being unpacked ({0}: a size)
 msgid "There is not enough room on this device: it needs {0}."
-msgstr ""
+msgstr "此设备空间不足：需要 {0}。"
 
 #. a file being unpacked
 msgid "This file has a password. Unpack it yourself, then choose its folder."
-msgstr ""
+msgstr "此文件受密码保护。请自行解压，然后选择其所在的文件夹。"
 
 #. a file being unpacked
 msgid "This file is one part of several. Unpack them yourself, then choose the folder."
-msgstr ""
+msgstr "此文件是多个分卷中的一部分。请自行解压所有分卷，然后选择文件夹。"
 
 #. a file being unpacked
 msgid "This file cannot be unpacked: it is damaged, or of another kind."
-msgstr ""
+msgstr "无法解压此文件：文件已损坏或格式不受支持。"
 
 #. a file being unpacked ({0}: what the system says)
 msgid "It could not be unpacked: {0}"
-msgstr ""
+msgstr "解压失败：{0}"
 
 #. the keys' help
 msgid "Folder above"
@@ -5633,11 +5633,11 @@ msgstr "罗盘"
 
 #. the four-place start menu (Story.SpawnMenuNames left null)
 msgid "Link's house"
-msgstr "林克之家"
+msgstr "林克的家"
 
 #. the four-place start menu (Story.SpawnMenuNames left null); a place's name
 msgid "Sanctuary"
-msgstr "圣域"
+msgstr "教会"
 
 #. the four-place start menu (Story.SpawnMenuNames left null)
 msgid "Mountain cave"
@@ -5949,7 +5949,7 @@ msgstr "蘑菇仅可拾取一次"
 
 #. the options, tab GAME FILE, "Mushroom taken once"
 msgid "The mushroom of the Lost Woods does not come back once Link took it. In the original game, it is there again until the witch's powder is ready."
-msgstr "林克拿走迷失森林的蘑菇后，它就不会再出现。原版游戏中，直到女巫的魔粉准备好之前，蘑菇都会再次出现。"
+msgstr "林克拿走迷途森林的蘑菇后，它就不会再出现。原版游戏中，直到女巫的魔粉准备好之前，蘑菇都会再次出现。"
 
 #. the options, tab GAME FILE, "Big gifts to the pond"
 msgid "Big gifts to the pond"
@@ -5985,19 +5985,19 @@ msgstr "使用笛子选择小鸟的飞行地点时，按 X 可取消行程，让
 
 #. the options, tab GAME FILE, "Automatic translation"
 msgid "Automatic translation"
-msgstr ""
+msgstr "自动翻译"
 
 #. the options, tab GAME FILE, "Automatic translation"
 msgid "Once Link has the Book of Mudora, press A to read the ancient Hylian texts, whatever item he has equipped. It works just as if he used the book: the Desert Palace opens, and the tablets of Ether and Bombos give their magic if he has the Master Sword. In the original game, the book must be equipped."
-msgstr ""
+msgstr "林克获得穆多拉之书后，无论装备了什么道具，都可以按 A 阅读古代海利亚文。效果与使用该书相同：沙漠神殿会开启；如果林克持有大师之剑，以太和炸弹石板也会赋予他魔力。原版游戏中必须装备这本书才能使用。"
 
 #. the options, tab GAME FILE, "Left-handed Link"
 msgid "Left-handed Link"
-msgstr ""
+msgstr "左撇子林克"
 
 #. the options, tab GAME FILE, "Left-handed Link"
 msgid "Link always holds his sword and items in his left hand, and his shield on his right arm. In the original game, he swaps hands when he faces right. With the sword held out to the right, his shield now blocks from below instead of from above."
-msgstr ""
+msgstr "林克始终用左手持剑和道具，右臂装备盾牌。原版游戏中，他面向右侧时会交换左右手。现在剑会伸向右侧，盾牌则从下方而非上方格挡。"
 
 #. the options, tab GAME FILE, "Achievements"
 msgid "Achievements are unlocked as this game file is played: the game's own and those of the mods. Each game file has its own. Off, nothing is unlocked and nothing pops up. They are listed in the pause menu."
@@ -6473,7 +6473,7 @@ msgstr "从超级任天堂支持的颜色中选择林克的发色。原版为粉
 
 #. the options, tab VIDEO, "Link's clothes"
 msgid "The colors of Link's tunic, cap and sleeves, for each of the three mails, and of his two gloves. Picked among the colors the Super Nintendo can show; the darker shade follows by itself. Link drawn from other graphics keeps his own colors."
-msgstr ""
+msgstr "设置林克三种盔甲各自的战衣、帽子和袖子颜色，以及两只手套的颜色。颜色从超级任天堂支持的范围内选择，较暗的色调会自动调整。若林克使用其他图像，仍保留其原有配色。"
 
 #. the options, tab VIDEO, "Show FPS"
 msgid "Show FPS"
@@ -6681,7 +6681,7 @@ msgstr "云影"
 
 #. the options, tab HD EFFECTS, "Cloud shadows"
 msgid "Enhancement. The shadows of big soft clouds drift with the wind over the overworld, but not under the trees of the Lost Woods. More clouds in the rain and in the Dark World."
-msgstr "高清特效：柔和的大块云影随风掠过大地图，但不会出现在迷失森林的树冠下。下雨时和黑暗世界会有更多云影。"
+msgstr "高清特效：柔和的大块云影随风掠过大地图，但不会出现在迷途森林的树冠下。下雨时和黑暗世界会有更多云影。"
 
 #. the options, tab HD EFFECTS, "Dark World miasma"
 msgid "Dark World miasma"
@@ -6697,7 +6697,7 @@ msgstr "环境特效"
 
 #. the options, tab HD EFFECTS, "Atmosphere"
 msgid "Enhancement. Mist floats in the Lost Woods. Fine rain falls during the storm, and the Dark World looks colder."
-msgstr "高清特效：迷失森林中会飘浮着薄雾。风暴期间会下细雨，黑暗世界看起来也会更阴冷。"
+msgstr "高清特效：迷途森林中会飘浮着薄雾。风暴期间会下细雨，黑暗世界看起来也会更阴冷。"
 
 #. the options, tab HD EFFECTS, "Soft shadows"
 msgid "Soft shadows"
@@ -6805,11 +6805,11 @@ msgstr "按住加速键时游戏提速的幅度。可设为正常速度的 2、4
 
 #. the options, tab CONTROLS, "Find the button layout"
 msgid "Find the button layout"
-msgstr ""
+msgstr "查找按键布局"
 
 #. the options, tab CONTROLS, "Find the button layout"
 msgid "Asks for two buttons of your controller, by their place, and sets Swap A/B and X/Y for it. For when A and B, or X and Y, are not where the game says, or after a change of controller."
-msgstr ""
+msgstr "根据控制器上的按键位置提示你按下两个按键，并据此设置 A/B 和 X/Y 互换。适用于 A、B 或 X、Y 的位置与游戏提示不符，或更换控制器之后。"
 
 #. the options, tab CONTROLS, "Swap A/B and X/Y"
 msgid "Swap A/B and X/Y"
@@ -7001,7 +7001,7 @@ msgstr "逃出地牢"
 
 #. the achievement "Out of the Dungeon"
 msgid "Bring Princess Zelda safely to the Sanctuary."
-msgstr "护送塞尔达公主安全抵达圣域。"
+msgstr "护送塞尔达公主安全抵达教会。"
 
 #. an achievement
 msgid "The Blade of Evil's Bane"
@@ -7017,7 +7017,7 @@ msgstr "巫师败亡"
 
 #. the achievement "The Wizard Falls"
 msgid "Defeat Agahnim at the top of Hyrule Castle."
-msgstr "在海拉鲁城堡顶层击败阿加赫尼姆。"
+msgstr "在海拉鲁城堡顶层击败阿赫尼姆。"
 
 #. an achievement
 msgid "The Other Side"
@@ -7065,7 +7065,7 @@ msgstr "勇气吊坠"
 
 #. the achievement "Pendant of Courage"
 msgid "Win the pendant of the Eastern Palace."
-msgstr "赢得东方宫殿的勇气吊坠。"
+msgstr "赢得东之神殿的勇气吊坠。"
 
 #. an achievement
 msgid "Pendant of Power"
@@ -7073,7 +7073,7 @@ msgstr "力量吊坠"
 
 #. the achievement "Pendant of Power"
 msgid "Win the pendant of the Desert Palace."
-msgstr "赢得沙漠宫殿的力量吊坠。"
+msgstr "赢得沙漠神殿的力量吊坠。"
 
 #. an achievement
 msgid "Pendant of Wisdom"
@@ -7089,7 +7089,7 @@ msgstr "黑暗水晶"
 
 #. the achievement "Crystal of Darkness"
 msgid "Win the crystal of the Palace of Darkness."
-msgstr "赢得黑暗宫殿的水晶。"
+msgstr "赢得暗之神殿的水晶。"
 
 #. an achievement
 msgid "Crystal of the Swamp"
@@ -7097,7 +7097,7 @@ msgstr "沼泽水晶"
 
 #. the achievement "Crystal of the Swamp"
 msgid "Win the crystal of the Swamp Palace."
-msgstr "赢得沼泽宫殿的水晶。"
+msgstr "赢得水之祠堂的水晶。"
 
 #. an achievement
 msgid "Crystal of the Woods"
@@ -7109,11 +7109,11 @@ msgstr "赢得骷髅森林的水晶。"
 
 #. an achievement
 msgid "Crystal of the Thieves"
-msgstr "盗贼之城水晶"
+msgstr "盗贼之村水晶"
 
 #. the achievement "Crystal of the Thieves"
 msgid "Win the crystal of Thieves' Town."
-msgstr "赢得盗贼之城的水晶。"
+msgstr "赢得盗贼之村的水晶。"
 
 #. an achievement
 msgid "Crystal of Ice"
@@ -7121,15 +7121,15 @@ msgstr "冰雪水晶"
 
 #. the achievement "Crystal of Ice"
 msgid "Win the crystal of the Ice Palace."
-msgstr "赢得冰雪宫殿的水晶。"
+msgstr "赢得冰之神殿的水晶。"
 
 #. an achievement
 msgid "Crystal of the Mire"
-msgstr "悲伤沼泽水晶"
+msgstr "恶魔沼泽水晶"
 
 #. the achievement "Crystal of the Mire"
 msgid "Win the crystal of Misery Mire."
-msgstr "赢得悲伤沼泽的水晶。"
+msgstr "赢得恶魔沼泽的水晶。"
 
 #. an achievement
 msgid "Crystal of the Turtle"
@@ -7161,7 +7161,7 @@ msgstr "无伤击败：阿莫斯骑士"
 
 #. the achievement "Untouched: The Armos Knights"
 msgid "Beat the Armos Knights in the Eastern Palace without being hurt."
-msgstr "无伤击败东方宫殿的阿莫斯骑士。"
+msgstr "无伤击败东之神殿的阿莫斯骑士。"
 
 #. an achievement
 msgid "Untouched: The Lanmolas"
@@ -7169,7 +7169,7 @@ msgstr "无伤击败：拉莫拉虫"
 
 #. the achievement "Untouched: The Lanmolas"
 msgid "Beat the Lanmolas in the Desert Palace without being hurt."
-msgstr "无伤击败沙漠宫殿的拉莫拉虫。"
+msgstr "无伤击败沙漠神殿的拉莫拉虫。"
 
 #. an achievement
 msgid "Untouched: Moldorm"
@@ -7185,7 +7185,7 @@ msgstr "无伤击败：海尔玛索王"
 
 #. the achievement "Untouched: The Helmasaur King"
 msgid "Beat the Helmasaur King in the Palace of Darkness without being hurt."
-msgstr "无伤击败黑暗宫殿的海尔玛索王。"
+msgstr "无伤击败暗之神殿的海尔玛索王。"
 
 #. an achievement
 msgid "Untouched: Arrghus"
@@ -7193,7 +7193,7 @@ msgstr "无伤击败：阿古斯"
 
 #. the achievement "Untouched: Arrghus"
 msgid "Beat Arrghus in the Swamp Palace without being hurt."
-msgstr "无伤击败沼泽宫殿的阿古斯。"
+msgstr "无伤击败水之祠堂的阿古斯。"
 
 #. an achievement
 msgid "Untouched: Mothula"
@@ -7209,7 +7209,7 @@ msgstr "无伤击败：盲人"
 
 #. the achievement "Untouched: Blind"
 msgid "Beat Blind in Thieves' Town without being hurt."
-msgstr "无伤击败盗贼之城的盲人。"
+msgstr "无伤击败盗贼之村的盲人。"
 
 #. an achievement
 msgid "Untouched: Kholdstare"
@@ -7217,7 +7217,7 @@ msgstr "无伤击败：科尔斯塔"
 
 #. the achievement "Untouched: Kholdstare"
 msgid "Beat Kholdstare in the Ice Palace without being hurt."
-msgstr "无伤击败冰雪宫殿的科尔斯塔。"
+msgstr "无伤击败冰之神殿的科尔斯塔。"
 
 #. an achievement
 msgid "Untouched: Vitreous"
@@ -7225,7 +7225,7 @@ msgstr "无伤击败：维特里奥斯"
 
 #. the achievement "Untouched: Vitreous"
 msgid "Beat Vitreous in Misery Mire without being hurt."
-msgstr "无伤击败悲伤沼泽的维特里奥斯。"
+msgstr "无伤击败恶魔沼泽的维特里奥斯。"
 
 #. an achievement
 msgid "Untouched: Trinexx"
@@ -7237,11 +7237,11 @@ msgstr "无伤击败龟岩的特伦尼克斯。"
 
 #. an achievement
 msgid "Untouched: Agahnim"
-msgstr "无伤击败：阿加赫尼姆"
+msgstr "无伤击败：阿赫尼姆"
 
 #. the achievement "Untouched: Agahnim"
 msgid "Defeat Agahnim in Hyrule Castle without being hurt."
-msgstr "无伤击败海拉鲁城堡中的阿加赫尼姆。"
+msgstr "无伤击败海拉鲁城堡中的阿赫尼姆。"
 
 #. an achievement
 msgid "Untouched: Ganon"
@@ -7613,11 +7613,11 @@ msgstr "道具菜单的每个位置都放入对应的最佳道具。"
 
 #. an achievement
 msgid "Lost in the Woods"
-msgstr "迷失森林"
+msgstr "迷途森林"
 
 #. the achievement "Lost in the Woods"
 msgid "Walk into the Lost Woods."
-msgstr "走进迷失森林。"
+msgstr "走进迷途森林。"
 
 #. an achievement
 msgid "The Mountain Path"
@@ -7633,7 +7633,7 @@ msgstr "沙漠漫游者"
 
 #. the achievement "Desert Wanderer"
 msgid "Cross the Desert of Mystery."
-msgstr "穿越神秘沙漠。"
+msgstr "穿越可疑沙漠。"
 
 #. an achievement
 msgid "By the Lake"
@@ -7653,7 +7653,7 @@ msgstr "找到佐拉王居住的瀑布。"
 
 #. an achievement
 msgid "The Pyramid of Power"
-msgstr "力量金字塔"
+msgstr "金字塔"
 
 #. the achievement "The Pyramid of Power"
 msgid "Stand on the Pyramid of the Dark World."
@@ -7681,7 +7681,7 @@ msgstr "渔网奇功"
 
 #. the achievement "Net Gain"
 msgid "Defeat Agahnim in Hyrule Castle without swinging your sword: send his magic back with the bug net."
-msgstr "在海拉鲁城堡不挥剑击败阿加赫尼姆：用捕虫网把他的魔法弹回去。"
+msgstr "在海拉鲁城堡不挥剑击败阿赫尼姆：用捕虫网把他的魔法弹回去。"
 
 #. an achievement
 msgid "Fowl Play"
@@ -7705,7 +7705,7 @@ msgstr "无伤勇气"
 
 #. the achievement "Spotless Courage"
 msgid "Clear the Eastern Palace without taking a single hit."
-msgstr "无伤通关东方宫殿。"
+msgstr "无伤通关东之神殿。"
 
 #. an achievement
 msgid "Spotless Crystal"
@@ -7721,7 +7721,7 @@ msgstr "快速营救"
 
 #. the achievement "Quick Rescue"
 msgid "Bring Princess Zelda to the Sanctuary in under 20 minutes of play."
-msgstr "在游戏时间 20 分钟内护送塞尔达公主抵达圣域。"
+msgstr "在游戏时间 20 分钟内护送塞尔达公主抵达教会。"
 
 #. an achievement
 msgid "In a Flash"
@@ -7785,27 +7785,27 @@ msgstr "海拉鲁城堡"
 
 #. a place's name
 msgid "Eastern Palace"
-msgstr "东方宫殿"
+msgstr "东之神殿"
 
 #. a place's name
 msgid "Desert Palace"
-msgstr "沙漠宫殿"
+msgstr "沙漠神殿"
 
 #. a place's name
 msgid "Agahnim's Tower"
-msgstr "阿加赫尼姆之塔"
+msgstr "阿赫尼姆之塔"
 
 #. a place's name
 msgid "Swamp Palace"
-msgstr "沼泽宫殿"
+msgstr "水之祠堂"
 
 #. a place's name
 msgid "Palace of Darkness"
-msgstr "黑暗宫殿"
+msgstr "暗之神殿"
 
 #. a place's name
 msgid "Misery Mire"
-msgstr "悲伤沼泽"
+msgstr "恶魔沼泽"
 
 #. a place's name
 msgid "Skull Woods"
@@ -7813,7 +7813,7 @@ msgstr "骷髅森林"
 
 #. a place's name
 msgid "Ice Palace"
-msgstr "冰雪宫殿"
+msgstr "冰之神殿"
 
 #. a place's name
 msgid "Tower of Hera"
@@ -7821,7 +7821,7 @@ msgstr "赫拉之塔"
 
 #. a place's name
 msgid "Thieves' Town"
-msgstr "盗贼之城"
+msgstr "盗贼之村"
 
 #. a place's name
 msgid "Turtle Rock"
@@ -7833,7 +7833,7 @@ msgstr "加侬之塔"
 
 #. a place's name
 msgid "Lost Woods"
-msgstr "迷失森林"
+msgstr "迷途森林"
 
 #. a place's name
 msgid "Death Mountain"
@@ -7845,15 +7845,15 @@ msgstr "卡卡利科村"
 
 #. a place's name
 msgid "Zora's River"
-msgstr "佐拉河"
+msgstr "佐拉瀑布"
 
 #. a place's name
 msgid "Link's House"
-msgstr "林克之家"
+msgstr "林克的家"
 
 #. a place's name
 msgid "Desert of Mystery"
-msgstr "神秘沙漠"
+msgstr "可疑沙漠"
 
 #. a place's name
 msgid "Great Swamp"
@@ -7865,7 +7865,7 @@ msgstr "海利亚湖"
 
 #. a place's name
 msgid "Haunted Grove"
-msgstr "幽灵树林"
+msgstr "动物广场"
 
 #. a place's name
 msgid "Dark Death Mountain"
@@ -7873,7 +7873,7 @@ msgstr "黑暗死亡之山"
 
 #. a place's name
 msgid "Village of Outcasts"
-msgstr "流放者村"
+msgstr "弃民之村"
 
 #. a place's name
 msgid "Dark Chapel"
@@ -7881,7 +7881,7 @@ msgstr "黑暗教堂"
 
 #. a place's name
 msgid "Pyramid of Power"
-msgstr "力量金字塔"
+msgstr "金字塔"
 
 #. a place's name
 msgid "Bomb Shop"
@@ -7897,11 +7897,11 @@ msgstr "墓地"
 
 #. a place's name
 msgid "Witch's Hut"
-msgstr "女巫小屋"
+msgstr "魔法店"
 
 #. a place's name
 msgid "Lake of Ill Omen"
-msgstr "恶兆湖"
+msgstr "灾祸之池"
 
 #. a version of the game
 msgid "USA"
@@ -7937,11 +7937,11 @@ msgstr "加拿大"
 
 #. a version of the game
 msgid "Parallel Worlds"
-msgstr ""
+msgstr "Parallel Worlds"
 
 #. a version of the game
 msgid "Parallel Remodel"
-msgstr ""
+msgstr "Parallel Remodel"
 
 #. the buttons (options, Controls, Change buttons)
 msgid "Choose a line, then press the new key or button. An input another button had moves to it."
@@ -7985,19 +7985,19 @@ msgstr "将方向键和其他按键组拖到顺手的位置。"
 
 #. the options, tab TOUCH, "Move Link with"
 msgid "Move Link with"
-msgstr ""
+msgstr "林克的移动方式"
 
 #. the options, tab TOUCH, "Move Link with"
 msgid "The Super Nintendo's cross, or a round stick you push toward where Link should go. Link walks in the game's eight directions with both. With Cross under the thumb, the stick too comes wherever your thumb lands."
-msgstr ""
+msgstr "超级任天堂的十字键，或是将圆形摇杆推向林克要前往的方向。两者都能让林克沿游戏中的八个方向移动。选择“十字键置于拇指下方”时，圆形摇杆也会跟随拇指的位置。"
 
 #. the options, tab TOUCH, "Move Link with"
 msgid "Cross"
-msgstr ""
+msgstr "十字键"
 
 #. the options, tab TOUCH, "Move Link with"
 msgid "Round stick"
-msgstr ""
+msgstr "圆形摇杆"
 
 #. the options, tab TOUCH, "Cross under the thumb"
 msgid "Cross under the thumb"
