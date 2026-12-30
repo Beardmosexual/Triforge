@@ -272,7 +272,7 @@ facings and turns, Wait, Hide and Show.
 | Command | What it does |
 |---|---|
 | **Play a sound** | One of the game's sound effects |
-| **Play music** | One of the game's music tracks, or the music fading out |
+| **Change music** | Search game tracks and project files, or choose a playback action. |
 | **Flash the screen** | A flash of light |
 | **Music volume** | The music at full volume, or at half as in the game's houses |
 | **Memorize the music** | Keeps the music playing, to play it again with **Resume the music** |
