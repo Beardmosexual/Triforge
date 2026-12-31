@@ -175,7 +175,8 @@ src/Triforge.Game         the original game: ZeldaGame/ (the C port, 1:1; its ad
   (`mods/Mod.props`): the game and the engine are out of their reach.
 - Beside the layers: `src/Triforge.Launcher` (Photino, HTML), `src/Triforge.Editor` (the GD Editor, Avalonia),
   `src/Triforge.DevPanel` (the mod makers' window, WPF), `src/Triforge.Server` (the dedicated server),
-  `src/Triforge.RomData` (the game's data made from the player's ROM, one layout per official version).
+  `src/Triforge.RomData` (the game's data made from the player's ROM, one layout per official version),
+  `src/Triforge.View3D` (the world in three dimensions, a trial that is off: [docs/dev/3d-view.md](docs/dev/3d-view.md)).
 
 | Path | Content |
 |---|---|

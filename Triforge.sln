@@ -41,6 +41,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Triforge.Server", "src\Trif
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ApiCheck", "tools\ApiCheck\ApiCheck.csproj", "{C0C54BB3-94A0-44A6-BB01-87E44EC01B12}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Triforge.View3D", "src\Triforge.View3D\Triforge.View3D.csproj", "{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -243,6 +245,18 @@ Global
 		{C0C54BB3-94A0-44A6-BB01-87E44EC01B12}.Release|x64.Build.0 = Release|Any CPU
 		{C0C54BB3-94A0-44A6-BB01-87E44EC01B12}.Release|x86.ActiveCfg = Release|Any CPU
 		{C0C54BB3-94A0-44A6-BB01-87E44EC01B12}.Release|x86.Build.0 = Release|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Debug|x64.Build.0 = Debug|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Debug|x86.Build.0 = Debug|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Release|x64.ActiveCfg = Release|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Release|x64.Build.0 = Release|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Release|x86.ActiveCfg = Release|Any CPU
+		{8F9FB6BD-F38D-4B4C-83EE-601926DDEBD1}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
