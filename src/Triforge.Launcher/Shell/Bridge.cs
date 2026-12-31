@@ -284,9 +284,18 @@ internal sealed class Bridge
             case "data.rename":
                 GameData.Rename(Str(a, "sha1"), Str(a, "name"));
                 return State.Of(_playing, true);
+            case "data.folder":
+            {
+                var entry = GameData.Find(Str(a, "sha1")) ?? throw new InvalidOperationException("This project is no longer there.");
+                if (!Directory.Exists(entry.Folder)) throw new InvalidOperationException("The project folder cannot be found.");
+                OpenFolder(entry.Folder);
+                return null;
+            }
             case "data.remove":
             {
                 string sha = Str(a, "sha1");
+                if (GameData.Find(sha) is { } entry && EditorHolds(entry.Folder))
+                    throw new InvalidOperationException("Close this project in the GD Editor before removing it.");
                 if (_game is { HasExited: false } && _playing != null && string.Equals(_playing.RomBefore ?? _playing.Rom, sha, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException("Close the game before taking its data away.");
                 GameData.Remove(sha);

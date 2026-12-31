@@ -23,7 +23,7 @@ public sealed class SpriteVariant
     public int? ContactDamage { get; set; }
     /// <summary>Its prize pack (0-7; null: its type's).</summary>
     public int? PrizePack { get; set; }
-    /// <summary>Its speed (1/16 of its type's per 16: 16 the same, 32 twice; null: its type's).</summary>
+    /// <summary>Its speed in percent of the native movement (100 the same, 200 twice; null: its type's).</summary>
     public int? Speed { get; set; }
     /// <summary>Its size: 1.00 the game's, 0.25 to 4 (its picture and its hit box, as <see cref="Actor.Scale"/>; null: its type's).</summary>
     public double? Scale { get; set; }
@@ -31,6 +31,8 @@ public sealed class SpriteVariant
     public IReadOnlyList<int> Colors { get; set; }
     /// <summary>Its look of its own (null: the game's pictures).</summary>
     public ILook Look { get; set; }
+    /// <summary>Default attacks and tactics. Null inherits the base enemy's database default.</summary>
+    public EnemyCombatSettings Combat { get; set; }
     /// <summary>Its traits (<see cref="Trait"/>), on top of its numbers.</summary>
     public IList<Trait> Traits { get; } = new List<Trait>();
 

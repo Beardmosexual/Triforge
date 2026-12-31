@@ -33,6 +33,17 @@ public sealed partial class MainWindow
 
     private static string OpenKeyOf(MapNode n) => n.OwnFolder ? "own:" + n.Id : n.Place != 0 ? $"place:{n.Place}:{(IsPlaceRow(n) ? "" : n.Name)}" : "game:" + n.Path;
 
+    private void OpenProjectFolder()
+    {
+        try
+        {
+            if (!Directory.Exists(DataFolder)) throw new DirectoryNotFoundException(DataFolder);
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(DataFolder) { UseShellExecute = true })?.Dispose();
+            _state.Text = DataFolder;
+        }
+        catch (Exception ex) { _state.Text = $"Could not open {DataFolder} · {ex.Message}"; }
+    }
+
     private Control MapsPanel()
     {
         var head = new TextBlock { Text = "MAPS", FontSize = 11.5, FontWeight = FontWeight.Bold, Foreground = Ui.Gold, Margin = new Thickness(14, 12, 0, 6) };
@@ -41,10 +52,15 @@ public sealed partial class MainWindow
         ToolTip.SetTip(newMap, "A new map of your own: its size, its tiles, its music (in the folder chosen)");
         newMap.Click += (_, _) => _ = NewMapWindow(FolderOfChoice());
         var newFolder = Ui.IconButton(Ui.Layers, null, "A new folder of maps", () => NewFolder(FolderOfChoice()));
-        var bottom = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6, Margin = new Thickness(8) };
+        var project = new Button { Name = "OpenProjectFolder", Content = "Project folder", FontSize = 12, Padding = new Thickness(7, 4) };
+        project.Click += (_, _) => OpenProjectFolder();
+        ToolTip.SetTip(project, "Open the saved files for this project. Manage projects in the launcher under Tools.");
+        var bottom = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 4, Margin = new Thickness(8) };
         bottom.Children.Add(newMap);
         Grid.SetColumn(newFolder, 1);
         bottom.Children.Add(newFolder);
+        Grid.SetColumn(project, 2);
+        bottom.Children.Add(project);
         _treeRows.PointerMoved += TreeDragMoved;
         _treeRows.PointerReleased += TreeDragReleased;
         var panel = new DockPanel { Background = Ui.Island };
@@ -184,6 +200,7 @@ public sealed partial class MainWindow
             }
             l.Add(new Separator());
             Item(n.Id == 0 ? "Rename the project…" : "Rename…", () => _ = RenameNode(n));
+            if (n.Id == 0) Item("Open project folder", OpenProjectFolder);
             if (n.Id != 0) Item("Delete", () => _ = DeleteNode(n));
         }
         else if (IsPlaceRow(n))

@@ -9676,7 +9676,8 @@ public static partial class SpriteMain
         sprite_y_vel[k] = (byte)(sprite_y_vel[k] + kVel[j]);
         if (sprite_y_vel[k] == kTarget[j]) sprite_B[k]++;
         Sprite.Sprite_MoveXY(k);
-        if (sprite_x_vel[k] != 0 && sprite_y_vel[k] != 0 && Sprite.Sprite_CheckIfRoomIsClear())
+        // The circle breaks apart on a dungeon clear. An outdoor circle has no dungeon-clear condition.
+        if (player_is_indoors != 0 && sprite_x_vel[k] != 0 && sprite_y_vel[k] != 0 && Sprite.Sprite_CheckIfRoomIsClear())
         {
             sprite_type[k] = 0x15;
             sprite_x_vel[k] = (byte)(sign8(sprite_x_vel[k]) ? -16 : 16);
