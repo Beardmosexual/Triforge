@@ -434,7 +434,7 @@ public sealed partial class MainWindow
         {
             ClearLotWarning();
             _trail.Clear();
-            _extraTypes.Clear(); _wavePic=null; ApplyButton.IsEnabled=false; NewTiles.Clear(); TerrainPictures.Clear(); Extra.Clear(); Canopy.Clear(); _variants.Clear(); Output.Clear(); Batches=new(); Structural=false; _nativeApproxUsed=false;
+            _extraTypes.Clear(); _wavePic=null; ApplyButton.IsEnabled=false; NewTiles.Clear(); TerrainPictures.Clear(); Extra.Clear(); Canopy.Clear(); _variants.Clear(); Output.Clear(); Batches=new(); Structural=false; _nativeApproxUsed=false; NativeSeamsBefore=NativeSeamsAfter=0;
             _count.Text=Inline?"Drag on the map to begin.":"Draw on the preview to begin.";
             var pic=_original;
             try

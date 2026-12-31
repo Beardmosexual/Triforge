@@ -76,8 +76,8 @@ public sealed partial class MainWindow
         private readonly TextBlock _nativeInfo=Muted("");
         private StackPanel _nativeControls;
         private bool _nativeChanging;
-        private readonly Dictionary<(string,ushort,ushort,ushort,ushort),int> _nativeCorners=new();
-        private readonly HashSet<(string,ushort,ushort,ushort,ushort)> _nativeApproximate=new();
+        private readonly Dictionary<(string,ushort,ushort,ushort,ushort),NativeChoice[]> _nativeCorners=new();
+        private readonly record struct NativeChoice(int Tile,int Rank,bool Approximate);
         private bool _nativeApproxUsed;
         private int[] _nativeLocalIds;
         private bool NativeWaterAvailable=>_w.LakeAvailable && _water.Contains(717);
@@ -136,13 +136,13 @@ public sealed partial class MainWindow
                     int depth=Math.Max(2,_width/5);
                     water.UnionWith(free.Where(p=>p.X<=depth+(int)(2*Math.Sin(p.Y*.35+_seed))));
                 }
-                Layer("auto:lake",water);
+                Layer("auto:lake",NativeFootprint(water,free));
             }
             else if(NativeWater.IsChecked==true)warnings.Add("water: select a look with native water graphics");
             if(NativeCliffs.IsChecked==true)
             {
                 var cliffs=Patches(free,profile==1?.46:.23,15,scale*1.1,.16,7,cleanupOverride:35);
-                Layer("auto:cliff",cliffs);
+                Layer("auto:cliff",NativeFootprint(cliffs,free));
             }
             if(NativePaths.IsChecked==true)
             {
@@ -176,6 +176,32 @@ public sealed partial class MainWindow
             if(NativeVegetation.IsChecked==true)Scatter(_trees.Concat(_shrubs).Where(_w.AllowedBrush).ToList(),(int)_density.Value*14,"native:vegetation",93);
             if(_nativeApproxUsed)warnings.Add("Some missing corners use the closest whole native tile; check collision at seams.");
             _nativeInfo.Text=warnings.Count==0?"Native terrain and object recipes only; no expanded graphics generated.":string.Join("; ",warnings);
+        }
+
+        // Native shores and faces occupy several neighboring whole tiles.
+        // Drop one-cell spikes and narrow dangling bits from automatic masks.
+        // A protected tile is never included; map-edge continuations stay open.
+        private HashSet<PixelPoint> NativeFootprint(HashSet<PixelPoint> shape,HashSet<PixelPoint> free)
+        {
+            if(shape.Count==0)return shape;
+            bool At(PixelPoint p)=>shape.Contains(new(Math.Clamp(p.X,0,_width-1),Math.Clamp(p.Y,0,_height-1)));
+            var thick=new HashSet<PixelPoint>();
+            foreach(var p in shape)
+            {
+                if(Enumerable.Range(-1,3).Any(y=>Enumerable.Range(-1,3).Any(x=>!At(new(p.X+x,p.Y+y)))))continue;
+                for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)
+                {
+                    var n=new PixelPoint(p.X+x,p.Y+y);
+                    if(shape.Contains(n)&&free.Contains(n))thick.Add(n);
+                }
+            }
+            // Do not silently remove a feature on a small or tightly edited map.
+            if(thick.Count==0)return shape;
+            // Close tiny inward notches, but keep the broad silhouette and any
+            // user-protected cells. These are the shapes the native bank set supports.
+            var fill=free.Where(p=>!thick.Contains(p)&&Steps.Count(d=>thick.Contains(Move(p,d)))>=3).ToArray();
+            thick.UnionWith(fill);
+            return thick;
         }
 
         // Build one connected network through available ground, rather than stamping a
@@ -259,9 +285,17 @@ public sealed partial class MainWindow
             0xaa,0xa0,0xa1,0xa2,0xa4,0xaf,0xb0,0xb1,0xb2,0xb4,0xbe,
             0x43,0x44,0x46,0x4c,0x4d,0x4e,0x4f,0x52,0x53,0x54,0x56,0x5b,0x5c,0x5d,
             0x60,0x61,0x62,0x64,0x66,0x6a,0x6c,0x6d,0x74,0x76,0x7a,0x7b,0x7c,0x7d,
-            0x80,0x81,0x82,0x83,0x1c0,0x1c1,0x1c2,0x1c5,0x1d0,0x1d1,0x1d2,0x1d3,0x1d4,0x1fe,
+            0x80,0x81,0x82,0x83,0x1c0,0x1c1,0x1c2,0x1c3,0x1c5,0x1d0,0x1d1,0x1d2,0x1d3,0x1d4,0x1fe,
+            // Additional original sloping banks, dark middle cliff faces and
+            // diagonal lip pieces found in real native ponds and ledges.
+            0x40,0x41,0x42,0x47,0x48,0x50,0x51,0x63,0x86,0x87,0x94,0x96,0x97,0xa7,0xa8,0xb7,0xb8,
+            0x1ce,0x1e0,0x1f0,0x1f2,
             0x8c,0x8d,0x8e,0x8f,0x9c,0x9e,0xba
         };
+
+        // The animated wet lip is different from the dark rock face (1F0/1F2)
+        // which both dry cliffs and recessed lakes legitimately use.
+        private static bool NativeWetGraphic(int g)=>g is >=0x1c0 and <=0x1df or 0x1fe;
 
         private static int NativeCollisionClass(int type)=>type switch
         {
@@ -273,28 +307,49 @@ public sealed partial class MainWindow
         };
         private int NativeCorner(ushort[] words,string terrainTag)
         {
+            var choice=NativeChoices(words,terrainTag)[0];
+            _nativeApproxUsed|=choice.Approximate;
+            return choice.Tile;
+        }
+
+        private NativeChoice[] NativeChoices(ushort[] words,string terrainTag)
+        {
             // Prefer exact behavior in every quadrant, then whole native pieces with matching
             // water/ledge/wall families. Never allocate an invented tile for a missing corner.
             var model=_w._tiles;var key=(terrainTag,words[0],words[1],words[2],words[3]);
-            if(_nativeCorners.TryGetValue(key,out var known)){_nativeApproxUsed|=_nativeApproximate.Contains(key);return known;}
+            if(_nativeCorners.TryGetValue(key,out var known))return known;
             var wanted=words.Select(w=>model.TypeOf(w)).ToArray();var families=wanted.Select(NativeCollisionClass).ToArray();
             // Only tiles the actual source look uses. This is crucial: a native ID may depict a
             // different object in another graphics bank even when its collision type matches.
             _nativeLocalIds??=_w._openPicture.PaletteIds.Where(t=>t>=0 && t<model.GameCount).Distinct().ToArray();
-            int best=-1,score=int.MinValue;bool approximate=false;
+            var candidates=new List<NativeChoice>();
+            int wantedWater=families.Count(c=>c==1);
+            bool bank=terrainTag is "auto:lake" or "auto:cliff";
             foreach(int t in _nativeLocalIds)
             {
                 // Wet-bank graphics can have wall or ledge collision as well as
                 // water collision. Never insert blue shoreline art into a dry cliff.
-                if(terrainTag!="auto:lake" && Enumerable.Range(0,4).Any(q=>(model.Square(t,q)&511)>=0x1c0))continue;
+                if(terrainTag!="auto:lake" && Enumerable.Range(0,4).Any(q=>NativeWetGraphic(model.Square(t,q)&511)))continue;
                 int matches=0,graphics=0,oriented=0,types=0,behavior=0,common=0,pixels=0,foreign=0;
                 int[] actual=Enumerable.Range(0,4).Select(q=>model.TypeOf(model.Square(t,q))).ToArray();
                 var classes=actual.Select(NativeCollisionClass).ToArray();
-                if(classes.Any(c=>!families.Contains(c) && !(c is 2 or 3 && families.Any(f=>f is 2 or 3))))continue;
-                // Preserve water, wall and ledge counts where the reference has them. A missed
-                // native shape may round off a corner, never replace a whole lake with grass.
-                if(families.Contains(1) && !classes.Contains(1))continue;
-                if(families.Any(c=>c is 2 or 3) && !classes.Any(c=>c is 2 or 3))continue;
+                if(!bank && classes.Any(c=>!families.Contains(c) && !(c is 2 or 3 && families.Any(f=>f is 2 or 3))))continue;
+                if(bank)
+                {
+                    // A complete native corner can move a lip across one quadrant.
+                    // Keep actual water and cliffs, but let the joint solver choose
+                    // the supported native shape rather than pinning every 8px family.
+                    int water=classes.Count(c=>c==1);
+                    if(classes.Any(c=>c>=100&&!families.Contains(c)))continue;
+                    if(terrainTag=="auto:cliff"&&water!=0)continue;
+                    if(terrainTag=="auto:lake"&&(wantedWater>=2&&water==0 || wantedWater==0&&water>1 || Math.Abs(wantedWater-water)>2))continue;
+                    if(families.Any(c=>c is 2 or 3)&&!classes.Any(c=>c is 2 or 3)&&water==0)continue;
+                }
+                else
+                {
+                    if(families.Contains(1) && !classes.Contains(1))continue;
+                    if(families.Any(c=>c is 2 or 3) && !classes.Any(c=>c is 2 or 3))continue;
+                }
                 if(families.Where(c=>c>=100).Distinct().Any(c=>!classes.Contains(c)))continue;
                 for(int q=0;q<4;q++)
                 {
@@ -325,12 +380,10 @@ public sealed partial class MainWindow
                 // Exact whole squares, correct orientation and matching collision still
                 // outrank visually similar but incompatible pieces.
                 int rank=matches*2048+oriented*512+graphics*128+pixels*12+behavior*512+common*128+types*64-foreign*4500;
-                if(rank>score){best=t;score=rank;approximate=types!=4 || pixels<256;}
-                if(types==4&&matches==4&&Has(t))break;
+                candidates.Add(new(t,rank,types!=4 || pixels<256));
             }
-            if(best<0)throw new InvalidOperationException("No compatible native tile fits this corner. Adjust the shape or use Expanded.");
-            if(approximate){_nativeApproxUsed=true;_nativeApproximate.Add(key);}
-            return _nativeCorners[key]=best;
+            if(candidates.Count==0)throw new InvalidOperationException("No compatible native tile fits this corner. Adjust the shape or use Expanded.");
+            return _nativeCorners[key]=candidates.OrderByDescending(c=>c.Rank).ThenBy(c=>c.Tile).Take(bank?26:18).ToArray();
         }
 
     }

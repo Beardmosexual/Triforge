@@ -29,8 +29,10 @@ internal static partial class SelfTest
         bool Native()=>d.NewTiles.Count==0 && d.Extra.Count==0 && d.Output.Values.All(m=>m.Tile>=0 && m.Tile<w.TilesModel.GameCount);
         Ready();Check(Native() && original.Cast<int>().SequenceEqual(w.OpenTiles.Cast<int>()),"Mixed preview uses original tiles and never modifies source");
         Check(d.Output.Values.Any(m=>m.Terrain=="auto:lake"),"Mixed native generation paints connected water");
+        log($"Native unobserved neighboring edges: {d.NativeSeamsBefore} -> {d.NativeSeamsAfter}");
+        Check(d.NativeSeamsAfter<d.NativeSeamsBefore,"Native bank solver reduces unobserved neighboring edges");
         Check(d.Output.Values.Any(m=>m.Terrain=="auto:cliff"),"Mixed native generation paints cliffs");
-        Check(d.Output.Values.Where(m=>m.Terrain=="auto:cliff").All(m=>Enumerable.Range(0,4).All(q=>(w.TilesModel.Square(m.Tile,q)&511)<0x1c0)),
+        Check(d.Output.Values.Where(m=>m.Terrain=="auto:cliff").All(m=>Enumerable.Range(0,4).All(q=>((w.TilesModel.Square(m.Tile,q)&511) is not (>=0x1c0 and <=0x1df or 0x1fe)))),
             "Dry cliffs do not borrow water-bank art");
         Check(d.Output.Values.Any(m=>m.Terrain=="auto:path"),"Mixed native generation paints paths");
         Check(Connected(d.Output.Where(k=>k.Value.Terrain=="auto:path").Select(k=>k.Key)),"Generated trails form one cardinally connected network");
@@ -60,7 +62,20 @@ internal static partial class SelfTest
         {
             var edit=w.ShapePaint(brush);Wait();var paint=w.Shapes;Pump(paint.Pending);paint.Shape.SelectedIndex=1;
             paint.CanvasMap.TestPress(new(3,3),false);paint.CanvasMap.TestDrag(new(12,11));paint.CanvasMap.TestRelease(new(12,11));Pump(paint.Pending);
+            if(brush!="Dirt path"){log($"{brush} unobserved edges: {paint.NativeSeamsBefore} -> {paint.NativeSeamsAfter}");
+                Check(paint.NativeSeamsAfter<=paint.NativeSeamsBefore,"Native "+brush+" solves neighboring edges together");
+                SavePng(paint.CanvasMap.Bitmap,Path.Combine(folder,"native-"+brush.ToLowerInvariant()+"-rectangle.png"));}
             Check(paint.ApplyButton.IsEnabled && paint.Output.Count>0 && paint.NewTiles.Count==0 && paint.Extra.Count==0 && paint.Output.Values.All(m=>m.Tile>=0&&m.Tile<w.TilesModel.GameCount),"Smart "+brush+" brush uses native corners without generating art");
+            if(brush!="Dirt path")
+            {
+                // L-shaped native pond/ledge with both convex and concave corners.
+                paint.CanvasMap.TestPress(new(8,8),false);paint.CanvasMap.TestDrag(new(18,16));paint.CanvasMap.TestRelease(new(18,16));Pump(paint.Pending);
+                log($"{brush} stepped outline unobserved edges: {paint.NativeSeamsBefore} -> {paint.NativeSeamsAfter}");
+                Check(paint.ApplyButton.IsEnabled && paint.NativeSeamsAfter<=paint.NativeSeamsBefore &&
+                    paint.Output.Values.All(m=>m.Tile>=0&&m.Tile<w.TilesModel.GameCount) && paint.NewTiles.Count==0,
+                    "Stepped "+brush+" outline fits native neighbors without new art");
+                SavePng(paint.CanvasMap.Bitmap,Path.Combine(folder,"native-"+brush.ToLowerInvariant()+"-stepped.png"));
+            }
             paint.Close();Pump(edit);
         }
         var roadEdit=w.ShapePaint("Dirt path");Wait();var road=w.Shapes;Pump(road.Pending);road.Shape.SelectedIndex=1;

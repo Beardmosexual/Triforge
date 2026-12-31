@@ -153,6 +153,9 @@ public sealed partial class MainWindow
                         dirty.Remove(p);occupied.Remove(p);
                     }
                 }
+                var nativeBank=_w.VanillaOnly&&!path;
+                var nativePlan=new Dictionary<PixelPoint,DecorBook.Mark>();
+                var nativeChoices=new Dictionary<PixelPoint,NativeChoice[]>();
                 foreach(var p in dirty.OrderBy(p=>p.Y).ThenBy(p=>p.X))
                 {
                 var mark=old.GetValueOrDefault((p.Y<<16)|p.X);
@@ -178,6 +181,15 @@ public sealed partial class MainWindow
                 }
                 else if(path && CustomField && Blends.IsChecked==true && (selected || t[p.Y,p.X]>=OverworldTiles.OwnTileBase))
                     id=PathBlend(p,route,under,road);
+                else if(nativeBank)
+                {
+                    var list=NativeChoices(words,tag);
+                    id=list[0].Tile;
+                    _nativeApproxUsed|=list[0].Approximate;
+                    // Full grass at the top of a cliff is never turned into a
+                    // wall to satisfy a neighboring seam.
+                    if(list.Length>1&&!words.All(w=>w==0x08aa))nativeChoices[p]=list;
+                }
                 else id=Tile(words);
                 // Some looks share the graphics but have no example of the
                 // completed tile on the original map. Preview those too.
@@ -185,9 +197,16 @@ public sealed partial class MainWindow
                     id=Tile(new[]{model.Square(id,0),model.Square(id,1),model.Square(id,2),model.Square(id,3)});
                 int bank=!path && selected && (paint.Contains(p) || Refining) ?
                     (Blends.IsChecked==true?(lake?BankStyle.SelectedIndex:0):-1) : mark?.Bank??0;
-                if (paint.Contains(p) || id!=t[p.Y,p.X] || bank!=(mark?.Bank??0))
-                    Output[p]=new(id,-1,tag,mark?.Crown>=0?mark.Stamp:null,under,mark?.Crown??-1,Bank:bank,
+                var result=new DecorBook.Mark(id,-1,tag,mark?.Crown>=0?mark.Stamp:null,under,mark?.Crown??-1,Bank:bank,
                         Biome:mark?.Biome??0,GroundSource:mark?.GroundSource??0);
+                if(nativeBank)nativePlan[p]=result;
+                else if (paint.Contains(p) || id!=t[p.Y,p.X] || bank!=(mark?.Bank??0))Output[p]=result;
+                }
+                if(nativeBank)
+                {
+                    FitNativeSeams(nativePlan,nativeChoices,route);
+                    foreach(var (p,m) in nativePlan)
+                        if(paint.Contains(p)||m.Tile!=t[p.Y,p.X]||m.Bank!=(old.GetValueOrDefault((p.Y<<16)|p.X)?.Bank??0))Output[p]=m;
                 }
             }
         }
