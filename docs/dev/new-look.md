@@ -177,5 +177,5 @@ The download grows by about 165 KB compressed: 95 KB in the launcher, 70 KB in t
 
 ## With "Players anywhere"
 
-The branch `players-anywhere` changes some of the same files (`PlayersScreen.cs`, `EngineTexts.cs`, `TriforgeEngine.cs`, `Triforge.pot`). Neither needs
-the other. Its new players' map is not in the new look's list of screens, but takes its colours from `UiTheme`.
+Pull request 164 is merged in here: its new lines in the Players menu ("Go to a player", the players' map) are drawn in the chosen style. The
+players' map itself takes its colours from `UiTheme`.
