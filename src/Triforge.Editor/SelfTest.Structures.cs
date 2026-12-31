@@ -62,6 +62,53 @@ internal static partial class SelfTest
         void SnapAs(string name){Wait();Snap(d,Path.Combine(folder,name+".png"));}
         bool Same(int[,] a,int[,] b)=>a.Cast<int>().SequenceEqual(b.Cast<int>());
         var lower=(int[,])w.OpenTiles.Clone();var upper=(int[,])w.OpenUpper.Clone();var marks=w.DecorModel.ToJson();
+        if(Environment.GetCommandLineArgs().Contains("--wall-kit"))
+        {
+            void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(w.BuildMode);Wait();d=w.Shapes;Pump(d.SamplesReady);Wait();Click(d.PiecesTab);Wait();
+            d.BuildRegionPicker.SelectedItem="Castle";Wait();
+            Check(new[]{28,65,70,71,72,73,74,75,76,77,78,79,80,81,82}.All(k=>d.Catalog[k].IsEffectivelyVisible),"Four directional faces, thick walls, corners and smart wall appear in Castle");
+            var grid=w.MapGrid;
+            void Piece(int kind,int x,int y,int a,int b,bool erase=false,int shape=0)
+            {
+                Click(d.Catalog[kind]);d.Shape.SelectedIndex=shape;Wait();
+                grid.TestPress(new(x,y),erase);grid.TestDrag(new(a,b));grid.TestRelease(new(a,b));Pump(d.Pending);
+            }
+            // Assemble the actual wide native runs with their matching
+            // southwestern and southeastern outer corners.
+            Piece(72,2,9,2,17);Piece(72,17,9,17,17);
+            Piece(74,1,18,1,18);Piece(75,17,18,17,18);
+            Piece(73,7,18,10,18);Piece(73,14,18,16,18);
+            Piece(26,11,18,13,27,false,1);
+            Check(d.Output.Values.Any(m=>m.Piece?.Type==72) && d.Output.Values.Any(m=>m.Piece?.Type==73) &&
+                d.Output.Values.Any(m=>m.Piece?.Type==74) && d.Output.Values.Any(m=>m.Piece?.Type==75),"Assemble matching thick north-south and east-west native wall sections with outer corners");
+            w.FitMap();Wait();Snap(w,Path.Combine(folder,"native-directional-wall.png"));SavePng(d.CanvasMap.Bitmap,Path.Combine(folder,"native-layout-map.png"));
+            Click(d.DiscardDraft);Pump(d.Pending);
+            Piece(82,3,4,12,11,false,1);
+            Check(d.Output.Count(k=>k.Value.Piece?.Type==82)==32 && !d.Output.ContainsKey(new(6,7)),"Rectangle paints only its hollow wall perimeter");
+            var horizontal=d.Output[new(7,4)].Crown;var vertical=d.Output[new(3,7)].Crown;
+            Check(horizontal!=vertical && d.Output[new(3,4)].Crown!=horizontal && d.Output[new(3,4)].Crown!=vertical,"Smart wall has distinct horizontal, vertical and corner artwork");
+            Check(d.Output.Values.All(m=>m.Piece?.Type!=82 || m.Tile!=m.Piece.Ground),"Wall blocks movement but leaves the courtyard clear");
+            Piece(82,7,2,7,4);
+            Check(d.Output[new(7,4)].Crown!=horizontal,"Adding a north-south branch makes a connected T junction");
+            var junction=d.Output[new(7,4)].Crown;
+            Piece(82,7,3,7,3,true);
+            Check(!d.Output.ContainsKey(new(7,3)) && d.Output[new(7,4)].Crown!=junction,"Erase a segment redraws nearby end caps");
+            d.UndoMask();Pump(d.Pending);
+            Check(d.Output[new(7,4)].Crown==junction,"Undo restores the junction");
+            Piece(82,7,11,8,11,true);
+            Piece(26,7,12,8,14,false,1);
+            Piece(69,17,3,17,3);
+            Check(!d.Output.ContainsKey(new(7,11))&&!d.Output.ContainsKey(new(8,11)),"Open a two-tile gate in the perimeter");
+            Snap(w,Path.Combine(folder,"smart-wall.png"));
+            Click(d.ApplyButton);Pump(w.PaintCommit);Wait();Check(w.Save(),"Save castle wall network");
+            var copy=new MainWindow(new GameDataChoice("Test","",assets)){Width=1400,Height=860};
+            copy.Show();Pump(copy.Ready);Pump(copy.Open(copy.OpenNode));Wait();
+            Check(Same(copy.OpenUpper,w.OpenUpper) && copy.DecorModel.ToJson()==w.DecorModel.ToJson(),"Wall orientation and metadata survive reopen");
+            w=copy;Open();Draw(82,1,0,3,4,3,4,0,true);
+            Check(d.Output[new(3,4)].Piece==null && d.Output.ContainsKey(new(4,4))&&d.Output.ContainsKey(new(3,5)),"Saved corner removal reconnects its adjacent walls");Cancel();
+            return;
+        }
         if(Environment.GetCommandLineArgs().Contains("--regions"))
         {
             void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

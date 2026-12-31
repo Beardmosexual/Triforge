@@ -15,7 +15,7 @@ public sealed partial class MainWindow
         [
             new("Castle","Castle avenue",27,1,1,[1202,1197,1267],false,false,"path"),
             new("Castle","East–west castle wall",27,1,4,[1163,1111,1116,1108],true,true,"strip"),
-            new("Castle","North–south castle wall",27,2,1,[1102,1134],true,true,"strip"),
+            new("Castle","West face (north–south)",27,2,1,[1102,1134],true,true,"strip"),
             new("Castle","Castle turret",27,4,5,[1541,1134,1135,1167,1122,1134,1135,1167,1131,1156,1182,1183,1139,1140,1111,1547,1144,1145,1116,1121],true,true,"stamp"),
             new("Castle","Upper-floor frontage",27,1,2,[1116,1108],true,true,"strip"),
             new("Castle","Castle balcony facade",27,6,3,[1111,1112,1112,1112,1232,1233,1116,1117,1118,1119,1120,1116,1125,1126,1127,1128,1129,1130],true,true,"stamp"),
@@ -52,16 +52,29 @@ public sealed partial class MainWindow
             new("Dark World","Outcast statue",88,4,4,[2510,2511,2532,2533,2513,2514,2534,2535,2517,2518,2536,2537,2519,2520,2538,2539],true,true,"stamp"),
             new("Dark World","Swamp idol",112,4,5,[2838,2839,2840,2841,2842,2843,2844,2845,2850,2851,2851,2852,2853,2854,2855,2856,2862,2863,2864,2865],true,true,"stamp"),
             new("Dark World","Swamp monolith",116,4,4,[2949,2950,2950,2951,2952,2953,2953,2954,2957,2958,2953,2964,899,2957,2965,2966],true,true,"stamp"),
-            new("Castle","Opposite castle wall",27,2,1,[1167,1181],true,true,"strip"),
+            new("Castle","East face (north–south)",27,2,1,[1167,1181],true,true,"strip"),
             new("Castle","Castle corner",27,3,4,[1203,1204,1134,1102,1207,1208,1102,1134,1135,1102,1156,1182],true,true,"stamp"),
             new("Eastern Ruins","Eastern shrine",30,5,6,[1370,1371,1371,1371,1372,1375,1376,1376,1376,1377,1379,1380,1376,1381,1382,1383,1379,1384,1382,1383,1389,1383,1390,1383,1378,1365,1389,1389,1363,1393],true,true,"stamp"),
             new("Death Mountain","Hera column base",3,2,2,[471,472,478,479],true,true,"stamp"),
             new("Castle","Fortified keep",27,12,8,[],true,false,"keep"),
-            new("Castle","Low castle parapet",27,1,3,[1111,1116,1108],true,true,"strip"),
+            new("Castle","South face (east–west)",27,1,3,[1111,1116,1108],true,true,"strip"),
+            new("Castle","North face (east–west)",27,1,2,[1531,1534],true,true,"strip"),
+            new("Castle","Full wall north–south",27,5,1,[1102,1134,1135,1167,1181],true,true,"strip"),
+            new("Castle","Full wall east–west",27,1,7,[1531,1534,1136,1163,1111,1116,1108],true,true,"strip"),
+            new("Castle","Southwest outer corner",27,6,7,[1203,1204,1134,1135,1167,1529,1102,1207,1208,1135,1209,1534,1102,1134,1135,1136,1136,1136,1102,1156,1182,1163,1163,1163,1139,1140,1111,1111,1111,1111,1144,1145,1116,1116,1116,1116,1178,1108,1108,1108,1108,1108],true,true,"stamp"),
+            new("Castle","Southeast outer corner",27,6,7,[1558,1134,1135,1167,1205,1206,1534,1208,1135,1209,1210,1181,1136,1136,1136,1136,1167,1181,1163,1163,1163,1163,1183,1181,1111,1111,1111,1111,1547,1217,1116,1116,1116,1116,1121,1219,1108,1108,1108,1108,1108,1220],true,true,"stamp"),
+            new("Castle","Northwest corner",27,3,3,[1167,1168,1111,1167,1173,1174,1167,1179,1180],true,true,"stamp"),
+            new("Castle","Northeast corner",27,3,3,[1111,1113,1134,1242,1122,1134,1180,1131,1134],true,true,"stamp"),
+            new("Castle","Northwest inner turn",27,5,5,[1158,1159,1160,1160,1161,1135,1167,1168,1111,1169,1135,1167,1173,1174,1175,1135,1167,1179,1180,1180,1135,1167,1181,240,894],true,true,"stamp"),
+            new("Castle","Northeast inner turn",27,5,5,[1163,1164,1158,1215,1183,1113,1134,1135,1167,1216,1122,1134,1135,1167,1218,1131,1134,1135,1167,1179,1102,1134,1135,1167,1181],true,true,"stamp"),
+            new("Castle","Southwest inner turn",27,5,5,[1163,1163,1164,1158,1167,1111,1541,1134,1135,1167,1121,1122,1134,1135,1167,1108,1131,1156,1182,1183,894,1139,1140,1111,1547],true,true,"stamp"),
+            new("Castle","Southeast inner turn",27,5,5,[1134,1135,1159,1163,1163,1134,1135,1167,1168,1111,1134,1135,1167,1173,1229,1156,1182,1183,1179,1108,1140,1111,1547,1217,240],true,true,"stamp"),
+            new("Castle","Smart castle wall",27,1,1,[1111,1116,1108,1134,1135,1167,1181],true,false,"wallnet"),
         ];
         private static RegionalPart RegionPart(int kind)=>kind>=26 && kind<26+RegionalParts.Length?RegionalParts[kind-26]:null;
         internal static string[] RegionNames => RegionalParts.Select(p=>p.Group).Distinct().ToArray();
         private static string PieceGroup(int kind)=>RegionPart(kind)?.Group ?? "Village";
+        private static bool IsWallNetwork(int kind)=>RegionPart(kind)?.Mode=="wallnet";
         private static bool IsRegionalArea(int kind)=>RegionPart(kind)?.Mode is "fill" or "path";
         private static bool PieceSolid(PartCell part)
         {
@@ -77,6 +90,7 @@ public sealed partial class MainWindow
         private uint[] _regionalKeepArt;
         private uint[] RegionalArt(RegionalPart r,PartCell part,Func<int,int,PartCell> at)
         {
+            if(r.Mode=="wallnet")return SmartCastleWall(part.Kind,at);
             if(r.Mode=="keep")
             {
                 // Reuse the existing complete, native-art fortress renderer.

@@ -38,7 +38,9 @@ public sealed partial class MainWindow
             }
             Card(0,"House");Card(1,"Shop");Card(8,"Hut");Card(2,"Castle");Card(3,"Temple");Card(4,"Block");
             Card(-1,"Bridge");Card(-2,"Tunnel");
-            for(int i=0;i<PieceNames.Length;i++)Card(i+13,PieceNames[i]);
+            var names=PieceNames;
+            foreach(int kind in Enumerable.Range(13,names.Length).OrderBy(k=>IsWallNetwork(k)?-4:k is 71 or 70 or 28 or 65?-3:k is >=72 and <=81?-2:0))
+                Card(kind,names[kind-13]);
             var parts=new WrapPanel{ItemSpacing=4,LineSpacing=4};
             foreach(var (index,label) in new[]{(12,"Roof"),(7,"Finish"),(5,"Height"),(10,"Open interior")})
             {
@@ -130,7 +132,7 @@ public sealed partial class MainWindow
                 }
                 else symbol=Ui.Icon(type==-1?Ui.LayerUpper:type==-2?Ui.LayerLower:Ui.Grid,24,Ui.Gold);
                 card.Content=new StackPanel{Children={symbol,new TextBlock{Text=title,HorizontalAlignment=HorizontalAlignment.Center,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,FontSize=12}}};
-                if(type>=26)ToolTip.SetTip(card,title+" • "+PieceGroup(type)+" • "+(IsRegionalArea(type)?"Paint area":RegionPart(type)?.Mode=="strip"?"Repeat section":"Complete footprint"));
+                if(type>=26)ToolTip.SetTip(card,title+" • "+PieceGroup(type)+" • "+(IsWallNetwork(type)?"Joins all four directions":IsRegionalArea(type)?"Paint area":RegionPart(type)?.Mode=="strip"?"Repeat section":"Complete footprint"));
             }
             RefreshGhost();
         }

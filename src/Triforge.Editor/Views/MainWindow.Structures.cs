@@ -85,7 +85,7 @@ public sealed partial class MainWindow
                 25=>"Place the two walkable doorstep tiles just below a door.",
                 18=>"Place a two-tile door below a roof to fit its eaves. Doors are decorative.",
                 22=>"Place the village arch over a path. Allow six tiles across and two high. The centre stays open.",
-                >=26 when RegionPart(k) is { } r=>r.Mode=="path" || r.Mode=="fill"?"Paint a continuous walkable surface; right-drag erases.":r.Mode=="strip"?"Drag a line or rectangle to repeat this section; right-drag lifts complete pieces.":"Click to stamp a complete native-art section. Drag to repeat; right-drag removes the entire footprint.",
+                >=26 when RegionPart(k) is { } r=>r.Mode=="wallnet"?"Draw connected walls in any direction. Rectangle draws the perimeter; right-drag opens a gate or removes a segment.":r.Mode=="path" || r.Mode=="fill"?"Paint a continuous walkable surface; right-drag erases.":r.Mode=="strip"?"Drag a line or rectangle to repeat this section; right-drag lifts complete pieces.":"Click to stamp a complete native-art section. Drag to repeat; right-drag removes the entire footprint.",
                 >=13=>"Click or drag to build. Right-drag removes pieces. Open arches and paving are walkable. Doors are decorative.",
                 4=>"Draw a neighbourhood. Houses and shops face clear lanes. Height sets the tallest house.",
                 5=>"Pick a height, then touch a building. Its entrance and footprint stay in place.",
@@ -118,8 +118,11 @@ public sealed partial class MainWindow
                 if(!Inline)Close();return;
             }
             if(record)_townUndo.Push(_plots.ToArray());
+            var stroke=new HashSet<PixelPoint>(_mask);
+            if(!_regionErase && IsWallNetwork(HouseTool.SelectedIndex) && Shape.SelectedIndex==1)
+                stroke.RemoveWhere(p=>Steps.All(d=>_mask.Contains(Move(p,d))));
             _plots.Add(new(_regionErase?(HouseTool.SelectedIndex>=13?99:6):HouseTool.SelectedIndex,Storeys.SelectedIndex+1,
-                RoofChoice.SelectedIndex,EntryChoice.SelectedIndex,FinishChoice.SelectedIndex,new(_mask),_lotId??Guid.NewGuid().ToString("N")));
+                RoofChoice.SelectedIndex,EntryChoice.SelectedIndex,FinishChoice.SelectedIndex,stroke,_lotId??Guid.NewGuid().ToString("N")));
             _mask.Clear();
         }
         private void ClearStructures()
