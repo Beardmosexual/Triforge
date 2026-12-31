@@ -122,7 +122,7 @@ public sealed partial class MainWindow
             ToolTip.SetTip(MoveMaps, "Drag a map to a side of another one: Link walks from one to the other there");
             MoveMaps.IsCheckedChanged += (_, _) =>
             {
-                if (MoveMaps.IsChecked == true) StampTiles.IsChecked = false;
+                if (MoveMaps.IsChecked == true) SetWorldMode(0);
                 if (!_filling) Rearranged(null, keep: true);
             };
             bar.Children.Add(MoveMaps);
@@ -161,7 +161,7 @@ public sealed partial class MainWindow
         /// <summary>Ctrl+Z, Ctrl+Y: the last change of the project, the maps shown again.</summary>
         internal async Task History(bool back)
         {
-            if (_tileStroke != null || !TileCommit.IsCompleted || View.BeginStroke != null && StampTiles.IsChecked != true || _owner.UndoLabel(back) is not { } label) return;
+            if (_tileStroke != null || !TileCommit.IsCompleted || View.BeginStroke != null && !DirectTileMode || _owner.UndoLabel(back) is not { } label) return;
             await _owner.UndoStep(back);
             Rearranged(null, keep: label.StartsWith(kPlaced, StringComparison.Ordinal) || label.StartsWith(kAlone, StringComparison.Ordinal));
         }

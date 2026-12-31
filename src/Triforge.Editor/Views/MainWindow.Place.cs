@@ -673,6 +673,7 @@ public sealed partial class MainWindow
 
     private void MapPressed(PixelPoint c, bool right)
     {
+        _map.ArrivalCell=null;
         if(GeneratorsOpen)return;
         if(PaintingOnMap)
         {

@@ -21,7 +21,7 @@ namespace Triforge.Editor.Views;
 /// </summary>
 public sealed partial class MainWindow
 {
-    private static readonly double[] kZooms = { 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8 };
+    private static readonly double[] kZooms = { 0.0625, 0.125, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8 };
     private bool _space, _alt;
     private (int Map, PixelPoint Cell)? _lastStamp;   // the pencil's last place (Shift+click: a straight line from it)
     private PixelPoint _dragLast;                     // the pencil's and the eraser's last cell while dragging
@@ -36,7 +36,7 @@ public sealed partial class MainWindow
     /// <summary>The map's zoom (0.25-8), the point of the map control <paramref name="at"/> kept under the mouse (else the view's middle).</summary>
     public void SetScale(double z, Point? at = null)
     {
-        z = Math.Clamp(z, 0.25, 8);
+        z = Math.Clamp(z, FullNeighborView?0.0625:0.25, 8);
         double old = _map.Scale, now = z / UiSize.Scale;
         var vp = _mapScroll.Viewport;
         var keep = at ?? _mapScroll.TranslatePoint(new Point(vp.Width / 2, vp.Height / 2), _map) ?? default;
@@ -44,7 +44,7 @@ public sealed partial class MainWindow
         _map.Scale = now;
         _zoomText.Text = ZoomText(z);
         ShowZoomButtons();
-        if (_open?.Kind == MapKind.Area) PadForBeside(_showBeside && BesideParts().Count > 0);   // (the strips' room first: it moves the map)
+        if (OpenPaints) PadForBeside(_showBeside);   // (the strips' room first: it moves the map)
         _mapScroll.UpdateLayout();
         var after = _map.TranslatePoint(new Point(keep.X / old * now, keep.Y / old * now), _mapScroll) ?? default;
         _mapScroll.Offset += new Vector(after.X - before.X, after.Y - before.Y);
@@ -58,7 +58,8 @@ public sealed partial class MainWindow
     public void StepZoom(int dir, Point? at = null)
     {
         double z = MapZoom;
-        double next = dir > 0 ? kZooms.FirstOrDefault(k => k > z + 1e-6, 8) : kZooms.LastOrDefault(k => k < z - 1e-6, 0.25);
+        double min=FullNeighborView?0.0625:0.25;
+        double next = dir > 0 ? kZooms.FirstOrDefault(k => k > z + 1e-6, 8) : kZooms.LastOrDefault(k => k < z - 1e-6&&k>=min,min);
         SetScale(next, at);
     }
 
@@ -69,9 +70,8 @@ public sealed partial class MainWindow
         var vp = _mapScroll.Viewport;
         if (vp.Width <= 0 || vp.Height <= 0) return;
         double w = _map.Bitmap.PixelSize.Width, h = _map.Bitmap.PixelSize.Height;
-        double left = 0;
-        double e = _open?.Kind == MapKind.Area && _showBeside && BesideParts().Count > 0 ? 2 * kBeside : 0;   // (the areas beside: their strips)
-        SetScale(Math.Min((vp.Width - 48 - left) / (w + e), (vp.Height - 48) / (h + e)) * UiSize.Scale);
+        var (l,t,r,b)=BesideMargins();
+        SetScale(Math.Min((vp.Width-48)/(w+l+r),(vp.Height-48)/(h+t+b))*UiSize.Scale);
         _mapScroll.Offset = default;
     }
 
@@ -397,6 +397,8 @@ public sealed partial class MainWindow
         }
         var ec = EventCell(c);
         var here = _events.Where(e => e.X == ec.X && e.Y == ec.Y).ToList();
+        var destinations=InteriorContextItems(_open,ec,_events);
+        if(destinations.Count>0){l.AddRange(destinations);l.Add(new Separator());}
         void RoomPieces()
         {
             if (!InRoomObjects) return;

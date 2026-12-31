@@ -86,6 +86,7 @@ internal static partial class SelfTest
                 w.Close();
                 return 0;
             }
+            if (Environment.GetCommandLineArgs().Contains("--full-neighbors")) { FullNeighborTest(w,folder,assets,Log); w.Close(); return 0; }
             Log($"game up in {sw.ElapsedMilliseconds} ms");
             foreach (var root in w.Maps[0].Children)
             {
@@ -94,6 +95,10 @@ internal static partial class SelfTest
                 foreach (var c in root.Children.Take(4)) Log($"   {c.Name}" + (c.Children.Count > 0 ? $" ({string.Join(", ", c.Children.Take(6).Select(x => x.Name))})" : ""));
             }
             Snap(w, Path.Combine(folder, "win_start.png"));
+            if(Environment.GetCommandLineArgs().Contains("--interior-navigation"))
+            {
+                InteriorNavigationTest(w,folder,Log);w.Close();return 0;
+            }
             if (Environment.GetCommandLineArgs().Contains("--creator-feedback"))
             {
                 CreatorFeedbackTest(w, folder, assets, Log);
@@ -102,6 +107,11 @@ internal static partial class SelfTest
             if(Environment.GetCommandLineArgs().Contains("--stamp-event-object"))
             {
                 StampEventObjectTest(w,folder,Log);
+                w.Close(); return 0;
+            }
+            if(Environment.GetCommandLineArgs().Contains("--overview-direct"))
+            {
+                OverviewDirectTest(w,folder,assets,Log);
                 w.Close(); return 0;
             }
             if(Environment.GetCommandLineArgs().Contains("--world-field-cache"))

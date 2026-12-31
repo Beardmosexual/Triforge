@@ -69,9 +69,7 @@ public sealed partial class MainWindow
     private Control AuthoringStyleControl()
     {
         var panel = new StackPanel { Spacing = 4, Margin = new Thickness(4, 2, 4, 6) };
-        var neighbors = new CheckBox { Content = "Show neighboring edges · N", IsChecked = _showBeside };
-        neighbors.IsCheckedChanged += (_, _) => SetBesideView(neighbors.IsChecked == true);
-        panel.Children.Add(neighbors);
+        panel.Children.Add(NeighborViewPicker());
         var library = new Button { Content = "All-game tile library…", HorizontalAlignment = HorizontalAlignment.Stretch };
         library.Click += (_, _) => _ = OpenTileLibrary(); panel.Children.Add(library);
         panel.Children.Add(Muted(VanillaOnly ? "Retain existing expanded tiles. New edits use native tiles; corner seams are possible." :

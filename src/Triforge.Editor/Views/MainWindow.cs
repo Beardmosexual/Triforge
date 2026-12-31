@@ -367,6 +367,7 @@ public sealed partial class MainWindow : Window
     public async Task Open(MapNode n)
     {
         if (_clipboardApplying) { _state.Text = "Wait for the clipboard edit to finish before changing maps."; return; }
+        if(_open!=n)_map.ArrivalCell=null;
         FinishInlineDialogue();
         int request = ++_request;
         if (_open != n) { LeaveAfter(); if (_mirrorView) { _mirrorView = false; _mirrorBonks = null; _map.Overlay = null; } _typeCell = null; if (n.Kind != MapKind.Area) _typesView = false; }
@@ -1075,6 +1076,7 @@ public sealed partial class MainWindow : Window
             }
             else if(e.Key==Key.Escape && _overview?.CancelMove()==true)e.Handled=true;
             else if(e.Key==Key.Escape)ShowEditor();
+            else if(_overview!=null && !Typing(e.Source) && e.KeyModifiers==KeyModifiers.None && _overview.DirectKey(e.Key))e.Handled=true;
             else if(_overview!=null && !Typing(e.Source) && e.KeyModifiers.AsCtrl()==KeyModifiers.Control && e.Key is Key.Z or Key.Y)
             {_overview.Pending=_overview.History(e.Key==Key.Z);e.Handled=true;}
             else if(e.Key==Key.S && e.KeyModifiers.AsCtrl()==KeyModifiers.Control){_=SaveAsk();e.Handled=true;}

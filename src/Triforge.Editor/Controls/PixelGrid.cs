@@ -158,6 +158,8 @@ public class PixelGrid : Control
     }
 
     /// <summary>The cell whose marks are chosen (framed white), or null.</summary>
+    private PixelPoint? _arrivalCell;
+    public PixelPoint? ArrivalCell {get=>_arrivalCell;set{_arrivalCell=value;InvalidateVisual();}}
     public PixelPoint? MarkedCell
     {
         get => _markedCell;
@@ -310,6 +312,13 @@ public class PixelGrid : Control
                     ctx.DrawText(text, new Point(r.X + (r.Width - text.Width) / 2, r.Y + (r.Height - text.Height) / 2));
                 }
             }
+        }
+        if(_arrivalCell is {} arrival)
+        {
+            double ec=16*_zoom;var frame=new Rect(arrival.X*ec,arrival.Y*ec,ec,ec);
+            var gold=new SolidColorBrush(Color.FromArgb(230,255,215,120));
+            ctx.DrawRectangle(new SolidColorBrush(Color.FromArgb(38,255,215,120)),new Pen(gold,Math.Max(1.5,ec*.09)),frame.Deflate(1));
+            double r=Math.Max(3,ec*.18);ctx.DrawEllipse(gold,new Pen(Brushes.Black,1),frame.Center,r,r);
         }
         if (_lift.X != 0 || _lift.Y != 0)
             foreach (var m in _markers.Where(m => m.Lifted))

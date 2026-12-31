@@ -318,7 +318,6 @@ public sealed partial class MainWindow
             if(preview==null)
             {
                 AddMoving(bar);
-                AddTilePainting(bar);
                 AddStoryLayer(bar);
                 bar.Children.Add(ActionButton("Generate world",async ()=>{
                     if(_owner.Shapes!=null || _owner._open?.Kind!=MapKind.Field || _owner.UpperPainting)
@@ -327,6 +326,7 @@ public sealed partial class MainWindow
                 }));
             }
             Children.Add(Docked(bar,Dock.Top));
+            if(preview==null){var editBar=new WrapPanel{Name="OverviewDirectToolbar",Margin=new Thickness(8,0,8,6),ItemSpacing=4,LineSpacing=4};AddTilePainting(editBar);Children.Add(Docked(editBar,Dock.Top));}
             _status.Margin=new Thickness(12,6);
             Children.Add(Docked(_status,Dock.Bottom));
             Children.Add(Docked(new Border{Width=248,Background=Ui.Island,Child=new ScrollViewer{Content=_details}},Dock.Right));
@@ -433,6 +433,8 @@ public sealed partial class MainWindow
         internal Action<PixelPoint> DragStroke;
         internal Action EndStroke;
         internal Action<DrawingContext> DrawGuide;
+        internal Action<PixelPoint?> DirectHover;
+        internal Action<Sheet,PixelPoint> RequestContext;
         private bool _brushing;
         private PixelPoint TileAt(Point p)=>new((int)Math.Floor((p.X-Offset.X)/Scale),(int)Math.Floor((p.Y-Offset.Y)/Scale));
         private void EndBrush(){if(!_brushing)return;_brushing=false;EndStroke?.Invoke();}
@@ -447,6 +449,7 @@ public sealed partial class MainWindow
                 var p=e.GetPosition(this);
                 var m=World?.Maps.FirstOrDefault(t=>Box(t).Contains(p));
                 var buttons=e.GetCurrentPoint(this).Properties;
+                if(m!=null && buttons.IsRightButtonPressed && RequestContext!=null){RequestContext(m,TileAt(p));e.Handled=true;return;}
                 if(m!=null && !buttons.IsMiddleButtonPressed && BeginStroke?.Invoke(TileAt(p),buttons.IsRightButtonPressed)==true)
                 {
                     _brushing=true;e.Pointer.Capture(this);e.Handled=true;return;
@@ -457,6 +460,7 @@ public sealed partial class MainWindow
                 _drag=p;e.Pointer.Capture(this);
             };
             PointerMoved+=(_,e)=>{
+                DirectHover?.Invoke(TileAt(e.GetPosition(this)));
                 if(_brushing){DragStroke(TileAt(e.GetPosition(this)));return;}
                 if(MoveLifted(e.GetPosition(this)))return;
                 if(_drag is not {} start)return;
@@ -471,6 +475,7 @@ public sealed partial class MainWindow
                 {e.Handled=true;OpenStory?.Invoke(clicked.Id);}
             };
             PointerCaptureLost+=(_,_)=>{EndBrush();CancelMove();_drag=null;_storyPress=null;};
+            PointerExited+=(_,_)=>DirectHover?.Invoke(null);
         }
         private Rect Box(Sheet m)=>new(m.Box.X*Scale+Offset.X,m.Box.Y*Scale+Offset.Y,m.Box.Width*Scale,m.Box.Height*Scale);
         internal void Select(Sheet m,bool center)

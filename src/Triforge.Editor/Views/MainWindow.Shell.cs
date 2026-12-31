@@ -126,7 +126,7 @@ public sealed partial class MainWindow
             Check("Links: where each door leads", () => SetLinksView(!_linksView), () => _linksView, "K"),
             S(),
             Check("The maps beside, named on the edges", () => SetEdgePills(!_showEdgePills), () => _showEdgePills),
-            Check("Areas beside", () => SetBesideView(!_showBeside), () => _showBeside, "N"),
+            Check("Full neighboring maps", () => SetBesideView(!_showBeside), () => _showBeside, "N"),
             Check("After its event", () => _ = SetAfterView(!_after), () => _after),
             Check("The mirror's places", () => _ = SetMirrorView(!_mirrorView), () => _mirrorView),
             Check("Tile types (what Link meets)", () => { if (InRoomObjects) SetCollisionView(!_viewCollision); else SetTypesView(!_typesView); }, () => InRoomObjects ? _viewCollision : _typesView, "C"),

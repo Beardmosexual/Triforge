@@ -25,6 +25,7 @@ public sealed partial class MainWindow
     internal sealed class TileLibraryWindow : Window
     {
         private readonly MainWindow _owner;
+        private readonly Action<Entry> _picking;
         internal readonly TextBox Search = new() { Watermark = "Search source area, category, or tile ID (e.g. 00C6)", Margin = new Thickness(0, 4) };
         internal readonly ComboBox Source = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
         internal readonly ComboBox Category = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -37,12 +38,12 @@ public sealed partial class MainWindow
         internal sealed record Entry(int Look, string Label, int[,] Tiles, bool Expanded = false);
         internal List<Entry> Shown = new();
 
-        internal TileLibraryWindow(MainWindow owner)
+        internal TileLibraryWindow(MainWindow owner,Action<Entry> picking=null)
         {
-            _owner = owner; Title = "All-game tile library"; Width = 920; Height = 700; MinWidth = 560; MinHeight = 420;
+            _owner = owner; _picking=picking; Title = "All-game tile library"; Width = 920; Height = 700; MinWidth = 560; MinHeight = 420;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             Source.ItemsSource = new[] { "All source areas" }.Concat(Enumerable.Range(0, 128).Select(MapCatalog.AreaName)).ToArray(); Source.SelectedIndex = 0;
-            Category.ItemsSource = owner.VanillaOnly ? new[] { "Vanilla tiles & stamps", "Vanilla stamps", "Vanilla tiles" } :
+            Category.ItemsSource = owner.VanillaOnly || picking!=null ? new[] { "Vanilla tiles & stamps", "Vanilla stamps", "Vanilla tiles" } :
                 new[] { "Vanilla tiles & stamps", "Vanilla stamps", "Vanilla tiles", "Expanded · current map" };
             Category.SelectedIndex = 0;
             var previous = new Button { Content = "Previous" }; var next = new Button { Content = "Next" };
@@ -134,6 +135,7 @@ public sealed partial class MainWindow
 
         internal async Task Choose(Entry entry)
         {
+            if(_picking!=null){_picking(entry);Close();return;}
             var brush = (int[,])entry.Tiles.Clone();
             if (!entry.Expanded)
             {
