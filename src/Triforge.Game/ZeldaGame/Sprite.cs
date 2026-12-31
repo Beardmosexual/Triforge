@@ -2080,7 +2080,7 @@ public static partial class Sprite
         byte bak14 = sprite_ai_state[k], bak15 = sprite_flags3[k], bak16 = sprite_B[k];
         byte bak17 = sprite_C[k], bak18 = sprite_E[k], bak19 = sprite_subtype2[k];
         byte bak20 = sprite_z[k], bak21 = sprite_delay_main[k], bak22 = sprite_I[k];
-        byte bak23 = sprite_ignore_projectile[k];
+        byte bak23 = sprite_ignore_projectile[k], bak24 = sprite_pause[k];
         sprite_state[k] = Get_alt_sprite_state(k);
         sprite_type[k] = Get_alt_sprite_type(k);
         sprite_x_lo[k] = Get_alt_sprite_x_lo(k);
@@ -2106,7 +2106,13 @@ public static partial class Sprite
         sprite_I[k] = Get_alt_sprite_I(k);
         sprite_ignore_projectile[k] = Get_alt_sprite_maybe_ignore_projectile(k);
         Sprite_ExecuteSingle(k);
-        if (sprite_pause[k] != 0) Set_alt_sprite_state(k, 0);
+        if (sprite_pause[k] != 0)
+        {
+            Set_alt_sprite_state(k, 0);
+            // port: the last room's sprite is out of the picture, not the new one in its slot. The C leaves it the mark, gone once it is
+            // drawn: Kholdstare's shell never is, and nothing could hurt it where a mod has Link come to it by a door
+            if (GameHost.PortAdditions) sprite_pause[k] = bak24;
+        }
         sprite_ignore_projectile[k] = bak23; sprite_I[k] = bak22; sprite_delay_main[k] = bak21;
         sprite_z[k] = bak20; sprite_subtype2[k] = bak19; sprite_E[k] = bak18;
         sprite_C[k] = bak17; sprite_B[k] = bak16; sprite_flags3[k] = bak15;
