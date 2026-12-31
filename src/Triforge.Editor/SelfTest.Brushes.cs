@@ -275,6 +275,7 @@ internal static partial class SelfTest
             if(Environment.GetCommandLineArgs().Contains("--speed")) { SpeedTest(w,folder,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--generator")) { GeneratorTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--crossings")) { CrossingTest(w,folder,assets,log);return; }
+            if(Environment.GetCommandLineArgs().Contains("--mountain-sculpt")) { MountainSculptTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--sevenhills")) { SevenHillTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--hills")) { HillTest(w,folder,assets,log);return; }
             if(Environment.GetCommandLineArgs().Contains("--hill-edges")) { HillEdgesTest(w,folder,assets,log);return; }

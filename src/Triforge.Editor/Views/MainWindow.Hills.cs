@@ -9,7 +9,8 @@ public sealed partial class MainWindow
 {
     internal const int MaxHill = FieldTerrain.MaxHillLevel;
     internal const int OpenRamp = MaxHill, CloseRamp = MaxHill+1, HangVines = MaxHill+2,
-        TrimVines = MaxHill+3, FlattenHill = MaxHill+4, AutoTerrace = MaxHill+5;
+        TrimVines = MaxHill+3, FlattenHill = MaxHill+4, AutoTerrace = MaxHill+5,
+        RaiseHill=MaxHill+6, LowerHill=MaxHill+7, ContinueHillEdge=MaxHill+8, CloseHillEdge=MaxHill+9;
     // The south-facing lip recedes 10.7 pixels per additional level.
     internal static int FaceHeight(int drop) => 21 + (int)Math.Round(10.7 * (Math.Clamp(drop,1,MaxHill)-1));
     internal static int FaceRows(int drop) => (FaceHeight(drop)+8+15)/16;
@@ -19,11 +20,12 @@ public sealed partial class MainWindow
         private bool Hills=>Style=="Hills & ramps";
         internal readonly ComboBox HillTool=Options("Level 1 · Foothill","Level 2 · Ridge","Level 3 · Summit",
             "Level 4","Level 5","Level 6","Level 7 · High peak",
-            "Open ramp","Close ramp","Hang vines","Trim vines","Flatten to ground","Terraced hill · auto ramp");
+            "Open ramp","Close ramp","Hang vines","Trim vines","Flatten to ground","Terraced hill · auto ramp",
+            "Raise one level","Lower one level","Continue cliff off map","Close cliff at map edge");
         internal readonly ComboBox TerraceHeight=Options(Enumerable.Range(1,MaxHill).Select(n=>$"Up to level {n}").ToArray());
         internal readonly CheckBox ShowSlopes=new(){Content="Show ledges and crossings"};
         internal readonly Button RebuildHills=new(){Content="Rebuild saved edges"};
-        private readonly record struct Hill(int Level,bool Ramp,int Ivy,bool Trail=false);
+        private readonly record struct Hill(int Level,bool Ramp,int Ivy,bool Trail=false,bool OpenEdge=false);
         private Dictionary<PixelPoint,Hill> _hillDraft=new();
         private readonly Dictionary<PixelPoint,Hill> _trail=new();
         private readonly Stack<Dictionary<PixelPoint,Hill>> _hillUndo=new();
@@ -42,12 +44,16 @@ public sealed partial class MainWindow
                 TrimVines=>"Brush over a ledge to clear its trailing vines.",
                 FlattenHill=>"Restore the ground beneath a hill. Nearby rock faces reshape automatically.",
                 AutoTerrace=>"A broad stroke steps inward and opens a ramp. Try 24 × 24 for three levels or 28 × 28 for seven.",
+                RaiseHill=>"Raise selected terrain by one level without equalizing its heights.",
+                LowerHill=>"Lower selected terrain one level. Level zero restores the original ground.",
+                ContinueHillEdge=>"Paint raised tiles at the map boundary to extend the hill past the border.",
+                CloseHillEdge=>"Restore the closed contour at the selected map boundary.",
                 _=>"Draw one level for a sheer face. Nest smaller strokes to shape each terrace. Drag Open ramp from the foot to the top."};
             _help.Text=ShowSlopes.IsChecked==true?"Red marks solid ledges. Gold marks open ramps. Scenery can still block movement.":
                 "Change tools between strokes. Right-drag lifts a draft. Touching an old cliff converts it to a hill.";
         }
         private static Hill Elevation(DecorBook.Mark m)=>m?.Rise>0?
-            new(Math.Clamp(m.Rise,1,MaxHill),m.Ramp,m.Ivy,m.Trail):m?.Terrain=="auto:cliff"?new(1,false,0):default;
+            new(Math.Clamp(m.Rise,1,MaxHill),m.Ramp,m.Ivy,m.Trail,m.OpenHillEdge):m?.Terrain=="auto:cliff"?new(1,false,0):default;
         private void CommitHills(bool record=true)
         {
             if(_propsOnMap==null)FindProps();
@@ -58,14 +64,19 @@ public sealed partial class MainWindow
                 if(_regionErase){_hillDraft.Remove(p);continue;}
                 var old=_hillDraft.GetValueOrDefault(p,Elevation(_known.GetValueOrDefault(p)));
                 int mode=HillTool.SelectedIndex;
-                if(mode<0 || old.Level==0 && mode>=MaxHill)continue;
+                if(mode<0 || old.Level==0 && mode>=MaxHill && mode!=RaiseHill)continue;
+                if((mode is ContinueHillEdge or CloseHillEdge) && !OnMapEdge(p))continue;
                 _hillDraft[p]=mode switch {
                     OpenRamp=>old with {Ramp=true},CloseRamp=>old with {Ramp=false,Trail=false},
                     HangVines=>old with {Ivy=1},TrimVines=>old with {Ivy=-1},FlattenHill=>default,
+                    RaiseHill=>old with {Level=Math.Min(MaxHill,old.Level+1),Ramp=old.Trail || old.Level==MaxHill && old.Ramp},
+                    LowerHill=>old.Level<=1?default:old with {Level=old.Level-1,Ramp=old.Trail},
+                    ContinueHillEdge=>old with {OpenEdge=true},CloseHillEdge=>old with {OpenEdge=false},
                     _=>old with {Level=mode+1,Ramp=old.Trail || old.Level==mode+1 && old.Ramp}};
             }
             _mask.Clear();
         }
+        private bool OnMapEdge(PixelPoint p)=>p.X==0 || p.Y==0 || p.X==_width-1 || p.Y==_height-1;
         // Inset the actual stroke, including coves and cutouts. Search from
         // its deepest point for a clear approach, favoring the visible face.
         private void Terrace()
@@ -259,7 +270,13 @@ public sealed partial class MainWindow
                     if(At(q.X,q.Y).Level>0 && (_known.GetValueOrDefault(q)?.Terrain!="auto:cliff" || changed.Contains(q)))dirty.Add(q);
                 }
             var faces=new Dictionary<PixelPoint,HillTile>();
-            var layers=HillContours(At,peak);
+            Hill ContourAt(int x,int y)
+            {
+                if(Inside(x,y))return At(x,y);
+                var edge=At(Math.Clamp(x,0,_width-1),Math.Clamp(y,0,_height-1));
+                return edge.OpenEdge?edge:default;
+            }
+            var layers=HillContours(ContourAt,peak);
             // Keep a placed event or the player start on a continuous floor.
             // Cutting a one-cell hole here would enclose it in a circular wall.
             foreach(var p in blocked.Where(dirty.Contains))
@@ -309,7 +326,7 @@ public sealed partial class MainWindow
                     next.Biome>0 || tile.Source>=BookMap.OwnBase?"wild:soil":null;
                 next=next with {Tile=painted,Terrain=kind,Under=lifted?floor:-1,RefineBase=0,
                     HillBase=h.Level==0?0:tile.Source+1,Rise=h.Level,Ramp=h.Ramp,Trail=h.Trail,Ivy=h.Ivy,
-                    Surface=h.Level>0?tile.Surface:-1};
+                    Surface=h.Level>0?tile.Surface:-1,OpenHillEdge=h.Level>0 && h.OpenEdge};
                 // Re-seat a mineral seam on the new face, or expose the
                 // original ground when a crossing opens or the hill is removed.
                 if(m?.Plant is Flint or Bramble && (h.Ramp || h.Level>0 && tile.Surface!=0) && upper[p.Y,p.X]==m.Detail)

@@ -77,6 +77,7 @@ public sealed partial class MainWindow
             ("Elevation","Hill frequency",0,100,42,"Cover more of the open field in connected hills."),
             ("Elevation","Height",1,MaxHill,2,"Maximum number of tiers. Narrow hills have fewer tiers."),
             ("Elevation","Steepness",0,100,57,"Move the next ledge closer to the edge."),
+            ("Elevation","Mountain ridges",0,100,0,"Vary ledge spacing and elevation along ridges, with open high ground at map edges. Zero keeps conventional hills."),
             ("Elevation","Ramps",0,100,65,"Open approaches from low ground onto each hill."),
             ("Water","Lake size",0,100,34,"Expand pools from the lowest patches of terrain."),
             ("Water","Rivers",0,100,0,"Add winding channels across open ground."),
@@ -136,7 +137,8 @@ public sealed partial class MainWindow
                     "Hill frequency"=>b is 5 or 9 or 12?76:b is 4 or 7 or 10 or 11?13:38,
                     "Cliffs"=>b is 5 or 9 or 12?64:b is 4 or 7 or 10 or 11?0:14,"Rocks"=>b is 5 or 9 or 12?66:17,
                     "Crystals"=>ClassicDark?0:b>=9?d[0]+16:b==8?11:0,"Rivers"=>b==12?36:b is 4 or 10?30:0,
-                    "Height"=>b is 5 or 9 or 12?3:2,_=>value};
+                    "Mountain ridges"=>b is 5 or 9 or 12?65:0,
+                    "Height"=>b is 5 or 9 or 12?5:2,_=>value};
             }
             if(!Frozen("Water"))BankStyle.SelectedIndex=b is 5 or 9 or 12?2:b==6?1:0;
             _loadingStudio=false;

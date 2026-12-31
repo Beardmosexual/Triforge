@@ -309,10 +309,14 @@ public sealed partial class MainWindow
                 crag?Dial("Erosion")*.004:.15,crag?8:9);
             var result=new Dictionary<PixelPoint,Hill>();
             int step=2+(100-grade)/27,tiers=crag?1:Studio?Dial("Height"):Math.Clamp(WildHeight.SelectedIndex+1,1,MaxHill);
+            int rugged=Studio && !crag?Dial("Mountain ridges"):0;
             var distance=new Dictionary<PixelPoint,int>();
             var queue=new Queue<PixelPoint>();
             foreach(var p in cells)
-                if(Steps.Any(d=>!cells.Contains(Move(p,d)))){queue.Enqueue(p);distance[p]=0;}
+                if(Steps.Any(d=>{var q=Move(p,d);return !cells.Contains(q) &&
+                    (rugged==0 || (uint)q.X<_width && (uint)q.Y<_height);}))
+                {queue.Enqueue(p);distance[p]=0;}
+            if(queue.Count==0 && cells.Count>0){var p=cells.OrderBy(p=>p.Y).ThenBy(p=>p.X).First();distance[p]=0;queue.Enqueue(p);}
             while(queue.TryDequeue(out var p))
                 foreach(var d in Steps)
                 {
@@ -322,7 +326,22 @@ public sealed partial class MainWindow
             // More tiers in the same footprint. Keep the original integer
             // spacing for presets and leave a walkable summit on small hills.
             double spacing=tiers<=3?step:Math.Max(1.0,step*3.0/tiers);
-            foreach(var p in cells)result[p]=new(Math.Min(tiers,1+(int)(distance[p]/spacing)),false,0);
+            foreach(var p in cells)
+            {
+                double relief=0;
+                if(rugged>0)
+                {
+                    // Stretch broad noise along a seeded direction to make ridges and valleys.
+                    double x=p.X/Math.Max(3,scale),y=p.Y/Math.Max(3,scale);
+                    bool across=Noise(29,11,1531)>5000;
+                    double shape=across?Region(x*.65,y*2.3,1532):Region(x*2.3,y*.65,1532);
+                    double detail=PatchNoise(p,1533,Math.Max(3,scale*.48));
+                    double ridge=1-Math.Abs(shape*2-1);
+                    relief=rugged*.01*tiers*(.85*ridge+.4*detail-.44);
+                }
+                int level=Math.Clamp(1+(int)Math.Floor(distance[p]/spacing+relief),1,tiers);
+                result[p]=new(level,false,0,OpenEdge:rugged>0 && OnMapEdge(p));
+            }
             // A summit needs space for both its lip and its walkable center.
             // Lower isolated slivers before the ramp search.
             for(int level=tiers;level>1;level--)
@@ -334,7 +353,7 @@ public sealed partial class MainWindow
                     var core=Around(p,1).Where(tops.Contains).ToArray();
                     if(core.Length>=7)shelf.UnionWith(core);
                 }
-                foreach(var p in tops.Except(shelf))result[p]=new(level-1,false,0);
+                foreach(var p in tops.Except(shelf))result[p]=result[p] with {Level=level-1};
             }
             if(crag || ramps==0)return result;
             var seen=new HashSet<PixelPoint>();
@@ -353,7 +372,7 @@ public sealed partial class MainWindow
                     }
                 }
                 if(component.Count<10 || ramps<40 && Noise(p.X,p.Y,735)>250*ramps)continue;
-                var peak=component.MaxBy(q=>distance[q]);
+                var peak=rugged==0?component.MaxBy(q=>distance[q]):component.OrderByDescending(q=>result[q].Level).ThenByDescending(q=>distance[q]).ThenBy(q=>q.Y).ThenBy(q=>q.X).First();
                 var back=new Dictionary<PixelPoint,PixelPoint>{{peak,peak}};
                 var exits=new List<PixelPoint>();
                 queue.Enqueue(peak);

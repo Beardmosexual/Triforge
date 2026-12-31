@@ -32,7 +32,7 @@ internal static partial class SelfTest
         HashSet<PixelPoint> Paths()=>Find(m=>m.Terrain=="auto:path");
         HashSet<PixelPoint> Plants()=>Find(m=>m.Terrain is "wild:tree" or "wild:plant" && m.Plant is not (9 or 19 or 26));
         Ready();Image("generator");
-        Check(d.Studio && d.Sliders.Count==27 && d.Locks.Count==7,"All controls available in the editor");
+        Check(d.Studio && d.Sliders.Count==28 && d.Locks.Count==7,"All controls available in the editor");
         Check(d.ApplyButton.IsEnabled && d.Output.Count>0,"First preview");
         Check(original.Cast<int>().SequenceEqual(w.OpenTiles.Cast<int>()) && w.DecorModel.ToJson()==unedited,"Preview does not edit the map");
         d.Sliders["Rivers"].Value=45;d.Sliders["Hill frequency"].Value=61;d.Sliders["Cliffs"].Value=0;

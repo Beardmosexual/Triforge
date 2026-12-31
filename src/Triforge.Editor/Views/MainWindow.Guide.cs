@@ -46,6 +46,8 @@ public sealed partial class MainWindow
         new("Paint", "Hills, cliffs and ramps", "In Paint, choose Terrain and Hills & ramps. Start with Rectangle on a broad patch of open ground.",
             "Choose a level from 1 to 7. A single stroke makes a sheer cliff. Draw a smaller, higher shape inside it for each terrace. Leave two or three tiles between edges for a grassy shelf.",
             "For a quick mountain, choose Terraced hill and select the highest level. A 28 by 28 square can fit seven tiers. Smaller shapes make fewer.",
+            "Raise one level and Lower one level preserve the differences between selected heights. Continue cliff off map opens selected raised boundary tiles; Close cliff at map edge closes them again. Match neighboring heights yourself.",
+            "In the Terrain generator increase Mountain ridges for irregular ridges and open edges, or set it to zero for conventional closed hills. Height is the maximum tier, not a guarantee of a peak.",
             "With Open ramp, drag from the base all the way onto the summit. Show ledges and crossings marks solid rock in red and ramps in gold. Flatten to ground restores the soil.",
             "In World Overview, paint Height or Mountain ridge. Enable Sheer sides for a continuous wall. Leave it off for stepped terrain."),
         new("Paint", "Biomes and vegetation", "Search the brush library for a material, or choose Nature to browse plants and regional ground.",
