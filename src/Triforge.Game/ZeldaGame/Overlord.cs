@@ -375,9 +375,11 @@ public static partial class Overlord
         }
         Set_overlord_gen2(k, (byte)((Misc.GetRandomNumber() & 31) + 96));
         int n = 0;
+        // The game counts sprite 0x10, not the Pirogusu (0x94) it makes: its limit of five never holds.
+        byte counted = (byte)((enhanced_features0 & Features.kFeatures0_MiscBugFixes) != 0 ? 0x94 : 0x10);
         for (int i = 0; i <= ExtSpriteSlots.Last; i++)   // port: the game's sprites of the extra slots too (15 with none), not a mod's own
         {
-            if (sprite_state[i] != 0 && sprite_type[i] == 0x10 && !ExtSpriteSlots.IsMods(i))
+            if (sprite_state[i] != 0 && sprite_type[i] == counted && !ExtSpriteSlots.IsMods(i))
                 n++;
         }
         if (n >= 5) return;
