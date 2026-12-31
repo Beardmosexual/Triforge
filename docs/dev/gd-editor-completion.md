@@ -4,6 +4,8 @@ Updated December 31, 2026. This working backlog records the GitHub/source audit,
 
 Implementation branch: [SageAzakaela/Triforge: aza/gd-completion-113](https://github.com/SageAzakaela/Triforge/tree/aza/gd-completion-113). The three integrations below are implemented and tested; merge, release, and manual acceptance remain pending. The later priorities are a proposed backlog, not assignments or release commitments.
 
+Review and coordination: [PR 166 — World Overview field loading and complete Item Maker recipes](https://github.com/Lejiww/Triforge/pull/166). Requests for help are posted there; please use that discussion to coordinate a slice of the remaining work.
+
 ## Where we stand
 
 The major GD Editor contribution is already integrated in upstream 1.13.0. The task is to connect the remaining branches, finish authoring workflows, and prove a complete playable project survives saving and distribution.
