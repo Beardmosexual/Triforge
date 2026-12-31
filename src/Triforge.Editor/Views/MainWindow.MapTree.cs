@@ -374,7 +374,7 @@ public sealed partial class MainWindow
     /// without touching the game's.</summary>
     internal int CopyArea(int area)
     {
-        var tiles = _work.TryGetValue(area, out var t) ? t : _maps.Tiles(area, MapCatalog.IsLarge(area));
+        var tiles = _work.TryGetValue(area, out var t) ? t : LoadTiles(area);
         int h = tiles.GetLength(0), w = tiles.GetLength(1);
         var step = Begin($"Copy {MapCatalog.AreaName(area)}", new[] { "world" }, MapNode.None, session: false);
         var m = _project.AddMap(NewName(MapCatalog.AreaName(area), _project.Maps.Select(x => x.Name)), 0, w, h, area, 0);
@@ -608,7 +608,7 @@ public sealed partial class MainWindow
     // the most common tile of a game area (a new map's ground)
     private int AreaGround(int area)
     {
-        var t = _work.TryGetValue(area & 0x7f, out var wk) ? wk : _maps.Tiles(area & 0x7f, MapCatalog.IsLarge(area & 0x7f));
+        var t = _work.TryGetValue(area & 0x7f, out var wk) ? wk : LoadTiles(area & 0x7f);
         return t.Cast<int>().GroupBy(v => v).OrderByDescending(g => g.Count()).First().Key;
     }
 

@@ -30,6 +30,7 @@ public sealed partial class MainWindow
             }
             int Tile(ushort[] words)
             {
+                if (_w.VanillaOnly) return NativeCorner(words);
                 var key = (words[0],words[1],words[2],words[3]);
                 if (!ids.TryGetValue(key,out int tile))
                 {

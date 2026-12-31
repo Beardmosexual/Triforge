@@ -82,7 +82,7 @@ public sealed partial class MainWindow
         int look = LookArea & 0x7f;
         var distinct = tiles.Cast<int>().Distinct().ToList();
         var taken = distinct.ToDictionary(t => t, t => t is >= BookMap.OwnBase and < BookMap.KeptBase && !sameSet ? -1 : BookMap.GameTile(t));
-        if (mine)
+        if (mine || _open.Kind == MapKind.Area && _open.Id < 128)
         {
             var (numbers, drawn) = await GameEngine.Run(() =>
             {

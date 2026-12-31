@@ -187,6 +187,12 @@ public sealed partial class MainWindow
                 return;
             }
             if (_room) RoomStyles(); else { if (w.UpperPainting) _=w.Painted; AreaStyles(); }
+            if (!_room && w.VanillaOnly)
+            {
+                Blends.IsChecked = false;
+                _styles.RemoveAll(s => _objects.TryGetValue(s, out var stamp) && !_w.AllowedBrush(stamp));
+                if (!w.UpperPainting) _styles.Insert(0, "Native field");
+            }
             if(!_room && CustomField)_styles.InsertRange(Math.Min(2,_styles.Count),["Hills & ramps","Waterfalls","Bridges & tunnels","Structures","Wilderness","Biome brush","Blend biomes","Erase vegetation","Reset ground","Blend terrain","Shuffle vegetation"]);
             if(inline)
             {
@@ -532,6 +538,9 @@ public sealed partial class MainWindow
                         }
                     }
                     if(!passage && CustomField)KeepCrossings();
+                    if (_w.VanillaOnly && (NewTiles.Count > 0 || Extra.Count > 0 ||
+                        Output.Values.Any(m => !_w.NativeAuthoringTile(m.Tile)) || Canopy.Values.Any(t => !_w.NativeAuthoringTile(t))))
+                        throw new InvalidOperationException("This preview needs expanded tiles. Choose native tiles or switch to Expanded.");
                     pic=new Picture(_original.Width,_original.Height);
                     Array.Copy(_original.Bgra,pic.Bgra,pic.Bgra.Length);
                     foreach(var (p,m) in Output)

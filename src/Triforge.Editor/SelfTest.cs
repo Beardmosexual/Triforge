@@ -72,11 +72,19 @@ internal static partial class SelfTest
             }
             if (Environment.GetCommandLineArgs().Contains("--layers"))
                 File.WriteAllText(Path.Combine(Path.GetDirectoryName(assets), Modding.WorldBook.FileName), LayersWorld(Path.GetDirectoryName(assets)));
+            if (Environment.GetCommandLineArgs().Contains("--creator-feedback"))
+                File.WriteAllText(Path.Combine(Path.GetDirectoryName(assets), Modding.WorldBook.FileName), kOneField.Replace("KIND", "Game"));
             Log("data: " + assets);
             var sw = Stopwatch.StartNew();
             var w = new MainWindow(new GameDataChoice("A Link to the Past", "", assets)) { Width = 1400, Height = 860 };
             w.Show();
             Pump(w.Ready);
+            if (Environment.GetCommandLineArgs().Contains("--clipboard"))
+            {
+                ClipboardTests(w, folder, assets, Log);
+                w.Close();
+                return 0;
+            }
             Log($"game up in {sw.ElapsedMilliseconds} ms");
             foreach (var root in w.Maps[0].Children)
             {
@@ -85,6 +93,11 @@ internal static partial class SelfTest
                 foreach (var c in root.Children.Take(4)) Log($"   {c.Name}" + (c.Children.Count > 0 ? $" ({string.Join(", ", c.Children.Take(6).Select(x => x.Name))})" : ""));
             }
             Snap(w, Path.Combine(folder, "win_start.png"));
+            if (Environment.GetCommandLineArgs().Contains("--creator-feedback"))
+            {
+                CreatorFeedbackTest(w, folder, assets, Log);
+                w.Close(); return 0;
+            }
             if(Environment.GetCommandLineArgs().Contains("--world-field-cache"))
             {
                 WorldFieldCacheTest(w,Log);

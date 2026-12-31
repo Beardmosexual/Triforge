@@ -256,6 +256,7 @@ public sealed partial class MainWindow : Window
         }
         string broken = CheckSideFiles();
         _file = new GameDataFile(_data.DataPath);
+        InitializeClipboardIdentity();
         _maps = new OverworldMaps(_file);
         _ow = new OverworldPlaces(_file);
         _rm = new RoomEvents(_file);
@@ -363,6 +364,7 @@ public sealed partial class MainWindow : Window
     /// <summary>Opens a map: drawn by the game the first time, then kept (with its changes).</summary>
     public async Task Open(MapNode n)
     {
+        if (_clipboardApplying) { _state.Text = "Wait for the clipboard edit to finish before changing maps."; return; }
         FinishInlineDialogue();
         int request = ++_request;
         if (_open != n) { LeaveAfter(); if (_mirrorView) { _mirrorView = false; _mirrorBonks = null; _map.Overlay = null; } _typeCell = null; if (n.Kind != MapKind.Area) _typesView = false; }
@@ -392,7 +394,7 @@ public sealed partial class MainWindow : Window
             {
                 if (n.Kind == MapKind.Area)
                 {
-                    if (!_work.TryGetValue(n.Id, out var tiles)) _work[n.Id] = tiles = _maps.Tiles(n.Id, MapCatalog.IsLarge(n.Id));
+                    if (!_work.TryGetValue(n.Id, out var tiles)) _work[n.Id] = tiles = LoadTiles(n.Id);
                     mp = await GameEngine.Area(n.Id, (int[,])tiles.Clone());
                 }
                 else if (n.Kind == MapKind.Field)
@@ -499,6 +501,7 @@ public sealed partial class MainWindow : Window
 
     private void SetBrush(int[,] b)
     {
+        if (!AllowedBrush(b)) { _state.Text = "This brush uses expanded tiles. Switch to Expanded to paint it; existing art is retained."; return; }
         _brush = b;
         SyncEdgeToggle();
         _map.HoverSize = (_tool == PaintTool.Surface && SurfaceSampleReady || _tool == PaintTool.Terrain && TerrainBrushRules.IsSample(b)) ? new PixelSize(3,3) : _tool is PaintTool.Pencil or PaintTool.Terrain ? new PixelSize(b.GetLength(1), b.GetLength(0)) : new PixelSize(1, 1);
@@ -1155,7 +1158,7 @@ public sealed partial class MainWindow : Window
             else if (e.Key == Key.C && _open?.Kind == MapKind.Area) { SetTypesView(!_typesView); e.Handled = true; }
             else if (e.Key == Key.L && InRoomObjects) { SetLevelsView(!_viewLevels); e.Handled = true; }
             else if (e.Key == Key.K) { SetLinksView(!_linksView); e.Handled = true; }
-            else if (e.Key == Key.N && _open?.Kind == MapKind.Area) { SetBesideView(!_showBeside); e.Handled = true; }
+            else if (e.Key == Key.N && OpenPaints) { SetBesideView(!_showBeside); e.Handled = true; }
             else if (e.Key == Key.H) { ShowMarks(!_showMarksInTiles); e.Handled = true; }
             else if (e.Key is Key.D1 or Key.NumPad1) { SetLayer(EditLayer.Lower); e.Handled = true; }
             else if (e.Key is Key.D2 or Key.NumPad2) { SetLayer(EditLayer.Upper); e.Handled = true; }
@@ -1183,9 +1186,9 @@ public sealed partial class MainWindow : Window
         else if (e.Key == Key.O) { OpenBrowser(); e.Handled = true; }
         else if (e.Key == Key.Enter && _selEvents.Count == 1 && LeadsTo(_selEvents[0]) != null) { Travel(_selEvents[0]); e.Handled = true; }
         else if (e.Key == Key.M) { _ = EditTexts(); e.Handled = true; }
-        else if (e.Key == Key.C) { CopySelection(); e.Handled = true; }
-        else if (e.Key == Key.X) { CutSelection(); e.Handled = true; }
-        else if (e.Key == Key.V) { _ = Paste(_hoverCell ?? PasteHome()); e.Handled = true; }
+        else if (e.Key == Key.C) { CopyToClipboard(); e.Handled = true; }
+        else if (e.Key == Key.X) { CutToClipboard(); e.Handled = true; }
+        else if (e.Key == Key.V) { PasteFromClipboard(_hoverCell ?? PasteHome()); e.Handled = true; }
         else if (e.Key == Key.D) { _ = DuplicateSelection(); e.Handled = true; }
         else if (e.Key == Key.A) { SelectAll(); e.Handled = true; }
         else if (e.Key is Key.Up or Key.Down or Key.Left or Key.Right) { GoNeighbour(e.Key switch { Key.Up => 0, Key.Down => 1, Key.Left => 2, _ => 3 }); e.Handled = true; }

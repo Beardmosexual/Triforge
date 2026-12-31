@@ -357,7 +357,8 @@ public sealed partial class MainWindow
         _lastMenuItems = items;
         var menu = FilmMenu = new ContextMenu();
         foreach (var i in items) menu.Items.Add(i);
-        menu.Open(_map);
+        // Anchor to the unscrolled editor surface. Inheriting the map's scroll transform clips popup text.
+        menu.Open((Control)Content);
     }
 
     /// <summary>The editor filmed (SelfTest.Film): its menus really opened, to be seen.</summary>
@@ -436,12 +437,17 @@ public sealed partial class MainWindow
         // the things chosen (or the one under the mouse)
         if (!InSelection(c) && !ChooseUnder(c, add: false)) ClearSelection();
         bool chosen = HasSelection;
-        Item("Cut", () => CutSelection(), "Ctrl+X", chosen);
-        Item("Copy", () => CopySelection(), "Ctrl+C", chosen);
-        Item("Paste", () => _ = Paste(c), "Ctrl+V", _clip != null);
+        Item("Cut", CutToClipboard, "Ctrl+X", chosen);
+        Item("Copy", CopyToClipboard, "Ctrl+C", chosen);
+        Item("Paste", () => PasteFromClipboard(c), "Ctrl+V");
         Item("Duplicate", () => _ = DuplicateSelection(), "Ctrl+D", chosen);
         Item("Delete", () => DeleteSelection(), "Delete", chosen);
         Item("Select all", SelectAll, "Ctrl+A");
+        if (OpenPaints && !EventsOn) Item("Select tile rectangle…", () =>
+        {
+            ClearSelection(); SetTool(PaintTool.Select);
+            _state.Text = "Drag a rectangle over the tiles, then Ctrl+C. Ctrl+V pastes in another editor with the source appearance.";
+        });
         l.Add(new Separator());
         if (_openPicture != null && _open?.Kind is MapKind.Field or MapKind.Area or MapKind.Room)
             Item($"Play from here ({ec.X}, {ec.Y})", () => _ = TestHere(ec));

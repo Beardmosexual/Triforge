@@ -42,7 +42,10 @@ public sealed partial class MainWindow
             "Guide", "Open the editor guide for this page (Ctrl+F1)", () => OpenGuide());
         guide.Margin = new Thickness(0,4,8,4);
         guide.Padding = new Thickness(8,4);
-        var row=new DockPanel{Children={Docked(guide,Dock.Right),Docked(tabs,Dock.Left),tools}};
+        // Page tabs and tools have their own measured rows. A narrow window scrolls tools rather than painting them over the map.
+        var row=new DockPanel{LastChildFill=false,Children={
+            Docked(new DockPanel{Children={Docked(guide,Dock.Right),tabs}},Dock.Top),
+            Docked(new ScrollViewer{Content=tools,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled},Dock.Top)}};
         return new DockPanel{Background=Ui.Head,Children={Docked(title,Dock.Top),Docked(row,Dock.Top),_pages}};
     }
     internal void ShowOverview()
@@ -243,8 +246,8 @@ public sealed partial class MainWindow
         {
             int id=upper[y,x],t=lower[y,x];
             if(!blocked.TryGetValue(t,out bool solid))
-                blocked[t]=solid=t>=BookMap.OwnBase?types?.ElementAtOrDefault(t-BookMap.OwnBase)!=0:
-                    t>=0 && t<_tiles.Count && _tiles.Types(t).Any(v=>v is not (0 or 0x40 or 0x48 or 0x4a or 0x4b));
+                blocked[t]=solid=t is >=BookMap.OwnBase and <BookMap.KeptBase?types?.ElementAtOrDefault(t-BookMap.OwnBase)!=0:
+                    t>=0 && BookMap.GameTile(t)<_tiles.Count && _tiles.Types(BookMap.GameTile(t)).Any(v=>v is not (0 or 0x40 or 0x48 or 0x4a or 0x4b));
             if(solid || _project.UpperSolid?.Contains(id)==true)MarkCollision(mask,x,y);
         }
         return (pixels,mask);
@@ -315,6 +318,7 @@ public sealed partial class MainWindow
             if(preview==null)
             {
                 AddMoving(bar);
+                AddTilePainting(bar);
                 AddStoryLayer(bar);
                 bar.Children.Add(ActionButton("Generate world",async ()=>{
                     if(_owner.Shapes!=null || _owner._open?.Kind!=MapKind.Field || _owner.UpperPainting)
@@ -341,6 +345,7 @@ public sealed partial class MainWindow
         }
         internal void Stop()
         {
+            FinishWorldTiles();
             ++_version;
             if(View.World!=null)foreach(var m in View.World.Maps)m.Release();
             View.World=null;

@@ -16,6 +16,7 @@ public sealed partial class MainWindow
     internal Task GeneratorCommit=Task.CompletedTask;
     internal void OpenGenerator()
     {
+        if (VanillaOnly) { StartNativeField(); return; }
         if(!TerrainTools || Shapes!=null || EventsOn || UpperPainting || _painting || _picking ||
             _open?.Kind!=MapKind.Field || _worldBroken || !CanPaint || !GeneratorCommit.IsCompleted)return;
         if(_after || _typesView || _mirrorView){_state.Text="Return to the normal map view first.";return;}

@@ -89,6 +89,7 @@ public sealed partial class MainWindow
 
         private void PlanArea()
         {
+            if (Style == "Native field") { PlanNativeField(); return; }
             if(AutoTerrain) { PlanTerrain(); return; }
             var t=_w.Painted;
             bool protect=_protect.IsChecked==true && !_w.UpperPainting;

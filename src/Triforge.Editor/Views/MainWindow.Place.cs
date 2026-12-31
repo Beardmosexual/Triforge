@@ -64,6 +64,7 @@ public sealed partial class MainWindow
         bool area = OpenPaints, field = _open.Kind == MapKind.Field;
 
         bool events = _layer == EditLayer.Events;
+        if (area && !events) _paletteHost.Children.Add(AuthoringStyleControl());
         if (room && !events) AddDoorPalette(find);
         if (room && CanEditEvents && find.Length == 0 && (!events || _eventCatalog && !_trapCatalog)) _paletteHost.Children.Add(DungeonKit());
         _search.Watermark = events && !_eventCatalog ? "Find an event on this map…" : room && !events ? "Find room pieces, doors, stairs…" : "Find tiles and objects…";
@@ -144,14 +145,14 @@ public sealed partial class MainWindow
         {
             // RPG Maker's chipset: the map's own tileset first (the project's tiles in free colours), my objects,
             // the game's objects whole, then every single tile by what the game does with it
-            foreach (var sec in _openPicture.Sections.Where(x => x.Name.StartsWith("Tileset ")))
+            foreach (var sec in _openPicture.Sections.Where(x => !VanillaOnly && x.Name.StartsWith("Tileset ")))
                 if (Matches("Tiles · " + sec.Name, find))
                     AddChipPart(sec.Name, sec.Tiles.ToArray());
             var source = PaletteSource();
             if (source == null) { _paletteHost.Children.Add(Muted($"Drawing the tiles of {MapCatalog.AreaName(TilesFrom)}...")); return; }
             var mine = MyObjects(find, source);
             if (mine.Count > 0) AddFamily("My objects", Color.Parse("#f2c17d"), mine);
-            foreach (var part in Chipset.Objects(source.Objects, Palette.ObjectKinds))
+            foreach (var part in Chipset.Objects(source.Objects.Where(o => AllowedBrush(o.Stamp)).ToList(), Palette.ObjectKinds))
             {
                 if (!Matches(part.Name, find) && !part.Objects.Any(o => Matches(ObjectName(o.Object), find))) continue;
                 int section = AddChipPart(part.Name, part.Cells);
@@ -303,7 +304,8 @@ public sealed partial class MainWindow
 
     private int AddChipPart(string name, int[] cells)
     {
-        var ids = cells.ToList();
+        var ids = cells.Select(t => VanillaOnly && !NativeAuthoringTile(t) ? -1 : t).ToList();
+        if (VanillaOnly && ids.All(t => t < 0)) return -1;
         var pics = ids.Select(t => t >= 0 && _openPicture.TilePictures.TryGetValue(t, out var px) ? px : kEmptyChip).ToList();
         var grid = new PixelGrid { Zoom = 2, HorizontalAlignment = HorizontalAlignment.Left, Bitmap = Bitmaps.From(Bitmaps.Sheet(pics, PaletteColumns)) };
         int index = _sections.Count;
@@ -632,8 +634,8 @@ public sealed partial class MainWindow
             b.Click += (_, _) => a();
             row.Children.Add(b);
         }
-        Act("Copy", "Ctrl+C", () => CopySelection());
-        Act("Cut", "Ctrl+X", CutSelection);
+        Act("Copy", "Ctrl+C", CopyToClipboard);
+        Act("Cut", "Ctrl+X", CutToClipboard);
         Act("Duplicate", "Ctrl+D", () => _ = DuplicateSelection());
         Act("Delete", "Del", () => DeleteSelection());
         if (_selTiles != null && _open?.Kind == MapKind.Area && _selEvents.Count + _selItems.Count == 0) Act("Keep as my object...", "In the palette's My objects, with a name", () => _ = KeepSelection());

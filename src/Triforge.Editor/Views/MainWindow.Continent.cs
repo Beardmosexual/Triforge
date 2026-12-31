@@ -208,6 +208,7 @@ public sealed partial class MainWindow
     private bool _openingContinent;
     internal async Task OpenContinent()
     {
+        if (VanillaOnly) { _state.Text = "Vanilla mode generates one native field at a time. Use Preview native field; switch to Expanded for biome worlds."; StartNativeField(); return; }
         if(_openingContinent || WorldDialog!=null || Shapes!=null || !TerrainTools || EventsOn || _painting || _picking || _openPicture==null)return;
         if(_after || _typesView || _mirrorView || _worldBroken || _bookBroken || UpperPainting || _open?.Kind!=MapKind.Field)
         { _state.Text="Open a project field in the normal lower-layer view first.";return; }

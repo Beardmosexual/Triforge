@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Triforge.Editor.Controls;
 using Triforge.Editor.Engine;
+using Triforge.Modding;
 
 namespace Triforge.Editor.Views;
 
@@ -29,11 +30,31 @@ public sealed partial class MainWindow
     private int _besideArea = -1;
     private int[,] _besideBefore;
     private PixelPoint _besideLast;
+    private int[,] _besideBrush;
+    private string BesideName(int key) => IsFieldKey(key) ? _project.Map(key - FieldBase)?.Name ?? "Project map" : MapCatalog.AreaName(key);
 
     /// <summary>Each side's areas beside the open one: their part along its edge (the area, where it is on our map, where in its own).</summary>
     private List<(int Area, PixelRect At, PixelRect From)> BesideParts()
     {
         var l = new List<(int, PixelRect, PixelRect)>();
+        if (_open?.Kind == MapKind.Field && _project.Map(_open.Id) is { } field)
+        {
+            for (int side = 0; side < 4; side++)
+            {
+                var other = MapBeside(field.Id, side); if (other == null) continue;
+                int w = Math.Min(field.Width, other.Width) * 16, h = Math.Min(field.Height, other.Height) * 16;
+                int depth = Math.Min(kBeside, (side < 2 ? other.Height : other.Width) * 16);
+                var (at, from) = side switch
+                {
+                    0 => (new PixelRect(0, -depth, w, depth), new PixelRect(0, other.Height * 16 - depth, w, depth)),
+                    1 => (new PixelRect(0, field.Height * 16, w, depth), new PixelRect(0, 0, w, depth)),
+                    2 => (new PixelRect(-depth, 0, depth, h), new PixelRect(other.Width * 16 - depth, 0, depth, h)),
+                    _ => (new PixelRect(field.Width * 16, 0, depth, h), new PixelRect(0, 0, depth, h)),
+                };
+                l.Add((FieldKey(other.Id), at, from));
+            }
+            return l;
+        }
         if (_open?.Kind != MapKind.Area || _open.Id >= 0x80) return l;
         int a = _open.Id, world = a & 0x40, head = a & 0x3f;
         int s = MapCatalog.IsLarge(a) ? 2 : 1, col = head & 7, row = head >> 3;
@@ -76,12 +97,13 @@ public sealed partial class MainWindow
             RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.None);
             Canvas.SetLeft(img, at.X * z); Canvas.SetTop(img, at.Y * z);
             var strip = new Strip(area, at, from, img);
-            ToolTip.SetTip(img, $"{MapCatalog.AreaName(area)}: a click goes there; the pencil paints on it");
+            ToolTip.SetTip(img, $"{BesideName(area)}: a click goes there; the pencil paints on it");
             img.PointerEntered += (_, _) => img.Opacity = 0.7;
             img.PointerExited += (_, _) => img.Opacity = 0.42;
             img.PointerPressed += (_, e) => { e.Handled = true; BesidePressed(strip, e.GetPosition(img)); e.Pointer.Capture(img); };
             img.PointerMoved += (_, e) => { if (_besideArea == strip.Area) BesidePaint(strip, e.GetPosition(img)); };
             img.PointerReleased += (_, e) => { e.Pointer.Capture(null); BesideEnd(); };
+            img.PointerCaptureLost += (_, _) => BesideEnd();
             _besideLayer.Children.Add(img);
             _strips.Add(strip);
         }
@@ -92,14 +114,14 @@ public sealed partial class MainWindow
             Canvas.SetLeft(edge, -1); Canvas.SetTop(edge, -1);
             _besideLayer.Children.Add(edge);
         }
-        foreach (var g in _strips.GroupBy(x => (x.Area, Side: x.At.Y < 0 ? 0 : x.At.X < 0 ? 2 : x.At.X >= 512 && x.At.Width == kBeside ? 3 : 1)))
+        foreach (var g in _strips.GroupBy(x => (x.Area, Side: SideOf(x.At))))
         {
             var first = g.First().At;
             int len = g.Sum(x => Math.Max(x.At.Width, x.At.Height));
             var name = new Border
             {
                 Background = new SolidColorBrush(Color.FromArgb(210, 29, 18, 25)), CornerRadius = new CornerRadius(8), Padding = new Thickness(7, 2), IsHitTestVisible = false,
-                Child = new TextBlock { Text = (g.Key.Side switch { 0 => "↑ ", 1 => "↓ ", 2 => "← ", _ => "→ " }) + MapCatalog.AreaName(g.Key.Area), FontSize = 11.5, Foreground = Brushes.White },
+                Child = new TextBlock { Text = (g.Key.Side switch { 0 => "↑ ", 1 => "↓ ", 2 => "← ", _ => "→ " }) + BesideName(g.Key.Area), FontSize = 11.5, Foreground = Brushes.White },
             };
             bool across = g.Key.Side < 2;
             double cx = (first.X + (across ? len / 2.0 : kBeside / 2.0)) * z, cy = (first.Y + (across ? kBeside / 2.0 : len / 2.0)) * z;
@@ -121,10 +143,12 @@ public sealed partial class MainWindow
     // an area's picture as it is now (its changes)
     private async Task<MapPicture> BesidePicture(int area)
     {
-        if (_drawn.TryGetValue((MapKind.Area, area), out var mp)) return mp;
-        if (!_work.TryGetValue(area, out var tiles)) _work[area] = tiles = _maps.Tiles(area, MapCatalog.IsLarge(area));
-        mp = await GameEngine.Area(area, (int[,])tiles.Clone());
-        _drawn[(MapKind.Area, area)] = mp;
+        // A cached thumbnail does not guarantee editable tiles (same rule as Open).
+        if (!_work.TryGetValue(area, out var tiles)) _work[area] = tiles = LoadTiles(area);
+        if (_drawn.TryGetValue(DrawnKey(area), out var mp)) return mp;
+        mp = IsFieldKey(area) ? await GameEngine.Area(_project.Map(area - FieldBase).Look, (int[,])tiles.Clone(), OwnOf(area - FieldBase)) :
+            await GameEngine.Area(area, (int[,])tiles.Clone());
+        _drawn[DrawnKey(area)] = mp;
         return mp;
     }
 
@@ -139,15 +163,19 @@ public sealed partial class MainWindow
     // a press: the pencil paints on the neighbour, else it is opened
     private void BesidePressed(Strip st, Point p)
     {
-        if (_tool == PaintTool.Pencil && _brush != null && _placing == null && CanPaint)
+        if (_tool == PaintTool.Pencil && _brush != null && _placing == null && CanPaint && !UpperPainting && Shapes == null && !EventsOn && _gate.CurrentCount > 0)
         {
+            if (!_work.ContainsKey(st.Area)) return;
+            try { _besideBrush = BrushForMap(st.Area); }
+            catch (InvalidOperationException e) { _state.Text = e.Message; return; }
             _besideArea = st.Area;
             _besideBefore = (int[,])_work[st.Area].Clone();
             _besideLast = new PixelPoint(-1, -1);
             BesidePaint(st, p);
             return;
         }
-        if (Find(Maps, MapKind.Area, st.Area) is { } n) { _travelBack.Push((_open, _mapScroll.Offset)); Select(n); }
+        var key = DrawnKey(st.Area);
+        if (Find(Maps, key.Item1, key.Item2) is { } n) { _travelBack.Push((_open, _mapScroll.Offset)); Select(n); }
     }
 
     /// <summary>The area beside the one open on a side (its strip's: the middle one of a long side), else null.</summary>
@@ -155,11 +183,12 @@ public sealed partial class MainWindow
     {
         var on = BesideParts().Where(x => SideOf(x.At) == side).ToList();
         if (on.Count == 0) return null;
-        return Find(Maps, MapKind.Area, on[on.Count / 2].Area);
+        var key = DrawnKey(on[on.Count / 2].Area);
+        return Find(Maps, key.Item1, key.Item2);
     }
 
     // which side of the map a strip is on: 0 top, 1 bottom, 2 left, 3 right
-    private static int SideOf(PixelRect at) => at.Y < 0 ? 0 : at.X < 0 ? 2 : at.X >= 512 && at.Width == kBeside ? 3 : 1;
+    private int SideOf(PixelRect at) => at.Y < 0 ? 0 : at.X < 0 ? 2 : at.X >= _map.Columns * 16 ? 3 : 1;
 
     // the brush put on the neighbour's tile under the pointer
     private void BesidePaint(Strip st, Point p)
@@ -170,17 +199,16 @@ public sealed partial class MainWindow
         if (x < 0 || y < 0 || x >= t.GetLength(1) || y >= t.GetLength(0) || new PixelPoint(x, y) == _besideLast) return;
         _besideLast = new PixelPoint(x, y);
         bool changed = false;
-        for (int by = 0; by < _brush.GetLength(0); by++)
-            for (int bx = 0; bx < _brush.GetLength(1); bx++)
+        for (int by = 0; by < _besideBrush.GetLength(0); by++)
+            for (int bx = 0; bx < _besideBrush.GetLength(1); bx++)
             {
-                int tx = x + bx, ty = y + by, v = _brush[by, bx];
+                int tx = x + bx, ty = y + by, v = _besideBrush[by, bx];
                 if (v < 0 || tx >= t.GetLength(1) || ty >= t.GetLength(0) || t[ty, tx] == v) continue;
                 t[ty, tx] = v;
                 changed = true;
             }
         if (!changed) return;
-        _drawn.Remove((MapKind.Area, st.Area));
-        ShowBeside();
+        _drawn.Remove(DrawnKey(st.Area));
     }
 
     // the neighbour's stroke kept: its tiles into the game data's maps, one step to undo
@@ -189,24 +217,25 @@ public sealed partial class MainWindow
         int area = _besideArea;
         _besideArea = -1;
         if (area < 0 || !_work.TryGetValue(area, out var after) || Same(_besideBefore, after)) return;
-        try { _maps.SetTiles(area, MapCatalog.IsLarge(area), after); }
+        try { StoreTiles(area, after); }
         catch (TableFullException e)
         {
             _work[area] = _besideBefore;
-            _maps.SetTiles(area, MapCatalog.IsLarge(area), _besideBefore);
-            _drawn.Remove((MapKind.Area, area));
+            StoreTiles(area, _besideBefore);
+            _drawn.Remove(DrawnKey(area));
             ShowBeside();
             _state.Text = e.Message;
             return;
         }
         // (the step's place: the area open, where the strip shows it; the area painted marked changed)
-        var step = Begin("Paint " + MapCatalog.AreaName(area) + " (beside)", Array.Empty<string>(), session: false);
-        step.Maps.Add((MapKind.Area, area));
+        var step = Begin("Paint " + BesideName(area) + " (beside)", Array.Empty<string>(), session: false);
+        step.Maps.Add(DrawnKey(area));
         step.Before[$"tiles:{area}"] = _besideBefore;
         step.After[$"tiles:{area}"] = (int[,])after.Clone();
         Push(step);
         Changed();
-        _state.Text = $"Painted on {MapCatalog.AreaName(area)} (beside). Undo: Ctrl+Z.";
+        ShowBeside();
+        _state.Text = $"Painted on {BesideName(area)} (beside). Undo: Ctrl+Z.";
     }
 
     private void SetBesideView(bool on)
