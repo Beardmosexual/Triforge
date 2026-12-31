@@ -83,7 +83,7 @@ public sealed partial class MainWindow
         ModeTab(GenerateMode,"#c7a6ff","M10 4L12 11L19 13L12 15L10 22L8 15L1 13L8 11ZM19 1V7M16 4H22");
         _workspaceRoot.SizeChanged += (_,_) => LimitDock();
         _inspectDock.PropertyChanged += (_,e) => { if(e.Property==IsVisibleProperty) LimitDock(); };
-        ToolTip.SetTip(LibraryLayout,"Show tools and settings together at the side");
+        ToolTip.SetTip(LibraryLayout,"Show the asset library beside the map; active options remain above it.");
         ToolTip.SetTip(CanvasLayout,"More room for the map: your brushes in a bar below it");
         var line=new Border{Width=1,Background=Ui.Line,Margin=new Thickness(4,4,10,4)};
         var modeAndPlacement=new WrapPanel{ItemSpacing=12,LineSpacing=4,VerticalAlignment=VerticalAlignment.Center,
@@ -192,7 +192,7 @@ public sealed partial class MainWindow
         LibraryLayout.IsChecked=!_canvasFirst;
         CanvasLayout.IsChecked=_canvasFirst;
         _inspectorToggle.IsVisible=_canvasFirst && paint && !generating && !building && !roomPaint;
-        _inspectorToggle.Content=_collapsed?"Show settings":"Hide settings";
+        _inspectorToggle.Content=_collapsed?"Show library":"Hide library";
         bool bottom=_canvasFirst && !building && !generating && !roomPaint && (paint||GeneratorsOpen);
         _paintHost.IsVisible=!bottom || paint && !_collapsed;
         ArrangeDock();
@@ -200,7 +200,7 @@ public sealed partial class MainWindow
         _shelf.IsVisible=bottom;
         if(paint)
         {
-            Shapes.CompactActions.IsVisible = bottom && _collapsed;
+            Shapes.CompactActions.IsVisible = true;
             if (!roomPaint) Shapes.ArrangePalette(_canvasFirst);
             if(bottom)
             {

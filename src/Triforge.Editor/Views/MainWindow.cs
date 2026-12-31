@@ -180,11 +180,12 @@ public sealed partial class MainWindow : Window
         var root = _workspaceRoot = new DockPanel { Background = Ui.Bg };
         _paintBar = new Panel { Children = { ToolStrip() } };
         root.Children.Add(Docked(WorkspaceCommands(), Dock.Top));
+        root.Children.Add(Docked(_contextBar,Dock.Top));
         root.Children.Add(Docked(StatusBar(), Dock.Bottom));
         root.Children.Add(Docked(_shelf,Dock.Bottom));
         root.Children.Add(body);
         var title = MenuBar();
-        _paintChrome = [_tourTargets["menu"], root.Children[1], ..mapArea.Children.Skip(1)];
+        _paintChrome = [_tourTargets["menu"], root.Children[2], ..mapArea.Children.Skip(1)];
         Content = new Panel { Children = { EditorPages(title, WorkflowBar(), root), BrowserLayer(), TourLayer() } };
         _tourTargets["map"] = mapArea;
         _tourTargets["go"] = _where;

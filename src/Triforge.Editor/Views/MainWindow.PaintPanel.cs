@@ -12,6 +12,7 @@ namespace Triforge.Editor.Views;
 public sealed partial class MainWindow
 {
     private Panel _paintHost, _paintBar;
+    private readonly Panel _contextBar=new(){IsVisible=false};
     private Control[] _paintChrome;
     private readonly List<Control> _paused = new();
     private bool _committingPaint, _preparingPaint;
@@ -53,6 +54,7 @@ public sealed partial class MainWindow
         }
         _paintBar.Children[0].IsVisible=false;
         _paintBar.Children.Add(draft.PaintBar);
+        if(draft.ContextBar!=null){_contextBar.Children.Add(draft.ContextBar);_contextBar.IsVisible=true;}
         _map.PaintDraft=draft.CanvasMap;
         _map.Ghost=null;
         _paintHost.Children[0].IsVisible=false;
@@ -105,6 +107,7 @@ public sealed partial class MainWindow
         (draft.CanvasMap.Overlay as IDisposable)?.Dispose();
         _map.HoverOffset=default;
         _paintBar.Children.Remove(draft.PaintBar);
+        _contextBar.Children.Clear();_contextBar.IsVisible=false;
         _paintBar.Children[0].IsVisible=true;
         _paintHost.Children.Remove(draft.PaintPanel);
         _paintHost.Children[0].IsVisible=true;
@@ -199,7 +202,7 @@ public sealed partial class MainWindow
     {
         internal readonly bool Inline,AreaGenerator;
         internal readonly Control PaintPanel;
-        internal Control PaintBar;
+        internal Control PaintBar,ContextBar;
         private readonly List<ToggleButton> _modes=new();
         private Button _closePaint, _redoPaint, _savePaint, _undoPaint, _testPaint;
         internal readonly StackPanel CompactActions = new() { Orientation = Orientation.Horizontal, Spacing = 5, IsVisible = false };
@@ -460,16 +463,9 @@ public sealed partial class MainWindow
             bar.Children.Add(_savePaint);
             _testPaint=Ui.IconButton(Ui.Play,"Test play","Apply or discard a preview before testing",()=>{if(!NeedsReview){_w.LeavePaint();_=_w.TestPlay();}});
             bar.Children.Add(_testPaint);
-            // Keep the review actions within reach when the panel is tucked away.
-            var finish = ActionButton("Cancel",()=>_=_w.AskCancelDraft());
-            finish.Bind(ContentProperty,cancel.GetObservable(ContentProperty));
-            var apply = ActionButton("Apply",()=>_w.ApplyPaint(false));
-            apply.Name = "CompactApply";
-            apply.Classes.Add("gold");
-            apply.Bind(IsEnabledProperty,ApplyButton.GetObservable(IsEnabledProperty));
-            apply.Bind(IsVisibleProperty,ApplyButton.GetObservable(IsVisibleProperty));
-            CompactActions.Children.Add(finish);
-            CompactActions.Children.Add(apply);
+            // The real review buttons live in the persistent context strip.
+            cancel.MinWidth=72;ApplyButton.Name="CompactApply";
+            CompactActions.Children.Add(cancel);CompactActions.Children.Add(ApplyButton);
             bar.Children.Add(CompactActions);
             PaintBar=new Border {Background=Ui.Island,Child=bar};
             _closePaint=cancel;
@@ -512,63 +508,84 @@ public sealed partial class MainWindow
             ToolTip.SetTip(sample,"Right-drag a 3 × 3 or 5 × 3 tile block, then drag to grow connected terrain.");
             tools.Children.Add(sample);
             tools.Margin=new Thickness(0,0,6,0);
-            cancel.MinWidth=102;
+            cancel.MinWidth=72;
             ApplyButton.Content="Apply";
-            ApplyButton.MinWidth=138;
+            ApplyButton.MinWidth=78;
             tools.Children.Remove(_count);
             ApplyButton.Foreground=Ui.GoldInk;
             DiscardDraft=ActionButton("Discard draft",ClearDraftContents);DiscardDraft.Name="DiscardDraft";
             _placementFix=ActionButton("Clear obstructions and retry",()=>{ClearSite.IsChecked=true;Refresh();});_placementFix.IsVisible=false;
-            var footer=new StackPanel{Spacing=5,Children={_instant,_placementFix,DiscardDraft,_commitHint,new ScrollViewer{Content=_count,MaxHeight=96,
-                HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled},Row(cancel,ApplyButton)}};
+            tools.Children.Remove(_note);tools.Children.Remove(_help);
+            var footer=new StackPanel{Spacing=5,Children={_placementFix,_note,_help,_commitHint,new ScrollViewer{Content=_count,MaxHeight=96,
+                HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}}};
             footer.Margin=new Thickness(0,8,0,0);
-            // Keep the library intact; the very same live tool controls sit in
-            // their own tab, not duplicates that can fall out of sync.
-            var options=new StackPanel{Spacing=5,Margin=new Thickness(0,0,6,0)};
-            var selectedControls=tools.Children.ToArray();
-            var keepLibrary=new HashSet<Control>{Material};
+            var ribbon=NewRibbon("BrushContextRibbon");
+            var keepLibrary=new HashSet<Control>();
+            var oldChildren=tools.Children.ToArray();
+            if(oldChildren.Length>0)keepLibrary.Add(oldChildren[0]);
             if(!BuildWorkspace&&!AreaGenerator)
             {
-                if(_categories!=null)keepLibrary.Add(_categories);
-                if(_filter!=null)keepLibrary.Add(_filter);
-                if(_pin!=null)keepLibrary.Add(_pin);
-                foreach(var item in selectedControls.OfType<ScrollViewer>())if(item.Content==quick)keepLibrary.Add(item);
-                if(selectedControls.Length>0)keepLibrary.Add(selectedControls[0]); // Paint with heading
+                keepLibrary.UnionWith(new Control[]{_categories,_filter,_pin,sample});
+                foreach(var item in oldChildren.OfType<ScrollViewer>())if(item.Content==quick)
+                {item.MaxHeight=double.PositiveInfinity;item.VerticalScrollBarVisibility=ScrollBarVisibility.Disabled;keepLibrary.Add(item);}
+                tools.Children.Remove(Material);Material.Width=174;Material.MinHeight=32;
+                ribbon.Children.Add(Material);
             }
-            else if(selectedControls.Length>0)keepLibrary.Add(selectedControls[0]); // catalogue or generator title
-            keepLibrary.Add(sample);
-            // Frequently adjusted controls first (all maintain their existing
-            // visibility bindings as the active brush changes).
-            var frequent=new Control[]{_dimensions,_size,_amount,_density,BankStyle,HillTool,TerraceHeight,FallTool,CrossTool,AutoBridge,Blends,Refine};
-            options.Children.Add(Head("Tool options"));
-            foreach(var item in frequent)if(tools.Children.Remove(item))options.Children.Add(item);
-            foreach(var item in tools.Children.Where(c=>!keepLibrary.Contains(c)).ToArray()){tools.Children.Remove(item);options.Children.Add(item);}
-            var brushesTab=new ToggleButton{Name="BrushesTab",Content=BuildWorkspace?"Build library":"Brush library",IsChecked=true,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Center};
-            var settingsTab=new ToggleButton{Name="ToolOptionsTab",Content="Tool options",IsChecked=false,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Center};
-            var libraryScroll=new ScrollViewer{Name="BrushLibraryScroll",Content=tools,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
-            var optionsScroll=new ScrollViewer{Name="ToolOptionsScroll",Content=options,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,IsVisible=false};
-            void Tab(bool settings)
+            AddSliderPair(ribbon,tools,_dimensions,_size,146,"Brush size: [ and ]");
+            AddSliderPair(ribbon,tools,_amount,_density,146,"Detail density");
+            // These are the same live controls as the old inspector. Only
+            // relevant controls appear as the selected brush changes.
+            foreach(var c in new Control[]{BankStyle,HillTool,TerraceHeight,FallTool,CrossTool,AutoBridge,Blends,Refine,ShowSlopes,RebuildHills,BlendScope,ResetFloor,EraseKind,DarkCollection,RegionPicker})
+                MoveRibbonControl(ribbon,tools,c);
+            // Keep the frequently-adjusted scatter controls in a single compact row.
+            if(tools.Children.Remove(_scatterControls))
             {
-                brushesTab.IsChecked=!settings;settingsTab.IsChecked=settings;
-                libraryScroll.IsVisible=!settings;optionsScroll.IsVisible=settings;
+                var scatter=NewRibbon("ScatterContext");scatter.Margin=new Thickness(0);
+                AddSliderPair(scatter,_scatterControls,_smallLabel,SmallDensity,132,"Small object density");
+                AddSliderPair(scatter,_scatterControls,_largeLabel,LargeDensity,132,"Large object density");
+                AddSliderPair(scatter,_scatterControls,_gapLabel,ScatterGap,115,"Minimum spacing");
+                foreach(var c in _scatterControls.Children.ToArray())MoveRibbonControl(scatter,_scatterControls,c);
+                _scatterControls.Children.Add(scatter);ribbon.Children.Add(_scatterControls);
             }
-            brushesTab.Click+=(_,_)=>Tab(false);settingsTab.Click+=(_,_)=>Tab(true);
-            var opts=ActionButton("Tool options",()=>{_w._collapsed=false;_w.ArrangeWorkspace();Tab(true);});
-            opts.Name="PaintOptionsShortcut";
-            ToolTip.SetTip(opts,"Open the current brush settings, including water, width and density.");
-            bar.Children.Insert(Math.Min(4,bar.Children.Count),opts);
-            var tabs=new Grid{ColumnDefinitions=new ColumnDefinitions("*,*"),ColumnSpacing=4};
-            tabs.Children.Add(brushesTab);Grid.SetColumn(settingsTab,1);tabs.Children.Add(settingsTab);
-            var clearControls=new StackPanel{Spacing=3,Children={ClearSite,KeepGround}};
-            ToolTip.SetTip(KeepGround,"Recover the exact saved ground beneath cleared objects, or a nearby matching floor if the old stamp has no saved floor. Turn off to clear to plain ground. The actual terrain brush still paints its selected surface.");
+            if(tools.Children.Remove(_townPanel))
+            {
+                var building=NewRibbon("BuildingContext");building.Margin=new Thickness(0);
+                foreach(var c in _townPanel.Children.ToArray())
+                {
+                    if(c==_homeControls){_townPanel.Children.Remove(c);building.Children.Add(ContextFlyout(c,"Interior settings…"));}
+                    else MoveRibbonControl(building,_townPanel,c);
+                }
+                _townPanel.Children.Add(building);ribbon.Children.Add(_townPanel);
+            }
+            if(!AreaGenerator && tools.Children.Remove(_biomePanel))
+            {
+                var biome=NewRibbon("BiomeContext");biome.Margin=new Thickness(0);
+                foreach(var c in _biomePanel.Children.ToArray())
+                {if(c==_genPanel)continue;MoveRibbonControl(biome,_biomePanel,c);}
+                _biomePanel.Children.Insert(0,biome);ribbon.Children.Add(_biomePanel);
+            }
+            if(tools.Children.Remove(_nativeControls))
+            {
+                var native=NewRibbon("NativeContext");native.Margin=new Thickness(0);
+                foreach(var c in _nativeControls.Children.ToArray())
+                {
+                    if(c is TextBlock && c!=_nativeInfo){_nativeControls.Children.Remove(c);continue;}
+                    MoveRibbonControl(native,_nativeControls,c);
+                }
+                _nativeControls.Children.Add(native);ribbon.Children.Add(_nativeControls);
+            }
+            // Complex generator and furnishing forms are intentionally still
+            // available in their own side surface; ordinary paint never needs it.
+            foreach(var c in tools.Children.Where(c=>!keepLibrary.Contains(c)&&c!=_biomePanel&&c!=_kitTray).ToArray())
+                MoveRibbonControl(ribbon,tools,c);
+            ClearSite.Content="Clear obstructions";KeepGround.Content="Keep ground";
+            ToolTip.SetTip(KeepGround,"Recover underlying ground from cleared scenery; off clears to plain ground. Terrain strokes still paint their selected floor.");
             KeepGround.IsCheckedChanged+=(_,_)=>{if(ClearSite.IsChecked==true)Refresh();};
-            var pinned=new StackPanel{Spacing=5,Children={tabs,clearControls}};
-            if(AreaGenerator)Tab(true);
-            // The pinned replacement policy is visible in both tabs. A toolbar
-            // shortcut gets the settings back even from canvas-first layout.
-            return new Border { Padding=new Thickness(10),Background=Ui.Island,Child=new DockPanel {
-                Children={ Docked(pinned,Dock.Top),Docked(footer,Dock.Bottom), new Panel{Children={libraryScroll,optionsScroll}} }
-            }};
+            ribbon.Children.Add(ClearSite);ribbon.Children.Add(KeepGround);
+            ribbon.Children.Add(_instant);ribbon.Children.Add(DiscardDraft);
+            ContextBar=new Border{Background=Ui.Island,BorderBrush=Ui.Line,BorderThickness=new Thickness(0,1,0,1),Child=ribbon};
+            var libraryScroll=new ScrollViewer{Name="BrushLibraryScroll",Content=tools,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+            return new Border{Padding=new Thickness(10),Background=Ui.Island,Child=new DockPanel{Children={Docked(footer,Dock.Bottom),libraryScroll}}};
         }
     }
 }
