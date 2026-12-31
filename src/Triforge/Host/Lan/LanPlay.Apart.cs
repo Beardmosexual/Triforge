@@ -118,12 +118,25 @@ internal sealed partial class LanPlay
         TellMaps();
     }
 
-    // He lost the network and found it again: he is let in at once, where the game is.
+    // He lost the network and found it again: he is let in at once, where the game is, beside its player (and in his own place among the Links: the
+    // others keep theirs). His word of the next frame must not say any more that he is elsewhere: he would be sent away again.
     private void ComesBack(Guest g)
     {
         if (!g.Away) return;
         g.Away = false;
+        if (PlayerOf(g.Id) is > 0 and var player && Partners.CanCome && !Worlds.Several)
+        {
+            TakeFile();
+            TellFile();
+            lock (_sound)
+            {
+                Worlds.ComesIn(player, Partners.OwnOf(0));
+                Partners.Beside(LinkOf(g.Id), 0);
+            }
+            KnowFile();
+        }
         Forgotten(g.Id);
+        WhoIsAway();
     }
 
     /// <summary>After every frame of this device's game, together or not.</summary>

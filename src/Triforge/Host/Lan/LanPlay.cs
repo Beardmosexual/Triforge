@@ -154,6 +154,7 @@ internal sealed partial class LanPlay : NetParty
     }
 
     // ---- The trials: --TF_LAN=open or join, then --TF_LANCUT=FRAME,SECONDS (the network cut from that frame of the game, for that long) ----
+    // --TF_LAN=menu: opened from a menu (--TF_OPEN), which closes two seconds after another device came in, as players do it.
 
     private readonly string _tried = LaunchArgs.Get("TF_LAN");
     private readonly double[] _cut = LaunchArgs.Get("TF_LANCUT")?.Split(',').Select(double.Parse).ToArray();
@@ -166,6 +167,13 @@ internal sealed partial class LanPlay : NetParty
             return;
         if (_tried == "open" && !_begun)
             _begun = Open() || true;
+        else if (_tried == "menu" && UiScreens.IsOpen)
+        {
+            if (!_begun)
+                _begun = Open() || true;
+            else if (_guests.Exists(g => !g.In && Clock - g.HeardAt > 2))
+                UiScreens.CloseAll();
+        }
         else if (_tried == "join" && !_begun)
         {
             Search(true);

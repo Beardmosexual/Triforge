@@ -39,7 +39,7 @@ internal sealed partial class LanPlay
         public double LastUntil;
         public bool Goes => !In && Clock < LastUntil;
         public uint Acked;
-        public readonly HashSet<uint> Changes = new();   // the frames that a change comes before, for him
+        public readonly HashSet<uint> Changes = new();   // the frames that a change comes before, until he has them
         public double HeardAt;
         public readonly Queue<double> Said = new();   // when they said the last things
 
@@ -213,7 +213,10 @@ internal sealed partial class LanPlay
                 for (int i = 0; i < held.Length; i++)
                     held[i] = r.ReadUInt16();
                 if ((guest.In || guest.Goes) && (int)(acked - guest.Acked) > 0 && (int)(_frame - acked) > 0)
+                {
                     guest.Acked = acked;
+                    guest.Changes.RemoveWhere(f => (int)(f - acked) <= 0);
+                }
                 guest.Hear(last, held);
                 return true;
             case LanMessage.Here:
@@ -257,6 +260,9 @@ internal sealed partial class LanPlay
             (same.Peer, same.WantsState, same.In, same.HeardAt) = (peer, true, false, Clock);
             ComesBack(same);
             same.SoftFlashes = hello.SoftFlashes;
+            same.Changes.Clear();
+            same.LastUntil = 0;
+            _sealing.RemoveAll(s => s.To == same);
             _link.Close(before);
             LanLink.Send(peer, new[] { (byte)LanMessage.Welcome });
             Say(NetNews.Back, same);
@@ -442,13 +448,14 @@ internal sealed partial class LanPlay
                 if (IsTold(g)) change.Notes.AddRange(_news);
                 if (whole || newSetup) change.Setup = _setup;
                 if (whole && !g.In)
-                    (g.In, g.Acked, g.InSince, g.LastUntil) = (true, _frame - 1, Clock, 0);
+                    (g.In, g.Acked, g.HeardAt, g.InSince, g.LastUntil) = (true, _frame - 1, Clock, Clock, 0);   // (they had nothing to say until now: not a weak network)
                 g.Met &= !whole;
                 g.WantsState &= !whole;
                 g.Changes.RemoveWhere(f => (int)(f - g.Acked) <= 0);
                 g.Changes.Add(_frame);
-                if (state != null && (whole || newState && g.In))
-                    _sealing.Add((sealing, change, g));
+                bool withState = state != null && (whole || newState && g.In);
+                if (withState || _sealing.Exists(s => s.To == g))   // (always one after the other: what changes later is nothing to who has not the game yet)
+                    _sealing.Add((withState ? sealing : null, change, g));
                 else
                     Send(g, change.ToBytes());
             }
@@ -465,6 +472,7 @@ internal sealed partial class LanPlay
 
     private bool IsTold(Guest g) => g.In || g.Away && State == NetState.Open;
 
+    // What waits to be sent, each guest's in order: a state being sealed, and what changed after it (no state).
     private readonly List<(Task<byte[]> State, LanChange Change, Guest To)> _sealing = new();
 
     /// <summary>The frame was played.</summary>
@@ -481,14 +489,16 @@ internal sealed partial class LanPlay
         for (int i = 0; i < _sealing.Count; i++)
         {
             var (state, change, to) = _sealing[i];
-            if (!state.IsCompleted)
+            if (state is { IsCompleted: false } || _sealing.FindIndex(s => s.To == to) < i)
                 continue;
             _sealing.RemoveAt(i--);
-            if (!_guests.Contains(to) || !to.In && !(to.Goes && (int)(change.Frame - to.Last) <= 0))
+            // (one who went elsewhere needs no state any more, but for the frames until he went; who plays and how is still for him)
+            if (!_guests.Contains(to) || !to.In && !(to.Goes && (int)(change.Frame - to.Last) <= 0) && (state != null || !IsTold(to)))
                 continue;
-            change.State = state.Result;
+            change.State = state?.Result;
             var bytes = change.ToBytes();
-            GameLog.Log($"[LAN] the game's state goes to {to.Name}: {bytes.Length / 1024} KB, frame {change.Frame}");
+            if (state != null)
+                GameLog.Log($"[LAN] the game's state goes to {to.Name}: {bytes.Length / 1024} KB, frame {change.Frame}");
             Send(to, bytes);
         }
     }
@@ -500,6 +510,7 @@ internal sealed partial class LanPlay
         if (g.In && _frame - g.Acked > kLog - 1)
         {
             (g.In, g.WantsState) = (false, true);   // (too far behind: from now on again)
+            g.Changes.Clear();
             return;
         }
         uint first = g.Acked + 1;

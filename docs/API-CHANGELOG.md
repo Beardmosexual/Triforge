@@ -8,6 +8,8 @@ One section per version of the modding API (`ModApi.Version`). A major version m
   `Game.Players.Elsewhere` the others (`PlayerElsewhere`: `Number`, `Color`, `Name`, `Head`, `Health`, `Magic`, `Place`, `Room`, `IsIndoors`, `IsDarkWorld`, `Dungeon`, `ModDungeon`, `X`, `Y`, and `MapX`, `MapY` on
   the world's map). It is for what is shown, never for what the game does. `LinkPlayer.Number` is the player's own wherever the others are: it is not a place in `Links`.
 - `Game.Players.GoTo(number)` takes this device's player to another one, wherever they are, and `CanGoTo(number)` says whether he can now, or why not (`PlayerReach`).
+- The items of the GD Editor's Item Maker: what one shows at the hand and where it hits (`ItemFlair`, `ItemBurst`), and the ally it calls (`ItemSummon`, `AllyAbility`).
+- `Companion.Scale`: a companion's size, its picture and its hit box together. `CompanionRegistry.Add(mod, id, name)`: a companion that a mod or a game made with the GD Editor owns.
 
 ## 14.43
 

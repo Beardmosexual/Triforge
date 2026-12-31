@@ -22,6 +22,7 @@ Everything a mod uses, as objects under Game: actors, types, behaviors, texts, g
 | [ActorQuery](Triforge.Api.md#actorquery) | class | The actors there now ([Game.Actors](#game)): every sprite and ancilla, the game's and the mods', not Link ([Game.Link](#game)); filter them with the query's members. |
 | [ActorQuery&lt;T&gt;](Triforge.Api.md#actorquery-t) | class | Actors to filter, in any order: `Game.Actors.Enemies.Alive.Near(Game.Link, 64).NearestTo(Game.Link)`. A query is read anew each time it is walked (the game's slots change every frame). |
 | [ActorType](Triforge.Api.md#actortype) | class | What a kind of actor is, the same for all of them (every Octorok, every arrow): its name, its kind, the mods' data on it, the actors of it there now and the events of all of them. |
+| [AllyAbility](Triforge.Api.md#allyability) | enum |  |
 | [AmbientSound](Triforge.Api.md#ambientsound) | enum | The game's ambient sound loops and commands (sound_effect_ambient): [GameSound.PlayAmbient](#gamesound), [SoundBus.SetAmbient](#soundbus). |
 | [Ancilla](Triforge.Api.md#ancilla) | class | An actor living in one of the game's ancilla slots: what Link's items and the scenes put in the world (an arrow, a bomb, the boomerang, a rod's shot, a spell, sparkles, a splash...). It has no health: it is there until the game or a mod removes it. One object per life, as for sprites. |
 | [AncillaId](Triforge.Api.md#ancillaid) | enum | Every ancilla type of the game (0x01-0x43: what Link's items and the scenes put in the world) by name. |
@@ -290,6 +291,8 @@ Everything a mod uses, as objects under Game: actors, types, behaviors, texts, g
 | [IState](Triforge.Api.md#istate) | interface | A state of a [StateBehavior](#statebehavior) as an object. |
 | [Item](Triforge.Api.md#item) | class | One of Link's items (a Y item: bow, boomerang, rods, medallions, bottles...) or a piece of his equipment (sword, shield, armor, gloves, boots, flippers, pearl), as the game file holds it: its level, given and taken at once (the equipment's look and colors with it). `Game.Items[ItemId.Hookshot].Give(); Game.Items[Equipment.Sword].Level = 3; // the tempered sword, seen at once` |
 | [ItemArgs](Triforge.Api.md#itemargs) | struct | An item Link received ([PlayerEvents.ItemReceived](#eventhub-playerevents)) and where it came from. |
+| [ItemBurst](Triforge.Api.md#itemburst) | enum |  |
+| [ItemFlair](Triforge.Api.md#itemflair) | class | Visuals at the hand and the point of impact. Measurements are game pixels and frames. |
 | [ItemFunctions](Triforge.Api.md#itemfunctions) | class | How strong the items are (the randomizers' "item functionality"). Everything is the game's own in the original game; a mod changes what it wants (for every game file, until it calls [ItemFunctions.Reset](#itemfunctions)). |
 | [ItemGivingArgs](Triforge.Api.md#itemgivingargs) | class | An item about to be given to Link: [PlayerEvents.ItemGiving](#eventhub-playerevents). |
 | [ItemId](Triforge.Api.md#itemid) | enum | The game's Y items, in the item menu's order (its HUD item numbers 1-20): `Game.Items[ItemId.Hookshot]`. |
@@ -300,6 +303,7 @@ Everything a mod uses, as objects under Game: actors, types, behaviors, texts, g
 | [ItemRegistry](Triforge.Api.md#itemregistry) | class | Link's items and equipment ([Game.Items](#game)), by kind or by name. |
 | [ItemSource](Triforge.Api.md#itemsource) | struct | Where an item comes from: the kind, which chest of the room (0: the room's first in the game's chest data, the Game.Data asset "kDungeonRoomChests"; -1 if not a chest), the sprite's type and the sprite (null if not a sprite), the room (indoors, else null) or the overworld area (outdoors, else null), the dungeon (null outside one). |
 | [ItemSourceKind](Triforge.Api.md#itemsourcekind) | enum | What gives Link an item (Game.Events.Player.ItemGiving). |
+| [ItemSummon](Triforge.Api.md#itemsummon) | class | A monster appearance and a companion combat role. One ally per authored item. |
 | [ItemUse](Triforge.Api.md#itemuse) | class | Where Link uses an item from. |
 | [ItemUsingArgs](Triforge.Api.md#itemusingargs) | class | The player about to use the item on Y, or the one put on X, L or R ([PlayerEvents.ItemUsing](#eventhub-playerevents)). |
 | [JsonDefinitions](Triforge.Api.md#jsondefinitions) | class | The mods' content described in JSON ([GameData.Definitions](#gamedata)): every loaded mod's `Data/*.json` files, applied once every mod is loaded and again whenever one changes while the game runs. See the modding reference ("JSON definitions") for every key. |

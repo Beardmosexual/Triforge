@@ -66,6 +66,7 @@ internal sealed class PlayersMapScreen : UiScreen
         return s_leaves % 16 >= 10 ? 1 : 0;
     }
 
+    internal override bool TouchSized => true;
     internal override bool TouchBack => true;
     internal override bool Alone => true;
 
@@ -139,7 +140,7 @@ internal sealed class PlayersMapScreen : UiScreen
 
     public override void Draw(UiPainter p)
     {
-        float S = p.S, pad = 20 * S, normal = p.LineHeight(UiTextSize.Normal), small = p.LineHeight(UiTextSize.Small), foot = p.Touching ? p.Foot : small + 14 * S;
+        float S = p.S, pad = 20 * S, normal = p.LineHeight(UiTextSize.Normal), small = p.LineHeight(UiTextSize.Small), foot = p.Touching ? UiScreens.BackRoom * S - 20 * S : small + 14 * S;
         var box = new Rectangle((int)(10 * S), (int)(10 * S), (int)(p.Width - 20 * S), (int)(p.Height - 20 * S));
         p.Fill(new Rectangle(0, 0, p.Width, p.Height), Color.Black * 0.6f);
         p.Panel(box);
@@ -163,7 +164,7 @@ internal sealed class PlayersMapScreen : UiScreen
         }
 
         // the map
-        float cardH = 74 * S, cardsH = all.Count * (cardH + 8 * S), top = y + tabH + 10 * S;
+        float cardH = upright ? 74 * S : Math.Min(74 * S, (bottom - y) / all.Count - 8 * S), cardsH = all.Count * (cardH + 8 * S), top = y + tabH + 10 * S;
         _mapBox = new Rectangle((int)x, (int)top, (int)left, (int)((upright ? bottom - cardsH - 10 * S : bottom) - top));
         p.Fill(_mapBox, UiTheme.Value);
         if (_page == Page.Dungeon && PanelMaps.InDungeon != null)
@@ -181,8 +182,22 @@ internal sealed class PlayersMapScreen : UiScreen
             _touch.Add((r, () => { if (_chosen == chosen.Number) GoThere(); else Choose(chosen); }));
             cy += cardH + 8 * S;
         }
+        bool may = Party.CanGoTo(Party.Asking, _chosen - 1) != CanGo.NotPlaying;
+        if (p.Touching)
+        {
+            // (its Back is drawn at the left: UiScreens)
+            if (may)
+            {
+                float w = p.Measure(EngineTexts.MapGoThere, UiTextSize.Normal).X + 60 * S, h = 46 * S;
+                var go = new Rectangle((int)(box.Right - pad - w), (int)(p.Height - UiScreens.BackRoom * S), (int)w, (int)h);
+                p.Fill(go, UiTheme.Gold);
+                p.TextCentered(EngineTexts.MapGoThere, go.Center.X, go.Y + (h - normal) / 2, UiTheme.ChosenText);
+                _touch.Add((go, GoThere));
+            }
+            return;
+        }
         var hints = new List<(string, string)> { (EngineTexts.KeysLeftRight.Text, EngineTexts.PanelMap.Text), (EngineTexts.KeysUpDown.Text, EngineTexts.HintChoose.Text) };
-        if (Party.CanGoTo(Party.Asking, _chosen - 1) != CanGo.NotPlaying)
+        if (may)
             hints.Add((EngineTexts.KeysConfirm.Text, EngineTexts.MapGoThere.Text));
         hints.Add((EngineTexts.KeysBack.Text, EngineTexts.HintBack.Text));
         p.Hints(box.Center.X - p.HintsWidth(hints.ToArray()) / 2, box.Bottom - pad - small + 4 * S, hints.ToArray());
