@@ -228,7 +228,8 @@ name, author, owner, description, license, website, tags and picture addresses f
   kept beside the others; the profile it goes into stays at it (profile.json's `kept`): no update offered, "Update
   all" leaves it - what a multiplayer game on an older version needs.
 - **Updates**: a profile's mod has an update when the library or the catalogue holds a newer version this game can
-  load; its Update button, the profile's "Update all" and My mods' "Updates" filter use it.
+  load; its Update button, the profile's "Update all" and My mods' "Updates" filter use it. My mods' "Update all"
+  (`ModsBridge.UpdateEverywhere`) does every profile's: each download once, then the profiles one after the other.
 - **Pictures** of the catalogue are read by the program (`Catalog.Picture`: https, 4 MB, a real PNG / JPEG / GIF /
   WebP by its first bytes, kept in `LauncherData\catalog-pictures`) and given to the page as data: the page itself
   never reaches the internet.
