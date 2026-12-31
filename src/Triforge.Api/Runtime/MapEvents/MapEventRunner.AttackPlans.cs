@@ -21,6 +21,8 @@ internal sealed partial class MapEventRunner
         public readonly ILook PreviousLook, OwnLook;
         public readonly Dictionary<EnemyAttackSimulation.Bullet, Api.Sprite> Native = new();
         public bool CanStep;
+        public readonly EnemyWalkPresentation ManeuverWalk;
+        public bool ManeuverWalking;
         private bool _shield, _previousShield;
         public void Shield(bool enabled)
         {
@@ -35,6 +37,8 @@ internal sealed partial class MapEventRunner
             Runner = runner; Actor = actor; Simulation = new(plan); Map = runner._map; Floor = actor.Floor;
             Previous = actor.Behavior; PreviousActive = actor.ActiveBehavior ?? Behaviors.Original;
             PreviousLook = actor.Look;
+            if(plan.Phases.Any(p=>p.Kind==AttackPhaseKind.Maneuver || p.Kind==AttackPhaseKind.Melee && p.Melee==MeleePattern.Lunge))
+                ManeuverWalk=new EnemyWalkPresentation(actor);
             if (plan.ControlsActor && actor.ActiveLook == null) actor.Look = OwnLook = new EnemySkinLook(actor.GameType);
         }
         public override void Start(Actor actor) { if (!Simulation.Plan.ControlsActor) PreviousActive.Start(actor); }
@@ -109,6 +113,7 @@ internal sealed partial class MapEventRunner
                 double facing = actor.Facing switch { Facing.Up => -90, Facing.Down => 90, Facing.Left => 180, _ => 0 };
                 sim.Advance(x, y, px, py, facing, runPhase);
                 session.Shield(runPhase && sim.Shielded);
+                session.ManeuverWalking = runPhase && (sim.MoveX!=0 || sim.MoveY!=0) && session.ManeuverWalk!=null;
                 if (runPhase && (sim.Plan.ControlsActor || sim.MoveX != 0 || sim.MoveY != 0))
                 {
                     // Projectile aim belongs to the shot; do not spin the enemy through four poses
@@ -120,7 +125,9 @@ internal sealed partial class MapEventRunner
                     session.PartX += sim.MoveX; session.PartY += sim.MoveY;
                     int dx = (int)session.PartX, dy = (int)session.PartY;
                     session.PartX -= dx; session.PartY -= dy;
+                    int bx=actor.X,by=actor.Y;var parts=actor.PixelParts;
                     if (dx != 0 || dy != 0) actor.Push(dx, dy, intoPits: false);
+                    if(session.ManeuverWalking)session.ManeuverWalk.Observe(actor,bx,by,parts);
                     var center = actor.Center; sim.AlignOrigin(center.X, center.Y);
                 }
                 int room = Math.Max(0, 2048 - _enemyPlans.Values.Sum(p => p.Simulation.Bullets.Count) + sim.Emitted.Count);

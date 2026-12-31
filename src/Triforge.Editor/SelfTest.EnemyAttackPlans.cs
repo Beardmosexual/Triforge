@@ -351,6 +351,7 @@ internal static partial class SelfTest
             bool originalShield = actor.Invincible;
             Run(Play(overlay)); Frame(8);
             Check(actor.Invincible && actor.ActiveLook == null, "shielded tactic protects the native actor without changing its look");
+            Check(runner.WalkOf(actor) is {Ticks:>0,Frame:not null}, "layered native flank uses a directional stepping presentation");
             Capture("shield-flank-in-game"); Frame(29);
             Check(actor.Invincible == originalShield && runner.TestAttackPlan(actor) is { Bullets: 4 }, "shield restores and four orbiting projectiles survive the tactic transition");
             Capture("orbit-in-game"); Frame(34); Capture("claw-in-game");

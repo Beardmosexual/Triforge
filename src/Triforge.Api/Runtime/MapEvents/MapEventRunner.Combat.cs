@@ -10,6 +10,7 @@ internal sealed partial class MapEventRunner
     private sealed class EnemyControl
     {
         public IBehavior Previous, Original, Movement, Shooting, Applied;
+        public EnemyWalkPresentation Walk;
     }
     private sealed record EnemyAnimation(Api.Sprite Actor, ILook Previous, IActorAnimation Playing);
     private readonly Dictionary<Api.Sprite, EnemyControl> _enemyControls = new();
@@ -24,10 +25,19 @@ internal sealed partial class MapEventRunner
 
     private static void ApplyControl(Api.Sprite actor, EnemyControl state)
     {
+        bool authored=state.Movement!=state.Original;
+        state.Walk=authored?new EnemyWalkPresentation(actor):null;
         state.Applied = state.Shooting != null ? Behaviors.All(state.Movement, state.Shooting)
-            : state.Movement == state.Original ? state.Previous : state.Movement;
+            : !authored ? state.Previous : state.Movement;
         actor.Behavior = state.Applied;
     }
+
+    internal EnemyWalkPresentation NativeWalkOf(Api.Sprite actor) => actor!=null && _enemyControls.TryGetValue(actor,out var state) && state.Walk!=null
+        && (actor.Behavior==state.Applied || PlanOwns(actor) && _enemyPlans.TryGetValue(actor,out var plan) && !plan.Simulation.Plan.ControlsActor) ? state.Walk : null;
+
+    internal EnemyWalkPresentation WalkOf(Api.Sprite actor) =>
+        actor!=null && PlanOwns(actor) && _enemyPlans.TryGetValue(actor,out var plan) && plan.ManeuverWalking
+            ? plan.ManeuverWalk : NativeWalkOf(actor);
 
     private void RestoreEnemy(Api.Sprite actor)
     {
