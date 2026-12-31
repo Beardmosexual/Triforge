@@ -283,6 +283,7 @@ internal sealed class WorldBook
     }
 
     private static readonly Dictionary<int, BookMap> s_maps = new();
+    internal static BookMap StampField(int id) => s_maps.GetValueOrDefault(id);
     private static string s_in;
     private static bool s_fell;
 

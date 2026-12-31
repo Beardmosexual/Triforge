@@ -67,6 +67,7 @@ public sealed partial class MainWindow
     }
     private void UpdateQuickPlacementBar()
     {
+        EventMode.IsEnabled=_open!=null && CanEditEvents && !_bookBroken;
         if (_repeatPlaceButton == null) return;
         bool available = _open != null && CanEditEvents && !_bookBroken && Shapes == null && !GeneratorsOpen;
         foreach (var (category, button) in _quickSpawnButtons)
@@ -80,7 +81,7 @@ public sealed partial class MainWindow
             _quickSpawnShown[category]=candidate.Type;
             _quickSpawnArt[category].Child=new Viewbox { Width=22,Height=22,Child=SpritePictureControl(candidate.Type) };
         }
-        _quickPlacementHost.IsVisible=Shapes==null && !GeneratorsOpen;
+        _quickPlacementHost.IsVisible=Shapes==null && !GeneratorsOpen && EventsOn;
         _repeatPlaceButton.IsEnabled=available;
         _repeatPlaceButton.IsChecked=_repeatPlacement;
     }

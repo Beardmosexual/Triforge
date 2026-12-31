@@ -47,6 +47,14 @@ public sealed partial class MainWindow
     /// <summary>The Place tab: the palette of the map open, the search applied.</summary>
     private void BuildPalette()
     {
+        bool stamp=StampAssetPalette;
+        _stampToolRow.Children.Clear();
+        _paletteHost.Orientation=stamp?Orientation.Horizontal:Orientation.Vertical;
+        try { BuildPaletteCore(); }
+        finally { FinishStampPalette(stamp); }
+    }
+    private void BuildPaletteCore()
+    {
         bool sameMap = _open != null && _paletteFor == (_open.Kind, _open.Id);
         var offset = _paletteScroll.Offset;
         _paletteHost.Children.Clear();
@@ -64,7 +72,7 @@ public sealed partial class MainWindow
         bool area = OpenPaints, field = _open.Kind == MapKind.Field;
 
         bool events = _layer == EditLayer.Events;
-        if (area && !events) _paletteHost.Children.Add(AuthoringStyleControl());
+        if (area && !events) StampOption(AuthoringStyleControl());
         if (room && !events) AddDoorPalette(find);
         if (room && CanEditEvents && find.Length == 0 && (!events || _eventCatalog && !_trapCatalog)) _paletteHost.Children.Add(DungeonKit());
         _search.Watermark = events && !_eventCatalog ? "Find an event on this map…" : room && !events ? "Find room pieces, doors, stairs…" : "Find tiles and objects…";
@@ -109,7 +117,7 @@ public sealed partial class MainWindow
                 if(HasHomeLinks(_open.Id))_paletteHost.Children.Add(HomeNavigation(_open.Id));
             }
         }
-        if (TerrainTools && area && !events && find.Length == 0) _paletteHost.Children.Add(BrushControls());
+        if (TerrainTools && area && !events) StampOption(BrushControls());
         if (room && !events && find.Length == 0)
         {
             var connect = new Button { Content = "Connect puzzle objects…", Name = "ConnectRoomObjects",
@@ -121,13 +129,13 @@ public sealed partial class MainWindow
             };
             _paletteHost.Children.Add(connect);
         }
-        if (TerrainTools && room && !events && find.Length == 0) _paletteHost.Children.Add(RoomBrushControls());
+        if (TerrainTools && room && !events) StampOption(RoomBrushControls());
         // the things used lately (this layer's, this kind of map's)
         var recent = _recent.Where(r => r.Room == room && (r.Key.StartsWith("o:") || r.Key.StartsWith("p:")) != events && Matches(r.Name, find)).Take(5).ToList();
         if (recent.Count > 0)
             AddFamily("Recently used", Color.Parse("#999999"), recent.Select(r => (Control)Tile(r.Picture(), r.Name, r.Choose, r.Key == CurrentKey)).ToList());
 
-        if (!events && field && _project.Map(_open.Id) is { } fm && find.Length == 0)
+        if (!events && field && _project.Map(_open.Id) is { } fm && (find.Length == 0 || StampAssetPalette))
         {
             // the game area whose tiles are shown (RPG Maker's tileset of the map, any of them at any time)
             AddTilesFrom(fm);
@@ -313,8 +321,15 @@ public sealed partial class MainWindow
         grid.CellPressed += (c, _) => { _paletteDrag = true; _paletteStart = c; ChooseTiles(index, new PixelRect(c, new PixelSize(1, 1))); };
         grid.CellDragged += c => { if (_paletteDrag) ChooseTiles(index, Span(_paletteStart, c)); };
         grid.CellReleased += _ => _paletteDrag = false;
-        _paletteHost.Children.Add(new TextBlock { Text = name, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.GoldInk, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(8, 1), Background = Ui.Gold, HorizontalAlignment = HorizontalAlignment.Left, Tag = name });
-        _paletteHost.Children.Add(new Border { Background = Ui.MapBack, HorizontalAlignment = HorizontalAlignment.Left, Child = grid });
+        var header=new TextBlock { Text = name, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.GoldInk, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(8, 1), Background = Ui.Gold, HorizontalAlignment = HorizontalAlignment.Left, Tag = name };
+        var picture=new Border { Background = Ui.MapBack, HorizontalAlignment = HorizontalAlignment.Left, Child = grid };
+        if(StampAssetPalette)
+        {
+            grid.Scale=1.5;
+            var scroll=new ScrollViewer{Content=picture,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+            _paletteHost.Children.Add(new DockPanel{Tag=name,Width=225,LastChildFill=true,Children={Docked(header,Dock.Top),scroll}});
+        }
+        else {_paletteHost.Children.Add(header);_paletteHost.Children.Add(picture);}
         return index;
     }
 
@@ -342,6 +357,12 @@ public sealed partial class MainWindow
             if (tiles == body.IsVisible) _closedFamilies.Add(key); else _closedFamilies.Remove(key);
             e.Handled = true;
         };
+        if(StampAssetPalette)
+        {
+            var scroll=new ScrollViewer{Content=body,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+            scroll.Bind(IsVisibleProperty,body.GetObservable(IsVisibleProperty));
+            return new Border{Background=Ui.Bg,CornerRadius=new CornerRadius(8),Width=272,Tag=name,Child=new DockPanel{Children={Docked(head,Dock.Top),scroll}}};
+        }
         return new Border { Background = Ui.Bg, CornerRadius = new CornerRadius(12), Child = new StackPanel { Children = { head, body } }, Tag = name };
     }
 

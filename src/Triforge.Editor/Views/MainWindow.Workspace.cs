@@ -189,9 +189,9 @@ public sealed partial class MainWindow
         DockPanel.SetDock(_inspectorGrip, right ? Dock.Right : Dock.Left);
         MoveTools.Content = right ? "← Dock left" : "Dock right →";
         var mode = BuildMode.IsChecked == true ? BuildMode : GenerateMode.IsChecked == true ? GenerateMode :
-            PaintMode.IsChecked == true ? PaintMode : StampMode;
+            PaintMode.IsChecked == true ? PaintMode : EventMode.IsChecked==true?EventMode:StampMode;
         _dockTitle.Text = mode == BuildMode ? "Construction" : mode == GenerateMode ? "Generators" :
-            mode == PaintMode ? "Brushes" : "Tiles & maps";
+            mode == PaintMode ? "Brushes" : mode==EventMode?"Events & maps":"Maps";
         _dockTitle.Foreground = _modeColors[mode];
         LimitDock();
     }

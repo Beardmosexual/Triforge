@@ -35,8 +35,17 @@ internal static partial class SelfTest
             grid.TestButton(MouseButton.Right,cells[0]);grid.TestUp(cells[0]);Settle();
             Check(w.FilmMenu?.IsOpen==true,"the actual context menu opens after mouse release");w.FilmMenu.Close();
         }finally{MainWindow.Filming=false;}
+        var dock=FindControl<Border>(w,"StampBottomDock");
+        Check(dock.IsEffectivelyVisible&&dock.Bounds.Width>w.Width*.8,"Stamp stretches the original game asset library across the bottom");
+        Check(w.StampMode.IsChecked==true&&w.EventMode.IsChecked==false,"Stamp is a separate tool workspace");
+        Check(!FindControl<Button>(w,"QuickSpawnEnemies").IsEffectivelyVisible,"Sprite placement is not mixed into Stamp tools");
+        Snap(w,Path.Combine(folder,"stamp-workshop.png"));
+        Click(w.EventMode);Pump(w.WorkspaceSwitch);Settle();
+        log($"Event workflow state: layer={w.Layer}, event={w.EventMode.IsChecked}, stamp={w.StampMode.IsChecked}, dock attached={w.GetVisualDescendants().Contains(dock)}");
+        Snap(w,Path.Combine(folder,"event-workflow.png"));
+        Check(w.Layer==EditLayer.Events&&w.EventMode.IsChecked==true&&w.StampMode.IsChecked==false&&!w.GetVisualDescendants().Contains(dock),"Place events opens a separate event workflow and closes the stamp dock");
         Button enemies=FindControl<Button>(w,"QuickSpawnEnemies");
-        Check(enemies.IsEnabled,"sprite toolbar is available from the ground layer");
+        Check(enemies.IsEnabled&&enemies.IsEffectivelyVisible,"Sprite toolbar is available in the Events workflow");
         Click(enemies);var picker=w.PlacementPaletteWindow;
         Check(picker?.IsVisible==true&&FindControl<TextBox>(picker,"SpawnSearch")!=null,"the toolbar opens a real searchable thumbnail picker");
         FindControl<TextBox>(picker,"SpawnSearch").Text="Octorok";Settle();
@@ -91,7 +100,7 @@ internal static partial class SelfTest
         w.GenerateMode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump(w.WorkspaceSwitch);Settle();
         Check(w.GenerateMode.IsChecked==true&&w.GeneratorButtons.ContainsKey("Terrain"),"Generate opens its own gallery after leaving an empty Paint draft");
         w.StampMode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump(w.WorkspaceSwitch);Settle();
-        Check(w.StampMode.IsChecked==true&&w.Shapes==null,"Stamp restores the map tools");
+        Check(w.StampMode.IsChecked==true&&w.Shapes==null&&dock.IsEffectivelyVisible,"Stamp restores the map tools and bottom asset library");
         log($"Map UX: {count} passed");
     }
 }

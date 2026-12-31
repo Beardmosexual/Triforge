@@ -507,6 +507,7 @@ public sealed partial class MainWindow : Window
         SyncEdgeToggle();
         _map.HoverSize = (_tool == PaintTool.Surface && SurfaceSampleReady || _tool == PaintTool.Terrain && TerrainBrushRules.IsSample(b)) ? new PixelSize(3,3) : _tool is PaintTool.Pencil or PaintTool.Terrain ? new PixelSize(b.GetLength(1), b.GetLength(0)) : new PixelSize(1, 1);
         UpdateGhost();
+        StampRandomCursor(); RefreshStampScratch();
     }
 
     // ---------------------------------------------------------------- painting on the map
@@ -514,6 +515,12 @@ public sealed partial class MainWindow : Window
     // the brush put with its top left on c (the pencil)
     private void Stamp(PixelPoint c)
     {
+        if(StampRandomTile(c.X,c.Y) is int random)
+        {
+            var at=Painted;
+            if((uint)c.X<at.GetLength(1)&&(uint)c.Y<at.GetLength(0)&&KeepDepth(c.X,c.Y,random,c.Y+1,null))Apply(new[]{(c.X,c.Y,random)});
+            return;
+        }
         string stamp=TerrainTools && _brush.Length>1?Guid.NewGuid().ToString("N"):null;
         var t = Painted;
         var changes = new List<(int X, int Y, int Tile)>();
@@ -569,6 +576,7 @@ public sealed partial class MainWindow : Window
     {
         int bh = _brush.GetLength(0), bw = _brush.GetLength(1);
         int v = _brush[((y - _strokeStart.Y) % bh + bh) % bh, ((x - _strokeStart.X) % bw + bw) % bw];
+        if(StampRandomTile(x,y) is int random) v=random;
         return v < 0 ? _strokeBefore[y, x] : v;
     }
 
@@ -949,6 +957,7 @@ public sealed partial class MainWindow : Window
         if (_open != null) RefreshView();
         UpdateBrushHint();
         UpdateGhost();
+        StampRandomCursor();
         UpdateCursor();
         UpdateQuickPlacementBar();
     }

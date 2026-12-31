@@ -353,8 +353,8 @@ public sealed partial class MainWindow
     private Control LeftColumn()
     {
         var head = new DockPanel { Margin = new Thickness(10, 8, 10, 4) };
-        head.Children.Add(_paletteTitle);
-        var palette = new DockPanel();
+        _stampPaletteHeading=head;head.Children.Add(_paletteTitle);
+        var palette = _stampPalettePanel = new DockPanel();
         // On short windows, let the tools scroll away so the list remains usable.
         palette.SizeChanged += (_, args) =>
         {
@@ -384,12 +384,12 @@ public sealed partial class MainWindow
             var row = new DockPanel { Children = { Docked(find, Dock.Right), header } };
             maps.Children.Insert(0, Docked(row, Dock.Top));
         }
-        var grid = new Grid { RowDefinitions = new RowDefinitions("3*,Auto,2*"), Background = Ui.Island };
+        var grid = _stampSideGrid = new Grid { RowDefinitions = new RowDefinitions("3*,Auto,2*"), Background = Ui.Island };
         grid.Children.Add(palette);
-        var split = new GridSplitter { Height = 5, Background = Ui.Bg, ResizeDirection = GridResizeDirection.Rows };
+        var split = _stampSideSplitter = new GridSplitter { Height = 5, Background = Ui.Bg, ResizeDirection = GridResizeDirection.Rows };
         Grid.SetRow(split, 1);
         grid.Children.Add(split);
-        Grid.SetRow(tree, 2);
+        _stampMapTree=tree;Grid.SetRow(tree, 2);
         grid.Children.Add(tree);
         return new Border { BorderBrush = Ui.Bg, BorderThickness = new Thickness(0, 0, 3, 0), Child = grid };
     }
@@ -461,6 +461,7 @@ public sealed partial class MainWindow
             _search.Text = "";
             _paletteScroll.Offset = default;
         }
+        if(l!=EditLayer.Events)_stampLastLayer=l;
         _layer = l;
         _placing = null;
         _brushPiece = l == EditLayer.Events ? null : _brushPiece;
@@ -481,6 +482,7 @@ public sealed partial class MainWindow
         UpdateHint();
         UpdateGhost();
         UpdateCursor();
+        if(_layouts!=null)ArrangeWorkspace();
     }
 
     private PaintTool _lastDrawTool = PaintTool.Pencil;
@@ -524,6 +526,7 @@ public sealed partial class MainWindow
         foreach (var (k, b) in _layerButtons)
         {
             b.IsChecked = k == _layer;
+            b.IsVisible=k!=EditLayer.Events||EventsOn;
             b.IsEnabled = _open == null || k != EditLayer.Upper || UpperAllowed;
         }
         _statusLayer.Text = _layer switch

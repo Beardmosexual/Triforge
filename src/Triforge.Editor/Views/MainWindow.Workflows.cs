@@ -11,6 +11,7 @@ namespace Triforge.Editor.Views;
 public sealed partial class MainWindow
 {
     internal readonly ToggleButton BuildMode=new(){Content="Build"};
+    internal readonly ToggleButton EventMode=new(){Name="EventPlacementMode",Content="Place events"};
     private readonly StackPanel _modesRow=new(){Orientation=Orientation.Horizontal,Spacing=5};
     private readonly Border _shelf=new(){Background=Ui.Island,IsVisible=false};
     private ScrollViewer _pinScroll;
@@ -71,6 +72,7 @@ public sealed partial class MainWindow
         BuildMode.Click+=(_,_)=>SwitchWorkspace(3);
         ToolTip.SetTip(BuildMode,"Build on the lower layer of a project field. Switching here selects ground.");
         GenerateMode.Click+=(_,_)=>SwitchWorkspace(2);
+        EventMode.Click+=(_,_)=>SwitchWorkspace(4);
         LibraryLayout.Click+=(_,_)=>ChangeLayout(false);
         CanvasLayout.Click+=(_,_)=>ChangeLayout(true);
         _inspectorToggle.Click+=(_,_)=>{_collapsed=!_collapsed;ArrangeWorkspace();};
@@ -80,6 +82,7 @@ public sealed partial class MainWindow
         ModeTab(StampMode,"#86ceff","M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z");
         ModeTab(PaintMode,"#86dfad","M9 13L18 3Q22 1 21 6L12 16ZM9 13C3 13 6 19 2 20Q12 23 12 16");
         ModeTab(BuildMode,"#ffab84","M2 11L12 2L22 11M5 9V21H19V9M10 21V14H14V21");
+        ModeTab(EventMode,"#f1c17e",Ui.LayerEvents.Data);
         ModeTab(GenerateMode,"#c7a6ff","M10 4L12 11L19 13L12 15L10 22L8 15L1 13L8 11ZM19 1V7M16 4H22");
         _workspaceRoot.SizeChanged += (_,_) => LimitDock();
         _inspectDock.PropertyChanged += (_,e) => { if(e.Property==IsVisibleProperty) LimitDock(); };
@@ -114,12 +117,13 @@ public sealed partial class MainWindow
         if (_painting || _picking || _committingPaint || _preparingPaint || _askingDraft ||
             Shapes is { Inline:false } or { Drawing:true } || !GeneratorCommit.IsCompleted) return;
         if (mode == 0 && StampMode.IsChecked == true || mode == 1 && PaintMode.IsChecked == true ||
-            mode == 2 && GenerateMode.IsChecked == true && GeneratorsOpen || mode == 3 && BuildMode.IsChecked == true) return;
+            mode == 2 && GenerateMode.IsChecked == true && GeneratorsOpen || mode == 3 && BuildMode.IsChecked == true || mode==4 && EventMode.IsChecked==true) return;
         var node = _open;
-        if (node == null || mode != 0 && !TerrainTools) return;
-        string target = mode switch { 1 => "Paint", 2 => "Generate", 3 => "Build", _ => "Stamp" };
+        if (node == null || mode is 1 or 2 or 3 && !TerrainTools) return;
+        string target = mode switch { 1 => "Paint", 2 => "Generate", 3 => "Build", 4=>"Place events", _ => "Stamp" };
         string unavailable = mode switch
         {
+            4 when !CanEditEvents || _bookBroken => "This map does not support event placement.",
             3 when node.Kind != MapKind.Field || !CanPaint || _worldBroken => "Build needs an editable outside map. Choose Stamp, then open a project field or use New map > Outside.",
             1 when !CanPaint && !InRoomObjects => "Paint needs editable tiles. In Stamp, open a field or a room with objects.",
             1 or 3 when _after || _typesView || _mirrorView => "Close the comparison or tile types view in Stamp before using " + target + ".",
@@ -168,6 +172,8 @@ public sealed partial class MainWindow
         {
             if (_layer != EditLayer.Lower) SetLayer(EditLayer.Lower);
         }
+        if(mode==0 && EventsOn) SetLayer(_stampLastLayer==EditLayer.Upper && UpperAllowed?EditLayer.Upper:EditLayer.Lower);
+        if(mode==4){SetLayer(EditLayer.Events);InspectMode();}
         if (mode == 1) StartPaint();
         if (mode == 3) StartPaint("Structures",build:true);
         if (mode == 2) ShowGenerators();
@@ -179,7 +185,9 @@ public sealed partial class MainWindow
         UpdateQuickPlacementBar();
         bool paint=Shapes is {Inline:true};
         if ((paint || GeneratorsOpen) && InspectorVisible) HideInspector(false);
-        StampMode.IsChecked=!paint && !GeneratorsOpen;
+        StampMode.IsChecked=!paint && !GeneratorsOpen && !EventsOn;
+        EventMode.IsChecked=!paint && !GeneratorsOpen && EventsOn;
+        EventMode.IsEnabled=_open!=null && CanEditEvents && !_bookBroken;
         bool generating=paint && Shapes.AreaGenerator;
         bool building=paint && Shapes.BuildWorkspace;
         BuildMode.IsChecked=building;
@@ -233,6 +241,7 @@ public sealed partial class MainWindow
             if(bottom)_shelf.Child=_recipes;
             else _paintHost.Children.Add(_recipes);
         }
+        ArrangeStampWorkshop();
     }
 
     private void HideGenerators()
