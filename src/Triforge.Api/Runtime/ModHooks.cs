@@ -789,8 +789,7 @@ internal static partial class ModHooks
         LinkGraphics.Instance.AfterFrame();
         GameReplay.Instance.AfterFrame();   // Link's track recorded, a replay's track shown
         ModItemRegistry.Instance.AfterFrame();
-        ButtonItems.Draw();
-        ItemLine.Draw();
+        OwnPictures.Draw();
         GameEffects.Instance.AfterFrame();
         LiveFiles.AfterFrame();
         TiledPlace.AfterFrame();
