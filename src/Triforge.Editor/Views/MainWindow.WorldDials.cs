@@ -30,6 +30,7 @@ public sealed partial class MainWindow
         private readonly Button _swapMix=SmallButton("Dark World");
         private readonly ComboBox _landform=new(){ItemsSource=new[]{"Island","Archipelago","Inland sea","Peninsula","Continent"},SelectedIndex=0,HorizontalAlignment=HorizontalAlignment.Stretch};
         private readonly CheckBox _falls=new(){Content="Waterfalls at river drops"};
+        private Slider _regionalPieces;
         private Slider _worldStands,_worldCoverage,_worldWetlands,_worldShore,_worldBlend,_worldCleanup,_worldCliffs,_worldWeathering,_worldCrystals,_worldSpacing,_worldRoadWidth,_worldBranches;
         private Slider _lakes,_lakeSize,_flowers,_brushDensity,_bareGround,_clumping;
         private Slider _contrast,_detail,_young,_clearings;
@@ -53,7 +54,7 @@ public sealed partial class MainWindow
                 (int)_treeGap.Value,(int)_clusters.Value,(int)_rocks.Value,
                 _landform.SelectedIndex,(int)_angle.Value,(int)_ridgeWidth.Value,(int)_temperature.Value,(int)_erosion.Value,_falls.IsChecked==true,(int)_contrast.Value,(int)_detail.Value,DarkCollection.SelectedIndex==0,(int)_young.Value,(int)_clearings.Value,
                 (int)_lakes.Value,(int)_lakeSize.Value,(int)_flowers.Value,(int)_brushDensity.Value,(int)_bareGround.Value,(int)_clumping.Value,
-                (int)_worldCoverage.Value,(int)_worldWetlands.Value,(int)_worldShore.Value,(int)_worldBlend.Value,(int)_worldCleanup.Value,(int)_worldCliffs.Value,(int)_worldWeathering.Value,(int)_worldCrystals.Value,(int)_worldSpacing.Value,(int)_worldRoadWidth.Value,(int)_worldBranches.Value,(int)_worldStands.Value,_layoutLock,_sceneryLock);
+                (int)_worldCoverage.Value,(int)_worldWetlands.Value,(int)_worldShore.Value,(int)_worldBlend.Value,(int)_worldCleanup.Value,(int)_worldCliffs.Value,(int)_worldWeathering.Value,(int)_worldCrystals.Value,(int)_worldSpacing.Value,(int)_worldRoadWidth.Value,(int)_worldBranches.Value,(int)_worldStands.Value,_layoutLock,_sceneryLock,(int)_regionalPieces.Value);
         }
 
         private Action _showPopulation;
@@ -184,6 +185,8 @@ public sealed partial class MainWindow
             _detail=Dial(scenery,"Local detail","Detail",70);
             ToolTip.SetTip(_detail,"Group vegetation into glades, flower beds and rock outcrops in both worlds. Add fine relief to the terrain.");
             _scenery=Dial(scenery,"Scenery density","Scenery",58);
+            _regionalPieces=Dial(scenery,"Regional architecture & landmarks","RegionalPieces",0);
+            ToolTip.SetTip(_regionalPieces,"Generate editable pieces from the regional Build catalogs. Roads and map borders stay connected.");
             scenery.Children.Add(FinePrint("Tree, plant, rock and verge densities scale with the overall setting. Vines are independent."));
             _trees=Dial(scenery,"Trees","Trees",100,0,200,5);
             _young=Dial(scenery,"Saplings","Saplings",27);

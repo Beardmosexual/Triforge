@@ -52,6 +52,28 @@ internal static partial class SelfTest
                 $"{plan.Columns} × {plan.Rows}  ·  seed {plan.Seed}  ·  connected roads, varied terrain and dry clearings");
         }
         var trial=new MainWindow.ShapeWindow(w,studio:true);
+        if(Environment.GetCommandLineArgs().Contains("--regional-generate"))
+        {
+            var regional=trial.PlanContinent(2,2,42173,30,40,landscape:new(Hills:0,Trees:0,Plants:0,Rocks:0,RegionalPieces:100));
+            var originalReserve=regional.Reserve.ToHashSet();
+            var draw=new MainWindow.ShapeWindow(w,studio:true,continent:regional);
+            Pump(draw.DrawContinent(regional,0,_=>{}));
+            var parts=draw.Output.Where(k=>k.Value.Piece!=null).ToArray();
+            Check(parts.Length>0,"World generation uses regional Build modules");
+            Check(parts.All(k=>k.Value.Piece!=null && k.Value.Rise==0 && !regional.Water.Contains(k.Key)),"Regional world pieces use dry land and keep elevation");
+            Check(parts.All(k=>!regional.Road.Contains(k.Key)||k.Value.Tile==k.Value.Piece.Ground),"Regional architecture preserves world roads");
+            Check(parts.All(k=>!regional.PortalLandings.Contains(k.Key) && !regional.Hubs.Contains(k.Key)),"World modules avoid hubs and portal landings");
+            Check(originalReserve.IsSubsetOf(regional.Reserve) && parts.All(k=>!regional.Reserve.Contains(k.Key)||originalReserve.Contains(k.Key)||regional.Bare.Contains(k.Key)),"World preview does not retain regional reservations");
+            draw.Close();trial.Close();
+            // Use the actual dialog commit path to check per-map tile remapping.
+            launch=w.OpenContinent();Pause();d=w.WorldDialog;
+            d.Across.SelectedIndex=d.Down.SelectedIndex=0;d.Extent.SelectedIndex=0;d.Seed.Value=42173;
+            d.WorldLocks["Hills"].Dial.Value=0;d.WorldLocks["RegionalPieces"].Dial.Value=100;Pump(Task.Delay(700));
+            Check(d.Plan.Geography.RegionalPieces==100,"World dialog passes regional density to the planner");
+            Click(d.Generate);for(int i=0;i<700&&d.Busy;i++)Pause();if(d.Failure!=null)throw d.Failure;Pump(launch);Pause();
+            Check(w.DecorModel.Depth.Values.Any(v=>v.Values.Any(m=>m.Piece!=null)),"World commit keeps editable module metadata");
+            Check(w.Save(),"Save regional world");return;
+        }
         bool night=Environment.GetCommandLineArgs().Contains("--night-relief");
         if(night || Environment.GetCommandLineArgs().Contains("--relief"))
         {

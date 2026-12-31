@@ -15,6 +15,7 @@ public sealed partial class MainWindow
         {
             internal Dictionary<PixelPoint,int> Ground=new();
             internal HashSet<PixelPoint> ReplacementArea;
+            internal PixelPoint? RegionalSite;
             internal HashSet<PixelPoint> Water=new(),Paths=new();
             internal HashSet<PixelPoint> RouteCells=new();
             internal List<SpanPlan> Spans=new();
@@ -140,6 +141,7 @@ public sealed partial class MainWindow
             }
             if(Frozen("Paths")){plan.PathClimate=old.PathClimate;plan.Paths=new(old.Paths);free.ExceptWith(plan.Paths);}
             if(Frozen("Elevation")){plan.Hills=old.Hills;free.ExceptWith(plan.Hills.Keys);}
+            ReserveRegionalSite(plan,free);
             if(!Frozen("Water"))
             {
                 plan.Water=WaterPlan(AwayFromSaved(free,m=>m.Terrain is "auto:lake" or "dark:pool"),scale);

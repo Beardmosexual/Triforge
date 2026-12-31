@@ -96,7 +96,7 @@ public sealed partial class MainWindow
                 Head("Location"),location,
                 Muted("Click near the village centre or drag a building area. Paths can extend to the nearest main road."),
                 Row(reset,shuffle),Head("Street plan"),Streets,count,VillageCount,
-                Head("Architecture"),VillageTheme,VillageHeight,VillageShop,FrontGardens,ClearSite,MakeHomes,People,HomeControls(),
+                Head("Architecture"),VillageTheme,VillageHeight,VillageShop,FrontGardens,RegionalGenerationOptions(Refresh),ClearSite,MakeHomes,People,HomeControls(),
                 Row(Head("Layout seed"),WildSeed),Head("Roads & entrances"),_count
             }};
             var left=new DockPanel{Width=298,Margin=new Thickness(0,0,12,0),Children={

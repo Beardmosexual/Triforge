@@ -402,7 +402,7 @@ public sealed partial class MainWindow
                         Design=new(h.Kind,h.Floors,h.Roof,h.Door,h.Depth,m.Terrain,h.Finish,Home(h.Id))};
                 }
             }
-            if(Village){PaintVillageRoads(blocked,occupied);return;}
+            if(Village){PaintVillageRoads(blocked,occupied);GenerateVillageModules(blocked,occupied);return;}
             _structureStatus=changes==0?"No buildings changed.":$"{changes} building{(changes==1?"":"s")}  ·  one undo step";
             if(cleared>0)_structureStatus+=$"\nClears {cleared} tile{(cleared==1?"":"s")} of scenery.";
             int inside=HomeLots.Sum(h=>h.Floors);

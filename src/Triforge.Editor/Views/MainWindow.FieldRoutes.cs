@@ -73,7 +73,7 @@ public sealed partial class MainWindow
 
         private void FinishGrowth(Landscape plan,bool replay)
         {
-            if(Studio)GrowLandscape(plan,replay);
+            if(Studio){GenerateTerrainModules(plan);GrowLandscape(plan,replay);}
             if(!Routing && !Cascades)return;
             int tunnels=plan.Spans.Count(s=>s.Tunnel),bridges=plan.Spans.Count-tunnels;
             RouteSummary=$"Bridges {bridges}   ·   Tunnels {tunnels}   ·   Falls {_fallCount}";
@@ -151,7 +151,7 @@ public sealed partial class MainWindow
                     var m=w.RouteMark(p);
                     // Count full 16px footing. Narrow 8px slivers on the
                     // perimeter of a bank are deliberately not destinations.
-                    if(Wet(m) || m?.Surface>0 || m?.Design!=null && m.Tile!=m.Under || m?.Terrain is "wild:tree" or "wild:plant" &&
+                    if(Wet(m) || m?.Surface>0 || m?.Piece!=null && m.Tile!=m.Piece.Ground || m?.Design!=null && m.Tile!=m.Under || m?.Terrain is "wild:tree" or "wild:plant" &&
                        (m.Tile!=m.Under || m.Plant is 4 or Flint or Bramble))continue;
                     if(m?.Terrain==null && !w.OpenSoil(m?.Tile??map[y,x]))continue;
                     int upper=w.Canopy.GetValueOrDefault(p,top[y,x]);

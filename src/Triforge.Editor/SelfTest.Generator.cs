@@ -31,6 +31,50 @@ internal static partial class SelfTest
         HashSet<PixelPoint> Water()=>Find(m=>m.Terrain is "auto:lake" or "dark:pool");
         HashSet<PixelPoint> Paths()=>Find(m=>m.Terrain=="auto:path");
         HashSet<PixelPoint> Plants()=>Find(m=>m.Terrain is "wild:tree" or "wild:plant" && m.Plant is not (9 or 19 or 26));
+        if(Environment.GetCommandLineArgs().Contains("--regional-wilderness"))
+        {
+            w.FinishGenerator(false);Wait();
+            var action=w.ShapePaint("Wilderness");Wait();d=w.Shapes;Pump(d.Pending);
+            d.Climate.SelectedIndex=5;d.RegionalGeneration.SelectedItem="Death Mountain";d.RegionalAmount.Value=100;
+            d.GenerateLand.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump(d.Pending);Wait();
+            Check(d.Output.Values.Any(m=>m.Piece?.Type is 45 or 68),"Wilderness generator uses mountain Build modules");
+            Check(d.Output.Values.Where(m=>m.Piece!=null).All(m=>m.Crossing==null && !m.Ramp),"Wilderness modules protect crossings and ramps");
+            d.Close();Pump(action);return;
+        }
+        if(Environment.GetCommandLineArgs().Contains("--regional-generate"))
+        {
+            Ready();d.RegionalGeneration.SelectedItem="Castle";d.RegionalAmount.Value=65;Ready();
+            Check(d.Output.Values.Any(m=>m.Piece?.Type==32),"Castle compound fits a reserved clearing in natural terrain");Image("castle-landscape");
+            foreach(string key in new[]{"Hill frequency","Cliffs","Lake size","Rivers","Tree density","Underbrush","Flowers","Rocks","Crystals","Vines","Connections"})d.Sliders[key].Value=0;
+            Ready();
+            var pieces=Find(m=>m.Piece!=null);
+            log("Castle types "+string.Join(" ",d.Output.Where(k=>k.Value.Piece!=null).GroupBy(k=>k.Value.Piece.Type).Select(g=>$"{g.Key}:{g.Count()}")));
+            Check(pieces.Count>30 && d.Output.Values.Any(m=>m.Piece?.Type==32) && d.Output.Values.Any(m=>m.Piece?.Type==26),"Castle generator builds gatehouses and paved compounds from Build modules");
+            Check(!pieces.Contains(new(actor.X,actor.Y)) && !pieces.Contains(new(w.World.Start.X,w.World.Start.Y)),"Regional construction protects actors and start");
+            Check(d.Output.Values.Where(m=>m.Piece?.Type==26).All(m=>m.Tile==m.Piece.Ground),"Generated castle paving remains walkable");
+            Image("generated-castle");
+            var signature=d.Output.Where(k=>k.Value.Piece!=null).ToDictionary(k=>k.Key,k=>k.Value.Piece);
+            d.Compare.IsChecked=true;Ready();d.Compare.IsChecked=false;Ready();
+            Check(signature.Count==Find(m=>m.Piece!=null).Count && signature.All(k=>d.Output[k.Key].Piece==k.Value),"Compare preserves identical regional placements");
+            d.RegionalGeneration.SelectedItem="Eastern Ruins";Ready();
+            Check(d.Output.Values.Any(m=>m.Piece?.Type==67) && d.Output.Values.Any(m=>m.Piece?.Type==38),"Eastern Ruins uses actual regional shrine and courtyard pieces");Image("generated-ruins");
+            d.RegionalGeneration.SelectedItem="Death Mountain";Ready();
+            Check(d.Output.Values.Any(m=>m.Piece?.Type is 45 or 68),"Mountain generator places native boulders and stone objects");
+            d.RegionalGeneration.SelectedItem="Village";d.Sliders["Connections"].Value=1;Ready();
+            Check(d.Output.Values.Any(m=>m.Piece?.Type==33 && m.Terrain=="auto:path"),"Village terrain paints native streets on planned paths");
+            d.RegionalGeneration.SelectedItem="Castle";d.Sliders["Connections"].Value=0;Ready();
+            var gateCell=d.Output.First(k=>k.Value.Piece?.Type==32).Key;
+            d.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump(w.GeneratorCommit);Wait();
+            Check(w.Save() && w.DecorModel.Depth.Values.Any(v=>v.Values.Any(m=>m.Piece?.Type==32)),"Save generated editable modules");
+            var reopen=new MainWindow(new GameDataChoice("Test","",assets)){Width=1400,Height=860};
+            reopen.Show();Pump(reopen.Ready);Pump(reopen.Open(reopen.OpenNode));Wait();
+            Check(reopen.DecorModel.ToJson()==w.DecorModel.ToJson(),"Generated footprints survive save and reopen");
+            var action=reopen.ShapePaint("Structures");Wait();d=reopen.Shapes;d.HouseTool.SelectedIndex=32;d.Shape.SelectedIndex=0;Pump(d.Pending);
+            d.CanvasMap.TestPress(gateCell,true);d.CanvasMap.TestRelease(gateCell);Pump(d.Pending);
+            Check(d.Output.TryGetValue(gateCell,out var erased)&&erased.Piece==null && d.Output.Count(k=>k.Value.Piece==null)>=32,"Build removes the entire generated gatehouse");
+            d.Close();Pump(action);reopen.Close();
+            return;
+        }
         Ready();Image("generator");
         Check(d.Studio && d.Sliders.Count==28 && d.Locks.Count==7,"All controls available in the editor");
         Check(d.ApplyButton.IsEnabled && d.Output.Count>0,"First preview");

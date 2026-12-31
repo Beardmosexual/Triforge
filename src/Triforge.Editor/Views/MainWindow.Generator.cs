@@ -211,6 +211,7 @@ public sealed partial class MainWindow
             _loadingStudio=true;
             var scroll=new StackPanel {Spacing=5,Margin=new Thickness(0,0,9,0)};
             scroll.Children.Add(LayerOptions());
+            scroll.Children.Add(RegionalGenerationOptions(StudioChange));
             foreach(string name in Sections)scroll.Children.Add(Section(name));
             var seedLock=new CheckBox{Content="Lock",FontSize=12,VerticalAlignment=VerticalAlignment.Center};
             WildSeed.ShowButtonSpinner=false;WildSeed.Width=95;

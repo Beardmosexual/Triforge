@@ -539,10 +539,12 @@ public sealed partial class MainWindow
                         _regionTiles??=await LoadRegionTiles();
                         if(gen!=_generation)return;
                         InstallDarkSwatches();
+                        if(Generating && RegionalDensity>0){_masonry??=await LoadMasonry();if(gen!=_generation)return;}
                         RouteSummary="";
                         PlanLayers();
                         if(Generating && !Studio && !_refineMode && (Routing || Cascades) &&
                             (_whole.IsChecked==true || _mask.Count>0))FinishWildRoutes();
+                        if(Generating && !Studio)GenerateWildModules();
                     }
                     else if(!passage && (_mask.Count>0 || Refining))
                     {

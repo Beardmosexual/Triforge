@@ -77,6 +77,7 @@ public sealed partial class MainWindow
             int index=q.Y*width+q.X;
             var m=canvas.Output[p];
             var local=m with {Tile=Tile(m.Tile),Under=Tile(m.Under),Detail=Tile(m.Detail),Crown=Tile(m.Crown),
+                Piece=m.Piece==null?null:m.Piece with {Ground=Tile(m.Piece.Ground)},
                 HillBase=m.HillBase>0?Tile(m.HillBase-1)+1:0,Foot=m.Foot>0?m.Foot-plan.Origin(n).Y:m.Foot};
             if(m.Cascade is {} fall)
             {

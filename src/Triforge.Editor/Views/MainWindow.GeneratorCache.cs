@@ -42,7 +42,7 @@ public sealed partial class MainWindow
         private bool CanReuse=>Studio && !ResetHeights && !ResetTerrain;
         private int[] PreviewKey()=>[(int)(WildSeed.Value??0),Climate.SelectedIndex,BankStyle.SelectedIndex,ClassicDark?1:0,
             HillsEnabled?1:0,ResetHeights?1:0,ResetTerrain?1:0,Routing?1:0,Cascades?1:0,
-            SpanSaved.IsChecked==true?1:0,..Dials.Select(d=>Dial(d.name))];
+            SpanSaved.IsChecked==true?1:0,RegionalGeneration.SelectedIndex,RegionalDensity,..Dials.Select(d=>Dial(d.name))];
 
         private int[] TerrainKey(int[] settings)
         {
