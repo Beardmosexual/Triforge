@@ -183,6 +183,7 @@ public sealed class TriforgeEngine : Game
         }
         _saves.Load();
         _panel?.Started();
+        Presentation.Ui.PlayersScreen.Map = () => new Host.Panel.PlayersMapScreen();
         Recorder.Init();   // TF_REC (the trailer's rushes): every picture of the TF_SHOT run, in lockstep
         _testRun.Start(() => _runner.FrameCount);
         Presentation.Settings.GameSettings.OpenReplay = BugReport.Choose;
@@ -324,6 +325,7 @@ public sealed class TriforgeEngine : Game
             Presentation.Ui.PadLayoutScreen.AskOnce();
         if (Presentation.Input.Party.Missing >= 0 && !Presentation.Ui.UiScreens.IsOpen && !Api.ModScreens.Instance.IsOpen && !ReplayPlayer.Active)
             Presentation.Ui.UiScreens.Open(new Presentation.Ui.LostControllerScreen());   // (several players, one's controller unplugged)
+        Host.Panel.PlayersMapScreen.OpenAsked();
         if (_speedAt <= _runner.FrameCount)   // (--TF_SPEEDTEST=FRAME: the speed test from that frame of the game)
         {
             _speedAt = null;
@@ -446,6 +448,7 @@ public sealed class TriforgeEngine : Game
         int inputs = underScreen ? 0 : Host.Rendering.WorldMapCamera.Filter(ZeldaGame.MirrorWorld.Buttons(_input.GameButtons(scripted)));   // (the HD map's view takes its buttons)
 
         var cfg = Config.Instance;
+        inputs |= Host.Panel.PlayersMapScreen.Holds();
         double now = _clock.Now;
         if (guest)
             _lan.Holds(inputs);

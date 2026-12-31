@@ -9216,6 +9216,7 @@ A Link is seen where both play the same place; the picture is the one the game d
 | `IReadOnlyList<Player> All { get; }` | The players, by their number (this PC's among them); empty outside a session. |
 | `int Count { get; }` | How many players are in the session. |
 | `LinkPlayer Current { get; }` | The one `Game.Link` is now: the one an event is about, and the one the game follows the rest of the time. |
+| `IReadOnlyList<PlayerElsewhere> Elsewhere { get; }` | The other players of this file who are somewhere else in the world, each playing on in a place of their own: another area, another dungeon, the other world. Those in the same place as [GamePlayers.Current](#gameplayers) are in [GamePlayers.Links](#gameplayers), never here. For what is shown (a map, a card), never for what the game does: each device knows a little sooner or later where the others are. `int mapX = 40, mapY = 24; // where your own map is on the screen foreach (var far in Game.Players.Elsewhere) Game.Graphics.DrawScreen(far.Head, 0, mapX + far.MapX / 16 - 8, mapY + far.MapY / 16 - 8);` |
 | `bool IsRemote { get; }` | The server is another game's: joined to it. |
 | `bool IsServer { get; }` | This game is the server (as Minecraft's): playing alone, or hosting. Joined to another's game, the server is there ([GamePlayers.IsRemote](#gameplayers)). The mods' server parts run where it is ([Mod.LoadServer](#mod)). |
 | `GameEvent<Player> Joined { get; }` | A player came into the session. |
@@ -9229,6 +9230,8 @@ A Link is seen where both play the same place; the picture is the one the game d
 
 | | |
 |---|---|
+| `PlayerReach CanGoTo(int number)` | Whether this device's player can go to another one now ([GamePlayers.GoTo](#gameplayers)), or why not: what a button of a mod's says. `number`: the other player's number, from 1: [LinkPlayer.Number](#linkplayer), [PlayerElsewhere.Number](#playerelsewhere) |
+| `bool GoTo(int number)` | Takes this device's player to another one, wherever they are: he stands beside them, with his own hearts, magic and item in hand. He goes as soon as both stand free (no jump, no fight, no door, no scene); after five seconds the game says that it could not be. With several players on this device, the one who pressed a button last goes. For a button the player presses, on their own device only: nothing has to be done on the others'. Returns False: nobody of that number plays, or nobody else does. |
 | `LinkPlayer Nearest(int x, int y)` | The one standing nearest to a place of the world, in pixels; those who lost their last heart are left out. |
 
 <a id="gamerandom"></a>
@@ -15954,6 +15957,43 @@ Read by the game's frames, it is kept in the replays and the bug reports as Link
 | `override string ToString()` | "Player 2". |
 | `void Vibrate(float strong, float weak)` | Makes their controller vibrate at a strength from 0 to 1 for each of its motors, until it is set again (0, 0: still). It is left alone where the player turned the vibrations off. |
 
+<a id="playerelsewhere"></a>
+## PlayerElsewhere
+
+```csharp
+public sealed class PlayerElsewhere
+```
+
+A player who is somewhere else in the world ([GamePlayers.Elsewhere](#gameplayers)), as last heard of: a few times a second.
+
+**Properties**
+
+| | |
+|---|---|
+| `PlayerColor Color { get; }` | The color they chose. |
+| `Dungeon Dungeon { get; }` | The game's dungeon they are in; null: none, or a mod's ([PlayerElsewhere.ModDungeon](#playerelsewhere)). |
+| `ModImage Head { get; }` | Their head, 16 x 16, in their color. |
+| `int Health { get; }` | Their health in eighths of a heart. |
+| `bool IsDarkWorld { get; }` | They are in the Dark World, or in a dungeon of it. |
+| `bool IsIndoors { get; }` | They are in a house, a cave or a dungeon. |
+| `bool IsOnTheWay { get; }` | They go through a door or a scene just now: [PlayerElsewhere.Place](#playerelsewhere) is not known. |
+| `int Magic { get; }` | Their magic. |
+| `int MapX { get; }` | Their place on the world's map along x, in world pixels: indoors, the door they went in by. |
+| `int MapY { get; }` | Their place on the world's map along y, in world pixels. |
+| `ModDungeon ModDungeon { get; }` | The mod's dungeon they are in; null: none. |
+| `string Name { get; }` | The name they go by on the network; empty around one screen ([LinkPlayer.Name](#linkplayer)). |
+| `int Number { get; }` | The player's number, from 1, the same wherever they are. |
+| `IPlace Place { get; }` | The room or the area they are in; null on the way. |
+| `Room Room { get; }` | The room they are in; null outdoors. |
+| `int X { get; }` | Their place along x in world pixels, in the room or the area they are in. |
+| `int Y { get; }` | Their place along y in world pixels. |
+
+**Methods**
+
+| | |
+|---|---|
+| `override string ToString()` | The player's number and color, for logs. |
+
 <a id="playerfile"></a>
 ## PlayerFile
 
@@ -16015,6 +16055,22 @@ The player's buttons of the coming frame, for a mod to press in the player's pla
 |---|---|
 | `Buttons ByPlayer { get; }` | What the player really holds. |
 | `Buttons Held { get; set; }` | What the game takes for it: set it to press or release buttons. |
+
+<a id="playerreach"></a>
+## PlayerReach
+
+```csharp
+public enum PlayerReach
+```
+
+Whether a player can go to another one now, or why not ([GamePlayers.CanGoTo](#gameplayers)).
+
+| Value | | |
+|---|---|---|
+| `Yes` | 0 | He can. |
+| `NotPlaying` | 1 | Nobody of that number plays, or it is the player himself. |
+| `YouAreBusy` | 2 | He is doing something: in the air, fighting, carrying, at a door, in a scene. |
+| `TheyAreBusy` | 3 | The other one is, or is on the way somewhere. |
 
 <a id="posepictures"></a>
 ## PosePictures
