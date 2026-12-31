@@ -72,20 +72,21 @@ public sealed partial class MainWindow
         internal readonly CheckBox NativePaths=new(){Content="Paths",IsChecked=true};
         internal readonly CheckBox NativeVegetation=new(){Content="Vegetation",IsChecked=true};
         internal readonly CheckBox NativeBuildings=new(){Content="Native building stamps"};
+        internal readonly ComboBox NativeTrailWidth=Options("Narrow (1 tile)","Standard (3 tiles)","Wide (5 tiles)");
         private readonly TextBlock _nativeInfo=Muted("");
         private StackPanel _nativeControls;
         private bool _nativeChanging;
-        private readonly Dictionary<(ushort,ushort,ushort,ushort),int> _nativeCorners=new();
-        private readonly HashSet<(ushort,ushort,ushort,ushort)> _nativeApproximate=new();
+        private readonly Dictionary<(string,ushort,ushort,ushort,ushort),int> _nativeCorners=new();
+        private readonly HashSet<(string,ushort,ushort,ushort,ushort)> _nativeApproximate=new();
         private bool _nativeApproxUsed;
         private int[] _nativeLocalIds;
         private bool NativeWaterAvailable=>_w.LakeAvailable && _water.Contains(717);
 
         private Control NativeFieldControls()
         {
-            NativeLandscape.SelectedIndex=0;
+            NativeLandscape.SelectedIndex=0; NativeTrailWidth.SelectedIndex=1;
             _nativeControls=new StackPanel{Spacing=4,Children={Head("Native landscape"),NativeLandscape,
-                Row(NativeWater,NativeCliffs),Row(NativePaths,NativeVegetation),NativeBuildings,
+                Row(NativeWater,NativeCliffs),Row(NativePaths,NativeVegetation),Head("Trail width"),NativeTrailWidth,NativeBuildings,
                 Muted("Uses the map's native graphics and whole tiles. Wetlands use the current map's look. Buildings are visual stamps, not linked interiors."),_nativeInfo}};
             NativeLandscape.SelectionChanged+=(_,_)=>{
                 _nativeChanging=true;
@@ -95,6 +96,7 @@ public sealed partial class MainWindow
                 NativeVegetation.IsChecked=true;NativeBuildings.IsChecked=NativeLandscape.SelectedIndex==4;
                 _nativeChanging=false;if(ApplyButton!=null && Style=="Native field")Refresh();
             };
+            NativeTrailWidth.SelectionChanged+=(_,_)=>{if(ApplyButton!=null && Style=="Native field")Refresh();};
             foreach(var box in new[]{NativeWater,NativeCliffs,NativePaths,NativeVegetation,NativeBuildings})
                 box.IsCheckedChanged+=(_,_)=>{if(!_nativeChanging && ApplyButton!=null && Style=="Native field")Refresh();};
             return _nativeControls;
@@ -144,8 +146,7 @@ public sealed partial class MainWindow
             }
             if(NativePaths.IsChecked==true)
             {
-                int mid=_height/2;
-                var paths=free.Where(p=>Math.Abs(p.Y-mid-(int)(2*Math.Sin(p.X*.25+_seed)))<=1).ToHashSet();
+                var paths=NativeTrails(free,1+2*Math.Max(0,NativeTrailWidth.SelectedIndex));
                 Layer("auto:path",paths);
             }
             var occupied = new HashSet<PixelPoint>();
@@ -177,6 +178,91 @@ public sealed partial class MainWindow
             _nativeInfo.Text=warnings.Count==0?"Native terrain and object recipes only; no expanded graphics generated.":string.Join("; ",warnings);
         }
 
+        // Build one connected network through available ground, rather than stamping a
+        // W-E stripe which abruptly disappears into lakes or cliffs. Prefer broad land,
+        // but still permit narrow passages; widen only over connected, available cells.
+        private HashSet<PixelPoint> NativeTrails(HashSet<PixelPoint> free,int width)
+        {
+            if(free.Count==0)return new();
+            var seen=new HashSet<PixelPoint>();var largest=new HashSet<PixelPoint>();
+            foreach(var root in free.OrderBy(p=>p.Y).ThenBy(p=>p.X))
+            {
+                if(!seen.Add(root))continue;
+                var region=new HashSet<PixelPoint>{root};var q=new Queue<PixelPoint>();q.Enqueue(root);
+                while(q.TryDequeue(out var p))
+                    foreach(var d in Steps)
+                    {
+                        var next=Move(p,d);
+                        if(free.Contains(next)&&seen.Add(next)){region.Add(next);q.Enqueue(next);}
+                    }
+                if(region.Count>largest.Count)largest=region;
+            }
+            int radius=width/2;
+            var hub=largest.OrderBy(p=>Math.Abs(p.X-_width/2)+Math.Abs(p.Y-_height/2)).ThenBy(p=>p.Y).ThenBy(p=>p.X).First();
+            var prev=new Dictionary<PixelPoint,PixelPoint>{{hub,hub}};
+            var cost=new Dictionary<PixelPoint,double>{{hub,0}};
+            var queue=new PriorityQueue<PixelPoint,double>();queue.Enqueue(hub,0);
+            while(queue.TryDequeue(out var p,out var c))
+            {
+                if(c>cost[p])continue;
+                foreach(var d in Steps)
+                {
+                    var n=Move(p,d);if(!largest.Contains(n))continue;
+                    int blocked=Steps.Count(s=>!largest.Contains(Move(n,s)));
+                    double next=c+1+blocked*radius*1.4+PatchNoise(n,464,4.8)*1.8;
+                    if(next>=cost.GetValueOrDefault(n,double.MaxValue))continue;
+                    cost[n]=next;prev[n]=p;queue.Enqueue(n,next);
+                }
+            }
+            var roads=new HashSet<PixelPoint>{hub};
+            foreach(var target in new[]{new PixelPoint(0,_height/2),new PixelPoint(_width-1,_height/2),
+                                        new PixelPoint(_width/2,_height-1)})
+            {
+                var end=largest.OrderBy(p=>Math.Abs(p.X-target.X)+Math.Abs(p.Y-target.Y)).ThenBy(p=>p.Y).ThenBy(p=>p.X).First();
+                for(var p=end;;p=prev[p]){roads.Add(p);if(p==hub)break;}
+            }
+            for(int i=0;i<radius;i++)
+            {
+                var expanded=roads.SelectMany(p=>Steps.Select(d=>Move(p,d))).Where(largest.Contains).ToArray();
+                roads.UnionWith(expanded);
+            }
+            return roads;
+        }
+
+        // Original native path pieces, including the game's four concave corners.
+        // They already agree at their borders. For a one-tile channel, preserve a
+        // continuous dirt centre rather than guessing two incompatible cut edges.
+        private int NativePathTile(PixelPoint p,HashSet<PixelPoint> shape)
+        {
+            bool At(int x,int y)=>shape.Contains(new(p.X+x,p.Y+y));
+            bool l=At(-1,0),r=At(1,0),u=At(0,-1),d=At(0,1);
+            int col=!l&&r?0:l&&!r?2:1,row=!u&&d?0:u&&!d?2:1;
+            int[,] sample={{158,159,380},{169,198,377},{173,165,172}};
+            int tile=sample[row,col];
+            if(l&&r&&u&&d)
+            {
+                var missing=new[]{(!At(-1,-1),163),(!At(1,-1),511),(!At(-1,1),452),(!At(1,1),164)}
+                    .Where(c=>c.Item1).ToArray();
+                if(missing.Length==1 && Has(missing[0].Item2))tile=missing[0].Item2;
+                else if(Has(171) && Noise(p.X,p.Y)<_density.Value*14)tile=171;
+            }
+            // A tile absent from the current look must not be blindly borrowed
+            // from a different graphics bank.
+            return Has(tile)&&tile<_w._tiles.GameCount?tile:-1;
+        }
+
+        // The square families used by Edge for natural ground, banks and ledges.
+        // Other native art may share walk/water/wall collision (tree crowns, fences,
+        // waterfall foam). Penalize those unrelated graphics when rounding a bank.
+        private static readonly HashSet<int> NativeTerrainGraphics=new()
+        {
+            0xaa,0xa0,0xa1,0xa2,0xa4,0xaf,0xb0,0xb1,0xb2,0xb4,0xbe,
+            0x43,0x44,0x46,0x4c,0x4d,0x4e,0x4f,0x52,0x53,0x54,0x56,0x5b,0x5c,0x5d,
+            0x60,0x61,0x62,0x64,0x66,0x6a,0x6c,0x6d,0x74,0x76,0x7a,0x7b,0x7c,0x7d,
+            0x80,0x81,0x82,0x83,0x1c0,0x1c1,0x1c2,0x1c5,0x1d0,0x1d1,0x1d2,0x1d3,0x1d4,0x1fe,
+            0x8c,0x8d,0x8e,0x8f,0x9c,0x9e,0xba
+        };
+
         private static int NativeCollisionClass(int type)=>type switch
         {
             0 or 4 or 5 or 6 or 7 or 0x40 or 0x48 or 0x4a => 0,
@@ -185,11 +271,11 @@ public sealed partial class MainWindow
             >=0x18 and <=0x1b or >=0x28 and <=0x2f=>3,
             _=>100+type // never introduce unrelated special behaviors
         };
-        private int NativeCorner(ushort[] words)
+        private int NativeCorner(ushort[] words,string terrainTag)
         {
             // Prefer exact behavior in every quadrant, then whole native pieces with matching
             // water/ledge/wall families. Never allocate an invented tile for a missing corner.
-            var model=_w._tiles;var key=(words[0],words[1],words[2],words[3]);
+            var model=_w._tiles;var key=(terrainTag,words[0],words[1],words[2],words[3]);
             if(_nativeCorners.TryGetValue(key,out var known)){_nativeApproxUsed|=_nativeApproximate.Contains(key);return known;}
             var wanted=words.Select(w=>model.TypeOf(w)).ToArray();var families=wanted.Select(NativeCollisionClass).ToArray();
             // Only tiles the actual source look uses. This is crucial: a native ID may depict a
@@ -198,7 +284,10 @@ public sealed partial class MainWindow
             int best=-1,score=int.MinValue;bool approximate=false;
             foreach(int t in _nativeLocalIds)
             {
-                int matches=0,graphics=0,types=0,behavior=0,common=0;
+                // Wet-bank graphics can have wall or ledge collision as well as
+                // water collision. Never insert blue shoreline art into a dry cliff.
+                if(terrainTag!="auto:lake" && Enumerable.Range(0,4).Any(q=>(model.Square(t,q)&511)>=0x1c0))continue;
+                int matches=0,graphics=0,oriented=0,types=0,behavior=0,common=0,pixels=0,foreign=0;
                 int[] actual=Enumerable.Range(0,4).Select(q=>model.TypeOf(model.Square(t,q))).ToArray();
                 var classes=actual.Select(NativeCollisionClass).ToArray();
                 if(classes.Any(c=>!families.Contains(c) && !(c is 2 or 3 && families.Any(f=>f is 2 or 3))))continue;
@@ -210,14 +299,33 @@ public sealed partial class MainWindow
                 for(int q=0;q<4;q++)
                 {
                     ushort sq=model.Square(t,q);
-                    if(sq==words[q])matches++;else if((sq&511)==(words[q]&511))graphics++;
+                    if(!NativeTerrainGraphics.Contains(sq&511) && (sq&511)!=(words[q]&511))foreign++;
+                    if(sq==words[q])matches++;
+                    else if((sq&511)==(words[q]&511))
+                    {
+                        graphics++;
+                        if((sq&0xc000)==(words[q]&0xc000))oriented++;
+                    }
+                    // Compare visible pixels including palette and orientation, not
+                    // just the square index. This favors compatible grass lips and
+                    // water banks rather than a rotated rock or unrelated object.
+                    int a=sq,b=words[q];
+                    var ap=_atlas.Squares[a&511];var bp=_atlas.Squares[b&511];
+                    var ac=_atlas.Colors[(a>>10)&7];var bc=_atlas.Colors[(b>>10)&7];
+                    for(int j=0;j<64;j++)
+                    {
+                        int ai=j^((a&0x4000)!=0?7:0)^((a&0x8000)!=0?56:0);
+                        int bi=j^((b&0x4000)!=0?7:0)^((b&0x8000)!=0?56:0);
+                        if(ac[ap[ai]]==bc[bp[bi]])pixels++;
+                    }
                     if(actual[q]==wanted[q])types++;if(classes[q]==families[q])behavior++;
                 }
                 foreach(int c in families.Distinct())common+=Math.Min(classes.Count(v=>v==c),families.Count(v=>v==c));
-                // Every exact behavior vector wins over all approximations. Whole native art
-                // and in-map palette availability break ties inside each family.
-                int rank=matches*4096+graphics*1024+behavior*128+common*32+types*8+(types==4?16:0);
-                if(rank>score){best=t;score=rank;approximate=types!=4;}
+                // Pixel agreement is especially useful for missing composite corners.
+                // Exact whole squares, correct orientation and matching collision still
+                // outrank visually similar but incompatible pieces.
+                int rank=matches*2048+oriented*512+graphics*128+pixels*12+behavior*512+common*128+types*64-foreign*4500;
+                if(rank>score){best=t;score=rank;approximate=types!=4 || pixels<256;}
                 if(types==4&&matches==4&&Has(t))break;
             }
             if(best<0)throw new InvalidOperationException("No compatible native tile fits this corner. Adjust the shape or use Expanded.");

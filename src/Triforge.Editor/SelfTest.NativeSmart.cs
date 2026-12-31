@@ -16,11 +16,28 @@ internal static partial class SelfTest
         w.OpenGenerator();Wait();var d=w.Shapes;Pump(d.Pending);
         Check(d!=null && d.Style=="Native field" && d.ApplyButton.IsEnabled,"Native smart generator opens actual preview");
         void Ready(){Pump(d.Pending);log("Native masks: "+string.Join(", ",d.Output.GroupBy(x=>x.Value.Terrain).Select(g=>$"{g.Key??"ground"} {g.Count()}")));}
+        bool Connected(IEnumerable<PixelPoint> cells)
+        {
+            var all=cells.ToHashSet();if(all.Count==0)return false;
+            var queue=new Queue<PixelPoint>();var seen=new HashSet<PixelPoint>{all.First()};queue.Enqueue(all.First());
+            while(queue.TryDequeue(out var p))
+                foreach(var n in new[]{new PixelPoint(p.X-1,p.Y),new(p.X+1,p.Y),new(p.X,p.Y-1),new(p.X,p.Y+1)})
+                    if(all.Contains(n)&&seen.Add(n))queue.Enqueue(n);
+            return seen.Count==all.Count;
+        }
+        var roadIds=new HashSet<int>{158,159,380,169,198,377,173,165,172,163,511,452,164,171};
         bool Native()=>d.NewTiles.Count==0 && d.Extra.Count==0 && d.Output.Values.All(m=>m.Tile>=0 && m.Tile<w.TilesModel.GameCount);
         Ready();Check(Native() && original.Cast<int>().SequenceEqual(w.OpenTiles.Cast<int>()),"Mixed preview uses original tiles and never modifies source");
         Check(d.Output.Values.Any(m=>m.Terrain=="auto:lake"),"Mixed native generation paints connected water");
         Check(d.Output.Values.Any(m=>m.Terrain=="auto:cliff"),"Mixed native generation paints cliffs");
+        Check(d.Output.Values.Where(m=>m.Terrain=="auto:cliff").All(m=>Enumerable.Range(0,4).All(q=>(w.TilesModel.Square(m.Tile,q)&511)<0x1c0)),
+            "Dry cliffs do not borrow water-bank art");
         Check(d.Output.Values.Any(m=>m.Terrain=="auto:path"),"Mixed native generation paints paths");
+        Check(Connected(d.Output.Where(k=>k.Value.Terrain=="auto:path").Select(k=>k.Key)),"Generated trails form one cardinally connected network");
+        Check(d.Output.Values.Where(m=>m.Terrain=="auto:path").All(m=>roadIds.Contains(m.Tile)),"Generated trail uses only native road pieces");
+        d.NativeTrailWidth.SelectedIndex=0;Ready();var narrow=d.Output.Count(k=>k.Value.Terrain=="auto:path");
+        d.NativeTrailWidth.SelectedIndex=2;Ready();Check(d.Output.Count(k=>k.Value.Terrain=="auto:path")>narrow,"Trail width changes native footprint");
+        d.NativeTrailWidth.SelectedIndex=1;Ready();
         Check(d.Output.Values.Any(m=>m.Terrain=="native:vegetation"),"Native generation places whole vegetation stamps");
         Snap(w,Path.Combine(folder,"native-mixed.png"));SavePng(d.CanvasMap.Bitmap,Path.Combine(folder,"native-mixed-map.png"));
         d.NativeLandscape.SelectedIndex=2;Ready();Check(Native() && d.Output.Values.Any(m=>m.Terrain=="auto:lake"),"Coast profile creates native shoreline");
@@ -46,5 +63,16 @@ internal static partial class SelfTest
             Check(paint.ApplyButton.IsEnabled && paint.Output.Count>0 && paint.NewTiles.Count==0 && paint.Extra.Count==0 && paint.Output.Values.All(m=>m.Tile>=0&&m.Tile<w.TilesModel.GameCount),"Smart "+brush+" brush uses native corners without generating art");
             paint.Close();Pump(edit);
         }
+        var roadEdit=w.ShapePaint("Dirt path");Wait();var road=w.Shapes;Pump(road.Pending);road.Shape.SelectedIndex=1;
+        void Stroke(int x,int y,int xx,int yy)
+        {road.CanvasMap.TestPress(new(x,y),false);road.CanvasMap.TestDrag(new(xx,yy));road.CanvasMap.TestRelease(new(xx,yy));Pump(road.Pending);}
+        Stroke(2,3,14,5);Stroke(10,3,12,14);
+        var path=road.Output.Where(k=>k.Value.Terrain=="auto:path").ToDictionary(k=>k.Key,k=>k.Value.Tile);
+        log("Bend native ids: "+string.Join(",",path.Values.Distinct()));
+        Check(Connected(path.Keys),"Manually painted trail bend stays connected");
+        Check(path.Values.All(roadIds.Contains),"Trail bends never substitute unrelated scenery");
+        Check(path.Values.Any(id=>id is 163 or 511 or 452 or 164),"Bend uses a native inward corner");
+        SavePng(road.CanvasMap.Bitmap,Path.Combine(folder,"native-trail-bend.png"));
+        road.Close();Pump(roadEdit);
     }
 }

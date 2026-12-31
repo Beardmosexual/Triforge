@@ -35,7 +35,7 @@ public sealed partial class MainWindow
                 var key = (words[0],words[1],words[2],words[3]);
                 if(_w.VanillaOnly)
                 {
-                    tile=NativeCorner(words);
+                    tile=NativeCorner(words,terrainTag);
                     // Draw the actual native tile chosen, not the requested synthetic corner.
                     words=Enumerable.Range(0,4).Select(q=>model.Square(tile,q)).ToArray();
                 }
@@ -86,8 +86,27 @@ public sealed partial class MainWindow
             }
             var current=surfaces[terrainTag];
             bool protect=_protect.IsChecked==true;
-            var paint=erasing ? Output.Keys.ToHashSet() : (nativeMask??_mask).Where(p=>!events.Contains(p) &&
-                (!protect || current.Contains(p) || (!reserved.Contains(p) && _ground.Contains(t[p.Y,p.X])))).ToHashSet();
+            bool NativeSafe(PixelPoint p)=>!_w.VanillaOnly || (_w.NativeAuthoringTile(t[p.Y,p.X]) && SourceTop[p.Y,p.X]<0 &&
+                !(_w._project.Start is {Room:null} start && start.Map==_w._open.Id && start.X==p.X && start.Y==p.Y));
+            bool Paintable(PixelPoint p)=>(uint)p.X<_width&&(uint)p.Y<_height&&!events.Contains(p)&&NativeSafe(p)&&
+                (!protect || current.Contains(p) || (!reserved.Contains(p) && _ground.Contains(t[p.Y,p.X])));
+            var paint=erasing ? Output.Keys.Where(NativeSafe).ToHashSet() : (nativeMask??_mask).Where(Paintable).ToHashSet();
+            if(_w.VanillaOnly && !erasing && nativeMask==null && terrainTag=="auto:path")
+            {
+                // A diagonal mouse stroke otherwise creates isolated corner-touching
+                // dirt tiles. Add one safe cardinal connector where possible.
+                var route=current.Concat(paint).ToHashSet();
+                foreach(var p in paint.ToArray())
+                    foreach(int dx in new[]{-1,1})
+                        foreach(int dy in new[]{-1,1})
+                        {
+                            var diagonal=new PixelPoint(p.X+dx,p.Y+dy);
+                            var a=new PixelPoint(p.X+dx,p.Y);var b=new PixelPoint(p.X,p.Y+dy);
+                            if(!route.Contains(diagonal)||route.Contains(a)||route.Contains(b))continue;
+                            if(Paintable(a)){paint.Add(a);route.Add(a);}
+                            else if(Paintable(b)){paint.Add(b);route.Add(b);}
+                        }
+            }
             if(!erasing && Style=="Dirt path" && CustomField)
             {
                 foreach(var p in paint.ToArray())
@@ -118,6 +137,7 @@ public sealed partial class MainWindow
                         if(occupied.Contains(n)) dirty.Add(n);
                     }
                 dirty.ExceptWith(events);
+                if(_w.VanillaOnly)dirty.RemoveWhere(p=>!NativeSafe(p));
                 // A solitary remnant left by cutting through an existing
                 // plateau has no surviving face. Restore its previous floor.
                 if(!selected && tag=="auto:cliff")
@@ -143,7 +163,9 @@ public sealed partial class MainWindow
                 var words = new ushort[4];
                 for(int q=0;q<4;q++) words[q]=Edge(p,q,route,path,lake);
                 int id;
-                if (lake && words.All(w=>w==0x1dfe))
+                if(path && _w.VanillaOnly && NativePathTile(p,route) is >=0 and var nativePath)
+                    id=nativePath;
+                else if (lake && words.All(w=>w==0x1dfe))
                 {
                     int n=Noise(p.X,p.Y);
                     id=n<_density.Value*4 && Has(726)?726:n<_density.Value*15 && Has(740)?740:717;

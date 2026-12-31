@@ -323,6 +323,7 @@ public sealed partial class MainWindow
                 "Polish field"=>"Refresh banks, cliff faces and path edges together. Keep the shore styles you painted.",
                 "Walled chamber" or "Pillared hall"=>"Drag one rectangle at least 12 × 12 cells. Walls and corners snap to even sizes.",
                 "3 × 3 terrain"=>"Uses corners, sides and center from the current brush.",
+                "Dirt path" when AutoTerrain && _w.VanillaOnly=>"Native path pieces join at bends and junctions. Use a 3-tile stroke for both borders.",
                 "Dirt path" when AutoTerrain && CustomField=>"Paths join at bends. Drag across a hill to open a ramp through the ledge.",
                 "Dirt path"=>"Use a stroke at least 3 tiles wide for both borders.",
                 "Lake"=>"Draw water, or refine existing terrain to change its shore.",
