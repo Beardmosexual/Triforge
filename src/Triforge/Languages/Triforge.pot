@@ -5920,7 +5920,7 @@ msgid "Works only with {0} on."
 msgstr ""
 
 #. the options' help: Menu letters
-msgid "Works only with the new menu style."
+msgid "Not with the Classic menu style."
 msgstr ""
 
 #. the options' help: Motion smoothing
@@ -7900,11 +7900,51 @@ msgid "Menu style"
 msgstr ""
 
 #. the options, tab VIDEO, "Menu style"
-msgid "How the engine's menus look: the pause menu, the options, the achievements and the mods' pages. New: metal frames, name plates and the night sky. Classic: the flat browns they had before."
+msgid "How the engine's menus look: the pause menu, the options, the achievements and the mods' pages. Night sky, Dark World and Forest each have their own frames and backgrounds. Classic: flat browns."
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu style"
+msgid "Night sky"
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu style"
+msgid "Dark World"
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu style"
+msgid "Forest"
 msgstr ""
 
 #. the launcher; the options, tab VIDEO, "Menu style"
 msgid "Classic"
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Moving backgrounds"
+msgid "Moving backgrounds"
+msgstr ""
+
+#. the options, tab VIDEO, "Moving backgrounds"
+msgid "What lies behind the menus drifts slowly: clouds, or the light between leaves. Off: it stands still, a little less work for a weak device."
+msgstr ""
+
+#. the launcher
+msgid "Behind the home page and in the cards. Off is lighter for a weak computer."
+msgstr ""
+
+#. the launcher
+msgid "Which look would you like?"
+msgstr ""
+
+#. the launcher
+msgid "For the launcher and the menus in the game. You can change it later in the settings of each."
+msgstr ""
+
+#. the launcher
+msgid "In the cards. Off is lighter for a weak device"
+msgstr ""
+
+#. the launcher
+msgid "Unknown look: {0}"
 msgstr ""
 
 #. the options, tab VIDEO, "Menu letters"

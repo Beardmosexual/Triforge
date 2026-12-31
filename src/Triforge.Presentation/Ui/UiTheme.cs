@@ -3,6 +3,7 @@ using System.IO;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Content;
 using Microsoft.Xna.Framework.Graphics;
+using Triforge.Engine.Settings;
 
 namespace Triforge.Presentation.Ui;
 
@@ -100,6 +101,8 @@ public static class UiTheme
     internal static SpriteFont TitleFont { get; private set; }
     /// <summary>The ink of a text on the chosen thing (<see cref="UiPainter.Chosen"/>); <see cref="ChosenText"/> is that of one on plain gold.</summary>
     internal static Color ChosenInk = ChosenText;
+    /// <summary>The chosen line's two ends, and the light around it.</summary>
+    internal static Color ChosenFrom, ChosenTo, Glow;
     /// <summary>1 x 1 white, a soft round dot (glows, sparkles, icons), the logo (null if missing).</summary>
     internal static Texture2D Pixel { get; private set; }
     internal static Texture2D Dot { get; private set; }
@@ -131,47 +134,54 @@ public static class UiTheme
     }
 
     /// <summary>The colors of a style.</summary>
-    internal static void Colors(bool classic)
+    internal static void Colors(MenuStyle style)
     {
-        static Color C(uint rgb) => new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
-        Top = C(classic ? 0x21190Fu : 0x0A0B16u);
-        Bottom = C(classic ? 0x21190Fu : 0x141728u);
-        Gold = C(classic ? 0xF2A52Bu : 0xF6C343u);
-        GoldDark = C(classic ? 0xB28C57u : 0xC98F2Cu);
-        Teal = C(classic ? 0xD8D0C2u : 0xCDD0E8u);
-        Text = C(classic ? 0xFFFBE9u : 0xFBF7EAu);
-        Dim = C(classic ? 0xB7B09Du : 0xB9BEDBu);
-        Faint = C(classic ? 0x7A6E5Cu : 0x767C9Fu);
-        Ok = C(classic ? 0xC9E38Au : 0x9BEE9Bu);
-        Bad = C(classic ? 0xFF8A6Au : 0xFF9F92u);
-        Warn = C(classic ? 0xF6AC32u : 0xFFC85Au);
-        Panel = C(classic ? 0x231B11u : 0x101223u);
-        PanelLine = C(classic ? 0x3E3121u : 0x3A3F63u);
-        BarBack = C(classic ? 0x1F1913u : 0x07080Fu);
-        Switch = C(classic ? 0x574126u : 0x2B7A37u);
-        SwitchOff = C(classic ? 0x1F1913u : 0x0A0B16u);
-        KeyCap = C(classic ? 0x2E200Du : 0x1C2040u);
-        KeyCapLine = C(classic ? 0xAB8B5Fu : 0xC98F2Cu);
-        Selection = C(classic ? 0x5C4629u : 0x4A3218u);
-        Bar = C(classic ? 0xB28C57u : 0x0B0C19u);
-        BarText = C(classic ? 0x301600u : 0xCDD0E8u);
-        TabOn = C(classic ? 0x583B1Du : 0x43330Fu);
-        Row = C(classic ? 0x3B2E1Fu : 0x191C31u);
-        Value = C(classic ? 0x1F1913u : 0x0A0B16u);
-        RowSel = C(classic ? 0x5C4629u : 0x43331Fu);
-        CaseOn = C(classic ? 0x574126u : 0x2B7A37u);
-        CaseOnText = C(classic ? 0xFFF6DBu : 0xFFFFFFu);
-        Section = C(classic ? 0xF6AC32u : 0xFFDF9Cu);
-        SectionLine = C(classic ? 0x3F362Du : 0x6E5226u);
-        RingColor = C(classic ? 0xFFF5EDu : 0xFFD36Au);
-        RingGap = C(classic ? 0x1C191Cu : 0x3A2408u);
-        ArrowInk = C(classic ? 0xA29D85u : 0xFFD36Au);
-        Scroll = C(classic ? 0xDDB273u : 0xD9A43Au);
-        ScrollTrack = C(classic ? 0x140D06u : 0x07080Fu);
-        HelpTitle = C(classic ? 0xD8D0C2u : 0xFFDF9Cu);
-        HelpText = C(classic ? 0xD2CABEu : 0xE4E6F4u);
-        NoteBar = C(classic ? 0xBDA373u : 0x7F86B8u);
-        ChosenInk = classic ? ChosenText : GoldLight;
+        Color C(uint classic, uint night, uint dark, uint forest)
+        {
+            uint rgb = style switch { MenuStyle.Classic => classic, MenuStyle.DarkWorld => dark, MenuStyle.Forest => forest, _ => night };
+            return new((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+        }
+        Top = C(0x21190F, 0x0A0B16, 0x0E0618, 0x08100A);
+        Bottom = C(0x21190F, 0x141728, 0x1E0C30, 0x14241A);
+        Gold = C(0xF2A52B, 0xF6C343, 0xD9A8FF, 0xE2CC6A);
+        GoldDark = C(0xB28C57, 0xC98F2C, 0x8E5FC4, 0x8E7A34);
+        Teal = C(0xD8D0C2, 0xCDD0E8, 0xE0D0EE, 0xD0DEC6);
+        Text = C(0xFFFBE9, 0xFBF7EA, 0xFBF4FF, 0xF8FAEA);
+        Dim = C(0xB7B09D, 0xB9BEDB, 0xC4B2D6, 0xB8C8B0);
+        Faint = C(0x7A6E5C, 0x767C9F, 0x8A7599, 0x74866E);
+        Ok = C(0xC9E38A, 0x9BEE9B, 0x9BEE9B, 0xA8F090);
+        Bad = C(0xFF8A6A, 0xFF9F92, 0xFF9F92, 0xFF9F92);
+        Warn = C(0xF6AC32, 0xFFC85A, 0xFFC85A, 0xFFC85A);
+        Panel = C(0x231B11, 0x101223, 0x150A22, 0x0E1810);
+        PanelLine = C(0x3E3121, 0x3A3F63, 0x553A70, 0x3C5A3E);
+        BarBack = C(0x1F1913, 0x07080F, 0x0B0512, 0x060C07);
+        Switch = C(0x574126, 0x2B7A37, 0x2B7A37, 0x2B7A37);
+        SwitchOff = C(0x1F1913, 0x0A0B16, 0x100818, 0x0A120B);
+        KeyCap = C(0x2E200D, 0x1C2040, 0x2A1640, 0x1A2C1C);
+        KeyCapLine = C(0xAB8B5F, 0xC98F2C, 0xA478D8, 0xA08C40);
+        Selection = C(0x5C4629, 0x4A3218, 0x4A2470, 0x3E4A1C);
+        Bar = C(0xB28C57, 0x0B0C19, 0x10071C, 0x0A140C);
+        BarText = C(0x301600, 0xCDD0E8, 0xE0D0EE, 0xD0DEC6);
+        TabOn = C(0x583B1D, 0x43330F, 0x4A2478, 0x3E4818);
+        Row = C(0x3B2E1F, 0x191C31, 0x241436, 0x18281A);
+        Value = C(0x1F1913, 0x0A0B16, 0x100818, 0x0A120B);
+        RowSel = C(0x5C4629, 0x43331F, 0x4A2A6C, 0x3A4A20);
+        CaseOn = C(0x574126, 0x2B7A37, 0x2B7A37, 0x2B7A37);
+        CaseOnText = C(0xFFF6DB, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF);
+        Section = C(0xF6AC32, 0xFFDF9C, 0xE8CCFF, 0xE6E2A0);
+        SectionLine = C(0x3F362D, 0x6E5226, 0x6A4394, 0x5E6428);
+        RingColor = C(0xFFF5ED, 0xFFD36A, 0xDDB2FF, 0xDDE07A);
+        RingGap = C(0x1C191C, 0x3A2408, 0x24103A, 0x1E2408);
+        ArrowInk = C(0xA29D85, 0xFFD36A, 0xDDB2FF, 0xDDE07A);
+        Scroll = C(0xDDB273, 0xD9A43A, 0xA87AE0, 0xA89A48);
+        ScrollTrack = C(0x140D06, 0x07080F, 0x0B0512, 0x060C07);
+        HelpTitle = C(0xD8D0C2, 0xFFDF9C, 0xE8CCFF, 0xE6E2A0);
+        HelpText = C(0xD2CABE, 0xE4E6F4, 0xEEE4F6, 0xE4F0E0);
+        NoteBar = C(0xBDA373, 0x7F86B8, 0x8A68B4, 0x6E9468);
+        ChosenInk = style == MenuStyle.Classic ? ChosenText : GoldLight;
+        ChosenFrom = C(0, 0x6B4612, 0x5E2A92, 0x5C6418);
+        ChosenTo = C(0, 0x2C2748, 0x2A1640, 0x1C3420);
+        Glow = C(0, 0xFFB03A, 0xB45CFF, 0xB4D040);
     }
 
     // A crisp disc (ring > 0: only its border, that wide), its edge anti-aliased over one pixel (premultiplied).

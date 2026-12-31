@@ -481,6 +481,7 @@ internal sealed class Bridge
                     case "startPage": s.StartPage = v!.GetValue<string>(); break;
                     case "reduceMotion": s.ReduceMotion = v!.GetValue<bool>(); break;
                     case "style": s.Style = v!.GetValue<string>(); break;
+                    case "moving": s.Moving = v!.GetValue<bool>(); break;
                     case "letters": s.Letters = v!.GetValue<string>(); break;
                     case "updateTold": s.UpdateTold = v!.GetValue<string>(); break;
                     default: throw new InvalidOperationException($"Unknown setting: {key}");
@@ -488,6 +489,9 @@ internal sealed class Bridge
                 s.Save();
                 return State.Of(_playing, true);
             }
+            case "look.answer":   // (the first start's question)
+                LauncherSettings.Current.AnswerLook(Str(a, "look"), a["moving"]!.GetValue<bool>());
+                return State.Of(_playing, true);
             // ------------------------------------------------------------ the profiles' folder (a cloud drive's, shared by the player's computers)
             case "profiles.may":
                 return GameSystem.Current.MayUseFolders;
@@ -555,6 +559,8 @@ internal sealed class Bridge
                     Directory.Delete(deleted, true);
                 return State.Of(_playing, true);
             }
+            case "title.scene":   // (the home page's, null while there is none)
+                return GameData.TitleScene is { } scene ? HomeScene.Read(scene) : null;
             case "clip":
             {
                 var p = ProfileOf(a);
@@ -877,7 +883,7 @@ internal sealed class Bridge
     /// </summary>
     private void FilmMissingTitles()
     {
-        var missing = GameData.All().Where(e => !File.Exists(e.TitleClipPath) && File.Exists(e.DataPath)).ToList();
+        var missing = GameData.All().Where(e => e.LacksTitle && File.Exists(e.DataPath)).ToList();
         if (missing.Count == 0 || _filming)
             return;
         _filming = true;

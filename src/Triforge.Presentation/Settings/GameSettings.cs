@@ -141,7 +141,7 @@ internal static class GameSettings
         ("VIDEO", "The screen", new[] { "Fullscreen", "WindowSize", "Orientation", "SecondScreen", "SwapScreens", "HudOnPanel", "FillScreen", "RenderLines", "FpsLimit", "MotionSmoothing", "VSync" }),
         ("VIDEO", "How much you see", new[] { "ExtendedAspectRatio", "ExtendY", "WideCamera", "ConsoleEnemies" }),
         ("VIDEO", "The picture", new[] { "Filter", "ScreenEffect", "Brightness", "LinkHairColor", "LinkClothes" }),
-        ("VIDEO", "The HUD and the menus", new[] { "HudStyle", "HudSize", "LargeNumbers", "HeartColor", "HudAtEdges", "HudLayout", "MenuStyle", "MenuLetters", "MenuTextSize" }),
+        ("VIDEO", "The HUD and the menus", new[] { "HudStyle", "HudSize", "LargeNumbers", "HeartColor", "HudAtEdges", "HudLayout", "MenuStyle", "MovingMenus", "MenuLetters", "MenuTextSize" }),
         ("VIDEO", "Counters", new[] { "ShowPlayTime", "ShowFps", "ShowUps" }),
         ("HD EFFECTS", "The map", new[] { "WorldMap", "MapNames", "EnhancedMode7" }),
         ("HD EFFECTS", "Water", new[] { "EnhWater", "EnhWaterSurface", "EnhWaterStyle", "EnhWaterFoam", "EnhWaterMist", "EnhReflections",
@@ -345,7 +345,17 @@ internal static class GameSettings
             () => G.Display.MenuLetters, v => G.Display.MenuLetters = v,
             "The letters of the engine's menus. Triforge: pixel capitals for the titles, plain letters for the rest. Plain: nothing but plain letters. The game's: those of your own copy of the game, read from it as it runs. A text they have no letters for is in plain ones.");
         s.IsDependent = true;
-        s.Applies = () => G.Display.MenuStyle == MenuStyle.New;
+        s.Applies = () => G.Display.MenuStyleNow != MenuStyle.Classic;
+        s.Needs = () => EngineTexts.OptionsNeedsNewMenus;
+        return s;
+    }
+
+    private static Setting MovingMenus()
+    {
+        var s = Toggle("VIDEO", "MovingMenus", "Moving backgrounds", () => G.Display.MovingMenusNow, v => G.Display.MovingMenus = v,
+            "What lies behind the menus drifts slowly: clouds, or the light between leaves. Off: it stands still, a little less work for a weak device.", original: -1);
+        s.IsDependent = true;
+        s.Applies = () => G.Display.MenuStyleNow != MenuStyle.Classic;
         s.Needs = () => EngineTexts.OptionsNeedsNewMenus;
         return s;
     }
@@ -521,9 +531,10 @@ internal static class GameSettings
         Counter("ShowPlayTime", "Show play time",
             () => G.Display.ShowPlayTime, v => G.Display.ShowPlayTime = v,
             "The time played on the game file, as the FPS are shown. It stops while the game is paused. A plus after it: the game file was begun before its time was counted."),
-        Pick("VIDEO", "MenuStyle", "Menu style", new[] { "New", "Classic" }, new[] { MenuStyle.New, MenuStyle.Classic },
-            () => G.Display.MenuStyle, v => G.Display.MenuStyle = v,
-            "How the engine's menus look: the pause menu, the options, the achievements and the mods' pages. New: metal frames, name plates and the night sky. Classic: the flat browns they had before."),
+        Pick("VIDEO", "MenuStyle", "Menu style", new[] { "Night sky", "Dark World", "Forest", "Classic" }, new[] { MenuStyle.NightSky, MenuStyle.DarkWorld, MenuStyle.Forest, MenuStyle.Classic },
+            () => G.Display.MenuStyleNow, v => G.Display.MenuStyle = v,
+            "How the engine's menus look: the pause menu, the options, the achievements and the mods' pages. Night sky, Dark World and Forest each have their own frames and backgrounds. Classic: flat browns."),
+        MovingMenus(),
         MenuLetters(),
         Pick("VIDEO", "MenuTextSize", "Menu text size", new[] { "Normal", "Large", "Larger" }, new[] { 100, 115, 130 },
             () => G.Display.MenuTextSize >= 130 ? 130 : G.Display.MenuTextSize >= 115 ? 115 : 100, v => G.Display.MenuTextSize = v,

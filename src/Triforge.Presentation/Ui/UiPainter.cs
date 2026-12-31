@@ -363,13 +363,23 @@ public sealed class UiPainter
     // The cloudy inside, over and over in a box.
     internal void Clouds(Rectangle r, bool night, float opacity = 1)
     {
-        var tex = UiStyle.Clouds(night, Math.Max(2, 2 * Px - 1));
+        int px = Math.Max(2, 2 * Px - 1);
+        Tiled(UiStyle.Clouds(night, px), r, 0, opacity);
+        // (it drifts by whole pixels of the screen, once around in a minute and a half)
+        if (UiStyle.Drift(night, px) is { } drift)
+            Tiled(drift, r, (int)(Time / 90 % 1 * drift.Width), opacity);
+    }
+
+    // A picture over and over in a box, that far to the left.
+    private void Tiled(Texture2D tex, Rectangle r, int left, float opacity)
+    {
         int side = tex.Width;
         for (int y = r.Y; y < r.Bottom; y += side)
-            for (int x = r.X; x < r.Right; x += side)
+            for (int x = r.X, from = left; x < r.Right; from = 0)
             {
-                int w = Math.Min(side, r.Right - x), h = Math.Min(side, r.Bottom - y);
-                Put(tex, new Rectangle(x, y, w, h), new Rectangle(0, 0, w, h), Color.White * (Alpha * opacity));
+                int w = Math.Min(side - from, r.Right - x), h = Math.Min(side, r.Bottom - y);
+                Put(tex, new Rectangle(x, y, w, h), new Rectangle(from, 0, w, h), Color.White * (Alpha * opacity));
+                x += w;
             }
     }
 
@@ -402,7 +412,7 @@ public sealed class UiPainter
     private void Halo(Rectangle r)
     {
         int out_ = (int)(12 * S);
-        NineSlice(UiStyle.Halo, new Rectangle(r.X - out_, r.Y - out_, r.Width + 2 * out_, r.Height + 2 * out_), new Color(255, 176, 58) * 0.55f, 2 * out_);
+        NineSlice(UiStyle.Halo, new Rectangle(r.X - out_, r.Y - out_, r.Width + 2 * out_, r.Height + 2 * out_), UiTheme.Glow * 0.55f, 2 * out_);
     }
 
     /// <summary>Where the chosen line is drawn: a little up and to the left, as it comes forward (the Classic style: where it is).</summary>
@@ -440,12 +450,12 @@ public sealed class UiPainter
         if (ring) Ringed(r);
     }
 
-    /// <summary>The Triforce, equal-sided, its left at x and its middle at cy, about <paramref name="height"/> high; returns its width.</summary>
+    /// <summary>Triforge's three triangles, its left at x and its middle at cy, about <paramref name="height"/> high; returns its width.</summary>
     internal float Triforce(float x, float cy, float height, bool draw = true, Color? tint = null)
     {
         bool small = height < 27;
         int px = Math.Max(1, (int)(height / (small ? 13 : 27)));
-        var tex = UiStyle.Triforce(small, px);
+        var tex = UiStyle.Triangles(small, px);
         if (draw)
             Put(tex, new Rectangle((int)x, (int)MathF.Round(cy - tex.Height / 2f), tex.Width, tex.Height), null, (tint ?? Color.White) * Alpha);
         return tex.Width;
@@ -507,7 +517,7 @@ public sealed class UiPainter
         float w = Measure(text, size).X + 36 * S, h = LineHeight(size) + 8 * S;
         var r = new Rectangle((int)(middle ? panel.Center.X - w / 2 : panel.X + 18 * S), (int)Math.Max(4 * S, panel.Y - h * 0.62f), (int)w, (int)h);
         Fill(new Rectangle(r.X, r.Bottom, r.Width, 2 * px), Color.Black * 0.45f);
-        Fill(r, new Color(16, 18, 38));
+        Fill(r, UiTheme.Panel);
         Border(UiStyle.PlateFrame(px), r, 3 * px);
         TextCentered(text, r.Center.X, r.Y + (h - LineHeight(size)) / 2, color, size);
     }

@@ -18,7 +18,9 @@ internal static class UiStyle
 {
     private static DisplaySettings Set => SettingsStore.General.Display;
 
-    public static bool Classic { get; private set; } = true;
+    /// <summary>The style in effect.</summary>
+    public static MenuStyle Style { get; private set; } = MenuStyle.Classic;
+    public static bool Classic => Style == MenuStyle.Classic;
     private static MenuLetters s_letters = MenuLetters.Plain;
     private static PixelLetters s_titles, s_texts;
     private static bool s_waits;
@@ -28,10 +30,11 @@ internal static class UiStyle
     {
         if (!UiTheme.Ready)
             return;
-        bool classic = Set.MenuStyle == MenuStyle.Classic;
+        var style = Set.MenuStyleNow;
+        bool classic = style == MenuStyle.Classic;
         var letters = classic ? MenuLetters.Plain : Set.MenuLetters;
-        if (classic != Classic)
-            UiTheme.Colors(Classic = classic);
+        if (style != Style)
+            UiTheme.Colors(Style = style);
         if (letters == s_letters && !s_waits)
             return;
         s_letters = letters;
@@ -77,127 +80,49 @@ internal static class UiStyle
         return s_made[(name, px)] = t;
     }
 
+    // One of the small pictures the launcher has too (tools/launcher_look.py draws them; in this program as resources).
+    private static Texture2D Own(string name, int px) => Made(name, px, () =>
+    {
+        using var file = typeof(UiStyle).Assembly.GetManifestResourceStream("look/" + name + ".png");
+        using var t = Texture2D.FromStream(UiTheme.Pixel.GraphicsDevice, file);
+        var dots = new Color[t.Width * t.Height];
+        t.GetData(dots);
+        for (int i = 0; i < dots.Length; i++)
+            dots[i] = Color.FromNonPremultiplied(dots[i].R, dots[i].G, dots[i].B, dots[i].A);
+        return (t.Width, t.Height, dots);
+    });
+
+    private static string Name => Style switch { MenuStyle.DarkWorld => "dark", MenuStyle.Forest => "forest", _ => "night" };
+
+    /// <summary>A frame's width, in its own pixels (its last two only a shade).</summary>
+    public const int FrameEdge = 6, FrameLine = 4;
+
+    /// <summary>A panel's frame: a dark line, two rows of worked metal, a pale line, a shade inside, the style's sign at each corner.</summary>
+    public static Texture2D Frame(UiMetal metal, int px) => Own(metal switch
+    {
+        UiMetal.Gold => Name + "-main", UiMetal.Green => "fr-green", UiMetal.Red => "fr-red", UiMetal.Blue when Style == MenuStyle.NightSky => "fr-blue", _ => Name + "-side",
+    }, px);
+
+    /// <summary>A name plate's thin line of metal.</summary>
+    public static Texture2D PlateFrame(int px) => Own(Name + "-plate", px);
+
+    /// <summary>The panels' dark inside, or the page's: the night sky, the Dark World's clouds, the forest. Each goes on into itself.</summary>
+    public static Texture2D Clouds(bool page, int px) => Own(Name + (page ? "-page" : "-card"), px);
+
+    /// <summary>What drifts over it, see-through (stars and fireflies only on the page); null: the backgrounds stand still.</summary>
+    public static Texture2D Drift(bool page, int px) => Set.MovingMenusNow ? Own(Name + (page ? "-flow" : "-drift"), px) : null;
+
+    /// <summary>Triforge's three triangles, all their sides equal: one is 15 x 13 of its pixels (the small sign's 7 x 6).</summary>
+    public static Texture2D Triangles(bool small, int px) => Own(small ? "px-tri-s" : "px-tri", px);
+
     private static Color Mix(Color a, Color b, float t) => Color.Lerp(a, b, t);
-    private static Color Lit(Color c, float k) => new(Math.Min(255, (int)(c.R * k)), Math.Min(255, (int)(c.G * k)), Math.Min(255, (int)(c.B * k)));
-    private static readonly Color Ink = new(8, 6, 10);
 
-    /// <summary>A frame's width, in its own pixels (its last two only a shade), and its picture's side.</summary>
-    public const int FrameEdge = 6, FrameLine = 4, FrameSide = 96;
-
-    /// <summary>A panel's frame: a dark line, two rows of worked metal, a pale line, a shade inside, a stud at each corner.</summary>
-    public static Texture2D Frame(UiMetal metal, int px) => Made("frame " + metal, px, () =>
-    {
-        var (hi, mid, lo) = metal switch
-        {
-            UiMetal.Gold => (new Color(255, 236, 90), new Color(226, 160, 32), new Color(140, 88, 18)),
-            UiMetal.Green => (new Color(110, 226, 96), new Color(44, 150, 44), new Color(20, 88, 30)),
-            UiMetal.Red => (new Color(255, 96, 72), new Color(206, 30, 28), new Color(118, 10, 18)),
-            UiMetal.Blue => (new Color(130, 176, 255), new Color(56, 92, 196), new Color(26, 44, 116)),
-            _ => (new Color(232, 150, 88), new Color(164, 94, 50), new Color(88, 48, 30)),
-        };
-        const int n = FrameSide;
-        var to = new Color[n * n];
-        float[] grain = { 0, 0, .1f, .1f, -.06f, -.06f, .05f, 0, -.1f, -.1f, 0, .08f };
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                int d = Math.Min(Math.Min(x, y), Math.Min(n - 1 - x, n - 1 - y));
-                bool top = y == d, left = !top && x == d, foot = !top && !left && n - 1 - y == d;
-                float light = Math.Clamp((top ? .86f : left ? .68f : foot ? .34f : .44f) + grain[(top || foot ? x : y) % 12], 0, 1);
-                var metalInk = light > .5f ? Mix(mid, hi, light * 2 - 1) : Mix(lo, mid, light * 2);
-                to[y * n + x] = d switch
-                {
-                    0 => Ink, 1 => Lit(metalInk, 1.12f), 2 => Lit(metalInk, .86f), 3 => Lit(new Color(236, 228, 214), top || left ? 1 : .86f),
-                    4 => Color.Black * .43f, 5 => Color.Black * .18f, _ => Color.Transparent,
-                };
-            }
-        string[] stud = { "DDDDDD", "DWMLM.", "DMWWL.", "DLWWM.", "DMLM..", "D....." };
-        for (int y = 0; y < 5; y++)
-            for (int x = 0; x < 5; x++)
-            {
-                var c = stud[y][x] switch { 'W' => Color.White, 'L' => Lit(hi, 1.1f), 'M' => mid, _ => Ink };
-                foreach (int yy in new[] { y, n - 1 - y })
-                    foreach (int xx in new[] { x, n - 1 - x })
-                        to[yy * n + xx] = c;
-            }
-        return (n, n, to);
-    });
-
-    /// <summary>A name plate's thin line of copper.</summary>
-    public static Texture2D PlateFrame(int px) => Made("plate", px, () =>
-    {
-        const int n = FrameSide;
-        var to = new Color[n * n];
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                int d = Math.Min(Math.Min(x, y), Math.Min(n - 1 - x, n - 1 - y));
-                bool lit = y == d || x == d;
-                to[y * n + x] = d switch { 0 => Ink, 1 => lit ? new Color(250, 190, 96) : new Color(150, 94, 44), 2 => Color.Black * .35f, _ => Color.Transparent };
-            }
-        return (n, n, to);
-    });
-
-    /// <summary>The side of the cloudy pictures, in their own pixels: each goes on into itself.</summary>
-    public const int CloudSide = 160;
-
-    /// <summary>The panels' dark inside; the night sky, with its stars.</summary>
-    public static Texture2D Clouds(bool night, int px) => Made(night ? "night" : "dark", px, () =>
-    {
-        const int n = CloudSide;
-        var rnd = new Random(night ? 11 : 7);
-        var sum = new float[n * n];
-        foreach (var (cells, weight) in new[] { (4, 1f), (8, .5f), (16, .25f) })
-        {
-            var grid = new float[cells * cells];
-            for (int i = 0; i < grid.Length; i++) grid[i] = (float)rnd.NextDouble();
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float gx = x * cells / (float)n, gy = y * cells / (float)n;
-                    int x0 = (int)gx, y0 = (int)gy, x1 = (x0 + 1) % cells, y1 = (y0 + 1) % cells;
-                    float fx = MathHelper.SmoothStep(0, 1, gx - x0), fy = MathHelper.SmoothStep(0, 1, gy - y0);
-                    sum[y * n + x] += weight * MathHelper.Lerp(MathHelper.Lerp(grid[y0 * cells + x0], grid[y0 * cells + x1], fx),
-                                                               MathHelper.Lerp(grid[y1 * cells + x0], grid[y1 * cells + x1], fx), fy);
-                }
-        }
-        float least = float.MaxValue, most = float.MinValue;
-        foreach (float v in sum) (least, most) = (Math.Min(least, v), Math.Max(most, v));
-        var (dark, light) = night ? (new Color(10, 10, 34), new Color(26, 28, 84)) : (new Color(9, 10, 20), new Color(20, 23, 40));
-        var to = new Color[n * n];
-        for (int i = 0; i < to.Length; i++)
-            to[i] = Mix(dark, light, MathF.Floor((sum[i] - least) / (most - least) * 7) / 7);
-        for (int i = 0; night && i < 70; i++)
-        {
-            int at = rnd.Next(n * n);
-            to[at] = Mix(to[at], new Color(196, 206, 255), i % 20 == 0 ? .7f : i % 3 == 0 ? .45f : .25f);
-        }
-        return (n, n, to);
-    });
-
-    /// <summary>The Triforce, all its sides equal: a triangle is 15 x 13 of its pixels (the small one 7 x 6).</summary>
-    public static Texture2D Triforce(bool small, int px) => Made(small ? "triforce small" : "triforce", px, () =>
-    {
-        var (w, h, edge) = small ? (7, 6, 1) : (15, 13, 2);
-        int W = 2 * w + 1, H = 2 * h + 1;
-        var to = new Color[W * H];
-        foreach (var (cx, top) in new[] { (w, 0), (w / 2, h + 1), (w + 1 + w / 2, h + 1) })
-            for (int y = 0; y < h; y++)
-            {
-                int half = (int)(w / 2 * y / (float)(h - 1) + .5f);
-                for (int x = -half; x <= half; x++)
-                    to[(top + y) * W + cx + x] = y == h - 1 || half - x < edge && x > 0 ? new Color(196, 128, 22)
-                        : x + half < edge ? new Color(255, 248, 170) : new Color(248, 208, 56);
-            }
-        return (W, H, to);
-    });
-
-    /// <summary>The chosen line's inside, from gold at its left to the night at its right.</summary>
-    public static Texture2D Glowing => Made("chosen", 1, () =>
+    /// <summary>The chosen line's inside, from the style's metal at its left to its dark at its right.</summary>
+    public static Texture2D Glowing => Made(Name + " chosen", 1, () =>
     {
         var to = new Color[64];
         for (int x = 0; x < 64; x++)
-            to[x] = Mix(new Color(107, 70, 18), new Color(44, 39, 72), x / 63f);
+            to[x] = Mix(UiTheme.ChosenFrom, UiTheme.ChosenTo, x / 63f);
         return (64, 1, to);
     });
 
