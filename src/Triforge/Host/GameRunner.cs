@@ -73,6 +73,8 @@ public sealed class GameRunner
             Modding.ModHooks.InFrame = true;
             if (Modding.ModHooks.Started)
                 inputs = Modding.ModHooks.BeforeFrame(inputs);
+            else
+                Modding.OwnPictures.BeforeFrame();
             Profiler.End("mods before frame", pt);
             pt = Profiler.Begin();
             LastWasReplay = ZeldaRtl.RunFrame(inputs);
@@ -80,6 +82,8 @@ public sealed class GameRunner
             pt = Profiler.Begin();
             if (Modding.ModHooks.Started)
                 Modding.ModHooks.AfterFrame();
+            else
+                Modding.OwnPictures.AfterFrame();
             Modding.ModHooks.InFrame = false;
             Profiler.End("mods after frame", pt);
             Engine.Play.Replay.AfterFrame();
@@ -138,9 +142,13 @@ public sealed class GameRunner
             {
                 if (Modding.ModHooks.Started)
                     inputs = Modding.ModHooks.BeforeFrame(inputs);
+                else
+                    Modding.OwnPictures.BeforeFrame();
                 ZeldaRtl.RunFrame(inputs);
                 if (Modding.ModHooks.Started)
                     Modding.ModHooks.AfterFrame();
+                else
+                    Modding.OwnPictures.AfterFrame();
             }
             finally { (Modding.ModHooks.InFrame, Engine.Play.Replay.Aside) = (false, false); }
             Api.ModScreens.Instance.CloseNotShown();   // (what a mod opened then: nobody is there to answer)
