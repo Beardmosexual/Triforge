@@ -35,6 +35,7 @@ internal static partial class SelfTest
         w.ToggleTerrainTools();
         Check(w.TerrainTools,"Enable terrain tools");
         if(Environment.GetCommandLineArgs().Contains("--native-smart")){NativeSmartTest(w,folder,assets,log);return;}
+        if(Environment.GetCommandLineArgs().Contains("--construction-kit")){ConstructionKitTest(w,folder,assets,log);return;}
         if(Environment.GetCommandLineArgs().Contains("--hillfield"))
         {
             var grid=(int[,])w.OpenTiles.Clone();

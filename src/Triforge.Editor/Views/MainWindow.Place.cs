@@ -626,6 +626,8 @@ public sealed partial class MainWindow
             list.Children.Add(new TextBlock { Text = (g.Count() > 1 ? $"{g.Count()} × " : "") + g.Key, TextTrimming = TextTrimming.CharacterEllipsis });
         if (_selTiles is { } t) list.Children.Add(new TextBlock { Text = $"{t.Width} × {t.Height} tiles from x {t.X}, y {t.Y}" });
         _editHost.Children.Add(list);
+        if(CanKit && KitSelected() is {} construction){_editHost.Children.Add(KitCard(construction));return;}
+        if(CanKit && _selTiles is {} kitArea && (KitSample(_brush) || KitIntersect(kitArea)))_editHost.Children.Add(KitCard(null));
         var row = new WrapPanel { Margin = new Thickness(0, 6) };
         void Act(string text, string keys, Action a)
         {

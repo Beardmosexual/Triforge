@@ -141,6 +141,7 @@ public sealed partial class MainWindow
         {
             if (_band != null) text = "Release: choose what is inside";
             else if (under != null) text = $"{under}: drag to move · double click: its settings";
+            else if (KitChosenBounds() is {} kit) text = $"Construction: {kit.Width} x {kit.Height} tiles. Drag gold handles to resize.";
             else if (HasSelection) text = $"Chosen: {SelectionName()} · drag or arrows move it · Ctrl+C / X / V / D · Del";
             else if (EventsOn) text = "Click to inspect · double-click an event to edit it or an empty tile to create one.";
             else text = "Click to inspect · drag to select · right-click for actions · Alt+click to sample";

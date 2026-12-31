@@ -155,6 +155,7 @@ public sealed partial class MainWindow
         bool add = (keys & (KeyModifiers.Shift | KeyModifiers.Control)) != 0;
         // a handle of the piece chosen: it stretches
         if (!add && HandleAt(c) is { } handle) { StretchPressed(handle); return; }
+        if(!add && SelectKit(c)){_routed='k';return;}
         bool onThing = ThingUnder(c);
         if (add)
         {
@@ -318,6 +319,7 @@ public sealed partial class MainWindow
     public async Task MoveSelection(int dx, int dy, string label = null)
     {
         if (!HasSelection || _open == null || dx == 0 && dy == 0) return;
+        if(_selTiles is {} kitRegion && KitIntersect(kitRegion)){_state.Text="Resize using handles, or detach construction before moving tiles.";return;}
         await _gate.WaitAsync();
         try
         {
@@ -396,6 +398,8 @@ public sealed partial class MainWindow
     public async void DeleteSelection(string label = null)
     {
         if (!HasSelection || _open == null) return;
+        if(KitSelected()!=null){RemoveKit(false);return;}
+        if(_selTiles is {} kitRegion && KitIntersect(kitRegion)){_state.Text="Select each construction piece to remove it, or detach it before deleting raw tiles.";return;}
         await _gate.WaitAsync();
         try
         {

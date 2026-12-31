@@ -163,7 +163,10 @@ public sealed partial class MainWindow
         ToolTip.SetTip(_edgeToggle, "Pick a filled 3 × 3 block with corners, edges and a center. Drag the pencil or rectangle to stretch its borders. Pencil strokes of the same terrain join.");
         SyncEdgeToggle();
         _edgeToggle.Click += (_, _) => { GrowEdges = _edgeToggle.IsChecked == true; UpdateHint(); };
-        return new StackPanel { Margin = new Thickness(4, 2, 4, 0), Children = { build, spaced, SortBox(false), _edgeToggle } };
+        var kit=new Button{Content="Construction kit",HorizontalAlignment=HorizontalAlignment.Stretch};
+        ToolTip.SetTip(kit,"Sample 3 x 1, 1 x 3 or 3 x 3 native tiles, then Inspect-drag a footprint and place a stretchable piece.");
+        kit.Click+=(_,_)=>{if(_selTiles!=null && KitSample(_brush))PlaceKitFromSelection();else{InspectMode();_state.Text="Sample a native tile kit, then drag a footprint in Inspect and choose Place stretchable piece.";}};
+        return new StackPanel { Margin = new Thickness(4, 2, 4, 0), Children = { build, kit, spaced, SortBox(false), _edgeToggle } };
     }
 
     // Work in brush-size grid coordinates. Interpolate there so a fast diagonal never

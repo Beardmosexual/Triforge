@@ -109,7 +109,7 @@ public sealed partial class MainWindow
     private void ShowRoomBoxes()
     {
         ShowGuides();
-        if (!InRoomObjects) { _map.Boxes = AreaBoxes; _map.Handles = null; return; }
+        if (!InRoomObjects) { _map.Boxes = AreaBoxes; ShowHandles(); return; }
         if (_stretchTo != null) return;   // (a size shown before the game draws it)
         // only what is chosen, and the thing under the mouse
         var boxes = _items.Where(i => Visible(i) && (i == _chosenItem || _selItems.Contains(i))).Select(i => new PixelGrid.Box(i.X, i.Y, i.W, i.H, ItemColor(i), true)).ToList();
