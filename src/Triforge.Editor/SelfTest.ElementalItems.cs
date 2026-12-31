@@ -97,6 +97,9 @@ internal static partial class SelfTest
                             FindControl<ComboBox>(win, "EffectElement").SelectedIndex = Array.FindIndex(ItemEffectArt.All, a => a.Id == "flowers");
                             FindControl<CheckBox>(win, "EffectParticles").IsChecked = false;
                             Click(FindControl<Button>(win, "ImportEffectSprite"));
+                            FindControl<CheckBox>(win, "EffectFaceTravel").IsChecked = true;
+                            FindControl<NumericUpDown>(win, "EffectFrameTicks").Value = 2;
+                            FindControl<NumericUpDown>(win, "EffectTrailLength").Value = 6;
                             Check(FindControl<ComboBox>(win, "EffectPicture").SelectedIndex == (int)CastPicture.Custom,
                                 "importing a horizontal PNG selects the authored animation");
                         }
@@ -131,6 +134,7 @@ internal static partial class SelfTest
             w.World.Map(field).Name = "Element practice";
             w.World.Start = new BookStart { Map = field, X = 15, Y = 14 };
             AuthorItemTrial(w, folder, ids[0], partsId, Check);
+            AuthorAllyAndEffects(w, folder, ids[4], Check);
             w.SpritesModel.Start.Magic = 128;
             Pump(w.Put(new(MainWindow.PlaceKind.Sprite, (int)SpriteId.Octorok, "Octorok"), new PixelPoint(22, 20))); Settle();
             Check(w.Save(), "the elemental items and their map rewards save");
@@ -142,6 +146,11 @@ internal static partial class SelfTest
                 "the assembled item saves its game sprite, terrain and combat parts, cast art and one magic cost");
             Check(ids.All(id => saved.Single(it => it.Id == id) is { Does: "effect", Effect: not null }), "all five database definitions load from disk");
             var petal = saved.Single(it => it.Id == ids[4]).Effect;
+            var abilities = saved.Single(it => it.Id == ids[4]).Parts;
+            Check(abilities is { Summon: { Name: "Reedling", Ability: AllyAbility.Spark, Hearts: 6, Power: 5, Rest: 30 },
+                Flair: { Element: "flowers", Release: ItemBurst.Petals, Impact: ItemBurst.Shards, Frames: 22, Radius: 21 } },
+                "the saved item retains both independent abilities and their authored settings");
+            Check(petal is { FaceTravel: true, AnimationFrames: 2, TrailLength: 6 }, "an imported shot retains its flight orientation, animation rate and trail density");
             Check(saved.Single(it => it.Id == ids[0]).Palette?.Colors.ContainsValue(0x7c1f) == true,
                 "the Wind Grapple palette survives project save and reload");
             var restored = ItemEffectArt.Strip(petal);
@@ -204,6 +213,7 @@ internal static partial class SelfTest
             ZeldaRtl.RunFrame((int)runner.Filter(buttons, previous)); previous = buttons;
             ModItemRegistry.Instance.AfterFrame();
             WeaponRunner.AfterFrame(); ToolRunner.AfterFrame(); ItemEffectRunner.AfterFrame();
+            CompanionRunner.AfterFrame();
             runner.AfterFrame(); TextRegistry.Instance.AfterFrame(); GraphicsRegistry.Instance.SortForDrawing();
         }
         void Frames(int n) { for (int i = 0; i < n; i++) Frame(); }
@@ -331,6 +341,7 @@ internal static partial class SelfTest
             results.Add((ItemEffectRunner.Count == 0, "leaving the cast's floor clears its remaining visuals and hits"));
             Game.Link.Floor = Game.Link.Floor == 0 ? 1 : 0;
             TestItemPartsInGame(partsId, ids[0], results, Stand, Equip, Frame, Frames, Capture, ox, oy);
+            CheckAlliedItem(ids[4], results, Stand, Equip, Frame, Frames, Capture);
             if (nativeMaps)
             {
                 Game.World.ModWorlds.Warp(null, 0x2c, 13, 24);

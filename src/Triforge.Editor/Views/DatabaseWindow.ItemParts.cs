@@ -14,9 +14,9 @@ public sealed partial class DatabaseWindow
     internal Action<EventWindow> TestItemParts;
     internal Task PendingItemParts { get; private set; } = Task.CompletedTask;
 
-    private enum PartGroup { Practical, Combat, Terrain, Tool, Weapon }
+    private enum PartGroup { Practical, Combat, Terrain, Tool, Weapon, Effects, Summon }
     private static readonly string[] PartActions =
-        { "Restore hearts or magic", "Deflect incoming shots", "Work the ground", "Gather nearby pickups", "Swing a weapon" };
+        { "Restore hearts or magic", "Deflect incoming shots", "Work the ground", "Gather nearby pickups", "Swing a weapon", "Style the cast and impact", "Call an allied monster" };
     private static readonly (ToolWork Work, string Name)[] GroundActions =
     {
         (ToolWork.Grass, "Cut grass"), (ToolWork.Bushes, "Cut bushes"), (ToolWork.Pots, "Break pots"),
@@ -34,6 +34,8 @@ public sealed partial class DatabaseWindow
         if (parts.GatherRadius > 0) names.Add("Gather pickups");
         if (parts.Hearts > 0) names.Add("Restore hearts");
         if (parts.Magic > 0) names.Add("Restore magic");
+        if (parts.Flair is { } f) names.Add(ItemEffectArt.Find(f.Element).Name + " effects");
+        if (parts.Summon is { } ally) names.Add(string.IsNullOrWhiteSpace(ally.Name) ? "Summon ally" : "Summon " + ally.Name);
         return string.Join(" · ", names);
     }
 
@@ -47,7 +49,7 @@ public sealed partial class DatabaseWindow
             try { await (PendingItemParts = EditParts(item)); }
             finally { edit.IsEnabled = true; }
         };
-        return DetailCard("Item parts", has ? PartsSummary(item.Parts) : "Combine weapon strokes, terrain work, gathering and recovery on the same item.", edit);
+        return DetailCard("Item parts", has ? PartsSummary(item.Parts) : "Combine a weapon, its effects, an allied monster, terrain work or recovery.", edit);
     }
 
     private sealed record PartSprite(uint[] Pixels, bool FromGame);
@@ -66,6 +68,7 @@ public sealed partial class DatabaseWindow
             Read(Game.Items[ItemId.Hammer], 1, "stone"),
             Read(Game.Items[ItemId.BugNet], 1, "grass"),
             Read(Game.Items[Equipment.Sword], 1, "lightning"),
+            Read(Game.Items[ItemId.Ether], 1, "light"), Read(Game.Items[ItemId.Flute], 2, "grass"),
         };
     }
 
@@ -74,11 +77,12 @@ public sealed partial class DatabaseWindow
         var draft = item.Parts?.ForPlay() ?? new ItemParts();
         var sprites = await GameEngine.Run(PartSprites);
         var icons = sprites.Select(s => ItemEffectPreview.Texture(s.Pixels, 16, 16)).ToArray();
-        PartGroup art = draft.Stroke != ItemStroke.None ? PartGroup.Weapon : draft.Terrain != 0 ? PartGroup.Terrain :
+        PartGroup art = draft.Stroke != ItemStroke.None ? PartGroup.Weapon : draft.Summon != null ? PartGroup.Summon : draft.Terrain != 0 ? PartGroup.Terrain :
             draft.GatherRadius != 0 ? PartGroup.Tool : PartGroup.Practical;
         // (a picture of the game is put in the project only when its author asks for it: a project may be shared)
         bool useArt = !sprites[(int)art].FromGame && string.IsNullOrEmpty(item.Icon) && string.IsNullOrEmpty(item.Does);
         bool recover = draft.Hearts > 0 || draft.Magic > 0, ground = draft.Terrain != 0;
+        PartGroup? reveal = null;
         try
         {
             var window = new EventWindow($"{OwnItemName(item)} · Item parts",
@@ -113,7 +117,8 @@ public sealed partial class DatabaseWindow
                 bool added = group switch
                 {
                     PartGroup.Practical => recover, PartGroup.Combat => draft.Deflect && draft.Stroke != ItemStroke.None,
-                    PartGroup.Terrain => ground, PartGroup.Tool => draft.GatherRadius > 0, _ => draft.Stroke != ItemStroke.None,
+                    PartGroup.Terrain => ground, PartGroup.Tool => draft.GatherRadius > 0, PartGroup.Effects => draft.Flair != null,
+                    PartGroup.Summon => draft.Summon != null, _ => draft.Stroke != ItemStroke.None,
                 };
                 var label = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
                 label.Children.Add(new TextBlock { Text = group.ToString(), FontWeight = FontWeight.SemiBold });
@@ -128,6 +133,7 @@ public sealed partial class DatabaseWindow
                 add.Click += (_, _) =>
                 {
                     if (added) { sections[group == PartGroup.Combat ? PartGroup.Weapon : group].BringIntoView(); return; }
+                    bool firstPart = !draft.Any;
                     switch (group)
                     {
                         case PartGroup.Practical: recover = true; draft.Hearts = 1; break;
@@ -138,8 +144,11 @@ public sealed partial class DatabaseWindow
                         case PartGroup.Terrain: ground = true; draft.Terrain = ToolWork.Grass | ToolWork.Bushes; break;
                         case PartGroup.Tool: draft.GatherRadius = 28; break;
                         case PartGroup.Weapon: draft.Stroke = ItemStroke.Thrust; break;
+                        case PartGroup.Effects: draft.Flair = new ItemFlair { Element = item.Effect?.Element ?? "lightning" }; break;
+                        case PartGroup.Summon: draft.Summon = new ItemSummon { WhileEquipped = draft.Stroke != ItemStroke.None }; break;
                     }
-                    art = group;
+                    if (firstPart || group is not (PartGroup.Effects or PartGroup.Summon)) art = group;
+                    reveal = group == PartGroup.Combat ? PartGroup.Weapon : group;
                     win.Rebuild();
                 };
                 choices.Children.Add(add);
@@ -147,7 +156,7 @@ public sealed partial class DatabaseWindow
             var useSprite = new CheckBox { Name = "UsePartGameSprite",
                 Content = sprites[(int)art].FromGame ? "Use this game sprite in the inventory" : "Use this elemental sprite in the inventory", IsChecked = useArt };
             useSprite.IsCheckedChanged += (_, _) => useArt = useSprite.IsChecked == true;
-            var artChoice = new ComboBox { Name = "PartGameSprite", ItemsSource = new[] { "Potion", "Shield", "Hammer", "Net", "Sword" }, SelectedIndex = (int)art };
+            var artChoice = new ComboBox { Name = "PartGameSprite", ItemsSource = new[] { "Potion", "Shield", "Hammer", "Net", "Sword", "Medallion", "Flute" }, SelectedIndex = (int)art };
             artChoice.SelectionChanged += (_, _) =>
             {
                 if (artChoice.SelectedIndex < 0 || artChoice.SelectedIndex == (int)art) return;
@@ -157,6 +166,10 @@ public sealed partial class DatabaseWindow
             choices.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Icon(art), artChoice } });
             choices.Children.Add(useSprite);
             active.Children.Add(PartHeading("On use"));
+            if (draft.Summon != null)
+                SummonPart(Section(PartGroup.Summon, "Summon ally", "Summon", () => draft.Summon = null), draft.Summon);
+            if (draft.Flair != null)
+                FlairPart(Section(PartGroup.Effects, "Weapon effects", "Effects", () => draft.Flair = null), draft.Flair, item.Palette, draft.Stroke != ItemStroke.None);
             if (!string.IsNullOrEmpty(item.Does)) active.Children.Add(EventWindow.Note("Use action: " + OwnDoesWords(item)));
             if (!draft.Any && !ground && !recover) active.Children.Add(EventWindow.Note("Choose a part to add it to this item."));
 
@@ -195,6 +208,11 @@ public sealed partial class DatabaseWindow
                 var panel = Section(PartGroup.Practical, "Recovery", "Recovery", () => { recover = false; draft.Hearts = draft.Magic = 0; });
                 Number(panel, "Hearts", "Hearts restored", draft.Hearts, 0, 20, x => draft.Hearts = x);
                 Number(panel, "RestoreMagic", "Magic restored", draft.Magic, 0, 128, x => draft.Magic = x);
+            }
+            if (reveal is { } target && sections.TryGetValue(target, out var section))
+            {
+                reveal = null;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => section.BringIntoView(), Avalonia.Threading.DispatcherPriority.Loaded);
             }
             return layout;
 

@@ -96,12 +96,12 @@ internal sealed class ItemEffectDesigner
         shape.SelectionChanged += (_, _) => { if (shape.SelectedIndex >= 0 && (int)e.Shape != shape.SelectedIndex) { e.Shape = shapes[shape.SelectedIndex]; win.Rebuild(); } };
         left.Children.Add(Field("Form", shape));
 
-        void Number(string name, string label, int value, int min, int max, Action<int> set)
+        void Number(string name, string label, int value, int min, int max, Action<int> set, StackPanel panel = null)
         {
             var input = new NumericUpDown { Name = "Effect" + name, Minimum = min, Maximum = max, Increment = 1, Value = value,
                 FormatString = "0", Width = 100, HorizontalAlignment = HorizontalAlignment.Left };
             input.ValueChanged += (_, _) => { if (input.Value is decimal v) { set((int)Math.Clamp(v, min, max)); Changed(); } };
-            left.Children.Add(Field(label, input));
+            (panel ?? left).Children.Add(Field(label, input));
         }
         if (e.Shape == ItemCast.Hook)
             left.Children.Add(EventWindow.Note("The game’s hook pulls Link to hookable terrain and retrieves compatible pickups. Its reach and speed follow the native hook."));
@@ -196,7 +196,13 @@ internal sealed class ItemEffectDesigner
             c.IsCheckedChanged += (_, _) => { set(c.IsChecked == true); Changed(); };
             where.Children.Add(c);
         }
-        if (!e.NativeHook) Check(right, "Particles", "Particle trail", e.Particles, v => e.Particles = v);
+        if (!e.NativeHook)
+        {
+            Check(right, "Particles", "Particle trail", e.Particles, v => e.Particles = v);
+            Number("TrailLength", "Trail density", e.TrailLength, 1, 8, v => e.TrailLength = v, right);
+            Number("FrameTicks", "Frames per picture", e.AnimationFrames, 1, 16, v => e.AnimationFrames = v, right);
+            Check(right, "FaceTravel", "Turn right-facing sprite along its flight", e.FaceTravel, v => e.FaceTravel = v);
+        }
         if (e.Picture == CastPicture.Custom)
             Check(right, "SpriteColors", "Color the trail from this sprite", e.UseSpriteColors, v => e.UseSpriteColors = v);
         right.Children.Add(Header("On contact"));
