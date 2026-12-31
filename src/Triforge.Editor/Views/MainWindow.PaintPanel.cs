@@ -252,6 +252,7 @@ public sealed partial class MainWindow
                 BankStyle.SelectedIndex=previous.BankStyle.SelectedIndex;
                 Blends.IsChecked=previous.Blends.IsChecked;
                 _protect.IsChecked=previous._protect.IsChecked;
+                ClearSite.IsChecked=previous.ClearSite.IsChecked;KeepGround.IsChecked=previous.KeepGround.IsChecked;
                 AutoBridge.IsChecked=previous.AutoBridge.IsChecked;
                 _seed=previous._seed+(Shuffling?1:0);
             }
@@ -517,12 +518,56 @@ public sealed partial class MainWindow
             tools.Children.Remove(_count);
             ApplyButton.Foreground=Ui.GoldInk;
             DiscardDraft=ActionButton("Discard draft",ClearDraftContents);DiscardDraft.Name="DiscardDraft";
-            _placementFix=ActionButton("Allow replacing scenery",()=>{_protect.IsChecked=false;Refresh();});_placementFix.IsVisible=false;
+            _placementFix=ActionButton("Clear obstructions and retry",()=>{ClearSite.IsChecked=true;Refresh();});_placementFix.IsVisible=false;
             var footer=new StackPanel{Spacing=5,Children={_instant,_placementFix,DiscardDraft,_commitHint,new ScrollViewer{Content=_count,MaxHeight=96,
                 HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled},Row(cancel,ApplyButton)}};
             footer.Margin=new Thickness(0,8,0,0);
+            // Keep the library intact; the very same live tool controls sit in
+            // their own tab, not duplicates that can fall out of sync.
+            var options=new StackPanel{Spacing=5,Margin=new Thickness(0,0,6,0)};
+            var selectedControls=tools.Children.ToArray();
+            var keepLibrary=new HashSet<Control>{Material};
+            if(!BuildWorkspace&&!AreaGenerator)
+            {
+                if(_categories!=null)keepLibrary.Add(_categories);
+                if(_filter!=null)keepLibrary.Add(_filter);
+                if(_pin!=null)keepLibrary.Add(_pin);
+                foreach(var item in selectedControls.OfType<ScrollViewer>())if(item.Content==quick)keepLibrary.Add(item);
+                if(selectedControls.Length>0)keepLibrary.Add(selectedControls[0]); // Paint with heading
+            }
+            else if(selectedControls.Length>0)keepLibrary.Add(selectedControls[0]); // catalogue or generator title
+            keepLibrary.Add(sample);
+            // Frequently adjusted controls first (all maintain their existing
+            // visibility bindings as the active brush changes).
+            var frequent=new Control[]{_dimensions,_size,_amount,_density,BankStyle,HillTool,TerraceHeight,FallTool,CrossTool,AutoBridge,Blends,Refine};
+            options.Children.Add(Head("Tool options"));
+            foreach(var item in frequent)if(tools.Children.Remove(item))options.Children.Add(item);
+            foreach(var item in tools.Children.Where(c=>!keepLibrary.Contains(c)).ToArray()){tools.Children.Remove(item);options.Children.Add(item);}
+            var brushesTab=new ToggleButton{Name="BrushesTab",Content=BuildWorkspace?"Build library":"Brush library",IsChecked=true,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Center};
+            var settingsTab=new ToggleButton{Name="ToolOptionsTab",Content="Tool options",IsChecked=false,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Center};
+            var libraryScroll=new ScrollViewer{Name="BrushLibraryScroll",Content=tools,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+            var optionsScroll=new ScrollViewer{Name="ToolOptionsScroll",Content=options,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,IsVisible=false};
+            void Tab(bool settings)
+            {
+                brushesTab.IsChecked=!settings;settingsTab.IsChecked=settings;
+                libraryScroll.IsVisible=!settings;optionsScroll.IsVisible=settings;
+            }
+            brushesTab.Click+=(_,_)=>Tab(false);settingsTab.Click+=(_,_)=>Tab(true);
+            var opts=ActionButton("Tool options",()=>{_w._collapsed=false;_w.ArrangeWorkspace();Tab(true);});
+            opts.Name="PaintOptionsShortcut";
+            ToolTip.SetTip(opts,"Open the current brush settings, including water, width and density.");
+            bar.Children.Insert(Math.Min(4,bar.Children.Count),opts);
+            var tabs=new Grid{ColumnDefinitions=new ColumnDefinitions("*,*"),ColumnSpacing=4};
+            tabs.Children.Add(brushesTab);Grid.SetColumn(settingsTab,1);tabs.Children.Add(settingsTab);
+            var clearControls=new StackPanel{Spacing=3,Children={ClearSite,KeepGround}};
+            ToolTip.SetTip(KeepGround,"Recover the exact saved ground beneath cleared objects, or a nearby matching floor if the old stamp has no saved floor. Turn off to clear to plain ground. The actual terrain brush still paints its selected surface.");
+            KeepGround.IsCheckedChanged+=(_,_)=>{if(ClearSite.IsChecked==true)Refresh();};
+            var pinned=new StackPanel{Spacing=5,Children={tabs,clearControls}};
+            if(AreaGenerator)Tab(true);
+            // The pinned replacement policy is visible in both tabs. A toolbar
+            // shortcut gets the settings back even from canvas-first layout.
             return new Border { Padding=new Thickness(10),Background=Ui.Island,Child=new DockPanel {
-                Children={ Docked(footer,Dock.Bottom), new ScrollViewer { Content=tools,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled } }
+                Children={ Docked(pinned,Dock.Top),Docked(footer,Dock.Bottom), new Panel{Children={libraryScroll,optionsScroll}} }
             }};
         }
     }

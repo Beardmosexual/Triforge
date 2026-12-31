@@ -100,9 +100,9 @@ public sealed partial class MainWindow
         {
             if (Style == "Native field") { PlanNativeField(); return; }
             if(AutoTerrain) { PlanTerrain(); return; }
-            var t=_w.Painted;
+            var t=SourceMap;
             bool protect=_protect.IsChecked==true && !_w.UpperPainting;
-            var reserved=new HashSet<PixelPoint>();
+            var reserved=new HashSet<PixelPoint>(_clearingBlocked);
             if(!_w.UpperPainting && Style is not ("Dirt path" or "Local ground" or "Meadow"))reserved.UnionWith(ActorCells());
             bool scatter=CustomField && Style is "Grove" or "Meadow" or "Bushes & rocks";
             if(scatter && _propsOnMap==null)FindProps();
@@ -111,7 +111,7 @@ public sealed partial class MainWindow
                 _w.UpperOf(_w.OpenKey)[p.Y,p.X]<0;
             if(protect)
             {
-                if(_w._decor.Depth.TryGetValue(_w.DepthKey,out var old))
+                if(SourceMarks is {} old)
                     foreach(var (key,m) in old)
                     {
                         int x=key&65535,y=key>>16;
@@ -124,7 +124,7 @@ public sealed partial class MainWindow
             if(cells.Count==0)return;
             int density=(int)_density.Value;
             int left=cells.Min(p=>p.X),top=cells.Min(p=>p.Y);
-            var marks=_w._decor.Depth.GetValueOrDefault(_w.DepthKey);
+            var marks=SourceMarks;
             void Set(PixelPoint p,int tile,int foot=0,string terrain=null,string stamp=null)
             {
                 if(tile<0 || !Has(tile))return;
@@ -148,7 +148,7 @@ public sealed partial class MainWindow
                         floor with {Tile=id,Foot=0,Terrain="wild:plant",Under=floor.Tile,Detail=detail,Plant=type==1?9:tile==54?4:5};
                     return;
                 }
-                Output[p]=new(tile,foot,terrain,stamp,foot>0 && _ground.Contains(t[p.Y,p.X])?t[p.Y,p.X]:-1);
+                Output[p]=new(tile,foot,terrain,stamp,foot>0 && (_ground.Contains(t[p.Y,p.X]) || OpenSoil(t[p.Y,p.X]))?t[p.Y,p.X]:-1);
             }
             int Grass(int x,int y)
             {

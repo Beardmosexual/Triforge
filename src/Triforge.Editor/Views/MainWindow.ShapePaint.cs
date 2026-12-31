@@ -97,7 +97,7 @@ public sealed partial class MainWindow
             // New tile IDs become drawable only when Redraw reloads the expanded tileset.
             Apply(w.Output.Select(pair=>(pair.Key.X,pair.Key.Y,pair.Value.Tile)), deferPictures: snapshot != null);
             _painting=false;
-            EndStroke(snapshot,w.TerrainPictures.Count>0 || blend.Upper!=null,blend,clearSite:w.Style=="Structures",homes:homes,sky:w.PlannedSky);
+            EndStroke(snapshot,w.TerrainPictures.Count>0 || blend.Upper!=null,blend,clearSite:w.Style=="Structures" || w.ClearedBrushCells>0,homes:homes,sky:w.PlannedSky);
             if (snapshot != null) _drawn.Clear();
             if (snapshot != null || w.TerrainPictures.Count > 0 || blend.Upper!=null) await Redraw();
         }
@@ -247,6 +247,9 @@ public sealed partial class MainWindow
             if(inline) PaintPanel=BuildPaintPanel(tools,cancel);
             else
             {
+            tools.Children.Insert(0,KeepGround);tools.Children.Insert(0,ClearSite);
+            ToolTip.SetTip(KeepGround,"Recover underlying scenery ground; turn off to clear ordinary recovered floor to plain ground.");
+            KeepGround.IsCheckedChanged+=(_,_)=>{if(ClearSite.IsChecked==true)Refresh();};
             var left=new DockPanel { Width=288, Margin=new Thickness(0,0,12,0), Children={
                 Docked(new Border { Padding=new Thickness(0,12,0,0),Child=Row(cancel,ApplyButton) },Dock.Bottom),
                 new ScrollViewer { Content=tools,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled } } };
@@ -346,6 +349,8 @@ public sealed partial class MainWindow
             StructureSettings();
             FurnitureSettings();
             ScatterSettings();
+            ClearSite.IsVisible=!_room && !_w.UpperPainting && !AreaGenerator && !Polishing && !Cleaning && !Finishing;
+            KeepGround.IsVisible=ClearSite.IsVisible; KeepGround.IsEnabled=ClearSite.IsChecked==true;
             if(NativeBuild){_size.IsVisible=_dimensions.IsVisible=_density.IsVisible=_amount.IsVisible=false;Shape.IsEnabled=false;_note.Text="Place the complete footprint shown under the cursor.";_help.Text="Click to preview a building. Apply keeps it; Discard draft clears it.";}
             if(Inline) UpdatePaintPanel();
         }
@@ -443,6 +448,7 @@ public sealed partial class MainWindow
         private async Task RenderPreview(int gen)
         {
             ClearLotWarning();
+            ClearedBrushCells=0; _clearingBlocked.Clear();
             BlockedCells.Clear();PlacementReason=null;
             _trail.Clear();
             _extraTypes.Clear(); _wavePic=null; ApplyButton.IsEnabled=false; NewTiles.Clear(); TerrainPictures.Clear(); Extra.Clear(); Canopy.Clear(); _variants.Clear(); Output.Clear(); Batches=new(); Structural=false; _nativeApproxUsed=false; NativeSeamsBefore=NativeSeamsAfter=0;
@@ -540,15 +546,20 @@ public sealed partial class MainWindow
                     }
                     else if(!passage && (_mask.Count>0 || Refining))
                     {
-                        if(Polishing)PolishField();
-                        else PlanArea();
-                        if(!_w.UpperPainting)
+                        void PaintAreaNow()
                         {
-                            if(!Polishing && !AutoTerrain && _protect.IsChecked!=true)PlanTerrain(true);
-                            if(!Polishing)ResolveScenery();
-                            if(CustomField) ContactDetails();
-                            if(_trail.Count>0)PaintHills(_trail);
+                            if(Polishing)PolishField();
+                            else PlanArea();
+                            if(!_w.UpperPainting)
+                            {
+                                if(!Polishing && !AutoTerrain && _protect.IsChecked!=true)PlanTerrain(true);
+                                if(!Polishing && ClearSite.IsChecked!=true)ResolveScenery();
+                                if(CustomField) ContactDetails();
+                                if(_trail.Count>0)PaintHills(_trail);
+                            }
                         }
+                        if(ClearSite.IsChecked==true && !_w.UpperPainting && !Polishing) WithClearedBrush(PaintAreaNow);
+                        else PaintAreaNow();
                     }
                     if(!passage && CustomField)KeepCrossings();
                     if (_w.VanillaOnly && (NewTiles.Count > 0 || Extra.Count > 0 ||

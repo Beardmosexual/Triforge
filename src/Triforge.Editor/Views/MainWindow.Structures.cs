@@ -29,7 +29,7 @@ public sealed partial class MainWindow
         internal readonly ComboBox Storeys=Options("1 storey","2 storeys","3 storeys");
         internal readonly ComboBox RoofChoice=Options("Roof · local mix","Roof · red","Roof · blue","Roof · timber");
         internal readonly ComboBox EntryChoice=Options("Entrance · centre","Entrance · left","Entrance · right");
-        internal readonly CheckBox ClearSite=new(){Content="Clear site",IsChecked=false};
+        internal readonly CheckBox ClearSite=new(){Name="ClearBrushObstructions",Content="Clear obstructions",IsChecked=false};
         private StackPanel _townPanel;
         private string _structureStatus;
         private readonly List<Lot> _plots=new();
@@ -54,14 +54,14 @@ public sealed partial class MainWindow
                 Settings();
             };
             FinishChoice.SelectionChanged+=(_,_)=>Settings();
-            ClearSite.IsCheckedChanged+=(_,_)=>{if(Building)Refresh();};
-            ToolTip.SetTip(ClearSite,"Clear whole trees, brush and rocks from the lot and doorway. Turn off to keep existing scenery.");
+            ClearSite.IsCheckedChanged+=(_,_)=>{KeepGround.IsEnabled=ClearSite.IsChecked==true;Refresh();};
+            ToolTip.SetTip(ClearSite,"Clear complete scenery footprints to make room for the brush. Actors, starts, linked buildings and crossings stay protected.");
             MakeHomes.IsCheckedChanged+=(_,_)=>{ResidentOption();if(Building)Refresh();};
             People.IsCheckedChanged+=(_,_)=>{if(Building)Refresh();};
             ToolTip.SetTip(MakeHomes,"Make a furnished room per floor, linked stairs, and a return to each doorstep.");
             ToolTip.SetTip(Dedication,"Decor and atmosphere for newly furnished temples. No hostiles or traps.");
             Dedication.MaxDropDownHeight=300;
-            return _townPanel=new StackPanel {Spacing=6,Children={HouseTool,Storeys,FinishChoice,RoofChoice,EntryChoice,ClearSite,MakeHomes,Dedication,People,HomeControls()}};
+            return _townPanel=new StackPanel {Spacing=6,Children={HouseTool,Storeys,FinishChoice,RoofChoice,EntryChoice,MakeHomes,Dedication,People,HomeControls()}};
         }
         private void StructureSettings()
         {
@@ -242,7 +242,8 @@ public sealed partial class MainWindow
                     bool replacing=_known.GetValueOrDefault(p)?.Design!=null;
                     if(ClearSite.IsChecked==true && !replacing)
                     {
-                        if(!PrepareSite(p,site,natural,upper,blocked,p.Y==h.Front+1))return false;
+                        if(!PrepareSite(p,site,natural,upper,blocked,p.Y==h.Front+1 || KeepGround.IsChecked==true,replaceBrush:true))return Reject("A protected object or terrain feature occupies the site.");
+                        ClearToPlainGround(site);
                         m=site.Floors.GetValueOrDefault(p,m);
                     }
                     if(m.Stamp!=null)return false;

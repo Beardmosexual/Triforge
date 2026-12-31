@@ -93,7 +93,7 @@ public sealed partial class MainWindow
             var current=surfaces[terrainTag];
             bool protect=_protect.IsChecked==true;
             bool NativeSafe(PixelPoint p)=>!_w.VanillaOnly || (_w.NativeAuthoringTile(t[p.Y,p.X]) && SourceTop[p.Y,p.X]<0);
-            bool Paintable(PixelPoint p)=>(uint)p.X<_width&&(uint)p.Y<_height&&(terrainTag=="auto:path" || !events.Contains(p))&&NativeSafe(p)&&
+            bool Paintable(PixelPoint p)=>(uint)p.X<_width&&(uint)p.Y<_height&&!_clearingBlocked.Contains(p)&&(terrainTag=="auto:path" || !events.Contains(p))&&NativeSafe(p)&&
                 (!protect || current.Contains(p) || (!reserved.Contains(p) && _ground.Contains(t[p.Y,p.X])));
             var paint=erasing ? Output.Keys.Where(NativeSafe).ToHashSet() : (nativeMask??_mask).Where(Paintable).ToHashSet();
             if(_w.VanillaOnly && !erasing && nativeMask==null && terrainTag=="auto:path")

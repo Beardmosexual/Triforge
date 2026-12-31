@@ -140,9 +140,9 @@ public sealed partial class MainWindow
         }
         private bool OpenSurface(PixelPoint p)
         {
-            if(_w.UpperOf(_w.OpenKey)[p.Y,p.X]>=0)return false;
+            if(SourceTop[p.Y,p.X]>=0)return false;
             var m=SourceMarks?.GetValueOrDefault((p.Y<<16)|p.X);
-            return _ground.Contains(_w.Painted[p.Y,p.X]) || m?.Terrain=="auto:path" && m.Foot<=0;
+            return _ground.Contains(SourceMap[p.Y,p.X]) || m?.Terrain=="auto:path" && m.Foot<=0;
         }
         private void PlacementFeedback()
         {
@@ -167,7 +167,8 @@ public sealed partial class MainWindow
                 }
                 (CanvasMap.Overlay as IDisposable)?.Dispose();CanvasMap.Overlay=Bitmaps.From(overlay);_lotWarning=true;
             }
-            if(_placementFix!=null)_placementFix.IsVisible=PlacementReason!=null && _protect.IsChecked==true && ObjectBrush;
+            if(ClearedBrushCells>0 && Output.Count>0)_count.Text+=$"\n{ClearedBrushCells} old scenery cells cleared (same undo step).";
+            if(_placementFix!=null)_placementFix.IsVisible=PlacementReason!=null && ClearSite.IsChecked!=true && (ObjectBrush || AutoTerrain || Building);
             if(DiscardDraft!=null)DiscardDraft.IsEnabled=HasDraft || PlacementReason!=null;
             if(Inline)UpdatePaintPanel();
         }
