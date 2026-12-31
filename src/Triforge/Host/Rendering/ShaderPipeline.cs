@@ -138,6 +138,8 @@ public sealed partial class ShaderPipeline
     public void Draw(Texture2D picture, Rectangle dest, uint frame, int snesWidth, int snesHeight, HudLayer layer)
     {
         _began = Profiler.Begin();
+        if (_hd.OtherWorld && DrawOtherWorld(dest, frame, snesWidth, snesHeight, layer))
+            return;
         var size = DrawnSize(dest.Size, snesWidth, snesHeight);
         if (size == dest.Size)
         {
@@ -158,6 +160,22 @@ public sealed partial class ShaderPipeline
         if (hud != null)
             DrawHud(hud.Value, dest, _gd.Viewport.Width, _gd.Viewport.Height);
         Done("enlarged");
+    }
+
+    // The world as another view shows it (WorldView), the game's HUD and texts over it. False: it could not.
+    private bool DrawOtherWorld(Rectangle dest, uint frame, int snesWidth, int snesHeight, HudLayer layer)
+    {
+        (_frame, _ownWidth, _ownHeight, _snesWidth, _snesHeight) = (frame, snesWidth, snesHeight, snesWidth, snesHeight);
+        var hud = MakeHud(layer, dest.Width, dest.Height, new());
+        if (WorldView.Current?.Draw(Output, dest, snesHeight) != true)
+            return false;
+        _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+        _spriteBatch.Draw(_hd.Apart, dest, new Rectangle((_hd.Apart.Width - snesWidth) / 2, 0, snesWidth, snesHeight), Color.White);
+        _spriteBatch.End();
+        if (hud != null)
+            DrawHud(hud.Value, dest, _gd.Viewport.Width, _gd.Viewport.Height);
+        Done("another view of the world");
+        return true;
     }
 
     // (enlarged: shown larger once drawn; its HUD is left for then where nothing goes over it)

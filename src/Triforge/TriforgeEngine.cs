@@ -135,6 +135,7 @@ public sealed class TriforgeEngine : Game
         _pixel = new Texture2D(GraphicsDevice, 1, 1, false, SurfaceFormat.Color);
         _pixel.SetData(new[] { Color.White });
 
+        WorldView.Current = WorldView.Make?.Invoke(GraphicsDevice, Content);
         _hd = new HdLayers(GraphicsDevice, Content);
         _renderer = new FrameRenderer(GraphicsDevice, _hd);
         _renderer.Create(_display.SnesWidth, _display.SnesHeight, _runner.RenderFlags);

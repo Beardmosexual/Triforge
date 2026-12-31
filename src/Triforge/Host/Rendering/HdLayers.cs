@@ -57,6 +57,9 @@ public sealed class HdLayers
 
     /// <summary>The mods' drawings under the HUD (Game.Ui.Hud.AddUnder) go over this picture: it is the world, not a map.</summary>
     public bool UnderOn { get; private set; }
+    /// <summary>The world of this picture is another view's (<see cref="WorldView"/>): the game's own is made too, its HUD and texts apart.</summary>
+    public bool OtherWorld { get; private set; }
+
     /// <summary>An effect's scene in the options, another place than the one the mods know: they draw nothing over it.</summary>
     public bool IsPreview { get; init; }
     // Where the HUD is, for them: asked of the PPU only while they draw something (a mod that darkens the dungeons draws
@@ -106,7 +109,8 @@ public sealed class HdLayers
             _underLeft--;
         Mods.Choose(GameHost.PortAdditions && !IsPreview, !WorldMapArt.Drawn && !ZeldaRtl.DungeonMapShown, WorldMapArt.Drawn);
         var ppu = ZeldaRtl.Env.ppu;
-        ppu.hudApart = !IsPreview && !WorldMapArt.Drawn && Presentation.Hd.Lens.Wanted;
+        OtherWorld = !IsPreview && !WorldMapArt.Drawn && WorldView.Current is { Shows: true };
+        ppu.hudApart = !IsPreview && !WorldMapArt.Drawn && Presentation.Hd.Lens.Wanted || OtherWorld;
         ppu.enhCapture = NeedWater || NeedLightMap || IceOn || Mods.NeedScene;
         SpriteFires.Mark(ppu, NeedLightMap);
         ppu.extMixKept = WaterOn || Mods.AtWater;   // (the water is drawn over the picture: what is see-through goes over it)

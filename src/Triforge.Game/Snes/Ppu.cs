@@ -1345,18 +1345,24 @@ namespace Triforge.Snes
         /// graphics, the mods' tiles. False where nothing is known of the place. (The HD water: the shore goes on past
         /// the picture.)
         /// </summary>
-        public bool TileColorsAt(int layer, int wx, int wy, ushort[] colors)
+        public bool TileColorsAt(int layer, int wx, int wy, ushort[] colors) => TileColorsAt(layer, wx, wy, colors, out _);
+
+        /// <summary>The same, with the tilemap's word there (0x2000: over Link); a picture laid there: -1, over Link -2.</summary>
+        public bool TileColorsAt(int layer, int wx, int wy, ushort[] colors, out int entry)
         {
+            entry = -1;
             ExtBgTile mods = null;
             extBgTiles?[layer]?.TryGetValue(ExtBgKey(wx >> 3, wy >> 3), out mods);
             if (mods != null)
             {
                 mods.Pixels.CopyTo(colors, 0);
+                entry = mods.High ? -2 : -1;
                 return true;
             }
             if (layer == extLayer && extGroundTiles != null && extGroundTiles.TryGetValue(ExtBgKey(wx >> 3, wy >> 3), out var ground))
             {
                 ground.Pixels.CopyTo(colors, 0);
+                entry = ground.High ? -2 : -1;
                 return true;
             }
             var map = bgLayer[layer];
@@ -1388,6 +1394,7 @@ namespace Triforge.Snes
                 return true;
             }
             EntryColors(map, bank, tile, wx, wy, colors);
+            entry = tile;
             return true;
         }
 
