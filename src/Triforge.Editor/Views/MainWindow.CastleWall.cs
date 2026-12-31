@@ -1,61 +1,97 @@
+using Avalonia;
+
 namespace Triforge.Editor.Views;
 
 public sealed partial class MainWindow
 {
     internal sealed partial class ShapeWindow
     {
-        // A compact wall is a continuous contour over the cell grid. Sample
-        // the original castle's cream stone and face tiles to retain its palette.
-        // Connectivity is in project metadata, not baked into a fixed picture.
+        private sealed record CastleInnerCorner(int X,int Y,int Depth,int[] Panels);
+        private static readonly CastleInnerCorner[] CastleInnerCorners=
+        [
+            new(1,-1,2,[1529,1167,1534,1209]),
+            new(-1,-1,2,[1558,1134,1534,1208]),
+            new(1,1,4,[1179,1167,1173,1167,1168,1167,1160,1159]),
+            new(-1,1,4,[1131,1134,1122,1134,1113,1134,1163,1164]),
+        ];
+        // The smart brush paints the entire footprint of a native scale wall.
+        // Vertical runs have a two-tile face on either side and a blue core;
+        // horizontal runs have a two-tile rear and four-tile southern facade.
+        // A cell's distance from the nearest open edge picks the native panel.
         private uint[] SmartCastleWall(int kind,Func<int,int,PartCell> at)
         {
             bool Has(int x,int y)=>x==0 && y==0 || at(x,y).Kind==kind;
-            bool Inside(int x,int y)
+            int Edge(int dx,int dy,int max)
             {
-                int tx=x<0?-1:x>=16?1:0,ty=y<0?-1:y>=16?1:0;
-                if(!Has(tx,ty))return false;
-                x-=tx*16;y-=ty*16;
-                int side=x<2?-1:x>=14?1:0,vertical=y<2?-1:y>=14?1:0;
-                if(side==0 && vertical==0)return true;
-                if(vertical==0)return Has(tx+side,ty);
-                if(side==0)return Has(tx,ty+vertical);
-                return Has(tx+side,ty)&&Has(tx,ty+vertical)&&Has(tx+side,ty+vertical);
+                for(int i=1;i<=max;i++)if(!Has(dx*i,dy*i))return i-1;
+                return max;
             }
-            int Edge(int x,int y,int dx,int dy,int limit)
+            int west=Edge(-1,0,4),east=Edge(1,0,4),north=Edge(0,-1,4),south=Edge(0,1,6);
+            int[] w=[1102,1134],e=[1181,1167],n=[1531,1534],s=[1108,1116,1111,1163];
+            uint[] Native(int id)=>_masonry[(27,id)];
+            uint[] Key(uint[] art)
             {
-                for(int i=1;i<=limit;i++)if(!Inside(x+dx*i,y+dy*i))return i;
-                return limit+1;
+                var pixels=(uint[])art.Clone();uint grass=Native(52)[0];
+                for(int i=0;i<256;i++)if(pixels[i]==grass)pixels[i]=0;
+                return pixels;
             }
-            uint[] cap=_masonry[(27,1111)],face=_masonry[(27,1116)],roof=_masonry[(27,1135)];
-            uint Frequent(uint[] pixels,int from,int to)=>pixels.Skip(from).Take(to-from)
-                .Where(c=>c>>24>=128).GroupBy(c=>c).OrderByDescending(g=>g.Count()).FirstOrDefault()?.Key??Gem(0xa09878);
-            uint cream=Frequent(cap,0,128),stone=Frequent(face,32,240),slate=Frequent(roof,0,256);
-            uint outline=Shade(stone,54),rim=Shade(cream,118),trim=Shade(cream,79),shadow=Shade(stone,82);
+            // A missing quadrant has two connected cardinal neighbors and
+            // a diagonal wall cell. Reuse the exact native courtyard bevel
+            // across every affected panel, not merely the diagonal tile.
+            foreach(var corner in CastleInnerCorners)
+                for(int j=1;j<=corner.Depth;j++)for(int i=1;i<=2;i++)
+                {
+                    int hx=i*corner.X,hy=j*corner.Y;
+                    if(!Has(hx,hy) && Has(hx-corner.X,hy) && Has(hx,hy-corner.Y) &&
+                       Has(hx-corner.X,hy-corner.Y) &&
+                       !Has(hx+corner.X,hy) && !Has(hx,hy+corner.Y))
+                        return Key(Native(corner.Panels[(j-1)*2+i-1]));
+                }
+            // Exact native southern outside turns, taken from the same
+            // six-by-seven corner module used by the manual wide-wall kit.
+            if(south<4 && north>=2)
+            {
+                if(west<2 && east>=2)
+                    return Key(Native(RegionPart(74).IDs[(6-south)*6+west]));
+                if(east<2 && west>=2)
+                    return Key(Native(RegionPart(75).IDs[(6-south)*6+5-east]));
+            }
+            var edges=new List<(int dx,int dy,int dist,int extent,uint[] art)>();
+            if(west<2)edges.Add((-1,0,west,2,Native(w[west])));
+            if(east<2)edges.Add((1,0,east,2,Native(e[east])));
+            if(north<2)edges.Add((0,-1,north,2,Native(n[north])));
+            if(south<4)edges.Add((0,1,south,4,Native(s[south])));
+            if(edges.Count==0)
+            {
+                return Key(Native(1136));
+            }
+            if(edges.Count==1)return Key(edges[0].art);
+            // Adapt short or narrow walls and northern turns by mitering
+            // the native profiles at their nearest edge. Pixel-level miter
+            // lines give turns continuous stone rails rather than square seams.
             var result=new uint[256];
+            uint matte=Native(52)[0];
             for(int y=0;y<16;y++)for(int x=0;x<16;x++)
             {
-                if(!Inside(x,y))continue;
-                int down=Edge(x,y,0,1,5),up=Edge(x,y,0,-1,4),left=Edge(x,y,-1,0,4),right=Edge(x,y,1,0,4);
-                uint color;
-                if(down==1||up==1||left==1||right==1)color=outline;
-                else if(down<=5)
+                var best=edges[0];double cost=double.MaxValue;
+                foreach(var side in edges)
                 {
-                    color=down==5?rim:down==4?trim:down==2?shadow:stone;
-                    // A repeating original masonry face. Keep the bottom
-                    // edge unbroken when a vertical stroke continues south.
-                    if(down==3 && x%8==0)color=shadow;
+                    double d=(16*side.dist+(side.dx<0?x:side.dx>0?15-x:side.dy<0?y:15-y))/(double)side.extent;
+                    if(d<cost){cost=d;best=side;}
                 }
-                else if(up==2||left==2)color=stone;
-                else if(right==2)color=shadow;
-                else if(up==3||left==3||right==3)color=rim;
-                else
-                {
-                    color=slate;
-                    if((x+y)%8==0)color=Shade(color,95);
-                }
-                result[y*16+x]=color;
+                uint c=best.art[y*16+x];result[y*16+x]=c==matte?0:c;
             }
             return result;
+        }
+
+        // Build and Generate share this footprint convention. Rectangles
+        // retain a walkable interior, even for smaller requested sizes.
+        private static HashSet<PixelPoint> CastleWallRing(HashSet<PixelPoint> area,int thickness)
+        {
+            if(area.Count==0)return [];
+            int l=area.Min(p=>p.X),r=area.Max(p=>p.X),t=area.Min(p=>p.Y),b=area.Max(p=>p.Y);
+            int side=Math.Min(thickness,Math.Max(1,(r-l)/2)),face=Math.Min(thickness+2,Math.Max(1,(b-t)/2));
+            return area.Where(p=>p.X-l<side || r-p.X<side || p.Y-t<face || b-p.Y<face).ToHashSet();
         }
     }
 }

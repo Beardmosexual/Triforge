@@ -21,7 +21,14 @@ internal static partial class SelfTest
         var original=(int[,])w.OpenTiles.Clone();
         var unedited=w.DecorModel.ToJson();
         Image("tools");
-        w.OpenGenerator();var d=w.Shapes;
+        if(Environment.GetCommandLineArgs().Contains("--regional-generate"))
+        {
+            w.GenerateMode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump(w.WorkspaceSwitch);Wait();
+            Check(w.GeneratorButtons.TryGetValue("Castle",out var castleButton)&&castleButton.IsEnabled,"Castle is an explicit Generate gallery entry");
+            castleButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Wait();
+        }
+        else w.OpenGenerator();
+        var d=w.Shapes;
         void Ready()
         {
             Pump(d.Pending);
@@ -43,8 +50,8 @@ internal static partial class SelfTest
         }
         if(Environment.GetCommandLineArgs().Contains("--regional-generate"))
         {
-            Ready();d.RegionalGeneration.SelectedItem="Castle";d.RegionalAmount.Value=65;Ready();
-            Check(d.Output.Values.Any(m=>m.Piece?.Type==69) && d.Output.Values.Any(m=>m.Piece?.Type==70),"Castle compound fits a reserved clearing with full perimeter wings");
+            Ready();Check(d.RegionalGeneration.SelectedItem as string=="Castle" && d.RegionalAmount.Value==85,"Dedicated Castle generator selects fortress generation automatically");d.RegionalAmount.Value=65;Ready();
+            Check(d.Output.Values.Any(m=>m.Piece?.Type==69) && d.Output.Values.Any(m=>m.Piece?.Type==82),"Castle compound fits a reserved clearing with full-width smart-wall perimeter");
             var entrance=d.Output.First(k=>k.Value.Piece is {Type:69,Panel:1}).Key;
             var startPaving=new PixelPoint(entrance.X+4,entrance.Y+8);
             var paved=d.Output.Where(k=>k.Value.Piece?.Type==26).Select(k=>k.Key).ToHashSet();
@@ -58,7 +65,9 @@ internal static partial class SelfTest
             var pieces=Find(m=>m.Piece!=null);
             log("Castle types "+string.Join(" ",d.Output.Where(k=>k.Value.Piece!=null).GroupBy(k=>k.Value.Piece.Type).Select(g=>$"{g.Key}:{g.Count()}")));
             Check(pieces.Count>30 && d.Output.Values.Any(m=>m.Piece?.Type==69) && d.Output.Values.Any(m=>m.Piece?.Type==26),"Castle generator builds fortified keeps with paved courtyards from Build modules");
-            Check(!pieces.Contains(new(actor.X,actor.Y)) && !pieces.Contains(new(w.World.Start.X,w.World.Start.Y)),"Regional construction protects actors and start");
+            Check(new[]{new PixelPoint(actor.X,actor.Y),new PixelPoint(w.World.Start.X,w.World.Start.Y)}.All(p=>
+                !d.Output.TryGetValue(p,out var m) || m.Piece==null || m.Tile==m.Piece.Ground),
+                "Regional construction keeps actor and start walkable, including paving");
             Check(d.Output.Values.Where(m=>m.Piece?.Type==26).All(m=>m.Tile==m.Piece.Ground),"Generated castle paving remains walkable");
             Image("generated-castle");
             var signature=d.Output.Where(k=>k.Value.Piece!=null).ToDictionary(k=>k.Key,k=>k.Value.Piece);
@@ -83,7 +92,7 @@ internal static partial class SelfTest
             d.Close();Pump(action);reopen.Close();
             return;
         }
-        Ready();Image("generator");
+        Ready();Check(d.RegionalGeneration.SelectedIndex==1,"Expanded terrain includes regional scenery by default");d.RegionalGeneration.SelectedIndex=0;Ready();Image("generator");
         Check(d.Studio && d.Sliders.Count==28 && d.Locks.Count==7,"All controls available in the editor");
         Check(d.ApplyButton.IsEnabled && d.Output.Count>0,"First preview");
         Check(original.Cast<int>().SequenceEqual(w.OpenTiles.Cast<int>()) && w.DecorModel.ToJson()==unedited,"Preview does not edit the map");
@@ -112,7 +121,7 @@ internal static partial class SelfTest
         d.ShowSlopes.IsChecked=true;Ready();Check(growth.SetEquals(Plants()),"Ledge overlay preserves layout");
         w.FinishGenerator(false);Wait();
         Check(w.Shapes==null && original.Cast<int>().SequenceEqual(w.OpenTiles.Cast<int>()) && w.DecorModel.ToJson()==unedited,"Cancel discards every preview");
-        w.OpenGenerator();d=w.Shapes;Ready();
+        w.OpenGenerator();d=w.Shapes;d.RegionalGeneration.SelectedIndex=0;Ready();
         d.Sliders["Coverage"].Value=0;Ready();
         Check(d.Output.Count==0 && !d.ApplyButton.IsEnabled,"Zero coverage leaves the map alone");
         d.Sliders["Coverage"].Value=100;
@@ -165,7 +174,7 @@ internal static partial class SelfTest
         var reopened=new MainWindow(new GameDataChoice("Test","",assets)){Width=1400,Height=860};
         reopened.Show();Pump(reopened.Ready);Pump(reopened.Open(reopened.OpenNode));Wait();
         Check(applied.Cast<int>().SequenceEqual(reopened.OpenTiles.Cast<int>()) && marks==reopened.DecorModel.ToJson(),"Generated field and layers survive reopening");
-        reopened.OpenGenerator();d=reopened.Shapes;Ready();
+        reopened.OpenGenerator();d=reopened.Shapes;d.RegionalGeneration.SelectedIndex=0;Ready();
         var saved=reopened.DecorModel.Depth.Values.SelectMany(v=>v.Keys).ToHashSet();
         Check(d.Output.Keys.All(p=>!saved.Contains(p.X|(p.Y<<16))),"Existing saved features stay protected");
         reopened.FinishGenerator(false);reopened.Close();

@@ -9,7 +9,7 @@ public sealed partial class MainWindow
 {
     internal sealed partial class ShapeWindow
     {
-        internal readonly ComboBox RegionalGeneration=Options(["No regional pieces","Match biome",..RegionNames]);
+        internal readonly ComboBox RegionalGeneration=new(){ItemsSource=new[]{"No regional pieces","Match biome"}.Concat(RegionNames).ToArray(),SelectedIndex=1,HorizontalAlignment=HorizontalAlignment.Stretch,MaxDropDownHeight=350};
         internal readonly Slider RegionalAmount=new(){Minimum=0,Maximum=100,Value=55,TickFrequency=5,IsSnapToTickEnabled=true};
         private Control RegionalGenerationOptions(Action refresh)
         {
@@ -37,18 +37,32 @@ public sealed partial class MainWindow
             "Castle"=>26,"Village"=>33,"Eastern Ruins"=>38,"Dark World"=>60,_=>-1
         };
         private readonly record struct PlannedModule(int Kind,int X,int Y);
-        private static PlannedModule[] Compound(string region)
+        // Grand and compact layouts use the exact smart wall footprint
+        // renderer used by Build. Small fields fall back to a compact keep.
+        private static (int W,int H,int Side,int Rear,int Front,int Gate) FortressDimensions(int variant)=>variant switch
+        {
+            2=>(26,23,5,3,6,6),
+            1=>(22,18,3,2,4,4),
+            _=>(16,12,2,1,3,4)
+        };
+        private static PlannedModule[] Compound(string region,int variant=0)
         {
             var pieces=new List<PlannedModule>();
             if(region=="Castle")
             {
-                // A continuous fortress: an intact crenellated keep, side
-                // walls, two low front wall wings and an open central gate.
-                pieces.Add(new(69,2,0));
-                for(int y=5;y<9;y++){pieces.Add(new(28,0,y));pieces.Add(new(65,14,y));}
-                for(int x=0;x<6;x++)pieces.Add(new(70,x,9));
-                for(int x=10;x<16;x++)pieces.Add(new(70,x,9));
-                for(int y=8;y<12;y++)for(int x=6;x<10;x++)pieces.Add(new(26,x,y));
+                var (w,h,side,rear,front,gate)=FortressDimensions(variant);
+                int centre=w/2,gateL=centre-gate/2,gateR=gateL+gate;
+                // The perimeter is one connected contour, not individual
+                // unrelated facade stamps. Its only opening is the south gate.
+                for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+                {
+                    bool border=x<side || x>=w-side || y<rear || y>=h-front;
+                    if(border && !(y>=h-front && x>=gateL && x<gateR))
+                        pieces.Add(new(82,x,y));
+                }
+                pieces.Add(new(69,centre-6,rear));
+                for(int y=rear+8;y<h;y++)
+                    for(int x=gateL;x<gateR;x++)pieces.Add(new(26,x,y));
             }
             else if(region=="Eastern Ruins")
             {
@@ -58,20 +72,19 @@ public sealed partial class MainWindow
             }
             return pieces.ToArray();
         }
-
         // All generated modules go through the same art, panel and collision
         // rules as Build. A footprint is never clipped or split across maps.
         private int GenerateRegional(string region,int density,IEnumerable<PixelPoint> cells,
-            HashSet<PixelPoint> roads,HashSet<PixelPoint> reserved,bool compounds=true,WalkMap walk=null,PixelPoint? preferred=null)
+            HashSet<PixelPoint> roads,HashSet<PixelPoint> reserved,bool compounds=true,WalkMap walk=null,PixelPoint? preferred=null,int preferredVariant=0)
         {
             if(density<=0 || _masonry==null || string.IsNullOrEmpty(region))return 0;
             var area=cells.Where(InField).ToHashSet();
             var placements=new Dictionary<PixelPoint,PartCell>();
             var source=SourceMap;
             DecorBook.Mark Ground(PixelPoint p)=>RouteMark(p)??new(source[p.Y,p.X],0);
-            bool Available(PixelPoint p,bool road=false)
+            bool Available(PixelPoint p,bool road=false,bool walkable=false)
             {
-                if(!area.Contains(p)||reserved.Contains(p)||placements.ContainsKey(p))return false;
+                if(!area.Contains(p)||reserved.Contains(p)&&(!walkable||!_landings.Contains(p))||placements.ContainsKey(p))return false;
                 if(!road && roads.Contains(p))return false;
                 var m=Ground(p);
                 if(m.Piece!=null || m.Design!=null || m.Stamp!=null || m.Crossing!=null || m.Cascade!=null ||
@@ -90,7 +103,14 @@ public sealed partial class MainWindow
                     {
                         var p=new PixelPoint(start.X+module.X+x,start.Y+module.Y+y);
                         var panel=new PartCell(module.Kind,y*w+x+1);
-                        if(!Available(p) && (PieceSolid(panel) || !roads.Contains(p) || !Available(p,true)) || !staged.TryAdd(p,panel))return false;
+                        if(!Available(p,walkable:module.Kind==26) && (PieceSolid(panel) || !roads.Contains(p) || !Available(p,true,walkable:module.Kind==26)))
+                        {
+                            // Walkable paving may pass a protected actor or
+                            // existing route. Do not reject the entire castle.
+                            if(region=="Castle" && module.Kind==26)continue;
+                            return false;
+                        }
+                        if(!staged.TryAdd(p,panel))return false;
                     }
                 }
                 if(staged.Count==0)return false;
@@ -106,14 +126,31 @@ public sealed partial class MainWindow
             // Big architectural sites first, close enough to the route to
             // look intentional. In a small clearing use individual sections.
             var candidates=area.Where(p=>Available(p)).OrderBy(p=>Noise(p.X,p.Y,2611)).ToArray();
-            var layout=Compound(region);
             bool landmark=false;PixelPoint? landmarkSite=null;int gateX=7,gateY=12;
-            if(compounds && density>=30 && layout.Length>0)
+            if(compounds && density>=30)
             {
-                if(preferred is {} site && Place(site,layout,true)){landmark=true;landmarkSite=site;}
+                var variants=region=="Castle"?new[]{2,1,0}:new[]{0};
+                if(preferred is {} site && Place(site,Compound(region,preferredVariant),true))
+                {
+                    landmark=true;landmarkSite=site;
+                    if(region=="Castle"){var dim=FortressDimensions(preferredVariant);gateX=dim.W/2-1;gateY=dim.H;}
+                }
                 if(!landmark)
-                    foreach(var p in candidates.OrderBy(p=>Dist(new(p.X+6,p.Y+9))))
-                        if(Place(p,layout,true)){landmark=true;landmarkSite=p;break;}
+                    foreach(int variant in variants)
+                    {
+                        var layout=Compound(region,variant);
+                        if(layout.Length==0)continue;
+                        var dimensions=region=="Castle"?FortressDimensions(variant):(W:13,H:9,Side:0,Rear:0,Front:0,Gate:0);
+                        if(dimensions.W>_width || dimensions.H>_height)continue;
+                        foreach(var p in candidates.OrderBy(p=>Dist(new(p.X+dimensions.W/2,p.Y+dimensions.H))))
+                            if(Place(p,layout,true))
+                            {
+                                landmark=true;landmarkSite=p;
+                                if(region=="Castle"){gateX=dimensions.W/2-1;gateY=dimensions.H;}
+                                break;
+                            }
+                        if(landmark)break;
+                    }
             }
             if(region=="Castle" && !landmark && compounds)
             {
@@ -176,7 +213,7 @@ public sealed partial class MainWindow
             int paving=PavingKind(region);
             if(paving>=0)
                 foreach(var p in roads)
-                    if(Available(p,true))placements[p]=new(paving,1);
+                    if(Available(p,true,walkable:true))placements[p]=new(paving,1);
             foreach(var (p,part) in placements)
             {
                 var m=Ground(p);
@@ -192,24 +229,30 @@ public sealed partial class MainWindow
         {
             if(RegionalDensity<30)return;
             var region=GeneratorRegion(Climate.SelectedIndex);
-            int width=region=="Castle"?16:region=="Eastern Ruins"?13:0;
-            int height=region=="Castle"?12:9;
-            if(width==0)return;
-            foreach(var site in free.OrderBy(p=>Noise(p.X,p.Y,2693)))
+            if(region is not ("Castle" or "Eastern Ruins"))return;
+            foreach(int variant in region=="Castle"?new[]{2,1,0}:new[]{0})
             {
-                bool fits=true;
-                for(int y=-1;y<=height&&fits;y++)for(int x=-1;x<=width;x++)
-                    if(!free.Contains(new(site.X+x,site.Y+y))){fits=false;break;}
-                if(!fits)continue;
-                plan.RegionalSite=site;
-                foreach(var module in Compound(region))
+                var dim=region=="Castle"?FortressDimensions(variant):(W:13,H:9,Side:0,Rear:0,Front:0,Gate:0);
+                var layout=Compound(region,variant);
+                var solid=new List<PixelPoint>();
+                foreach(var module in layout)
                 {
                     var (w,h,_,_)=Footprint(module.Kind);
                     for(int j=0;j<h;j++)for(int i=0;i<w;i++)
-                        if(PieceSolid(new(module.Kind,j*w+i+1)))plan.RegionalWalls.Add(new(site.X+module.X+i,site.Y+module.Y+j));
+                        if(PieceSolid(new(module.Kind,j*w+i+1)))solid.Add(new(module.X+i,module.Y+j));
                 }
-                for(int y=-1;y<=height;y++)for(int x=-1;x<=width;x++)free.Remove(new(site.X+x,site.Y+y));
-                break;
+                foreach(var site in free.OrderBy(p=>Noise(p.X,p.Y,2693)))
+                {
+                    if(site.X<1 || site.Y<1 || site.X+dim.W>=_width || site.Y+dim.H>=_height)continue;
+                    // A player start or event may already live within the
+                    // courtyard. Reserve all available terrain, but require
+                    // every solid wall and keep panel to be genuinely clear.
+                    if(solid.Any(q=>!free.Contains(new(site.X+q.X,site.Y+q.Y))))continue;
+                    plan.RegionalSite=site;plan.RegionalCastleVariant=variant;
+                    foreach(var q in solid)plan.RegionalWalls.Add(new(site.X+q.X,site.Y+q.Y));
+                    for(int y=-1;y<=dim.H;y++)for(int x=-1;x<=dim.W;x++)free.Remove(new(site.X+x,site.Y+y));
+                    return;
+                }
             }
         }
         private void GenerateTerrainModules(Landscape plan)
@@ -223,7 +266,7 @@ public sealed partial class MainWindow
             roads.ExceptWith(plan.RouteCells.Where(p=>RouteMark(p)?.Crossing!=null));
             keep.ExceptWith(roads);
             keep.UnionWith(_landings);
-            GenerateRegional(GeneratorRegion(Climate.SelectedIndex),RegionalDensity,plan.Ground.Keys,roads,keep,true,new WalkMap(this),plan.RegionalSite);
+            GenerateRegional(GeneratorRegion(Climate.SelectedIndex),RegionalDensity,plan.Ground.Keys,roads,keep,true,new WalkMap(this),plan.RegionalSite,plan.RegionalCastleVariant);
         }
         private void GenerateWildModules()
         {

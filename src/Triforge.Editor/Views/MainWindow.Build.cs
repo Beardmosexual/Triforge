@@ -53,6 +53,7 @@ public sealed partial class MainWindow
             }
             foreach(var picker in new[]{Material,HouseTool,Storeys,RoofChoice,EntryChoice,FinishChoice,CrossTool})
                 picker.SelectionChanged+=(_,_)=>RefreshGhost();
+            _size.ValueChanged+=(_,_)=>{if(Building && IsWallNetwork(HouseTool.SelectedIndex))RefreshGhost();};
             var mode=new Button{Content="Buildings"};
             var kit=PiecesTab=new Button{Content="Pieces"};
             var editing=Head("Edit building");
@@ -148,6 +149,7 @@ public sealed partial class MainWindow
             {
                 _w._map.Ghost=_buildingGhost=PieceBitmap(tool,false);
                 var (w,h,x,y)=Footprint(tool);
+                if(IsWallNetwork(tool)){w=(int)_size.Value;h=w+2;x=w/2;y=h/2;}
                 _w._map.GhostRect=new Rect(-16*x,-16*y,16*w,16*h);
             }
             else if(_masonry!=null && tool is 0 or 1 or 2 or 3 or 8)

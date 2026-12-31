@@ -373,8 +373,10 @@ public sealed partial class MainWindow
                 bool sapling=Style=="Biome brush" && Species.SelectedIndex==31 && n==3;
                 foreach (var q in LineCells(_last,p))
                 {
-                    var r=new PixelRect(q.X-n/2,q.Y-n/2,n,n);
-                    for(int y=r.Y;y<r.Bottom;y++) for(int x=r.X;x<r.Right;x++) if(sapling || InEllipse(r,x,y)) Touch(x,y);
+                    bool castle=Building && IsWallNetwork(HouseTool.SelectedIndex);
+                    int h=castle?n+2:n;
+                    var r=new PixelRect(q.X-n/2,q.Y-h/2,n,h);
+                    for(int y=r.Y;y<r.Bottom;y++) for(int x=r.X;x<r.Right;x++) if(castle || sapling || InEllipse(r,x,y)) Touch(x,y);
                 }
             }
             else

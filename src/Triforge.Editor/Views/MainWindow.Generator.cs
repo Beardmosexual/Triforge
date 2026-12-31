@@ -14,13 +14,14 @@ public sealed partial class MainWindow
     // selection behind it. A preview never starts a stroke or writes a tile.
     private Control _generatorView;
     internal Task GeneratorCommit=Task.CompletedTask;
-    internal void OpenGenerator()
+    internal void OpenGenerator(string regional=null)
     {
-        if (VanillaOnly) { StartNativeField(); return; }
+        if (VanillaOnly) { if(regional!=null){_state.Text="Castle generation needs Expanded tile style. Switch Tiles to Expanded, then choose Castle.";return;} StartNativeField(); return; }
         if(!TerrainTools || Shapes!=null || EventsOn || UpperPainting || _painting || _picking ||
             _open?.Kind!=MapKind.Field || _worldBroken || !CanPaint || !GeneratorCommit.IsCompleted)return;
         if(_after || _typesView || _mirrorView){_state.Text="Return to the normal map view first.";return;}
         var w=Shapes=new ShapeWindow(this,true);
+        if(regional!=null){w.RegionalGeneration.SelectedItem=regional;w.RegionalAmount.Value=85;}
         var host=(Panel)Content;
         _generatorView=w.GeneratorView();
         _terrainTouched=false;
@@ -210,8 +211,8 @@ public sealed partial class MainWindow
         {
             _loadingStudio=true;
             var scroll=new StackPanel {Spacing=5,Margin=new Thickness(0,0,9,0)};
-            scroll.Children.Add(LayerOptions());
             scroll.Children.Add(RegionalGenerationOptions(StudioChange));
+            scroll.Children.Add(LayerOptions());
             foreach(string name in Sections)scroll.Children.Add(Section(name));
             var seedLock=new CheckBox{Content="Lock",FontSize=12,VerticalAlignment=VerticalAlignment.Center};
             WildSeed.ShowButtonSpinner=false;WildSeed.Width=95;
@@ -233,8 +234,10 @@ public sealed partial class MainWindow
                 _loadingStudio=false;StudioChange();
             });
             foreach(var b in new[]{all,defaults,unlock}){b.FontSize=12;b.Padding=new Thickness(9,5);}
+            var title=new TextBlock{Text=RegionalGeneration.SelectedItem as string=="Castle"?"Castle generator":"Terrain generator",Classes={"title"},FontSize=21};
+            RegionalGeneration.SelectionChanged+=(_,_)=>title.Text=RegionalGeneration.SelectedItem as string=="Castle"?"Castle generator":"Terrain generator";
             var header=new StackPanel{Spacing=5,Margin=new Thickness(0,0,8,8),Children={
-                new TextBlock{Text="Terrain generator",Classes={"title"},FontSize=21},DarkCollection,Climate,
+                title,DarkCollection,Climate,
                 Row(new TextBlock{Text="Seed",VerticalAlignment=VerticalAlignment.Center},WildSeed,next,seedLock),
                 Row(all,defaults,unlock)}};
             ApplyButton.Classes.Add("accent");

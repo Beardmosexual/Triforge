@@ -16,6 +16,7 @@ public sealed partial class MainWindow
             internal Dictionary<PixelPoint,int> Ground=new();
             internal HashSet<PixelPoint> ReplacementArea;
             internal PixelPoint? RegionalSite;
+            internal int RegionalCastleVariant;
             internal HashSet<PixelPoint> RegionalWalls=new();
             internal HashSet<PixelPoint> Water=new(),Paths=new();
             internal HashSet<PixelPoint> RouteCells=new();

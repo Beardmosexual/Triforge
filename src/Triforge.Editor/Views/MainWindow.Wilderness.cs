@@ -85,8 +85,8 @@ public sealed partial class MainWindow
                 _genPanel.Children.Add(new DockPanel{Children={Docked(label,Dock.Left),s}});
                 s.ValueChanged+=(_,_)=>{if(!_updating){Settings();Refresh();}};
             }
+            _genPanel.Children.Insert(2,RegionalGenerationOptions(()=>{if(!_updating)Refresh();}));
             _genPanel.Children.Add(LayerOptions());
-            _genPanel.Children.Add(RegionalGenerationOptions(()=>{if(!_updating)Refresh();}));
             _genPanel.Children.Add(Row(GenerateLand,Improve));
             _genPanel.Children.Add(Head("Refine selection"));
             _genPanel.Children.Add(Scope);

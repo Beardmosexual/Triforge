@@ -185,7 +185,7 @@ public sealed partial class MainWindow
             _detail=Dial(scenery,"Local detail","Detail",70);
             ToolTip.SetTip(_detail,"Group vegetation into glades, flower beds and rock outcrops in both worlds. Add fine relief to the terrain.");
             _scenery=Dial(scenery,"Scenery density","Scenery",58);
-            _regionalPieces=Dial(scenery,"Regional architecture & landmarks","RegionalPieces",0);
+            _regionalPieces=Dial(scenery,"Regional architecture & landmarks","RegionalPieces",40);
             ToolTip.SetTip(_regionalPieces,"Generate editable pieces from the regional Build catalogs. Roads and map borders stay connected.");
             scenery.Children.Add(FinePrint("Tree, plant, rock and verge densities scale with the overall setting. Vines are independent."));
             _trees=Dial(scenery,"Trees","Trees",100,0,200,5);

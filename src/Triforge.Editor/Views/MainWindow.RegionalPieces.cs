@@ -69,7 +69,7 @@ public sealed partial class MainWindow
             new("Castle","Northeast inner turn",27,5,5,[1163,1164,1158,1215,1183,1113,1134,1135,1167,1216,1122,1134,1135,1167,1218,1131,1134,1135,1167,1179,1102,1134,1135,1167,1181],true,true,"stamp"),
             new("Castle","Southwest inner turn",27,5,5,[1163,1163,1164,1158,1167,1111,1541,1134,1135,1167,1121,1122,1134,1135,1167,1108,1131,1156,1182,1183,894,1139,1140,1111,1547],true,true,"stamp"),
             new("Castle","Southeast inner turn",27,5,5,[1134,1135,1159,1163,1163,1134,1135,1167,1168,1111,1134,1135,1167,1173,1229,1156,1182,1183,1179,1108,1140,1111,1547,1217,240],true,true,"stamp"),
-            new("Castle","Smart castle wall",27,1,1,[1111,1116,1108,1134,1135,1167,1181],true,false,"wallnet"),
+            new("Castle","Smart castle wall",27,1,1,[1111,1116,1108,1134,1135,1136,1163,1167,1181,1531,1534,1208,1209,1182,1183,1113,1122,1131,1134,1159,1160,1163,1164,1167,1168,1173,1179,1208,1209,1529,1534,1558],true,false,"wallnet"),
         ];
         private static RegionalPart RegionPart(int kind)=>kind>=26 && kind<26+RegionalParts.Length?RegionalParts[kind-26]:null;
         internal static string[] RegionNames => RegionalParts.Select(p=>p.Group).Distinct().ToArray();

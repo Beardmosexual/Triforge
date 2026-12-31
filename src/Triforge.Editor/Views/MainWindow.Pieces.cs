@@ -68,15 +68,16 @@ public sealed partial class MainWindow
             var (w,h,_,_)=Footprint(k);
             if(sample && k is 15 or 16 or 17){w=6;h=4;}
             if(sample && k==20)w=3;
-            if(sample && (IsRegionalArea(k)||IsWallNetwork(k))){w=3;h=3;}
+            if(sample && IsRegionalArea(k)){w=3;h=3;}
+            if(IsWallNetwork(k)){w=sample?10:Math.Max(1,(int)_size.Value);h=sample?10:w+2;}
             if(sample && RegionPart(k)?.Mode=="strip"){if(w==1)w=3;else if(h==1)h=3;}
             var pixels=new uint[w*h*256];
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)
             {
-                if(sample && IsWallNetwork(k) && x>0 && y>0)continue;
+                if(sample && IsWallNetwork(k) && x>=5 && y>=7)continue;
                 var (fw,fh,_,_)=Footprint(k);
                 var panel=PieceArt(new(k,1+(y%fh)*fw+x%fw),(dx,dy)=>
-                    x+dx>=0 && x+dx<w && y+dy>=0 && y+dy<h && (!sample || !IsWallNetwork(k) || x+dx==0 || y+dy==0)?new(k):default);
+                    x+dx>=0 && x+dx<w && y+dy>=0 && y+dy<h && (!sample || !IsWallNetwork(k) || x+dx<5 || y+dy<7)?new(k):default);
                 for(int j=0;j<16;j++)Array.Copy(panel,16*j,pixels,((16*y+j)*w+x)*16,16);
             }
             return SpriteBitmap(pixels,w*16);
@@ -136,7 +137,7 @@ public sealed partial class MainWindow
                 if(parts.ContainsKey(new(p.X+i,p.Y)))redraw.Add(new(p.X+i,p.Y));
                 if(parts.ContainsKey(new(p.X,p.Y+i)))redraw.Add(new(p.X,p.Y+i));
             }
-            foreach(var p in touched)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)
+            foreach(var p in touched)for(int y=-6;y<=6;y++)for(int x=-4;x<=4;x++)
             {var q=new PixelPoint(p.X+x,p.Y+y);if(parts.TryGetValue(q,out var c) && IsWallNetwork(c.Kind))redraw.Add(q);}
             foreach(var p in redraw)
             {
