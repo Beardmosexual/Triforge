@@ -75,6 +75,7 @@ internal static partial class SelfTest
                     FindControl<TextBox>(db, "InventoryItemName").Text = names[index]; Settle();
                     var item = w.SpritesModel.More.OwnItems.Single(it => it.Name == names[index]);
                     ids.Add(item.Id);
+                    Click(FindControl<Button>(db, "AddRecipeCast"));
                     if (index == 4) db.TestEffectSprite = stripFile;
                     db.TestEffectDesigner = win =>
                     {
@@ -109,7 +110,7 @@ internal static partial class SelfTest
                     if (index == 0)
                     {
                         Pump(db.Undo()); Settle(); db.TestSelectOwnItem(ids[0]);
-                        Check(w.SpritesModel.More.OwnItems.Single(it => it.Id == ids[0]).Does != "effect", "one database Undo removes the accepted effect");
+                        Check(w.SpritesModel.More.OwnItems.Single(it => it.Id == ids[0]).Effect?.Element == ItemEffect.Preset(0).Element, "Undo restores the cast as it was before applying the preset");
                         Pump(db.Redo()); Settle(); db.TestSelectOwnItem(ids[0]); Settle();
                         Check(w.SpritesModel.More.OwnItems.Single(it => it.Id == ids[0]).Effect?.Element == "wind", "Redo restores the wind hook");
                         db.TestEffectDesigner = win =>
@@ -165,7 +166,7 @@ internal static partial class SelfTest
                 fresh.TestDatabaseWindow = db =>
                 {
                     db.Show(); db.TestSelectOwnItem(ids[0]); Settle();
-                    Check((string)FindControl<Button>(db, "DesignItemEffect").Content == "Edit elemental effect…" &&
+                    Check((string)FindControl<Button>(db, "DesignItemEffect").Content == "Expand cast editor…" &&
                         FindControl<NumericUpDown>(db, "InventoryMagicCost").Value == 3, "a fresh editor exposes the saved wind hook and magic cost directly on the item");
                     db.TestEffectDesigner = win =>
                     {
@@ -177,16 +178,11 @@ internal static partial class SelfTest
                     };
                     Click(FindControl<Button>(db, "DesignItemEffect"));
                     db.TestSelectOwnItem(partsId); Settle();
-                    db.TestItemParts = win =>
-                    {
-                        win.Show(); Settle();
-                        Check(FindControl<NumericUpDown>(win, "PartGatherRadius").Value == 34 &&
-                            FindControl<CheckBox>(win, "PartGroundRocks").IsChecked == true &&
-                            FindControl<CheckBox>(win, "UsePartGameSprite").IsChecked == false,
-                            "reopening the assembled item restores its editable parts and preserves its saved icon by default");
-                        win.TestCancel();
-                    };
-                    Click(FindControl<Button>(db, "EditItemParts")); Pump(db.PendingItemParts);
+                    Click(FindControl<Button>(db, "RecipeTool"));
+                    bool gather = FindControl<NumericUpDown>(db, "PartGatherRadius").Value == 34;
+                    Click(FindControl<Button>(db, "RecipeTerrain"));
+                    Check(gather && FindControl<CheckBox>(db, "PartGroundRocks").IsChecked == true && File.Exists(fresh.SpritesModel.More.OwnItems.Single(it => it.Id == partsId).Icon),
+                        "reopening the item restores editable parts and its explicitly selected inventory sprite");
                     db.Close();
                 };
                 Pump(fresh.EditDatabase("Items", 0)); Settle();

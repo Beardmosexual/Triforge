@@ -32,38 +32,31 @@ internal static partial class SelfTest
         w.TestDatabaseWindow = db =>
         {
             db.Show(); db.TestSelectOwnItem(id); Pump(Task.Delay(70));
-            db.TestItemParts = win =>
-            {
-                win.Show(); Pump(Task.Delay(70));
-                Click(Find<Button>(win, "AddItemPartSummon"));
-                Find<ComboBox>(win, "SummonMonster").SelectedItem = "Reed scout · project variant";
-                Find<TextBox>(win, "SummonName").Text = "Reedling";
-                Find<NumericUpDown>(win, "PartAllyHealth").Value = 6;
-                Find<NumericUpDown>(win, "PartAllyPower").Value = 5;
-                Find<NumericUpDown>(win, "PartAllyRest").Value = 30;
-                Find<NumericUpDown>(win, "PartAllyHover").Value = 4;
-                check((string)Find<ComboBox>(win, "SummonMonster").SelectedItem == "Reed scout · project variant", "the ally editor selects a real project variant");
-                Snap(win, Path.Combine(folder, "summon-ally.png"));
-                Click(Find<Button>(win, "AddItemPartEffects"));
-                Find<ComboBox>(win, "FlairElement").SelectedIndex = Array.FindIndex(ItemEffectArt.All, e => e.Id == "flowers");
-                Find<ComboBox>(win, "FlairRelease").SelectedIndex = (int)ItemBurst.Petals;
-                Find<ComboBox>(win, "FlairImpact").SelectedIndex = (int)ItemBurst.Shards;
-                Find<NumericUpDown>(win, "PartFlairFrames").Value = 22;
-                Find<NumericUpDown>(win, "PartFlairRadius").Value = 21;
-                Find<Button>(win, "ReplayWeaponEffects").BringIntoView();
-                Click(Find<Button>(win, "ReplayWeaponEffects")); Snap(win, Path.Combine(folder, "weapon-effects.png"));
-                check(win.TestOk() == null, "the editor accepts the independently rehearsed release and impact effects alongside a summon");
-            };
-            Click(Find<Button>(db, "EditItemParts")); Pump(db.PendingItemParts);
-            db.TestItemParts = win =>
-            {
-                win.Show(); Pump(Task.Delay(80));
-                Click(Find<Button>(win, "RemovePartSummon"));
-                Click(Find<Button>(win, "RemovePartEffects")); win.TestCancel();
-            };
-            Click(Find<Button>(db, "EditItemParts")); Pump(db.PendingItemParts);
-            check(w.SpritesModel.More.OwnItems.Single(i => i.Id == id).Parts is { Summon: not null, Flair: not null },
-                "canceling the removal of two parts preserves both abilities");
+            Click(Find<Button>(db, "AddRecipePart"));
+            Click(Find<Button>(db, "AddItemPartSummon"));
+            Find<ComboBox>(db, "SummonMonster").SelectedItem = "Reed scout · project variant";
+            Find<TextBox>(db, "SummonName").Text = "Reedling";
+            Find<NumericUpDown>(db, "PartAllyHealth").Value = 6;
+            Find<NumericUpDown>(db, "PartAllyPower").Value = 5;
+            Find<NumericUpDown>(db, "PartAllyRest").Value = 30;
+            Find<NumericUpDown>(db, "PartAllyHover").Value = 4;
+            check((string)Find<ComboBox>(db, "SummonMonster").SelectedItem == "Reed scout · project variant", "the ally editor selects a real project variant");
+            Snap(db, Path.Combine(folder, "summon-ally.png"));
+            Click(Find<Button>(db, "AddRecipePart"));
+            Click(Find<Button>(db, "AddItemPartEffects"));
+            Find<ComboBox>(db, "FlairElement").SelectedIndex = Array.FindIndex(ItemEffectArt.All, e => e.Id == "flowers");
+            Find<ComboBox>(db, "FlairRelease").SelectedIndex = (int)ItemBurst.Petals;
+            Find<ComboBox>(db, "FlairImpact").SelectedIndex = (int)ItemBurst.Shards;
+            Find<NumericUpDown>(db, "PartFlairFrames").Value = 22;
+            Find<NumericUpDown>(db, "PartFlairRadius").Value = 21;
+            Find<Button>(db, "ReplayWeaponEffects").BringIntoView();
+            Click(Find<Button>(db, "ReplayWeaponEffects")); Snap(db, Path.Combine(folder, "weapon-effects.png"));
+            db.Checkpoint();
+            Click(Find<Button>(db, "RemoveRecipeEffects"));
+            Click(Find<Button>(db, "RecipeSummon")); Click(Find<Button>(db, "RemoveRecipeSummon"));
+            Pump(db.Undo()); Pump(db.Undo()); db.TestSelectOwnItem(id);
+            check(w.SpritesModel.More.OwnItems.Single(i => i.Id == id).Parts is { Summon.Name: "Reedling", Flair.Frames: 22 },
+                "undoing the two removals restores both fully configured abilities");
             db.Accept();
         };
         Pump(w.EditDatabase("Items", 0));

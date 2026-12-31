@@ -10,6 +10,8 @@ namespace Triforge.Editor.Views;
 
 public sealed partial class DatabaseWindow
 {
+    private static readonly string[] AllyAbilityNames = ["Close strike", "Heavy blow", "Spark shot", "Frost burst", "Heal a friend"];
+
     private static ComboBox PartChoice(string id, IEnumerable<string> names, int index, Action<int> change)
     {
         var box = new ComboBox { Name = id, ItemsSource = names.ToArray(), SelectedIndex = index, HorizontalAlignment = HorizontalAlignment.Stretch };
@@ -17,7 +19,7 @@ public sealed partial class DatabaseWindow
         return box;
     }
 
-    private static void FlairPart(Panel panel, ItemFlair flair, ItemPalette palette, bool weapon)
+    private static void FlairPart(Panel panel, ItemFlair flair, ItemPalette palette, bool weapon, Action changed)
     {
         var preview = new ItemFlairPreview(flair, palette) { Name = "WeaponEffectsPreview", Height = 96 };
         var labels = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
@@ -31,24 +33,24 @@ public sealed partial class DatabaseWindow
         panel.Children.Add(replay);
         var elements = ItemEffectArt.All;
         panel.Children.Add(RowOf("Element colors", PartChoice("FlairElement", elements.Select(e => e.Name),
-            Array.FindIndex(elements, e => e.Id == flair.Element), i => { flair.Element = elements[i].Id; preview.Replay(); })));
+            Array.FindIndex(elements, e => e.Id == flair.Element), i => { flair.Element = elements[i].Id; preview.Replay(); changed(); })));
         var shapes = Enum.GetNames<ItemBurst>();
-        panel.Children.Add(RowOf("On use", PartChoice("FlairRelease", shapes, (int)flair.Release, i => { flair.Release = (ItemBurst)i; preview.Replay(); })));
-        panel.Children.Add(RowOf("On impact", PartChoice("FlairImpact", shapes, (int)flair.Impact, i => { flair.Impact = (ItemBurst)i; preview.Replay(); })));
+        panel.Children.Add(RowOf("On use", PartChoice("FlairRelease", shapes, (int)flair.Release, i => { flair.Release = (ItemBurst)i; preview.Replay(); changed(); })));
+        panel.Children.Add(RowOf("On impact", PartChoice("FlairImpact", shapes, (int)flair.Impact, i => { flair.Impact = (ItemBurst)i; preview.Replay(); changed(); })));
         Number(panel, "FlairRadius", "Radius (px)", flair.Radius, 6, 36, v => { flair.Radius = v; preview.Replay(); });
         Number(panel, "FlairFrames", "Duration (frames)", flair.Frames, 6, 48, v => { flair.Frames = v; preview.Replay(); });
         if (weapon) Number(panel, "Afterimages", "Swing afterimages", flair.Afterimages, 0, 6, v => flair.Afterimages = v);
         panel.Children.Add(EventWindow.Note("On use appears at Link’s hand. Impact appears at a melee hit, a cast endpoint, or where a game projectile ends."));
     }
 
-    private void SummonPart(Panel panel, ItemSummon ally)
+    private void SummonPart(Panel panel, ItemSummon ally, Action changed)
     {
         var options = _sprites.All.Concat(_sprites.Variants).Where(s => s.Kind == ActorKind.Enemy && Enum.IsDefined((EnemyId)s.Id))
             .OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
         int index = Array.FindIndex(options, s => s.Id == ally.Monster && s.Variant == ally.Variant);
         var figure = new StackPanel { MinHeight = 40 };
         var name = new TextBox { Name = "SummonName", Text = ally.Name, MaxLength = 24, Watermark = "Creature name" };
-        name.TextChanged += (_, _) => ally.Name = name.Text ?? "";
+        name.TextChanged += (_, _) => { ally.Name = name.Text ?? ""; changed(); };
         void ShowMonster(SpriteEntry s)
         {
             figure.Children.Clear();
@@ -62,14 +64,15 @@ public sealed partial class DatabaseWindow
             if (string.IsNullOrWhiteSpace(ally.Name) || index >= 0 && ally.Name == options[index].Name) name.Text = s.Name;
             (ally.Monster, ally.Variant, index) = (s.Id, s.Variant, i);
             ShowMonster(s);
+            changed();
         });
         choose.PlaceholderText = "Saved creature unavailable · choose a replacement";
         if (index >= 0) ShowMonster(options[index]);
         panel.Children.Add(RowOf("Creature", choose));
         panel.Children.Add(figure);
         panel.Children.Add(RowOf("Ally name", name));
-        panel.Children.Add(RowOf("Ability", PartChoice("SummonAbility", new[] { "Close strike", "Heavy blow", "Spark shot", "Frost burst", "Heal a friend" },
-            (int)ally.Ability, i => ally.Ability = (AllyAbility)i)));
+        panel.Children.Add(RowOf("Ability", PartChoice("SummonAbility", AllyAbilityNames,
+            (int)ally.Ability, i => { ally.Ability = (AllyAbility)i; changed(); })));
         Number(panel, "AllyHealth", "Health (hearts)", ally.Hearts, 1, 20, v => ally.Hearts = v);
         Number(panel, "AllyHover", "Hover height (px)", ally.Hover, 0, 20, v => ally.Hover = v);
         Number(panel, "AllyPower", "Hit or healing power", ally.Power, 1, 32, v => ally.Power = v);

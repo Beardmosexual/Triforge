@@ -1264,7 +1264,7 @@ public sealed partial class MainWindow : Window
         w.UseProps(_props);
         BindBook();
         w.PickInventorySprite = PickItemArtwork;
-        w.TryInventoryItem = id => TryInventoryItem(id, () => w.IsVisible || w.Ok);
+        w.TryInventoryItem = TryInventoryItem;
         w.EditInventoryCommands = EditItemCommands;
         // the project's name (a game data alone has none: it is not made a project here)
         w.EditCommon = async () => { await EditCommonEvents(w); BindBook(); };
