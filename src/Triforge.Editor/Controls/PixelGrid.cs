@@ -78,6 +78,9 @@ public class PixelGrid : Control
 
     /// <summary>The right button pressed is a press of its own (RPG Maker's: it takes what is under it), not a menu.</summary>
     public bool RightPicks { get; set; }
+    // A stationary right click is a menu; a right drag samples only when the map allows it.
+    private PixelPoint? _rightStart;
+    private Point _rightAt;
     /// <summary>The keys held at the mouse's last press or move (Alt: the pipette, Shift: a straight line...).</summary>
     public KeyModifiers Modifiers { get; private set; }
     /// <summary>The cell under the mouse (null: outside the picture).</summary>
@@ -433,6 +436,10 @@ public class PixelGrid : Control
 
     private void Moved(PixelPoint? c)
     {
+        if (_rightStart is { } start && RightPicks && c is { } end && end != start)
+        {
+            _rightStart = null; _pressed = true; CellPressed?.Invoke(start, true);
+        }
         if (c == _hover) { InvalidateVisual(); return; }
         _lastPlaced=null;
         _hover = c;
@@ -444,7 +451,7 @@ public class PixelGrid : Control
     protected override void OnPointerExited(PointerEventArgs e)
     {
         base.OnPointerExited(e);
-        if (_pressed || _panning) return;
+        if (_pressed || _panning || _rightStart != null) return;
         _hover = null;
         HoverChanged?.Invoke(null);
         InvalidateVisual();
@@ -500,12 +507,13 @@ public class PixelGrid : Control
                 InvalidateVisual();
                 return true;
             }
-            if (_pressed || _swallow || _panning) return true;
+            if (_pressed || _swallow || _panning || _rightStart != null) return true;
             bool pick = RightPicks || PaintDraft != null;
-            if (button == MouseButton.Right && !pick)
+            if (button == MouseButton.Right && PaintDraft == null)
             {
-                if (CellAt(p) is { } rc) { _hover = rc; ContextAt?.Invoke(rc, p); }
-                return false;
+                if (CellAt(p) is not { } rc) return false;
+                _rightStart = _hover = rc; _rightAt = p;
+                return true;
             }
             if (button != MouseButton.Left && !(button == MouseButton.Right && pick)) return false;
         }
@@ -541,6 +549,14 @@ public class PixelGrid : Control
             }
             InvalidateVisual();
             return;
+        }
+        if (_rightStart is { } start)
+        {
+            if (anyDown) return;
+            _rightStart = null;
+            if (RightPicks && c is { } end && end != start) { CellPressed?.Invoke(start,true); CellReleased?.Invoke(end); }
+            else ContextAt?.Invoke(start, _rightAt);
+            InvalidateVisual(); return;
         }
         if (_swallow) { if (!anyDown) _swallow = false; return; }
         if (!_pressed) return;

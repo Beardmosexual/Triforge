@@ -301,7 +301,7 @@ public sealed partial class MainWindow
         })
         {
             var b = tool == PaintTool.Select
-                ? Toggle(Labeled(icon, "Inspect", "S"), tip, InspectMode)
+                ? Toggle(Labeled(icon, "Select", "S"), tip, InspectMode)
                 : Toggle(Ui.Icon(icon, 17), tip, () => SetTool(tool));
             b.IsChecked = tool == _tool;
             Avalonia.Automation.AutomationProperties.SetName(b, tip.Split(':')[0]);
@@ -422,20 +422,30 @@ public sealed partial class MainWindow
         var left = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
-            Children = { _where, Sep(), _cell, Sep(), _statusLayer, _statusBrush, Sep(), _story, _spriteCount, _state },
+            Children = { _where, Sep(), _cell, Sep(), _statusLayer, _statusBrush, Sep(), _story, _spriteCount },
         };
         _eventInfo.FontSize = 11.5;
         _eventInfo.Foreground = Ui.Muted;
         _eventInfo.TextWrapping = TextWrapping.NoWrap;
         _eventInfo.TextTrimming = TextTrimming.CharacterEllipsis;
-        var hint = new Border { Child = _eventInfo, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+        var hint = new Border { Child = _eventInfo, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center, ClipToBounds=true };
+        _state.TextWrapping=TextWrapping.NoWrap;
+        _state.TextTrimming=TextTrimming.CharacterEllipsis;
+        _state.ClipToBounds=true;
+        _eventInfo.PropertyChanged+=(_,e)=>{if(e.Property==TextBlock.TextProperty)ToolTip.SetTip(hint,_eventInfo.Text);};
+        _state.PropertyChanged+=(_,e)=>{if(e.Property==TextBlock.TextProperty)ToolTip.SetTip(_state,_state.Text);};
         _zoomText.Foreground = Ui.Muted;
         _zoomText.FontWeight = FontWeight.SemiBold;
         _zoomText.FontSize = 12;
-        var bar = new DockPanel { Height = 28, Margin = new Thickness(10, 0) };
-        bar.Children.Add(Docked(_zoomText, Dock.Right));
-        bar.Children.Add(Docked(left, Dock.Left));
-        bar.Children.Add(hint);
+        var metadata = new ScrollViewer{Content=left, HorizontalScrollBarVisibility=ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility=ScrollBarVisibility.Disabled, ClipToBounds=true};
+        var bar = new Grid { Name="EditorStatusBar", Height=28, Margin=new Thickness(10,0),
+            ColumnDefinitions=new ColumnDefinitions("Auto,2*,3*,Auto"), ColumnSpacing=8, ClipToBounds=true };
+        bar.SizeChanged+=(_,e)=>metadata.MaxWidth=Math.Max(150,e.NewSize.Width*.52);
+        bar.Children.Add(metadata);
+        Grid.SetColumn(_state,1);bar.Children.Add(_state);
+        Grid.SetColumn(hint,2);bar.Children.Add(hint);
+        Grid.SetColumn(_zoomText,3);bar.Children.Add(_zoomText);
         return new Border { Background = Ui.Island, Child = bar };
     }
 
@@ -508,6 +518,7 @@ public sealed partial class MainWindow
     private void ShowLayerButtons()
     {
         _map.RightPicks = !EventsOn && !InRoomObjects && _tool != PaintTool.Select;
+        UpdateQuickPlacementBar();
         _roomShortcuts.IsVisible = InRoomObjects && !EventsOn;
         _paletteTitle.IsVisible = !_roomShortcuts.IsVisible;
         foreach (var (k, b) in _layerButtons)

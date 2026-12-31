@@ -336,6 +336,49 @@ public sealed partial class MainWindow
             if(_w.Shapes==this) _w.UpdateHint();
         }
 
+        // Small samples use the selected map's actual tile art. Only the fallback
+        // symbol is used for procedural brushes without a reliable native sample.
+        private Control PaintThumbnail(string style, Control fallback)
+        {
+            int[,] stamp=null;
+            if(_objects.TryGetValue(style,out var known))stamp=known;
+            else if(style=="Grove")stamp=_trees.FirstOrDefault();
+            else if(style=="Bushes & rocks")stamp=_shrubs.FirstOrDefault();
+            else if(style is "Dirt path" && Has(198))stamp=new[,]{{159,198},{198,165}};
+            else if(style is "Lake" or "Water only" && _water.Length>0)
+            {
+                int water=_water.Contains(717)?717:_water[0];
+                stamp=new[,]{{water}};
+            }
+            else if(style is "Cliff" or "Hills & ramps")
+                stamp=_w._openPicture.Objects.FirstOrDefault(o=>o.Kind=="Ledges & cliffs"&&o.Stamp.Length<=25)?.Stamp;
+            else if(style=="Structures")
+                stamp=_w._openPicture.Objects.FirstOrDefault(o=>o.Kind=="Buildings & doors"&&o.Stamp.Length<=36)?.Stamp;
+            else if(style=="Meadow"&&_grass.Length>0)stamp=new[,]{{_grass[0]}};
+            else if(style=="Local ground")stamp=new[,]{{_base}};
+            else if(style is "3 x 3 terrain" or "Tile pattern")stamp=_w._brush;
+            if(stamp==null||stamp.Length==0||stamp.Length>64||!stamp.Cast<int>().Any(Has))return fallback;
+            int w=stamp.GetLength(1),h=stamp.GetLength(0);var pic=new Picture(w*16,h*16);
+            for(int y=0;y<h;y++)for(int x=0;x<w;x++)
+                if(_w._openPicture.TilePictures.TryGetValue(stamp[y,x],out var art))GameEngine.Blit(pic,art,x*16,y*16);
+            return new Border{Height=32,Child=Fitted(Bitmaps.From(pic),pic.Width,pic.Height,32),HorizontalAlignment=HorizontalAlignment.Center};
+        }
+        private static string PaintBrushHint(string style)=>style switch
+        {
+            "Dirt path"=>"Draw a connected trail. Use Freehand for curves, Rectangle for yards; widening keeps connected corners.",
+            "Lake"=>"Draw the shape of a pond or lake. Leave space for its banks and check event conflicts.",
+            "Cliff"=>"Paint a rocky ledge. Use a broad shape with space for its face and corners.",
+            "Grove"=>"Scatter complete trees. Increase spacing to leave walkable gaps.",
+            "Meadow"=>"Paint grass and small details using the map's native look.",
+            "Hills & ramps"=>"Raise or lower levels, draw terraces, or connect height with a ramp.",
+            "Structures"=>"Choose a building and use the footprint preview. Keep the entrance clear.",
+            "Bridges & tunnels"=>"Draw crossings between accessible approaches.",
+            "Local ground"=>"Restore or vary the map's own ground.",
+            "Tile pattern"=>"Repeat the sampled tiles as a pattern.",
+            "3 x 3 terrain"=>"Extend a sampled terrain family, preserving edges and inward corners.",
+            _=>style+" - choose Freehand, Rectangle or Ellipse where available. Hover the map for the active brush instructions."
+        };
+
         private Control BuildPaintPanel(StackPanel tools,Button cancel)
         {
             var quick=new Grid { ColumnDefinitions=new("*,*,*"),RowDefinitions=new("Auto,Auto,Auto,Auto,Auto,Auto") };
@@ -348,11 +391,11 @@ public sealed partial class MainWindow
                 _tints[style]=active=>tint.Color=Color.Parse(active?"#34202a":color);
                 var b=new ToggleButton { HorizontalAlignment=HorizontalAlignment.Stretch,
                     HorizontalContentAlignment=HorizontalAlignment.Center,Margin=new Thickness(2),Padding=new Thickness(2,5),
-                    Content=new StackPanel { Spacing=2,Children={symbol,new TextBlock { Text=caption,FontSize=12,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,MaxWidth=82,HorizontalAlignment=HorizontalAlignment.Center }}} };
+                    Content=new StackPanel { Spacing=2,Children={PaintThumbnail(style,symbol),new TextBlock { Text=caption,FontSize=12,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,MaxWidth=82,HorizontalAlignment=HorizontalAlignment.Center }}} };
                 while(quick.RowDefinitions.Count<=_quick.Count/3)quick.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
                 Grid.SetColumn(b,_quick.Count%3);
                 Grid.SetRow(b,_quick.Count/3);
-                ToolTip.SetTip(b,style);
+                ToolTip.SetTip(b,PaintBrushHint(style));
                 b.Click+=(_,_)=>PickBrush(style);
                 _quick.Add(style,b);
                 quick.Children.Add(b);

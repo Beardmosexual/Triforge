@@ -688,11 +688,12 @@ public sealed partial class MainWindow
             if (_events.FirstOrDefault(e => e.X == ec.X && e.Y == ec.Y && e.Source != null) is { } there)
             {
                 ChooseOnly(there);
+                if (!_repeatPlacement) SetTool(PaintTool.Select);
                 _state.Text = $"{there.Title} is here: a double click opens it.";
                 return;
             }
             _routed = 'p';
-            _ = Put(_placing, c);
+            _ = PutFromTool(_placing, c);
             return;
         }
         if (room && ActiveGroup != null) { StartGroup(c); return; }

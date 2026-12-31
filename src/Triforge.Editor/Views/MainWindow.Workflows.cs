@@ -86,7 +86,9 @@ public sealed partial class MainWindow
         ToolTip.SetTip(LibraryLayout,"Show tools and settings together at the side");
         ToolTip.SetTip(CanvasLayout,"More room for the map: your brushes in a bar below it");
         var line=new Border{Width=1,Background=Ui.Line,Margin=new Thickness(4,4,10,4)};
-        var bar=new DockPanel{Margin=new Thickness(0,4,10,4),Children={Docked(line,Dock.Left),_modesRow}};
+        var modeAndPlacement=new WrapPanel{ItemSpacing=12,LineSpacing=4,VerticalAlignment=VerticalAlignment.Center,
+            Children={_modesRow,QuickPlacementBar()}};
+        var bar=new DockPanel{Margin=new Thickness(0,4,10,4),Children={Docked(line,Dock.Left),modeAndPlacement}};
         ArrangeWorkspace();
         return bar;
     }
@@ -174,6 +176,7 @@ public sealed partial class MainWindow
 
     private void ArrangeWorkspace()
     {
+        UpdateQuickPlacementBar();
         bool paint=Shapes is {Inline:true};
         if ((paint || GeneratorsOpen) && InspectorVisible) HideInspector(false);
         StampMode.IsChecked=!paint && !GeneratorsOpen;

@@ -921,6 +921,7 @@ public sealed partial class MainWindow : Window
     public void SetTool(PaintTool t)
     {
         if (_open != null && !CanUseTool(t)) return;
+        if (t == PaintTool.Select) { _placing = null; _brushPiece = null; _templateBrush = null; ActiveGroup = null; }
         if (t != PaintTool.Pencil || _brushPiece != null || _placing != null || _templateBrush != null || _doorBrush) ActiveGroup = null;
         if (t is PaintTool.Rectangle or PaintTool.Ellipse or PaintTool.Fill or PaintTool.Eraser or PaintTool.Terrain or PaintTool.Surface) _placing = null;
         if (t != PaintTool.Select && _band != null) { _band = null; _map.Band = null; }
@@ -948,6 +949,7 @@ public sealed partial class MainWindow : Window
         UpdateBrushHint();
         UpdateGhost();
         UpdateCursor();
+        UpdateQuickPlacementBar();
     }
 
     public void SetZoom(int z) => SetScale(Math.Clamp(z, 1, 8));
