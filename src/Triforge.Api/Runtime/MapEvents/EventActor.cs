@@ -267,18 +267,18 @@ internal sealed class EventActorType : ModSpriteType
         }
         f ??= SpritePlacementArt.Reference(type, Game.World.IsIndoors)?.Frame;
         if (f == null) return;
-        if (st.FieldFigure && (FigureVariant(st, type)?.Look ?? Game.Sprites[type].Look) is DatabaseLook look
-            && look.DrawPose(s, 2, $"{f.Graphics}:{f.Direction}", st.Z)) return;
-        ModImage image = st.FieldFigure ? FigureImage(s, st, type, f) : f.Image;
         // a text box open: drawn as the game's sprites are, under the box (in front of Link it would cover the box)
+        bool boxed = Game.Memory.main_module_index == 0x0e;
+        int foot = s.Y + st.Priority switch { (int)EventPriority.Below => -64, (int)EventPriority.Above => 96, _ => 16 };
+        if (st.FieldFigure && (FigureVariant(st, type)?.Look ?? Game.Sprites[type].Look) is DatabaseLook look
+            && (look.DrawWay(s, 2, (Facing)st.Facing, st.Walking || st.JumpT > 0 ? st.Step : st.Stepping ? st.Step / 2 : 0, st.Z, boxed ? null : foot)
+                || look.DrawPose(s, 2, $"{f.Graphics}:{f.Direction}", st.Z, boxed ? null : foot))) return;
+        ModImage image = st.FieldFigure ? FigureImage(s, st, type, f) : f.Image;
         int x = s.X - f.OriginX, y = s.Y - f.OriginY - st.Z;
-        if (Game.Memory.main_module_index == 0x0e)
+        if (boxed)
             Game.Graphics.DrawWorld(image, 0, x, y - s.Z, 2, f.Mirrored);
         else
-        {
-            int foot = st.Priority switch { (int)EventPriority.Below => -64, (int)EventPriority.Above => 96, _ => 16 };
-            Game.Graphics.DrawWorldStanding(image, 0, x, y, s.Y + foot, 2, f.Mirrored);
-        }
+            Game.Graphics.DrawWorldStanding(image, 0, x, y, foot, 2, f.Mirrored);
     }
 
     private static SpriteVariant FigureVariant(State st, SpriteId type) =>

@@ -31,5 +31,7 @@
     <InternalsVisibleTo Include="Triforge" />
     <!-- the map editor: the game texts read and written as the game decodes and encodes them -->
     <InternalsVisibleTo Include="TriforgeEditor" />
+    <!-- the GD Editor's MCP server (tools/GdeMcp): the project's books, as the editor reads them -->
+    <InternalsVisibleTo Include="gde-mcp" />
   </ItemGroup>
 </Project>
