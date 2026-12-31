@@ -64,7 +64,7 @@ public sealed partial class MainWindow
             if(_trees.Count>0)_styles.Add("Grove");
             if(_grass.Length>=2)_styles.Add("Meadow");
             if(!_w.UpperPainting || new[]{158,159,380,169,198,377,173,165,172}.All(Has)) _styles.Add("Dirt path");
-            if(CustomField && _w._decor.Depth.TryGetValue(_w.DepthKey,out var previous) &&
+            if((CustomField || _w.VanillaOnly) && _w._decor.Depth.TryGetValue(_w.DepthKey,out var previous) &&
                previous.Values.Any(m=>m.Terrain is "auto:lake" or "auto:cliff" or "auto:path"))_styles.Add("Polish field");
             if(_shrubs.Count>0)_styles.Add("Bushes & rocks");
             if(_water.Contains(717))_styles.Add("Water only");
@@ -83,7 +83,7 @@ public sealed partial class MainWindow
                 var nativeHouse=new int[6,6];var sourceHouse=_w._maps.Tiles(0x2c,MapCatalog.IsLarge(0x2c));
                 for(int y=0;y<6;y++)for(int x=0;x<6;x++)nativeHouse[y,x]=sourceHouse[11+y,9+x];
                 if(_w.AllowedBrush(nativeHouse) && nativeHouse.Cast<int>().All(Has))
-                {_objects["Buildings & doors - Link's House"]=nativeHouse;_styles.Add("Buildings & doors - Link's House");}
+                {_objects["Buildings & doors - Link's House"]=nativeHouse;_styles.Add("Buildings & doors - Link's House");_objectLabels["Buildings & doors - Link's House"]="Link’s house · 6×6";}
             }
             foreach(var kind in new[]{"Trees & big things","Small things","Bushes & rocks","Ledges & cliffs","Buildings & doors","Water"})
             {
@@ -91,7 +91,7 @@ public sealed partial class MainWindow
                 foreach(var o in view.Objects.Where(o=>o.Kind==kind && o.Stamp.Length<=64).Take(4))
                 {
                     var a=o.Stamp; string name=$"{kind}  {++n} · {a.GetLength(1)}×{a.GetLength(0)}";
-                    _objects[name]=a; _styles.Add(name);
+                    _objects[name]=a; _styles.Add(name);_objectLabels[name]=ObjectLabel(kind,a,n);
                 }
             }
         }
@@ -103,7 +103,7 @@ public sealed partial class MainWindow
             var t=_w.Painted;
             bool protect=_protect.IsChecked==true && !_w.UpperPainting;
             var reserved=new HashSet<PixelPoint>();
-            if(!_w.UpperPainting) foreach(var ev in _w._events) reserved.Add(new(ev.X,ev.Y));
+            if(!_w.UpperPainting && Style is not ("Dirt path" or "Local ground" or "Meadow"))reserved.UnionWith(ActorCells());
             bool scatter=CustomField && Style is "Grove" or "Meadow" or "Bushes & rocks";
             if(scatter && _propsOnMap==null)FindProps();
             bool CanDecorate(PixelPoint p)=>scatter && _known.TryGetValue(p,out var floor) &&
@@ -115,11 +115,12 @@ public sealed partial class MainWindow
                     foreach(var (key,m) in old)
                     {
                         int x=key&65535,y=key>>16;
-                        if((uint)y<_height && (uint)x<_width && t[y,x]==m.Tile && !CanDecorate(new(x,y)) && (m.Foot>0 || (m.Terrain!=null && Style is not ("Dirt path" or "3 × 3 terrain")))) reserved.Add(new(x,y));
+                        if((uint)y<_height && (uint)x<_width && t[y,x]==m.Tile && !CanDecorate(new(x,y)) && !(ObjectBrush && m.Terrain=="auto:path" && m.Foot<=0) && (m.Foot>0 || (m.Terrain!=null && Style is not ("Dirt path" or "3 × 3 terrain")))) reserved.Add(new(x,y));
                     }
             }
             var cells=_mask.Where(p=>!reserved.Contains(p) && (!(protect || scatter && OnHill(_known.GetValueOrDefault(p))) ||
-                _ground.Contains(t[p.Y,p.X]) || CanDecorate(p))).ToHashSet();
+                _ground.Contains(t[p.Y,p.X]) || ObjectBrush && OpenSurface(p) || CanDecorate(p))).ToHashSet();
+            BlockedCells.UnionWith(_mask.Except(cells));
             if(cells.Count==0)return;
             int density=(int)_density.Value;
             int left=cells.Min(p=>p.X),top=cells.Min(p=>p.Y);
@@ -202,15 +203,29 @@ public sealed partial class MainWindow
                 }
             }
             var occupied=new HashSet<PixelPoint>();
+            var anchors=new List<(PixelPoint Point,int W,int H)>();
+            if(!NativeBuild && marks!=null)
+                foreach(var (key,m) in marks)
+                {
+                    var p=new PixelPoint(key&65535,key>>16);
+                    if((uint)p.X<_width && (uint)p.Y<_height && m.Foot>0 && t[p.Y,p.X]==m.Tile &&
+                        (protect || !cells.Contains(p)))anchors.Add((p,1,1));
+                }
             void Scatter(List<int[,]> choices,int probability)
             {
                 if(choices.Count==0)return;
-                var spacing=choices==_shrubs && _mask.Count>1?new Spacing(this):null;
+                var spacing=!NativeBuild?new Spacing(this,protect?null:cells):null;
+                var backdrops=choices.ToDictionary(a=>a,a=>StumpBackdrop(a));
+                bool single=choices.Count==1 && _mask.Count==choices[0].Cast<int>().Count(t=>t>=0);
                 foreach(var p in cells.OrderBy(q=>Noise(q.X,q.Y,33)))
                 {
-                    if(occupied.Contains(p) || Noise(p.X,p.Y,4)>=probability)continue;
+                    if(occupied.Contains(p) || !NativeBuild && !single && Noise(p.X,p.Y,4)>=probability)continue;
                     var a=choices[Noise(p.X,p.Y,17)%choices.Count];
+                    var backdrop=backdrops[a];
                     int h=a.GetLength(0),w=a.GetLength(1);
+                    int gap=(int)ScatterGap.Value;
+                    if(!NativeBuild && anchors.Any(b=>p.X<b.Point.X+b.W+gap && p.X+w+gap>b.Point.X && p.Y<b.Point.Y+b.H+gap && p.Y+h+gap>b.Point.Y))continue;
+                    if(!NativeBuild && !single && ScatterLayout.SelectedIndex==0 && Noise(p.X/7,p.Y/7,131)>6200 && Noise(p.X,p.Y,132)>1800)continue;
                     if(p.X+w>_width || p.Y+h>_height)continue;
                     bool fits=true;
                     for(int y=0;y<h && fits;y++)for(int x=0;x<w;x++)
@@ -240,16 +255,17 @@ public sealed partial class MainWindow
                             if(a[sy,sx]>=0 && !spacing.CanPlace(new(p.X+sx,p.Y+sy),stone,a.Length>2)){fits=false;break;}
                         if(!fits)continue;
                     }
+                    anchors.Add((p,w,h));
                     string stamp=Guid.NewGuid().ToString("N");
                     for(int y=0;y<h;y++)for(int x=0;x<w;x++)if(a[y,x]>=0)
                     {
-                        var q=new PixelPoint(p.X+x,p.Y+y); occupied.Add(q); spacing?.Accept(q,stone); Set(q,a[y,x],p.Y+h,stamp:stamp);
+                        var q=new PixelPoint(p.X+x,p.Y+y); occupied.Add(q); spacing?.Accept(q,stone); Set(q,a[y,x],p.Y+h,stamp:stamp);BlendStumpCell(q,a[y,x],x,y,w,backdrop);
                     }
                 }
             }
-            if(Style=="Grove") { Scatter(_trees,density*65); Scatter(_shrubs,density*8); }
-            else if(Style=="Bushes & rocks")Scatter(_shrubs,density*36);
-            else if(_objects.TryGetValue(Style,out var custom))Scatter(new(){custom},density*60);
+            if(Style=="Grove") { Scatter(_trees,(int)LargeDensity.Value*65); Scatter(_shrubs,(int)SmallDensity.Value*20); }
+            else if(Style=="Bushes & rocks")Scatter(_shrubs,(int)SmallDensity.Value*36);
+            else if(_objects.TryGetValue(Style,out var custom))Scatter(new(){custom},(int)(custom.Length>4?LargeDensity.Value:SmallDensity.Value)*60);
         }
 
         private void RoomStyles()

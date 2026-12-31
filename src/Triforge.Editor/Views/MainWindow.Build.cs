@@ -25,11 +25,10 @@ public sealed partial class MainWindow
             var pieces=new WrapPanel{ItemSpacing=4,LineSpacing=4,IsVisible=false};
             void Card(int type,string title)
             {
-                var card=Catalog[type]=new Button{Content=title,Width=84,Height=65,Padding=new Thickness(2),
+                var card=Catalog[type]=new Button{Content=title,Tag=title,Width=84,Height=65,Padding=new Thickness(2),
                     HorizontalContentAlignment=HorizontalAlignment.Center};
                 card.Click+=(_,_)=>{
-                    if(HasDraft && (type<0 || !Building))
-                    {_count.Text="Apply or clear the current draft before changing tools.";return;}
+                    if((type<0 || !Building) && !ReadyToChangeTool())return;
                     Material.SelectedItem=type<0?"Bridges & tunnels":"Structures";
                     if(type<0)CrossTool.SelectedIndex=-1-type;else HouseTool.SelectedIndex=type;
                     RefreshGhost();_w._map.Focus();
@@ -44,7 +43,7 @@ public sealed partial class MainWindow
             {
                 var part=Catalog[index]=new Button{Content=label};
                 part.Click+=(_,_)=>{
-                    if(HasDraft && !Building){_count.Text="Apply or clear the current draft first.";return;}
+                    if(!Building && !ReadyToChangeTool())return;
                     Material.SelectedItem="Structures";HouseTool.SelectedIndex=index;RefreshGhost();_w._map.Focus();
                 };
                 parts.Children.Add(part);
@@ -63,7 +62,7 @@ public sealed partial class MainWindow
                 mode.Classes.Set("gold",!modular);kit.Classes.Set("gold",modular);
             }
             Page(false);
-            kit.Click+=(_,_)=>{if(!Building && HasDraft){_count.Text="Apply or clear your draft first.";return;}
+            kit.Click+=(_,_)=>{if(!Building && !ReadyToChangeTool())return;
                 Material.SelectedItem="Structures";HouseTool.SelectedIndex=13;Page(true);RefreshGhost();};
             mode.Click+=(_,_)=>{if(Building && HouseTool.SelectedIndex>=13)HouseTool.SelectedIndex=0;Page(false);};
             HouseTool.SelectionChanged+=(_,_)=>Page(HouseTool.SelectedIndex>=13);
@@ -99,7 +98,7 @@ public sealed partial class MainWindow
             foreach(var (type,card) in Catalog)
             {
                 if(type is 5 or 7 or 10 or 12)continue;
-                var title=card.Content as string;
+                var title=card.Tag as string??card.Content as string;
                 Control symbol;
                 if(type>=13 || type is 0 or 1 or 2 or 3 or 8)
                 {

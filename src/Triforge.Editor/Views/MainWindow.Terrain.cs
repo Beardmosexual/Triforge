@@ -67,7 +67,13 @@ public sealed partial class MainWindow
             }
 
             var t = SourceMap;
-            var events = _w._events.Select(ev=>new PixelPoint(ev.X,ev.Y)).ToHashSet();
+            var events = ActorCells();
+            if(!erasing && terrainTag!="auto:path" && nativeMask==null && !Refining && (nativeMask??_mask).Any(events.Contains))
+            {
+                BlockedCells.UnionWith(_mask.Where(events.Contains));
+                PlacementReason="Water or cliffs would cover an event or player start. Move the highlighted event or draw around it.";
+                return;
+            }
             var reserved=new HashSet<PixelPoint>();
             var hillPaths=new HashSet<PixelPoint>();
             var surfaces=new Dictionary<string,HashSet<PixelPoint>>
@@ -86,9 +92,8 @@ public sealed partial class MainWindow
             }
             var current=surfaces[terrainTag];
             bool protect=_protect.IsChecked==true;
-            bool NativeSafe(PixelPoint p)=>!_w.VanillaOnly || (_w.NativeAuthoringTile(t[p.Y,p.X]) && SourceTop[p.Y,p.X]<0 &&
-                !(_w._project.Start is {Room:null} start && start.Map==_w._open.Id && start.X==p.X && start.Y==p.Y));
-            bool Paintable(PixelPoint p)=>(uint)p.X<_width&&(uint)p.Y<_height&&!events.Contains(p)&&NativeSafe(p)&&
+            bool NativeSafe(PixelPoint p)=>!_w.VanillaOnly || (_w.NativeAuthoringTile(t[p.Y,p.X]) && SourceTop[p.Y,p.X]<0);
+            bool Paintable(PixelPoint p)=>(uint)p.X<_width&&(uint)p.Y<_height&&(terrainTag=="auto:path" || !events.Contains(p))&&NativeSafe(p)&&
                 (!protect || current.Contains(p) || (!reserved.Contains(p) && _ground.Contains(t[p.Y,p.X])));
             var paint=erasing ? Output.Keys.Where(NativeSafe).ToHashSet() : (nativeMask??_mask).Where(Paintable).ToHashSet();
             if(_w.VanillaOnly && !erasing && nativeMask==null && terrainTag=="auto:path")
@@ -136,7 +141,7 @@ public sealed partial class MainWindow
                         var n=new PixelPoint(x,y);
                         if(occupied.Contains(n)) dirty.Add(n);
                     }
-                dirty.ExceptWith(events);
+                if(tag!="auto:path")dirty.ExceptWith(events);
                 if(_w.VanillaOnly)dirty.RemoveWhere(p=>!NativeSafe(p));
                 // A solitary remnant left by cutting through an existing
                 // plateau has no surviving face. Restore its previous floor.

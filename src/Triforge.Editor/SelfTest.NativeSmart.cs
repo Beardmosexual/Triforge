@@ -68,8 +68,9 @@ internal static partial class SelfTest
             Check(paint.ApplyButton.IsEnabled && paint.Output.Count>0 && paint.NewTiles.Count==0 && paint.Extra.Count==0 && paint.Output.Values.All(m=>m.Tile>=0&&m.Tile<w.TilesModel.GameCount),"Smart "+brush+" brush uses native corners without generating art");
             if(brush!="Dirt path")
             {
-                // L-shaped native pond/ledge with both convex and concave corners.
-                paint.CanvasMap.TestPress(new(8,8),false);paint.CanvasMap.TestDrag(new(18,16));paint.CanvasMap.TestRelease(new(18,16));Pump(paint.Pending);
+                // L-shaped native pond/ledge with both convex and concave corners,
+                // clear of the protected player start at (15,15).
+                paint.CanvasMap.TestPress(new(8,8),false);paint.CanvasMap.TestDrag(new(18,13));paint.CanvasMap.TestRelease(new(18,13));Pump(paint.Pending);
                 log($"{brush} stepped outline unobserved edges: {paint.NativeSeamsBefore} -> {paint.NativeSeamsAfter}");
                 Check(paint.ApplyButton.IsEnabled && paint.NativeSeamsAfter<=paint.NativeSeamsBefore &&
                     paint.Output.Values.All(m=>m.Tile>=0&&m.Tile<w.TilesModel.GameCount) && paint.NewTiles.Count==0,

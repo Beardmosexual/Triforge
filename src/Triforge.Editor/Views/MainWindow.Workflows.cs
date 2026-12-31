@@ -112,7 +112,7 @@ public sealed partial class MainWindow
         if (_painting || _picking || _committingPaint || _preparingPaint || _askingDraft ||
             Shapes is { Inline:false } or { Drawing:true } || !GeneratorCommit.IsCompleted) return;
         if (mode == 0 && StampMode.IsChecked == true || mode == 1 && PaintMode.IsChecked == true ||
-            mode == 2 && GenerateMode.IsChecked == true || mode == 3 && BuildMode.IsChecked == true) return;
+            mode == 2 && GenerateMode.IsChecked == true && GeneratorsOpen || mode == 3 && BuildMode.IsChecked == true) return;
         var node = _open;
         if (node == null || mode != 0 && !TerrainTools) return;
         string target = mode switch { 1 => "Paint", 2 => "Generate", 3 => "Build", _ => "Stamp" };
@@ -335,7 +335,7 @@ public sealed partial class MainWindow
         };
         internal bool CanPick(string name)=>HasMaterial(name) || NatureBrushes.ContainsKey(name) && HasMaterial("Biome brush");
         internal string BrushKey=>Style=="Biome brush" && Species.SelectedItem is string item && NatureBrushes.ContainsKey(item)?item:Style;
-        private string BrushLabel=>Style=="Biome brush" && Species.SelectedItem is string item?item:Style;
+        private string BrushLabel=>Style=="Biome brush" && Species.SelectedItem is string item?item:DisplayName(Style);
         private bool _browsing;
 
         internal void BrowseBrushes()
@@ -348,6 +348,7 @@ public sealed partial class MainWindow
 
         internal void PickBrush(string name)
         {
+            if(!CanPick(name))return;
             if(NatureBrushes.TryGetValue(name,out int species))
             {
                 Material.SelectedItem="Biome brush";
@@ -371,7 +372,7 @@ public sealed partial class MainWindow
         private TextBox _filter;
         private StackPanel _categories;
         private string _category="Terrain";
-        private static string GroupOf(string name)=>name switch {
+        private string GroupOf(string name)=>_objects.ContainsKey(name)?(_objectLabels.GetValueOrDefault(name,"").StartsWith("Tree") || name.StartsWith("Bushes & rocks")?"Nature":"Objects"):name switch {
             "Structures" or "Bridges & tunnels"=>"Objects",
             "Shuffle vegetation" or "Saplings" or "Wildflowers" or "Ferns" or "Meadow" or "Grove" or "Wilderness" or "Biome brush" or "Blend biomes" or "Bushes & rocks"=>"Nature",
             _=>"Terrain"
@@ -422,7 +423,9 @@ public sealed partial class MainWindow
             Material.SelectionChanged+=(_,_)=>{_category=GroupOf(Style);FilterLibrary();ArrangePalette(_w._canvasFirst);};
             tools.Children.Insert(1,_categories);
             tools.Children.Insert(2,_filter);
-            tools.Children.Insert(3,quick);
+            var gallery=new ScrollViewer{Content=quick,MaxHeight=180,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled};
+            gallery.Bind(IsVisibleProperty,quick.GetObservable(IsVisibleProperty));
+            tools.Children.Insert(3,gallery);
             tools.Children.Insert(tools.Children.IndexOf(EraseKind)+1,_pin);
             FilterLibrary();
         }
