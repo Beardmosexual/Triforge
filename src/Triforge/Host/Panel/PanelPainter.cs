@@ -17,7 +17,7 @@ namespace Triforge.Host.Panel;
 /// What the panel beside the game shows (<see cref="SidePanel"/>), whatever its shape: the item on Y, the hearts, the magic and
 /// the counters along its top; under them, where there is room, the game's own item menu, or the map chosen in the options.
 /// </summary>
-internal sealed class PanelPainter
+internal sealed partial class PanelPainter
 {
     // The panel's design is this wide; the rest in the same units (p.S pixels each).
     private const float kWide = 620, kPad = 12, kStatus = 64, kTabs = 42, kLeast = 110;
@@ -470,12 +470,13 @@ internal sealed class PanelPainter
                 p.DrawPixels(picture, new Rectangle(0, 0, picture.Width, picture.Height), Around(place(mark.X / 16f, mark.Y / 16f), picture.Width));
         }
         GameMap.Instance.PaintPanel(p, (x, y) => place(x / 16f, y / 16f));
+        Far(p, dark, place, scale);
         if (link is not var (lx, ly))
             return;
         var now = (LinkHeads.Mail, Config.Instance.LinkHairColor, Config.Instance.LinkClothes);
         if (_headOf != now)
             (_headOf, _head) = (now, LinkHeads.Head(LinkHeads.Shown[0], now.Mail, now.LinkHairColor));
-        if (!Partners.On)
+        if (!Partners.On && Partners.Elsewhere.Count == 0)
         {
             p.Pixels(16, 16, _head, Around(place(lx, ly), 16));
             return;
@@ -559,7 +560,7 @@ internal sealed class PanelPainter
             {
                 var at = new Vector2(spots[i].Item1, spots[i].Item2);
                 p.Disc(at, round, UiTheme.Value);
-                p.Disc(at, round * 0.72f, PlayerColors.Of((int)GamePlayers.Instance.Links[i].Color));
+                p.Disc(at, round * 0.72f, PlayerColors.Of((int)plan.Colors[i]));
             }
         }
         else if (plan.Link is var (x, y1))

@@ -489,8 +489,48 @@ public sealed partial class GraphicsRegistry
         GameMap.Instance.ForDrawing(Ppu);
     }
 
+    // ---- Players in different places (Engine.Play.Worlds): each place's pictures, for its own view ----
+
+    private int _shared = -1, _sharedBack;
+    private readonly System.Collections.Generic.Dictionary<Ppu, ((int depth, int seq, Ppu.ExtObj obj)[] Queue, Ppu.ExtObj[] Back)> _places = new();
+
+    internal void PlaceBegins()
+    {
+        if (_shared < 0)
+            (_shared, _sharedBack) = (s_queue.Count, s_back.Count);   // (what was drawn before any of them ran is everywhere)
+        s_queue.RemoveRange(_shared, s_queue.Count - _shared);
+        s_back.RemoveRange(_sharedBack, s_back.Count - _sharedBack);
+    }
+
+    internal void PlaceEnded(Ppu ppu) => _places[ppu] = (s_queue.ToArray(), s_back.ToArray());
+
+    internal void PlacesEnded(Ppu here, Ppu[] others)
+    {
+        foreach (var ppu in others)
+        {
+            if (!_places.TryGetValue(ppu, out var of))
+                continue;
+            Array.Sort(of.Queue, (a, b) => a.depth != b.depth ? b.depth.CompareTo(a.depth) : b.seq.CompareTo(a.seq));
+            ppu.extObjs.Clear();
+            ppu.hudObjs.Clear();
+            foreach (var q in of.Queue)
+                (q.obj.Screen && !q.obj.Top ? ppu.hudObjs : ppu.extObjs).Add(q.obj);
+            ppu.backObjs.Clear();
+            for (int i = of.Back.Length - 1; i >= 0; i--)
+                ppu.backObjs.Add(of.Back[i]);
+        }
+        if (_places.TryGetValue(here, out var own))
+        {
+            s_queue.Clear(); s_queue.AddRange(own.Queue);
+            s_back.Clear(); s_back.AddRange(own.Back);
+        }
+        _places.Clear();
+        _shared = -1;
+    }
+
     internal void BeginFrame()
     {
+        _shared = -1;
         s_queue.Clear();
         s_back.Clear();
         s_hidden = 0;

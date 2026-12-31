@@ -2,6 +2,13 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.44
+
+- **Players anywhere in the world.** Each player of a file may be in a place of their own: another area, another dungeon, the other world. `Game.Players.Links` holds those who are where `Current` is, and
+  `Game.Players.Elsewhere` the others (`PlayerElsewhere`: `Number`, `Color`, `Name`, `Head`, `Health`, `Magic`, `Place`, `Room`, `IsIndoors`, `IsDarkWorld`, `Dungeon`, `ModDungeon`, `X`, `Y`, and `MapX`, `MapY` on
+  the world's map). It is for what is shown, never for what the game does. `LinkPlayer.Number` is the player's own wherever the others are: it is not a place in `Links`.
+- `Game.Players.GoTo(number)` takes this device's player to another one, wherever they are, and `CanGoTo(number)` says whether he can now, or why not (`PlayerReach`).
+
 ## 14.43
 
 - **Two fingers on every map.** Triforge reads a pinch and a sweep of two fingers up or down (a floor of a dungeon) the same everywhere: on its own maps, and for the mods. A mod's screen has them in

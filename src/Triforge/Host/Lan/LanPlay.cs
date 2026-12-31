@@ -79,8 +79,12 @@ internal sealed partial class LanPlay : NetParty
             UpdateOpen();
         else if (State != NetState.Off)
             UpdateGuest();
+        Going();
         Looks();
         LocalPlayers.OnNetwork = Running;
+        if (Worlds.Far && !Running)
+            Worlds.Allowed = false;   // (nobody of another device is left: those of this one stay together)
+        Worlds.Far = Running;
     }
 
     /// <summary>The game is left for good: the others are told.</summary>
