@@ -43,6 +43,23 @@ public sealed class UiInput
     /// <summary>Where the left mouse button or a finger is down now, in window pixels; null: nowhere. A finger that moves is
     /// where it is now.</summary>
     public Point? PressedAt { get; internal set; }
+    /// <summary>Two fingers are on the screen, or were since the first came down: <see cref="PressedAt"/> is no drag of one then.</summary>
+    public bool TwoFingers { get; internal set; }
+    /// <summary>
+    /// Two fingers pinch: this much nearer this frame (more than 1) or further (less), 1 when they don't. What was under
+    /// <see cref="PinchFrom"/> goes to <see cref="PinchTo"/>, which may move without a pinch too. On a screen that is not made
+    /// for touch it also turns the wheel.
+    /// </summary>
+    public float Pinch { get; internal set; } = 1;
+    /// <summary>The middle between the two fingers as it was the frame before, in window pixels (see <see cref="Pinch"/>).</summary>
+    public Vector2 PinchFrom { get; internal set; }
+    /// <summary>The middle between the two fingers now, in window pixels (see <see cref="Pinch"/>).</summary>
+    public Vector2 PinchTo { get; internal set; }
+    /// <summary>
+    /// Two fingers swept up (1) or down (-1) this frame, 0 none: a floor up or down on the map of a dungeon. On a screen that is
+    /// not made for touch it also presses <see cref="Up"/> or <see cref="Down"/>.
+    /// </summary>
+    public int FloorSwipe { get; internal set; }
     /// <summary>Select pressed (as the player bound it, or a test script's).</summary>
     public bool Select { get; internal set; }
     /// <summary>The mouse's position, in window pixels.</summary>
@@ -805,7 +822,8 @@ internal static partial class UiScreens
         /// <summary>Where the top screen's Back button is drawn (empty: it has none).</summary>
         public Rectangle Back;
 
-        private float _lastY, _dragged, _speed;
+        private readonly Input.Gestures _two = new();
+        private float _lastY, _dragged, _speed, _pinched;
         private bool _stopped;      // this touch only stopped the page running on
         private UiScreen _touched;  // the screen this touch began on: what it closed or opened is not touched by it
 
@@ -822,13 +840,14 @@ internal static partial class UiScreens
             if (f.Pressed)
                 _touched = beside && f.Start.Y >= room.Bottom ? null : top;   // (among the buttons under it: not the screen's)
             if (beside)
-                f = f with { At = f.At - room.Location.ToVector2(), Start = f.Start - room.Location.ToVector2() };
+                f = f with { At = f.At - room.Location.ToVector2(), Start = f.Start - room.Location.ToVector2(), Second = f.Second - room.Location.ToVector2() };
             if ((f.Down || f.Released) && _touched != top)
                 return;
             if (f.Down || f.Released)
                 input.Finger = f;
             if (f.Down)
                 input.PressedAt = f.At.ToPoint();
+            var two = _two.Read(f, density);
             if (top.TakesDrag)
             {
                 if (f.Down || f.Released)
@@ -840,6 +859,23 @@ internal static partial class UiScreens
                 }
                 return;
             }
+            if (two.Two)
+            {
+                (input.TwoFingers, input.Pinch, input.PinchFrom, input.PinchTo, input.FloorSwipe) = (true, two.By, two.From, two.To, two.Floor);
+                (_lastY, _speed) = (f.At.Y, 0);
+                if (top.DragStep > 0)
+                {
+                    // (a screen that knows nothing of fingers: the wheel and the keys)
+                    _pinched += MathF.Log(two.By) / MathF.Log(1.25f);
+                    int steps = (int)_pinched;
+                    _pinched -= steps;
+                    input.Wheel += steps;
+                    input.Up |= two.Floor > 0;
+                    input.Down |= two.Floor < 0;
+                }
+                return;
+            }
+            _pinched = 0;
             if (f.Released && f.Moved)
             {
                 // sideways for good, not a scroll that leans
