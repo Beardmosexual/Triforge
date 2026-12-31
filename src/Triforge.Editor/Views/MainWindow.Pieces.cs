@@ -9,11 +9,11 @@ public sealed partial class MainWindow
     internal sealed partial class ShapeWindow
     {
         internal Button PiecesTab;
-        private static readonly string[] PieceNames=["Wall","Window","Red roof","Blue roof","Thatch","Door","Stone","Fence","Paving","Arch","Pillar","Ruins","Steps"];
+        private static string[] PieceNames=>["Wall","Window","Red roof","Blue roof","Thatch","Door","Stone","Fence","Paving","Arch","Pillar","Ruins","Steps",..RegionalParts.Select(p=>p.Name)];
         // Panel numbers are one-based. Zero also reads the first release's
         // single-cell modules without implicitly expanding a saved footprint.
         private readonly record struct PartCell(int Kind,int Panel=0);
-        private static (int W,int H,int X,int Y) Footprint(int k)=>k switch
+        private static (int W,int H,int X,int Y) Footprint(int k)=>RegionPart(k) is { } p?(p.W,p.H,0,0):k switch
         {
             18 or 25=>(2,1,0,0),22=>(6,2,2,1),23=>(1,2,0,1),_=>(1,1,0,0)
         };
@@ -22,6 +22,7 @@ public sealed partial class MainWindow
         private uint[] PieceArt(PartCell cell,Func<int,int,PartCell> at)
         {
             int k=cell.Kind,i=Math.Max(0,cell.Panel-1);
+            if(RegionPart(k) is { } region)return RegionalArt(region,cell,at);
             bool Same(int x,int y)=>at(x,y).Kind==k;
             bool Wall(int x)=>at(x,0).Kind is 13 or 14 or 18;
             bool left=Same(-1,0),right=Same(1,0);
@@ -67,10 +68,13 @@ public sealed partial class MainWindow
             var (w,h,_,_)=Footprint(k);
             if(sample && k is 15 or 16 or 17){w=6;h=4;}
             if(sample && k==20)w=3;
+            if(sample && IsRegionalArea(k)){w=3;h=3;}
+            if(sample && RegionPart(k)?.Mode=="strip"){if(w==1)w=3;else if(h==1)h=3;}
             var pixels=new uint[w*h*256];
             for(int y=0;y<h;y++)for(int x=0;x<w;x++)
             {
-                var panel=PieceArt(new(k,1+y*w+x),(dx,dy)=>
+                var (fw,fh,_,_)=Footprint(k);
+                var panel=PieceArt(new(k,1+(y%fh)*fw+x%fw),(dx,dy)=>
                     x+dx>=0 && x+dx<w && y+dy>=0 && y+dy<h?new(k):default);
                 for(int j=0;j<16;j++)Array.Copy(panel,16*j,pixels,((16*y+j)*w+x)*16,16);
             }
@@ -146,7 +150,7 @@ public sealed partial class MainWindow
                 int k=part.Kind;
                 var art=PieceArt(part,(dx,dy)=>parts.GetValueOrDefault(new(p.X+dx,p.Y+dy)));
                 int crown=Variant(art);
-                bool solid=k is not (21 or 25) && (k!=22 || (part.Panel-1)%6 is 0 or 5);
+                bool solid=PieceSolid(part);
                 int tile=solid?Variant(GroundPixels(ground)??GroundPixels(m.Tile),1):ground;
                 if(m.Piece?.Type==k && m.Piece.Panel==part.Panel && m.Crown==crown && m.Tile==tile)continue;
                 Canopy[p]=crown;

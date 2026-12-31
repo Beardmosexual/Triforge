@@ -28,6 +28,7 @@ public sealed partial class MainWindow
                 854,855,856,857,858,859,860,861,862,863,864,865,866,867,868);
             Take(27,1105,1106,1108,1111,1116,1117,1118,1119,1120,1126,1127,1128,1129,1136,1141,1142,1143,1146,
                 1147,1148,1150,1151,1152,1154,1543,1544,1546);
+            foreach(var group in RegionalParts.GroupBy(p=>p.Bank))Take(group.Key,group.SelectMany(p=>p.IDs).Distinct().ToArray());
             return parts;
         });
 

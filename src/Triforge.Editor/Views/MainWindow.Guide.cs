@@ -87,6 +87,8 @@ public sealed partial class MainWindow
             "Inspect the roof, finish and height. Right-click to remove a placement from the draft. Apply when ready and try the doorway in Test play."),
         new("Build", "Pieces and crossings", "Use individual parts for custom architecture or place a crossing as a single feature.",
             "Open Pieces. Drag to draw a wall or roof, then add details. Right-drag to remove pieces from the draft.",
+            "In Pieces choose a region: Castle, Village, Eastern Ruins, Death Mountain, Lost Woods, Desert, Lake & Wetlands or Dark World. Paint streets, repeat wall sections and place whole native-art objects. Right-drag a panel to lift the complete object.",
+            "Regional pieces use art from your game; balconies and cliff facades are decorative, not new elevation or travel systems. Use Hills & ramps, linked buildings and Events for real elevation and travel.",
             "Under Buildings choose Bridge for a water crossing or Tunnel for a passage through high ground. Leave clear walkable land at each end.",
             "Apply and walk the route from both sides. Inspect the approaches as well as the crossing itself."),
         new("Generate", "Preview a landscape", "Pick a generator by how much of the project you want to change.",

@@ -15,7 +15,7 @@ internal static partial class SelfTest
         void Wait()=>Pump(Task.Delay(125));
         if(Environment.GetCommandLineArgs().Contains("--references"))
         {
-            foreach(int area in new[]{24,27,19,34,44,20,41,16,35,49})
+            foreach(int area in new[]{24,27,19,34,44,20,41,16,35,49,0,3,30,53,59,67,88,94,112,116})
             {
                 var task=GameEngine.Run(()=>{
                     var grid=GameEngine.AreaMap(area);
@@ -62,6 +62,50 @@ internal static partial class SelfTest
         void SnapAs(string name){Wait();Snap(d,Path.Combine(folder,name+".png"));}
         bool Same(int[,] a,int[,] b)=>a.Cast<int>().SequenceEqual(b.Cast<int>());
         var lower=(int[,])w.OpenTiles.Clone();var upper=(int[,])w.OpenUpper.Clone();var marks=w.DecorModel.ToJson();
+        if(Environment.GetCommandLineArgs().Contains("--regions"))
+        {
+            void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(w.BuildMode);Wait();d=w.Shapes;Pump(d.SamplesReady);Wait();
+            Click(d.PiecesTab);Wait();
+            Check(d.BuildRegionPicker.IsEffectivelyVisible && d.Catalog[13].IsEffectivelyVisible && !d.Catalog[26].IsEffectivelyVisible,
+                "Regional category restricts visible icons");
+            var grid=w.MapGrid;
+            void Piece(int kind,int x,int y,int a,int b,bool erase=false)
+            {
+                d.BuildRegionPicker.SelectedItem="All regions";Click(d.Catalog[kind]);Wait();
+                grid.TestPress(new(x,y),erase);grid.TestDrag(new(a,b));grid.TestRelease(new(a,b));Pump(d.Pending);
+            }
+            foreach(int kind in d.Catalog.Keys.Where(k=>k>=26).ToArray())
+            {
+                Piece(kind,1,1,1,1);
+                Check(d.Output.Values.Any(m=>m.Piece?.Type==kind) && d.HomeLots.Count==0,
+                    $"Regional piece {kind} previews its native art");
+                d.UndoMask();Pump(d.Pending);
+            }
+            d.BuildRegionPicker.SelectedItem="Castle";Wait();
+            Check(d.Catalog[26].IsEffectivelyVisible && !d.Catalog[45].IsEffectivelyVisible,"Castle category contains castle art, hides mountain art");
+            Piece(26,3,3,12,5);
+            Check(d.Output.Values.Count(m=>m.Piece?.Type==26)==30 &&
+                d.Output.Where(k=>k.Value.Piece?.Type==26).All(k=>k.Value.Tile==lower[k.Key.Y,k.Key.X]),"Castle paving stretches and keeps walkable ground");
+            Piece(27,3,7,12,7);
+            Check(d.Output.Values.Count(m=>m.Piece?.Type==27)==40 && d.Output[new(5,8)].Tile!=lower[8,5],"Castle wall repeats matching four-panel sections and blocks movement");
+            Piece(29,17,2,17,2);Piece(31,22,3,22,3);Piece(45,17,11,17,11);Piece(45,20,11,20,11);
+            Check(d.Output.Values.Count(m=>m.Piece?.Type==45)==8,"Two complete mountain boulders");
+            Piece(45,18,12,18,12,true);
+            Check(d.Output.Values.Count(m=>m.Piece?.Type==45)==4 && !d.Output.ContainsKey(new(17,11)),"Erase any panel removes complete boulder");
+            d.UndoMask();Pump(d.Pending);
+            Check(d.Output.Values.Count(m=>m.Piece?.Type==45)==8,"Undo restores boulder footprint");
+            d.BuildRegionPicker.SelectedItem="Castle";Wait();Snap(w,Path.Combine(folder,"regional-castle.png"));
+            Click(d.ApplyButton);Pump(w.PaintCommit);Wait();
+            Check(w.OpenUpper[8,5]>=0 && w.Save(),"Apply and save regional construction");
+            var copy=new MainWindow(new GameDataChoice("Regional test","",assets)){Width=1400,Height=860};
+            copy.Show();Pump(copy.Ready);Pump(copy.Open(copy.OpenNode));Wait();
+            Check(copy.DecorModel.ToJson()==w.DecorModel.ToJson() && Same(copy.OpenUpper,w.OpenUpper),"Reopen regional artwork and footprint metadata");
+            w=copy;Open();Draw(45,1,0,18,12,18,12,1,true);
+            Check(d.Output[new(17,11)].Piece==null && d.Output[new(18,12)].Piece==null,"Saved regional scenery remains removable as a complete object");
+            Cancel();
+            return;
+        }
         if(Environment.GetCommandLineArgs().Contains("--kit"))
         {
             void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -290,7 +334,7 @@ internal static partial class SelfTest
         Pump(w.UndoStep(true));Wait();
         Check(wild==w.DecorModel.ToJson() && Same(forest,w.OpenTiles) && Same(leaves,w.OpenUpper),"Undo the settlement and restore generated plants and biome");
         Pump(w.UndoStep(true));Pump(w.UndoStep(true));Wait();
-        Open("Blend biomes");d.RegionPicker.SelectedIndex=6;Draw(0,1,0,0,0,29,29);Commit();
+        Open("Blend biomes");d.BuildRegionPicker.SelectedIndex=6;Draw(0,1,0,0,0,29,29);Commit();
         Open("Hills & ramps");d.HillTool.SelectedIndex=1;Draw(0,1,0,1,1,28,22);
         d.HillTool.SelectedIndex=MainWindow.OpenRamp;Draw(0,1,0,9,20,11,25);Commit();
         var relief=w.DecorModel.ToJson();var hill=(int[,])w.OpenTiles.Clone();var top=(int[,])w.OpenUpper.Clone();

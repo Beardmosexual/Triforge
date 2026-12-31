@@ -85,6 +85,17 @@ public sealed partial class MainWindow
                 if(_w.AllowedBrush(nativeHouse) && nativeHouse.Cast<int>().All(Has))
                 {_objects["Buildings & doors - Link's House"]=nativeHouse;_styles.Add("Buildings & doors - Link's House");_objectLabels["Buildings & doors - Link's House"]="Link’s house · 6×6";}
             }
+            // Vanilla pieces are offered only in their own native art bank.
+            // This avoids stamping a foreign palette or introducing custom tiles.
+            if(NativeBuild)
+                foreach(var r in RegionalParts.Where(r=>r.Bank==area))
+                {
+                    var piece=new int[r.H,r.W];
+                    for(int y=0;y<r.H;y++)for(int x=0;x<r.W;x++)piece[y,x]=r.IDs[y*r.W+x];
+                    if(!_w.AllowedBrush(piece) || !piece.Cast<int>().All(Has))continue;
+                    string key="Regional piece • "+r.Name;
+                    _objects[key]=piece;_styles.Add(key);_objectLabels[key]=$"{r.Name} • {r.W}×{r.H}";
+                }
             foreach(var kind in new[]{"Trees & big things","Small things","Bushes & rocks","Ledges & cliffs","Buildings & doors","Water"})
             {
                 int n=0;

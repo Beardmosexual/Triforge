@@ -176,7 +176,7 @@ public sealed partial class MainWindow
         private Control NativeBuildCatalog()
         {
             var cards=new WrapPanel{ItemSpacing=5,LineSpacing=5};
-            foreach(var (key,stamp) in _objects.Where(p=>p.Key.StartsWith("Buildings & doors")))
+            foreach(var (key,stamp) in _objects.Where(p=>p.Key.StartsWith("Buildings & doors") || p.Key.StartsWith("Regional piece") || p.Key.StartsWith("Ledges & cliffs") || p.Key.StartsWith("Trees & big things") || p.Key.StartsWith("Bushes & rocks")))
             {
                 var card=new Button{Tag=key,Width=125,MinHeight=92,Padding=new Thickness(5),Content=DisplayName(key),
                     HorizontalContentAlignment=HorizontalAlignment.Center};
@@ -184,9 +184,9 @@ public sealed partial class MainWindow
                 card.Click+=(_,_)=>{if(!ReadyToChangeTool())return;Material.SelectedItem=key;Shape.SelectedIndex=1;UpdateNativeGhost();_w._map.Focus();};
             }
             var expanded=ActionButton("Expanded building tools…",()=>_=_w.ChooseExpandedBuildings(this));
-            return new StackPanel{Spacing=8,Children={Head("Buildings"),cards,
-                Muted("Click to place one complete building. Drag to choose its site. Native buildings keep their original size and art; entrances are added with Travel events."),
-                expanded,Muted("Expanded tools include adjustable houses, roofs, bridges and tunnels.")}};
+            return new StackPanel{Spacing=8,Children={Head("Native architecture & scenery"),cards,
+                Muted("Click to place a compatible native piece. These use the current map look and original tiles; entrances are added with Travel events."),
+                expanded,Muted("Expanded tools include adjustable buildings, regional walls, paths and cross-bank art.")}};
         }
         private void FillNativeCatalog()
         {
