@@ -301,6 +301,11 @@ public static partial class DungBigRoom
     // (the part of the sprite that asks, else the one whose tags run)
     internal static int PartAsking => s_home >= 0 ? s_home : s_cur;
 
+    /// <summary>Sprite <paramref name="k"/> is among those the current tag's check looks at (Sprite_CheckIfRoomIsClear / ScreenIsClear).</summary>
+    internal static bool HoldsTag(int k, bool onScreen) =>
+        (k < ExtSpriteSlots.First || s_active && !ExtSpriteSlots.IsMods(k) && HomeOf(k) >= 0)
+        && (!OwnEnemiesOnly || RoomOf(k) == PartAsking) && (!onScreen || OnScreen(k));
+
     private static void ResetSprites(int part, bool revive)
     {
         for (int k = ExtSpriteSlots.Last; k >= 0; k--)
