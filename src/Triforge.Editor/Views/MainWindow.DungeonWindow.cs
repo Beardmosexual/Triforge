@@ -377,13 +377,13 @@ public sealed partial class MainWindow
                 }
                 if(_seals)
                 {
-                    var pen=new Pen(Ui.GoldInk,1.4);
+                    var pen=new Pen(Ui.Ink,1.4);
                     foreach(int x in new[]{10,15,20})
                         dc.DrawEllipse(Ui.Gold,pen,new Point((x+.5)*Bounds.Width/32,15.5*Bounds.Height/32),5,5);
                     dc.DrawRectangle(Ui.Cream,pen,new Rect(15.5*Bounds.Width/32-5,20.5*Bounds.Height/32-6,10,12),2,2);
                 }
                 foreach(var g in _guards)
-                    dc.DrawEllipse(Ui.Bad,new Pen(Ui.GoldInk,1.5),new Point((g.X+.5)*Bounds.Width/32,(g.Y+.5)*Bounds.Height/32),4,4);
+                    dc.DrawEllipse(Ui.Bad,new Pen(Ui.Ink,1.5),new Point((g.X+.5)*Bounds.Width/32,(g.Y+.5)*Bounds.Height/32),4,4);
             }
         }
     }
