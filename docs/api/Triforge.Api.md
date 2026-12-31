@@ -12176,7 +12176,37 @@ What a mod draws a part of the lower screen with ([LowerScreenPart.Replace](#low
 
 | | |
 |---|---|
+| `void DrawAgain()` | Something still moves on it: it is drawn again with the game's next picture, not a fifteenth of a second later. |
+| `void OnFingers(Action<LowerScreenFingers> does)` | What the fingers do on this page, for one that is dragged or zoomed (a map), until the next drawing: say it again each time. Asked each time they move, from where they come down until they are lifted. A finger that comes down on a box of [LowerScreenDrawing.OnTouch](#lowerscreendrawing) is that box's. |
 | `void OnTouch(Rectangle box, Action does)` | What a touch there does, until the next drawing: say it again each time. At least 44 * S on each side is easy to touch. |
+
+<a id="lowerscreenfingers"></a>
+## LowerScreenFingers
+
+```csharp
+public struct LowerScreenFingers : IEquatable<LowerScreenFingers>
+```
+
+What the fingers do on a page of the lower screen ([LowerScreenDrawing.OnFingers](#lowerscreendrawing)), in its pixels. `At`: Where the first finger is, or was as it was lifted. `IsDown`: It is down; false: just lifted. `IsTap`: It was lifted where it came down, alone all the while. `Two`: Two fingers are there, or were since the first came down: no drag of one. `Pinch`: Two fingers pinch: this much nearer (more than 1) or further (less) since the last time; 1 when they don't. `PinchFrom`: The middle between the two as it was: what is under it goes to `PinchTo`. `PinchTo`: The middle between the two now. `FloorSwipe`: Two fingers swept up (1) or down (-1), 0 otherwise: a floor up or down on the map of a dungeon.
+
+**Constructors**
+
+| | |
+|---|---|
+| `LowerScreenFingers(Vector2 At, bool IsDown, bool IsTap, bool Two, float Pinch, Vector2 PinchFrom, Vector2 PinchTo, int FloorSwipe)` | What the fingers do on a page of the lower screen ([LowerScreenDrawing.OnFingers](#lowerscreendrawing)), in its pixels. `At`: Where the first finger is, or was as it was lifted. `IsDown`: It is down; false: just lifted. `IsTap`: It was lifted where it came down, alone all the while. `Two`: Two fingers are there, or were since the first came down: no drag of one. `Pinch`: Two fingers pinch: this much nearer (more than 1) or further (less) since the last time; 1 when they don't. `PinchFrom`: The middle between the two as it was: what is under it goes to `PinchTo`. `PinchTo`: The middle between the two now. `FloorSwipe`: Two fingers swept up (1) or down (-1), 0 otherwise: a floor up or down on the map of a dungeon. |
+
+**Properties**
+
+| | |
+|---|---|
+| `Vector2 At { get; init; }` | Where the first finger is, or was as it was lifted. |
+| `int FloorSwipe { get; init; }` | Two fingers swept up (1) or down (-1), 0 otherwise: a floor up or down on the map of a dungeon. |
+| `bool IsDown { get; init; }` | It is down; false: just lifted. |
+| `bool IsTap { get; init; }` | It was lifted where it came down, alone all the while. |
+| `float Pinch { get; init; }` | Two fingers pinch: this much nearer (more than 1) or further (less) since the last time; 1 when they don't. |
+| `Vector2 PinchFrom { get; init; }` | The middle between the two as it was: what is under it goes to `PinchTo`. |
+| `Vector2 PinchTo { get; init; }` | The middle between the two now. |
+| `bool Two { get; init; }` | Two fingers are there, or were since the first came down: no drag of one. |
 
 <a id="lowerscreenpart"></a>
 ## LowerScreenPart

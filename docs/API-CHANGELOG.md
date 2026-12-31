@@ -9,6 +9,12 @@ One section per version of the modding API (`ModApi.Version`). A major version m
   the world's map). It is for what is shown, never for what the game does. `LinkPlayer.Number` is the player's own wherever the others are: it is not a place in `Links`.
 - `Game.Players.GoTo(number)` takes this device's player to another one, wherever they are, and `CanGoTo(number)` says whether he can now, or why not (`PlayerReach`).
 
+## 14.43
+
+- **Two fingers on every map.** Triforge reads a pinch and a sweep of two fingers up or down (a floor of a dungeon) the same everywhere: on its own maps, and for the mods. A mod's screen has them in
+  `UiInput` (`TwoFingers`, `Pinch`, `PinchFrom`, `PinchTo`, `FloorSwipe`); one that isn't made for touch and doesn't look at them gets the wheel's turns and Up or Down.
+- `LowerScreenDrawing.OnFingers` (`LowerScreenFingers`): a page of the lower screen that is dragged, pinched or swept. `DrawAgain`: it is drawn with every picture while something on it moves.
+
 ## 14.42
 
 - **Several players in one file.** Triforge plays with two to four Links: on one computer, or each on their own device on the same network. `Game.Players.Links` gives them all (`LinkPlayer`: `Number`,

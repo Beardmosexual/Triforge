@@ -286,11 +286,15 @@ internal sealed class EventActorType : ModSpriteType
 
     private static ModImage FigureImage(Sprite sprite, State st, SpriteId type, SpriteFrame frame)
     {
-        var pictures = s_figurePictures.GetOrCreateValue(sprite);
+        return FigureImage(s_figurePictures.GetOrCreateValue(sprite), type, frame, FigureVariant(st, type));
+    }
+
+    internal static ModImage FigureImage(Dictionary<SpriteFrame, ModImage> pictures, SpriteId type, SpriteFrame frame, SpriteVariant variant)
+    {
         if (pictures.TryGetValue(frame, out var image)) return image;
         int palette = SpritePlacementArt.PaletteOf(type, frame);
         var inherited = Game.Graphics.SpritePalettes.ColorsSet(type, palette) ?? Game.Graphics.SpritePalettes.ColorsSet(type);
-        var own = FigureVariant(st, type)?.Colors;
+        var own = variant?.Colors;
         if ((inherited == null && own == null) || frame.Colors.Count < 128) return frame.Image;
         var colors = frame.Colors.ToArray();
         int row = palette * 16;

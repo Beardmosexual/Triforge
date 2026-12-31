@@ -567,6 +567,7 @@ See also: [every event](Events-Index) · [every enum](Enums-Index) · the [guide
 | [LanGame](LanGame) | A game found on the local network: its host's name, address, port, players, the API it runs. |
 | [LightColor](LightColor) | A light's color: the lit picture's colors multiplied by it (1, 1, 1: white light, above 1 brighter). |
 | [LinkShown](LinkShown) | How the game showed Link in its last frame ([PlayerCharacter.Shown](PlayerCharacter)). |
+| [LowerScreenFingers](LowerScreenFingers) | What the fingers do on a page of the lower screen ([LowerScreenDrawing.OnFingers](LowerScreenDrawing)), in its pixels. |
 | [MapMark](MapMark) | A mark of the world map (X outdoors) at a step of the story: its place (world pixels) and its icon. |
 | [MapPlaceName](MapPlaceName) | A place's name on the world map (the Place names effect): the middle of the name (world pixels) and the name. |
 | [MemoryBounds](MemoryBounds) | A room's bounds as the game keeps them (room_bounds_x / y): two pairs of edges. |
