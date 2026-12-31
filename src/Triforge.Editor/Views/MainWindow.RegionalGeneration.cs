@@ -42,9 +42,13 @@ public sealed partial class MainWindow
             var pieces=new List<PlannedModule>();
             if(region=="Castle")
             {
-                pieces.Add(new(29,0,2));pieces.Add(new(29,12,2));pieces.Add(new(32,4,3));
-                pieces.Add(new(31,5,0));pieces.Add(new(30,4,1));pieces.Add(new(30,11,1));
-                for(int y=7;y<11;y++)for(int x=5;x<11;x++)pieces.Add(new(26,x,y));
+                // A continuous fortress: an intact crenellated keep, side
+                // walls, two low front wall wings and an open central gate.
+                pieces.Add(new(69,2,0));
+                for(int y=5;y<9;y++){pieces.Add(new(28,0,y));pieces.Add(new(65,14,y));}
+                for(int x=0;x<6;x++)pieces.Add(new(70,x,9));
+                for(int x=10;x<16;x++)pieces.Add(new(70,x,9));
+                for(int y=8;y<12;y++)for(int x=6;x<10;x++)pieces.Add(new(26,x,y));
             }
             else if(region=="Eastern Ruins")
             {
@@ -71,7 +75,7 @@ public sealed partial class MainWindow
                 if(!road && roads.Contains(p))return false;
                 var m=Ground(p);
                 if(m.Piece!=null || m.Design!=null || m.Stamp!=null || m.Crossing!=null || m.Cascade!=null ||
-                    m.Ramp || m.Surface>0 || m.Crown>=0 || m.Detail>=0 || m.Plant!=0 || m.Rise!=0 ||
+                    m.Ramp || m.Surface>0 || m.Crown>=0 || m.Detail>=0 && !road || m.Plant!=0 || m.Rise!=0 ||
                     SourceTop[p.Y,p.X]>=0 || Wet(m) || GroundPixels(m.Tile)==null)return false;
                 return road?m.Terrain=="auto:path":
                     m.Terrain=="wild:soil" || m.Terrain==null && OpenSoil(m.Tile);
@@ -85,7 +89,8 @@ public sealed partial class MainWindow
                     for(int y=0;y<h;y++)for(int x=0;x<w;x++)
                     {
                         var p=new PixelPoint(start.X+module.X+x,start.Y+module.Y+y);
-                        if(!Available(p) || !staged.TryAdd(p,new(module.Kind,y*w+x+1)))return false;
+                        var panel=new PartCell(module.Kind,y*w+x+1);
+                        if(!Available(p) && (PieceSolid(panel) || !roads.Contains(p) || !Available(p,true)) || !staged.TryAdd(p,panel))return false;
                     }
                 }
                 if(staged.Count==0)return false;
@@ -93,7 +98,7 @@ public sealed partial class MainWindow
                 if(requireMargin)
                     foreach(var p in staged.Keys)
                         if(Steps.Any(s=>!area.Contains(Move(p,s))))return false;
-                if(walk!=null && !walk.CanBlock(new(l,t),r-l+1,b-t+1))return false;
+                if(walk!=null && !walk.CanBlockCells(staged.Where(k=>PieceSolid(k.Value)).Select(k=>k.Key)))return false;
                 foreach(var (p,part) in staged)placements[p]=part;
                 return true;
             }
@@ -102,17 +107,52 @@ public sealed partial class MainWindow
             // look intentional. In a small clearing use individual sections.
             var candidates=area.Where(p=>Available(p)).OrderBy(p=>Noise(p.X,p.Y,2611)).ToArray();
             var layout=Compound(region);
-            bool landmark=false;
+            bool landmark=false;PixelPoint? landmarkSite=null;int gateX=7,gateY=12;
             if(compounds && density>=30 && layout.Length>0)
             {
-                if(preferred is {} site)landmark=Place(site,layout,true);
+                if(preferred is {} site && Place(site,layout,true)){landmark=true;landmarkSite=site;}
                 if(!landmark)
                     foreach(var p in candidates.OrderBy(p=>Dist(new(p.X+6,p.Y+9))))
-                        if(Place(p,layout,true)){landmark=true;break;}
+                        if(Place(p,layout,true)){landmark=true;landmarkSite=p;break;}
+            }
+            if(region=="Castle" && !landmark && compounds)
+            {
+                var compact=new List<PlannedModule>{new(69,0,0)};
+                for(int y=8;y<11;y++)for(int x=4;x<8;x++)compact.Add(new(26,x,y));
+                foreach(var p in candidates.OrderBy(p=>Dist(new(p.X+5,p.Y+11))))
+                    if(Place(p,compact,true)){landmark=true;landmarkSite=p;gateX=5;gateY=11;break;}
+            }
+            if(region=="Castle" && landmarkSite is {} castle && roads.Count>0)
+            {
+                var entrance=new PixelPoint(castle.X+gateX,castle.Y+gateY);
+                var previous=new Dictionary<PixelPoint,PixelPoint>();
+                var pending=new Queue<PixelPoint>();
+                if(Available(entrance) || roads.Contains(entrance)){pending.Enqueue(entrance);previous[entrance]=entrance;}
+                PixelPoint? reached=null;
+                while(pending.TryDequeue(out var p))
+                {
+                    if(roads.Contains(p)){reached=p;break;}
+                    foreach(var step in Steps)
+                    {
+                        var q=Move(p,step);
+                        if(previous.ContainsKey(q)||(!Available(q)&&!roads.Contains(q))||!area.Contains(q))continue;
+                        previous[q]=p;pending.Enqueue(q);
+                    }
+                }
+                if(reached is {} end)
+                {
+                    for(var p=end;;p=previous[p])
+                    {
+                        if(!roads.Contains(p) && Available(p))placements[p]=new(26,1);
+                        var side=new PixelPoint(p.X+1,p.Y);
+                        if(!roads.Contains(side) && Available(side))placements[side]=new(26,1);
+                        if(p==entrance)break;
+                    }
+                }
             }
             var kinds=region switch
             {
-                "Castle"=>landmark?new[]{36,37}:new[]{29,32,66},
+                "Castle"=>new[]{36,37},
                 "Village"=>new[]{36,37,34,35},
                 "Eastern Ruins"=>landmark?new[]{41,42,43}:new[]{41,42,43,67},
                 "Death Mountain"=>new[]{45,45,45,68},
@@ -144,7 +184,7 @@ public sealed partial class MainWindow
                 int crown=Variant(art);
                 int tile=PieceSolid(part)?Variant(GroundPixels(m.Tile),1):m.Tile;
                 Canopy[p]=crown;
-                Output[p]=m with {Tile=tile,Crown=crown,Stamp=$"piece-{p.X}-{p.Y}",Piece=new(part.Kind,m.Tile,part.Panel)};
+                Output[p]=m with {Tile=tile,Crown=crown,Detail=-1,Stamp=$"piece-{p.X}-{p.Y}",Piece=new(part.Kind,m.Tile,part.Panel)};
             }
             return placements.Count;
         }
@@ -153,7 +193,7 @@ public sealed partial class MainWindow
             if(RegionalDensity<30)return;
             var region=GeneratorRegion(Climate.SelectedIndex);
             int width=region=="Castle"?16:region=="Eastern Ruins"?13:0;
-            int height=region=="Castle"?11:9;
+            int height=region=="Castle"?12:9;
             if(width==0)return;
             foreach(var site in free.OrderBy(p=>Noise(p.X,p.Y,2693)))
             {
@@ -162,6 +202,12 @@ public sealed partial class MainWindow
                     if(!free.Contains(new(site.X+x,site.Y+y))){fits=false;break;}
                 if(!fits)continue;
                 plan.RegionalSite=site;
+                foreach(var module in Compound(region))
+                {
+                    var (w,h,_,_)=Footprint(module.Kind);
+                    for(int j=0;j<h;j++)for(int i=0;i<w;i++)
+                        if(PieceSolid(new(module.Kind,j*w+i+1)))plan.RegionalWalls.Add(new(site.X+module.X+i,site.Y+module.Y+j));
+                }
                 for(int y=-1;y<=height;y++)for(int x=-1;x<=width;x++)free.Remove(new(site.X+x,site.Y+y));
                 break;
             }

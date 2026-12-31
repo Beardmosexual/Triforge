@@ -15,7 +15,7 @@ public sealed partial class MainWindow
         [
             new("Castle","Castle avenue",27,1,1,[1202,1197,1267],false,false,"path"),
             new("Castle","East–west castle wall",27,1,4,[1163,1111,1116,1108],true,true,"strip"),
-            new("Castle","North–south castle wall",27,2,1,[894,1102],true,true,"strip"),
+            new("Castle","North–south castle wall",27,2,1,[1102,1134],true,true,"strip"),
             new("Castle","Castle turret",27,4,5,[1541,1134,1135,1167,1122,1134,1135,1167,1131,1156,1182,1183,1139,1140,1111,1547,1144,1145,1116,1121],true,true,"stamp"),
             new("Castle","Upper-floor frontage",27,1,2,[1116,1108],true,true,"strip"),
             new("Castle","Castle balcony facade",27,6,3,[1111,1112,1112,1112,1232,1233,1116,1117,1118,1119,1120,1116,1125,1126,1127,1128,1129,1130],true,true,"stamp"),
@@ -56,6 +56,8 @@ public sealed partial class MainWindow
             new("Castle","Castle corner",27,3,4,[1203,1204,1134,1102,1207,1208,1102,1134,1135,1102,1156,1182],true,true,"stamp"),
             new("Eastern Ruins","Eastern shrine",30,5,6,[1370,1371,1371,1371,1372,1375,1376,1376,1376,1377,1379,1380,1376,1381,1382,1383,1379,1384,1382,1383,1389,1383,1390,1383,1378,1365,1389,1389,1363,1393],true,true,"stamp"),
             new("Death Mountain","Hera column base",3,2,2,[471,472,478,479],true,true,"stamp"),
+            new("Castle","Fortified keep",27,12,8,[],true,false,"keep"),
+            new("Castle","Low castle parapet",27,1,3,[1111,1116,1108],true,true,"strip"),
         ];
         private static RegionalPart RegionPart(int kind)=>kind>=26 && kind<26+RegionalParts.Length?RegionalParts[kind-26]:null;
         internal static string[] RegionNames => RegionalParts.Select(p=>p.Group).Distinct().ToArray();
@@ -65,14 +67,27 @@ public sealed partial class MainWindow
         {
             if(RegionPart(part.Kind) is { } region)
             {
+                if(region.Mode=="keep")return (part.Panel-1)/region.W<region.H-1;
                 if(region.Mode=="arch")return (part.Panel-1)%region.W is 0 or 1 || (part.Panel-1)%region.W>=region.W-2;
                 if(region.Name=="Stone steps")return (part.Panel-1)%region.W is 0 or 2;
                 return region.Solid;
             }
             return part.Kind is not (21 or 25) && (part.Kind!=22 || (part.Panel-1)%6 is 0 or 5);
         }
+        private uint[] _regionalKeepArt;
         private uint[] RegionalArt(RegionalPart r,PartCell part,Func<int,int,PartCell> at)
         {
+            if(r.Mode=="keep")
+            {
+                // Reuse the existing complete, native-art fortress renderer.
+                // Each original 16×16 panel retains one modular footprint.
+                _regionalKeepArt??=DrawBuilding(new House(0,7,12,7,2,1,1,0,"regional-keep",0));
+                int panel=Math.Clamp(part.Panel-1,0,r.W*r.H-1);
+                var result=new uint[256];
+                for(int y=0;y<16;y++)
+                    Array.Copy(_regionalKeepArt,(panel/r.W*16+y)*r.W*16+(panel%r.W)*16,result,y*16,16);
+                return result;
+            }
             if(r.Mode=="path")
             {
                 // Choose the native centre and corresponding borders. Rotate the

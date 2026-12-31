@@ -146,6 +146,7 @@ public sealed partial class MainWindow
                     var p=new PixelPoint(x,y);
                     // Frozen scenery is painted after roads, but its solid
                     // bases must already participate in route selection.
+                    if(held?.RegionalWalls.Contains(p)==true)continue;
                     if(held!=null && (held.Plants.GetValueOrDefault(p)??held.Stone.GetValueOrDefault(p))
                         is {Solid:true} or {Plant:4 or Flint or Bramble})continue;
                     var m=w.RouteMark(p);
@@ -175,14 +176,16 @@ public sealed partial class MainWindow
             internal int Regions()=>Floor.Select(Root).Distinct().Count();
             // A solid footprint is safe if all of its former neighbours can
             // still meet nearby. Keep the accepted footprint out of later tests.
-            internal bool CanBlock(PixelPoint p,int width,int height)
+            internal bool CanBlock(PixelPoint p,int width,int height)=>CanBlockCells(
+                Enumerable.Range(0,height).SelectMany(y=>Enumerable.Range(0,width).Select(x=>new PixelPoint(p.X+x,p.Y+y))));
+            internal bool CanBlockCells(IEnumerable<PixelPoint> footprint)
             {
+                var cells=footprint.ToArray();
+                if(cells.Length==0)return true;
+                var p=new PixelPoint(cells.Min(n=>n.X),cells.Min(n=>n.Y));
+                int width=cells.Max(n=>n.X)-p.X+1,height=cells.Max(n=>n.Y)-p.Y+1;
                 var blocked=_blocked;blocked.Clear();
-                for(int y=0;y<height;y++)for(int x=0;x<width;x++)
-                {
-                    PixelPoint n=new(p.X+x,p.Y+y);
-                    if(Floor.Remove(n))blocked.Add(n);
-                }
+                foreach(var n in cells)if(Floor.Remove(n))blocked.Add(n);
                 var rim=_rim;rim.Clear();
                 foreach(var n in blocked)foreach(var d in Steps)
                 {

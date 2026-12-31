@@ -44,12 +44,20 @@ internal static partial class SelfTest
         if(Environment.GetCommandLineArgs().Contains("--regional-generate"))
         {
             Ready();d.RegionalGeneration.SelectedItem="Castle";d.RegionalAmount.Value=65;Ready();
-            Check(d.Output.Values.Any(m=>m.Piece?.Type==32),"Castle compound fits a reserved clearing in natural terrain");Image("castle-landscape");
+            Check(d.Output.Values.Any(m=>m.Piece?.Type==69) && d.Output.Values.Any(m=>m.Piece?.Type==70),"Castle compound fits a reserved clearing with full perimeter wings");
+            var entrance=d.Output.First(k=>k.Value.Piece is {Type:69,Panel:1}).Key;
+            var startPaving=new PixelPoint(entrance.X+4,entrance.Y+8);
+            var paved=d.Output.Where(k=>k.Value.Piece?.Type==26).Select(k=>k.Key).ToHashSet();
+            var connected=new HashSet<PixelPoint>();var queue=new Queue<PixelPoint>();queue.Enqueue(startPaving);
+            while(queue.TryDequeue(out var p))if(paved.Contains(p)&&connected.Add(p))
+                foreach(var step in new[]{new PixelPoint(1,0),new PixelPoint(-1,0),new PixelPoint(0,1),new PixelPoint(0,-1)})queue.Enqueue(new(p.X+step.X,p.Y+step.Y));
+            Check(connected.Any(p=>d.Output[p].Terrain=="auto:path"),"Castle courtyard joins a generated road");
+            Image("castle-landscape");
             foreach(string key in new[]{"Hill frequency","Cliffs","Lake size","Rivers","Tree density","Underbrush","Flowers","Rocks","Crystals","Vines","Connections"})d.Sliders[key].Value=0;
             Ready();
             var pieces=Find(m=>m.Piece!=null);
             log("Castle types "+string.Join(" ",d.Output.Where(k=>k.Value.Piece!=null).GroupBy(k=>k.Value.Piece.Type).Select(g=>$"{g.Key}:{g.Count()}")));
-            Check(pieces.Count>30 && d.Output.Values.Any(m=>m.Piece?.Type==32) && d.Output.Values.Any(m=>m.Piece?.Type==26),"Castle generator builds gatehouses and paved compounds from Build modules");
+            Check(pieces.Count>30 && d.Output.Values.Any(m=>m.Piece?.Type==69) && d.Output.Values.Any(m=>m.Piece?.Type==26),"Castle generator builds fortified keeps with paved courtyards from Build modules");
             Check(!pieces.Contains(new(actor.X,actor.Y)) && !pieces.Contains(new(w.World.Start.X,w.World.Start.Y)),"Regional construction protects actors and start");
             Check(d.Output.Values.Where(m=>m.Piece?.Type==26).All(m=>m.Tile==m.Piece.Ground),"Generated castle paving remains walkable");
             Image("generated-castle");
@@ -63,15 +71,15 @@ internal static partial class SelfTest
             d.RegionalGeneration.SelectedItem="Village";d.Sliders["Connections"].Value=1;Ready();
             Check(d.Output.Values.Any(m=>m.Piece?.Type==33 && m.Terrain=="auto:path"),"Village terrain paints native streets on planned paths");
             d.RegionalGeneration.SelectedItem="Castle";d.Sliders["Connections"].Value=0;Ready();
-            var gateCell=d.Output.First(k=>k.Value.Piece?.Type==32).Key;
+            var gateCell=d.Output.First(k=>k.Value.Piece?.Type==69).Key;
             d.ApplyButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump(w.GeneratorCommit);Wait();
-            Check(w.Save() && w.DecorModel.Depth.Values.Any(v=>v.Values.Any(m=>m.Piece?.Type==32)),"Save generated editable modules");
+            Check(w.Save() && w.DecorModel.Depth.Values.Any(v=>v.Values.Any(m=>m.Piece?.Type==69)),"Save generated editable modules");
             var reopen=new MainWindow(new GameDataChoice("Test","",assets)){Width=1400,Height=860};
             reopen.Show();Pump(reopen.Ready);Pump(reopen.Open(reopen.OpenNode));Wait();
             Check(reopen.DecorModel.ToJson()==w.DecorModel.ToJson(),"Generated footprints survive save and reopen");
-            var action=reopen.ShapePaint("Structures");Wait();d=reopen.Shapes;d.HouseTool.SelectedIndex=32;d.Shape.SelectedIndex=0;Pump(d.Pending);
+            var action=reopen.ShapePaint("Structures");Wait();d=reopen.Shapes;d.HouseTool.SelectedIndex=69;d.Shape.SelectedIndex=0;Pump(d.Pending);
             d.CanvasMap.TestPress(gateCell,true);d.CanvasMap.TestRelease(gateCell);Pump(d.Pending);
-            Check(d.Output.TryGetValue(gateCell,out var erased)&&erased.Piece==null && d.Output.Count(k=>k.Value.Piece==null)>=32,"Build removes the entire generated gatehouse");
+            Check(d.Output.TryGetValue(gateCell,out var erased)&&erased.Piece==null && d.Output.Count(k=>k.Value.Piece==null)>=96,"Build removes the whole generated keep");
             d.Close();Pump(action);reopen.Close();
             return;
         }
