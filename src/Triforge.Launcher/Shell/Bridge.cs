@@ -346,6 +346,8 @@ internal sealed class Bridge
                 return ModsBridge.Next();
             case "asset":
                 return Assets.Read(Str(a, "name")) ?? throw new InvalidOperationException("No such picture.");
+            case "letters":
+                return GameLetters.Read();
             case "ready":
                 FilmMissingTitles();
                 ReadCatalogue();
@@ -478,6 +480,8 @@ internal sealed class Bridge
                     case "copiesKept": s.CopiesKept = v!.GetValue<int>(); break;
                     case "startPage": s.StartPage = v!.GetValue<string>(); break;
                     case "reduceMotion": s.ReduceMotion = v!.GetValue<bool>(); break;
+                    case "style": s.Style = v!.GetValue<string>(); break;
+                    case "letters": s.Letters = v!.GetValue<string>(); break;
                     case "updateTold": s.UpdateTold = v!.GetValue<string>(); break;
                     default: throw new InvalidOperationException($"Unknown setting: {key}");
                 }

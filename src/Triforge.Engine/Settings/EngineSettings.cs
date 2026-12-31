@@ -27,6 +27,10 @@ public enum CounterPlace { Off, Title, Screen }
 /// <summary>The HUD's layout: the game's; the hearts at the left, the magic under them, the counters in the middle and the item at
 /// the right; the same with the counters at the picture's foot.</summary>
 public enum HudStyle { Original, HeartsLeft, CountersBelow }
+/// <summary>How the engine's menus look: metal frames and the night sky, or the flat browns they had before.</summary>
+public enum MenuStyle { New, Classic }
+/// <summary>The letters of the engine's menus: Triforge's own pixel capitals for the titles, plain ones, or the player's game's.</summary>
+public enum MenuLetters { Triforge, Plain, Game }
 
 /// <summary>How a phone's screen is held: lying down, as the phone is turned, or upright.</summary>
 public enum ScreenTurn { Landscape, Auto, Portrait }
@@ -87,6 +91,10 @@ public sealed class DisplaySettings
     public CounterPlace ShowPlayTime { get; set; }
     /// <summary>The engine's menus' text, in percent of its design size: 100, 115 or 130.</summary>
     public int MenuTextSize { get; set; } = 100;
+    /// <summary>How the engine's menus look.</summary>
+    public MenuStyle MenuStyle { get; set; }
+    /// <summary>The letters they are written with (the new look's only).</summary>
+    public MenuLetters MenuLetters { get; set; }
     /// <summary>A phone or a tablet: which way the game is played on it.</summary>
     public ScreenTurn Orientation { get; set; }
     /// <summary>The hearts, the counters, the items and the map on a second screen.</summary>

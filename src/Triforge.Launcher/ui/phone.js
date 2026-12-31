@@ -411,6 +411,7 @@ function phSettings() {
   const web = (icon, title, u) => phLine({ act: 'url', data: `data-u="${esc(u)}"`, icon, title, next: PI.out });
   return phPage('Settings', `<div class="m-two"><div>${phSec('Backups')}<div class="m-sets">${toggle('copyBeforeGame', 'Back up before each game')}${value('copiesKept', 'Kept for each profile', String(L.copiesKept))}</div>
       ${phSec('The launcher')}<div class="m-sets">${value('startPage', 'Opens on', (PH_START.find(x => x[0] === L.startPage) || PH_START[0])[1])}${toggle('reduceMotion', 'Reduce motion', 'No animation in the launcher')}${value('language', 'Language', languageName())}</div>
+      ${phSec('Look')}<div class="m-sets">${value('style', 'Style', T(LOOKS.find(x => x[0] === L.style)?.[1] || 'New'))}${L.style === 'classic' ? '' : value('letters', 'Letters', T(LETTERS.find(x => x[0] === L.letters)?.[1] || 'Triforge'))}</div>
       ${onTv() ? '' : `${phSec('Your profiles’ folder')}<div class="m-sets">${L.profilesShared
         ? `<button class="m-set" data-act="lfolder" data-text="profiles"><span class="lab"><b>A folder you chose</b><small class="path">${esc(placeWords(L.profilesFolder))}</small></span></button>` : ''}
         <button class="m-set" data-act="profFolder"><span class="lab"><b>Another folder…</b><small>One your other apps see too. An app that copies files between your devices can then carry your saves</small></span></button>
@@ -491,6 +492,8 @@ const PHONE_ACTS = {
     }
   },
   async copiesKept() { phSetLauncher('copiesKept', 'Backups kept for each profile', S.data.launcher.copiesChoices.map(n => [n, String(n)])); },
+  async style() { phSetLauncher('style', 'Style', LOOKS); },
+  async letters() { phSetLauncher('letters', 'Letters', LETTERS); },
   async startPage() { phSetLauncher('startPage', 'The launcher opens on', PH_START); },
 };
 async function phSetLauncher(key, title, choices) {

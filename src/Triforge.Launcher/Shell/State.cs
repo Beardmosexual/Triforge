@@ -58,7 +58,7 @@ internal static class State
         catch (IOException) { }
         return new
         {
-            whilePlaying = s.WhilePlaying, copyBeforeGame = s.CopyBeforeGame, copiesKept = s.CopiesKept, startPage = s.StartPage, reduceMotion = s.ReduceMotion,
+            whilePlaying = s.WhilePlaying, copyBeforeGame = s.CopyBeforeGame, copiesKept = s.CopiesKept, startPage = s.StartPage, reduceMotion = s.ReduceMotion, style = s.Style, letters = s.Letters,
             copiesChoices = LauncherSettings.CopiesChoices,
             version = News.OwnVersion, trial = News.Trial, updated = ProgramUpdate.JustDone, updateTold = LauncherSettings.Current.UpdateTold,
             system = GameSystem.Current.Name, tv = GameSystem.Current.IsTv,

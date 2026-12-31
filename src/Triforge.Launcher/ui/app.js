@@ -232,6 +232,18 @@ function clipOf(profile, scene) {
     }).catch(() => null));
   return CLIPS.get(key);
 }
+// Where the picture is in a clip's frame: without the black around a game that was not shown as wide as its window.
+function pictureIn(img) {
+  const w = img.naturalWidth, h = img.naturalHeight, c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
+  c.drawImage(img, 0, 0);
+  const d = c.getImageData(0, 0, w, h).data;
+  let left = w, top = h, right = -1, bottom = -1;
+  for (let y = 0, at = 0; y < h; y++)
+    for (let x = 0; x < w; x++, at += 4)
+      if (d[at] + d[at + 1] + d[at + 2] > 60) { if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; bottom = y; }
+  const wide = right - left + 1, tall = bottom - top + 1;
+  return wide < w / 3 || tall < h / 3 ? [0, 0, w, h] : [left, top, wide, tall];   // (a dark place: all of it)
+}
 const playing = new Set();
 function mountClips(root = document) {
   const waits = [];
@@ -247,10 +259,16 @@ function mountClips(root = document) {
     if (!cv.isConnected) { playing.delete(cv); continue; }
     const { fps, imgs } = cv.clipData, n = imgs.length;
     if (!n) continue;
-    const calm = document.body.classList.contains('calm');
+    const root = document.documentElement.classList, calm = document.body.classList.contains('calm') || root.contains('playing');
     const i = calm ? 0 : Math.max(0, Math.floor((now - cv.t0) / 1000 * fps)) % n;   // to its end, then from its start again
     if (cv.last === i && cv.width) continue;
     cv.last = i;
+    if (root.contains('home-on') && cv.closest('.home .hero')) {   // (behind the whole page: at its own size, new.css enlarges it)
+      const [x, y, w, h] = cv.clipData.box ||= pictureIn(imgs[0]);
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      cv.getContext('2d').drawImage(imgs[i], -x, -y);
+      continue;
+    }
     const w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const img = imgs[i], ctx = cv.getContext('2d');
@@ -981,6 +999,7 @@ const MENU = [['home', 'Home', I.home], ['profiles', 'Profiles', I.profiles], ['
 
 function render() {
   if (barHeld) { renderAfter = true; return; }
+  applyLook();
   const app = document.getElementById('app');
   const scroll = document.querySelector('.main')?.scrollTop || 0;
   // the control that has the keyboard keeps it when the page is drawn again
@@ -1717,6 +1736,7 @@ function choiceRow(label, help, key, choices) {
 function toggleRow(label, help, key) {
   return `<div class="lrow"><div><div class="lt">${esc(label)}</div><small>${esc(help)}</small></div><div class="seg2" role="group" aria-label="${esc(label)}">${[false, true].map(v => `<button class="${!!S.data.launcher[key] === v ? 'on' : ''}" aria-pressed="${!!S.data.launcher[key] === v}" data-sv="${v}" data-k="${key}" ${!!S.data.launcher[key] !== v ? 'data-act="lset"' : ''}>${v ? 'On' : 'Off'}</button>`).join('')}</div></div>`;
 }
+const LOOKS = [['new', 'New'], ['classic', 'Classic']], LETTERS = [['triforge', 'Triforge'], ['plain', 'Plain'], ['game', "The game's"]];
 function launcherSettings() {
   const L = S.data.launcher;
   return `<section class="screen lsets"><h1 style="margin-bottom:22px">Settings</h1>
@@ -1729,6 +1749,9 @@ function launcherSettings() {
       <div class="panel"><h3 class="sec" aria-level="2">The launcher</h3>
         ${choiceRow('Opens on', '', 'startPage', [['home', 'Home'], ['profile', 'Last profile'], ['profiles', 'Profiles']])}
         ${toggleRow('Reduce motion', 'No animation in the launcher.', 'reduceMotion')}</div>
+      <div class="panel looks"><h3 class="sec" aria-level="2">Look</h3>
+        ${choiceRow('Style', "The launcher's. The game's menus have their own, in its options.", 'style', LOOKS)}
+        ${L.style === 'classic' ? '' : choiceRow('Letters', "The game's are read from your own ROM, once you have added it.", 'letters', LETTERS)}</div>
       <div class="panel"><h3 class="sec" aria-level="2">Language</h3>
         <div class="lrow"><div><div class="lt">${txt(languageName())}</div><small>The launcher, and the menus Triforge adds to the game.</small></div>
           <button class="btn" data-act="language">Choose…</button></div>
@@ -1760,6 +1783,30 @@ const languageName = () => languages().find(l => l.code === S.lang.code)?.name |
 function speak(l) { S.lang = l; Lang.speak(l.words.length ? l : null); if (l.words.some(w => /[\u0400-\u04ff]/.test(w[1]))) cyrillicTitles(); }
 async function setLanguage(what, args) { const l = await run(what, args); if (l) { speak(l); S.keepScroll = true; render(); } }
 function applyLauncher() { document.body.classList.toggle('calm', systemCalm.matches || !!(S.data && S.data.launcher && S.data.launcher.reduceMotion)); }
+// the look (new.css, docs/dev/new-look.md): the classes of <html>. Classic has none of them.
+let gameLetters = null;   // the letters of the player's ROM, asked for once they are chosen: true when they are there
+function applyLook() {
+  const L = S.data && S.data.launcher;
+  if (!L) return;
+  const has = document.documentElement.classList, fresh = L.style !== 'classic';
+  if (fresh && L.letters === 'game' && gameLetters === null) loadGameLetters();
+  has.toggle('new', fresh);
+  has.toggle('plain', fresh && L.letters === 'plain');
+  has.toggle('gameletters', fresh && L.letters === 'game' && gameLetters === true);
+  has.toggle('home-on', fresh && S.page === 'home' && !firstRun());
+  has.toggle('playing', fresh && !!S.data.playing);
+}
+async function loadGameLetters() {
+  gameLetters = false;
+  try {
+    const f = await Bridge.call('letters', {});
+    if (!f) { gameLetters = null; return; }   // (no ROM yet: asked again when the page is next drawn with one)
+    for (const [family, data] of [['playerTitles', f.titles], ['playerTexts', f.texts]])
+      document.fonts.add(await new FontFace(family, fromBase64(data).buffer).load());
+    gameLetters = true;
+    applyLook();
+  } catch (e) { /* Triforge's own letters stay */ }
+}
 if (systemCalm.addEventListener) systemCalm.addEventListener('change', applyLauncher);
 
 // ---- the game's options of a profile (the game's own lines, through the program)

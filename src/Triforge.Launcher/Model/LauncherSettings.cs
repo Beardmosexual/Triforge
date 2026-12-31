@@ -22,6 +22,14 @@ public sealed class LauncherSettings
     public string StartPage { get; set; } = "home";
     /// <summary>No animation, no transition (comfort).</summary>
     public bool ReduceMotion { get; set; }
+    /// <summary>The launcher's look (docs/dev/new-look.md): "new", or "classic", the one it had before.</summary>
+    public string Style { get; set; } = "new";
+    /// <summary>The new look's letters: "triforge" (its own pixel capitals for the titles), "plain", "game" (those of the player's ROM, PlayerLetters).</summary>
+    public string Letters { get; set; } = "triforge";
+
+    // The page's classes for them (ui/new.css); the game's letters are asked for by the page, once it is there.
+    internal string Look => Style == "classic" ? "" : Letters == "plain" ? "new plain" : "new";
+
     /// <summary>The language chosen ("es"), "en" for English; null: the system's when there is one (Languages).</summary>
     public string Language { get; set; }
     /// <summary>The time of the last crash report the player was told of (CrashReports).</summary>

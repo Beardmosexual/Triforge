@@ -2108,6 +2108,26 @@ msgid "Last profile"
 msgstr ""
 
 #. the launcher
+msgid "Look"
+msgstr ""
+
+#. the launcher
+msgid "Style"
+msgstr ""
+
+#. the launcher
+msgid "The launcher's. The game's menus have their own, in its options."
+msgstr ""
+
+#. the launcher
+msgid "Letters"
+msgstr ""
+
+#. the launcher
+msgid "The game's are read from your own ROM, once you have added it."
+msgstr ""
+
+#. the launcher
 msgid "Reduce motion"
 msgstr ""
 
@@ -5899,6 +5919,10 @@ msgstr ""
 msgid "Works only with {0} on."
 msgstr ""
 
+#. the options' help: Menu letters
+msgid "Works only with the new menu style."
+msgstr ""
+
 #. the options' help: Motion smoothing
 msgid "Works only with an FPS limit above 60."
 msgstr ""
@@ -7869,6 +7893,38 @@ msgstr ""
 
 #. the options, tab VIDEO, "Show play time"
 msgid "The time played on the game file, as the FPS are shown. It stops while the game is paused. A plus after it: the game file was begun before its time was counted. Title puts it in the window title and Screen in the top right corner."
+msgstr ""
+
+#. the options, tab VIDEO, "Menu style"
+msgid "Menu style"
+msgstr ""
+
+#. the options, tab VIDEO, "Menu style"
+msgid "How the engine's menus look: the pause menu, the options, the achievements and the mods' pages. New: metal frames, name plates and the night sky. Classic: the flat browns they had before."
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu style"
+msgid "Classic"
+msgstr ""
+
+#. the options, tab VIDEO, "Menu letters"
+msgid "Menu letters"
+msgstr ""
+
+#. the options, tab VIDEO, "Menu letters"
+msgid "The letters of the engine's menus. Triforge: pixel capitals for the titles, plain letters for the rest. Plain: nothing but plain letters. The game's: those of your own copy of the game, read from it as it runs. A text they have no letters for is in plain ones."
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu letters"
+msgid "Triforge"
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu letters"
+msgid "Plain"
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu letters"
+msgid "The game's"
 msgstr ""
 
 #. the options, tab VIDEO, "Menu text size"

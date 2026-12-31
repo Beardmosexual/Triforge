@@ -80,6 +80,8 @@ never references the engine and talks to the game only through files and the gam
   and game files stay as they are. The game is then started with `--bug-log <file> --only-replay`: it opens the replay at once and ends with it.
 - **The title screen filmed behind the page** gives way to the player: Play stops it (`GameInstall.StopFilming`), one game
   runs at a time in a folder.
+- Its look: `ui/new.css` over `app.css`, all of it under `html.new`, or Classic, `app.css` alone ([new-look.md](new-look.md)). The classes of
+  `<html>` are set by `Assets.Page` at the start, then by `applyLook` in `ui/app.js`.
 - The page is given whole to the web view (`LoadRawString`: index.html with app.css and app.js in it, all inside the
   program); its logo and font come through the bridge (`asset`), mods' pictures inline in the state. WebView2 never
   follows a custom scheme's address for the page itself (`app://` stays about:blank): no such address is used.
