@@ -409,13 +409,16 @@ internal static partial class UiScreens
     private static float TouchZoom(float design) =>
         Input.TouchPad.Exists ? Math.Clamp(0.7f * Input.TouchPad.Density / design, 1, 1.45f) : 1;
 
+    /// <summary>What that button takes at the foot of the window, in the design's units.</summary>
+    internal const int BackRoom = 55;
+
     // The way out of a full screen touched with the fingers, where the keys' help is with a controller.
     private static Rectangle DrawBack(UiPainter p, UiScreen s)
     {
         if (!p.Touching || !s.TouchBack)
             return Rectangle.Empty;
         float S = p.S, h = 46 * S, w = p.Measure(EngineTexts.HintBack, UiTextSize.Normal).X + 78 * S;
-        var back = new Rectangle((int)(44 * S), (int)(p.Height - 55 * S), (int)w, (int)h);
+        var back = new Rectangle((int)(44 * S), (int)(p.Height - BackRoom * S), (int)w, (int)h);
         p.Fill(back, UiTheme.Row);
         p.Triangle(new Vector2(back.X + 24 * S, back.Center.Y), -1, 14 * S, UiTheme.Gold);
         p.Text(EngineTexts.HintBack, back.X + 44 * S, back.Y + (h - p.LineHeight(UiTextSize.Normal)) / 2, UiTheme.Text, UiTextSize.Normal);

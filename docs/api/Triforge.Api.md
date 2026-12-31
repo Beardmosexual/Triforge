@@ -292,6 +292,21 @@ What a kind of actor is, the same for all of them (every Octorok, every arrow): 
 |---|---|
 | `override string ToString()` | Its kind and name, for logs. |
 
+<a id="allyability"></a>
+## AllyAbility
+
+```csharp
+public enum AllyAbility
+```
+
+| Value | | |
+|---|---|---|
+| `Brawl` | 0 |  |
+| `HeavyBlow` | 1 |  |
+| `Spark` | 2 |  |
+| `FrostBurst` | 3 |  |
+| `Heal` | 4 |  |
+
 <a id="ambientsound"></a>
 ## AmbientSound
 
@@ -2668,6 +2683,7 @@ Game.Companions.OrderButton = Buttons.R;       // the player tells them what to 
 | `double ReviveHealth { get; set; }` | How much of his health he has then, 0 to 1 (0.5). |
 | `double Reviving { get; }` | How far Link has got him up, 0 to 1. |
 | `int SafeFrames { get; set; }` | How long nothing hurts him again after a blow, frames (70). |
+| `double Scale { get; set; }` | The body's size: 1 is its normal size, 0.25 to 4. Its picture and hit box follow. |
 | `CompanionScript Script { get; set; }` | How he fights whoever has no script of its own. Null: by the ready script (to its side, a blow, a step back; out of reach while it winds up). |
 | `IDictionary<SpriteId, CompanionScript> Scripts { get; }` | How he fights one kind of enemy, in place of what all companions do ([EnemyGuide.Script](#enemyguide)): `ctx.AddCompanion("bram", "Bram").Scripts[SpriteId.Octorok] = (me, foe) => me.StepAway(foe, 60) \|\| me.TryAttack(foe);` |
 | `int Sight { get; set; }` | How far from Link (told to stay: from his place) he goes for foes, pixels (96). |
@@ -3021,6 +3037,7 @@ Everybody's companions (`Game.Companions`): who goes with Link, and what the pla
 
 | | |
 |---|---|
+| `Companion Add(Mod mod, string id, string name = null)` | Adds a companion owned by a mod or game project. Its id must be valid and unique within that owner. |
 | `Companion Find(string id)` | One by his full id ("MyMod.guard"), capitals or not: another mod's too. Null: there is none. |
 | `IEnumerator<Companion> GetEnumerator()` | All of them, with Link or not. |
 | `Companion TargetOf(Sprite enemy)` | The companion this enemy is after; null: it is after Link. |
@@ -10782,6 +10799,54 @@ An item Link received ([PlayerEvents.ItemReceived](#eventhub-playerevents)) and 
 | `ReceiptId Item { get; init; }` | The item. |
 | `ItemSource Source { get; init; }` | Where it came from: a chest, a sprite (a person, a heart piece, a boss's heart...), other. |
 
+<a id="itemburst"></a>
+## ItemBurst
+
+```csharp
+public enum ItemBurst
+```
+
+| Value | | |
+|---|---|---|
+| `None` | 0 |  |
+| `Sparks` | 1 |  |
+| `Ring` | 2 |  |
+| `Shards` | 3 |  |
+| `Petals` | 4 |  |
+
+<a id="itemflair"></a>
+## ItemFlair
+
+```csharp
+public sealed class ItemFlair
+```
+
+Visuals at the hand and the point of impact. Measurements are game pixels and frames.
+
+**Constructors**
+
+| | |
+|---|---|
+| `ItemFlair()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `int Afterimages { get; set; }` |  |
+| `string Element { get; set; }` |  |
+| `int Frames { get; set; }` |  |
+| `ItemBurst Impact { get; set; }` |  |
+| `int Radius { get; set; }` |  |
+| `ItemBurst Release { get; set; }` |  |
+
+**Methods**
+
+| | |
+|---|---|
+| `ItemFlair Copy()` |  |
+| `ItemFlair ForPlay()` |  |
+
 <a id="itemfunctions"></a>
 ## ItemFunctions
 
@@ -11090,6 +11155,42 @@ What gives Link an item (Game.Events.Player.ItemGiving).
 | `GameChest` | 1 | A chest of the chest-opening game (room [ItemSource.Room](#itemsource)). |
 | `Sprite` | 2 | A sprite: a person, a heart piece, a boss's heart, the pedestal... ([ItemSource.Sprite](#itemsource)). |
 | `Other` | 3 | Something else (a prize after a boss, the flute's bird, the 4th heart piece's heart container...). |
+
+<a id="itemsummon"></a>
+## ItemSummon
+
+```csharp
+public sealed class ItemSummon
+```
+
+A monster appearance and a companion combat role. One ally per authored item.
+
+**Constructors**
+
+| | |
+|---|---|
+| `ItemSummon()` |  |
+
+**Properties**
+
+| | |
+|---|---|
+| `AllyAbility Ability { get; set; }` |  |
+| `int Hearts { get; set; }` |  |
+| `int Hover { get; set; }` |  |
+| `int Monster { get; set; }` |  |
+| `string Name { get; set; }` |  |
+| `int Power { get; set; }` |  |
+| `int Rest { get; set; }` |  |
+| `int Variant { get; set; }` |  |
+| `bool WhileEquipped { get; set; }` |  |
+
+**Methods**
+
+| | |
+|---|---|
+| `ItemSummon Copy()` |  |
+| `ItemSummon ForPlay()` |  |
 
 <a id="itemuse"></a>
 ## ItemUse
