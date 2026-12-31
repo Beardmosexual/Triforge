@@ -11,11 +11,12 @@ internal static class GarnishGraphics
     // which PortState deliberately skips when reading older captures.
     private sealed class TrailBank
     {
-        private ushort[] _low, _obj, _colors;
+        private ushort[] _low, _obj, _colors;   // (_low null: the bank has none, as a room's or an area's own)
+        private byte _left;
         private object _cached; // Derived render cache; PortState excludes object fields.
         internal TrailBank(Ppu.AreaBank bank)
         {
-            _low = (ushort[])bank.LowChars.Clone(); _obj = (ushort[])bank.ObjChars.Clone();
+            _low = (ushort[])bank.LowChars?.Clone(); _left = bank.ObjLeft; _obj = (ushort[])bank.ObjChars.Clone();
             _colors = (ushort[])bank.Colors.Clone(); _cached = bank;
         }
         internal Ppu.AreaBank Bank
@@ -23,7 +24,7 @@ internal static class GarnishGraphics
             get
             {
                 if (_cached is Ppu.AreaBank bank) return bank;
-                bank = new Ppu.AreaBank { LowChars = _low };
+                bank = new Ppu.AreaBank { LowChars = _low, ObjLeft = _left };
                 Array.Copy(_obj, bank.ObjChars, _obj.Length); Array.Copy(_colors, bank.Colors, _colors.Length);
                 bank.MakeRows(); _cached = bank; return bank;
             }

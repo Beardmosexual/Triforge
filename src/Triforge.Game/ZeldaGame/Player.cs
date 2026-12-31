@@ -122,11 +122,13 @@ public static partial class Player
         if (link_is_bunny_mirror == 0 && link_item_flippers != 0) return;
         if (GameHost.StoryAnswer(GameHost.kStoryMoonPearl, link_item_moon_pearl != 0)) link_is_bunny_mirror = 0;
         link_visibility_status = 0xc;
+        if (Partners.On) { Partners.ComesBack(); return; }   // port: several players: he comes back by himself, the others play on
         submodule_index = (byte)(player_is_indoors != 0 ? 20 : 42);
     }
 
     public static void Link_Main()
     {
+        if (Partners.On && Partners.Lies()) return;   // port: several players: he has no heart left
         link_x_coord_prev = link_x_coord;
         link_y_coord_prev = link_y_coord;
         flag_unk1 = 0;
@@ -152,6 +154,8 @@ public static partial class Player
                 Misc.Ancilla_Sfx2_Near(38);
                 number_of_times_hurt_by_sprites++;
                 byte new_dmg = ExtStats.On ? ExtStats.Damage(dmg) : (byte)(link_health_current - dmg);   // port: Link's counters past the game's limits (mods)
+                if (Partners.On && (new_dmg == 0 || new_dmg >= 0xa8) && Partners.Falls())
+                    return;   // port: several players: he lies there, the others play on
                 if (new_dmg == 0 || new_dmg >= 0xa8)
                 {
                     mapbak_TM = TM_copy; mapbak_TS = TS_copy;
@@ -1943,7 +1947,8 @@ public static partial class Player
         else HandleSwordControls();
     }
 
-    private static readonly byte[] kButtonIndexKeys = { 0, Hud.kJoypadL_X, Hud.kJoypadL_L, Hud.kJoypadL_R };
+    /// <summary>Port: the extra item button of that number (X 1, L 2, R 3) is pressed this frame.</summary>
+    private static bool ItemButtonPressed(int button) => button == 1 ? FourthItem.IsPressed : button != 0 && (filtered_joypad_L & (button == 2 ? Hud.kJoypadL_L : Hud.kJoypadL_R)) != 0;
     /// <summary>Port: the item the button held now uses, Y's (<paramref name="onY"/>) unless one of the extra item buttons (X, L, R) is held.</summary>
     private static byte ItemUsedNow(byte onY)
     {
@@ -1970,7 +1975,7 @@ public static partial class Player
     /// <summary>Port: the cane of Byrna's light comes from an extra item button, and stays on.</summary>
     public static bool ByrnaOnButton => ButtonOfItemInUse(13) != 0;
     /// <summary>Port: that button is pressed again.</summary>
-    public static bool ByrnaButtonPressed => (filtered_joypad_L & kButtonIndexKeys[ButtonOfItemInUse(13)]) != 0;
+    public static bool ByrnaButtonPressed => ItemButtonPressed(ButtonOfItemInUse(13));
 
     private static bool ByrnaLit()
     {
@@ -2022,7 +2027,7 @@ public static partial class Player
                     item = Hud.Hud_LookupInventoryItem(slot);
                     // Pretend it's actually Y that's down
                     joypad1H_last = (byte)(old_down | kJoypadH_Y);
-                    filtered_joypad_H = (byte)(old_pressed | ((filtered_joypad_L & kButtonIndexKeys[btn_index]) != 0 ? kJoypadH_Y : 0));
+                    filtered_joypad_H = (byte)(old_pressed | (ItemButtonPressed(btn_index) ? kJoypadH_Y : 0));
                 }
             }
         }
@@ -5522,6 +5527,7 @@ public static partial class Player
     {
         link_y_coord = (ushort)(link_y_coord + (short)drag_player_y);
         link_x_coord = (ushort)(link_x_coord + (short)drag_player_x);
+        if (Partners.Together) Partners.KeepInPicture(x, y);   // port: several players in one picture
         link_y_vel = (byte)(link_y_coord - y); link_x_vel = (byte)(link_x_coord - x);
     }
 

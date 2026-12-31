@@ -103,6 +103,15 @@ public class GameSystem
     /// <summary>A newer version's file, downloaded and checked, put in place. True: it starts, this launcher closes.</summary>
     public virtual bool InstallUpdate(string file, string version) => ProgramUpdate.Install(file, version);
 
+    /// <summary>The player's own folders may be read and written: a phone gives an app its own only, until the player allows it the others.</summary>
+    public virtual bool MayUseFolders => true;
+
+    /// <summary>Asks the player for them, in the system's own way, and waits: allowed or not.</summary>
+    public virtual bool AskForFolders() => true;
+
+    /// <summary>One of the system's own folders (a phone's Documents, Download...), for all the apps: the profiles go in one of theirs inside, empty or not.</summary>
+    public virtual bool IsForAll(string folder) => false;
+
     /// <summary>A folder shown in the system's file manager.</summary>
     public virtual void OpenFolder(string folder)
     {

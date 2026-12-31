@@ -17,7 +17,8 @@ public sealed partial class MainWindow
 {
     private readonly Dictionary<int,List<SceneSetup>> _sceneSetups = new();
     private bool _sceneSetupsRead;
-    private string SceneSetupsPath => Path.Combine(Path.GetDirectoryName(_data.DataPath), "zelda3_story_setups.json");
+    private const string SceneSetupsName = "zelda3_story_setups.json";   // (the previews' setups: kept by a save and a backup, not shared)
+    private string SceneSetupsPath => Path.Combine(Path.GetDirectoryName(_data.DataPath), SceneSetupsName);
     private void ReadSceneSetups()
     {
         if (_sceneSetupsRead) return;

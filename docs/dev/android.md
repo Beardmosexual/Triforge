@@ -64,6 +64,12 @@ The release's apk is made by `tools/package-release.sh` (`<version> android` for
   device's own screens is the main one: Triforge opened on the other opens again on it (`SecondDisplay.MainElsewhere`,
   `LauncherActivity.ToMainScreen`), and the game follows. The screens the system opens to the apps (`FLAG_PRESENTATION`) are taken first; with the option on
   *Always* the others are tried too, and one that refuses is left for the next (`WhyNot`).
+- **The screens the other way round** (`Display.SwapScreens`): nothing moves from one screen to the other but the pictures. The whole picture of the game is drawn aside
+  (`WindowPicture.Elsewhere`) and shown on the second screen, as large as it can be (`SecondScreen.Place`); the window shows the panel
+  (`WindowPicture.Instead`). The fingers follow: the window's are the panel's (`TouchPad.OnWindow`), the second screen's are the game's (`SecondScreen.AsTouches`).
+  Only while there is a controller, and the second screen: else the game is in its window at once (`SidePanel.Swap`). On this PC, with `--TF_SECONDSCREEN` and
+  `--TF_GLYPHS=xbox`: `shot_N.png` is the game, `window_N.png` what the window shows. In the emulator: `settings put global overlay_display_devices 1920x1080/240`
+  is a second screen, `input -d 2 tap X Y` touches it, and a file of `uinput` a controller.
 - **What the game says of the second screen** (`Triforge.Host.SecondScreen`): what happens to it (a screen found, lost or refused, its
   size, the buttons gone to another window, an error of its picture) goes in the log as `[SCREEN]` lines; a bug report has a "Second screen" part
   (`Report`): every screen of the device and what is done with it, the time a picture takes there, the touches felt, the last notes.
@@ -83,6 +89,9 @@ The release's apk is made by `tools/package-release.sh` (`<version> android` for
   column, nothing scrolls sideways: the four pages in a bar at the foot (at the left when the screen is wider than high), a
   page opened from another has its way back at the top (`phOpen`, `phBack`: the phone's Back too), a choice comes up from the
   bottom (`phSheet`). The app gives the page the system bar's height (`--sb`).
+- **The profiles in a folder all the apps see** (`SharedStorage`): the launcher's own setting (`ProfileStore.Use`), on a real path. The system gives it with the access to
+  all files, asked when the player chooses such a folder and never before (`profiles.may`, `profiles.allow`; a question before Android 11). Taken back: the folder is said missing, and
+  *Try again* asks once more. Inside Documents, Download and the like, a `Triforge` folder (`GameSystem.IsForAll`).
 - **The files, for the player**: `FilesProvider` shows the profiles, and nothing else, in the phone's Files app. `zelda_debug.log`, which is not in them, is saved by a line of the launcher's settings (`log.save`).
 - **Files from the other apps**: `OpenActivity` ("Open with", "Share"; content addresses only) copies them in the app's cache and
   leaves them to the launcher, brought in front as the icon does it: a game being played stays on top and takes them itself
@@ -97,6 +106,10 @@ The release's apk is made by `tools/package-release.sh` (`<version> android` for
   (`ui/send.html`) that posts the file with the four digits the TV shows, in a header no other site can set; twenty wrong codes and nothing is taken any more. The file is kept
   under a name made safe, then read as any chosen file. The address is drawn by `Shell/QrCode` (one size of code, 42 characters). The self test plays all of it on
   `127.0.0.1` (`SelfTestSend`). In the emulator: `adb forward tcp:18080 tcp:8080`, then `http://127.0.0.1:18080/`.
+- **Several players on the same network** (`src/Triforge/Host/Lan`): `AwakeWifi` holds two locks while a game is open, joined or looked for: without the first one Android drops what is
+  sent to every device of the network, and the second one keeps the Wi-Fi from napping between two frames. They go with the last use (`LanLink.Used`).
+- **`targetSdkVersion` stays at 36** (`AndroidManifest.xml`), whatever the workload's own number: from 37 on (Android 17), an app reaches the local network only after a question to the player
+  (`ACCESS_LOCAL_NETWORK`). To raise it: that question first, or neither the shared games nor the file sent to a TV work any more.
 - **Little memory** (`DeviceInfo.HasLittleMemory`: 3 GB or less; `--TF_SMALLMEMORY` says so for a trial): the launcher's web view is destroyed while the game is over it
   (`LauncherActivity.OnStop`, some 290 MB) and its page made anew after; the drawn world map is half as fine; the speed test leaves the heavy sets out.
 - **The icon**: `python tools/scripts/make_android_icon.py` (an adaptive icon: background, foreground, monochrome).

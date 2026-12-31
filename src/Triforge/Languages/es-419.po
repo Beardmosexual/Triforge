@@ -428,6 +428,18 @@ msgid "The Game Data Editor: every map of the game: the worlds, the dungeons, th
 msgstr "El Editor de Datos del Juego: cada mapa del juego (los mundos, las mazmorras y las casas), dibujado tal como lo hace el juego."
 
 #. the launcher
+msgid "Open folder"
+msgstr ""
+
+#. the launcher
+msgid "Delete…"
+msgstr ""
+
+#. the launcher
+msgid "Open the launcher’s deleted files"
+msgstr ""
+
+#. the launcher
 msgid "Tools"
 msgstr "Herramientas"
 
@@ -460,12 +472,20 @@ msgid "Your projects"
 msgstr "Tus proyectos"
 
 #. the launcher
+msgid "Deleted files"
+msgstr ""
+
+#. the launcher
 msgid "No project yet."
 msgstr "Aún no hay proyectos."
 
 #. the launcher
 msgid "Open the GD Editor and choose “New project” to start one. It will be listed here."
 msgstr "Abre el GD Editor y elige “Nuevo proyecto” para empezar uno. Aparecerá aquí."
+
+#. the launcher
+msgid "My game"
+msgstr "Mi juego"
 
 #. the launcher
 msgid "Played by {0}"
@@ -492,36 +512,32 @@ msgid "Nothing by that name."
 msgstr "No hay nada con ese nombre."
 
 #. the launcher
-msgid "Empty game"
-msgstr "Juego vacío"
+msgid "Start blank"
+msgstr ""
 
 #. the launcher
-msgid "One field of grass, {0} × {1}. Link stands in the middle with nothing. No story, no one around. All the game's tiles, sprites, music and sounds are yours."
-msgstr "Un campo de hierba de {0} × {1}. Link está en el centro sin nada. Sin historia ni nadie alrededor. Todos los tiles, sprites, música y sonidos del juego son tuyos."
+msgid "Start on a grass field with Link in the middle. Paint a path or build a house using the game’s artwork."
+msgstr ""
 
 #. the launcher
-msgid "The real game"
-msgstr "El juego original"
+msgid "Edit a copy"
+msgstr ""
 
 #. the launcher
-msgid "A Link to the Past whole: its maps, its people, its dungeons, ready to change like an RPG Maker project. It plays the same."
-msgstr "A Link to the Past completo: sus mapas, su gente y sus mazmorras, listos para editar como un proyecto de RPG Maker. Se juega igual."
+msgid "Start with the complete game. Change its maps, characters and story in a separate project."
+msgstr ""
 
 #. the launcher
-msgid "An example"
-msgstr "Un ejemplo"
+msgid "Learn with The Lost Gem"
+msgstr ""
 
 #. the launcher
-msgid "“The Lost Gem”: a small game made with the GD Editor from an empty one: two maps of its own tiles, an elder, a cave, a chest, an item of its own. Open it to see how it is done."
-msgstr "“La Gema Perdida”: un pequeño juego creado con el GD Editor a partir de uno vacío; tiene dos mapas con sus propios tiles, un anciano, una cueva, un cofre y un objeto propio. Ábrelo para ver cómo está hecho."
+msgid "Try a short two-map adventure. Press F9 to play, then explore how the elder, cave and chest work."
+msgstr ""
 
 #. the launcher
-msgid "The project is a copy: your game data stays as it is."
-msgstr "El proyecto es una copia: tus datos del juego quedan tal como están."
-
-#. the launcher
-msgid "My game"
-msgstr "Mi juego"
+msgid "Your changes stay in the new project. The original stays safe."
+msgstr ""
 
 #. the launcher
 msgid "First map: width in tiles"
@@ -544,20 +560,32 @@ msgid "From your copy of the game"
 msgstr "A partir de tu copia del juego"
 
 #. the launcher
+msgid "Create and open"
+msgstr "Crear y abrir"
+
+#. the launcher
+msgid "Make a copy…"
+msgstr ""
+
+#. the launcher
+msgid "Open project"
+msgstr ""
+
+#. the launcher
+msgid "Select a project or original to continue."
+msgstr ""
+
+#. the launcher
+msgid "Make a copy to keep the original safe. Editing the original changes its game data directly."
+msgstr ""
+
+#. the launcher
 msgid "New project"
 msgstr "Nuevo proyecto"
 
 #. the launcher
 msgid "Open a project or game data"
 msgstr "Abrir un proyecto o datos del juego"
-
-#. the launcher
-msgid "An original game data: your changes go into it. Make a new project to keep it as it is."
-msgstr "Datos originales del juego: tus cambios se aplicarán directamente en ellos. Crea un proyecto nuevo para conservarlos tal como están."
-
-#. the launcher
-msgid "Create and open"
-msgstr "Crear y abrir"
 
 #. the launcher
 msgid "A project is a game of your own"
@@ -568,8 +596,28 @@ msgid ", made from your copy of A Link to the Past, as in RPG Maker. The tool ch
 msgstr ", creado a partir de tu copia de A Link to the Past, como en RPG Maker. La herramienta solo modifica el proyecto que abras; para jugarlo, elígelo como datos del juego cuando presiones Jugar."
 
 #. the launcher
+msgid "Edit original…"
+msgstr ""
+
+#. the launcher
 msgid "✓ Made: {0}"
 msgstr "✓ Creado: {0}"
+
+#. the launcher
+msgid "Edit original game data?"
+msgstr ""
+
+#. the launcher
+msgid "Saving will change “{0}” directly. To keep it unchanged, go back and make a copy."
+msgstr ""
+
+#. the launcher; the options: after a change of the window or the screen; the buttons (options, Controls, Change buttons)
+msgid "Go back"
+msgstr "Volver"
+
+#. the launcher
+msgid "Edit original"
+msgstr ""
 
 #. the launcher
 msgid "The Lost Gem"
@@ -1096,16 +1144,24 @@ msgid "Your profiles' folder cannot be found."
 msgstr "No se encuentra la carpeta de tus perfiles."
 
 #. the launcher
-msgid "Is the drive plugged in, or your cloud drive started? Nothing is lost: your profiles are still in that folder."
-msgstr "¿Está conectada la unidad o activo tu almacenamiento en la nube? No se perdió nada: tus perfiles siguen en esa carpeta."
-
-#. the launcher
 msgid "Try again"
 msgstr "Reintentar"
 
 #. the launcher
 msgid "Choose another folder…"
 msgstr "Elegir otra carpeta…"
+
+#. the launcher
+msgid "Is its card in, and may Triforge still use your files? Nothing is lost: your profiles are still in that folder."
+msgstr ""
+
+#. the launcher
+msgid "Is the drive plugged in, or your cloud drive started? Nothing is lost: your profiles are still in that folder."
+msgstr "¿Está conectada la unidad o activo tu almacenamiento en la nube? No se perdió nada: tus perfiles siguen en esa carpeta."
+
+#. the launcher
+msgid "Use the app's own folder"
+msgstr ""
 
 #. the launcher
 msgid "Use this computer's folder"
@@ -1220,8 +1276,8 @@ msgid "Import a profile"
 msgstr "Importar un perfil"
 
 #. the launcher
-msgid "{0} still coming from your other computer."
-msgstr "{0} todavía en camino desde tu otra computadora."
+msgid "{0} still coming from your other {1}."
+msgstr ""
 
 #. the launcher
 msgid "One more profile is"
@@ -1828,6 +1884,26 @@ msgid "None by that name. Try another word, or choose “All”."
 msgstr "Ninguno con ese nombre. Prueba otra palabra o elige “Todos”."
 
 #. the launcher
+msgid "Let Triforge use your files?"
+msgstr ""
+
+#. the launcher
+msgid "Open the settings"
+msgstr ""
+
+#. the launcher
+msgid "Android keeps each app in its own folder. To use one that your other apps see too, allow Triforge to access all files on the next screen, then come back here."
+msgstr ""
+
+#. the launcher
+msgid "Triforge only uses the folder you choose."
+msgstr ""
+
+#. the launcher
+msgid "Triforge was not allowed to use your files"
+msgstr ""
+
+#. the launcher
 msgid "Your profiles are there already"
 msgstr "Tus perfiles ya están ahí"
 
@@ -1840,8 +1916,8 @@ msgid "Use this folder"
 msgstr "Usar esta carpeta"
 
 #. the launcher
-msgid "{0}{1}On your other computers, choose this same folder."
-msgstr "{0}{1}En tus otras computadoras, elige esta misma carpeta."
+msgid "Profiles of your other device are still coming in it."
+msgstr ""
 
 #. the launcher
 msgid "Profiles of your other computer are still coming in it."
@@ -1850,6 +1926,14 @@ msgstr "Los perfiles de tu otra computadora todavía están llegando a esta carp
 #. the launcher
 msgid "Your {0} {1} there."
 msgstr "Tus {0} {1} ahí."
+
+#. the launcher
+msgid "On your other devices, choose this same folder."
+msgstr ""
+
+#. the launcher
+msgid "On your other computers, choose this same folder."
+msgstr ""
 
 #. the launcher
 msgid "A profile is"
@@ -1876,20 +1960,24 @@ msgid "Your profiles are in this folder"
 msgstr "Tus perfiles están en esta carpeta"
 
 #. the launcher
+msgid "Your profiles are in the app"
+msgstr ""
+
+#. the launcher
 msgid "Your profiles are on this computer"
 msgstr "Tus perfiles están en esta computadora"
 
 #. the launcher
-msgid "Still open on another computer?"
-msgstr "¿Sigue abierto en otra computadora?"
+msgid "Still open on another device?"
+msgstr ""
 
 #. the launcher
 msgid "Look again"
 msgstr "Revisar de nuevo"
 
 #. the launcher
-msgid "This profile was opened on your other computer {0}, and its game is not closed yet."
-msgstr "Este perfil se abrió en tu otra computadora {0} y el juego todavía no se cierra."
+msgid "This profile was opened on your other device {0}, and its game is not closed yet."
+msgstr ""
 
 #. the launcher
 msgid "Close it there first. If you play here too, only one of the two games is kept."
@@ -1900,16 +1988,32 @@ msgid "Your last game is still coming"
 msgstr "Tu última partida aún está llegando"
 
 #. the launcher
+msgid "You played on your other device until {0}. {1} of that game {2} not here yet."
+msgstr ""
+
+#. the launcher
+msgid "Wait for them to come. If you play now, you may lose that game."
+msgstr ""
+
+#. the launcher
+msgid "A file"
+msgstr "Un archivo"
+
+#. the launcher
+msgid "Still open on another computer?"
+msgstr "¿Sigue abierto en otra computadora?"
+
+#. the launcher
+msgid "This profile was opened on your other computer {0}, and its game is not closed yet."
+msgstr "Este perfil se abrió en tu otra computadora {0} y el juego todavía no se cierra."
+
+#. the launcher
 msgid "You played on your other computer until {0}. {1} of that game {2} not here yet."
 msgstr "Jugaste en tu otra computadora hasta {0}. {1} de esa partida aún no {2} aquí."
 
 #. the launcher
 msgid "Wait for your cloud drive to finish. If you play now, you may lose that game."
 msgstr "Espera a que termine tu unidad en la nube. Si juegas ahora, podrías perder esa partida."
-
-#. the launcher
-msgid "A file"
-msgstr "Un archivo"
 
 #. the launcher; the game; the options' switches; the options, tab GAME FILE, "Items on L and R"; the options, tab GAME FILE, "Hold L or R to choose"
 msgid "On"
@@ -2043,7 +2147,7 @@ msgstr "No se ha anunciado una versión más reciente."
 msgid "Other licenses"
 msgstr "Otras licencias"
 
-#. the launcher
+#. the launcher; what a player plays with
 msgid "Touch screen"
 msgstr "Pantalla táctil"
 
@@ -2190,6 +2294,18 @@ msgstr "Renombrar estos datos del juego"
 #. the launcher
 msgid "{0} will ask for game data before playing."
 msgstr "Se pedirán datos del juego antes de jugar en {0}."
+
+#. the launcher
+msgid "Delete project “{0}”?"
+msgstr ""
+
+#. the launcher
+msgid "The project and its backups will move to Deleted files. Your original game data stays in place. Adding the ROM again will not restore your edits.{0}"
+msgstr ""
+
+#. the launcher
+msgid "Move to Deleted files"
+msgstr ""
 
 #. the launcher
 msgid "Remove “{0}”?"
@@ -2412,6 +2528,10 @@ msgid "Its mods, game files, settings and notes go with it."
 msgstr "Sus mods, partidas, configuración y notas se eliminan con él."
 
 #. the launcher
+msgid "It goes away on your other devices too."
+msgstr ""
+
+#. the launcher
 msgid "It goes away on your other computers too."
 msgstr "También se elimina en tus otras computadoras."
 
@@ -2428,6 +2548,10 @@ msgid "Not there yet"
 msgstr "Aún no está ahí"
 
 #. the launcher
+msgid "Use the app's own folder?"
+msgstr ""
+
+#. the launcher
 msgid "Use this computer's folder?"
 msgstr "¿Usar la carpeta de esta computadora?"
 
@@ -2440,6 +2564,10 @@ msgid "Your profiles stay in the folder you had chosen: choose it again to find 
 msgstr "Tus perfiles permanecen en la carpeta que habías elegido: vuelve a elegirla para encontrarlos."
 
 #. the launcher
+msgid "Back in the app?"
+msgstr ""
+
+#. the launcher
 msgid "Back on this computer only?"
 msgstr "¿Volver solo a esta computadora?"
 
@@ -2450,6 +2578,10 @@ msgstr "Sin ellos"
 #. the launcher
 msgid "Copy {0} here"
 msgstr "Copiar {0} aquí"
+
+#. the launcher
+msgid "Your {0} can be copied back into the app. What is in the folder you had chosen stays there."
+msgstr ""
 
 #. the launcher
 msgid "Your {0} can be copied back to this computer. What is in the folder you had chosen stays there, for your other computers."
@@ -3008,6 +3140,22 @@ msgid "No animation in the launcher"
 msgstr "Sin animaciones en el launcher"
 
 #. the launcher
+msgid "Another folder…"
+msgstr ""
+
+#. the launcher
+msgid "One your other apps see too. An app that copies files between your devices can then carry your saves"
+msgstr ""
+
+#. the launcher
+msgid "Your profiles’ folder"
+msgstr ""
+
+#. the launcher
+msgid "Back in the app…"
+msgstr ""
+
+#. the launcher
 msgid "No newer version announced"
 msgstr "No hay ninguna versión más nueva anunciada"
 
@@ -3500,6 +3648,18 @@ msgid "Close the game before changing its files."
 msgstr "Cierra el juego antes de cambiar sus archivos."
 
 #. the launcher
+msgid "This project is no longer there."
+msgstr ""
+
+#. the launcher
+msgid "The project folder cannot be found."
+msgstr ""
+
+#. the launcher
+msgid "Close this project in the GD Editor before removing it."
+msgstr ""
+
+#. the launcher
 msgid "Close the game before taking its data away."
 msgstr "Cierra el juego antes de quitar sus datos."
 
@@ -3699,6 +3859,10 @@ msgstr "No hay ninguna app para elegir archivos en este dispositivo."
 msgid "This file could not be written."
 msgstr "No se pudo escribir este archivo."
 
+#. the launcher
+msgid "Choose a folder of this device's own storage, or of its card."
+msgstr ""
+
 #. the game
 msgid "Play near water (a lake, a river, the sea) and its picture appears here."
 msgstr "Juega cerca del agua (un lago, un río o el mar) y su imagen aparecerá aquí."
@@ -3830,6 +3994,10 @@ msgstr "Mantén {0} para omitir"
 #. the game
 msgid "Press Start"
 msgstr "Presiona Start"
+
+#. the game
+msgid "End the replay first."
+msgstr ""
 
 #. the game
 msgid "A section cannot start here"
@@ -4100,6 +4268,10 @@ msgid "Play from here"
 msgstr "Jugar desde aquí"
 
 #. the game
+msgid "Back to the recording"
+msgstr ""
+
+#. the game
 msgid "Start here"
 msgstr "Iniciar aquí"
 
@@ -4156,6 +4328,10 @@ msgid "Speed"
 msgstr "Velocidad"
 
 #. the game
+msgid "Differs from the recording until {0}"
+msgstr ""
+
+#. the game
 msgid "Differs from the recording"
 msgstr "Difiere de la grabación"
 
@@ -4182,6 +4358,34 @@ msgstr "El juego es tuyo. L3 o Tab: volver a la repetición"
 #. the game
 msgid "L3 or Tab: controls"
 msgstr "L3 o Tab: controles"
+
+#. the game
+msgid "Triforge is {0} here and {1} on {2}: the same version is needed."
+msgstr ""
+
+#. the game
+msgid "Your game's ROM is not the same version as the one on {0}."
+msgstr ""
+
+#. the game
+msgid "Your game's data is not the same as on {0}."
+msgstr ""
+
+#. the game
+msgid "You need the mod {0} {1}."
+msgstr ""
+
+#. the game
+msgid "Turn off the mod {0}: {1} plays without it."
+msgstr ""
+
+#. the game
+msgid "The mod {0} is {1} here and {2} on {3}: the same version is needed."
+msgstr ""
+
+#. the game
+msgid "The mod {0} is not the same file here and on {1}."
+msgstr ""
 
 #. the game
 msgid "Bow"
@@ -4477,6 +4681,422 @@ msgstr ""
 
 #. the colors of Link's clothes
 msgid "Link's graphics in use have their own colors: his clothes keep them."
+msgstr ""
+
+#. the pause menu: several players on this computer
+msgid "Players"
+msgstr ""
+
+#. several players on this computer: the screen's title
+msgid "Who's playing?"
+msgstr ""
+
+#. who's playing: under the title
+msgid "Everyone presses a button on their own controller"
+msgstr ""
+
+#. who's playing: no place left
+msgid "Four players: everybody is here"
+msgstr ""
+
+#. a player's number ({0}: 1 to 4)
+msgid "Player {0}"
+msgstr ""
+
+#. who's playing: a place nobody has
+msgid "Press a button on your controller"
+msgstr ""
+
+#. who's playing: a place nobody has
+msgid "Press a button on your controller, or a key on the keyboard"
+msgstr ""
+
+#. who's playing: a place nobody has
+msgid "Free"
+msgstr ""
+
+#. who's playing: a player's way out
+msgid "Leave"
+msgstr ""
+
+#. who's playing: the keys' help
+msgid "My color"
+msgstr ""
+
+#. who's playing: the button ({0}: 2 to 4)
+msgid "Play with {0} players"
+msgstr ""
+
+#. who's playing: the button, the others gone
+msgid "Play alone again"
+msgstr ""
+
+#. who's playing: the button, before a second player is there
+msgid "Two players at least"
+msgstr ""
+
+#. who's playing: each player their own part of the screen, or everybody in the same picture; the options: the header of a group
+msgid "The screen"
+msgstr "La pantalla"
+
+#. who's playing: each player their own part of the screen
+msgid "A part for each"
+msgstr ""
+
+#. who's playing: everybody in the same picture
+msgid "The same for all"
+msgstr ""
+
+#. who's playing: how the screen is cut
+msgid "The two views"
+msgstr ""
+
+#. who's playing: how the screen is cut
+msgid "Side by side"
+msgstr ""
+
+#. who's playing: how the screen is cut
+msgid "One above the other"
+msgstr ""
+
+#. who's playing
+msgid "Two on the same keyboard"
+msgstr ""
+
+#. who's playing
+msgid "Players can hurt each other"
+msgstr ""
+
+#. what a player plays with; the buttons (options, Controls, Change buttons); the options: the header of a group
+msgid "Controller"
+msgstr "Control"
+
+#. what a player plays with ({0}: Xbox, PlayStation...)
+msgid "{0} controller"
+msgstr ""
+
+#. what a player plays with; the buttons (options, Controls, Change buttons)
+msgid "Keyboard"
+msgstr "Teclado"
+
+#. what a player plays with
+msgid "Keyboard, left side"
+msgstr ""
+
+#. what a player plays with
+msgid "Keyboard, right side"
+msgstr ""
+
+#. said over the game
+msgid "Player {0} joins the game"
+msgstr ""
+
+#. in the empty quarter of the screen, with three players
+msgid "Press a button on your controller to join"
+msgstr ""
+
+#. who's playing: on or off; each on a phone, a console, a computer of the same network; who's playing: on or off; each on a phone, a console, a computer of the same network
+msgid "The others play on their own device"
+msgstr ""
+
+#. who's playing: a button
+msgid "Join a game on the network"
+msgstr ""
+
+#. who's playing: a place nobody has, the game open to the network
+msgid "Here: a button on your controller. On another device: the pause menu, Players, Join a game on the network"
+msgstr ""
+
+#. who's playing: the button, the game open to the network
+msgid "Play: the others come in when they want"
+msgstr ""
+
+#. what a player plays with: the one this is shown on; the options: the header of a group
+msgid "This device"
+msgstr "Este dispositivo"
+
+#. who's playing: a button, and the title of the screen it opens
+msgid "My name on the network"
+msgstr ""
+
+#. above the name the player writes
+msgid "What the others see. Empty: the name of this device."
+msgstr ""
+
+#. the games found on the network: the screen's title
+msgid "Join a game"
+msgstr ""
+
+#. the games found on the network
+msgid "Looking for games on your network..."
+msgstr ""
+
+#. the games found on the network: how to have one there ({0}: the name of that line)
+msgid "On the device that has the game: the pause menu, Players, then turn on \"{0}\"."
+msgstr ""
+
+#. the games found on the network
+msgid "Both devices must be on the same network: the same Wi-Fi, or the same box."
+msgstr ""
+
+#. the games found on the network
+msgid "The game is played on that device's saves. Yours waits here, as it is now."
+msgstr ""
+
+#. a game found on the network ({0}: the name the player chose, or their device's; in every net. text); a game found on the network ({0}: the name the player chose, or their device's; in every net. text)
+msgid "{0}'s game"
+msgstr ""
+
+#. a game found on the network ({0}: 1 to 4)
+msgid "{0} of 4 players"
+msgstr ""
+
+#. a game found on the network, of another version
+msgid "Triforge {0}, not the same as here"
+msgstr ""
+
+#. a game of the network is being joined
+msgid "Joining {0}'s game..."
+msgstr ""
+
+#. a game of the network is being joined: a menu is open there
+msgid "You are in. It begins as soon as {0} goes back to the game."
+msgstr ""
+
+#. a game of the network was not joined: why, under it
+msgid "You cannot join {0}'s game"
+msgstr ""
+
+#. a game of the network was not joined
+msgid "{0} does not answer. Are both devices still on the same network?"
+msgstr ""
+
+#. who's playing: the game cannot be opened to the network
+msgid "The network cannot be used on this device"
+msgstr ""
+
+#. said over the game joined ({0}: 2 to 4)
+msgid "You are player {0}"
+msgstr ""
+
+#. said over the game joined
+msgid "You are back in the game"
+msgstr ""
+
+#. said over the game ({0}: the name of the device a player joins with)
+msgid "{0} joins the game"
+msgstr ""
+
+#. said over the game
+msgid "{0} is back in the game"
+msgstr ""
+
+#. said over the game
+msgid "{0} left the game"
+msgstr ""
+
+#. said over the game
+msgid "{0} lost the network: the game goes on without that player"
+msgstr ""
+
+#. said over the game while nothing is heard of a player's device
+msgid "{0}: the network is weak"
+msgstr ""
+
+#. said over the game joined while nothing comes from the device that has it
+msgid "Waiting for {0}..."
+msgstr ""
+
+#. said over the game
+msgid "This device lost the network: the others are out. They come back in once it is there."
+msgstr ""
+
+#. on the device that lost it, over the game joined
+msgid "The network is lost"
+msgstr ""
+
+#. on the device that lost it, over the game joined
+msgid "You are out of {0}'s game. The others play on. As soon as the network is there again, you are back in."
+msgstr ""
+
+#. on the device that lost the network
+msgid "Trying again..."
+msgstr ""
+
+#. on a device that had joined a game of the network
+msgid "You are out of the game"
+msgstr ""
+
+#. on a device that had joined a game of the network
+msgid "{0} closed the game."
+msgstr ""
+
+#. the button, on a device that had joined a game of the network
+msgid "Back to my own game"
+msgstr ""
+
+#. the pause menu's title while others play on other devices: nothing is paused; on a key, two players on one keyboard: short
+msgid "Menu"
+msgstr ""
+
+#. in the pause menu, in a game of the network
+msgid "In {0}'s game"
+msgstr ""
+
+#. in the pause menu, others playing on other devices
+msgid "The game goes on for everybody"
+msgstr ""
+
+#. in the pause menu, in a game of the network
+msgid "Leave this game"
+msgstr ""
+
+#. in the pause menu, in a game of the network: the question
+msgid "Leave this game?"
+msgstr ""
+
+#. in the pause menu, under the question
+msgid "The others play on. You are back in your own game."
+msgstr ""
+
+#. who's playing, in a game of the network: the button
+msgid "Back to the game"
+msgstr ""
+
+#. in the pause menu, others playing on other devices: the pictures and phrases to send them; the lower screen: the game's item menu there: what Link can do
+msgid "Talk"
+msgstr ""
+
+#. a few words written to the other players
+msgid "Say something"
+msgstr ""
+
+#. the ring of pictures and phrases: the button to write a few words; short; the ring of pictures and phrases: the button to write a few words; short
+msgid "Write"
+msgstr ""
+
+#. a few words written to the other players ({0}: 40)
+msgid "Shown over your Link, {0} letters at most"
+msgstr ""
+
+#. a few words, a picture or a phrase to the other players
+msgid "Send"
+msgstr ""
+
+#. said to the other players, over one's Link; short; said to the other players, over one's Link; short
+msgid "Hello!"
+msgstr ""
+
+#. said to the other players, over one's Link; short; said to the other players, over one's Link; short
+msgid "Follow me!"
+msgstr ""
+
+#. said to the other players, over one's Link; short; said to the other players, over one's Link; short
+msgid "Come here!"
+msgstr ""
+
+#. said to the other players, over one's Link; short; said to the other players, over one's Link; short
+msgid "Thank you!"
+msgstr ""
+
+#. said to the other players, over one's Link; short; said to the other players, over one's Link; short
+msgid "Help!"
+msgstr ""
+
+#. said to the other players, over one's Link; short; said to the other players, over one's Link; short
+msgid "Sorry!"
+msgstr ""
+
+#. said to the other players, over one's Link; short; said to the other players, over one's Link; short
+msgid "Wait for me!"
+msgstr ""
+
+#. said to the other players, over one's Link; short; said to the other players, over one's Link; short
+msgid "Well done!"
+msgstr ""
+
+#. said when a saved state, for example, is asked for in another device's game
+msgid "Not in a game played together"
+msgstr ""
+
+#. a controller was unplugged
+msgid "Player {0}, your controller?"
+msgstr ""
+
+#. a controller was unplugged
+msgid "It is not there any more. Plug it in again, or press a button on another one: it becomes yours."
+msgstr ""
+
+#. a controller was unplugged
+msgid "Go on without player {0}"
+msgstr ""
+
+#. on a key, two players on one keyboard: short; the buttons (options, Controls, Change buttons)
+msgid "Sword"
+msgstr "Espada"
+
+#. on a key, two players on one keyboard: short
+msgid "Action"
+msgstr ""
+
+#. on a key, two players on one keyboard: short; a piece of the HUD, its name (options, Video, Move the HUD)
+msgid "Item"
+msgstr "Objeto"
+
+#. on a key, two players on one keyboard: short; the lower screen: its page of the map; the buttons (options, Controls, Change buttons)
+msgid "Map"
+msgstr "Mapa"
+
+#. two players on one keyboard, under the drawing of it
+msgid "Choose a key to change it."
+msgstr ""
+
+#. two players on one keyboard, a key to change ({0}: Sword, Action..., {1}: Keyboard, left side)
+msgid "{0} ({1}): press the new key. Escape cancels."
+msgstr ""
+
+#. two players on one keyboard: a function key was pressed ({0}: F1...)
+msgid "{0} keeps its own work: choose another key."
+msgstr ""
+
+#. two players on one keyboard: the button that puts every key back
+msgid "The keys as they came"
+msgstr ""
+
+#. two players on one keyboard
+msgid "Every key is back as it came."
+msgstr ""
+
+#. a player's color
+msgid "Green"
+msgstr ""
+
+#. a player's color
+msgid "Blue"
+msgstr ""
+
+#. a player's color
+msgid "Red"
+msgstr ""
+
+#. a player's color
+msgid "Gold"
+msgstr ""
+
+#. a player's color
+msgid "Purple"
+msgstr ""
+
+#. a player's color
+msgid "Pink"
+msgstr ""
+
+#. a player's color
+msgid "Teal"
+msgstr ""
+
+#. a player's color
+msgid "White"
 msgstr ""
 
 #. the pause menu; the options' title; the buttons (options, Controls, Change buttons)
@@ -5327,10 +5947,6 @@ msgstr "La pantalla anterior volverá automáticamente en {0} s."
 msgid "Keep"
 msgstr "Conservar"
 
-#. the options: after a change of the window or the screen; the buttons (options, Controls, Change buttons)
-msgid "Go back"
-msgstr "Volver"
-
 #. the options: GAME FILE's help ({0}: the file)
 msgid "These options belong to game file {0}."
 msgstr "Estas opciones pertenecen a la partida {0}."
@@ -5395,10 +6011,6 @@ msgstr "Tus propias opciones"
 msgid "Items"
 msgstr "Objetos"
 
-#. the lower screen: its page of the map; the buttons (options, Controls, Change buttons); the inspector
-msgid "Map"
-msgstr "Mapa"
-
 #. the lower screen: the page with the menu the game opens with Start
 msgid "Start menu"
 msgstr ""
@@ -5441,10 +6053,6 @@ msgstr ""
 
 #. the lower screen: the game's item menu there: what Link can do
 msgid "Read"
-msgstr ""
-
-#. the lower screen: the game's item menu there: what Link can do
-msgid "Talk"
 msgstr ""
 
 #. the lower screen: the game's item menu there: what Link can do
@@ -5496,10 +6104,6 @@ msgid "Magic"
 msgstr "Magia"
 
 #. a piece of the HUD, its name (options, Video, Move the HUD)
-msgid "Item"
-msgstr "Objeto"
-
-#. a piece of the HUD, its name (options, Video, Move the HUD)
 msgid "Rupees"
 msgstr "Rupias"
 
@@ -5542,14 +6146,6 @@ msgstr "No hay ningún control conectado"
 #. the buttons (options, Controls, Change buttons)
 msgid "Connected: {0}"
 msgstr "Conectado: {0}"
-
-#. the buttons (options, Controls, Change buttons)
-msgid "Keyboard"
-msgstr "Teclado"
-
-#. the buttons (options, Controls, Change buttons); the options: the header of a group
-msgid "Controller"
-msgstr "Control"
 
 #. the buttons (options, Controls, Change buttons)
 msgid "Restore every button…"
@@ -5772,6 +6368,30 @@ msgid "Saves what you see on the screen as a picture."
 msgstr "Guarda lo que ves en pantalla como una imagen."
 
 #. the buttons (options, Controls, Change buttons)
+msgid "To the other players"
+msgstr ""
+
+#. the buttons (options, Controls, Change buttons)
+msgid "Playing on several devices: small pictures and phrases around your Link, sent to the others."
+msgstr ""
+
+#. the buttons (options, Controls, Change buttons)
+msgid "Fourth item"
+msgstr ""
+
+#. the buttons (options, Controls, Change buttons)
+msgid "The item you put on X"
+msgstr ""
+
+#. the buttons (options, Controls, Change buttons)
+msgid "With Items on L and R on: a button of its own for the item you put on X. X then opens the map again."
+msgstr ""
+
+#. a button of the touch controls
+msgid "Item 4"
+msgstr ""
+
+#. the buttons (options, Controls, Change buttons)
 msgid "Left of 1"
 msgstr "Izquierda del 1"
 
@@ -5806,10 +6426,6 @@ msgstr "No se pudo guardar la imagen"
 #. the buttons (options, Controls, Change buttons)
 msgid "Lift, talk, read, dash"
 msgstr "Levantar, hablar, leer, correr"
-
-#. the buttons (options, Controls, Change buttons)
-msgid "Sword"
-msgstr "Espada"
 
 #. the buttons (options, Controls, Change buttons)
 msgid "Use the item"
@@ -7559,6 +8175,14 @@ msgstr "Cambiar botones"
 msgid "The keyboard key and the controller button of each Super Nintendo button. Also what opens the pause menu and what saves and quits at once (several held together), and what confirms and goes back in the menus only. Every connected controller uses the same buttons. In the menus the arrows, Enter, Escape, Q and E always work too."
 msgstr "La tecla del teclado y el botón del control para cada botón de la Super Nintendo. También lo que abre el menú de pausa, lo que guarda y sale de inmediato (manteniendo varios a la vez), y lo que confirma y regresa solo en los menús. Todos los controles conectados usan los mismos botones. En los menús también funcionan siempre las flechas, Enter, Escape, Q y E."
 
+#. the options, tab CONTROLS, "Keys for two on one keyboard"
+msgid "Keys for two on one keyboard"
+msgstr ""
+
+#. the options, tab CONTROLS, "Keys for two on one keyboard"
+msgid "The keys of each player when two play on the same keyboard, one on its left side and one on its right side. Two players are chosen in the pause menu, under Players."
+msgstr ""
+
 #. the options, tab CONTROLS, "Game speed"
 msgid "Normal runs the game at the Super Nintendo speed. Two runs the whole game twice as fast all the time, with faster sound too. The turbo key still goes faster. Playing faster than the console means the achievements earned after it are not marked clean until the game file is opened again."
 msgstr "Normal ejecuta el juego a la velocidad de la Super Nintendo. 2x ejecuta todo el juego al doble de velocidad todo el tiempo, también con el sonido más rápido. La tecla turbo sigue yendo más rápido. Jugar más rápido que en la consola hace que los logros obtenidos después no se marquen como limpios hasta volver a abrir la partida."
@@ -7716,10 +8340,6 @@ msgid "On the screen"
 msgstr "En pantalla"
 
 #. the options: the header of a group
-msgid "The screen"
-msgstr "La pantalla"
-
-#. the options: the header of a group
 msgid "How much you see"
 msgstr "Cuánto ves"
 
@@ -7750,10 +8370,6 @@ msgstr "Sonido"
 #. the options: the header of a group
 msgid "Quality"
 msgstr "Calidad"
-
-#. the options: the header of a group
-msgid "This device"
-msgstr "Este dispositivo"
 
 #. the options: the header of a group
 msgid "Debug"
@@ -8818,6 +9434,14 @@ msgstr "Pantalla inferior"
 #. the options, tab VIDEO, "Lower screen"
 msgid "Shows the hearts, the counters, the items (touch one to put it on Y) and the map on the lower screen, while the game has the upper one. Auto does it on the consoles with two screens. Always does it on any screen connected, a television too: it then shows this instead of a copy of the game."
 msgstr "Muestra los corazones, los contadores, los objetos (toca uno para ponerlo en Y) y el mapa en la pantalla inferior, mientras el juego ocupa la superior. Automático lo hace en consolas con dos pantallas. Siempre lo hace en cualquier pantalla conectada, incluso un televisor: así muestra esto en lugar de una copia del juego."
+
+#. the options, tab VIDEO, "Swap the screens"
+msgid "Swap the screens"
+msgstr ""
+
+#. the options, tab VIDEO, "Swap the screens"
+msgid "The game goes on the other screen, and the hearts, the items and the map come on this device's own: for a second screen placed above it, or a television. It needs a controller, or a device with its own buttons."
+msgstr ""
 
 #. the options, tab VIDEO, "Show the HUD on"
 msgid "Show the HUD on"

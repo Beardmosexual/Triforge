@@ -141,9 +141,9 @@ internal sealed partial class MapEventRunner
                 {
                     int template = c.Arg(1);
                     if (template == -1) { _r.RestoreEnemyLook(target); return true; }
-                    var variant = template >= EventCombat.VariantOffset ? SpriteVariants.Find(template - EventCombat.VariantOffset) : null;
+                    var variant = template >= EventCombat.VariantOffset ? SpriteVariant.Find(template - EventCombat.VariantOffset) : null;
                     int type = variant != null ? (int)variant.Base : template;
-                    if (type < 0 || type > 0xF2 || SpriteCatalog.Types[type].Kind is not (ActorKind.Enemy or ActorKind.Boss))
+                    if (type < 0 || type > 0xF2 || Game.Sprites[(SpriteId)type].Kind is not (ActorKind.Enemy or ActorKind.Boss))
                     { CombatMiss("appearance source is missing or is not an enemy"); return true; }
                     ILook look = variant?.Look ?? Game.Sprites[(SpriteId)type].Look;
                     if (look == null)

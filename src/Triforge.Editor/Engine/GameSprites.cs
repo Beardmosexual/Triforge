@@ -93,7 +93,7 @@ public sealed class EffectEntry
 /// <summary>A sprite type of the game for the database: its name, kind, and numbers (the game's and now).</summary>
 public sealed class SpriteEntry
 {
-    public EnemyCombatSettings Combat { get; set; }
+    [System.Text.Json.Serialization.JsonInclude] internal EnemyCombatSettings Combat { get; set; }
     /// <summary>The game data's own sprite made from this type (its number in the database's "variants"), 0: the game's own type.</summary>
     public int Variant { get; init; }
     public LookModel Look { get; set; }
@@ -367,9 +367,9 @@ public sealed partial class GameSprites
         public string Name { get; set; } = "";
         public string Icon { get; set; }
         public string Does { get; set; } = "arrow";
-        public ItemEffect Effect { get; set; }
-        public ItemParts Parts { get; set; }
-        public ItemPalette Palette { get; set; }
+        [System.Text.Json.Serialization.JsonInclude] internal ItemEffect Effect { get; set; }
+        [System.Text.Json.Serialization.JsonInclude] internal ItemParts Parts { get; set; }
+        [System.Text.Json.Serialization.JsonInclude] internal ItemPalette Palette { get; set; }
         public int Common { get; set; }
         public int Magic { get; set; }
     }

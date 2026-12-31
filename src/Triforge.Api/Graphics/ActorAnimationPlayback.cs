@@ -4,14 +4,8 @@ using Triforge.Api;
 
 namespace Triforge.Modding;
 
-internal interface IActorAnimationPlayback : ILook
-{
-    bool Done { get; }
-    void Tick();
-}
-
 /// <summary>A visual replay of pictures captured by the native sprite API.</summary>
-internal sealed class NativeAnimationPlayback : IActorAnimationPlayback
+internal sealed class NativeAnimationPlayback : IActorAnimation
 {
     private readonly SpriteFrame[] _frames;
     private readonly EnemySkinLook _colors;
@@ -40,7 +34,7 @@ internal sealed class NativeAnimationPlayback : IActorAnimationPlayback
         return frame == null ? null : new(source, Enumerable.Repeat(frame, motion ? 30 : frames).ToArray(), loop);
     }
 
-    public bool Done => !_loop && _at >= _frames.Length;
+    public bool IsOver => !_loop && _at >= _frames.Length;
     public void Tick() => _at = _loop ? (_at + 1) % _frames.Length : Math.Min(_at + 1, _frames.Length);
 
     public void Draw(Actor actor, int priority)

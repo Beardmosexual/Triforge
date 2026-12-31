@@ -176,6 +176,7 @@ public sealed partial class MainWindow
             drawCave,
             Item("New folder", () => NewFolder(FolderOfChoice())),
             Item("Shift map...", () => _ = ShiftMapAsk()),
+            Item("Put maps side by side...", () => ArrangeFrom(_open)),
             S(),
             Item("The map above", () => GoNeighbour(0), "Ctrl+Up"),
             Item("The map below", () => GoNeighbour(1), "Ctrl+Down"),

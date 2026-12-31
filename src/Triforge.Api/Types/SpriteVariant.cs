@@ -32,7 +32,16 @@ public sealed class SpriteVariant
     /// <summary>Its look of its own (null: the game's pictures).</summary>
     public ILook Look { get; set; }
     /// <summary>Default attacks and tactics. Null inherits the base enemy's database default.</summary>
-    public EnemyCombatSettings Combat { get; set; }
+    public EnemyCombatSettings Combat
+    {
+        get => _combat;
+        set
+        {
+            _combat = value;
+            if (value != null) EnemyCombatLibrary.VariantHasOne();
+        }
+    }
+    private EnemyCombatSettings _combat;
     /// <summary>Its traits (<see cref="Trait"/>), on top of its numbers.</summary>
     public IList<Trait> Traits { get; } = new List<Trait>();
 
@@ -50,6 +59,21 @@ public sealed class SpriteVariant
     /// <summary>The sprite at tile (x, y) of an area the game's again.</summary>
     public static void ClearAreaPlace(AreaId area, int x, int y) => SpriteVariants.Place(SpriteVariants.AreaKey((int)area, x, y), null);
 
-    /// <summary>Every place of every variant the game's again.</summary>
+    /// <summary>A sprite of its base type already on the map becomes this variant.</summary>
+    public void GiveTo(Sprite actor) => SpriteVariants.Apply(actor, this);
+
+    /// <summary>The variant a sprite of the map is; null: none.</summary>
+    public static SpriteVariant Of(Sprite actor) => SpriteVariants.Of(actor);
+
+    /// <summary>Gives it the number the event commands know it by (<see cref="Find"/>).</summary>
+    public void Register(int number) => SpriteVariants.Register(number, this);
+
+    /// <summary>The variant of that number; null: none.</summary>
+    public static SpriteVariant Find(int number) => SpriteVariants.Find(number);
+
+    /// <summary>No variant has a number any more.</summary>
+    public static void ClearNumbers() => SpriteVariants.ClearRegistered();
+
+    /// <summary>Every place of every variant the game's again, and no variant has a number any more.</summary>
     public static void ClearAll() => SpriteVariants.Clear();
 }

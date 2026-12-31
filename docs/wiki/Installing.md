@@ -166,7 +166,7 @@ is in: its rooms in their own shapes as he finds them, the others dim once he ha
 down its floors. The third page holds the game's own **Start menu**, where a touch puts an item on Y too; touch its tab again to have the
 achievements there instead, or a menu of your mods. On a console with a
 second screen, such as the AYN Thor, the Ayaneo Pocket DS or the Retroid Pocket Duo, all this fills the lower screen and the game keeps the
-upper one to itself. If it does not show there, set **Lower screen** to **Always**. **Show the HUD on** chooses which of the two has the hearts
+upper one to itself. If it does not show there, set **Lower screen** to **Always**. A second screen above the console, such as the Retroid Dual Screen Add-on: turn on **Swap the screens**, and the game goes up there. **Show the HUD on** chooses which of the two has the hearts
 and the counters.
 
 What differs from a computer:
@@ -176,7 +176,8 @@ What differs from a computer:
 - Your profiles are in the phone's Files app, under **Triforge** in its menu. A profile's page opens its folder there
   (the three dots at the top, then **Show in Files**): copy into a mod's folder the files it asks for, or copy your saves out.
 - The HD effects ask much of a phone. If the game slows down, turn some off in the profile's options.
-- **Removing the app removes your profiles and saves**: export them first. Installing a newer `.apk` over it keeps them.
+- **Removing the app removes your profiles and saves**: export them first, or keep them in
+  [a folder of the phone](Profiles#on-android). Installing a newer `.apk` over it keeps them.
 
 ### On a TV
 

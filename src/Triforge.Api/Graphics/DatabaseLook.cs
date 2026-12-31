@@ -64,13 +64,13 @@ internal sealed class DatabaseLook : ILook
     /// <summary>A named animation with a private clock; never changes the type's shared look.</summary>
     internal Playback Play(string name, bool loop) => _anims.TryGetValue(name, out var a) ? new Playback(this, a, loop) : null;
 
-    internal sealed class Playback : IActorAnimationPlayback
+    internal sealed class Playback : IActorAnimation
     {
         private readonly DatabaseLook _source;
         private readonly (int[] Frames, int[] Times, int Total) _anim;
         private readonly bool _loop;
         private int _frame;
-        public bool Done => !_loop && _frame >= _anim.Total;
+        public bool IsOver => !_loop && _frame >= _anim.Total;
         internal Playback(DatabaseLook source, (int[] Frames, int[] Times, int Total) anim, bool loop) => (_source, _anim, _loop) = (source, anim, loop);
         public void Tick() => _frame = _loop ? (_frame + 1) % _anim.Total : Math.Min(_frame + 1, _anim.Total);
         public void Draw(Actor actor, int priority)

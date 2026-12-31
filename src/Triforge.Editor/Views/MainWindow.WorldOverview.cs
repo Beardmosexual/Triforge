@@ -78,6 +78,9 @@ public sealed partial class MainWindow
         internal readonly string Title=title;
         internal readonly MapNode Node=node;
         internal Rect Box=new(x,y,width,height);
+        // Its place among the maps put side by side (a project's), and whether it has none yet.
+        internal PixelPoint? Cell;
+        internal bool Loose;
         internal readonly HashSet<int> Links=[];
         internal readonly List<Point> Doors=[];
         internal readonly List<ScriptEvent> Stories=[];
@@ -85,13 +88,14 @@ public sealed partial class MainWindow
         internal bool Open;
         internal Picture Coverage;
         internal readonly List<(Point A,Point B)> Seams=[];
+        internal readonly List<Rect> Bridges=[];
         // Check tile pairs on the shared edge. This is a conservative estimate,
         // since some terrain can only be traversed with equipment or events.
         internal void CheckSeam(Sheet b)
         {
             if(!Open || !b.Open || !Touches(b) || Coverage==null || b.Coverage==null)return;
-            if(Box.Right!=b.Box.Left && Box.Bottom!=b.Box.Top)return;
-            bool east=Box.Right==b.Box.Left;
+            bool east=Cell is {} c && b.Cell is {} d?d.X==c.X+1:Box.Right==b.Box.Left;
+            if(!east && (Cell is {} e && b.Cell is {} f?f.Y!=e.Y+1:Box.Bottom!=b.Box.Top))return;
             int start=(int)(east?Math.Max(Box.Top,b.Box.Top):Math.Max(Box.Left,b.Box.Left));
             int end=(int)(east?Math.Min(Box.Bottom,b.Box.Bottom):Math.Min(Box.Right,b.Box.Right));
             Point At(int k)=>east?new(Box.Right,k):new(k,Box.Bottom);
@@ -104,7 +108,7 @@ public sealed partial class MainWindow
                     var pic=sheet.Coverage;
                     return (uint)col<pic.Width && (uint)row<pic.Height && pic.Bgra[(row*pic.Width+col)*4+3]==0;
                 }
-                return Free(this,(int)p.X-(east?1:0),(int)p.Y-(east?0:1)) && Free(b,(int)p.X,(int)p.Y);
+                return Free(this,(int)p.X-(east?1:0),(int)p.Y-(east?0:1)) && Free(b,east?(int)b.Box.Left:(int)p.X,east?(int)p.Y:(int)b.Box.Top);
             }
             bool any=false;
             for(int k=start;k<end;)
@@ -113,6 +117,9 @@ public sealed partial class MainWindow
                 int first=k++;
                 while(k<end && Clear(k))k++;
                 any=true;Seams.Add((At(first),At(k)));
+                // (two maps not as large: what is between them on the page is nothing in the game)
+                var over=east?new Vector(b.Box.Left-Box.Right,0):new Vector(0,b.Box.Top-Box.Bottom);
+                if(over!=default){Seams.Add((At(first)+over,At(k)+over));Bridges.Add(new Rect(At(first),At(k)+over));}
             }
             if(any || Links.Contains(b.Id) || b.Links.Contains(Id))return;
             Warnings.Add("No clear edge tiles detected toward "+b.Title);
@@ -121,15 +128,17 @@ public sealed partial class MainWindow
         internal WriteableBitmap Image,Mask;
         internal bool Touches(Sheet b)
         {
+            if(Loose || b.Loose)return false;
+            if(Cell is {} c && b.Cell is {} d)return Math.Abs(c.X-d.X)+Math.Abs(c.Y-d.Y)==1;
             var a=Box;var r=b.Box;
             return (a.Right==r.Left || r.Right==a.Left) && a.Top<r.Bottom && r.Top<a.Bottom ||
                 (a.Bottom==r.Top || r.Bottom==a.Top) && a.Left<r.Right && r.Left<a.Right;
         }
-        internal void Release(){Image?.Dispose();Mask?.Dispose();Image=Mask=null;Coverage=null;Seams.Clear();Warnings.RemoveAll(w=>w.StartsWith("No clear edge tiles") || w.StartsWith("Artwork unavailable"));}
+        internal void Release(){Image?.Dispose();Mask?.Dispose();Image=Mask=null;Coverage=null;Seams.Clear();Bridges.Clear();Warnings.RemoveAll(w=>w.StartsWith("No clear edge tiles") || w.StartsWith("Artwork unavailable"));}
     }
     internal sealed record Spread(string Name,List<Sheet> Maps,bool Grid=true);
 
-    private List<Spread> WorldSheets()
+    private List<Spread> WorldSheets(bool moving=false)
     {
         List<Spread> worlds=[];
         foreach(var group in _project.Maps.GroupBy(m=>m.Region?.Group))
@@ -142,16 +151,36 @@ public sealed partial class MainWindow
             {
                 var m=list[i];var node=Find(Maps,MapKind.Field,m.Id);
                 sheets.Add(new(m.Id,node?.Label??m.Name,m.Region?.Column??i%cols,m.Region?.Row??i/cols,m.Width,m.Height,node)
-                    {Open=m.Region?.Open==true});
+                    {Open=m.Region?.Open==true,Loose=!grid,Cell=grid?new PixelPoint(m.Region.Column,m.Region.Row):null});
             }
             var xs=sheets.GroupBy(m=>m.Box.X).ToDictionary(g=>g.Key,g=>g.Max(m=>m.Box.Width));
             var ys=sheets.GroupBy(m=>m.Box.Y).ToDictionary(g=>g.Key,g=>g.Max(m=>m.Box.Height));
+            // A column or a row with no map in it: the ones on both sides of it do not touch.
+            foreach(var line in grid?new[]{xs,ys}:[])
+                for(double k=line.Keys.Min();k<line.Keys.Max();k++)line.TryAdd(k,12);
             foreach(var m in sheets)
             {
                 var b=m.Box;
                 m.Box=new(xs.Where(t=>t.Key<b.X).Sum(t=>t.Value+(grid?0:3)),ys.Where(t=>t.Key<b.Y).Sum(t=>t.Value+(grid?0:3)),b.Width,b.Height);
             }
-            worlds.Add(new(grid?(sheets[0].Node?.Parent?.Name??list[0].Name)+"  ·  "+group.Key:"Other project maps",sheets,grid));
+            if(grid && moving)
+            {
+                // The maps with no place yet, beside: to be dragged from there.
+                double x=sheets.Max(m=>m.Box.Right)+12,y=0,wide=0,tall=Math.Max(64,sheets.Max(m=>m.Box.Bottom));
+                foreach(var m in _project.Maps.Where(m=>m.Region==null))
+                {
+                    if(y>0 && y+m.Height>tall){x+=wide+6;y=wide=0;}
+                    var node=Find(Maps,MapKind.Field,m.Id);
+                    sheets.Add(new(m.Id,node?.Label??m.Name,(int)x,(int)y,m.Width,m.Height,node){Loose=true});
+                    y+=m.Height+6;wide=Math.Max(wide,m.Width);
+                }
+            }
+            worlds.Add(new(grid?sheets[0].Node?.Parent?.Name??list[0].Name:"Other project maps",sheets,grid));
+        }
+        foreach(var same in worlds.GroupBy(w=>w.Name).Where(g=>g.Count()>1).ToList())
+        {
+            int n=0;
+            foreach(var w in same)worlds[worlds.IndexOf(w)]=w with{Name=w.Name+"  ·  "+ ++n};
         }
         for(int start=0;start<128;start+=64)
         {
@@ -268,7 +297,7 @@ public sealed partial class MainWindow
             Background=Ui.Bg;
             Picker.ItemsSource=_worlds.Select(w=>w.Name).ToArray();
             Picker.SelectedIndex=Math.Max(0,_worlds.FindIndex(w=>w.Maps.Any(m=>m.Node==owner._open)));
-            Picker.SelectionChanged+=(_,_)=>Start();
+            Picker.SelectionChanged+=(_,_)=>{if(!_filling)Start();};
             var bar=new WrapPanel{Margin=new Thickness(8),Children={Picker,
                 ActionButton("−",()=>View.Zoom(.8)),ActionButton("+",()=>View.Zoom(1.25)),ActionButton("Fit World",()=>View.Fit())}};
             void Layer(string label,bool initial,Action<bool> apply)
@@ -285,6 +314,7 @@ public sealed partial class MainWindow
             bar.Children.Add(PaintWorld);
             if(preview==null)
             {
+                AddMoving(bar);
                 AddStoryLayer(bar);
                 bar.Children.Add(ActionButton("Generate world",async ()=>{
                     if(_owner.Shapes!=null || _owner._open?.Kind!=MapKind.Field || _owner.UpperPainting)
@@ -305,6 +335,8 @@ public sealed partial class MainWindow
             Stop();var world=_worlds[Picker.SelectedIndex];
             View.World=world;View.Selected=world.Maps.FirstOrDefault(m=>m.Node==_owner._open)??world.Maps.First();
             PaintWorld.IsEnabled=false;
+            OfferMoving();View.Moving=MoveMaps.IsChecked==true && CanMove;
+            if(View.Moving && world.Grid){_worlds[Picker.SelectedIndex]=world=_owner.WorldSheets(true).Find(w=>w.Maps[0].Id==world.Maps[0].Id && w.Grid)??world;View.World=world;View.Selected=world.Maps.Find(m=>m.Id==View.Selected.Id)??world.Maps[0];}
             View.Fit();Inspect();Pending=Load(world,_version);
         }
         internal void Stop()
@@ -319,7 +351,9 @@ public sealed partial class MainWindow
             foreach(var m in world.Maps.OrderByDescending(m=>m==View.Selected))
             {
                 if(version!=_version)return;
-                _status.Text=$"Drawing {++count} / {world.Maps.Count}    {m.Title}";
+                ++count;
+                if(m.Image!=null)continue;   // (kept from before a map was moved)
+                _status.Text=$"Drawing {count} / {world.Maps.Count}    {m.Title}";
                 try
                 {
                     var (art,mask)=await _read(m);
@@ -339,11 +373,12 @@ public sealed partial class MainWindow
                 foreach(var m in world.Maps)foreach(var b in world.Maps)m.CheckSeam(b);
             View.InvalidateVisual();
             bool supported=Draft!=null?Accept!=null:
-                world.Grid && world.Maps.All(m=>m.Node?.Kind==MapKind.Field);
+                world.Grid && !world.Maps.Any(m=>m.Loose) && world.Maps.All(m=>m.Node?.Kind==MapKind.Field);
             PaintWorld.IsEnabled=supported && world.Maps.All(m=>m.Image!=null);
             ToolTip.SetTip(PaintWorld,supported?"Sketch across map borders and preview before applying":
                 Draft!=null?"This preview is read-only. Open the generator to sketch terrain.":"Choose a generated project world first.");
-            _status.Text=$"{count} {(count==1?"map":"maps")}    ·    Drag to pan    ·    Scroll to zoom"+(View.Selected.Node!=null?"    ·    Double-click to edit":"    ·    Terrain preview only");
+            _status.Text=View.Moving?"Drag a map to a side of another one: Link walks from one to the other. Away from them all, it is on its own. Ctrl+Z takes it back.":
+                $"{count} {(count==1?"map":"maps")}    ·    Drag to pan    ·    Scroll to zoom"+(View.Selected.Node!=null?"    ·    Double-click to edit":"    ·    Terrain preview only");
             Inspect();
         }
         private async void Edit(Sheet m)
@@ -363,13 +398,14 @@ public sealed partial class MainWindow
             if(m.Node!=null)items.Add(ActionButton("Edit map",()=>Edit(m)));
             if(View.ShowStories)InspectStories(m,Heading);
             Heading("Neighbors");
+            if(View.Moving)InspectSides(m);
             var near=world.Maps.Where(t=>t!=m && (world.Grid && m.Touches(t) || m.Links.Contains(t.Id) || t.Links.Contains(m.Id))).ToList();
-            foreach(var b in near)
+            foreach(var b in near.Where(b=>!View.Moving || !m.Touches(b)))
             {
-                string side=!world.Grid || !m.Touches(b)?"↗":b.Box.Right==m.Box.Left?"←":b.Box.Left==m.Box.Right?"→":b.Box.Top==m.Box.Bottom?"↓":"↑";
+                string side=m.Cell is {} c && b.Cell is {} d && m.Touches(b)?d.X<c.X?"←":d.X>c.X?"→":d.Y>c.Y?"↓":"↑":!world.Grid || !m.Touches(b)?"↗":b.Box.Right==m.Box.Left?"←":b.Box.Left==m.Box.Right?"→":b.Box.Top==m.Box.Bottom?"↓":"↑";
                 items.Add(ActionButton(side+"  "+b.Title,()=>View.Select(b,true)));
             }
-            if(near.Count==0)items.Add(Note("No neighboring maps found."));
+            if(near.Count==0 && !View.Moving)items.Add(Note("No neighboring maps found."));
             Heading("Connection warnings");
             foreach(var s in m.Warnings.Distinct())items.Add(Note(s));
             if(m.Warnings.Count==0)items.Add(Note("No issues detected on this map."));
@@ -412,10 +448,12 @@ public sealed partial class MainWindow
                 }
                 _storyPress=ShowStories && buttons.IsLeftButtonPressed ? StoryAt(p) : null;
                 if(_storyPress==null && m!=null){Select(m,false);if(e.ClickCount==2){Activate(m);return;}}
+                if(_storyPress==null && buttons.IsLeftButtonPressed && Lift(m,p)){e.Pointer.Capture(this);return;}
                 _drag=p;e.Pointer.Capture(this);
             };
             PointerMoved+=(_,e)=>{
                 if(_brushing){DragStroke(TileAt(e.GetPosition(this)));return;}
+                if(MoveLifted(e.GetPosition(this)))return;
                 if(_drag is not {} start)return;
                 var p=e.GetPosition(this);
                 if(_storyPress!=null && ((Vector)(p-start)).Length<4)return;
@@ -423,11 +461,11 @@ public sealed partial class MainWindow
             };
             PointerReleased+=(_,e)=>{
                 var clicked=_storyPress;
-                EndBrush();_drag=null;_storyPress=null;e.Pointer.Capture(null);
+                EndBrush();LetGo();_drag=null;_storyPress=null;e.Pointer.Capture(null);
                 if(clicked!=null && ShowStories && StoryAt(e.GetPosition(this))==clicked)
                 {e.Handled=true;OpenStory?.Invoke(clicked.Id);}
             };
-            PointerCaptureLost+=(_,_)=>{EndBrush();_drag=null;_storyPress=null;};
+            PointerCaptureLost+=(_,_)=>{EndBrush();CancelMove();_drag=null;_storyPress=null;};
         }
         private Rect Box(Sheet m)=>new(m.Box.X*Scale+Offset.X,m.Box.Y*Scale+Offset.Y,m.Box.Width*Scale,m.Box.Height*Scale);
         internal void Select(Sheet m,bool center)
@@ -458,13 +496,6 @@ public sealed partial class MainWindow
                 if(Collision && m.Mask!=null)using(dc.PushOpacity(.56))dc.DrawImage(m.Mask,b);
                 if(Edges)dc.DrawRectangle(null,new Pen(Ui.Page,1.5),b);
             }
-            if(Routes)
-            {
-                var ink=new Pen(Brushes.DeepSkyBlue,3);
-                Point Screen(Point p)=>new(p.X*Scale+Offset.X,p.Y*Scale+Offset.Y);
-                foreach(var m in World.Maps)
-                    foreach(var seam in m.Seams)dc.DrawLine(ink,Screen(seam.A),Screen(seam.B));
-            }
             DrawGuide?.Invoke(dc);
             if(Routes)foreach(var m in World.Maps)
                 foreach(var t in World.Maps.Where(t=>m.Links.Contains(t.Id)))
@@ -480,7 +511,19 @@ public sealed partial class MainWindow
                 dc.DrawRectangle(Ui.Head,null,new Rect(b.X+3,b.Y+3,text.Width+10,20),4,4);
                 dc.DrawText(text,new Point(b.X+8,b.Y+5));
             }
+            // (over the frame of the chosen map, whose sides they are)
+            if(Routes)
+            {
+                var ink=new Pen(Brushes.DeepSkyBlue,4);
+                Point Screen(Point p)=>new(p.X*Scale+Offset.X,p.Y*Scale+Offset.Y);
+                foreach(var m in World.Maps)
+                {
+                    using(dc.PushOpacity(.3))foreach(var r in m.Bridges)dc.FillRectangle(Brushes.DeepSkyBlue,new Rect(Screen(r.TopLeft),Screen(r.BottomRight)));
+                    foreach(var seam in m.Seams)dc.DrawLine(ink,Screen(seam.A),Screen(seam.B));
+                }
+            }
             if(ShowStories)DrawStories(dc);
+            DrawLifted(dc);
         }
     }
     private static void CompositeTile(Picture pic,uint[] tile,int x,int y)

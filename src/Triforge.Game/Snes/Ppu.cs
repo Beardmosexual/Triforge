@@ -2346,6 +2346,8 @@ namespace Triforge.Snes
                 if (screenEnabled[1] != 0)
                 {
                     DrawBackgrounds(y, true);
+                    if (moreLightCount > 0)
+                        AddLights(y);   // port: several players in a dark room, one picture
                     rendered_subscreen = true;
                 }
             }
@@ -3228,6 +3230,7 @@ namespace Triforge.Snes
             public int[] FrontRects;               // in front of them only in these rectangles (x0, y0, x1, y1 each, as X, Y)
             public string Of;                      // on the HUD: what it is a part of there (IHostServices.HudPicturePlace); null: nothing told
             public bool OnlyTold;                  // among hudPieces, not drawn: the program draws it (hudSheet)
+            public byte Faint;                     // among hudPieces: how much of what is under it shows (of 16; 0: none)
             public ExtStyle Style;                 // turned, resized, see-through (extObjs only); null: as it is
             public int EntryPlusOne;               // among the game's sprites, at this OAM entry (Link's body, a mod's): behind the entries before it; 0: not
             public int Id;                         // the same thing from frame to frame (a particle); 0: not told
@@ -3316,7 +3319,19 @@ namespace Triforge.Snes
                         if (hudApart)
                         {
                             if (line <= 240)
-                                hudApartPixels[(line - 1) * roomWidth + x + roomSide] = Rgba(color);
+                                hudApartPixels[(line - 1) * roomWidth + x + roomSide] = o.Faint == 0 ? Rgba(color) : Rgba(Mix(color, 0, o.Faint)) & 0xffffffu | (uint)(255 * (16 - o.Faint) / 16) << 24;
+                            continue;
+                        }
+                        if (o.Faint != 0)   // (somebody is behind it: the picture's own pixel, the HUD's color over it)
+                        {
+                            int on = start + (x - from) * 4 * scale;
+                            for (int sy = 0; sy < scale; sy++)
+                                for (int sx = 0; sx < scale; sx++)
+                                    if (on + sy * (int)renderPitch + sx * 4 + 4 <= renderBuffer.Length)
+                                    {
+                                        int pixel = on + sy * (int)renderPitch + sx * 4;
+                                        WriteUint32(renderBuffer, pixel, Mix(color, System.BitConverter.ToUInt32(renderBuffer, pixel), o.Faint));
+                                    }
                             continue;
                         }
                         if (extMixed && line <= roomLines)
@@ -3334,6 +3349,13 @@ namespace Triforge.Snes
                     }
                 }
             }
+        }
+
+        // That much (of 16) of what is under a color.
+        private static uint Mix(uint color, uint under, int faint)
+        {
+            uint Of(int part) => ((color >> part & 0xff) * (uint)(16 - faint) + (under >> part & 0xff) * (uint)faint) >> 4 << part;
+            return Of(0) | Of(8) | Of(16);
         }
 
         private readonly ushort[][] hudColor = new ushort[2][];

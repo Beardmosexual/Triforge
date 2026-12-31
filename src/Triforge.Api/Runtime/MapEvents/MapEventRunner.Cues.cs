@@ -39,7 +39,7 @@ internal sealed partial class MapEventRunner
             var cue = _effectCues[i];
             cue.Animation.DrawAt(cue.X, cue.Y, 2);
             cue.Animation.Tick();
-            if (cue.Animation.Done) _effectCues.RemoveAt(i);
+            if (cue.Animation.IsOver) _effectCues.RemoveAt(i);
         }
     }
 
@@ -124,7 +124,7 @@ internal sealed partial class MapEventRunner
             if (EventCues.StopsAnimation(c)) { _r.StopEnemyAnimation(actor); return; }
             int art = ArtOf(actor);
             bool loop = c.Arg(1) != 0;
-            IActorAnimationPlayback playing = null;
+            IActorAnimation playing = null;
             if (c.Arg(3) == EventCues.Named)
             {
                 var running = _r._enemyAnimations.FirstOrDefault(a => a.Actor == actor);
@@ -134,7 +134,8 @@ internal sealed partial class MapEventRunner
                 playing = (appearance as DatabaseLook)?.Play((c.T ?? "").Trim(), loop);
             }
             else if (art >= 0)
-                playing = NativeAnimationPlayback.Create((SpriteId)art, c.Arg(3) == EventCues.NativeMotion, c.Arg(4), c.Arg(5, 30), loop);
+                playing = c.Arg(3) == EventCues.NativeMotion ? Game.Sprites[(SpriteId)art].Pictures.Play(loop)
+                    : Game.Sprites[(SpriteId)art].Pictures.Hold(c.Arg(4) >> 8, c.Arg(4) & 255, c.Arg(5, 30), loop);
 
             if (playing == null)
             {
@@ -144,7 +145,7 @@ internal sealed partial class MapEventRunner
             _r.StopEnemyAnimation(actor);
             _r._enemyAnimations.Add(new(actor, actor.Look, playing));
             actor.Look = playing;
-            if (c.Arg(2, 1) != 0) WaitForCue(() => !actor.IsAlive || actor.Look != playing || playing.Done);
+            if (c.Arg(2, 1) != 0) WaitForCue(() => !actor.IsAlive || actor.Look != playing || playing.IsOver);
         }
 
         private void PlayVisualEffect(EventCommand command, int targetId, Api.Sprite actor)

@@ -174,6 +174,7 @@ public sealed partial class MainWindow
             int folder = _project.Map(n.Id)?.Folder ?? 0;
             Item("Open", () => Select(n));
             Item("Map properties…", () => _ = FieldProperties(n.Id));
+            Item("Put beside another map…", () => ArrangeFrom(n), _project.Maps.Count > 1);
             if(TerrainTools)BorderMenu(n.Id,0,(text,click)=>Item(text,click));
             if(TerrainTools)Item("Set world music…",()=>_ = OfferWorldMusic(n.Id));
             int twin = OppositeField(n.Id);
@@ -408,7 +409,7 @@ public sealed partial class MainWindow
         string what = n.Kind == MapKind.Field ? $"\"{n.Name}\"" : $"the folder \"{n.Name}\", its {maps.Count} map(s){(places.Count > 0 ? $" and its {places.Count} dungeon(s), house(s) or cave(s)" : "")}";
         if (!SelfTesting && await Dialogs.Ask(this, "Delete", $"Delete {what}{(events > 0 ? $" and the {events} event(s) on it" : "")}? (Ctrl+Z brings it back.)", "Delete", "Cancel") != 0) return;
         var parts = new List<string> { "world", "book" };
-        if (places.Count > 0) parts.Add("rooms");
+        if (places.Count > 0) parts.AddRange(new[] { "rooms", "tables" });
         if (AnyMarks(maps) || _decor.WorldPairs?.Any(p => maps.Contains(p.Light) || maps.Contains(p.Dark)) == true) parts.Add("decor");
         var step = Begin($"Delete {n.Name}", parts.ToArray(), MapNode.None, session: false);
         DropWorldPairs(maps);
@@ -546,6 +547,27 @@ public sealed partial class MainWindow
         var night = new CheckBox { Content = "Generate a Dark World map with a two-way portal", IsChecked = false };
         if (isNew && TerrainTools) form.Children.Add(Row("Companion", night));
         form.Children.Add(Row("Size", new StackPanel { Spacing = 6, Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { width, new TextBlock { Text = "×", VerticalAlignment = VerticalAlignment.Center }, height, new TextBlock { Text = "tiles (one tile = 16 pixels)", Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center } } }, sizes } }));
+        // where it goes: beside a map of the project's (Link walks from one to the other), or nowhere yet
+        var near = _project.Maps.ToList();
+        var sideBox = Combo(new[] { "Nowhere yet" }.Concat(Sides.Select(s => char.ToUpperInvariant(s.Words[0]) + s.Words[1..])), 0);
+        sideBox.Width = 160;
+        var nearBox = Combo(near.Select(x => x.Name), Math.Max(0, near.FindIndex(x => _open?.Kind == MapKind.Field && x.Id == _open.Id)));
+        nearBox.Width = 220;
+        nearBox.IsEnabled = false;
+        var taken = new TextBlock { Foreground = Ui.Muted, TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        void Beside()
+        {
+            var other = near.ElementAtOrDefault(nearBox.SelectedIndex);
+            nearBox.IsEnabled = sideBox.SelectedIndex > 0;
+            taken.IsVisible = sideBox.SelectedIndex > 0 && other != null;
+            if (!taken.IsVisible) return;
+            taken.Text = MapBeside(other.Id, sideBox.SelectedIndex - 1) is { } there ? $"\"{there.Name}\" is there now: it will be put aside." : "Link walks from one to the other over the side they share.";
+            (width.Value, height.Value) = (other.Width, other.Height);   // (as large: the picture follows him across)
+        }
+        sideBox.SelectionChanged += (_, _) => Beside();
+        nearBox.SelectionChanged += (_, _) => Beside();
+        if (isNew && near.Count > 0)
+            form.Children.Add(Row("Place", new StackPanel { Spacing = 6, Children = { new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { sideBox, nearBox } }, taken } }));
         form.Children.Add(Row("Tiles", new StackPanel { Spacing = 4, Children = { lookCards, new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { new TextBlock { Text = "or any area:", Foreground = Ui.Muted, VerticalAlignment = VerticalAlignment.Center }, lookBox } } } }));
         form.Children.Add(Row("Own tileset", setBox));
         form.Children.Add(Row("Music", musicBox));
@@ -571,7 +593,7 @@ public sealed partial class MainWindow
             int set = sets[Math.Max(0, setBox.SelectedIndex)].Item1;
             if (isNew)
             {
-                int id = MakeField(name.Text.Trim(), into, fw, fh, look, mus, weather, set, overlay.Value);
+                int id = MakeField(name.Text.Trim(), into, fw, fh, look, mus, weather, set, overlay.Value, sideBox.SelectedIndex > 0 && nearBox.SelectedIndex >= 0 ? (near[nearBox.SelectedIndex].Id, sideBox.SelectedIndex - 1) : null);
                 if (night.IsChecked == true) _ = PairMaps([id], true);
             }
             else ChangeField(edit.Id, name.Text.Trim(), into, fw, fh, look, mus, weather, set, overlay.Value);
@@ -591,12 +613,13 @@ public sealed partial class MainWindow
     }
 
     /// <summary>A new map of the project's, all of its tiles' ground, opened.</summary>
-    internal int MakeField(string name, int folder, int width, int height, int look, int music = 0, int weather = 0, int tileset = 0, FieldOverlay overlay = null)
+    internal int MakeField(string name, int folder, int width, int height, int look, int music = 0, int weather = 0, int tileset = 0, FieldOverlay overlay = null, (int Map, int Side)? beside = null)
     {
         var step = Begin($"New map {name}", new[] { "world" }, MapNode.None, session: false);
         var m = _project.AddMap(name, folder, width, height, look, AreaGround(look));
         m.Music = music; m.Weather = weather; m.Tileset = tileset;
         m.Overlay = overlay?.Enabled == true ? overlay : null;
+        if (beside is { } at && _project.Map(at.Map) is { } other) PutBeside(m, other, at.Side);
         if (_project.Start == null) _project.Start = new BookStart { Map = m.Id, X = m.Width / 2, Y = m.Height / 2 };   // (the first map: Link starts in its middle)
         End(step);
         _treeOpen.Add("own:" + folder);

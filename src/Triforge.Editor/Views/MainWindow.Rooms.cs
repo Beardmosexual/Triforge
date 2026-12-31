@@ -70,7 +70,8 @@ public sealed partial class MainWindow
     private async Task LoadPieces(MapNode n)
     {
         var look = LookOf(n.Id);
-        var pieces = await RoomLook.Palette(n.Id, _props.Header(n.Id), look.Floor, look.RockWalls);
+        var pieces = await RoomLook.Palette(n.Id, _props.Header(n.Id), look.Floor, look.RockWalls,
+            madeHouse: _places.Room(n.Id) is { } made && _places.Place(made.Place)?.Kind is Triforge.Modding.PlaceKind.House or Triforge.Modding.PlaceKind.Cave);
         foreach (var k in _doorPics.Keys.Where(k => k.Item1 == n.Id).ToList()) if (!_piecesLook.Equals(look)) _doorPics.Remove(k);
         if (_open != n) return;
         _pieces = pieces;

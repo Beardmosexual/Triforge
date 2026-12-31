@@ -4,7 +4,7 @@ using System.Linq;
 namespace Triforge.Api;
 
 /// <summary>Per-item color substitutions, in the game's 15-bit palette. The alpha of each pixel stays intact.</summary>
-public sealed class ItemPalette
+internal sealed class ItemPalette
 {
     public Dictionary<int, int> Colors { get; set; } = new();
 
@@ -12,7 +12,7 @@ public sealed class ItemPalette
         .ToDictionary(p => p.Key, p => p.Value) ?? new() };
 
     internal static int Word(uint c) => (int)((c & 255) >> 3 | ((c >> 8 & 255) >> 3) << 5 | ((c >> 16 & 255) >> 3) << 10);
-    internal static uint Rgba(int word) => GraphicsRegistry.Instance.FromSnes(word);
+    internal static uint Rgba(int word) => Triforge.Api.Colors.FromSnes(word);
 
     internal uint Map(uint color) => color >> 24 != 0 && Colors != null && Colors.TryGetValue(Word(color), out int to)
         ? (color & 0xff000000) | (Rgba(to) & 0xffffff) : color;

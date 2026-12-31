@@ -76,7 +76,8 @@ public sealed partial class DatabaseWindow
         var icons = sprites.Select(s => ItemEffectPreview.Texture(s.Pixels, 16, 16)).ToArray();
         PartGroup art = draft.Stroke != ItemStroke.None ? PartGroup.Weapon : draft.Terrain != 0 ? PartGroup.Terrain :
             draft.GatherRadius != 0 ? PartGroup.Tool : PartGroup.Practical;
-        bool useArt = string.IsNullOrEmpty(item.Icon) && string.IsNullOrEmpty(item.Does);
+        // (a picture of the game is put in the project only when its author asks for it: a project may be shared)
+        bool useArt = !sprites[(int)art].FromGame && string.IsNullOrEmpty(item.Icon) && string.IsNullOrEmpty(item.Does);
         bool recover = draft.Hearts > 0 || draft.Magic > 0, ground = draft.Terrain != 0;
         try
         {
@@ -150,7 +151,7 @@ public sealed partial class DatabaseWindow
             artChoice.SelectionChanged += (_, _) =>
             {
                 if (artChoice.SelectedIndex < 0 || artChoice.SelectedIndex == (int)art) return;
-                art = (PartGroup)artChoice.SelectedIndex; useArt = true; win.Rebuild();
+                art = (PartGroup)artChoice.SelectedIndex; useArt = !sprites[(int)art].FromGame || useArt; win.Rebuild();
             };
             choices.Children.Add(PartHeading("Inventory sprite"));
             choices.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { Icon(art), artChoice } });

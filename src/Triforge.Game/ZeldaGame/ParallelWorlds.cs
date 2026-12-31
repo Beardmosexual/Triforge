@@ -123,18 +123,22 @@ internal static class ParallelWorlds
             g_ram[Hud.kPwHours] = 0;
     }
 
+    private const int kLookButtons = 0x70, kLookUnderUpper = 0x50, kLookUnderLower = 0x60;
+
+    /// <summary>X is down with L or R in a room: the two show what is under a layer, and L and R do nothing else (the option "Items on L and R" would change the item).</summary>
+    public static bool Looks => On && player_is_indoors != 0 && (joypad1L_last & kLookButtons) is kLookUnderUpper or kLookUnderLower;
+
     /// <summary>24:8371, in a room: X and L held hide the lower background, X and R the upper one, to see what is under a floor or
     /// a bridge. Version 1.23 hides that one and leaves the others as they are; Parallel Remodel, as 1.1, says which are shown.</summary>
     private static void LookThroughLayers()
     {
-        const int buttons = 0x70, xr = 0x50, xl = 0x60;
         if (player_is_indoors == 0)
             return;
         int upper = Dungeon.kSpiralTab1[dung_hdr_bg2_properties] < 0 ? 1 : 0;   // (02:894C: the rooms that show it on the main screen)
-        TM_copy = (joypad1L_last & buttons) switch
+        TM_copy = (joypad1L_last & kLookButtons) switch
         {
-            xr => (byte)(Remodel ? 0x16 : TM_copy & 0xfe),
-            xl => (byte)(Remodel ? 0x15 : TM_copy & 0x7d),
+            kLookUnderUpper => (byte)(Remodel ? 0x16 : TM_copy & 0xfe),
+            kLookUnderLower => (byte)(Remodel ? 0x15 : TM_copy & 0x7d),
             _ => (byte)((Remodel ? 0x16 : TM_copy | 2) | upper),
         };
     }

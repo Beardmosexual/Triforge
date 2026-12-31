@@ -806,6 +806,7 @@ public static partial class Sprite
         link_prevent_from_moving = 0;
         if (sprite_alert_flag != 0)
             sprite_alert_flag--;
+        if (Partners.On) Partners.EachForgets();   // port
         Ancilla_Main_stub();
         byte flagBefore = flag_unk1;
         bool allHeld = GameHost.Enemies.AllHeld;   // port (modding, Game.Actors.AreHeld)
@@ -848,7 +849,13 @@ public static partial class Sprite
     private static void ExecuteWithBank(int k)
     {
         bool part = DungBigRoom.BeginSprite(k);   // port: a mod's big room: a sprite of one of its parts, with its part's flags
-        if (OpenWorld.HeldForeign(k))
+        if (OpenWorld.HeldForeign(k) && Partners.On && Partners.AnyIn(k) && OpenWorld.BeginVisit(Sprite_GetX(k), Sprite_GetY(k)))
+        {
+            // port: ... where another player is: theirs to take
+            ExecuteWithBankInner(k);
+            OpenWorld.EndVisit();
+        }
+        else if (OpenWorld.HeldForeign(k))
         {
             // port: the open world: another area's own thing (to take, to pull), drawn but held (as during the game's transitions)
             byte held = flag_unk1;
@@ -1053,9 +1060,15 @@ public static partial class Sprite
     {
         ItemOrigin.RunningSprite = k;   // port: where mods' items come from
         FarObjects.Begin(Sprite_GetX(k), Sprite_GetY(k));   // port: far from the console's screen, in a picture a mod's camera made larger
+        int home = Partners.On ? Partners.BeginSprite(k) : 0;   // port: several players, with the nearest one
         SpriteAim.Begin(k);   // port: mods, an enemy after a companion of Link's
         try { RunSingle(k); }
-        finally { SpriteAim.End(); FarObjects.End(); }
+        finally
+        {
+            SpriteAim.End();
+            if (Partners.On) Partners.End(home);
+            FarObjects.End();
+        }
         ItemOrigin.RunningSprite = -1;
     }
 
@@ -2204,6 +2217,12 @@ public static partial class Sprite
 
     public static Func<int,bool> DifferentRoute;
     public static byte Sprite_CheckDamageFromLink(int k)
+    {
+        byte struck = CheckDamageFromLink(k);
+        return struck == 0 && Partners.On ? Partners.OthersStrike(k, CheckDamageFromLink) : struck;   // port: several players
+    }
+
+    private static byte CheckDamageFromLink(int k)
     {
         if (DifferentRoute?.Invoke(k) == true) return 0;
         if ((sprite_hit_timer[k] & 0x80) != 0 || sprite_floor[k] != link_is_on_lower_level || player_oam_y_offset == 0x80 || GameHost.Enemies.IsUntouchable(k))   // port: IsUntouchable
@@ -3453,6 +3472,7 @@ public static partial class Sprite
                 ((i ^ frame_counter) & 3 | sprite_ignore_projectile[i] | sprite_hit_timer[i]) == 0 && sprite_floor[k] == sprite_floor[i])
                 ThrownSprite_CheckDamageToSingleSprite(k, i);
         }
+        if (Partners.Strikes) Partners.Thrown(k);   // port: several players, who chose to hurt each other
     }
     private static bool s_byThrown;   // port: told with the blow (OnSpriteHit): a thrown thing and the sword share their classes, 1 and 3
     private static void ThrownSprite_CheckDamageToSingleSprite(int k, int j)

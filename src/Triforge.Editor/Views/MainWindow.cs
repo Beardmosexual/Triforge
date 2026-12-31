@@ -1052,7 +1052,10 @@ public sealed partial class MainWindow : Window
                 _cancelStoryGesture();
                 e.Handled=true;
             }
+            else if(e.Key==Key.Escape && _overview?.CancelMove()==true)e.Handled=true;
             else if(e.Key==Key.Escape)ShowEditor();
+            else if(_overview!=null && !Typing(e.Source) && e.KeyModifiers.AsCtrl()==KeyModifiers.Control && e.Key is Key.Z or Key.Y)
+            {_overview.Pending=_overview.History(e.Key==Key.Z);e.Handled=true;}
             else if(e.Key==Key.S && e.KeyModifiers.AsCtrl()==KeyModifiers.Control){_=SaveAsk();e.Handled=true;}
             return;
         }

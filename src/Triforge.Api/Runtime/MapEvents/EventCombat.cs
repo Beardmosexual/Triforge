@@ -5,7 +5,7 @@ using System.Linq;
 namespace Triforge.Api;
 
 /// <summary>Enemy Studio's actors and the combat API, as event commands. Targets are individual live actors.</summary>
-public static partial class EventCombat
+internal static partial class EventCombat
 {
     public const int Selected = -2;
     public const int ThisEvent = -1;

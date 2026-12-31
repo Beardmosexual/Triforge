@@ -563,6 +563,8 @@ public static partial class PlayerOam
         return pieces;
     }
 
+    internal static void DrawPartner() => LinkOam_MainBody();   // port (Partners)
+
     public static void LinkOam_Main()
     {
         OamOwners.Begin();   // port: the OAM entries Link writes are his (motion smoothing)

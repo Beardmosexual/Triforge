@@ -35,7 +35,7 @@ internal static class ProjectItems
         private ModImage _icon;
         private ModWeapon _weapon;
         private Tool _groundTool;
-        private static readonly Tool Gather = new(null, "item-gather", "Gather") { Works = ToolWork.Collect };
+        private static readonly Tool Gather = new("item-gather", "Gather") { Works = ToolWork.Collect };
 
         public override string Id => $"Own{Number}";
         public override string Name => Label;
@@ -74,7 +74,7 @@ internal static class ProjectItems
             if (Parts == null) return;
             if (Parts.Terrain != ToolWork.None)
             {
-                _groundTool ??= new Tool(null, $"item-ground-{Number}", Name) { Works = Parts.Terrain };
+                _groundTool ??= new Tool($"item-ground-{Number}", Name) { Works = Parts.Terrain };
                 _groundTool.UseAhead(Game.Link, ahead: 16, reach: Parts.WorkRadius);
             }
             if (Parts.GatherRadius > 0) Gather.Use(use.X + 8, use.Y + 8, Parts.GatherRadius, Game.Link.Floor, Game.Link);
@@ -87,7 +87,7 @@ internal static class ProjectItems
         {
             if (_weapon == null)
             {
-                _weapon = WeaponRegistry.Instance.Add(s_owner, $"item-stroke-{Number}", Name);
+                _weapon = Game.Weapons.Add(s_owner, $"item-stroke-{Number}", Name);
                 _weapon.Breaks = false;
                 _weapon.DrawAtGrip = !Parts.WieldIcon;
                 SetWeaponArt(_weapon, Parts.WieldIcon ? Icon : Painted(Art.Stroke(Parts, null)));

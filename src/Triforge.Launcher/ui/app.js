@@ -1156,8 +1156,8 @@ async function tellUpdate() {
 
 // the folder chosen for the profiles is not there: said in their place, on Home and on the Profiles page
 const foldersGone = () => `<div class="panel estate"><b>Your profiles' folder cannot be found.</b>
-      <p class="muted">${esc(S.data.launcher.profilesFolder)}</p><p class="muted">Is the drive plugged in, or your cloud drive started? Nothing is lost: your profiles are still in that folder.</p>
-      <div class="es-b"><button class="btn gold" data-act="profAgain">Try again</button><button class="btn" data-act="profFolder">Choose another folder…</button><button class="btn" data-act="profOwn">Use this computer's folder</button></div></div>`;
+      <p class="muted">${esc(placeWords(S.data.launcher.profilesFolder))}</p><p class="muted">${onPhone() ? 'Is its card in, and may Triforge still use your files? Nothing is lost: your profiles are still in that folder.' : 'Is the drive plugged in, or your cloud drive started? Nothing is lost: your profiles are still in that folder.'}</p>
+      <div class="es-b"><button class="btn gold" data-act="profAgain">Try again</button><button class="btn" data-act="profFolder">Choose another folder…</button><button class="btn" data-act="profOwn">${onPhone() ? 'Use the app\'s own folder' : 'Use this computer\'s folder'}</button></div></div>`;
 
 function home() {
   const P = selected();
@@ -1211,7 +1211,7 @@ function profiles() {
   const coming = S.data.launcher.profilesComing;
   if (S.data.launcher.profilesMissing) return `<section class="screen mymods"><div class="head"><h1>Profiles</h1></div>${foldersGone()}</section>`;
   return `<section class="screen plist"><div class="head"><h1>Profiles</h1><div class="htools"><button class="btn" data-act="importProfile">Import a profile</button><button class="btn gold" data-act="new">+ New profile</button></div></div>
-    ${coming ? `<div class="notice" role="status">${coming === 1 ? 'One more profile is' : `${coming} more profiles are`} still coming from your other computer.</div>` : none}<div class="pgrid2">${cards}<button class="plc new" data-act="new"><div aria-hidden="true">+</div><span>New profile</span></button></div></section>`;
+    ${coming ? `<div class="notice" role="status">${coming === 1 ? 'One more profile is' : `${coming} more profiles are`} still coming from your other ${onPhone() ? 'device' : 'computer'}.</div>` : none}<div class="pgrid2">${cards}<button class="plc new" data-act="new"><div aria-hidden="true">+</div><span>New profile</span></button></div></section>`;
 }
 
 // ---- a profile (its picture, then one bar for what is done with it, then its tabs)
@@ -1652,7 +1652,21 @@ function browsePage() {
 }
 
 // ---- the profiles' folder: a folder of the player's cloud drive, the same on each of their computers
+// (a phone's own storage has a long name that says nothing to its player)
+const placeWords = folder => onPhone() ? folder.replace(/^\/storage\/emulated\/0\//, '') : folder;
+// A phone gives an app its own folder only: the player allows Triforge the others, in the system's settings.
+async function mayUseFolders() {
+  if (!onPhone()) return true;
+  const may = await run('profiles.may', {});
+  if (may !== false) return may === true;
+  if (await ask({ title: 'Let Triforge use your files?', buttons: ['Cancel', 'Open the settings'], main: 1,
+    text: 'Android keeps each app in its own folder. To use one that your other apps see too, allow Triforge to access all files on the next screen, then come back here.\n\nTriforge only uses the folder you choose.' }) !== 1) return false;
+  if (await run('profiles.allow', {}) === true) return true;
+  toast('Triforge was not allowed to use your files', true);
+  return false;
+}
 async function changeFolder() {
+  if (!await mayUseFolders()) return;
   const at = await run('profiles.look', {});
   if (!at) return;
   if (at.same) { toast('Your profiles are there already'); return; }
@@ -1660,7 +1674,7 @@ async function changeFolder() {
   const mine = S.data.profiles.length, there = at.there.length;
   if (!there) {
     if (await ask({ title: 'Keep your profiles in this folder?', buttons: ['Cancel', 'Use this folder'], main: 1,
-      text: `${at.folder}\n\n${at.coming ? 'Profiles of your other computer are still coming in it. ' : ''}${mine ? `Your ${plural(mine, 'profile')} ${mine === 1 ? 'goes' : 'go'} there. ` : ''}On your other computers, choose this same folder.` }) === 1) await useFolder(at.folder, true);
+      text: `${placeWords(at.folder)}\n\n${!at.coming ? '' : onPhone() ? 'Profiles of your other device are still coming in it. ' : 'Profiles of your other computer are still coming in it. '}${mine ? `Your ${plural(mine, 'profile')} ${mine === 1 ? 'goes' : 'go'} there. ` : ''}${onPhone() ? 'On your other devices, choose this same folder.' : 'On your other computers, choose this same folder.'}` }) === 1) await useFolder(at.folder, true);
     return;
   }
   const names = at.there.slice(0, 6).join(', ') + (there > 6 ? '…' : '');
@@ -1672,7 +1686,7 @@ async function useFolder(folder, copy) {
   if (copy) progressDlg = progressDialog('Copying your profiles');
   const data = await run('profiles.use', { folder, copy });
   if (progressDlg) { progressDlg.close(); progressDlg = null; }
-  if (data) { S.keepScroll = true; setState(data); toast(folder ? 'Your profiles are in this folder' : 'Your profiles are on this computer'); }
+  if (data) { S.keepScroll = true; setState(data); toast(folder ? 'Your profiles are in this folder' : onPhone() ? 'Your profiles are in the app' : 'Your profiles are on this computer'); }
 }
 // Before playing a profile of a shared folder: one open on another computer, or whose last game has not come yet, would lose a game.
 async function freeToPlay(p) {
@@ -1680,7 +1694,12 @@ async function freeToPlay(p) {
     const e = await run('play.elsewhere', { profile: p.id });
     if (e === undefined) return false;
     if (!e) return true;
-    const a = await ask(e.what === 'open'
+    const a = await ask(onPhone() ? (e.what === 'open'
+      ? { title: 'Still open on another device?', buttons: ['Cancel', 'Play anyway', 'Look again'], main: 2,
+        text: `This profile was opened on your other device ${when(e.at)}, and its game is not closed yet.\n\nClose it there first. If you play here too, only one of the two games is kept.` }
+      : { title: 'Your last game is still coming', buttons: ['Cancel', 'Play anyway', 'Look again'], main: 2,
+        text: `You played on your other device until ${when(e.at)}. ${e.files === 1 ? 'A file' : `${e.files} files`} of that game ${e.files === 1 ? 'is' : 'are'} not here yet.\n\nWait for them to come. If you play now, you may lose that game.` })
+      : e.what === 'open'
       ? { title: 'Still open on another computer?', buttons: ['Cancel', 'Play anyway', 'Look again'], main: 2,
         text: `This profile was opened on your other computer ${when(e.at)}, and its game is not closed yet.\n\nClose it there first. If you play here too, only one of the two games is kept.` }
       : { title: 'Your last game is still coming', buttons: ['Cancel', 'Play anyway', 'Look again'], main: 2,
@@ -2207,7 +2226,7 @@ const ACTS = {
     const p = profileById(el && el.dataset.p || S.profile);
     if (!p) return;
     const n = await ask({ title: `Delete "${p.name}"?`, danger: true, main: 1, buttons: ['Cancel', 'Delete'],
-      text: 'Its mods, game files, settings and notes go with it.' + (S.data.launcher.profilesShared ? '\n\nIt goes away on your other computers too.' : '') });
+      text: 'Its mods, game files, settings and notes go with it.' + (S.data.launcher.profilesShared ? (onPhone() ? '\n\nIt goes away on your other devices too.' : '\n\nIt goes away on your other computers too.') : '') });
     if (n !== 1) return;
     const data = await run('delete', { profile: p.id });
     if (data) { S.data = data; go('profiles'); toast('Profile deleted'); }
@@ -2229,16 +2248,17 @@ const ACTS = {
   },
   async langOwn() { await setLanguage('language.remove', {}); },
   lfolder(el) { run('launcher.folder', { which: el.dataset.text }); },
-  async profAgain() { await refresh(); if (S.data.launcher.profilesMissing) toast('Not there yet', true); },
+  async profAgain() { if (!await mayUseFolders()) return; await refresh(); if (S.data.launcher.profilesMissing) toast('Not there yet', true); },
   profFolder() { return changeFolder(); },
   async profOwn() {
     const n = S.data.profiles.length;
     if (S.data.launcher.profilesMissing || !n) {
-      if (await ask({ title: 'Use this computer\'s folder?', buttons: ['Cancel', 'Use it'], main: 1, text: 'Your profiles stay in the folder you had chosen: choose it again to find them.' }) === 1) await useFolder(null, false);
+      if (await ask({ title: onPhone() ? 'Use the app\'s own folder?' : 'Use this computer\'s folder?', buttons: ['Cancel', 'Use it'], main: 1, text: 'Your profiles stay in the folder you had chosen: choose it again to find them.' }) === 1) await useFolder(null, false);
       return;
     }
-    const a = await ask({ title: 'Back on this computer only?', buttons: ['Cancel', 'Without them', `Copy ${n === 1 ? 'it' : 'them'} here`], main: 2,
-      text: `Your ${plural(n, 'profile')} can be copied back to this computer. What is in the folder you had chosen stays there, for your other computers.` });
+    const a = await ask({ title: onPhone() ? 'Back in the app?' : 'Back on this computer only?', buttons: ['Cancel', 'Without them', `Copy ${n === 1 ? 'it' : 'them'} here`], main: 2,
+      text: onPhone() ? `Your ${plural(n, 'profile')} can be copied back into the app. What is in the folder you had chosen stays there.`
+        : `Your ${plural(n, 'profile')} can be copied back to this computer. What is in the folder you had chosen stays there, for your other computers.` });
     if (a) await useFolder(null, a === 2);
   },
   async emptyDeleted() {

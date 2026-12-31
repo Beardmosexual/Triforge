@@ -643,7 +643,7 @@ public static partial class Overlord
         byte_7E0FB6 = 0;
         int j = Misc.GetRandomNumber() & 15;
         tmp_counter = kAllDirectionMetalBallFactory_Idx[j];
-        bool projectRoom = !RoomStore.IsGameRoom(dungeon_room_index);
+        bool projectRoom = !RoomStore.IsGameRoom(RoomStore.Here);   // port: a room made, not one played as the game's
         byte markerX = Get_overlord_x_lo(k), markerY = Get_overlord_y_lo(k);
         Set_overlord_x_lo(k, kAllDirectionMetalBallFactory_X[j]);
         Set_overlord_y_lo(k, kAllDirectionMetalBallFactory_Y[j]);

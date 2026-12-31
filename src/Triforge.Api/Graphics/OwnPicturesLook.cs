@@ -36,7 +36,8 @@ internal sealed class OwnPicturesLook : ILook
 /// </summary>
 internal static class OwnGraphics
 {
-    private static readonly Dictionary<SpriteId, Triforge.Snes.Ppu.AreaBank> s_banks = new();
+    private static readonly Dictionary<SpriteId, Triforge.Snes.Ppu.AreaBank> s_banks = new();   // (as captured, given to nobody yet)
+    private static readonly HashSet<SpriteId> s_given = new();   // the types drawn with theirs everywhere
     private static readonly ConditionalWeakTable<Sprite, Triforge.Snes.Ppu.AreaBank> s_authored = new();
     private static readonly ConditionalWeakTable<SpriteFrame, Triforge.Snes.Ppu.AreaBank> s_referenceBanks = new();
 
@@ -75,6 +76,7 @@ internal static class OwnGraphics
     // Native parent-spawned projectiles still use their original inheritance, including boss-specific forms.
     internal static void GiveShot(Sprite shot)
     {
+        if (shot.ModType != null) return;
         SpriteId? source = shot.GameType switch
         {
             SpriteId.OctorokRock => SpriteId.Octorok, SpriteId.Arrow => SpriteId.BlueArcher,
@@ -111,6 +113,7 @@ internal static class OwnGraphics
     public static bool Give(SpriteId type)
     {
         if (BankOf(type) == null) return false;
+        s_given.Add(type);
         HookOn();
         return true;
     }
@@ -128,7 +131,7 @@ internal static class OwnGraphics
                 if (ActorTable.Peek(k) is { } actor && s_authored.TryGetValue(actor, out var own)) return own;
                 var t = (SpriteId)sprite_type[k];
                 if (Inherited(k) is { } kin && kin.Type == t) return kin.Bank;
-                return s_banks.TryGetValue(t, out var bank) && bank != null && !SpriteFit.OriginalHere((int)t) ? bank : null;
+                return s_given.Contains(t) && s_banks.TryGetValue(t, out var bank) && bank != null && !SpriteFit.OriginalHere((int)t) ? bank : null;
             };
         }
     }
@@ -238,6 +241,12 @@ internal static class SpriteFit
         s_original = OriginalPlacements(originalData, loadedIsOriginal);
         if (s_original != null) SpritePictures.UseOriginal(originalData);   // (its pictures taken where the original game puts it)
         Game.Events.Sprites.Spawned.Subscribe(e => Check(e.Sprite));
+        // (a state loaded: its sprites did not appear, they are there)
+        Game.Events.Game.StateLoaded.Subscribe(_ =>
+        {
+            for (int k = 0; k < ActorTable.SlotCount; k++)
+                if (sprite_state[k] != 0) Check(ActorTable.At(k) as Sprite);
+        });
         BossesAway.Start(anywhere: true);   // (a boss put away from its room: its room's slots and state)
     }
 

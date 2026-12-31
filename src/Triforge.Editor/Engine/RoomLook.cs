@@ -173,11 +173,12 @@ public static class RoomLook
     /// nothing here left out), the ones of the rooms with its tile set first, then the most used. Its look: its header and
     /// floor as they are now (a room made here is not in the game's data).
     /// </summary>
-    public static Task<List<RoomPiece>> Palette(int room, byte[] header, int floor, bool rockWalls = false) => GameEngine.Run(() =>
+    public static Task<List<RoomPiece>> Palette(int room, byte[] header, int floor, bool rockWalls = false, bool madeHouse = false) => GameEngine.Run(() =>
     {
         var uses = Uses();
         int tileSet = header[2];
-        var main = rockWalls ? TileLook.MainSetOf(RoomId.OldMansCaveUpper) : TileLook.MainSetOf(room);
+        // (a room made has no entrance yet: the one the game will make for it, RoomArrival.MakeFor)
+        var main = rockWalls ? TileLook.MainSetOf(RoomId.OldMansCaveUpper) : madeHouse ? TileLook.MainSetOf(RoomId.LinksHouse) : TileLook.MainSetOf(room);
         var local = tileSet < TileLook.TileSets && header[1] < TileLook.Palettes
             ? TileLook.Dungeon(tileSet, header[1], main) : null;
         Game.Graphics.UseLook(room, header, floor, main);

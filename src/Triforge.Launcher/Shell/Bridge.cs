@@ -485,6 +485,10 @@ internal sealed class Bridge
                 return State.Of(_playing, true);
             }
             // ------------------------------------------------------------ the profiles' folder (a cloud drive's, shared by the player's computers)
+            case "profiles.may":
+                return GameSystem.Current.MayUseFolders;
+            case "profiles.allow":
+                return GameSystem.Current.AskForFolders();
             case "profiles.look":
             {
                 string folder = _window.OpenFolder(Language.Say("Choose a folder for your profiles"));

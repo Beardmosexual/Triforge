@@ -150,6 +150,7 @@ function phThePage() {
 // ---- home: the profile played last, ready to go on; the others; the news
 function phHome() {
   const P = selected();
+  if (S.data.launcher.profilesMissing) return `<section class="m-page m-home"><div class="m-none"><img class="logo" src="${LOGO}" alt="Triforge"></div>${foldersGone()}</section>`;
   if (!P)
     return `<section class="m-page m-home"><div class="m-none"><img class="logo" src="${LOGO}" alt="Triforge"><h1>No profile yet</h1>
       <p class="muted">A profile holds its own mods, game files and options. Make one to play.</p>
@@ -410,6 +411,10 @@ function phSettings() {
   const web = (icon, title, u) => phLine({ act: 'url', data: `data-u="${esc(u)}"`, icon, title, next: PI.out });
   return phPage('Settings', `<div class="m-two"><div>${phSec('Backups')}<div class="m-sets">${toggle('copyBeforeGame', 'Back up before each game')}${value('copiesKept', 'Kept for each profile', String(L.copiesKept))}</div>
       ${phSec('The launcher')}<div class="m-sets">${value('startPage', 'Opens on', (PH_START.find(x => x[0] === L.startPage) || PH_START[0])[1])}${toggle('reduceMotion', 'Reduce motion', 'No animation in the launcher')}${value('language', 'Language', languageName())}</div>
+      ${onTv() ? '' : `${phSec('Your profiles’ folder')}<div class="m-sets">${L.profilesShared
+        ? `<button class="m-set" data-act="lfolder" data-text="profiles"><span class="lab"><b>A folder you chose</b><small class="path">${esc(placeWords(L.profilesFolder))}</small></span></button>` : ''}
+        <button class="m-set" data-act="profFolder"><span class="lab"><b>Another folder…</b><small>One your other apps see too. An app that copies files between your devices can then carry your saves</small></span></button>
+        ${L.profilesShared ? '<button class="m-set" data-act="profOwn"><span class="lab"><b>Back in the app…</b></span></button>' : ''}</div>`}
       ${phSec('Removed profiles and mods')}<div class="m-sets"><button class="m-set" data-act="emptyDeleted" ${L.deletedCount ? '' : 'disabled'}><span class="lab"><b>${L.deletedCount ? 'Delete for good…' : 'None'}</b>${L.deletedCount ? `<small>${plural(L.deletedCount, 'item')}, ${size(L.deletedBytes)}</small>` : ''}</span></button></div></div>
     <div>${phSec('About')}<div class="m-about"><img src="${LOGO}" alt="Triforge"><div><b>Triforge ${esc(L.version || '')}${trialMark()}</b><small class="muted">${S.update ? '' : S.news !== null ? 'No newer version announced' : ''}</small></div></div>${updateLine()}
       ${phLines(web(I.file, 'Guides', L.links.wiki), web(I.browse, 'Project page', L.links.github),

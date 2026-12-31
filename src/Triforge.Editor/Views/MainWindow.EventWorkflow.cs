@@ -110,6 +110,8 @@ public sealed partial class MainWindow
         BuildPalette();
     }
 
+    internal void TestEventCatalog() => SelectEventCatalog(true, false);
+
     internal void BeginEventPlacement(int preset)
     {
         if (!CanEditEvents || _eventCreationPending || _openEventWindow != null || preset < 0 || preset > QuickEvents.Length) return;

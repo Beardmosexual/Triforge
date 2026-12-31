@@ -303,7 +303,7 @@ public sealed partial class MainWindow
                     if (existing >= 0)
                     {
                         Note("Already connected in slot " + (existing + 1) + ".", Ui.Ok);
-                        controls.Children.Add(ButtonFor("View in Story Studio", "WireExisting", () => { _puzzleSlot = existing; ShowStory(_storyId, true); }));
+                        controls.Children.Add(ButtonFor(LegacyStoryEnabled ? "View in Story Studio" : "View in Puzzles", "WireExisting", () => { _puzzleSlot = existing; ShowStory(_storyId, true); }));
                     }
                     else if (input.Kind == "Torch" && sources.Count < 4) Note("Add more torches to reach four before connecting.", Ui.Bad);
                     else if (conflicts.Count > 1) Note("Both slots control this effect. Clear one in the graph first.", Ui.Bad);

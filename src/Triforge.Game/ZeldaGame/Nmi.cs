@@ -162,7 +162,7 @@ public static partial class Nmi
         {
             Ram.nmi_boolean = 1;
             NMI_DoUpdates();
-            NMI_ReadJoypads(joypadInput);
+            NMI_ReadJoypads(Partners.On ? Partners.ButtonsOfHere(joypadInput) : joypadInput);   // port: several players on one computer
         }
 
         if (Ram.is_nmi_thread_active != 0)

@@ -379,7 +379,9 @@ internal sealed class GameDatabase
     public static bool Apply(string assetsFile)
     {
         var db = Read(assetsFile);
-        EnemyCombatLibrary.Use(db);
+        EnemyCombatSettings.ClearAll();
+        foreach (var (id, plan) in db.AttackPatterns ?? new())
+            if (!string.IsNullOrWhiteSpace(id) && plan != null && plan.Problem() == null) EnemyAttackPlan.Shared[id] = plan.Copy();
         string folder = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(assetsFile)) ?? "", PicturesFolder);
         int n = 0, looks = 0, prizes = 0;
         foreach (var (key, s) in db.Sprites)
@@ -390,6 +392,7 @@ internal sealed class GameDatabase
             if (s.Damage is int d) { type.ContactDamage = d; n++; }
             if (s.Prize is int pz) { type.PrizePack = pz; n++; prizes++; }
             if (s.Speed is int spd) { type.Speed = spd; n++; }
+            if (s.Combat != null) type.Combat = s.Combat.Copy();
             if (s.Size is int size) { type.Scale = size / 100.0; looks++; }   // (the hooks draw it at its size)
             if (s.Colors is { Length: 15 } cols) { Game.Graphics.SpritePalettes.SetColors((SpriteId)id, -1, cols); n++; prizes++; }   // (the hooks draw them)
             if (s.Look != null && DatabaseLook.Make(s.Look, folder, id) is { } look) { type.Look = look; looks++; }
@@ -464,7 +467,7 @@ internal sealed class GameDatabase
                     Game.Items.SetHeldPicture((ReceiptId)r, Path.Combine(folder, f));
             n++;
         }
-        SpriteVariants.ClearRegistered();
+        SpriteVariant.ClearNumbers();
         if (db.Variants is { Count: > 0 } vs)
         {
             SpriteVariant.ClearAll();
@@ -474,7 +477,7 @@ internal sealed class GameDatabase
                 {
                     var made = own[id] = v.MakeVariant();
                     if (v.Look != null && DatabaseLook.Make(v.Look, folder, v.Base) is { } vl) { made.Look = vl; looks++; }
-                    SpriteVariants.Register(id, made);
+                    made.Register(id);
                 }
             foreach (var (place, id) in db.Placed ?? new())
             {

@@ -49,7 +49,9 @@ internal static partial class SelfTest
                 Find<NumericUpDown>(win, "PartRestoreMagic").Value = 5;
                 Find<CheckBox>(win, "PartWieldIcon").IsChecked = true;
                 Find<CheckBox>(win, "PartGroundRocks").IsChecked = true;
+                check(Find<CheckBox>(win, "UsePartGameSprite").IsChecked == false, "a picture of the game goes in the project only when asked for");
                 Find<ComboBox>(win, "PartGameSprite").SelectedIndex = 2;
+                Find<CheckBox>(win, "UsePartGameSprite").IsChecked = true;
                 check(Find<ComboBox>(win, "PartStroke").SelectedItem is ItemStroke.Thrust &&
                     Find<CheckBox>(win, "PartDeflect").IsChecked == true && Find<CheckBox>(win, "UsePartGameSprite").IsChecked == true,
                     "all five part groups combine while preserving the chosen weapon motion and suggested game art");

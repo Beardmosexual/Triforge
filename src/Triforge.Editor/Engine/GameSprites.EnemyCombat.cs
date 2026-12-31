@@ -5,9 +5,9 @@ namespace Triforge.Editor.Engine;
 
 public sealed partial class GameSprites
 {
-    public SortedDictionary<string, EnemyAttackPlan> AttackPatterns { get; set; } = new();
+    internal SortedDictionary<string, EnemyAttackPlan> AttackPatterns { get; set; } = new();
 
-    public EnemyCombatSettings CombatDefault(int type, int variant = 0) =>
+    internal EnemyCombatSettings CombatDefault(int type, int variant = 0) =>
         (variant > 0 ? Variants.FirstOrDefault(v => v.Variant == variant && v.Id == type)?.Combat : null)
         ?? All.FirstOrDefault(s => s.Id == type)?.Combat;
 

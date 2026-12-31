@@ -1141,6 +1141,7 @@ float3 GradeTint, GradeFogColor;
 float StormCold;   // the story's stormy night: how much of its colors a strike's light takes away (0: a mod's night)
 float GradeSaturation, GradeDarkness, GradeLightRadius, GradeLightWarmth, GradeFog, GradeAutumn, GradeSnow;
 float2 GradeLightPos;   // Link in picture pixels
+float4 GradeOthers[3];   // several players in one picture: the others' lamps at night (x, y, the way they face); far away: none
 float2 GradeLightFace;  // where Link faces (unit: the lamp's cone)
 // The mods' lights in the world (Modding.WorldLights, HdLayers fills them): x, y in picture pixels, radius, strength
 // (0: none); their color, and how far their flicker takes their edge now (1: their radius).
@@ -1220,6 +1221,8 @@ void NightLamp(float2 sp, out float3 tint, out float weight, out float unlit)
 {
     float lightA = LampCone((sp - GradeLightPos) * float2(1.0, 1.15), GradeLightFace, GradeLightRadius);
     lightA *= 1.0 - HidesLink(sp);   // (he holds it low: it does not light the roof he is behind)
+    for (int o = 0; o < 3; o++)
+        lightA = max(lightA, LampCone((sp - GradeOthers[o].xy) * float2(1.0, 1.15), GradeOthers[o].zw, GradeLightRadius));
     tint = lerp(float3(1.0, 1.0, 1.0), float3(1.10, 0.93, 0.72), GradeLightWarmth) * lightA;
     weight = lightA;
     unlit = 1.0 - lightA;

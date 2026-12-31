@@ -273,16 +273,16 @@ internal sealed class EventActorType : ModSpriteType
         // a text box open: drawn as the game's sprites are, under the box (in front of Link it would cover the box)
         int x = s.X - f.OriginX, y = s.Y - f.OriginY - st.Z;
         if (Game.Memory.main_module_index == 0x0e)
-            GraphicsRegistry.Instance.DrawWorld(image, 0, x, y - s.Z, 2, f.Mirrored);
+            Game.Graphics.DrawWorld(image, 0, x, y - s.Z, 2, f.Mirrored);
         else
         {
             int foot = st.Priority switch { (int)EventPriority.Below => -64, (int)EventPriority.Above => 96, _ => 16 };
-            GraphicsRegistry.Instance.DrawWorldStanding(image, 0, x, y, s.Y + foot, 2, f.Mirrored);
+            Game.Graphics.DrawWorldStanding(image, 0, x, y, s.Y + foot, 2, f.Mirrored);
         }
     }
 
     private static SpriteVariant FigureVariant(State st, SpriteId type) =>
-        SpriteVariants.Find(st.Variant) is { } variant && variant.Base == type ? variant : null;
+        SpriteVariant.Find(st.Variant) is { } variant && variant.Base == type ? variant : null;
 
     private static ModImage FigureImage(Sprite sprite, State st, SpriteId type, SpriteFrame frame)
     {
@@ -291,8 +291,8 @@ internal sealed class EventActorType : ModSpriteType
         int palette = SpritePlacementArt.PaletteOf(type, frame);
         var inherited = Game.Graphics.SpritePalettes.ColorsSet(type, palette) ?? Game.Graphics.SpritePalettes.ColorsSet(type);
         var own = FigureVariant(st, type)?.Colors;
-        if ((inherited == null && own == null) || frame.Colours.Length < 128) return frame.Image;
-        var colors = frame.Colours.ToArray();
+        if ((inherited == null && own == null) || frame.Colors.Count < 128) return frame.Image;
+        var colors = frame.Colors.ToArray();
         int row = palette * 16;
         for (int i = 0; i < 15; i++)
         {

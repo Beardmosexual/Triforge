@@ -208,8 +208,13 @@ internal static partial class SelfTest
             using var rocks = Game.Projectiles[ProjectileId.OctorokRock].Spawned.Subscribe(e => rock = (ActorSprite)e.Actor);
             Run(Select(8), Cmd("enemyattack", -2, -2, 32, 2)); Frame(2);
             Check(bone is { IsAlive: true } && sprite_A[bone.Slot] == 1 && bone.VelocityY < 0, "bone attack gets its special Stalfos state and upward aim");
-            Run(Select(8), Cmd("enemyattack", -2, (int)ProjectileId.OctorokRock, 32, 0)); Frame(2);
-            Check(rock is { IsAlive: true } && rock.VelocityX < 0, "native projectile type launches toward the player");
+            // on the grass: where they are is the roof of Link's House, a stone breaks on it
+            var (stoodLink, stoodEnemy) = ((Game.Link.X, Game.Link.Y), (enemy.X, enemy.Y));
+            (Game.Link.X, Game.Link.Y, enemy.X, enemy.Y) = (2112, 2830, 2160, 2830);
+            Run(Select(20), Cmd("enemyattack", -2, (int)ProjectileId.OctorokRock, 32, 0)); Frame(2);
+            Check(rock is { IsAlive: true } && rock.VelocityX < 0, "native projectile type launches toward the player",
+                rock == null ? "none" : $"alive {rock.IsAlive}, {rock.VelocityX}/{rock.VelocityY} at {rock.X},{rock.Y}");
+            ((Game.Link.X, Game.Link.Y), (enemy.X, enemy.Y)) = (stoodLink, stoodEnemy);
             int before = spawned;
             Run(Select(8), Cmd("enemyshoot", -2, -1, 8, 32, 0, 5)); Frame(25);
             Check(spawned >= before + 3, "repeating projectile attack fires at its configured cadence", $"shots {spawned - before}");

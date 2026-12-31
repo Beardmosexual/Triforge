@@ -67,7 +67,7 @@ internal static partial class SelfTest
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Empty"));
                 if (Environment.GetCommandLineArgs().Contains("--tilesfrom") || Environment.GetCommandLineArgs().Contains("--secrets"))   // (beside the game's maps)
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Game"));
-                if (Environment.GetCommandLineArgs().Any(a => a is "--campaignstudio" or "--eventworkflow" or "--eventdraft" or "--inventorydungeon-blank" or "--placementtools-blank" or "--itemeffects-blank" or "--roompaint-blank" or "--roomfinish-blank"))
+                if (Environment.GetCommandLineArgs().Any(a => a is "--arrange" or "--campaignstudio" or "--eventworkflow" or "--eventdraft" or "--inventorydungeon-blank" or "--placementtools-blank" or "--itemeffects-blank" or "--roompaint-blank" or "--roomfinish-blank"))
                     File.WriteAllText(Path.Combine(dir, Modding.WorldBook.FileName), kOneField.Replace("KIND", "Empty"));
             }
             if (Environment.GetCommandLineArgs().Contains("--layers"))
@@ -239,6 +239,7 @@ internal static partial class SelfTest
             if (texts) Texts(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--dumptexts")) DumpTexts(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--walk")) Walk(Log);
+            if (Environment.GetCommandLineArgs().Contains("--arrange")) ArrangeTest(w, folder, assets, Log);
             if (Environment.GetCommandLineArgs().Contains("--scripts")) Scripts(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--demo")) Demo(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--database")) Database(w, folder, assets, Log);

@@ -111,7 +111,7 @@ internal sealed partial class MapEventRunner
 
     /// <summary>The game data has events: they run.</summary>
     private bool _eventsEnabled;
-    public bool Active => _eventsEnabled || EnemyCombatLibrary.Any;
+    public bool Active => _eventsEnabled || EnemyCombatSettings.InUse;
 
     /// <summary>Reads the events beside the game data played; true when there are some (the runner then starts).</summary>
     public bool Load(string assetsFile)

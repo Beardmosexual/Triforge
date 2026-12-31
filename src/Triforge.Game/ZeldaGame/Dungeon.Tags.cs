@@ -738,6 +738,19 @@ public static partial class Dungeon
 
     public static bool RoomTag_MaybeCheckShutters(out byte attr_out)
     {
+        for (int i = 0; Partners.SeveralStand && i < Partners.Count; i++)   // port: several players: any of them holds it down
+        {
+            int home = Partners.Turn(i);
+            bool down = MaybeCheckShutters(out attr_out) && !Partners.IsDown(i);
+            Partners.Turn(home);
+            if (down)
+                return true;
+        }
+        return MaybeCheckShutters(out attr_out);
+    }
+
+    private static bool MaybeCheckShutters(out byte attr_out)
+    {
         attr_out = 0;
         int p, t;
         word_7E04B6 = 0;
@@ -780,6 +793,19 @@ public static partial class Dungeon
     }
 
     public static bool RoomTag_CheckForPressedSwitch(out byte y_out)
+    {
+        for (int i = 0; Partners.SeveralStand && i < Partners.Count; i++)   // port: several players: any of them
+        {
+            int home = Partners.Turn(i);
+            bool pressed = CheckForPressedSwitch(out y_out) && !Partners.IsDown(i);
+            Partners.Turn(home);
+            if (pressed)
+                return true;
+        }
+        return CheckForPressedSwitch(out y_out);
+    }
+
+    private static bool CheckForPressedSwitch(out byte y_out)
     {
         y_out = 0;
         int p, t;
@@ -856,6 +882,26 @@ public static partial class Dungeon
         }
     }
 
+    /// <summary>
+    /// Port, several players on one computer: what the room does for the one who plays now, after his moves: the stairs, the rules that look at
+    /// which quarter of the room he is in, the doors he opens. (What is on the floor is asked for all of them at once; the torches burn once a frame.)
+    /// </summary>
+    internal static void ForPartner()
+    {
+        if (flag_skip_call_tag_routines == 0)
+        {
+            Dungeon_DetectStaircase();
+            for (int k = 0; k < 2 && submodule_index == 0; k++)
+                if (Get_dung_hdr_tag(k) is >= 1 and <= 8 or >= 11 and <= 18 or 38 or >= 41 and <= 48)
+                {
+                    g_ram[14] = (byte)k;
+                    kDungTagroutines[Get_dung_hdr_tag(k)](k);
+                }
+        }
+        if (submodule_index == 0)
+            ProcessDoors();
+    }
+
     // C: dungeon.c:4302 - Full staircase detection (56 lines)
     private static readonly sbyte[] kBuggyLookup = { 7, 24, 8, 8, 0, 0, -1, 17 };
     public static void Dungeon_DetectStaircase()
@@ -927,7 +973,12 @@ public static partial class Dungeon
                 }
             }
         }
+        ProcessDoors();
+    }
 
+    // (the C's function goes on; apart for the other players' turns)
+    private static void ProcessDoors()
+    {
         if (flag_is_link_immobilized == 0)
         {
             int dir = link_direction_facing >> 1;
@@ -1000,7 +1051,7 @@ public static partial class Dungeon
         after_door:;
         }
 
-        if ((invisible_door_dir_and_index_x2 & 0x80) == 0 && is_standing_in_doorway == 0 && (link_x_coord >> 8) == 0xc)
+        if ((invisible_door_dir_and_index_x2 & 0x80) == 0 && is_standing_in_doorway == 0 && (link_x_coord >> 8) == 0xc && !Partners.OthersTurn)   // (port: it watches one of the players)
         {
             byte dir = (byte)invisible_door_dir_and_index_x2;
             int j = (invisible_door_dir_and_index_x2 >> 8) >> 1;

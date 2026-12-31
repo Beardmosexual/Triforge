@@ -2,11 +2,11 @@ using System;
 
 namespace Triforge.Api;
 
-public enum ItemCast { Projectile, Volley, Beam, Cone, Hook }
-public enum CastPicture { Element, Bullet, Custom }
+internal enum ItemCast { Projectile, Volley, Beam, Cone, Hook }
+internal enum CastPicture { Element, Bullet, Custom }
 
 /// <summary>An inventory item's authored use. Distances are game pixels and timing is in game frames.</summary>
-public sealed class ItemEffect
+internal sealed class ItemEffect
 {
     public string Element { get; set; } = "fire";
     public ItemCast Shape { get; set; }

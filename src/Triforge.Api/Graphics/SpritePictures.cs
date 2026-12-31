@@ -54,6 +54,13 @@ public sealed partial class SpritePictures
     /// other ones in the Dark World...). The sprite's own area when it lives in several.</summary>
     public SpritePictures In(AreaId area) => Of(Id, area);
 
+    /// <summary>The way the game moves this sprite, picture after picture, to show on an actor of yours; null when the game has none to show.</summary>
+    public IActorAnimation Play(bool loop = false) => Modding.NativeAnimationPlayback.Create(Id, motion: true, 0, 0, loop);
+
+    /// <summary>One of its pictures (the game's sprite_graphics and direction) held for that many frames, to show on an actor of yours; null when there is none.</summary>
+    public IActorAnimation Hold(int graphics, int direction = 0, int frames = 30, bool loop = false) =>
+        Modding.NativeAnimationPlayback.Create(Id, motion: false, graphics << 8 | direction & 255, frames, loop);
+
     /// <summary>The same sprite as it looks in a room (internal, the editor's database: a sprite the game spawns from
     /// another, drawn with the graphics of a room where that one lives).</summary>
     internal SpritePictures InRoom(int room)
@@ -627,10 +634,14 @@ public sealed class SpriteFrame
     internal readonly record struct Piece(int X, int Y, int Char, int Pal, bool H, bool V, int Size);
 
     internal Piece[] Pieces { get; init; } = Array.Empty<Piece>();
-    internal int Graphics { get; init; }
-    internal int Direction { get; init; }
+    /// <summary>The number of the picture in the sprite's own code (what <see cref="SpritePictures.Hold"/> takes).</summary>
+    public int Graphics { get; internal init; }
+    /// <summary>The way it looks, as the sprite's own code counts it.</summary>
+    public int Direction { get; internal init; }
     /// <summary>The 128 sprite colours the frame was drawn with (the Super Nintendo's words).</summary>
     internal ushort[] Colours { get; init; } = Array.Empty<ushort>();
+    /// <summary>The 128 colors it was drawn with, eight palettes of 16 (the game's: <see cref="Triforge.Api.Colors.FromSnes"/>); empty: not known.</summary>
+    public IReadOnlyList<ushort> Colors => Colours;
     /// <summary>The sprite sheet each block of 64 tiles held (-1: block 0, Link's own).</summary>
     internal int[] BlockSheets { get; init; } = Array.Empty<int>();
     /// <summary>The blocks put in the upper half of their palettes' colours (3 bits to 4: +8).</summary>

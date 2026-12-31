@@ -8,6 +8,7 @@ internal sealed partial class MapEventRunner
 {
     private readonly HashSet<Api.Sprite> _enemyDefaultsSeen = new();
     private string _enemyDefaultsMap;
+    private static IReadOnlyDictionary<string, EnemyAttackPlan> Plans => (IReadOnlyDictionary<string, EnemyAttackPlan>)EnemyAttackPlan.Shared;
 
     private void ResetEnemyDefaults() { _enemyDefaultsSeen.Clear(); _enemyDefaultsMap = null; }
     private void CheckEnemyDefaultsMap()
@@ -22,8 +23,8 @@ internal sealed partial class MapEventRunner
         {
             OwnGraphics.GivePlacedActor(actor);
             if (page.EnemyVariant <= 0) return;
-            var variant = SpriteVariants.Find(page.EnemyVariant);
-            if (variant?.Base == actor.GameType) SpriteVariants.Apply(actor, variant);
+            var variant = SpriteVariant.Find(page.EnemyVariant);
+            if (variant?.Base == actor.GameType) variant.GiveTo(actor);
             else Game.Log.Write("Enemies", $"Event {live.Event.Name}: enemy variant {page.EnemyVariant} is missing or has a different base enemy.");
         });
 
@@ -32,21 +33,21 @@ internal sealed partial class MapEventRunner
         if (!Game.World.IsPlaying || Game.Actors.AreHeld) return;
         CheckEnemyDefaultsMap();
         _enemyDefaultsSeen.RemoveWhere(a => !a.Exists);
-        if (!EnemyCombatLibrary.Any && !_live.Any(l => l.Page?.Combat != null || l.Page?.EnemyVariant > 0)) return;
+        if (!EnemyCombatSettings.InUse && !_live.Any(l => l.Page?.Combat != null || l.Page?.EnemyVariant > 0)) return;
         foreach (var actor in Game.Actors.Sprites.Where(a => a.IsAlive && a.ModType == null && a.Kind is ActorKind.Enemy or ActorKind.Boss).ToArray())
         {
             // Native setup, dying and stunned frames must finish before installing a behavior.
             if (Game.Memory.sprite_state[actor.Slot] != 9 || !_enemyDefaultsSeen.Add(actor)) continue;
             var live = _live.FirstOrDefault(l => l.Sprite == actor);
             if (live?.Page is { GameBehavior: false }) continue;
-            var combat = live?.Page?.Combat ?? EnemyCombatLibrary.For(actor);
+            var combat = live?.Page?.Combat ?? EnemyCombatSettings.Of(actor);
             if (combat == null) continue;
-            if (combat.Problem(EnemyCombatLibrary.Patterns) is { } error)
+            if (combat.Problem(Plans) is { } error)
             { Game.Log.Write("Enemies", $"{actor.GameType}: {error}"); continue; }
             var state = ControlEnemy(actor);
             state.Movement = CombatMovement(combat.Tactic, combat.Speed, combat.Distance, combat.Sight, state.Original);
             ApplyControl(actor, state);
-            if (combat.Resolve(EnemyCombatLibrary.Patterns) is { } plan) StartEnemyPlan(actor, plan);
+            if (combat.Resolve(Plans) is { } plan) StartEnemyPlan(actor, plan);
         }
     }
 

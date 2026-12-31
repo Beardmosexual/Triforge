@@ -341,9 +341,14 @@ public sealed partial class DatabaseWindow
         string name = source?.Name?.Trim();
         if (string.IsNullOrEmpty(name)) name = "New item";
         else name = name[..Math.Min(name.Length, 11)] + " copy";
+        // (a picture of its own: the source's file is written again when the source changes)
+        string icon = null;
+        if (source?.Icon != null && File.Exists(source.Icon))
+            try { icon = WriteItemIcon(ItemIconPixels(source)); }
+            catch (IOException e) { _ = Dialogs.Ask(this, "Could not copy the inventory sprite", e.Message, "OK"); return false; }
         _sprites.More.OwnItems.Add(new GameSprites.OwnItem
         {
-            Id = id, Name = name, Icon = source?.Icon, Does = source?.Does ?? "",
+            Id = id, Name = name, Icon = icon, Does = source?.Does ?? "",
             Common = source?.Common ?? 0, Magic = source?.Magic ?? 0, Effect = source?.Effect?.Copy(), Parts = source?.Parts?.Copy(), Palette = source?.Palette?.Copy(),
         });
         _item = -1;

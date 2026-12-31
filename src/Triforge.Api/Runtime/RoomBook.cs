@@ -203,7 +203,7 @@ internal sealed class RoomBook
                 if((uint)id>=Triforge.ZeldaGame.RoomStore.GameRooms)continue;
                 try
                 {
-                    var room=Game.World.Rooms[id];
+                    var room=Game.World.Rooms[(RoomId)id];
                     var d=room.Definition;
                     if(PieceLook.Restore(d.Objects,looks))room.Set(d);
                 }

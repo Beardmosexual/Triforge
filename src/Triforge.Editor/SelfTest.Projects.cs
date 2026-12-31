@@ -291,7 +291,7 @@ internal static partial class SelfTest
             for (int i = 0; i < 100; i++) Pump(Task.Delay(10));
             w.ShowTab(SideTab.Place); Settle();
             // (its pieces drawn as in the game's room it looks like: the same pictures)
-            var like = Engine.RoomLook.Palette(looks[k][0].Room, w.PropsModel.Header(looks[k][0].Room), w.RoomModel.Get(looks[k][0].Room).FloorByte & 15); Pump(like);
+            var like = Engine.RoomLook.Palette(looks[k][0].Room, w.PropsModel.Header(looks[k][0].Room), w.RoomModel.Get(looks[k][0].Room).FloorByte & 15, rockWalls: k == 2, madeHouse: k == 1); Pump(like);   // (a cave made has walls of rock, a house Link's house's graphics)
             int same = w.RoomPieces.Count(p => like.Result.Any(q => q.Family == p.Family && q.Id == p.Id && q.Rgba.AsSpan().SequenceEqual(p.Rgba)));
             Check($"{new[] { "a dungeon", "a house", "a cave" }[k]} made: its room open, the pieces of its style to put", w.OpenNode?.Kind == MapKind.Room && w.OpenId == room && w.RoomPieces.Count(p => p.Here) > 10
                 && w.RoomPieces.Count(p => p.Here) == like.Result.Count(p => p.Here) && same == w.RoomPieces.Count,

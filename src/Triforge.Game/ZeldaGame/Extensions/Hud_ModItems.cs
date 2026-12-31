@@ -42,7 +42,9 @@ public static partial class Hud
         if (host == null)
         {
             s_modPage = false;
-            return false;
+            if (Hud_HaveAnyItems()) return false;
+            overworld_map_state = 5;   // (the mod's last item went away with the menu open, and the game has none: closed)
+            return true;
         }
         if (btnIndex != 0)
         {
@@ -128,11 +130,8 @@ public static partial class Hud
             }
             return true;
         }
-        if (s_modCursor != c)
-        {
-            s_modCursor = c;
-            host.Equipped = c;
-        }
+        s_modCursor = c;
+        if (host.Equipped != c) host.Equipped = c;   // (the one equipped may have gone with the menu open)
         return true;
     }
 

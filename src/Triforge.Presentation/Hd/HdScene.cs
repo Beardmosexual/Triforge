@@ -1042,17 +1042,38 @@ internal static class HdScene
 
     // ---- lights
 
+    /// <summary>The Link whose view is drawn (several players: each one's own): his place in the world, where the smoothed picture has him, how high
+    /// he is, and where he faces (0 up, 1 down, 2 left, 3 right).</summary>
+    public static (int X, int Y, int Z, int Face) LinkShown
+    {
+        get
+        {
+            if (Partners.Viewing < 0 || Partners.Viewing == Partners.Here || !Partners.Apart)
+                return (link_x_coord + MotionSmoothing.LinkDX, link_y_coord + MotionSmoothing.LinkDY, (sbyte)link_z_coord, link_direction_facing >> 1 & 3);
+            int who = Partners.Viewing;
+            return (Partners.X(who), Partners.Y(who), (sbyte)Partners.Of(who, 0x24), Partners.Of(who, 0x2F) >> 1 & 3);
+        }
+    }
+
+    /// <summary>The other players' lamps: their places in the picture, and where each one faces.</summary>
+    public static readonly List<(float X, float Y, int Face)> OtherLamps = new();
+
     private static void UpdateLantern(Ppu ppu, int frame)
     {
         int e = ppu.extraLeftRight;
         Ambient = System.Math.Min(System.Math.Max(0.06f + 0.22f * LitTorches, GameHost.World.DarkRoomLight), 0.95f);
         bool lamp = GameHost.World.LampLights(link_item_torch != 0);
         Flicker = 1f + 0.04f * (float)System.Math.Sin(frame * 0.21) + 0.03f * (float)System.Math.Sin(frame * 0.123 + 1.7);
-        LightX = link_x_coord + MotionSmoothing.LinkDX - BG2HOFS_copy2 - MotionSmoothing.CamDX - ppu.viewShiftX + e + 8;
-        LightY = link_y_coord + MotionSmoothing.LinkDY - BG2VOFS_copy2 - MotionSmoothing.CamDY + ppu.viewShiftY + 12;
-        int face = (link_direction_facing >> 1) & 3;   // 0 up, 1 down, 2 left, 3 right
+        var link = LinkShown;
+        LightX = link.X - BG2HOFS_copy2 - MotionSmoothing.CamDX - ppu.viewShiftX + e + 8;
+        LightY = link.Y - BG2VOFS_copy2 - MotionSmoothing.CamDY + ppu.viewShiftY + 12;
+        int face = link.Face;   // 0 up, 1 down, 2 left, 3 right
         FaceX = face == 2 ? -1 : face == 3 ? 1 : 0;
         FaceY = face == 0 ? -1 : face == 1 ? 1 : 0;
+        OtherLamps.Clear();
+        for (int i = 0; lamp && Partners.ShowsAll && Partners.Apart && i < Partners.Count; i++)   // (several players in the picture: each one's)
+            if (i != Partners.Here && !Partners.IsDown(i))
+                OtherLamps.Add((LightX + Partners.X(i) - link.X, LightY + Partners.Y(i) - link.Y, Partners.Of(i, 0x2F) >> 1 & 3));
         // Link's light is his lamp's cone only: none without the lamp (LightR2 its length), and only where it is dark
         LightR1 = 0;
         LightR2 = lamp ? 88 : 0;
@@ -1180,7 +1201,8 @@ internal static class HdScene
                 n = n % 4 + 1;
             s_lastThunder = n;
             string file = System.IO.Path.Combine(System.AppContext.BaseDirectory, "Content", "Sounds", $"thunder{n}.ogg");
-            Audio.PlayEffect(file, s_thunderPan, volume: s_thunderVolume);
+            if (!AudioMix.GameOff)
+                Audio.PlayEffect(file, s_thunderPan, volume: s_thunderVolume);
         }
     }
 

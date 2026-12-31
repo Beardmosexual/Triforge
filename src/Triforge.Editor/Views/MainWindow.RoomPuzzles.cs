@@ -73,7 +73,7 @@ public sealed partial class MainWindow
             await UndoStep(back);
             if (_storyView != null) ShowStory(_storyId, true);
         }
-        bar.Children.Add(Btn("Story events", () => { _npcStudio = false; ShowStory(_storyId); }));
+        bar.Children.Add(Btn(LegacyStoryEnabled ? "Story events" : "Campaign", () => { _npcStudio = false; ShowStory(_storyId); }));
         bar.Children.Add(Btn("Undo", () => _ = History(true), "PuzzleUndo"));
         bar.Children.Add(Btn("Redo", () => _ = History(false), "PuzzleRedo"));
         rail.Children.Add(Note($"Room puzzles  /  {rooms.Count(Tagged)} tagged", Ui.Gold, 16));

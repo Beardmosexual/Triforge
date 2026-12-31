@@ -11,7 +11,7 @@ internal sealed partial class MapEventRunner
     {
         public IBehavior Previous, Original, Movement, Shooting, Applied;
     }
-    private sealed record EnemyAnimation(Api.Sprite Actor, ILook Previous, IActorAnimationPlayback Playing);
+    private sealed record EnemyAnimation(Api.Sprite Actor, ILook Previous, IActorAnimation Playing);
     private readonly Dictionary<Api.Sprite, EnemyControl> _enemyControls = new();
     private readonly List<EnemyAnimation> _enemyAnimations = new();
 
@@ -68,7 +68,7 @@ internal sealed partial class MapEventRunner
             // The named animation follows the same paused gameplay clock as actor behavior.
             if (!Game.World.IsPlaying || Game.Actors.AreHeld) continue;
             a.Playing.Tick();
-            if (a.Playing.Done) StopEnemyAnimation(a.Actor);
+            if (a.Playing.IsOver) StopEnemyAnimation(a.Actor);
         }
     }
 
@@ -142,9 +142,9 @@ internal sealed partial class MapEventRunner
                     return true;
                 }
                 int template = c.Arg(0, (int)EnemyId.Octorok);
-                var variant = template >= EventCombat.VariantOffset ? SpriteVariants.Find(template - EventCombat.VariantOffset) : null;
+                var variant = template >= EventCombat.VariantOffset ? SpriteVariant.Find(template - EventCombat.VariantOffset) : null;
                 int baseType = variant != null ? (int)variant.Base : template;
-                if (baseType < 0 || baseType > 0xF2 || SpriteCatalog.Types[baseType].Kind is not (ActorKind.Enemy or ActorKind.Boss))
+                if (baseType < 0 || baseType > 0xF2 || Game.Sprites[(SpriteId)baseType].Kind is not (ActorKind.Enemy or ActorKind.Boss))
                 { CombatMiss($"enemy template {template} is missing or is not an enemy"); return true; }
                 bool ready = false;
                 int floor = Game.Link.Floor;
@@ -152,7 +152,7 @@ internal sealed partial class MapEventRunner
                 {
                     s.Floor = floor;
                     OwnGraphics.GiveActor(s);
-                    if (variant != null) SpriteVariants.Apply(s, variant);
+                    if (variant != null) variant.GiveTo(s);
                     ready = true;
                 });
                 _selectedEnemy = actor;

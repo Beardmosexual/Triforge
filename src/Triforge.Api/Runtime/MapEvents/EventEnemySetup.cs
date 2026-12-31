@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace Triforge.Api;
 
-public static partial class EventCombat
+internal static partial class EventCombat
 {
     public static readonly string[] Tactics = { "Previous / native AI", "Rush", "Flank", "Circle the player", "Keep back", "Line up a ranged attack", "Retreat", "Hide behind cover", "Stand still", "Look around", "Wander near home", "Find a path to Link" };
     public static readonly string[] TacticHelp = {

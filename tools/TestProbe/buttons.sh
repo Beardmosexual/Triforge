@@ -86,6 +86,16 @@ play mods_mask tf_buttons1 $M "$M1" & play mods_off tf_buttons2 $M "$M0" FILESET
 play mods_keyboard tf_buttons3 $M "$M1" "${KEYED[@]}" & play mods_controller tf_buttons4 $M "$M1" "${PADDED[@]}" & wait
 play steam_controller tf_buttons1 - "$S1" "${PADDED[@]}" PPADKIND=steam & play mods_steam_controller tf_buttons2 $M "$M1" "${PADDED[@]}" PPADKIND=steam & wait
 } > "$out/results.txt"
+# An item put on X (the boomerang, the bow on Y): with a button of its own (the left stick's click, F) that uses it, and X opens the map near, whole, then closes it;
+# without one, X uses it and Select opens the map.
+FOUR="${ITEMS/202=02,303=02/202=01,303=03,656=02}" APART="controls.gamepadFourthItem=L3 controls.keyboardFourthItem=F"
+fourth() { local name=$1 copy=$2 set=$3 want=$4; shift 4; run "fourth_$name" "$copy" - "$want" PRAMAT="$FOUR" SET="display.resolution=1280x720 display.showPlayTime=off effects.worldMap=Original $set" "$@"; }
+{
+fourth controller tf_buttons1 "$APART" "301=00>80>00 10+11=0900>0e07>0900 656=02" TF_FAST= HOLD= PPAD="620-626:7;880-886:3;1000-1006:3;1120-1126:3;1300-1306:7" PPADEVERY=5000 PPADFOCUS=1 PWATCH=10,11,301,656 FRAMES="1240;1500;2200;2700" &
+fourth keyboard tf_buttons2 "$APART" "301=00>80>00 10+11=0900>0e07>0900 656=02" TF_FAST= HOLD= TF_KEYS="620-626:F;880-886:S;1000-1006:S;1120-1126:S;1300-1306:F" PWATCH=10,11,301,656 FRAMES="1240;1500;2200;2700" &
+fourth on_x tf_buttons3 "" "301=00>80>00 10+11=0900>0e07>0900 656=02" TF_FAST= HOLD= PPAD="620-626:3;880-886:4;1000-1006:4;1120-1126:4;1300-1306:3" PPADEVERY=5000 PPADFOCUS=1 PWATCH=10,11,301,656 FRAMES="1240;1500;2200;2700" &
+fourth in_menu tf_buttons4 "$APART" "10+11=0900>0e01>0900 656=02>03" TF_FAST= HOLD= PPAD="620-626:6;760-860:7;800-806:14;1100-1106:6" PPADEVERY=5000 PPADFOCUS=1 PWATCH=10,11,301,656,202 FRAMES="1400;1560;1700" & wait
+} >> "$out/results.txt"
 seed() { local name=$1 copy=$2 set=$3 file=$4 lr=$5 want=$6; run "seed_$name" "$copy" "local/buttons/mods_$set" "$want" RANDO_TESTSEED="$file" FILESET="openWorld=false achievements=false itemsOnLR=$lr"; }
 {
 seed race tf_buttons1 plain race_nospoiler true "$M1" & seed race_quick tf_buttons2 quick race_nospoiler false "$M1" & seed open_quick tf_buttons3 quick open false "$M1" & seed bosses_apart tf_buttons4 plain trin true "$M1" & wait

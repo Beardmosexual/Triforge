@@ -3,10 +3,10 @@ using System.Text.Json.Serialization;
 
 namespace Triforge.Api;
 
-public enum ItemStroke { None, Slash, Thrust, Slam, Spin, Lash }
+internal enum ItemStroke { None, Slash, Thrust, Slam, Spin, Lash }
 
 /// <summary>Independent additions to an inventory item's use. Absent parts have no effect.</summary>
-public sealed class ItemParts
+internal sealed class ItemParts
 {
     public ItemStroke Stroke { get; set; }
     public int StrokeReach { get; set; } = 32;

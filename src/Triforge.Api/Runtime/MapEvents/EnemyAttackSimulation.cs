@@ -5,7 +5,7 @@ using System.Linq;
 namespace Triforge.Api;
 
 /// <summary>Shared attack clock and geometry for game execution and the editor's interactive rehearsal.</summary>
-public sealed class EnemyAttackSimulation
+internal sealed class EnemyAttackSimulation
 {
     public const int BulletLimit = 512;
     public sealed class Bullet

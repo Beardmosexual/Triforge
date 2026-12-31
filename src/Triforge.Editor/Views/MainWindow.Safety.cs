@@ -34,7 +34,7 @@ public sealed partial class MainWindow
     private IEnumerable<string> OwnedNames => new[]
     {
         DatName, Path.ChangeExtension(DatName, ".tables"), EventBook.FileName, RoomBook.FileName, GameDatabase.FileName, GameDatabase.PicturesFolder, "rom.json", DecorBook.FileName,
-        WorldBook.FileName, BookTileset.Folder,
+        WorldBook.FileName, BookTileset.Folder, SceneSetupsName,
     };
 
     // ---------------------------------------------------------------- the models into the game data

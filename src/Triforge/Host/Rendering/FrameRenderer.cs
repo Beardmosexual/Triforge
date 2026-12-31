@@ -127,7 +127,7 @@ public sealed class FrameRenderer
         }
 
         long ps = Profiler.Begin();
-        _pictures.Next(_gd, w, h).SetData(pixelBuffer);
+        _pictures.Next(_gd, w, h).Send(pixelBuffer);
         Profiler.End("picture upload", ps);
         GpuTimes.Mark("picture upload");
         _hd.Prepare(Picture, renderScale);

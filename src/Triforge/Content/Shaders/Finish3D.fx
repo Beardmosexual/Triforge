@@ -13,11 +13,17 @@ float4 BrightPS(FlatOut v) : COLOR0
     float m = max(c.r, max(c.g, c.b));
     return float4(min(c * saturate((m - 0.75) / max(m, 0.01)), 6), 1);
 }
+// A bell curve over thirteen points of the picture, exp(-d*d / 5.6), its sum one: read in seven, two points at a time between them.
 float4 BlurPS(FlatOut v) : COLOR0
 {
-    float4 c = tex2D(PictureS, v.Texture) * 0.227;
-    c += (tex2D(PictureS, v.Texture + Way * Texel * 1.385) + tex2D(PictureS, v.Texture - Way * Texel * 1.385)) * 0.316;
-    c += (tex2D(PictureS, v.Texture + Way * Texel * 3.231) + tex2D(PictureS, v.Texture - Way * Texel * 3.231)) * 0.0703;
+    float2 step = Way * Texel;
+    float4 c = tex2D(PictureS, v.Texture) * 0.23843;
+    [unroll] for (int side = -1; side <= 1; side += 2)
+    {
+        c += tex2D(PictureS, v.Texture + side * step * 1.3692) * 0.31616;
+        c += tex2D(PictureS, v.Texture + side * step * 3.2227) * 0.06149;
+        c += tex2D(PictureS, v.Texture + side * step * 5.1230) * 0.00313;
+    }
     return c;
 }
 float3 Film(float3 x) { x *= 1.05; return saturate(x * (2.51 * x + 0.03) / (x * (2.43 * x + 0.59) + 0.14)); }

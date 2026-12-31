@@ -6,24 +6,89 @@ using System.Text.Json.Serialization;
 
 namespace Triforge.Api;
 
-public enum AttackPhaseKind { Projectiles, Melee, Rest }
-public enum AttackFormation { Stream, Fan, Ring, Spiral }
-public enum AttackAim { LockAtWindup, TrackPlayer, Facing, Fixed, LeadPlayer }
-public enum MeleePattern { Sweep, Thrust, Lunge, Slam }
+/// <summary>What a phase of an attack is.</summary>
+public enum AttackPhaseKind
+{
+    /// <summary>It shoots.</summary>
+    Projectiles,
+    /// <summary>It strikes near itself.</summary>
+    Melee,
+    /// <summary>It waits.</summary>
+    Rest,
+}
 
-/// <summary>An authored attack sequence, reusable from the database or embedded in an event page or command.</summary>
+/// <summary>How the shots of a phase leave.</summary>
+public enum AttackFormation
+{
+    /// <summary>One after the other, the same way.</summary>
+    Stream,
+    /// <summary>Spread over an arc.</summary>
+    Fan,
+    /// <summary>All around.</summary>
+    Ring,
+    /// <summary>All around, turning a little each time.</summary>
+    Spiral,
+}
+
+/// <summary>Where a phase is aimed.</summary>
+public enum AttackAim
+{
+    /// <summary>At Link, where he stands as the phase gets ready.</summary>
+    LockAtWindup,
+    /// <summary>At Link, wherever he goes.</summary>
+    TrackPlayer,
+    /// <summary>Where the enemy looks.</summary>
+    Facing,
+    /// <summary>Always the same angle.</summary>
+    Fixed,
+    /// <summary>Where Link is going.</summary>
+    LeadPlayer,
+}
+
+/// <summary>How a melee phase strikes.</summary>
+public enum MeleePattern
+{
+    /// <summary>A wide stroke.</summary>
+    Sweep,
+    /// <summary>Straight ahead.</summary>
+    Thrust,
+    /// <summary>The enemy jumps forward with it.</summary>
+    Lunge,
+    /// <summary>All around, on the ground.</summary>
+    Slam,
+}
+
+/// <summary>
+/// An attack made of phases played one after the other: shots, strikes, rests. Given to an enemy by its type, its variant or its place
+/// (<see cref="EnemyCombatSettings"/>), the same the GD Editor makes.
+/// <code>
+/// Game.Sprites[SpriteId.GreenSwordSoldier].Combat = new EnemyCombatSettings { Plan = EnemyAttackPlan.Preset(1), Tactic = 4 };
+/// </code>
+/// </summary>
 public sealed class EnemyAttackPlan
 {
+    /// <summary>The format's version (1).</summary>
     public int Version { get; set; } = 1;
+    /// <summary>Its name.</summary>
     public string Name { get; set; } = "Enemy attack plan";
+    /// <summary>How many times it is played; 0: again and again.</summary>
     public int Loops { get; set; } = 0;
+    /// <summary>The enemy stops its own moves while it is played.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public bool ControlsActor { get; set; } = true;
+    /// <summary>How near Link must be, in pixels; 0: anywhere.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Range { get; set; } = 320;
+    /// <summary>Its phases, in order (1 to 32).</summary>
     public List<EnemyAttackPhase> Phases { get; set; } = new();
+    /// <summary>The plans several enemies share, by their name (<see cref="EnemyCombatSettings.PatternId"/>).</summary>
+    public static IDictionary<string, EnemyAttackPlan> Shared => Modding.EnemyCombatLibrary.Patterns;
+
     private static readonly JsonSerializerOptions Json = new() { Converters = { new JsonStringEnumConverter() } };
+    /// <summary>As text, as the editor keeps it.</summary>
     public string ToJson() => JsonSerializer.Serialize(this, Json);
+    /// <summary>Another one, the same.</summary>
     public EnemyAttackPlan Copy() => JsonSerializer.Deserialize<EnemyAttackPlan>(ToJson(), Json);
 
+    /// <summary>Reads one from its text; false, and why, when it cannot be used.</summary>
     public static bool Read(string text, out EnemyAttackPlan plan, out string problem)
     {
         plan = null; problem = null;
@@ -37,6 +102,7 @@ public sealed class EnemyAttackPlan
         return problem == null;
     }
 
+    /// <summary>Why it cannot be used; null: it can.</summary>
     public string Problem()
     {
         if (Version != 1) return "This attack plan version is not supported";
@@ -48,7 +114,9 @@ public sealed class EnemyAttackPlan
         return null;
     }
 
+    /// <summary>The names of the ready-made ones (<see cref="Preset"/>).</summary>
     public static readonly string[] PresetNames = { "Spiral barrage", "Aimed fan & ring", "Melee combo", "Mixed boss sequence" };
+    /// <summary>A ready-made one, to start from.</summary>
     public static EnemyAttackPlan Preset(int preset)
     {
         var spiral = new EnemyAttackPhase { Name = "Spiral barrage", Formation = AttackFormation.Spiral, Count = 4, Interval = 6, Rotation = 17, Duration = 150, Speed = 26, Life = 180 };
@@ -66,35 +134,63 @@ public sealed class EnemyAttackPlan
     }
 }
 
+/// <summary>A phase of an <see cref="EnemyAttackPlan"/>. Times are frames, angles degrees, distances pixels.</summary>
 public sealed class EnemyAttackPhase
 {
+    /// <summary>Its name.</summary>
     public string Name { get; set; } = "Projectile phase";
+    /// <summary>What it does.</summary>
     public AttackPhaseKind Kind { get; set; }
     // Event books omit CLR defaults; explicit zero values must survive their round-trip too.
+    /// <summary>The time it warns before.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Windup { get; set; } = 30;
+    /// <summary>The time it lasts.</summary>
     public int Duration { get; set; } = 90;
+    /// <summary>The time the enemy rests after.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Recovery { get; set; } = 30;
+    /// <summary>Where it is aimed.</summary>
     public AttackAim Aim { get; set; }
+    /// <summary>Its angle, or what is added to its aim.</summary>
     public int Angle { get; set; }
+    /// <summary>How its shots leave.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public AttackFormation Formation { get; set; } = AttackFormation.Ring;
+    /// <summary>The shots that leave together.</summary>
     public int Count { get; set; } = 12;
+    /// <summary>The arc of a fan or of a stroke.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Arc { get; set; } = 90;
+    /// <summary>What each volley turns by.</summary>
     public int Rotation { get; set; }
+    /// <summary>The time between two volleys.</summary>
     public int Interval { get; set; } = 30;
+    /// <summary>The shots' speed (16: a pixel a frame).</summary>
     public int Speed { get; set; } = 32;
+    /// <summary>What their speed gains.</summary>
     public int Acceleration { get; set; }
+    /// <summary>What they turn by.</summary>
     public int Curve { get; set; }
+    /// <summary>The time they live.</summary>
     public int Life { get; set; } = 180;
+    /// <summary>Their size.</summary>
     public int Radius { get; set; } = 3;
+    /// <summary>The damage done (8: a heart).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Damage { get; set; } = 4;
+    /// <summary>Their color (0 to 4).</summary>
     public int Color { get; set; }
+    /// <summary>What is shot: -3 plain bullets, -1 a fireball, -2 a bone, else one of the game's (<see cref="ProjectileId"/>).</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Shot { get; set; } = -3; // -3: planned bullets, otherwise EventCombat's native projectile ids
+    /// <summary>How it strikes.</summary>
     public MeleePattern Melee { get; set; }
+    /// <summary>How far a strike reaches.</summary>
     public int Reach { get; set; } = 48;
+    /// <summary>How wide a strike is.</summary>
     public int Width { get; set; } = 12;
+    /// <summary>How far a lunge goes.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.Never)] public int Travel { get; set; } = 64;
+    /// <summary>All of its time.</summary>
     [JsonIgnore] public int Frames => Kind == AttackPhaseKind.Rest ? Duration : Windup + Duration + Recovery;
+    /// <summary>Another one, the same.</summary>
     public EnemyAttackPhase Copy() => (EnemyAttackPhase)MemberwiseClone();
+    /// <summary>Why it cannot be used; null: it can.</summary>
     public string Problem()
     {
         if (string.IsNullOrWhiteSpace(Name) || Name.Length > 80) return "give the phase a name of 1–80 characters";
@@ -107,13 +203,4 @@ public sealed class EnemyAttackPhase
         if (Kind == AttackPhaseKind.Projectiles && Shot != -3 && Count > 16) return "native projectiles support at most 16 shots per volley; use planned bullets for dense patterns";
         return null;
     }
-}
-
-public static partial class EventCombat
-{
-    private static CommandKind[] PlanCommands() => new[]
-    {
-        new CommandKind("enemyplan", "Design enemy attack plan", Group, "Arrange projectile, melee and recovery phases. Replay and scrub their timing and hit areas. Planned bullets support dense patterns without native sprite slots. A plan can control the enemy or run beside its normal AI.", new[] { Target(), new CommandParam("Wait for finite plan to finish", ParamKind.YesNo) }),
-        new CommandKind("enemyplanstop", "Stop enemy attack plan", Group, "Stops this enemy's attack plan, clears its planned bullets and native shots, and restores the movement and appearance it had before the plan.", new[] { Target() }),
-    };
 }

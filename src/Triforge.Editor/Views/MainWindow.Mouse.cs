@@ -388,8 +388,9 @@ public sealed partial class MainWindow
         }
         var ec = EventCell(c);
         var here = _events.Where(e => e.X == ec.X && e.Y == ec.Y).ToList();
-        if (InRoomObjects)
+        void RoomPieces()
         {
+            if (!InRoomObjects) return;
             var onDoor = _items.FirstOrDefault(i => i.Kind == RoomItemKind.Door && i.Contains(c.X * 8 + 4, c.Y * 8 + 4)
                 && !_layerHidden[i.Layer] && !_layerLocked[i.Layer]);
             if (onDoor != null)
@@ -404,12 +405,14 @@ public sealed partial class MainWindow
                 Item("Use as brush", () => PickAt(c));
             }
         }
+        if (here.Count == 0) RoomPieces();   // (an event under the mouse comes first)
         // RPG Maker 2003's menu of the event layer: the event here, a new one, the clipboard, Link's start, a test
         foreach (var ev in here)
         {
             var e = ev;
             Item($"Open: {e.Title}…", () => _ = EditEvent(e), "Enter", CanEditEvents && e.Source != null);
         }
+        if (here.Count > 0) RoomPieces();
         // (one that hides something is an event here already)
         if (PotAt(c) >= 0 && here.All(e => e.Source is not RmSecret))
             Item("What this pot hides…", () => _ = NewEvent(() => HideInRoom(c, -1)), null, CanEditEvents);

@@ -576,6 +576,7 @@ public sealed partial class MainWindow
                 foreach (var command in page.Commands)
                     if (command.Op == "transfer" && command.Arg(0) == 2) ids.Add(command.Arg(1));
         }
+        foreach (var group in book.DoorGroups ?? new()) if (group != null) ids.Add(group.Room);
         return ids;
     }
 
@@ -591,7 +592,7 @@ public sealed partial class MainWindow
     {
         if (_places.Room(room) is not { } r || _places.Place(r.Place) is not { } p) return;
         if (_places.Rooms.Count(x => x.Place == p.Id) == 1) { _state.Text = "The last room of a place stays (delete the place from its floor plan)."; return; }
-        var step = Begin($"{p.Name}: {r.Name} deleted", new[] { "rooms", "world", "book" }, MapNode.None, session: false);
+        var step = Begin($"{p.Name}: {r.Name} deleted", new[] { "rooms", "world", "book", "tables" }, MapNode.None, session: false);
         _book.Events.RemoveAll(e => e.Map == EventBook.MapKey(true, room));
         DropWaysTo(new HashSet<int> { room });
         if (_project.Start?.Room == room) _project.Start = null;
@@ -606,6 +607,7 @@ public sealed partial class MainWindow
             _drawn.Remove((MapKind.Room, to));
         }
         _ro.DropExtra(room); _rm.DropExtra(room); _props.PutExtra(room, null);
+        DropRules(room);
         _places.Rooms.Remove(r);
         _places.SetOverlay(room, null);
         if (p.BossRoom == room) p.BossRoom = -1;
@@ -624,6 +626,14 @@ public sealed partial class MainWindow
         e.Pages.Take(e.Pages.Count - 1).All(p => p.Commands.All(c => c.Op == "text")));
 
     // The caller journals the place, its start and its room events together.
+    // what else is kept by a room's number: a new room may take the number again
+    private void DropRules(int room)
+    {
+        _book.DoorGroups?.RemoveAll(g => g?.Room == room);
+        if (_book.DoorGroups is { Count: 0 }) _book.DoorGroups = null;
+        _tables.SetPitsHurt(room, false);
+    }
+
     private void DropPlace(BookPlace p)
     {
         var rooms = _places.Rooms.Where(r => r.Place == p.Id).ToList();
@@ -633,6 +643,7 @@ public sealed partial class MainWindow
         foreach (var r in rooms)
         {
             _ro.DropExtra(r.Id); _rm.DropExtra(r.Id); _props.PutExtra(r.Id, null);
+            DropRules(r.Id);
             _places.Rooms.Remove(r);
             _places.SetOverlay(r.Id, null);
             if (_project.Start?.Room == r.Id) _project.Start = null;
@@ -644,7 +655,7 @@ public sealed partial class MainWindow
     private void DeletePlace(int place)
     {
         if (_places.Place(place) is not { } p) return;
-        var step = Begin($"{p.Name} deleted", new[] { "rooms", "world", "book" }, MapNode.None, session: false);
+        var step = Begin($"{p.Name} deleted", new[] { "rooms", "world", "book", "tables" }, MapNode.None, session: false);
         DropPlace(p);
         End(step);
         ClosePlan();

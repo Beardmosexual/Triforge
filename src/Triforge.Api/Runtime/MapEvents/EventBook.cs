@@ -23,7 +23,8 @@ public sealed class EventBook
 
     /// <summary>The file format's version, written in the file (1).</summary>
     public int Version { get; set; } = 1;
-    [JsonInclude, JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    /// <summary>The doors that open with several switches (null: none).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<DoorGroup> DoorGroups { get; set; }
     /// <summary>The switches' names (switch n is Switches[n - 1]).</summary>
     public List<string> Switches { get; set; } = new();

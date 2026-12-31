@@ -161,6 +161,7 @@ public sealed partial class MainWindow
 
     internal void ShowStory(int id, bool puzzles = false)
     {
+        if (_npcStudio && !puzzles && id != 0 && StoryNodes().FirstOrDefault(e => e.Id == id) is { } asked && NpcRole(asked) == null) _npcStudio = false;
         if (!LegacyStoryEnabled && !puzzles && !_npcStudio) { ShowCampaign(3,id); return; }
         if (_openPicture == null || _painting || _picking || _committingPaint || PaintingOnMap || Shapes != null)
         {
@@ -186,7 +187,6 @@ public sealed partial class MainWindow
         _storyId=(Node(id) ?? events.FirstOrDefault(s=>s.Map==_storyMap) ?? (_storyRange==2?events.FirstOrDefault():null))?.Id ?? 0;
         var roles = new[] { "All NPCs", "Villager", "Shopkeeper", "Innkeeper" };
         var npcs = events.Where(e => NpcRole(e) != null).ToList();
-        if (_npcStudio && id != 0 && Node(id) is { } selected && NpcRole(selected) == null) _npcStudio = false;
         if (_npcStudio && !npcs.Any(e => e.Id == _storyId)) _storyId = npcs.FirstOrDefault()?.Id ?? 0;
         var left = new StackPanel { Spacing = 6 };
         var info = new StackPanel { Spacing = 10, Margin = new Thickness(12) };
@@ -826,7 +826,7 @@ public sealed partial class MainWindow
         left.Children.Add(resultCount);
         left.Children.Add(reset);
         finder.TextChanged += (_, _) => { if (_npcStudio) _npcSearch = finder.Text?.Trim() ?? ""; else _storySearch = finder.Text?.Trim() ?? ""; gamePage=0; listScroll.Offset=default; Filter(); if (!_npcStudio && _storyLayout>=3) DrawGraph(); };
-        var roster = ActionButton(_npcStudio ? "Story graph" : "NPC Studio", () =>
+        var roster = ActionButton(!_npcStudio ? "NPC Studio" : LegacyStoryEnabled ? "Story graph" : "Campaign", () =>
         {
             _npcStudio = !_npcStudio;
             ShowStory(_npcStudio && !npcs.Any(n => n.Id == _storyId) ? npcs.FirstOrDefault()?.Id ?? 0 : _storyId);
