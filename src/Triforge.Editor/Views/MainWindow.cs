@@ -173,6 +173,7 @@ public sealed partial class MainWindow : Window
 
         var body = new DockPanel();
         _paintHost = new Panel { Children = { LeftColumn() } };
+        body.Children.Add(Docked(CreateScratchRightDock(),Dock.Right));
         body.Children.Add(CreateToolDock());
         body.Children.Add(Docked(BuildInspector(), Dock.Right));
         body.Children.Add(mapArea);
@@ -1079,6 +1080,8 @@ public sealed partial class MainWindow : Window
             else if(e.Key==Key.S && e.KeyModifiers.AsCtrl()==KeyModifiers.Control){_=SaveAsk();e.Handled=true;}
             return;
         }
+        if(e.Key==Key.Tab && e.KeyModifiers==KeyModifiers.None && !TourShown && Shapes?.Studio!=true && !Typing(e.Source) && !_painting)
+        { SetMapFocus(!_mapFocus);e.Handled=true;return; }
         if ((GeneratorsOpen || PaintingOnMap) && !TourShown && Shapes?.Studio != true && !Typing(e.Source))
         {
             if (WorkspaceKey(e)) { e.Handled = true; return; }

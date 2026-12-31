@@ -11,6 +11,31 @@ namespace Triforge.Editor.Views;
 public sealed partial class MainWindow
 {
     private DockPanel _stampPalettePanel,_stampBottomBody;
+    private readonly DockPanel _stampScratchSide=new(){Name="StampScratchRightDock",Background=Ui.Island,IsVisible=false,Width=420};
+    private readonly Border _stampScratchGrip=new(){Name="StampScratchResize",Width=7,Background=Ui.Bg,Cursor=new Cursor(StandardCursorType.SizeWestEast)};
+    private int _scratchDockWidth=420;
+    private bool StampScratchDockVisible=>_stampScratchSide.IsVisible;
+    private Control CreateScratchRightDock()
+    {
+        ResizeHandle(_stampScratchGrip,_stampScratchSide,()=>true,w=>{_scratchDockWidth=Math.Clamp(w,235,620);LimitDock();},420);
+        _stampScratchSide.Children.Add(Docked(_stampScratchGrip,Dock.Left));
+        return _stampScratchSide;
+    }
+    private void ArrangeScratchRightDock(bool active)
+    {
+        if(_scratchWindow!=null&&(!active||_scratchPane?.IsVisible!=true||!ScratchMapReady))_scratchWindow.Close();
+        bool shown=active&&!_mapFocus&&_scratchWindow==null&&_scratchPane?.IsVisible==true&&ScratchMapReady;
+        if(shown && _inspectDock.IsVisible)HideInspector(true);
+        _stampScratchSide.IsVisible=shown;
+        _showScratchCheck.IsEnabled=ScratchMapReady;_showScratchCheck.IsChecked=ScratchMapReady&&!_mapFocus&&_scratchPane?.IsVisible==true;
+        LimitDock();
+    }
+    private void CloseScratchRightDock()
+    {
+        if(_scratchToggle!=null)_scratchToggle.IsChecked=false;
+        if(_scratchPane!=null)_scratchPane.IsVisible=false;
+        ArrangeScratchRightDock(false);
+    }
     private Grid _stampSideGrid;
     private GridSplitter _stampSideSplitter;
     private Control _stampMapTree,_stampDock,_stampCommands,_stampEventObject;
@@ -53,6 +78,7 @@ public sealed partial class MainWindow
                 _shelf.IsVisible=true;
                 if(!_contextBar.Children.Contains(_stampCommands))_contextBar.Children.Add(_stampCommands);
                 _contextBar.IsVisible=true;
+                ArrangeScratchRightDock(true);
             }
             else
             {
@@ -67,6 +93,7 @@ public sealed partial class MainWindow
                     _stampSideGrid.RowDefinitions[2].Height=new GridLength(2,GridUnitType.Star);
                     Grid.SetRow(_stampMapTree,2);_stampSideSplitter.IsVisible=true;
                 }
+                ArrangeScratchRightDock(false);
                 if(_stampCommands!=null)_contextBar.Children.Remove(_stampCommands);
                 _contextBar.IsVisible=_contextBar.Children.Count>0;
                 if(_shelf.Child==_stampDock&&_stampDock!=null){_shelf.Child=null;_shelf.IsVisible=false;}
@@ -77,7 +104,8 @@ public sealed partial class MainWindow
     private void EnsureStampDock()
     {
         if(_stampDock!=null)return;
-        var scratch=CreateStampScratch();scratch.Width=455;
+        var scratch=CreateStampScratch();scratch.Width=double.NaN;
+        _stampScratchSide.Children.Add(scratch);
         var toggle=StampScratchToggle();
         var grip=new Border{Name="StampDockGrip",Height=7,Background=Ui.Bg,Cursor=new Cursor(StandardCursorType.SizeNorthSouth),Child=new Border{Width=48,Height=3,Background=Ui.Muted,CornerRadius=new CornerRadius(2)}};
         double? anchor=null;double initial=0;
@@ -92,10 +120,10 @@ public sealed partial class MainWindow
             var card=_paletteHost.Children.FirstOrDefault(c=>c.Tag as string==name);
             if(card!=null){_paletteScroll.UpdateLayout();_paletteScroll.Offset=new Vector(card.Bounds.Left,0);}
         };
-        _stampBottomBody=new DockPanel{Children={Docked(scratch,Dock.Right)}};
+        _stampBottomBody=new DockPanel();
         _stampDock=new Border{Name="StampBottomDock",Height=_stampHeight,Background=Ui.Island,Child=new DockPanel{Children={Docked(grip,Dock.Top),Docked(nav,Dock.Top),_stampBottomBody}}};
         _stampCommands=new Border{Name="StampWorkshopOptions",Background=Ui.Island,BorderBrush=Ui.Line,BorderThickness=new Thickness(0,1,0,1),Child=_stampToolRow};
-        scratch.PropertyChanged+=(_,e)=>{if(e.Property==IsVisibleProperty&&scratch.IsVisible){_stampHeight=Math.Max(_stampHeight,350);ArrangeStampWorkshop();}};
+        scratch.PropertyChanged+=(_,e)=>{if(e.Property==IsVisibleProperty)ArrangeStampWorkshop();};
     }
     private void StampOption(Control control)
     {
@@ -143,5 +171,7 @@ public sealed partial class MainWindow
         }
         RefreshStampScratch();
         ArrangeStampWorkshop();
+        ApplyWorkspacePanelVisibility();
+        SyncGlobalStyle();
     }
 }

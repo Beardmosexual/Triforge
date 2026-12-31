@@ -64,6 +64,8 @@ public sealed partial class MainWindow
 
     private void ToggleInspector()
     {
+        if(_mapFocus){SetMapFocus(false);if(StampScratchDockVisible)CloseScratchRightDock();if(!InspectorVisible)OpenInspector(_tab);return;}
+        if(StampScratchDockVisible){CloseScratchRightDock();OpenInspector(_tab);return;}
         if (InspectorVisible) HideInspector(true);
         else if (_tab == SideTab.Map) OpenInspector(SideTab.Map);
         else InspectMode();

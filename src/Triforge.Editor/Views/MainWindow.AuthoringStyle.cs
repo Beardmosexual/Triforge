@@ -1,5 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.Media;
 using Avalonia.Layout;
 using Triforge.Api;
 using Triforge.Editor.Engine;
@@ -9,6 +11,43 @@ namespace Triforge.Editor.Views;
 
 public sealed partial class MainWindow
 {
+    private readonly ToggleButton _expandedStyle=new(){Name="ExpandedStyle",Content="Expanded",Padding=new Thickness(8,5)};
+    private readonly ToggleButton _vanillaStyle=new(){Name="VanillaStyle",Content="Vanilla",Padding=new Thickness(8,5)};
+    private bool _changingAuthoringStyle;
+    internal Task StyleChangeAction=Task.CompletedTask;
+    private Control GlobalAuthoringStyle()
+    {
+        var header=new TextBlock{Text="Tiles",FontWeight=FontWeight.SemiBold,VerticalAlignment=VerticalAlignment.Center,Foreground=Ui.Gold};
+        ToolTip.SetTip(_expandedStyle,"Expanded allows blends, regional artwork and original tiles. Existing artwork is retained when switching.");
+        ToolTip.SetTip(_vanillaStyle,"Vanilla limits new edits to the game's original tiles. Existing expanded artwork is retained.");
+        _expandedStyle.Click+=(_,_)=>StyleChangeAction=ChangeGlobalStyle(false);
+        _vanillaStyle.Click+=(_,_)=>StyleChangeAction=ChangeGlobalStyle(true);
+        SyncGlobalStyle();
+        return new Border{Background=Ui.Island2,CornerRadius=new CornerRadius(5),Padding=new Thickness(5,3),Child=new StackPanel{Orientation=Orientation.Horizontal,Spacing=4,Children={header,_vanillaStyle,_expandedStyle}}};
+    }
+    private void SyncGlobalStyle()
+    {
+        bool allowed=_project!=null&&_open!=null&&!_worldBroken&&!_changingAuthoringStyle;
+        _vanillaStyle.IsChecked=VanillaOnly;_expandedStyle.IsChecked=!VanillaOnly;
+        _vanillaStyle.IsEnabled=_expandedStyle.IsEnabled=allowed;
+    }
+    private async Task ChangeGlobalStyle(bool vanilla)
+    {
+        if(_changingAuthoringStyle||vanilla==VanillaOnly||_project==null||_open==null){SyncGlobalStyle();return;}
+        _changingAuthoringStyle=true;SyncGlobalStyle();
+        try
+        {
+            int mode=Shapes is {Inline:true} p?p.BuildWorkspace?3:p.AreaGenerator?2:1:GeneratorsOpen?2:0;
+            if(mode!=0)
+            {
+                await ChangeWorkspace(0);
+                if(Shapes!=null||GeneratorsOpen)return; // Keep editing leaves the draft and style intact.
+            }
+            SetAuthoringStyle(vanilla);
+            if(mode!=0&&VanillaOnly==vanilla)await ChangeWorkspace(mode);
+        }
+        finally{_changingAuthoringStyle=false;SyncGlobalStyle();}
+    }
     internal bool VanillaOnly => _project?.VanillaTilesOnly == true;
     private bool NativeAuthoringTile(int tile) => tile == -1 || tile >= 0 && BookMap.GameTile(tile) < _tiles.GameCount;
     private bool AllowedBrush(int[,] brush) => !VanillaOnly || brush.Cast<int>().All(NativeAuthoringTile);
@@ -19,7 +58,7 @@ public sealed partial class MainWindow
         var step = Begin("Authoring style: " + (vanilla ? "Vanilla tiles only" : "Expanded"), new[] { "world" });
         _project.VanillaTilesOnly = vanilla;
         End(step);
-        if (!AllowedBrush(_brush)) SetBrush(new[,] { { AreaGround(LookArea) } });
+        if (OpenPaints && !AllowedBrush(_brush)) SetBrush(new[,] { { AreaGround(LookArea) } });
         if (vanilla && _tool == PaintTool.Surface) SetTool(PaintTool.Pencil);
         _recent.Clear();
         BuildPalette();
@@ -29,11 +68,7 @@ public sealed partial class MainWindow
 
     private Control AuthoringStyleControl()
     {
-        var mode = Combo(new[] { "Expanded (default)", "Vanilla tiles only" }, VanillaOnly ? 1 : 0);
-        mode.Name = "AuthoringStyle";
-        mode.SelectionChanged += (_, _) => { if (mode.SelectedIndex >= 0) SetAuthoringStyle(mode.SelectedIndex == 1); };
         var panel = new StackPanel { Spacing = 4, Margin = new Thickness(4, 2, 4, 6) };
-        panel.Children.Add(Head("Tile style")); panel.Children.Add(mode);
         var neighbors = new CheckBox { Content = "Show neighboring edges · N", IsChecked = _showBeside };
         neighbors.IsCheckedChanged += (_, _) => SetBesideView(neighbors.IsChecked == true);
         panel.Children.Add(neighbors);

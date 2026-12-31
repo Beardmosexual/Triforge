@@ -80,18 +80,17 @@ public sealed partial class MainWindow
             if(_roomLegend.IsVisible)ShowRoomFrame();
             PaintBar=new Border{Background=Ui.Island,Child=controls};
 
-            var grid=new Grid {ColumnDefinitions=new("*,*,*"),RowDefinitions=new("Auto,Auto,Auto"),ColumnSpacing=4,RowSpacing=4};
+            var grid=new WrapPanel {ItemSpacing=4,LineSpacing=4};
             void Tool(RoomTool tool,string label,(string,bool) icon)
             {
                 var glyph=Ui.Icon(icon,19);
-                var b=new ToggleButton{Name="RoomPaint"+tool,HorizontalAlignment=HorizontalAlignment.Stretch,
+                var b=new ToggleButton{Name="RoomPaint"+tool,Width=88,Height=54,HorizontalAlignment=HorizontalAlignment.Stretch,
                     HorizontalContentAlignment=HorizontalAlignment.Center, Padding=new Thickness(2,6),
                     Content=new StackPanel{Spacing=3,Children={
                         new Border{Child=glyph,HorizontalAlignment=HorizontalAlignment.Center},
                         new TextBlock{Text=label,TextAlignment=TextAlignment.Center,FontSize=12}}}};
                 Avalonia.Automation.AutomationProperties.SetName(b,label);
                 b.Click+=(_,_)=>PickRoomTool(tool);
-                Grid.SetColumn(b,_roomButtons.Count%3);Grid.SetRow(b,_roomButtons.Count/3);
                 _roomButtons.Add(tool,b); grid.Children.Add(b);
             }
             Tool(RoomTool.Walls,"Walls",("M2 4H22V20H2ZM2 12H22M8 4V12M16 4V12M12 12V20",true));

@@ -161,6 +161,12 @@ public sealed partial class MainWindow
         int preferred = _inspectorWidth == 0 ? (width < 1100 ? 320 : 350) : _inspectorWidth;
         _inspectDock.Width = Math.Min(preferred, Math.Max(320, width - 312 - 270));
         double available = width - (_inspectDock.IsVisible ? _inspectDock.Width : 0);
+        if(StampScratchDockVisible)
+        {
+            // Keep the map usable when both the tree and scratch are open.
+            _stampScratchSide.Width=Math.Min(_scratchDockWidth,Math.Max(235,available-(_toolDock.IsVisible?312:0)-270));
+            available-=_stampScratchSide.Width;
+        }
         _toolDock.Width = Math.Min(_dockWidth, Math.Max(312,available - 270));
     }
 
@@ -182,7 +188,7 @@ public sealed partial class MainWindow
     private void ArrangeDock()
     {
         bool right = _dockRight;
-        _toolDock.IsVisible = _paintHost.IsVisible;
+        _toolDock.IsVisible = _paintHost.IsVisible&&!_mapFocus&&!_hideSidePanel;
         DockPanel.SetDock(_toolDock, right ? Dock.Right : Dock.Left);
         DockPanel.SetDock(_dockGrip, right ? Dock.Left : Dock.Right);
         DockPanel.SetDock(_inspectDock, right ? Dock.Left : Dock.Right);

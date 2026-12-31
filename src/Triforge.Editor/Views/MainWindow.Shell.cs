@@ -555,6 +555,7 @@ public sealed partial class MainWindow
     public void OpenInspector(SideTab t)
     {
         if (Shapes != null || GeneratorsOpen) return;
+        if((_mapFocus||StampScratchDockVisible) && _inspector==null){ShowTab(t);return;}
         _inspectorDismissed = false;
         ShowTab(t);
         if (_inspector != null) { _inspector.Activate(); return; }

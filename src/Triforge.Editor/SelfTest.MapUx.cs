@@ -101,6 +101,25 @@ internal static partial class SelfTest
         Check(w.GenerateMode.IsChecked==true&&w.GeneratorButtons.ContainsKey("Terrain"),"Generate opens its own gallery after leaving an empty Paint draft");
         w.StampMode.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump(w.WorkspaceSwitch);Settle();
         Check(w.StampMode.IsChecked==true&&w.Shapes==null&&dock.IsEffectivelyVisible,"Stamp restores the map tools and bottom asset library");
+        var vanilla=FindControl<ToggleButton>(w,"VanillaStyle");var expanded=FindControl<ToggleButton>(w,"ExpandedStyle");
+        Click(vanilla);Pump(w.StyleChangeAction);Settle();
+        Check(w.VanillaOnly&&vanilla.IsChecked==true&&expanded.IsChecked==false,"global Vanilla style is accessible in Stamp");
+        Click(w.PaintMode);Pump(w.WorkspaceSwitch);Settle();
+        Check(w.Shapes!=null&&vanilla.IsEffectivelyVisible&&expanded.IsEffectivelyVisible,"style choices remain visible during Paint");
+        Click(expanded);Pump(w.StyleChangeAction);Settle();
+        Check(!w.VanillaOnly&&w.Shapes!=null&&w.PaintMode.IsChecked==true,"switching style safely reopens the current Paint workflow");
+        Click(w.StampMode);Pump(w.WorkspaceSwitch);Settle();
+        if(w.EmptyProject)
+        {
+            Click(w.BuildMode);Pump(w.WorkspaceSwitch);Settle();
+            Click(w.CanvasLayout);Settle();
+            var other=FindControl<Border>(w,"OtherToolsBottomDock");
+            Check(other.IsEffectivelyVisible&&w.Shapes.PaintPanel.GetVisualAncestors().Contains(other),"Build library docks across the bottom when requested");
+            Snap(w,Path.Combine(folder,"build-bottom-dock.png"));
+            Click(w.LibraryLayout);Settle();
+            Check(w.Shapes.PaintPanel.IsEffectivelyVisible&&!w.GetVisualDescendants().Contains(other),"Build library redocks to side without losing active tool");
+            Click(w.StampMode);Pump(w.WorkspaceSwitch);Settle();
+        }
         log($"Map UX: {count} passed");
     }
 }

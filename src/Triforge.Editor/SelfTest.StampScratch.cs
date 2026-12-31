@@ -22,6 +22,11 @@ internal static partial class SelfTest
         var source=(int[,])w.OpenTiles.Clone();int journal=w.JournalAt;
         var toggle=w.StampScratchToggle();if(toggle.IsChecked!=true){toggle.IsChecked=true;toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}Pump(Task.Delay(50));
         Check(w.CreateStampScratch().IsEffectivelyVisible,"scratch canvas toggles in stamp mode");
+        var right=w.GetVisualDescendants().OfType<DockPanel>().Single(t=>t.Name=="StampScratchRightDock");
+        var bottom=w.GetVisualDescendants().OfType<Border>().Single(t=>t.Name=="StampBottomDock");
+        var scratchAt=right.TranslatePoint(default,w);var bottomAt=bottom.TranslatePoint(default,w);
+        Check(right.IsEffectivelyVisible&&DockPanel.GetDock(right)==Dock.Right&&scratchAt.HasValue&&bottomAt.HasValue&&scratchAt.Value.Y+right.Bounds.Height<=bottomAt.Value.Y+2&&bottom.Bounds.Width>w.Width*.9,"scratch occupies the right-hand body while assets retain the full bottom width");
+
         var brush=source.Cast<int>().Distinct().Where(t=>t>=0).Take(2).ToArray();w.TestSetBrush(new[,]{{brush[0],brush[1]}});w.SetTool(PaintTool.Pencil);
         var board=w.ScratchBoard;board.TestPress(new(2,2),false);board.TestRelease(new(2,2));
         Check(BookMap.GameTile(w.ScratchSnapshot[2,2])==brush[0]&&BookMap.GameTile(w.ScratchSnapshot[2,3])==brush[1],"scratch paints the active brush without changing map tiles");
@@ -41,6 +46,24 @@ internal static partial class SelfTest
         Check(Enumerable.Range(4,15).All(x=>brush.Contains(w.OpenTiles[9,x]))&&Enumerable.Range(4,15).Select(x=>w.OpenTiles[9,x]).Distinct().Count()>1,"random pencil draws varied single native tiles from the chosen pool");
         Done(w.UndoStep(true));Check(Same(nativeBefore,w.OpenTiles),"random stroke undo restores map exactly");
         w.StampRandomize=false;Click("ScratchCopy");Check(!string.IsNullOrEmpty(clip),"scratch selection copies to project tile clipboard");
-        Snap(w,Path.Combine(folder,"stamp-scratch.png"));log($"STAMP SCRATCH: {checks} checks passed");
+        Snap(w,Path.Combine(folder,"stamp-scratch-right.png"));
+        var kept=w.ScratchSnapshot;
+        toggle.IsChecked=false;toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump(Task.Delay(60));
+        Check(!right.IsEffectivelyVisible&&Same(kept,w.ScratchSnapshot)&&bottom.IsEffectivelyVisible,"closing scratch preserves its board and bottom assets");
+        toggle.IsChecked=true;toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump(Task.Delay(60));
+        Check(right.IsEffectivelyVisible&&Same(kept,w.ScratchSnapshot),"reopening right dock preserves the scratch board");
+        w.SetLayer(EditLayer.Events);Pump(Task.Delay(50));Check(!right.IsEffectivelyVisible,"event placement hides the scratch right dock");
+        w.SetLayer(EditLayer.Lower);Pump(Task.Delay(50));Check(right.IsEffectivelyVisible&&Same(kept,w.ScratchSnapshot),"returning to Stamp restores the scratch dock and board");
+        w.TestKey(Avalonia.Input.Key.F4);Pump(Task.Delay(50));Check(!right.IsEffectivelyVisible&&Same(kept,w.ScratchSnapshot),"F4 switches right-hand space to Inspector without clearing scratch");
+        toggle.IsChecked=true;toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Pump(Task.Delay(50));
+        Click("ScratchPopOut");var floating=w.ScratchFloatingWindow;
+        Check(floating?.IsVisible==true&&!right.IsEffectivelyVisible&&Same(kept,w.ScratchSnapshot),"pop out uses the same scratch canvas and leaves the bottom library open");
+        Snap(floating,Path.Combine(folder,"scratch-popout.png"));floating.Close();Pump(Task.Delay(60));
+        Check(right.IsEffectivelyVisible&&Same(kept,w.ScratchSnapshot),"closing floating scratch redocks the same board");
+        w.TestKey(Avalonia.Input.Key.Tab);Pump(Task.Delay(50));
+        Check(!right.IsEffectivelyVisible&&!bottom.IsEffectivelyVisible&&Same(kept,w.ScratchSnapshot),"map focus hides docks without losing scratch artwork");
+        w.TestKey(Avalonia.Input.Key.Tab);Pump(Task.Delay(50));Check(right.IsEffectivelyVisible&&bottom.IsEffectivelyVisible,"Tab restores chosen docks");
+        Snap(w,Path.Combine(folder,"stamp-scratch-right.png"));
+        log($"STAMP SCRATCH: {checks} checks passed");
     }
 }

@@ -203,6 +203,13 @@ public sealed partial class MainWindow
         internal readonly bool Inline,AreaGenerator;
         internal readonly Control PaintPanel;
         internal Control PaintBar,ContextBar;
+        private StackPanel _libraryNotes;
+        private ScrollViewer _libraryCount;
+        internal void SetBottomLibrary(bool bottom)
+        {
+            if(_libraryNotes!=null)_libraryNotes.IsVisible=!bottom;
+            if(_libraryCount!=null)_libraryCount.MaxHeight=bottom?40:96;
+        }
         private readonly List<ToggleButton> _modes=new();
         private Button _closePaint, _redoPaint, _savePaint, _undoPaint, _testPaint;
         internal readonly StackPanel CompactActions = new() { Orientation = Orientation.Horizontal, Spacing = 5, IsVisible = false };
@@ -516,8 +523,9 @@ public sealed partial class MainWindow
             DiscardDraft=ActionButton("Discard draft",ClearDraftContents);DiscardDraft.Name="DiscardDraft";
             _placementFix=ActionButton("Clear obstructions and retry",()=>{ClearSite.IsChecked=true;Refresh();});_placementFix.IsVisible=false;
             tools.Children.Remove(_note);tools.Children.Remove(_help);
-            var footer=new StackPanel{Spacing=5,Children={_placementFix,_note,_help,_commitHint,new ScrollViewer{Content=_count,MaxHeight=96,
-                HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}}};
+            _libraryNotes=new StackPanel{Spacing=3,Children={_note,_help,_commitHint}};
+            _libraryCount=new ScrollViewer{Content=_count,MaxHeight=96,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
+            var footer=new StackPanel{Spacing=5,Children={_placementFix,_libraryNotes,_libraryCount}};
             footer.Margin=new Thickness(0,8,0,0);
             var ribbon=NewRibbon("BrushContextRibbon");
             var keepLibrary=new HashSet<Control>();

@@ -90,7 +90,7 @@ public sealed partial class MainWindow
         ToolTip.SetTip(CanvasLayout,"More room for the map: your brushes in a bar below it");
         var line=new Border{Width=1,Background=Ui.Line,Margin=new Thickness(4,4,10,4)};
         var modeAndPlacement=new WrapPanel{ItemSpacing=12,LineSpacing=4,VerticalAlignment=VerticalAlignment.Center,
-            Children={_modesRow,QuickPlacementBar()}};
+            Children={_modesRow,GlobalAuthoringStyle(),WorkspacePanelsBar(),QuickPlacementBar()}};
         var bar=new DockPanel{Margin=new Thickness(0,4,10,4),Children={Docked(line,Dock.Left),modeAndPlacement}};
         ArrangeWorkspace();
         return bar;
@@ -99,6 +99,7 @@ public sealed partial class MainWindow
     private void ChangeLayout(bool canvas)
     {
         _canvasFirst=canvas;
+        _mapFocus=false;_hideSidePanel=false;_hideBottomPanel=false;
         _collapsed=false;
         StoreWorkspace();
         ArrangeWorkspace();
@@ -182,6 +183,7 @@ public sealed partial class MainWindow
 
     private void ArrangeWorkspace()
     {
+        ReleaseOtherBottom();
         UpdateQuickPlacementBar();
         bool paint=Shapes is {Inline:true};
         if ((paint || GeneratorsOpen) && InspectorVisible) HideInspector(false);
@@ -196,21 +198,28 @@ public sealed partial class MainWindow
         GenerateMode.IsChecked=GeneratorsOpen || generating;
         PaintMode.IsEnabled=GenerateMode.IsEnabled=TerrainTools;
         bool roomPaint=paint && Shapes.RoomCanvas;
-        _layouts.IsVisible=GeneratorsOpen || paint && !generating && !building && !roomPaint;
+        _layouts.IsVisible=GeneratorsOpen || paint;
         LibraryLayout.IsChecked=!_canvasFirst;
         CanvasLayout.IsChecked=_canvasFirst;
         _inspectorToggle.IsVisible=_canvasFirst && paint && !generating && !building && !roomPaint;
         _inspectorToggle.Content=_collapsed?"Show library":"Hide library";
-        bool bottom=_canvasFirst && !building && !generating && !roomPaint && (paint||GeneratorsOpen);
-        _paintHost.IsVisible=!bottom || paint && !_collapsed;
+        bool bottom=_canvasFirst && (paint||GeneratorsOpen);
+        bool fullBottom=bottom&&(building||generating||roomPaint||GeneratorsOpen);
+        _paintHost.IsVisible=!bottom || paint && !fullBottom && !_collapsed;
         ArrangeDock();
         _shelf.Child=null;
         _shelf.IsVisible=bottom;
         if(paint)
         {
             Shapes.CompactActions.IsVisible = true;
+            Shapes.SetBottomLibrary(fullBottom);
             if (!roomPaint) Shapes.ArrangePalette(_canvasFirst);
-            if(bottom)
+            if(fullBottom)
+            {
+                _paintHost.Children.Remove(Shapes.PaintPanel);
+                ShowOtherBottom(Shapes.PaintPanel,roomPaint?"Room tools":building?"Construction library":"Generator settings");
+            }
+            else if(bottom)
             {
                 _pinsRow.Children.Clear();
                 foreach(string name in _favorites.Where(Shapes.CanPick))
@@ -237,11 +246,13 @@ public sealed partial class MainWindow
         {
             _paintHost.Children.Remove(_recipes);
             _recipes.Width=double.NaN;
-            _recipes.MaxHeight=bottom?212:double.PositiveInfinity;
-            if(bottom)_shelf.Child=_recipes;
+            _recipes.MaxHeight=double.PositiveInfinity;
+            if(bottom)ShowOtherBottom(_recipes,"Generator library");
             else _paintHost.Children.Add(_recipes);
         }
         ArrangeStampWorkshop();
+        ApplyWorkspacePanelVisibility();
+        SyncGlobalStyle();
     }
 
     private void HideGenerators()

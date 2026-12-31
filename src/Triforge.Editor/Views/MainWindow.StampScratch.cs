@@ -18,6 +18,8 @@ public sealed partial class MainWindow
     // Native tile references retain the source look, even after changing maps. Scratch is not a map
     // and has no project journal entry; only Use/Keep creates a brush or an explicitly named object.
     private Control _scratchPane;
+    private Window _scratchWindow;
+    private Button _scratchPopButton;
     private ToggleButton _scratchToggle;
     private PixelGrid _scratchGrid;
     private TextBlock _scratchStatus;
@@ -67,7 +69,9 @@ public sealed partial class MainWindow
             Button("ScratchGrow","Grow","Add space to the scratch board (up to 64x64)",()=>{int w=Math.Min(64,_scratchCells.GetLength(1)+8),h=Math.Min(64,_scratchCells.GetLength(0)+4);if(w!=_scratchCells.GetLength(1)||h!=_scratchCells.GetLength(0)){ScratchRemember();_scratchCells=BrushWindow.Crop(_scratchCells,new(0,0,w,h));ScratchRender();}}),
             Button("ScratchUse","Use brush","Trim the selection or board, preserving interior transparent gaps; use it on the current map",()=>ScratchAction=ScratchUse(false)),
             _scratchName,Button("ScratchKeep","Keep object","Add the scratch selection to My objects and use it as a brush",()=>ScratchAction=ScratchUse(true))}};
-        var header=new StackPanel{Spacing=3,Children={Head("Scratch canvas"),tools,_scratchStatus}};
+        _scratchPopButton=Button("ScratchPopOut","Pop out","Open the same scratch board in a separate movable window; close it to dock again",ToggleScratchWindow);
+        var title=new DockPanel{Children={Docked(_scratchPopButton,Dock.Right),Head("Scratch canvas")}};
+        var header=new StackPanel{Spacing=3,Children={title,tools,_scratchStatus}};
         var holder=new ScrollViewer{Content=_scratchGrid,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Background=Ui.MapBack};
         _scratchPane=new Border{Name="StampScratchPane",IsVisible=false,Padding=new Thickness(8,4),Background=Ui.Island,Child=new DockPanel{Children={Docked(header,Dock.Top),holder}}};
         _scratchGrid.CellPressed+=(p,r)=>
@@ -88,11 +92,26 @@ public sealed partial class MainWindow
         Closed+=(_,_)=>{_scratchGrid.Bitmap?.Dispose();_scratchArt.Clear();};
         RefreshStampScratch();return _scratchPane;
     }
+    private void ToggleScratchWindow()
+    {
+        if(_scratchWindow!=null){_scratchWindow.Close();return;}
+        if(!ScratchMapReady||_scratchPane==null||!_scratchPane.IsVisible)return;
+        _stampScratchSide.Children.Remove(_scratchPane);
+        var window=_scratchWindow=new Window{Title="Stamp scratch canvas",Width=460,Height=560,MinWidth=285,MinHeight=300,WindowStartupLocation=WindowStartupLocation.CenterOwner,ShowInTaskbar=false,Background=Ui.Island};
+        window.Content=_scratchPane;_scratchPopButton.Content="Dock";
+        window.Closed+=(_,_)=>{
+            window.Content=null;_scratchWindow=null;_scratchPopButton.Content="Pop out";
+            if(!_stampScratchSide.Children.Contains(_scratchPane))_stampScratchSide.Children.Add(_scratchPane);
+            ArrangeStampWorkshop();
+        };
+        ArrangeStampWorkshop();window.Show(this);
+    }
+    internal Window ScratchFloatingWindow=>_scratchWindow;
     internal ToggleButton StampScratchToggle()
     {
         if(_scratchToggle!=null)return _scratchToggle;
         _scratchToggle=new ToggleButton{Name="ShowStampScratch",Content=Ui.WithText(Ui.Grid,"Scratch canvas",15),Padding=new Thickness(6,3),MinHeight=28};
-        ToolTip.SetTip(_scratchToggle,"Show a separate workspace for tile experiments. Nothing here edits the map.");
+        ToolTip.SetTip(_scratchToggle,"Show the resizable right-hand scratch dock. The full-width bottom asset library stays open. F4 switches to Inspector. Nothing here edits the map.");
         _scratchToggle.Click+=(_,_)=>{CreateStampScratch().IsVisible=_scratchToggle.IsChecked==true;RefreshStampScratch();};
         return _scratchToggle;
     }
