@@ -143,7 +143,7 @@ public static partial class Dungeon
         {
             if (tag >= 0x29)
             {
-                if (Sprite.Sprite_CheckIfScreenIsClear())
+                if (Sprite.Sprite_CheckIfTagScreenIsClear())
                     RoomTag_OperateChestReveal(k);
             }
             else
@@ -161,7 +161,7 @@ public static partial class Dungeon
         }
         else
         {
-            if (Sprite.Sprite_CheckIfScreenIsClear())
+            if (Sprite.Sprite_CheckIfTagScreenIsClear())
                 Dung_TagRoutine_TrapdoorsUp();
         }
     }
@@ -182,19 +182,19 @@ public static partial class Dungeon
     {
         if (Get_dung_hdr_tag(k) == 10)
         {
-            if (Sprite.Sprite_CheckIfRoomIsClear())
+            if (Sprite.Sprite_CheckIfTagRoomIsClear())
                 Dung_TagRoutine_TrapdoorsUp();
         }
         else
         {
-            if (Sprite.Sprite_CheckIfRoomIsClear())
+            if (Sprite.Sprite_CheckIfTagRoomIsClear())
                 RoomTag_OperateChestReveal(k);
         }
     }
 
     public static void RoomTag_RekillableBoss(int k)
     {
-        if (Sprite.Sprite_CheckIfRoomIsClear())
+        if (Sprite.Sprite_CheckIfTagRoomIsClear())
         {
             flag_block_link_menu = 0;
             Set_dung_hdr_tag(1, 0);
@@ -415,7 +415,7 @@ public static partial class Dungeon
     {
         if ((link_x_coord & 0x100) != 0 && (link_y_coord & 0x100) != 0)
         {
-            if (Sprite.Sprite_CheckIfScreenIsClear())
+            if (Sprite.Sprite_CheckIfTagScreenIsClear())
             {
                 sound_effect_2 = 0x1b;
                 Set_dung_hdr_tag(k, 0);
