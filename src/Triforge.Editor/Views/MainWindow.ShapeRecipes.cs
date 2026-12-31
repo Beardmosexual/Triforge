@@ -76,7 +76,16 @@ public sealed partial class MainWindow
                 string name="Scatter · "+obj.Name;
                 if(_objects.TryAdd(name,obj.Stamp))_styles.Add(name);
             }
-            foreach(var kind in new[]{"Trees & big things","Small things","Bushes & rocks","Ledges & cliffs"})
+            // A known complete native house from the source look is a useful starter stamp.
+            // The extracted tiles remain ordinary references; a functional entrance is added separately.
+            if(_w.VanillaOnly && _w.LookArea==0x2c)
+            {
+                var nativeHouse=new int[6,6];var sourceHouse=_w._maps.Tiles(0x2c,MapCatalog.IsLarge(0x2c));
+                for(int y=0;y<6;y++)for(int x=0;x<6;x++)nativeHouse[y,x]=sourceHouse[11+y,9+x];
+                if(_w.AllowedBrush(nativeHouse) && nativeHouse.Cast<int>().All(Has))
+                {_objects["Buildings & doors - Link's House"]=nativeHouse;_styles.Add("Buildings & doors - Link's House");}
+            }
+            foreach(var kind in new[]{"Trees & big things","Small things","Bushes & rocks","Ledges & cliffs","Buildings & doors","Water"})
             {
                 int n=0;
                 foreach(var o in view.Objects.Where(o=>o.Kind==kind && o.Stamp.Length<=64).Take(4))

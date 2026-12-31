@@ -34,6 +34,7 @@ internal static partial class SelfTest
         Check(!w.TerrainTools && w.Shapes==null && w.BrushDialog==null,"Disable terrain shortcuts");
         w.ToggleTerrainTools();
         Check(w.TerrainTools,"Enable terrain tools");
+        if(Environment.GetCommandLineArgs().Contains("--native-smart")){NativeSmartTest(w,folder,assets,log);return;}
         if(Environment.GetCommandLineArgs().Contains("--hillfield"))
         {
             var grid=(int[,])w.OpenTiles.Clone();

@@ -17,8 +17,9 @@ public sealed partial class MainWindow
 
         // Plan against a private table. Previewing, shuffling and cancelling must never
         // consume any of the project's limited map16 slots.
-        private void PlanTerrain(bool erasing=false)
+        private void PlanTerrain(bool erasing=false,string nativeTag=null,HashSet<PixelPoint> nativeMask=null)
         {
+            string terrainTag=nativeTag??TerrainTag;
             var model = _w._tiles;
             var ids = new Dictionary<(ushort,ushort,ushort,ushort),int>();
             for (int i=0; i<model.Count; i++)
@@ -30,9 +31,15 @@ public sealed partial class MainWindow
             }
             int Tile(ushort[] words)
             {
-                if (_w.VanillaOnly) return NativeCorner(words);
+                int tile;
                 var key = (words[0],words[1],words[2],words[3]);
-                if (!ids.TryGetValue(key,out int tile))
+                if(_w.VanillaOnly)
+                {
+                    tile=NativeCorner(words);
+                    // Draw the actual native tile chosen, not the requested synthetic corner.
+                    words=Enumerable.Range(0,4).Select(q=>model.Square(tile,q)).ToArray();
+                }
+                else if (!ids.TryGetValue(key,out tile))
                 {
                     tile = model.Count+NewTiles.Count;
                     if (tile>=OverworldTiles.MaxTiles)
@@ -73,13 +80,13 @@ public sealed partial class MainWindow
                 var p=new PixelPoint(key&65535,key>>16);
                 if((uint)p.X>=_width || (uint)p.Y>=_height || t[p.Y,p.X]!=m.Tile) continue;
                 string kind=m.Terrain=="158,159,380,169,198,377,173,165,172"?"auto:path":m.Terrain;
-                if(kind!=null && surfaces.TryGetValue(kind,out var mask)) mask.Add(p);
+                if(kind!=null && (!_w.VanillaOnly || _w.NativeAuthoringTile(m.Tile)) && surfaces.TryGetValue(kind,out var mask)) mask.Add(p);
                 if(m.Rise>0 && m.Ramp)hillPaths.Add(p);
                 reserved.Add(p);
             }
-            var current=surfaces[TerrainTag];
+            var current=surfaces[terrainTag];
             bool protect=_protect.IsChecked==true;
-            var paint=erasing ? Output.Keys.ToHashSet() : _mask.Where(p=>!events.Contains(p) &&
+            var paint=erasing ? Output.Keys.ToHashSet() : (nativeMask??_mask).Where(p=>!events.Contains(p) &&
                 (!protect || current.Contains(p) || (!reserved.Contains(p) && _ground.Contains(t[p.Y,p.X])))).ToHashSet();
             if(!erasing && Style=="Dirt path" && CustomField)
             {
@@ -96,7 +103,7 @@ public sealed partial class MainWindow
             if(!erasing) current.UnionWith(paint);
             foreach(var (tag,occupied) in surfaces)
             {
-                bool selected=!erasing && tag==TerrainTag;
+                bool selected=!erasing && tag==terrainTag;
                 var removed=selected?paint:occupied.Intersect(paint).ToHashSet();
                 if(!selected && removed.Count==0)continue;
                 if(!selected)occupied.ExceptWith(removed);
