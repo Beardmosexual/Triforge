@@ -126,7 +126,7 @@ public sealed partial class MainWindow
                 ToolTip.SetTip(Encounters,"Choose a themed room recipe, or mix them. Classic random retains the previous furnishing model.");
                 Encounters.SelectionChanged+=(_,_)=>{if(!_mute)Refresh();};
                 Meter("Carving",100,0,100);Meter("Pits",45,0,100);Meter("Spikes",35,0,100);Meter("Traps",45,0,100);
-                ToolTip.SetTip(Sliders["Carving"],"Vary the shapes of mixed-hall interiors, with irregular native walls and piers.");
+                ToolTip.SetTip(Sliders["Carving"],"Generate complete irregular floor plans and native wall contours. Lower this to mix in the classic rooms.");
                 ToolTip.SetTip(Sliders["Pits"],"Scatter native damage-and-return pits off the required paths.");
                 ToolTip.SetTip(Sliders["Spikes"],"Place real damaging floor spikes in clear pockets.");
                 ToolTip.SetTip(Sliders["Traps"],"Place bank-compatible native spike blocks, large spikes and rollers. Entrances, stairs and rest rooms stay safe.");

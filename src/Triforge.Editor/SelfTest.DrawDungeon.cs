@@ -42,6 +42,21 @@ internal static partial class SelfTest
         {
             foreach(string k in new[]{"Carving","Pits","Spikes","Traps","Enemies"})d.Sliders[k].Value=100;
             d.Sliders["Rooms"].Value=8;d.Sliders["Treasure"].Value=45;
+            var atlases=new HashSet<string>();
+            for(int kind=0;kind<6;kind++)
+            {
+                var variants=new HashSet<string>();
+                for(int seed=0;seed<40;seed++)
+                {
+                    var plan=new DungeonSilhouette(seed,kind,[0,1,2,3]);
+                    var floor=plan.Floor.ToHashSet();
+                    Check(floor.Count<44 && floor.Count>=15 && plan.Spine.IsSubsetOf(floor),"Carved nonrectangular floor and protected corridor");
+                    variants.Add(string.Join(",",floor.Order()));
+                }
+                Check(variants.Count>=12,$"Silhouette family {kind} has {variants.Count} seeded shapes");
+                foreach(var v in variants)atlases.Add(v);
+            }
+            Check(atlases.Count>=50,$"{atlases.Count} different excavated wall outlines");
             var atlas=new HashSet<string>();var enemyTypes=new HashSet<byte>();var themeCrews=new HashSet<string>();
             var native=MainWindow.NativePatrols(w.PropsModel,w.RoomEventsModel);
             foreach(string look in new[]{"Turtle","Swamp","Castle"})

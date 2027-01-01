@@ -42,81 +42,63 @@ internal sealed partial class DungeonDraft
         bool trap=settings.Traps>0 && r.Next(100)<settings.Traps;
         int pitCount=0,spikeCount=0,trapCount=0;
         void Object(int id,int x,int y,int sx=0,int sy=0)=>parts.Add(RoomObjectBytes.Make(1,id,x,y,sx,sy));
-        void Mass(int x,int y,int w,int h)
+        var plan=new DungeonSilhouette(key,kind,Sides(p));
+        parts.AddRange(plan.Walls());
+        bool Free(int x,int y,int w,int h,bool reserve=true)=>plan.Fits(x,y,w,h,reserve) &&
+            !blocked.Any(m=>m.Covers(x,y,w,h));
+        var pockets=(from y in Enumerable.Range(0,11) from x in Enumerable.Range(0,11)
+                     select (x:10+x*4,y:10+y*4)).OrderBy(_=>r.Next()).ToArray();
+        bool RailSite(bool vertical,int x,int y,int length)
         {
-            // Seeded inset dimensions make each recipe a family of shapes.
-            // Only shrink corner shoulders; the reserved door and pit paths never narrow.
-            if((x==0||x+w==64)&&(y==0||y+h==64))
+            int w=vertical?4:length+2,h=vertical?length+2:4;
+            if(!Free(x-1,y-1,w,h))return false;
+            int n=length-4;Object(vertical?0x69:0x22,x,y,n/4,n%4);
+            blocked.Add(new(x-1,y-1,w,h));return true;
+        }
+        bool PitSite(int size)
+        {
+            var sites=pockets.Where(c=>Free(c.x-1,c.y-1,size+2,size+2)).OrderByDescending(c=>kind is 0 or 4?c.y:0).ToArray();
+            if(sites.Length==0)return false;
+            var c=sites[0];int n=size-4;Object(0xa4,c.x,c.y,n/4,n%4);
+            blocked.Add(new(c.x-1,c.y-1,size+2,size+2));pitCount++;
+            // Fit a real railing immediately beside the open pit if the
+            // pocket can accommodate it without cutting the reserved path.
+            if(!RailSite(false,c.x,c.y-3,size))RailSite(true,c.x+size+2,c.y,size);
+            return true;
+        }
+        bool SpikeSite(int w,int h)
+        {
+            var sites=pockets.Where(c=>Free(c.x-1,c.y-1,w+2,h+2)).ToArray();
+            if(sites.Length==0)return false;
+            var c=sites[0];Object(0xdf,c.x,c.y,w/4-1,h/4-1);
+            blocked.Add(new(c.x-1,c.y-1,w+2,h+2));spikeCount++;return true;
+        }
+        // Fill off-spine bays according to one coherent encounter theme.
+        // The spatial plan is authoritative; no object can overlap its walls.
+        if(pits)
+        {
+            for(int i=0;i<(kind is 0 or 4?2:1);i++)
+                if(!PitSite(kind==4?12:8))PitSite(4);
+        }
+        if(spikes)
+        {
+            for(int i=0;i<(kind==3?3:1);i++)
+                if(!SpikeSite(kind==3?8:4,kind==3?8:4))SpikeSite(4,4);
+        }
+        int rails=kind==1?3:kind is 0 or 4?2:1;
+        foreach(var c in pockets)
+        {
+            if(RailSite(kind is 2 or 4,c.x,c.y,6) && --rails<=0)break;
+        }
+        if(settings.Decor>40)
+        {
+            int count=0;
+            foreach(var c in pockets)
             {
-                bool east=x+w==64,south=y+h==64;
-                if(w>=20 && r.Next(2)==0){w-=4;if(east)x+=4;}
-                if(h>=20 && r.Next(2)==0){h-=4;if(south)y+=4;}
+                if(!Free(c.x-1,c.y-1,4,5))continue;
+                Object(kind==5?0x38:0x39,c.x,c.y);blocked.Add(new(c.x-1,c.y-1,4,5));
+                if(++count>=1+settings.Decor/40)break;
             }
-            var m=new DungeonArchitecture.Mass(x,y,w,h);
-            DungeonArchitecture.Wall(parts,m);blocked.Add(m);
-        }
-        void Rail(bool vertical,int x,int y,int length)
-        {
-            // Native thin rails (the same caps and lengths as Paint).
-            length=Math.Clamp(length,4,19);int n=length-4;
-            Object(vertical?0x69:0x22,x,y,n/4,n%4);
-            blocked.Add(vertical?new(x-1,y-1,4,length+2):new(x-1,y-1,length+2,4));
-        }
-        void Pit(int x,int y,int size)
-        {
-            if(!pits)return;
-            if(size>=12 && r.Next(3)==0)size-=4;
-            int n=size-4;Object(0xa4,x,y,n/4,n%4);
-            blocked.Add(new(x-1,y-1,size+2,size+2));pitCount++;
-        }
-        void Spike(int x,int y,int w,int h)
-        {
-            if(!spikes)return;
-            Object(0xdf,x,y,w/4-1,h/4-1);
-            blocked.Add(new(x-1,y-1,w+2,h+2));spikeCount++;
-        }
-        void Pillar(int x,int y,int id=0x39)
-        {
-            Object(id,x,y);blocked.Add(new(x-1,y-1,4,5));
-        }
-        // Keep the donor dungeon's native floor palette. Some native
-        // decorative floor IDs change collision in different room looks.
-        // All recipe rooms are recognizably different: inset corner bays,
-        // long rail-defined channels, crenellated combat pockets and paired
-        // hazard islands. The chest/second-key slot is reserved at 22,20/30,20.
-        switch(kind)
-        {
-            case 0: // lower two fenced chasms and a bridge-like route between them
-                Mass(0,0,16,16);Mass(48,0,16,16);
-                Pit(12,38,12);Pit(40,38,12);
-                Rail(false,12,36,12);Rail(false,40,36,12);
-                Rail(true,25,38,12);Rail(true,37,38,12);
-                Spike(42,18,8,4);Pillar(13,20);break;
-            case 1: // east-west rolling lanes with rail buffers, stagger entry bays
-                Mass(0,0,16,20);Mass(44,44,20,20);
-                Rail(false,12,26,14);Rail(false,38,26,14);
-                Rail(false,12,38,14);Rail(false,38,38,14);
-                Spike(12,42,8,8);Pit(42,12,8);break;
-            case 2: // asymmetrical choke points with offset piers and pylons
-                Mass(0,48,16,16);Mass(48,0,16,16);
-                Mass(12,34,12,12);Mass(40,12,12,12);
-                Rail(true,38,38,12);
-                Pit(42,40,8);Spike(12,14,8,4);Pillar(22,44,0x38);break;
-            case 3: // three spike terraces leave a zigzag of free tiles
-                Mass(0,0,16,16);Mass(48,48,16,16);
-                Spike(12,36,12,8);Spike(40,12,12,8);Spike(38,40,8,8);
-                Rail(false,12,47,12);Rail(true,37,10,12);
-                Pit(12,18,8);break;
-            case 4: // narrow causeway flanked by two broad pits
-                Mass(0,0,16,16);Mass(48,0,16,16);
-                Pit(10,38,16);Pit(38,38,16);
-                Rail(true,27,38,16);Rail(true,36,38,16);
-                Spike(42,18,8,4);break;
-            default: // paired barricades provide distinct protected firing pockets
-                Mass(0,44,20,20);Mass(44,0,20,16);
-                Rail(true,20,36,10);Rail(true,43,16,10);
-                Rail(false,38,38,12);Pillar(12,14,0x38);Pillar(48,44,0x38);
-                Spike(10,38,8,4);Pit(40,42,8);break;
         }
         ReceiptId? prize=null;
         if(treasure)
@@ -144,9 +126,9 @@ internal sealed partial class DungeonDraft
             var group=pool[mobs.Next(pool.Length)];header[3]=group.Sheet;
             bool Safe(int x,int y)=>x is >=9 and <=23 && y is >=7 and <=24 &&
                 !(x>=10 && x<=17 && y>=9 && y<=12) &&
-                !blocked.Any(b=>b.Covers(x*2-1,y*2-1,4,4)) &&
+                Free(x*2-1,y*2-1,4,4,false) &&
                 !guards.Any(g=>Math.Abs(g.X-x)+Math.Abs(g.Y-y)<3);
-            var laneSites=new (int x,int y)[]{(10,15),(22,17),(15,8),(17,22),(12,15),(20,17),(16,18),(16,13)};
+            var laneSites=(from y in Enumerable.Range(7,18) from x in Enumerable.Range(9,15) select (x,y)).Where(s=>Safe(s.x,s.y)).OrderByDescending(s=>kind==1&&plan.Fits(s.x*2-7,s.y*2-1,15,4)?1:0).ThenBy(_=>mobs.Next()).ToArray();
             if(trap && group.Traps is {Length:>0})
             {
                 var traps=group.Traps.OrderBy(t=>kind==1&&!Roller(t)?1:0).ThenBy(_=>mobs.Next()).ToArray();
@@ -166,7 +148,7 @@ internal sealed partial class DungeonDraft
             }
             if(patrol)
             {
-                var sites=new (int x,int y)[]{(18,12),(12,18),(18,18),(13,13),(9,16),(22,15),(15,14),(16,17),(14,16),(17,15),(15,19),(16,12),(13,11),(20,17),(16,23),(21,13),(21,20)};
+                var sites=(from y in Enumerable.Range(7,18) from x in Enumerable.Range(9,15) select (x,y)).ToArray();
                 var themed=group.Types.Where(theme.Contains).OrderBy(_=>mobs.Next()).ToArray();
                 var supporting=group.Types.Where(t=>!theme.Contains(t)).OrderBy(_=>mobs.Next()).ToArray();
                 var types=themed.Length>0?themed.Concat(supporting.Take(Math.Max(1,themed.Length/2))).ToArray():supporting;
