@@ -22,7 +22,6 @@ public sealed partial class MainWindow
             _seed=plan.LayoutSeed;
             _atlas=previous?._atlas??source?.Atlas??await GameEngine.Squares(plan.Dark?NightLook:_w.LookArea);
             _regionTiles=previous?._regionTiles??source?.Regions??await LoadRegionTiles();
-            if(plan.Geography.RegionalPieces>0)_masonry=previous?._masonry??await LoadMasonry();
             if(source!=null){source.Atlas=_atlas;source.Regions=_regionTiles;progress?.Invoke("Drawing ground");}
             _known=new();_propsOnMap=new();Existing=new();
             _workingGround=new int[_height,_width];_workingTop=new int[_height,_width];
@@ -166,10 +165,6 @@ public sealed partial class MainWindow
             plan.Reserve.UnionWith(plan.Bare);
             await Stage("Growing woodlands and shoreline plants…");
             _seed=plan.Geography.SceneryLock>0?plan.Geography.SceneryLock^(plan.Dark?0x576b1:0):plan.Seed;
-            HashSet<PixelPoint> regionalReservation=null;
-            if(plan.Geography.RegionalPieces>0){await Stage("Placing regional landmarks.");regionalReservation=GenerateWorldModules(plan);}
-            try
-            {
             if(trees>0 && plan.Geography.Crystals>0 && (!plan.Dark || !ClassicDark))WorldCrystals(plan,trees);
             for(int n=0;n<plan.Hubs.Length;n++)
             {
@@ -177,8 +172,6 @@ public sealed partial class MainWindow
                 if(plan.Dark)PopulateTwilight(plan,n,trees);else PopulateRegion(plan,n,trees);
             }
             DressVerge(plan,trees*plan.Geography.Verge/100);
-            }
-            finally{if(regionalReservation!=null)plan.Reserve.ExceptWith(regionalReservation);}
             _seed=plan.Seed;
         }
 

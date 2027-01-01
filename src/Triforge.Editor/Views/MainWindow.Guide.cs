@@ -106,7 +106,7 @@ public sealed partial class MainWindow
         new("Generate", "Worlds, dungeons and caves", "World creates connected outdoor maps. Dungeon and Cave make linked rooms.",
             "Choose World. Check which world is selected and whether the operation adds or replaces maps. Start small, change a setting and review the map boundaries and crossings in the preview.",
             "Record the seed and settings you like. Apply only after checking the target. A world change can affect several maps at once.",
-            "Regional construction in Terrain, Wilderness and Village uses the same Build pieces. Choose a region and density; in World use Scenery > Regional architecture & landmarks. Every placed module retains its footprint and is editable using Build.",
+            "Terrain and World generate natural landscapes. Use Build to place regional landmarks and tunnels where you want them. Existing construction remains editable in Build.",
             "For interiors, choose Dungeon or Cave. Review the entrance and route through the rooms. Check locks, enemies and treasure before creating them."),
         new("World", "Work with neighboring maps", "Keep your active map outlined while seeing the surrounding areas in context.",
             "Choose Neighbors: Full in the map toolbar (N toggles the view). Edges shows only connecting strips; Off returns to a single map. Fit frames the visible neighborhood. Zoom or pan across the artwork.",

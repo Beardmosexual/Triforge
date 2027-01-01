@@ -73,10 +73,10 @@ public sealed partial class MainWindow
 
         private void FinishGrowth(Landscape plan,bool replay)
         {
-            if(Studio){GenerateTerrainModules(plan);GrowLandscape(plan,replay);}
+            if(Studio)GrowLandscape(plan,replay);
             if(!Routing && !Cascades)return;
-            int tunnels=plan.Spans.Count(s=>s.Tunnel),bridges=plan.Spans.Count-tunnels;
-            RouteSummary=$"Bridges {bridges}   ·   Tunnels {tunnels}   ·   Falls {_fallCount}";
+            int bridges=plan.Spans.Count(s=>!s.Tunnel);
+            RouteSummary=$"Bridges {bridges}   ·   Falls {_fallCount}";
             if(Routing)
             {
                 var net=new WalkMap(this);
@@ -146,7 +146,6 @@ public sealed partial class MainWindow
                     var p=new PixelPoint(x,y);
                     // Frozen scenery is painted after roads, but its solid
                     // bases must already participate in route selection.
-                    if(held?.RegionalWalls.Contains(p)==true)continue;
                     if(held!=null && (held.Plants.GetValueOrDefault(p)??held.Stone.GetValueOrDefault(p))
                         is {Solid:true} or {Plant:4 or Flint or Bramble})continue;
                     var m=w.RouteMark(p);
@@ -258,6 +257,7 @@ public sealed partial class MainWindow
                         Enumerable.Range(-1,3).All(v=>Flat(At(u,v)) && Height(At(u,v))==level);
                     void Offer(int start,int end,bool tunnel,bool high)
                     {
+                        if(tunnel)return; // Tunnel mouths are authored in Build, never auto-cut.
                         if(start<1 || end>=extent-1 || end-start<4 || end-start>32)return;
                         var s=new SpanPlan(At(start),At(end),tunnel,high);
                         if(!net.Floor.Contains(At(start-1)) || !net.Floor.Contains(At(end+1)))return;
@@ -312,7 +312,7 @@ public sealed partial class MainWindow
                             while(e<extent-1 && e-i<=32 && !Flat(At(e)))e++;
                             if(PlateauAt(e,Height(p)))Offer(i,e,false,true);
                         }
-                        if(wet?Wet(RouteMark(At(i-1))):Height(At(i-1))>0)continue;
+                        if(high || Wet(RouteMark(At(i-1))))continue; // Only water spans; no automatic tunnels.
                         int right=i;
                         while(right<extent && right-i<=31 && (wet?Wet(RouteMark(At(right))):Height(At(right))>0))right++;
                         int left=i-1;
@@ -340,7 +340,7 @@ public sealed partial class MainWindow
             foreach(var (s,_,_) in ordered)
                 if(net.Root(s.A)!=net.Root(s.B) && Fits(s))Pick(s);
             int branches=Studio?Dial("Connections"):2;
-            foreach(bool tunnel in new[]{true,false})
+            foreach(bool tunnel in new[]{false})
             {
                 if(plan.Spans.Any(s=>s.Tunnel==tunnel))continue;
                 foreach(var (s,_,road) in ordered)

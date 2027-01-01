@@ -61,7 +61,6 @@ public sealed partial class MainWindow
         private void ApplyScenery(WorldGeography s,int density)
         {
             _worldStands.Value=s.Stands;
-            _regionalPieces.Value=s.RegionalPieces;
             _worldCrystals.Value=s.Crystals;
             _worldSpacing.Value=s.Spacing;
             _flowers.Value=s.Flowers;_brushDensity.Value=s.Underbrush;_bareGround.Value=s.BareGround;_clumping.Value=s.Clumping;

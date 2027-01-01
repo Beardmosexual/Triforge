@@ -22,7 +22,6 @@ public sealed partial class MainWindow
             _open?.Kind!=MapKind.Field || _worldBroken || !CanPaint || !GeneratorCommit.IsCompleted)return;
         if(_after || _typesView || _mirrorView){_state.Text="Return to the normal map view first.";return;}
         var w=Shapes=new ShapeWindow(this,true);
-        if(regional!=null){w.RegionalGeneration.SelectedItem=regional;w.RegionalAmount.Value=85;}
         var host=(Panel)Content;
         _generatorView=w.GeneratorView();
         _terrainTouched=false;
@@ -217,7 +216,6 @@ public sealed partial class MainWindow
             foreach(string name in Sections)
             {
                 scroll.Children.Add(Section(name));
-                if(name=="Geology")scroll.Children.Add(RegionalGenerationOptions(StudioChange));
             }
             var seedLock=new CheckBox{Content="Lock",FontSize=12,VerticalAlignment=VerticalAlignment.Center};
             WildSeed.ShowButtonSpinner=false;WildSeed.Width=95;

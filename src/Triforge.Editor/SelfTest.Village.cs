@@ -57,8 +57,8 @@ internal static partial class SelfTest
         }
         if(Environment.GetCommandLineArgs().Contains("--regional-generate"))
         {
-            Open();d.RegionalGeneration.SelectedItem="Village";d.RegionalAmount.Value=80;Ready();
-            Check(d.Output.Values.Any(m=>m.Piece?.Type==33),"Village generator styles its planned streets with Build pieces");
+            Open();Ready();
+            Check(d.Output.Values.All(m=>m.Piece==null),"Village generator leaves regional pieces to Build");
             Check(d.Output.Values.Any(m=>m.Design!=null) && d.HomeLots.Count>0,"Regional style retains generated linked houses");
             Connected(new());Picture("regional-village");Commit();
             Check(w.Save(),"Save regional settlement");
