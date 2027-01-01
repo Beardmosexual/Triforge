@@ -117,7 +117,16 @@ public sealed partial class MainWindow
             Seed.ValueChanged+=(_,_)=>{if(!_mute)Generate();};
             if(!cave && !extend)KeyTools(left);
             left.Children.Add(Head("Inside the rooms"));
-            Meter("Details",64,0,100);Meter("Enemies",0,0,100);Meter("Treasure",0,0,100);
+            Meter("Details",64,0,100);Meter("Enemies",cave?0:45,0,100);Meter("Treasure",cave?0:25,0,100);
+            if(!cave)
+            {
+                left.Children.Add(Head("Challenges & carving"));
+                Meter("Carving",65,0,100);Meter("Pits",45,0,100);Meter("Spikes",35,0,100);Meter("Traps",45,0,100);
+                ToolTip.SetTip(Sliders["Carving"],"Vary the shapes of mixed-hall interiors, with irregular native walls and piers.");
+                ToolTip.SetTip(Sliders["Pits"],"Scatter native damage-and-return pits off the required paths.");
+                ToolTip.SetTip(Sliders["Spikes"],"Place real damaging floor spikes in clear pockets.");
+                ToolTip.SetTip(Sliders["Traps"],"Place bank-compatible native spike blocks, large spikes and rollers. Entrances, stairs and rest rooms stay safe.");
+            }
             if(cave)ToolTip.SetTip(Sliders["Details"],"Grow cave formations and shallow pools to match the theme. Zero leaves bare rock.");
             else ToolTip.SetTip(Sliders["Details"],"Dress the walls, set floor patterns and group furnishings around the aisles. Zero keeps the room bare.");
             left.Children.Add(Loot);
@@ -244,7 +253,8 @@ public sealed partial class MainWindow
             _request++;
             Board.Plan=Plan;UndoButton.IsEnabled=_history.Count>0;
             if(!Plan.Rooms.Contains(Board.Selected))Board.Selected=Plan.Start;
-            var settings=new DungeonDraft.Settings(KeyValue,Dial("Details"),Dial("Enemies"),Dial("Treasure"),Loot.SelectedIndex,Style.SelectedIndex);
+            var settings=new DungeonDraft.Settings(KeyValue,Dial("Details"),Dial("Enemies"),Dial("Treasure"),Loot.SelectedIndex,Style.SelectedIndex,
+                Cave?0:Dial("Carving"),Cave?0:Dial("Pits"),Cave?0:Dial("Spikes"),Cave?0:Dial("Traps"));
             PreviewFloors(settings);
             if(_extend)
             {
@@ -264,13 +274,17 @@ public sealed partial class MainWindow
             int doors=room.Shape.Doors.Sum(l=>l.Count);
             _info.Text=(doors==1?"1 door":$"{doors} doors")+(prize==null?"":"   ·   "+prize)+
                 (room.Guards.Count==0?"":"\n"+string.Join(", ",room.Guards.GroupBy(g=>g.Type).Select(g=>$"{g.Count()} × {System.Text.RegularExpressions.Regex.Replace(((SpriteId)g.Key).ToString(), "([a-z])([A-Z])", "$1 $2")}")));
-            if(!Cave)ShowKeyInfo(room);
-            _totals.Text=$"{Plan.Rooms.Count} rooms, {Plan.Doors.Count} links, {Chambers.Values.Sum(r=>r.Guards.Count)} enemies, {Chambers.Values.Sum(r=>r.Loot.Count())} chests";
+            if(!Cave)
+            {
+                if(room.PitCount+room.SpikeCount+room.TrapCount>0)_info.Text+=$"\nPits {room.PitCount} · Spike patches {room.SpikeCount} · Traps {room.TrapCount}";
+                ShowKeyInfo(room);
+            }
+            _totals.Text=$"{Plan.Rooms.Count} rooms, {Plan.Doors.Count} links, {Chambers.Values.Sum(r=>r.Guards.Count-r.TrapCount)} enemies, {Chambers.Values.Sum(r=>r.TrapCount)} traps, {Chambers.Values.Sum(r=>r.Loot.Count())} chests";
             int lost=Plan.Rooms.Count-Plan.Distances().Count;
             bool alone=Plan.Rooms.Count==1;
             string error=string.IsNullOrWhiteSpace(PlaceName.Text)?"Give this place a name.":lost>0?$"{lost} rooms are cut off. Draw a link or choose Refine.":
                 alone && (!Cave || _extend || Count>1)?"Draw from the starting room or choose Generate to fill the floor.":
-                _patrols.Count==0 && (Dial("Enemies")>0 || Plan.Roles.ContainsValue(DungeonDraft.Purpose.Guard))?
+                !_patrols.Any(g=>g.Types.Length>0) && (Dial("Enemies")>0 || Plan.Roles.ContainsValue(DungeonDraft.Purpose.Guard))?
                     "No compatible enemies found. Set Enemies to zero and remove guard assignments.":null;
             error??=FloorProblem()??KeyRoute.Error;
             ApplyButton.IsEnabled=error==null;_warning.Foreground=error==null?Ui.Muted:Ui.Bad;
