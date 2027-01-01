@@ -376,10 +376,23 @@ public sealed class UiPainter
     internal void Clouds(Rectangle r, bool night, float opacity = 1)
     {
         int px = Math.Max(2, 2 * Px - 1);
+        if (UiStyle.Effects)
+        {
+            _sb.End();
+            int dot = UiStyle.Style == Engine.Settings.MenuStyle.Forest ? Math.Max(1, px * 2 / 3) : px;   // (leaves need finer ones)
+            var living = UiEffects.Picture(_gd, _sb, r, dot, Width, Height, Time);
+            Begin(BlendState.AlphaBlend, SamplerState.PointClamp);
+            if (living != null)
+                Put(living, new Rectangle(r.X, r.Y, living.Width * dot, living.Height * dot), new Rectangle(0, 0, living.Width, living.Height), Color.White * (Alpha * opacity));
+            _sb.End();
+            Begin();
+            if (living != null)
+                return;
+        }
         Tiled(UiStyle.Clouds(night, px), r, 0, opacity);
-        // (it drifts by whole pixels of the screen, once around in a minute and a half)
+        // (it drifts by whole pixels of the screen, once around in half a minute)
         if (UiStyle.Drift(night, px) is { } drift)
-            Tiled(drift, r, (int)(Time / 90 % 1 * drift.Width), opacity);
+            Tiled(drift, r, (int)(Time / 32 % 1 * drift.Width), opacity);
     }
 
     // A picture over and over in a box, that far to the left.

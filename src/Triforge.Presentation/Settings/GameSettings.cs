@@ -141,7 +141,7 @@ internal static class GameSettings
         ("VIDEO", "The screen", new[] { "Fullscreen", "WindowSize", "Orientation", "SecondScreen", "SwapScreens", "HudOnPanel", "FillScreen", "RenderLines", "FpsLimit", "MotionSmoothing", "VSync" }),
         ("VIDEO", "How much you see", new[] { "ExtendedAspectRatio", "ExtendY", "WideCamera", "ConsoleEnemies" }),
         ("VIDEO", "The picture", new[] { "Filter", "ScreenEffect", "Brightness", "LinkHairColor", "LinkClothes" }),
-        ("VIDEO", "The HUD and the menus", new[] { "HudShown", "HudStyle", "HudSize", "LargeNumbers", "HeartColor", "HudAtEdges", "HudLayout", "MenuStyle", "MovingMenus", "MenuLetters", "MenuTextSize" }),
+        ("VIDEO", "The HUD and the menus", new[] { "HudShown", "HudStyle", "HudSize", "LargeNumbers", "HeartColor", "HudAtEdges", "HudLayout", "MenuStyle", "MovingMenus", "MenuEffects", "MenuLetters", "MenuTextSize" }),
         ("VIDEO", "Counters", new[] { "ShowPlayTime", "ShowFps", "ShowUps" }),
         ("HD EFFECTS", "The map", new[] { "WorldMap", "MapNames", "EnhancedMode7" }),
         ("HD EFFECTS", "Water", new[] { "EnhWater", "EnhWaterSurface", "EnhWaterStyle", "EnhWaterFoam", "EnhWaterMist", "EnhReflections",
@@ -360,6 +360,16 @@ internal static class GameSettings
         return s;
     }
 
+    private static Setting MenuEffects()
+    {
+        var s = Toggle("VIDEO", "MenuEffects", "Additional effects in cards", () => G.Display.MenuEffects ?? DisplaySettings.MenuEffectsAnswered, v => G.Display.MenuEffects = v,
+            "What lives in the moving backgrounds of the menus: twinkling stars in Night sky, distant lightning in Dark World, fireflies in Forest. It needs Moving backgrounds.", original: -1);
+        s.IsDependent = true;
+        s.Applies = () => G.Display.MenuStyleNow != MenuStyle.Classic && G.Display.MovingMenusNow;
+        s.Needs = () => G.Display.MenuStyleNow != MenuStyle.Classic ? EngineTexts.OptionsNeedsLine.Format(EngineTexts.Label(All.Find(x => x.Key == "MovingMenus"))) : EngineTexts.OptionsNeedsNewMenus;
+        return s;
+    }
+
     private static Setting Pick<T>(string tab, string key, string label, string[] choices, T[] values, Func<T> get,
                                    Action<T> set, string help, int original = -1) => new Setting
     {
@@ -538,6 +548,7 @@ internal static class GameSettings
             () => G.Display.MenuStyleNow, v => G.Display.MenuStyle = v,
             "How the engine's menus look: the pause menu, the options, the achievements and the mods' pages. Night sky, Dark World and Forest each have their own frames and backgrounds. Classic: flat browns."),
         MovingMenus(),
+        MenuEffects(),
         MenuLetters(),
         Pick("VIDEO", "MenuTextSize", "Menu text size", new[] { "Normal", "Large", "Larger" }, new[] { 100, 115, 130 },
             () => G.Display.MenuTextSize >= 130 ? 130 : G.Display.MenuTextSize >= 115 ? 115 : 100, v => G.Display.MenuTextSize = v,

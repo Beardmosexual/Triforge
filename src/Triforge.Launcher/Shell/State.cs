@@ -59,7 +59,7 @@ internal static class State
         catch (IOException) { }
         return new
         {
-            whilePlaying = s.WhilePlaying, copyBeforeGame = s.CopyBeforeGame, copiesKept = s.CopiesKept, startPage = s.StartPage, reduceMotion = s.ReduceMotion, style = s.StyleNow, moving = s.Moves, scene = GameData.TitleScene != null, movingChosen = s.Moving != null, letters = s.Letters, asksLook = s.AsksLook,
+            whilePlaying = s.WhilePlaying, copyBeforeGame = s.CopyBeforeGame, copiesKept = s.CopiesKept, startPage = s.StartPage, reduceMotion = s.ReduceMotion, style = s.StyleNow, moving = s.Moves, cardEffects = s.Effects, scene = GameData.TitleScene != null, movingChosen = s.Moving != null, letters = s.Letters, asksLook = s.AsksLook,
             copiesChoices = LauncherSettings.CopiesChoices,
             version = News.OwnVersion, trial = News.Trial, updated = ProgramUpdate.JustDone, updateTold = LauncherSettings.Current.UpdateTold,
             system = GameSystem.Current.Name, tv = GameSystem.Current.IsTv,

@@ -482,6 +482,7 @@ internal sealed class Bridge
                     case "reduceMotion": s.ReduceMotion = v!.GetValue<bool>(); break;
                     case "style": s.Style = v!.GetValue<string>(); s.StyleChosen = true; break;
                     case "moving": s.Moving = v!.GetValue<bool>(); break;
+                    case "cardEffects": s.CardEffects = v!.GetValue<bool>(); break;
                     case "letters": s.Letters = v!.GetValue<string>(); break;
                     case "updateTold": s.UpdateTold = v!.GetValue<string>(); break;
                     default: throw new InvalidOperationException($"Unknown setting: {key}");

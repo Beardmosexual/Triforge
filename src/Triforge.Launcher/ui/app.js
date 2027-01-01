@@ -1892,6 +1892,7 @@ function launcherSettings() {
       <div class="panel looks"><h3 class="sec" aria-level="2">Look</h3>
         ${choiceRow('Style', "The launcher's. The game's menus have their own, in its options.", 'style', LOOKS)}
         ${['classic', 'light'].includes(L.style) ? '' : toggleRow('Moving backgrounds', "Behind the home page and in the cards. Off is lighter for a weak computer.", 'moving')}
+        ${['classic', 'light'].includes(L.style) || !L.moving ? '' : toggleRow('Additional effects in cards', 'Twinkling stars, distant lightning or fireflies, each with its style.', 'cardEffects')}
         ${['classic', 'light'].includes(L.style) ? '' : choiceRow('Letters', "The game's are read from your own ROM, once you have added it.", 'letters', LETTERS)}</div>
       <div class="panel"><h3 class="sec" aria-level="2">RetroAchievements</h3>
         ${L.retro ? retroAccount() : `<div class="lrow"><div><div class="lt">${L.retroAgain ? 'Log in again' : 'Not logged in'}</div><small>Your account on retroachievements.org.</small></div><button class="btn" data-act="retroLogin">Log in…</button></div>`}
@@ -1938,6 +1939,7 @@ function applyLook() {
   has.toggle('new', fresh);
   for (const [look] of LOOKS) has.toggle(look, (fresh || light) && L.style === look);
   has.toggle('moves', fresh && !!L.moving);
+  has.toggle('effects', fresh && !!L.cardEffects);
   has.toggle('plain', fresh && L.letters === 'plain');
   has.toggle('gameletters', fresh && L.letters === 'game' && gameLetters === true);
   has.toggle('home-on', fresh && S.page === 'home' && !firstRun());
@@ -2000,8 +2002,8 @@ async function askLook() {
 // The layers that drift in the cards (new.css, .drift), put in after each drawing; they go on where they were.
 function drifts(root) {
   if (!document.documentElement.classList.contains('moves')) return;
-  const at = -(performance.now() / 1000 % 90) + 's';
-  [...root.querySelectorAll('.panel, .home .profiles, .dlg')].slice(0, 24).forEach(p => {
+  const at = -(performance.now() / 1000 % 32) + 's';
+  [...root.querySelectorAll('.panel, .pf-bar, .home .profiles, .dlg')].slice(0, 24).forEach(p => {
     if (p.lastElementChild?.className === 'drift') return;
     const d = document.createElement('span');
     d.className = 'drift';
@@ -2010,6 +2012,7 @@ function drifts(root) {
     d.style.setProperty('--at', at);
     p.append(d);
   });
+  window.cardEffects?.();   // (ui/effects.js)
 }
 async function loadGameLetters() {
   gameLetters = false;

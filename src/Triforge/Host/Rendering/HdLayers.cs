@@ -18,7 +18,6 @@ public sealed class HdLayers
 {
     private readonly GraphicsDevice _gd;
     private readonly HdPrep _prep;
-    private Texture2D _noiseTexture;
     private float _flash, _stormFlash;
     private uint _frame;         // the picture's
     private double _cloudTime;   // the clouds' clock (Presentation.Hd.SkyFx.Wind scales it), one step per game frame
@@ -194,15 +193,7 @@ public sealed class HdLayers
 
     // Waves and clouds shared by the Water and Atmosphere passes and the world map (Hd.EnhNoise), made the first time
     // it is needed.
-    public Texture2D NoiseTexture()
-    {
-        if (_noiseTexture == null)
-        {
-            _noiseTexture = new Texture2D(_gd, EnhNoise.Size, EnhNoise.Size, false, SurfaceFormat.Color);
-            _noiseTexture.SetData(EnhNoise.Build());
-        }
-        return _noiseTexture;
-    }
+    public Texture2D NoiseTexture() => EnhNoise.Texture(_gd);
 
     // A picture that has no HUD (its map cannot be made: HdPrep).
     private Texture2D NoHud()
