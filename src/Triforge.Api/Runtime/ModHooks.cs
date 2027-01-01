@@ -230,6 +230,14 @@ internal static partial class ModHooks
             if (EventHub.Instance.World.PegPounded.HasHandlers)
                 EventHub.Instance.World.PegPounded.Raise(new PegArgs(x, y));
         };
+        ModHost.Events.Lifting = (x, y, kind, gloves, can) =>
+        {
+            if (!EventHub.Instance.Player.Lifting.HasHandlers)
+                return can;
+            var args = new LiftingArgs(x, y, kind, gloves, can);
+            EventHub.Instance.Player.Lifting.Raise(args);
+            return args.CanLift;
+        };
         ModHost.Events.TorchChanged = (x, y, lit) =>
         {
             if (EventHub.Instance.World.TorchChanged.HasHandlers)

@@ -140,7 +140,7 @@ The game's things have names, never bare numbers: each enum is a list of them. [
 | [TileBehavior](TileBehavior) | 9 | How the game treats a tile (its tile attribute): Link, enemies and shots all follow it. |
 | [TiledLayerKind](TiledLayerKind) | 3 | What a layer of a Tiled map holds. |
 | [TileLayer](TileLayer) | 4 | The game's layer a mod's tile picture goes on (see [TileRegistry.SetPicture](TileRegistry)). |
-| [ToolWork](ToolWork) | 16 | What a [Tool](Tool) can do. Put together as you like: `ToolWork.Pegs \| ToolWork.Dig`. |
+| [ToolWork](ToolWork) | 17 | What a [Tool](Tool) can do. Put together as you like: `ToolWork.Pegs \| ToolWork.Dig`. |
 | [TransportEventKind](TransportEventKind) | 3 | What happened on a transport: a connection opened or closed, a frame of bytes arrived. |
 | [TrapKind](TrapKind) | 27 | What one of the game's traps does ([Trap](Trap)). Its enemies, balls and tiles are sprites like any other. |
 | [UiTextSize](UiTextSize) | 4 | Size of text: the help and details, the lists, the titles. |

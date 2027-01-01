@@ -263,6 +263,7 @@ public sealed class OriginalGame : IItemRules, IItemFlow, IEnemyRules, IPlayerHo
     public void OnTerrainBroken(int kind, int x, int y) { }
     public void OnGroundDug(int x, int y) { }
     public void OnPegPounded(int x, int y) { }
+    public bool OnLifting(int x, int y, int kind, int gloves, bool can) => can;
     public void OnTorchChanged(int x, int y, bool lit) { }
     public void OnBonk() { }
     public void OnStateLoaded(string file) { }
