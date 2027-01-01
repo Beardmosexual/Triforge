@@ -57,6 +57,7 @@ internal static class Assets
             .Replace("<script src=\"mock.js\" onerror=\"this.remove()\"></script>", "")
             .Replace("<script src=\"app.js\"></script>", "<script>\n" + Text("app.js").Replace("</script", "<\\/script") + "\n</script>")
             .Replace("<script src=\"scene.js\"></script>", phone ? "" : "<script>\n" + Text("scene.js").Replace("</script", "<\\/script") + "\n</script>")
+            .Replace("<script src=\"effects.js\"></script>", "<script>\n" + Text("effects.js").Replace("</script", "<\\/script") + "\n</script>")
             .Replace("<script src=\"pad.js\"></script>", phone ? "" : "<script>\n" + Text("pad.js").Replace("</script", "<\\/script") + "\n</script>")
             .Replace("__LOGO__", logo);
     }

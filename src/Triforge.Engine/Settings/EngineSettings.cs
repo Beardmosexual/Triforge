@@ -110,6 +110,13 @@ public sealed class DisplaySettings
     /// <summary>Whether they move.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public bool MovingMenusNow => MovingMenus ?? MovingMenusAnswered;
+    /// <summary>What lives in the moving backgrounds (stars, lightning, fireflies), once chosen in this profile's options; null: as in the launcher.</summary>
+    public bool? MenuEffects { get; set; }
+    /// <summary>Whether it does in the launcher (--menu-effects).</summary>
+    public static bool MenuEffectsAnswered { get; set; } = !OperatingSystem.IsAndroid();
+    /// <summary>Whether it is there: only where the backgrounds move.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool MenuEffectsNow => MovingMenusNow && (MenuEffects ?? MenuEffectsAnswered);
     /// <summary>The letters they are written with (the new look's only).</summary>
     public MenuLetters MenuLetters { get; set; }
     /// <summary>A phone or a tablet: which way the game is played on it.</summary>
