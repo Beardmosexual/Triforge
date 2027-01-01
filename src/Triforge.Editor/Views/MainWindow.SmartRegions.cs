@@ -69,7 +69,7 @@ public sealed partial class MainWindow
             // Preserve full carved columns and turrets. Insert complete
             // native motifs between the original panels, instead of slicing
             // pillars into half pieces when the desired width is odd.
-            if(width>r.W && (s.Center>0 || r.Name=="Smart Hera upper storey"))
+            if(width>r.W && r.Name is ("Smart Eastern Palace frontage" or "Smart Tower of Hera frontage" or "Smart Hera upper storey"))
             {
                 int extra=width-r.W,left=extra/2,right=extra-left;
                 int a=r.Name=="Smart Eastern Palace frontage"?3:r.Name=="Smart Hera upper storey"?5:6;

@@ -523,7 +523,9 @@ public sealed partial class MainWindow
             DiscardDraft=ActionButton("Discard draft",ClearDraftContents);DiscardDraft.Name="DiscardDraft";
             _placementFix=ActionButton("Clear obstructions and retry",()=>{ClearSite.IsChecked=true;Refresh();});_placementFix.IsVisible=false;
             tools.Children.Remove(_note);tools.Children.Remove(_help);
-            _libraryNotes=new StackPanel{Spacing=3,Children={_note,_help,_commitHint}};
+            _libraryNotes=new StackPanel{Spacing=3};
+            _libraryNotes.Children.Add(_note);
+            if(!BuildWorkspace){_libraryNotes.Children.Add(_help);_libraryNotes.Children.Add(_commitHint);}
             _libraryCount=new ScrollViewer{Content=_count,MaxHeight=96,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
             var footer=new StackPanel{Spacing=5,Children={_placementFix,_libraryNotes,_libraryCount}};
             footer.Margin=new Thickness(0,8,0,0);

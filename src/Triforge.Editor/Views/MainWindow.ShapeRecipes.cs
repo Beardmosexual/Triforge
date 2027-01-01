@@ -88,7 +88,7 @@ public sealed partial class MainWindow
             // Vanilla pieces are offered only in their own native art bank.
             // This avoids stamping a foreign palette or introducing custom tiles.
             if(NativeBuild)
-                foreach(var r in RegionalParts.Where(r=>r.Bank==area && r.Mode is not ("keep" or "wallnet" or "cloud" or "pit" or "smart" or "smartground")))
+                foreach(var r in RegionalParts.Where(r=>r.Bank==area && r.Mode is not ("keep" or "wallnet" or "cloud" or "pit") && r.IDs.Length>=r.W*r.H))
                 {
                     var piece=new int[r.H,r.W];
                     for(int y=0;y<r.H;y++)for(int x=0;x<r.W;x++)piece[y,x]=r.IDs[y*r.W+x];

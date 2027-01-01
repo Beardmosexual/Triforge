@@ -62,6 +62,74 @@ internal static partial class SelfTest
         void SnapAs(string name){Wait();Snap(d,Path.Combine(folder,name+".png"));}
         bool Same(int[,] a,int[,] b)=>a.Cast<int>().SequenceEqual(b.Cast<int>());
         var lower=(int[,])w.OpenTiles.Clone();var upper=(int[,])w.OpenUpper.Clone();var marks=w.DecorModel.ToJson();
+        if(Environment.GetCommandLineArgs().Contains("--native-prefabs"))
+        {
+            void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(w.BuildMode);Wait();d=w.Shapes;Pump(d.SamplesReady);Wait();
+            Check(d.Catalog[0].IsEffectivelyVisible && d.Catalog[2].IsEffectivelyVisible &&
+                !d.Catalog[13].IsEffectivelyVisible,"Native prefab library opens first");
+            d.BuildSearch.Text="sanctuary";Wait();
+            Check(d.Catalog[3].IsEffectivelyVisible&&!d.Catalog[0].IsEffectivelyVisible,"Search filters prefabs");
+            d.BuildSearch.Text="";d.BuildRegionPicker.SelectedItem="Castle";Wait();
+            Check(d.Catalog[2].IsEffectivelyVisible&&!d.Catalog[0].IsEffectivelyVisible,"Region filter also applies to prefabs");
+            d.BuildRegionPicker.SelectedItem="All regions";Wait();
+            var grid=w.MapGrid;
+            void Drag(int x,int y,int a,int b)
+            {
+                grid.TestPress(new(x,y),false);grid.TestDrag(new(a,b));grid.TestRelease(new(a,b));Pump(d.Pending);
+            }
+            void Place(int k,int x,int y,int a,int b){Click(d.Catalog[k]);Wait();Drag(x,y,a,b);}
+            void Clear(){Click(d.DiscardDraft);Pump(d.Pending);}
+            void Match(int kind,int bank,int sx,int sy,int x,int y,int depth,int width,int roof)
+            {
+                Click(d.Catalog[kind]);d.RoofChoice.SelectedIndex=roof;Wait();Drag(x,y,x,y);
+                var src=GameEngine.Run(()=>{
+                    var area=GameEngine.AreaMap(bank);
+                    return (Game.Graphics.TilePixels((AreaId)bank,52,false)[0],
+                        Enumerable.Range(0,width*(depth+1)).Select(i=>Game.Graphics.TilePixels((AreaId)bank,area[sy+i/width,sx+i%width],false)).ToArray());
+                });
+                Pump(src);var (grass,original)=src.Result;
+                int left=x-width/2,top=y-depth,diff=0;
+                for(int i=0;i<width*depth;i++)
+                {
+                    var m=d.Output[new(left+i%width,top+i/width)];
+                    var tile=d.TerrainPictures[m.Crown].Select(c=>c==0?grass:c).ToArray();
+                    diff+=tile.Where((c,j)=>c!=original[i][j]).Count();
+                }
+                Check(diff==0,$"Native prefab {kind}, roof {roof} matches original body pixels ({diff} differences)");
+                Clear();
+            }
+            Match(0,24,10,19,6,8,5,6,1);
+            Match(0,24,37,37,6,8,5,6,2);
+            Match(1,24,49,36,6,8,5,6,2);
+            Match(8,34,11,4,6,8,5,6,3);
+            Place(0,2,2,11,8);
+            Check(d.Output.Values.Count(m=>m.Design?.Kind==0)==10*7+2,"Drag makes a ten-wide seven-deep native house");
+            Place(1,18,2,26,8);
+            Check(Count()==2,"Two independently sized native buildings");
+            Click(d.EditBuildTab);Wait();Click(d.ResizePrefabButton);Wait();Drag(3,2,14,9);
+            var a=d.Output.Where(m=>m.Value.Design?.Kind==0).ToArray();
+            Check(a.Length==12*8+2 && a.Count(p=>p.Key.Y==p.Value.Foot)==2,"Resize changes width/depth, preserving a two-tile door");
+            Check(a.Where(p=>p.Key.Y==p.Value.Foot).Select(p=>p.Key.X).Order().SequenceEqual(new[]{6,7}),"Resize preserves doorstep coordinates");
+            d.UndoMask();Pump(d.Pending);Check(d.Output.Values.Count(m=>m.Design?.Kind==0)==72,"Undo resize restores footprint");
+            Click(d.PrefabTab);Wait();w.FitMap();Wait();Snap(w,Path.Combine(folder,"prefab-house.png"));
+            Clear();
+            Place(2,2,2,27,10);Check(Count()==1 && d.Output.Values.Count(m=>m.Design?.Kind==2)==26*9+2,"Native castle stretches to large footprint");
+            w.FitMap();Wait();Snap(w,Path.Combine(folder,"prefab-castle.png"));Clear();
+            Place(3,3,2,22,9);Check(Count()==1 && d.Output.Values.Count(m=>m.Design?.Kind==3)==20*8+2,"Native sanctuary stretches");
+            w.FitMap();Wait();Snap(w,Path.Combine(folder,"prefab-temple.png"));
+
+            Clear();
+            int cottage=d.Catalog.Single(k=>(string)k.Value.Tag=="Lakeside cottage").Key;
+            Place(cottage,2,2,13,9);
+            Check(d.Output.Values.Count(m=>m.Piece?.Type==cottage)==12*8,"Lakeside regional prefab resizes both axes");
+            Clear();Place(3,3,2,22,9);
+            Click(d.ApplyButton);Pump(w.PaintCommit);Wait();Check(w.Save(),"Save native prefab");
+            var copy=new MainWindow(new GameDataChoice("Prefab test","",assets)){Width=1400,Height=860};
+            copy.Show();Pump(copy.Ready);Pump(copy.Open(copy.OpenNode));Wait();
+            Check(Same(copy.OpenUpper,w.OpenUpper)&&copy.DecorModel.ToJson()==w.DecorModel.ToJson(),"Reopen native prefab and editable metadata");
+            return;
+        }
         if(Environment.GetCommandLineArgs().Contains("--smart-regions"))
         {
             void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
