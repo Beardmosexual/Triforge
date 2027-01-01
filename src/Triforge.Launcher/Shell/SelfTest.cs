@@ -45,6 +45,7 @@ internal static class SelfTest
                 if (File.Exists(ownDat))
                     Check("its data: the game's own zelda3_assets.dat, byte for byte", File.ReadAllBytes(e.DataPath).AsSpan().SequenceEqual(File.ReadAllBytes(ownDat)));
                 Check("the ROM listed", GameData.Find(e.Sha1) != null);
+                Check("its letters as fonts, for the launcher's own (GameLetters)", GameLetters.Read() != null);
                 Check("the USA data: its tables beside it (its name screen's bank)", File.Exists(Path.Combine(e.Folder, Triforge.RomData.GameDataBuilder.TablesFileName)));
             }
             if (GameData.Find(Triforge.RomData.RomVersions.UsaSha1) is { Edited: false } u && File.Exists(u.RomPath))

@@ -412,9 +412,10 @@ internal sealed class ReplayControls : UiScreen
 
     private static void Button(UiPainter p, Rectangle r, string label, bool focused, bool on)
     {
-        p.Fill(r, on ? UiTheme.Gold : UiTheme.Row);
+        if (on) p.Chosen(r, ring: false);
+        else p.Fill(r, UiTheme.Row);
         if (focused)
             p.Ringed(r);
-        p.TextCentered(label, r.Center.X, r.Y + (r.Height - p.LineHeight(UiTextSize.Small)) / 2, on ? UiTheme.ChosenText : UiTheme.Text, UiTextSize.Small);
+        p.TextCentered(label, r.Center.X, r.Y + (r.Height - p.LineHeight(UiTextSize.Small)) / 2, on ? UiTheme.ChosenInk : UiTheme.Text, UiTextSize.Small);
     }
 }

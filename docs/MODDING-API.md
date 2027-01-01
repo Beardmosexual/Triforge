@@ -1545,6 +1545,7 @@ pixels), `GameScale`; `Background(opacity)`,
 `LineHeight`, `Paragraph` (wrapped), `Wrap`, `Ellipsis`, `Key`, `Hints((key, what)...)`, `Image(ModImage, frame,
 rect)`, `Pixels(w, h, uint[] rgba, rect)` (sharp pixels). `UiTheme`: the colors (`Gold Teal Text Dim Faint Ok Bad
 Warn Panel PanelLine Selection BarBack Top Bottom`), fonts, logo. Colors are premultiplied (use `color * alpha`).
+The colors follow the menu style the player chose (Video, Menu style: New or Classic): read them as you draw, never keep a copy.
 Example: mods/LinkSpriteSwap/SpriteScreen.cs (a list of hundreds of sprites, a large animated preview).
 
 **3. A retro screen** in the game's pixels and letters (`ModScreen`), drawn over the dimmed game picture:

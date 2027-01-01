@@ -155,6 +155,7 @@ public sealed class TriforgeEngine : Game
     /// <summary>The options menu changed a setting: picture shape, render flags, features, window size, fullscreen.</summary>
     private void ApplyLiveSettings()
     {
+        Presentation.Ui.UiStyle.Apply();
         GameStartup.ApplyPictureShape(Config.Instance);
         _display.SetPictureSize(Config.Instance);
         _runner.ApplySettings();

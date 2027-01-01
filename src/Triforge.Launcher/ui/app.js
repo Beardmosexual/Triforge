@@ -232,6 +232,18 @@ function clipOf(profile, scene) {
     }).catch(() => null));
   return CLIPS.get(key);
 }
+// Where the picture is in a clip's frame: without the black around a game that was not shown as wide as its window.
+function pictureIn(img) {
+  const w = img.naturalWidth, h = img.naturalHeight, c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
+  c.drawImage(img, 0, 0);
+  const d = c.getImageData(0, 0, w, h).data;
+  let left = w, top = h, right = -1, bottom = -1;
+  for (let y = 0, at = 0; y < h; y++)
+    for (let x = 0; x < w; x++, at += 4)
+      if (d[at] + d[at + 1] + d[at + 2] > 60) { if (x < left) left = x; if (x > right) right = x; if (y < top) top = y; bottom = y; }
+  const wide = right - left + 1, tall = bottom - top + 1;
+  return wide < w / 3 || tall < h / 3 ? [0, 0, w, h] : [left, top, wide, tall];   // (a dark place: all of it)
+}
 const playing = new Set();
 function mountClips(root = document) {
   const waits = [];
@@ -247,10 +259,16 @@ function mountClips(root = document) {
     if (!cv.isConnected) { playing.delete(cv); continue; }
     const { fps, imgs } = cv.clipData, n = imgs.length;
     if (!n) continue;
-    const calm = document.body.classList.contains('calm');
+    const root = document.documentElement.classList, calm = document.body.classList.contains('calm') || root.contains('playing');
     const i = calm ? 0 : Math.max(0, Math.floor((now - cv.t0) / 1000 * fps)) % n;   // to its end, then from its start again
     if (cv.last === i && cv.width) continue;
     cv.last = i;
+    if (root.contains('home-on') && cv.closest('.home .hero')) {   // (behind the whole page: at its own size, new.css enlarges it)
+      const [x, y, w, h] = cv.clipData.box ||= pictureIn(imgs[0]);
+      if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+      cv.getContext('2d').drawImage(imgs[i], -x, -y);
+      continue;
+    }
     const w = cv.clientWidth, h = cv.clientHeight, dpr = window.devicePixelRatio || 1;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const img = imgs[i], ctx = cv.getContext('2d');
@@ -322,6 +340,7 @@ function ask({ title, text = '', html = '', buttons = ['OK'], main = -1, danger 
     bg.addEventListener('click', e => { const b = e.target.closest('[data-b]'); if (b) done(+b.dataset.b); });
     document.addEventListener('keydown', key, true);
     document.body.appendChild(bg);
+    drifts(bg);
     release = modal(bg);
     const input = bg.querySelector('input[type=text]:not([readonly]),textarea:not([readonly])'); (input || bg.querySelector(`[data-b="${main}"]`) || bg.querySelector('button'))?.focus();
     if (input && input.select) input.select();
@@ -876,6 +895,7 @@ async function onbStart(args, profile = bareProfile()) {
   S.onbOpen = false;
   if (first) S.page = 'home';
   setState(state);
+  if (first) await askLook();   // (the very next thing: the player's look, before anything else is said)
   const shown = name || r.name;
   const put = (S.data.roms.find(x => x.sha1 === r.sha1) || {}).patch;
   await ask({ title: 'Ready to play', wide: true, buttons: ["Let's go"], main: 0,
@@ -899,6 +919,7 @@ async function patchAdded(r, profile, name, was) {
   if (first) S.page = 'home';
   if (S.page === 'profile' && S.profile === profile && !r.hack && !onPhone()) { S.ptab = 'patches'; place(`profile/${profile}/patches`); }
   setState(state);
+  if (first) await askLook();
   if (r.clash) return patchClash(profile, Object.assign(r.clash, { name: r.name }));
   const p = profileById(profile), its = p && p.patches.find(i => i.id === r.id);
   if (r.existed) { toast(T(`✓ “${r.name}” is on.`)); return true; }
@@ -981,6 +1002,7 @@ const MENU = [['home', 'Home', I.home], ['profiles', 'Profiles', I.profiles], ['
 
 function render() {
   if (barHeld) { renderAfter = true; return; }
+  applyLook();
   const app = document.getElementById('app');
   const scroll = document.querySelector('.main')?.scrollTop || 0;
   // the control that has the keyboard keeps it when the page is drawn again
@@ -999,6 +1021,7 @@ function render() {
   app.querySelectorAll('button svg, [role=button] svg, nav svg').forEach(e => e.setAttribute('aria-hidden', 'true'));
   const main = document.querySelector('.main');
   if (main && (S.keepScroll || phone)) main.scrollTop = scroll;   // (a phone's page moves only when another opens: phShow)
+  drifts(app);
   mountClips(app);
   S.keepScroll = false;
   if (focused && !app.contains(document.activeElement)) refocus(focused);
@@ -1404,7 +1427,7 @@ function profile(p) {
 }
 
 // ---- achievements (the game's own and the mods', each profile's game files)
-const TRI = (on) => `<svg class="tri" viewBox="0 0 40 36" aria-hidden="true"><path d="M20 1 29.5 17.5h-19L20 1Z" fill="${on ? '#f2c17d' : '#ffffff26'}"/><path d="M10.5 18 20 34.5H1L10.5 18Zm19 0L39 34.5H20L29.5 18Z" fill="${on ? '#d4935a' : '#ffffff1a'}"/></svg>`;
+const TRI = (on) => document.documentElement.classList.contains('new') ? `<span class="tri px${on ? '' : ' off'}" aria-hidden="true"></span>` : `<svg class="tri" viewBox="0 0 40 36" aria-hidden="true"><path d="M20 1 29.5 17.5h-19L20 1Z" fill="${on ? '#f2c17d' : '#ffffff26'}"/><path d="M10.5 18 20 34.5H1L10.5 18Zm19 0L39 34.5H20L29.5 18Z" fill="${on ? '#d4935a' : '#ffffff1a'}"/></svg>`;
 function ring(done, total, size = 52) {
   const p = total ? Math.round(done / total * 100) : 0;
   return `<div class="ring" style="--p:${p};width:${size}px;height:${size}px"><span>${p}%</span></div>`;
@@ -1717,6 +1740,7 @@ function choiceRow(label, help, key, choices) {
 function toggleRow(label, help, key) {
   return `<div class="lrow"><div><div class="lt">${esc(label)}</div><small>${esc(help)}</small></div><div class="seg2" role="group" aria-label="${esc(label)}">${[false, true].map(v => `<button class="${!!S.data.launcher[key] === v ? 'on' : ''}" aria-pressed="${!!S.data.launcher[key] === v}" data-sv="${v}" data-k="${key}" ${!!S.data.launcher[key] !== v ? 'data-act="lset"' : ''}>${v ? 'On' : 'Off'}</button>`).join('')}</div></div>`;
 }
+const LOOKS = [['night', 'Night sky'], ['dark', 'Dark World'], ['forest', 'Forest'], ['classic', 'Classic']], LETTERS = [['triforge', 'Triforge'], ['plain', 'Plain'], ['game', "The game's"]];
 function launcherSettings() {
   const L = S.data.launcher;
   return `<section class="screen lsets"><h1 style="margin-bottom:22px">Settings</h1>
@@ -1729,6 +1753,10 @@ function launcherSettings() {
       <div class="panel"><h3 class="sec" aria-level="2">The launcher</h3>
         ${choiceRow('Opens on', '', 'startPage', [['home', 'Home'], ['profile', 'Last profile'], ['profiles', 'Profiles']])}
         ${toggleRow('Reduce motion', 'No animation in the launcher.', 'reduceMotion')}</div>
+      <div class="panel looks"><h3 class="sec" aria-level="2">Look</h3>
+        ${choiceRow('Style', "The launcher's. The game's menus have their own, in its options.", 'style', LOOKS)}
+        ${L.style === 'classic' ? '' : toggleRow('Moving backgrounds', "Behind the home page and in the cards. Off is lighter for a weak computer.", 'moving')}
+        ${L.style === 'classic' ? '' : choiceRow('Letters', "The game's are read from your own ROM, once you have added it.", 'letters', LETTERS)}</div>
       <div class="panel"><h3 class="sec" aria-level="2">Language</h3>
         <div class="lrow"><div><div class="lt">${txt(languageName())}</div><small>The launcher, and the menus Triforge adds to the game.</small></div>
           <button class="btn" data-act="language">Choose…</button></div>
@@ -1760,6 +1788,98 @@ const languageName = () => languages().find(l => l.code === S.lang.code)?.name |
 function speak(l) { S.lang = l; Lang.speak(l.words.length ? l : null); if (l.words.some(w => /[\u0400-\u04ff]/.test(w[1]))) cyrillicTitles(); }
 async function setLanguage(what, args) { const l = await run(what, args); if (l) { speak(l); S.keepScroll = true; render(); } }
 function applyLauncher() { document.body.classList.toggle('calm', systemCalm.matches || !!(S.data && S.data.launcher && S.data.launcher.reduceMotion)); }
+// the look (new.css, docs/dev/new-look.md): the classes of <html>. Classic has none of them.
+let gameLetters = null;   // the letters of the player's ROM, asked for once they are chosen: true when they are there
+let lookTried = null;     // the look pointed at in the question (askLook), shown until it is answered
+function applyLook() {
+  if (!S.data || !S.data.launcher) return;
+  const L = { ...S.data.launcher, ...lookTried };
+  const has = document.documentElement.classList, fresh = L.style !== 'classic';
+  if (fresh && L.letters === 'game' && gameLetters === null) loadGameLetters();
+  has.toggle('new', fresh);
+  for (const [look] of LOOKS) has.toggle(look, fresh && L.style === look);
+  has.toggle('moves', fresh && !!L.moving);
+  has.toggle('plain', fresh && L.letters === 'plain');
+  has.toggle('gameletters', fresh && L.letters === 'game' && gameLetters === true);
+  has.toggle('home-on', fresh && S.page === 'home' && !firstRun());
+  has.toggle('playing', fresh && !!S.data.playing);
+  has.toggle('has-scene', fresh && !!L.scene);
+}
+// Which look, for the launcher and the game's menus: asked once, of a new player as soon as the ROM is added, of the others at a start.
+// Each is shown as a small menu drawn by the style (new.css, .lookc), its words the launcher's own, and tried on the whole launcher as it is
+// pointed at. Closed without an answer: the look
+// stays, and it is asked again at the next start.
+async function askLook() {
+  if (!S.data?.launcher.asksLook || firstRun()) return;
+  let moving = S.data.launcher.moving, chosen = false;
+  const card = ([look, name], n) => `<button class="lookc" data-b="${n}"><span class="mini ${look}" aria-hidden="true"><b>Triforge</b>${['Play', 'Profiles', 'My mods', 'Settings'].map((w, i) => `<i class="${i ? '' : 'on'}">${txt(w)}</i>`).join('')}</span>
+      <span class="nm">${txt(name)}</span></button>`;
+  const answer = ask({ title: 'Which look would you like?', text: 'For the launcher and the menus in the game. You can change it later in the settings of each.', wide: true, buttons: [], main: Math.max(0, LOOKS.findIndex(l => l[0] === S.data.launcher.style)), away: -1,
+    html: `<div class="lookpick">${LOOKS.map(card).join('')}</div><div class="lookmove"><span>${txt('Moving backgrounds')}</span><div class="seg2" role="group" aria-label="${txt('Moving backgrounds')}">${['Off', 'On'].map((w, i) => `<button data-mv="${i}">${txt(w)}</button>`).join('')}</div></div>` });
+  const dlg = ask.open, cards = [...dlg.querySelectorAll('.lookc')], sides = [...dlg.querySelectorAll('[data-mv]')];
+  // The whole launcher takes the look pointed at, or gone to with the keys or a controller, and moves or not as the switch says.
+  let tried = S.data.launcher.style;
+  const show = () => {
+    sides.forEach((b, i) => { b.classList.toggle('on', !!i === moving); b.setAttribute('aria-pressed', !!i === moving); });
+    cards.forEach((c, i) => c.classList.toggle('on', LOOKS[i][0] === tried));
+    lookTried = { style: tried, moving };
+    applyLook();
+    drifts(document.body);
+  };
+  const point = e => {
+    const c = e.target.closest('.lookc');
+    if (!c || tried === LOOKS[cards.indexOf(c)][0] && document.activeElement === c) return;
+    tried = LOOKS[cards.indexOf(c)][0];
+    if (document.activeElement !== c) c.focus({ preventScroll: true });
+    show();
+  };
+  dlg.addEventListener('mouseover', point);
+  dlg.addEventListener('focusin', point);
+  show();
+  dlg.addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (b) { moving = b.dataset.mv === '1'; chosen = true; show(); } });
+  // (this device found too slow behind the question, ui/scene.js: the switch says so, unless the player already chose)
+  const slow = () => { if (!chosen) { moving = false; show(); } };
+  document.addEventListener('tooslow', slow);
+  dlg.addEventListener('keydown', e => {   // (the arrows go through the looks, in one row or two, and down to the switch)
+    const way = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key], c = cards.indexOf(e.target), s = sides.indexOf(e.target);
+    if (!way || c < 0 && s < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const wide = cards.filter(x => x.offsetTop === cards[0].offsetTop).length;
+    if (s >= 0) (way[1] < 0 ? cards[cards.length - wide] : sides[Math.max(0, Math.min(1, s + way[0]))]).focus();
+    else (cards[c + way[0] + way[1] * wide] || (way[1] > 0 ? sides[+moving] : cards[c])).focus();
+  });
+  const n = await answer;
+  document.removeEventListener('tooslow', slow);
+  const d = n >= 0 ? await run('look.answer', { look: LOOKS[n][0], moving }) : null;
+  lookTried = null;
+  if (d) { S.keepScroll = true; setState(d); } else applyLook();
+}
+// The layers that drift in the cards (new.css, .drift), put in after each drawing; they go on where they were.
+function drifts(root) {
+  if (!document.documentElement.classList.contains('moves')) return;
+  const at = -(performance.now() / 1000 % 90) + 's';
+  [...root.querySelectorAll('.panel, .home .profiles, .dlg')].slice(0, 24).forEach(p => {
+    if (p.lastElementChild?.className === 'drift') return;
+    const d = document.createElement('span');
+    d.className = 'drift';
+    d.setAttribute('aria-hidden', 'true');
+    d.innerHTML = '<i></i>';
+    d.style.setProperty('--at', at);
+    p.append(d);
+  });
+}
+async function loadGameLetters() {
+  gameLetters = false;
+  try {
+    const f = await Bridge.call('letters', {});
+    if (!f) { gameLetters = null; return; }   // (no ROM yet: asked again when the page is next drawn with one)
+    for (const [family, data] of [['playerTitles', f.titles], ['playerTexts', f.texts]])
+      document.fonts.add(await new FontFace(family, fromBase64(data).buffer).load());
+    gameLetters = true;
+    applyLook();
+  } catch (e) { /* Triforge's own letters stay */ }
+}
 if (systemCalm.addEventListener) systemCalm.addEventListener('change', applyLauncher);
 
 // ---- the game's options of a profile (the game's own lines, through the program)
@@ -2751,7 +2871,7 @@ function ready(root) {
     document.documentElement.classList.add('keys');
     (document.querySelector('.main .play:not([disabled])') || document.querySelector('.main [data-act="play"]:not([disabled])') || document.querySelector('.main button:not([disabled])'))?.focus();
   }
-  setTimeout(async () => { sp.remove(); await tellCrash(); await replayAsked(); await tellUpdate(); await goOn(); takeFiles(); }, 700);
+  setTimeout(async () => { sp.remove(); await askLook(); await tellCrash(); await replayAsked(); await tellUpdate(); await goOn(); takeFiles(); }, 700);
   setTimeout(() => Bridge.call('rendered', { page: S.page, profiles: data ? data.profiles.length : -1, cards: document.querySelectorAll('.pcard').length,
     font: document.fonts.check('14px Nunito') && document.fonts.check('20px Fraunces'), logo: !!document.querySelector('.nlogo')?.naturalWidth,
     icons: [...document.querySelectorAll('.row-ic img')].filter(i => i.naturalWidth > 0).length }), 1500);

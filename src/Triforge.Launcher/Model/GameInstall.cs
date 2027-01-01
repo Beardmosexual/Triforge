@@ -79,14 +79,14 @@ public static class GameInstall
     /// </summary>
     public static bool FilmTitle(GameData.Entry e, Action<double> progress, Func<bool> wanted = null)
     {
-        if (Folder == null || !GameSystem.Current.FilmsTitles || File.Exists(e.TitleClipPath))
+        if (Folder == null || !GameSystem.Current.FilmsTitles || !e.LacksTitle)
             return File.Exists(e.TitleClipPath);
         string work = Path.Combine(ProfileStore.LauncherFolder, "title-clip");
         var psi = new ProcessStartInfo(Path.Combine(Folder, ExeName))
         {
             WorkingDirectory = Folder, UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true,
         };
-        foreach (string arg in new[] { "--profile", work, "--assets", e.DataPath, "--TF_NOAUDIO=1", "--TF_TITLECLIP=" + e.TitleClipPath })
+        foreach (string arg in new[] { "--profile", work, "--assets", e.DataPath, "--TF_NOAUDIO=1", "--TF_TITLECLIP=" + e.TitleClipPath, "--TF_TITLESCENE=" + e.TitleScenePath })
             psi.ArgumentList.Add(arg);
         try
         {
@@ -174,6 +174,7 @@ public static class GameInstall
             var args = new List<string> { "--profile", profile.Folder, "--assets", data };
             if (Languages.Current is { } language)
                 args.AddRange(new[] { "--language", language.File });
+            LauncherSettings.TellGame(args);
             if (replay != null)
                 args.AddRange(new[] { "--bug-log", replay, "--only-replay" });
             else if (ProfileStore.IsShared)
