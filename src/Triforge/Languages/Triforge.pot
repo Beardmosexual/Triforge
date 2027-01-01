@@ -2339,6 +2339,10 @@ msgstr ""
 msgid "The launcher's. The game's menus have their own, in its options."
 msgstr ""
 
+#. the launcher
+msgid "Light"
+msgstr ""
+
 #. the launcher; the options, tab VIDEO, "Moving backgrounds"
 msgid "Moving backgrounds"
 msgstr ""

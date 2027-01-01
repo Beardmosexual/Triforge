@@ -91,6 +91,11 @@ internal static class SelfTest
             Check("SteamOS known by its name, a Steam Deck by its machine, another Linux not",
                 GameSystem.OnSteamOS("NAME=\"SteamOS\"\nID=steamos\nID_LIKE=arch\n", "") && GameSystem.OnSteamOS("ID=\"steamos\"", "") && GameSystem.OnSteamOS("ID=bazzite", "Galileo\n")
                 && !GameSystem.OnSteamOS("ID=arch\nVARIANT_ID=steamos-like\n", "20XX") && !GameSystem.OnSteamOS("", ""));
+            Check("A weak device is told by its processors, its memory or its name", GameSystem.TooSmall(4, 16L << 30) && GameSystem.TooSmall(8, 4L << 30) && !GameSystem.TooSmall(6, 8L << 30)
+                && GameSystem.IsHandheld("ASUSTeK COMPUTER INC. ROG Ally RC71L_RC71L") && GameSystem.IsHandheld("LENOVO 83E1") && !GameSystem.IsHandheld("Dell Inc. XPS 15 9520") && !GameSystem.IsHandheld(""));
+            bool weak = GameSystem.Current.IsWeak;
+            Check("The light look on a weak device until one is chosen", new LauncherSettings().StyleNow == (weak ? "light" : "classic") && new LauncherSettings { Style = "forest", StyleChosen = true }.StyleNow == "forest"
+                && new LauncherSettings { StyleChosen = true }.StyleNow == "classic");
             Check("a profile at least", ProfileStore.All.Count > 0);
             var first = ProfileStore.All.FirstOrDefault(x => File.Exists(Path.Combine(x.SavesFolder, "sram.dat")) && x.Mods.Any(m => !m.Off)) ?? ProfileStore.All[0];
             Check($"first profile '{first.Name}' has its saves", File.Exists(Path.Combine(first.SavesFolder, "sram.dat")));
