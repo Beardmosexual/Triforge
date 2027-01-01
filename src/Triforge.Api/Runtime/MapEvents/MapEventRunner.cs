@@ -1695,6 +1695,11 @@ internal sealed partial class MapEventRunner
                     if (!EventWorld.ChangeTile(_event?.Map ?? MapNow(), c.Arg(0), c.Arg(1), c.Arg(2), c.Arg(3)))
                         Game.Log.Write("Events", $"Event {_event?.Name}: a tile changed in {_event?.Map}, but Link is in {MapNow()}: not changed");
                     break;
+                case "stamp":
+                    if (EventWorld.ChangeStamp(_event?.Map ?? MapNow(), c.Arg(0), c.Arg(1), EventTileStamp.Decode(c.T)) is { } drawStamp)
+                    { _until = () => _r._tilesBack.Count == 0 && drawStamp(); }
+                    else Game.Log.Write("Events", $"Event {_event?.Name}: object stamp not applied (invalid map, look, footprint or tile)");
+                    break;
                 case "chest": EventWorld.SetChest(MapKey(c), c.Arg(0), c.Arg(1) != 0); break;
                 case "boss": EventWorld.SetBoss(MapKey(c), c.Arg(0) != 0); break;
                 case "story": Game.Memory.sram_progress_indicator = (byte)Math.Clamp(c.Arg(0), 0, 3); break;

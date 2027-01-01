@@ -116,9 +116,9 @@ public sealed partial class MainWindow
             Item("Undo", Undo, "Ctrl+Z"),
             Item("Redo", Redo, "Ctrl+Y"),
             S(),
-            Item("Cut", () => CutSelection(), "Ctrl+X"),
-            Item("Copy", () => CopySelection(), "Ctrl+C"),
-            Item("Paste", () => _ = Paste(_hoverCell ?? PasteHome()), "Ctrl+V"),
+            Item("Cut", CutToClipboard, "Ctrl+X"),
+            Item("Copy", CopyToClipboard, "Ctrl+C"),
+            Item("Paste", () => PasteFromClipboard(_hoverCell ?? PasteHome()), "Ctrl+V"),
             Item("Duplicate", () => _ = DuplicateSelection(), "Ctrl+D"),
             Item("Delete", () => DeleteChosen(), "Delete"),
             Item("Select all", SelectAll, "Ctrl+A"),
@@ -142,7 +142,7 @@ public sealed partial class MainWindow
             Check("Links: where each door leads", () => SetLinksView(!_linksView), () => _linksView, "K"),
             S(),
             Check("The maps beside, named on the edges", () => SetEdgePills(!_showEdgePills), () => _showEdgePills),
-            Check("Areas beside", () => SetBesideView(!_showBeside), () => _showBeside, "N"),
+            Check("Full neighboring maps", () => SetBesideView(!_showBeside), () => _showBeside, "N"),
             Check("After its event", () => _ = SetAfterView(!_after), () => _after),
             Check("The mirror's places", () => _ = SetMirrorView(!_mirrorView), () => _mirrorView),
             Check("Tile types (what Link meets)", () => { if (InRoomObjects) SetCollisionView(!_viewCollision); else SetTypesView(!_typesView); }, () => InRoomObjects ? _viewCollision : _typesView, "C"),
@@ -318,7 +318,7 @@ public sealed partial class MainWindow
         })
         {
             var b = tool == PaintTool.Select
-                ? Toggle(Labeled(icon, "Inspect", "S"), tip, InspectMode)
+                ? Toggle(Labeled(icon, "Select", "S"), tip, InspectMode)
                 : Toggle(Ui.Icon(icon, 17), tip, () => SetTool(tool));
             b.IsChecked = tool == _tool;
             Avalonia.Automation.AutomationProperties.SetName(b, tip.Split(':')[0]);
@@ -370,8 +370,8 @@ public sealed partial class MainWindow
     private Control LeftColumn()
     {
         var head = new DockPanel { Margin = new Thickness(10, 8, 10, 4) };
-        head.Children.Add(_paletteTitle);
-        var palette = new DockPanel();
+        _stampPaletteHeading=head;head.Children.Add(_paletteTitle);
+        var palette = _stampPalettePanel = new DockPanel();
         // On short windows, let the tools scroll away so the list remains usable.
         palette.SizeChanged += (_, args) =>
         {
@@ -401,12 +401,13 @@ public sealed partial class MainWindow
             var row = new DockPanel { Children = { Docked(find, Dock.Right), header } };
             maps.Children.Insert(0, Docked(row, Dock.Top));
         }
-        var grid = new Grid { RowDefinitions = new RowDefinitions("3*,Auto,2*"), Background = Ui.Bg };
-        grid.Children.Add(new FrameBox(palette) { Fill = Ui.Island });
-        var split = new GridSplitter { Height = 5, Background = Ui.Bg, ResizeDirection = GridResizeDirection.Rows };
+        var grid = _stampSideGrid = new Grid { RowDefinitions = new RowDefinitions("3*,Auto,2*"), Background = Ui.Bg };
+        grid.Children.Add(_stampPaletteFrame = new FrameBox(palette) { Fill = Ui.Island });
+        var split = _stampSideSplitter = new GridSplitter { Height = 5, Background = Ui.Bg, ResizeDirection = GridResizeDirection.Rows };
         Grid.SetRow(split, 1);
         grid.Children.Add(split);
         var mapsBox = new FrameBox(tree) { Fill = Ui.Island };
+        _stampMapTree = mapsBox;
         Grid.SetRow(mapsBox, 2);
         grid.Children.Add(mapsBox);
         return new Border { BorderBrush = Ui.Bg, BorderThickness = new Thickness(0, 0, 3, 0), Child = grid };
@@ -440,20 +441,30 @@ public sealed partial class MainWindow
         var left = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center,
-            Children = { _where, Sep(), _cell, Sep(), _statusLayer, _statusBrush, Sep(), _story, _spriteCount, _state },
+            Children = { _where, Sep(), _cell, Sep(), _statusLayer, _statusBrush, Sep(), _story, _spriteCount },
         };
         _eventInfo.FontSize = 11.5;
         _eventInfo.Foreground = Ui.Muted;
         _eventInfo.TextWrapping = TextWrapping.NoWrap;
         _eventInfo.TextTrimming = TextTrimming.CharacterEllipsis;
-        var hint = new Border { Child = _eventInfo, Margin = new Thickness(12, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+        var hint = new Border { Child = _eventInfo, Margin = new Thickness(8, 0), VerticalAlignment = VerticalAlignment.Center, ClipToBounds=true };
+        _state.TextWrapping=TextWrapping.NoWrap;
+        _state.TextTrimming=TextTrimming.CharacterEllipsis;
+        _state.ClipToBounds=true;
+        _eventInfo.PropertyChanged+=(_,e)=>{if(e.Property==TextBlock.TextProperty)ToolTip.SetTip(hint,_eventInfo.Text);};
+        _state.PropertyChanged+=(_,e)=>{if(e.Property==TextBlock.TextProperty)ToolTip.SetTip(_state,_state.Text);};
         _zoomText.Foreground = Ui.Muted;
         _zoomText.FontWeight = FontWeight.SemiBold;
         _zoomText.FontSize = 12;
-        var bar = new DockPanel { Height = 28, Margin = new Thickness(10, 0) };
-        bar.Children.Add(Docked(_zoomText, Dock.Right));
-        bar.Children.Add(Docked(left, Dock.Left));
-        bar.Children.Add(hint);
+        var metadata = new ScrollViewer{Content=left, HorizontalScrollBarVisibility=ScrollBarVisibility.Hidden,
+            VerticalScrollBarVisibility=ScrollBarVisibility.Disabled, ClipToBounds=true};
+        var bar = new Grid { Name="EditorStatusBar", Height=28, Margin=new Thickness(10,0),
+            ColumnDefinitions=new ColumnDefinitions("Auto,2*,3*,Auto"), ColumnSpacing=8, ClipToBounds=true };
+        bar.SizeChanged+=(_,e)=>metadata.MaxWidth=Math.Max(150,e.NewSize.Width*.52);
+        bar.Children.Add(metadata);
+        Grid.SetColumn(_state,1);bar.Children.Add(_state);
+        Grid.SetColumn(hint,2);bar.Children.Add(hint);
+        Grid.SetColumn(_zoomText,3);bar.Children.Add(_zoomText);
         return new Border { Background = Ui.Island, Child = bar };
     }
 
@@ -469,6 +480,7 @@ public sealed partial class MainWindow
             _search.Text = "";
             _paletteScroll.Offset = default;
         }
+        if(l!=EditLayer.Events)_stampLastLayer=l;
         _layer = l;
         _placing = null;
         _brushPiece = l == EditLayer.Events ? null : _brushPiece;
@@ -489,6 +501,7 @@ public sealed partial class MainWindow
         UpdateHint();
         UpdateGhost();
         UpdateCursor();
+        if(_layouts!=null)ArrangeWorkspace();
     }
 
     private PaintTool _lastDrawTool = PaintTool.Pencil;
@@ -526,11 +539,13 @@ public sealed partial class MainWindow
     private void ShowLayerButtons()
     {
         _map.RightPicks = !EventsOn && !InRoomObjects && _tool != PaintTool.Select;
+        UpdateQuickPlacementBar();
         _roomShortcuts.IsVisible = InRoomObjects && !EventsOn;
         _paletteTitle.IsVisible = !_roomShortcuts.IsVisible;
         foreach (var (k, b) in _layerButtons)
         {
             b.IsChecked = k == _layer;
+            b.IsVisible=k!=EditLayer.Events||EventsOn;
             b.IsEnabled = _open == null || k != EditLayer.Upper || UpperAllowed;
         }
         _statusLayer.Text = _layer switch
@@ -559,6 +574,7 @@ public sealed partial class MainWindow
     public void OpenInspector(SideTab t)
     {
         if (Shapes != null || GeneratorsOpen) return;
+        if((_mapFocus||StampScratchDockVisible) && _inspector==null){ShowTab(t);return;}
         _inspectorDismissed = false;
         ShowTab(t);
         if (_inspector != null) { _inspector.Activate(); return; }

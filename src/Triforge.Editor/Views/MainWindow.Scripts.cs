@@ -978,6 +978,7 @@ public sealed partial class MainWindow
     private void CommandSettings(EventWindow w, EventCommand c, CommandKind k, ScriptEvent ev, bool fresh, List<int> n, System.Runtime.CompilerServices.StrongBox<string> tb, EventPage activePage = null)
     {
         var p = w.Page(c.Op switch { "route" => "Actor and path", "transfer" => "Destination", _ => k.Name });
+        if (c.Op == "stamp") { StampCommandSettings(w, p, ev, n, tb); return; }
         if (c.Op == "enemyanimation" || EventCues.IsCommand(c.Op))
         {
             var check = ActorCueSettings(w, p, c, ev, activePage, n, tb);
