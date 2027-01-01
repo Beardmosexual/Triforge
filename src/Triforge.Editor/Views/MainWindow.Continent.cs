@@ -79,6 +79,22 @@ public sealed partial class MainWindow
             var local=m with {Tile=Tile(m.Tile),Under=Tile(m.Under),Detail=Tile(m.Detail),Crown=Tile(m.Crown),
                 Piece=m.Piece==null?null:m.Piece with {Ground=Tile(m.Piece.Ground)},
                 HillBase=m.HillBase>0?Tile(m.HillBase-1)+1:0,Foot=m.Foot>0?m.Foot-plan.Origin(n).Y:m.Foot};
+            // Preserve continuing cliffs when a single exported field is
+            // later rebuilt or repainted. Only a real raised neighbor opens
+            // a seam; a drop at the border keeps its original rock face.
+            if(m.Rise>0 && plan.Geography.OpenEdges>0)
+            {
+                bool Continue(int dx,int dy)
+                {
+                    int xx=p.X+dx,yy=p.Y+dy;
+                    return (uint)xx<plan.Width && (uint)yy<plan.Height
+                        ?plan.Rise[yy,xx]>=m.Rise:m.OpenHillEdge;
+                }
+                bool boundary=q.X==0 || q.X==width-1 || q.Y==0 || q.Y==height-1;
+                if(boundary)local=local with {OpenHillEdge=
+                    (q.X!=0 || Continue(-1,0)) && (q.X!=width-1 || Continue(1,0)) &&
+                    (q.Y!=0 || Continue(0,-1)) && (q.Y!=height-1 || Continue(0,1))};
+            }
             if(m.Cascade is {} fall)
             {
                 var o=plan.Origin(n);

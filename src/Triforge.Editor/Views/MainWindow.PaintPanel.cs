@@ -545,7 +545,7 @@ public sealed partial class MainWindow
             AddSliderPair(ribbon,tools,_amount,_density,146,"Detail density");
             // These are the same live controls as the old inspector. Only
             // relevant controls appear as the selected brush changes.
-            foreach(var c in new Control[]{BankStyle,HillTool,TerraceHeight,FallTool,CrossTool,AutoBridge,Blends,Refine,ShowSlopes,RebuildHills,BlendScope,ResetFloor,EraseKind,DarkCollection,RegionPicker})
+            foreach(var c in new Control[]{BankStyle,HillTool,TerraceHeight,ContinueEdges,FallTool,CrossTool,AutoBridge,Blends,Refine,ShowSlopes,RebuildHills,BlendScope,ResetFloor,EraseKind,DarkCollection,RegionPicker})
                 MoveRibbonControl(ribbon,tools,c);
             // Keep the frequently-adjusted scatter controls in a single compact row.
             if(tools.Children.Remove(_scatterControls))

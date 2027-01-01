@@ -23,6 +23,7 @@ public sealed partial class MainWindow
             "Open ramp","Close ramp","Hang vines","Trim vines","Flatten to ground","Terraced hill · auto ramp",
             "Raise one level","Lower one level","Continue cliff off map","Close cliff at map edge");
         internal readonly ComboBox TerraceHeight=Options(Enumerable.Range(1,MaxHill).Select(n=>$"Up to level {n}").ToArray());
+        internal readonly CheckBox ContinueEdges=new(){Content="Open cliff edges",IsChecked=true};
         internal readonly CheckBox ShowSlopes=new(){Content="Show ledges and crossings"};
         internal readonly Button RebuildHills=new(){Content="Rebuild saved edges"};
         private readonly record struct Hill(int Level,bool Ramp,int Ivy,bool Trail=false,bool OpenEdge=false);
@@ -32,7 +33,7 @@ public sealed partial class MainWindow
         private int _newRamps,_converted;
         private void HillSettings()
         {
-            HillTool.IsVisible=ShowSlopes.IsVisible=RebuildHills.IsVisible=Hills;
+            HillTool.IsVisible=ShowSlopes.IsVisible=RebuildHills.IsVisible=ContinueEdges.IsVisible=Hills;
             RebuildHills.IsEnabled=Hills && _w._decor.Depth.GetValueOrDefault(_w.DepthKey)?.Values.Any(m=>Elevation(m).Level>0)==true;
             TerraceHeight.IsVisible=Hills && HillTool.SelectedIndex==AutoTerrace;
             if(!Hills)return;
@@ -66,13 +67,14 @@ public sealed partial class MainWindow
                 int mode=HillTool.SelectedIndex;
                 if(mode<0 || old.Level==0 && mode>=MaxHill && mode!=RaiseHill)continue;
                 if((mode is ContinueHillEdge or CloseHillEdge) && !OnMapEdge(p))continue;
+                bool open=OnMapEdge(p) && ContinueEdges.IsChecked==true;
                 _hillDraft[p]=mode switch {
                     OpenRamp=>old with {Ramp=true},CloseRamp=>old with {Ramp=false,Trail=false},
                     HangVines=>old with {Ivy=1},TrimVines=>old with {Ivy=-1},FlattenHill=>default,
-                    RaiseHill=>old with {Level=Math.Min(MaxHill,old.Level+1),Ramp=old.Trail || old.Level==MaxHill && old.Ramp},
+                    RaiseHill=>old with {Level=Math.Min(MaxHill,old.Level+1),Ramp=old.Trail || old.Level==MaxHill && old.Ramp,OpenEdge=OnMapEdge(p)?open:old.OpenEdge},
                     LowerHill=>old.Level<=1?default:old with {Level=old.Level-1,Ramp=old.Trail},
                     ContinueHillEdge=>old with {OpenEdge=true},CloseHillEdge=>old with {OpenEdge=false},
-                    _=>old with {Level=mode+1,Ramp=old.Trail || old.Level==mode+1 && old.Ramp}};
+                    _=>old with {Level=mode+1,Ramp=old.Trail || old.Level==mode+1 && old.Ramp,OpenEdge=OnMapEdge(p)?open:old.OpenEdge}};
             }
             _mask.Clear();
         }
@@ -116,7 +118,7 @@ public sealed partial class MainWindow
             int step=Math.Max(spacing,(max+1)/limit);
             int levels=Math.Clamp((max+1)/spacing,1,limit);
             foreach(var p in cells)
-                _hillDraft[p]=new(Math.Min(levels,1+distance[p]/step),false,0);
+                _hillDraft[p]=new(Math.Min(levels,1+distance[p]/step),false,0,OpenEdge:OnMapEdge(p)&&ContinueEdges.IsChecked==true);
             double cx=cells.Average(p=>p.X),cy=cells.Average(p=>p.Y);
             var peak=cells.Where(p=>distance[p]==max).MinBy(p=>Math.Abs(p.X-cx)+Math.Abs(p.Y-cy));
             var back=new Dictionary<PixelPoint,PixelPoint>{{peak,peak}};

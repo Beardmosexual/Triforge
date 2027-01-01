@@ -70,7 +70,7 @@ public sealed partial class MainWindow
                     else if(plan.Rise[y,x]>0)
                     {
                         _known[p]=m;
-                        levels[p]=new(plan.Rise[y,x],plan.Ramps.Contains(p),Noise(x,y,809)<plan.Geography.Vines*100?1:-1);
+                        levels[p]=new(plan.Rise[y,x],plan.Ramps.Contains(p),Noise(x,y,809)<plan.Geography.Vines*100?1:-1,OpenEdge:plan.Geography.OpenEdges>0&&OnMapEdge(p));
                     }
                     Output[p]=m;
                 }

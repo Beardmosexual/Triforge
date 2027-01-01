@@ -23,7 +23,8 @@ internal static partial class SelfTest
             d.HillTool.SelectedIndex=tool;w.MapGrid.TestPress(new(l,t),false);
             w.MapGrid.TestDrag(new(r,b));w.MapGrid.TestRelease(new(r,b));Pump(d.Pending);
         }
-        Draw(3,2,2,width-3,edge);
+        Check(d.ContinueEdges.IsChecked==true,"Open cliff edges enabled by default");
+        d.ContinueEdges.IsChecked=false;Draw(3,2,2,width-3,edge);
         var point=new PixelPoint(cx,edge);
         Check(d.Output[point].Rise==4 && d.Output[point].Surface>0,"Conventional plateau closes at map border");
         SavePng(d.CanvasMap.Bitmap,Path.Combine(folder,"closed-edge.png"));
@@ -57,11 +58,11 @@ internal static partial class SelfTest
         w.OpenGenerator();d=w.Shapes;Pump(d.Pending);
         d.Climate.SelectedIndex=5;d.WildSeed.Value=4077;d.Sliders["Hill frequency"].Value=100;d.Sliders["Height"].Value=7;
         foreach(string name in new[]{"Connections","Lake size","Rivers","Cliffs","Tree density","Rocks","Ramps"})d.Sliders[name].Value=0;
-        d.Sliders["Mountain ridges"].Value=0;Pump(d.Pending);
+        d.Sliders["Open cliff edges"].Value=0;d.Sliders["Mountain ridges"].Value=0;Pump(d.Pending);
         var normal=d.Output.Where(x=>x.Value.Rise>0).ToDictionary(x=>x.Key,x=>x.Value.Rise);
         Check(normal.Count>0 && d.Output.Values.All(m=>!m.OpenHillEdge),"Zero mountain ridges retains closed hill generation");
         SavePng(d.CanvasMap.Bitmap,Path.Combine(folder,"generated-old.png"));
-        d.Sliders["Mountain ridges"].Value=100;Pump(d.Pending);
+        d.Sliders["Open cliff edges"].Value=1;d.Sliders["Mountain ridges"].Value=100;Pump(d.Pending);
         var mountain=d.Output.Where(x=>x.Value.Rise>0).ToDictionary(x=>x.Key,x=>x.Value.Rise);
         Check(mountain.Count>0 && mountain.Any(x=>normal.GetValueOrDefault(x.Key)!=x.Value),"Mountain control changes the actual height field");
         Check(mountain.Values.Distinct().Count()>=3,"Mountain profile contains multiple height tiers");

@@ -242,7 +242,7 @@ public sealed partial class MainWindow
             var cancel=ActionButton("Cancel",()=>{ if(Inline)_=_w.AskCancelDraft();else Close(); }); cancel.IsCancel=!Inline;
             var biomeTools=BiomeTools();
             var tools=new StackPanel { Spacing=5, Margin=new Thickness(0,0,12,0), Children={
-                title,subtitle,Head("Paint with"),Material,NativeFieldControls(),ResetFloor,BlendScope,EraseKind,BankStyle,DarkCollection,biomeTools,RegionPicker,HillTool,TerraceHeight,RebuildHills,FallTool,CrossTool,AutoBridge,StructureTools(),FurnitureTools(),_note,_drawTitle,Shape,_dimensions,_size,_amount,_density,ShowSlopes,
+                title,subtitle,Head("Paint with"),Material,NativeFieldControls(),ResetFloor,BlendScope,EraseKind,BankStyle,DarkCollection,biomeTools,RegionPicker,HillTool,TerraceHeight,ContinueEdges,RebuildHills,FallTool,CrossTool,AutoBridge,StructureTools(),FurnitureTools(),_note,_drawTitle,Shape,_dimensions,_size,_amount,_density,ShowSlopes,
                 _protect,Blends,Refine,Strays,Thin,ScatterControls(),(_sketchRow=Row(undo,clear,reroll)),_help,_count } };
             if(inline) PaintPanel=BuildPaintPanel(tools,cancel);
             else
@@ -265,6 +265,7 @@ public sealed partial class MainWindow
             CanvasMap.CellReleased+=p=>{ if(!_dragging)return; Stroke(p); _dragging=false; if(Furnishing)RecordFurniture();else if(Building)CommitStructure();else if(Hills)CommitHills();else if(BlendingRegions)CommitRegions();else _undo.Push(_before); var overlay=CanvasMap.Overlay; CanvasMap.Overlay=null; (overlay as IDisposable)?.Dispose(); Refresh(); };
             TerraceHeight.SelectedIndex=2;
             HillTool.SelectionChanged+=(_,_)=>Settings();
+            ToolTip.SetTip(ContinueEdges,"Let raised strokes continue past the map edge, instead of drawing a closed lip. Close cliff at map edge restores a wall.");
             RebuildHills.Click+=(_,_)=>RebuildSavedHills();
             ToolTip.SetTip(RebuildHills,"Refresh the artwork on saved hills using their existing heights and ramps. Preview first, then Apply. Undo restores the previous edges.");
             FallTool.SelectionChanged+=(_,_)=>{Settings();Refresh();};

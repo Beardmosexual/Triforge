@@ -9,7 +9,7 @@ public sealed partial class MainWindow
 {
     internal sealed partial class ShapeWindow
     {
-        internal readonly ComboBox RegionalGeneration=new(){ItemsSource=new[]{"No regional pieces","Match biome"}.Concat(RegionNames).ToArray(),SelectedIndex=1,HorizontalAlignment=HorizontalAlignment.Stretch,MaxDropDownHeight=350};
+        internal readonly ComboBox RegionalGeneration=new(){ItemsSource=new[]{"No regional pieces","Match biome"}.Concat(RegionNames.Where(n=>n!="Castle")).ToArray(),SelectedIndex=1,HorizontalAlignment=HorizontalAlignment.Stretch,MaxDropDownHeight=350};
         internal readonly Slider RegionalAmount=new(){Minimum=0,Maximum=100,Value=55,TickFrequency=5,IsSnapToTickEnabled=true};
         private Control RegionalGenerationOptions(Action refresh)
         {
@@ -22,8 +22,8 @@ public sealed partial class MainWindow
             RegionalGeneration.SelectionChanged+=(_,_)=>{Sync();refresh();};
             RegionalAmount.ValueChanged+=(_,_)=>{Sync();refresh();};Sync();
             ToolTip.SetTip(RegionalGeneration,"Generate from the same native-art pieces in Build. Existing architecture is kept; all new pieces can be erased and repainted in Build.");
-            return new StackPanel{Spacing=3,Children={Head("Regional construction"),RegionalGeneration,label,RegionalAmount,
-                Muted("Roads, landmarks and scenery fit clear ground. Decorative facades do not create rooms or elevation.")}};
+            return new StackPanel{Spacing=3,Children={Head("Regional scenery"),RegionalGeneration,label,RegionalAmount,
+                Muted("Optional native scenery and landmarks fit clear ground. Build castles yourself in the Build workspace.")}};
         }
         private int RegionalDensity=>RegionalGeneration.SelectedIndex>0?(int)RegionalAmount.Value:0;
         private string GeneratorRegion(int climate)=>RegionalGeneration.SelectedIndex>1?RegionalGeneration.SelectedItem as string:
@@ -77,7 +77,7 @@ public sealed partial class MainWindow
         private int GenerateRegional(string region,int density,IEnumerable<PixelPoint> cells,
             HashSet<PixelPoint> roads,HashSet<PixelPoint> reserved,bool compounds=true,WalkMap walk=null,PixelPoint? preferred=null,int preferredVariant=0)
         {
-            if(density<=0 || _masonry==null || string.IsNullOrEmpty(region))return 0;
+            if(density<=0 || _masonry==null || string.IsNullOrEmpty(region) || region=="Castle")return 0;
             var area=cells.Where(InField).ToHashSet();
             var placements=new Dictionary<PixelPoint,PartCell>();
             var source=SourceMap;

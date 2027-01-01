@@ -338,7 +338,6 @@ public sealed partial class MainWindow
         }
         group=Group("Settlements and worlds");
         Add("Village",Ui.LayerUpper,"Place homes with optional interiors",()=>ShapePaint("Generate village"));
-        Add("Castle",Ui.LayerUpper,"Generate a walled fortress, keep and courtyard (Expanded)",()=>{OpenGenerator("Castle");return Task.CompletedTask;});
         Add("World",Ui.Map,"Add or replace connected maps",OpenContinent);
         group=Group("Create linked rooms");
         Add("Dungeon",Ui.Grid,"Design floors, rooms and locks",()=>{StartDungeonSketch();return DungeonFinished;},false);
