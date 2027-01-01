@@ -245,16 +245,17 @@ function pictureIn(img) {
   return wide < w / 3 || tall < h / 3 ? [0, 0, w, h] : [left, top, wide, tall];   // (a dark place: all of it)
 }
 const playing = new Set();
+let looping = false;   // (nothing to play: no work at each frame)
 function mountClips(root = document) {
   const waits = [];
   root.querySelectorAll('canvas.clip').forEach(cv => {
     if (cv.dataset.mounted) return;
     cv.dataset.mounted = '1';
-    waits.push(clipOf(cv.dataset.p, cv.dataset.s).then(clip => { if (clip) { cv.clipData = clip; cv.t0 = performance.now(); playing.add(cv); cv.classList.add('on'); } }));
+    waits.push(clipOf(cv.dataset.p, cv.dataset.s).then(clip => { if (clip) { cv.clipData = clip; cv.t0 = performance.now(); playing.add(cv); cv.classList.add('on'); if (!looping) { looping = true; requestAnimationFrame(loop); } } }));
   });
   return Promise.all(waits);
 }
-(function loop(now) {
+function loop(now) {
   for (const cv of playing) {
     if (!cv.isConnected) { playing.delete(cv); continue; }
     const { fps, imgs } = cv.clipData, n = imgs.length;
@@ -277,10 +278,13 @@ function mountClips(root = document) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(img, (cv.width - dw) / 2, (cv.height - dh) / 2, dw, dh);
   }
-  requestAnimationFrame(loop);
-})(performance.now());
+  looping = playing.size > 0;
+  if (looping) requestAnimationFrame(loop);
+}
+// the light look (light.css, docs/dev/light-look.md): nothing moves, no clip is asked for, and the home page is lines of text
+const isLight = () => (lookTried || S.data?.launcher)?.style === 'light';
 const coverStill = p => (p.moments.find(m => m.scene === p.cover) || {}).still;
-const clipCanvas = (p, cls = '') => p.cover ? `<canvas class="clip ${cls}" data-p="${esc(p.id)}" data-s="${esc(p.cover)}"></canvas>` : '';
+const clipCanvas = (p, cls = '') => p.cover && !isLight() ? `<canvas class="clip ${cls}" data-p="${esc(p.id)}" data-s="${esc(p.cover)}"></canvas>` : '';
 
 // ------------------------------------------------------------------ dialogs and toasts
 // A dialog over the page: named for screen readers, the Tab key stays inside it, and the control that opened it gets
@@ -1190,6 +1194,7 @@ function home() {
     return `<section class="screen home"><div class="noprof panel"><img class="logo" src="${LOGO}" alt="">
       <h2>No profile yet</h2><p class="muted">A profile holds its own mods, game files and options. Make one to play.</p>
       <button class="btn gold" data-act="new">+ New profile</button></div></section>`;
+  if (isLight()) return lightHome(P);
   const pick = `<div class="ppickwrap"><button class="ppick" data-act="pick" aria-haspopup="true" aria-expanded="${!!S.menuOpen}">${onMods(P).length ? icons(onMods(P), 4) : `<img src="${LOGO}" style="height:22px" alt="">`}
       <span class="pp-t"><span class="k">Profile</span><span class="n">${esc(P.name)}</span></span>${I.down}</button>
       ${S.menuOpen ? `<div class="menu">${S.data.profiles.map(p => `<button data-act="choose" data-p="${esc(p.id)}" class="${p.id === P.id ? 'on' : ''}">${esc(p.name)}<span class="muted" style="margin-left:auto;font-size:12px">${plural(onMods(p).length, 'mod')}</span></button>`).join('')}</div>` : ''}</div>`;
@@ -1206,6 +1211,27 @@ function home() {
       ${playButton(P)}<div class="cont">${continueLine(P)}</div></div></div>
     <div class="grid"><div><h3 class="sec" aria-level="2">Your profiles</h3><div class="profiles">${cards}<button class="pnew" data-act="new" aria-label="New profile" title="New profile">+</button></div></div>
       <div><h3 class="sec" aria-level="2">News</h3>${updateLine()}<div class="panel news">${news}</div></div></div></section>`;
+}
+
+// The light look's home page, a computer's and a phone's: the profile and Play, the profiles and the news as lines, no picture.
+function lightHome(P) {
+  const phone = onPhone(), all = S.data.profiles, hours = p => p.frames > 0 ? time(p.frames) : '';
+  const few = phone && !PH.all ? all.slice(0, 6) : all;
+  const pick = phone ? `<button class="ppick" data-act="profile" data-p="${esc(P.id)}"><span class="n">${esc(P.name)}</span>${PI.next}</button>`
+    : `<div class="ppickwrap"><button class="ppick" data-act="pick" aria-haspopup="true" aria-expanded="${!!S.menuOpen}" aria-label="Profile: ${esc(P.name)}"><span class="n">${esc(P.name)}</span>${I.down}</button>
+      ${S.menuOpen ? `<div class="menu">${all.map(p => `<button data-act="choose" data-p="${esc(p.id)}" class="${p.id === P.id ? 'on' : ''}">${esc(p.name)}<span class="muted">${plural(onMods(p).length, 'mod')}</span></button>`).join('')}</div>` : ''}</div>`;
+  const rows = few.map(p => `<div class="lline${p.id === P.id ? ' on' : ''}"><button class="lgo" ${phone ? 'data-act' : 'data-go'}="profile" data-p="${esc(p.id)}"><i></i><b>${esc(p.name)}</b><span>${hours(p)}</span></button>${
+    phone ? `<button class="m-ib gold" data-act="play" data-p="${esc(p.id)}" aria-label="Play ${esc(p.name)}" ${!S.data.game || S.data.playing ? 'disabled' : ''}>${I.play}</button>` : ''}</div>`).join('');
+  const list = S.news || [], some = S.allNews ? list : list.slice(0, 5);
+  const line = n => `<b>${esc(n.title)}</b><span>${esc(newsDate(n.date))}</span>`;
+  const more = n => `<div class="lmore">${n.lead || n.text ? `<p>${esc(n.lead || n.text)}</p>` : ''}${newsLists(n).length ? newsMore(n) : n.link ? `<button class="link under" data-act="url" data-u="${esc(n.link)}">Read more</button>` : ''}</div>`;
+  const news = S.news === null ? '<p class="lsay" role="status">Reading the news…</p>' : !list.length ? '<p class="lsay">No news for now.</p>'
+    : some.map(n => `<div class="lline"><button class="lgo" data-act="newsFold" data-n="${esc(n.title)}" aria-expanded="${!!S.newsOpen[n.title]}">${line(n)}</button></div>${S.newsOpen[n.title] ? more(n) : ''}`).join('')
+      + (some.length < list.length ? '<div class="lline"><button class="lgo" data-act="allNews"><b>Older news</b></button></div>' : '');
+  return `<section class="screen lhome${phone ? ' m-page' : ''}"><div class="lbox go"><h2>Play</h2>${pick}${playButton(P)}<div class="cont">${continueLine(P)}</div></div>
+    <div class="lbox files"><h2>Your profiles</h2>${rows}${few.length < all.length ? `<div class="lline"><button class="lgo" data-act="allProfiles"><b>All the profiles (${all.length})</b></button></div>` : ''}
+      <div class="lline"><button class="lgo" data-act="new"><b>+ New profile</b></button></div>${phone ? '<div class="lline"><button class="lgo" data-act="importProfile"><b>Import</b></button></div>' : ''}</div>
+    <div class="lbox news"><h2>News</h2>${updateLine()}${news}</div></section>`;
 }
 
 // A news: what it is, its title, one sentence ("lead"), then what is new, what is fixed and the thanks as short lists, folded but
@@ -1846,7 +1872,7 @@ function choiceRow(label, help, key, choices) {
 function toggleRow(label, help, key) {
   return `<div class="lrow"><div><div class="lt">${esc(label)}</div><small>${esc(help)}</small></div><div class="seg2" role="group" aria-label="${esc(label)}">${[false, true].map(v => `<button class="${!!S.data.launcher[key] === v ? 'on' : ''}" aria-pressed="${!!S.data.launcher[key] === v}" data-sv="${v}" data-k="${key}" ${!!S.data.launcher[key] !== v ? 'data-act="lset"' : ''}>${v ? 'On' : 'Off'}</button>`).join('')}</div></div>`;
 }
-const LOOKS = [['night', 'Night sky'], ['dark', 'Dark World'], ['forest', 'Forest'], ['classic', 'Classic']], LETTERS = [['triforge', 'Triforge'], ['plain', 'Plain'], ['game', "The game's"]];
+const LOOKS = [['night', 'Night sky'], ['dark', 'Dark World'], ['forest', 'Forest'], ['classic', 'Classic'], ['light', 'Light']], LETTERS = [['triforge', 'Triforge'], ['plain', 'Plain'], ['game', "The game's"]];
 function launcherSettings() {
   const L = S.data.launcher;
   return `<section class="screen lsets"><h1 style="margin-bottom:22px">Settings</h1>
@@ -1861,8 +1887,8 @@ function launcherSettings() {
         ${toggleRow('Reduce motion', 'No animation in the launcher.', 'reduceMotion')}</div>
       <div class="panel looks"><h3 class="sec" aria-level="2">Look</h3>
         ${choiceRow('Style', "The launcher's. The game's menus have their own, in its options.", 'style', LOOKS)}
-        ${L.style === 'classic' ? '' : toggleRow('Moving backgrounds', "Behind the home page and in the cards. Off is lighter for a weak computer.", 'moving')}
-        ${L.style === 'classic' ? '' : choiceRow('Letters', "The game's are read from your own ROM, once you have added it.", 'letters', LETTERS)}</div>
+        ${['classic', 'light'].includes(L.style) ? '' : toggleRow('Moving backgrounds', "Behind the home page and in the cards. Off is lighter for a weak computer.", 'moving')}
+        ${['classic', 'light'].includes(L.style) ? '' : choiceRow('Letters', "The game's are read from your own ROM, once you have added it.", 'letters', LETTERS)}</div>
       <div class="panel"><h3 class="sec" aria-level="2">RetroAchievements</h3>
         ${L.retro ? retroAccount() : `<div class="lrow"><div><div class="lt">${L.retroAgain ? 'Log in again' : 'Not logged in'}</div><small>Your account on retroachievements.org.</small></div><button class="btn" data-act="retroLogin">Log in…</button></div>`}
         <p class="muted about-n">Each profile chooses its achievements, Triforge's or these, on its Achievements tab.</p></div>
@@ -1903,10 +1929,10 @@ let lookTried = null;     // the look pointed at in the question (askLook), show
 function applyLook() {
   if (!S.data || !S.data.launcher) return;
   const L = { ...S.data.launcher, ...lookTried };
-  const has = document.documentElement.classList, fresh = L.style !== 'classic';
+  const has = document.documentElement.classList, light = L.style === 'light', fresh = L.style !== 'classic' && !light;
   if (fresh && L.letters === 'game' && gameLetters === null) loadGameLetters();
   has.toggle('new', fresh);
-  for (const [look] of LOOKS) has.toggle(look, fresh && L.style === look);
+  for (const [look] of LOOKS) has.toggle(look, (fresh || light) && L.style === look);
   has.toggle('moves', fresh && !!L.moving);
   has.toggle('plain', fresh && L.letters === 'plain');
   has.toggle('gameletters', fresh && L.letters === 'game' && gameLetters === true);
@@ -1931,7 +1957,10 @@ async function askLook() {
   const show = () => {
     sides.forEach((b, i) => { b.classList.toggle('on', !!i === moving); b.setAttribute('aria-pressed', !!i === moving); });
     cards.forEach((c, i) => c.classList.toggle('on', LOOKS[i][0] === tried));
+    const was = isLight();
     lookTried = { style: tried, moving };
+    dlg.querySelector('.lookmove').style.visibility = tried === 'light' ? 'hidden' : '';
+    if (isLight() !== was) { S.keepScroll = true; render(); }   // (its home page is another one)
     applyLook();
     drifts(document.body);
   };
@@ -1962,7 +1991,7 @@ async function askLook() {
   document.removeEventListener('tooslow', slow);
   const d = n >= 0 ? await run('look.answer', { look: LOOKS[n][0], moving }) : null;
   lookTried = null;
-  if (d) { S.keepScroll = true; setState(d); } else applyLook();
+  if (d) { S.keepScroll = true; setState(d); } else { S.keepScroll = true; render(); }
 }
 // The layers that drift in the cards (new.css, .drift), put in after each drawing; they go on where they were.
 function drifts(root) {
@@ -2279,7 +2308,7 @@ const ACTS = {
   updateNow() { updateNow(); },
   newsFold(el) {
     const n = S.news.find(x => x.title === el.dataset.n);
-    S.newsOpen[n.title] = !newsOpen(n);
+    S.newsOpen[n.title] = isLight() ? !S.newsOpen[n.title] : !newsOpen(n);   // (the light look has them all closed at first)
     S.keepScroll = true; render();
     refocus(`[data-act="newsFold"][data-n="${CSS.escape(n.title)}"]`);
   },
