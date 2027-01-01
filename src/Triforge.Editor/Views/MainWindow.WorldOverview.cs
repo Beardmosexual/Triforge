@@ -24,19 +24,21 @@ public sealed partial class MainWindow
     // The title stays over both pages (the window is moved and closed by it), then one row: the pages, and the map's tools.
     private Control EditorPages(Control title,Control tools,Control editor)
     {
-        _pages=new Panel{Children={editor}};
+        _pages=new Panel{Children={editor,_planLayer}};
         _storyTab.Content=LegacyStoryEnabled?"Story Overview":"Campaign";
         _storyTab.Name=LegacyStoryEnabled?"StoryTab":"CampaignTab";
         var events=new Button{Content="Events (F7)",Name="MapEventsButton"};
         events.Bind(IsEnabledProperty,_editorTab.GetObservable(IsEnabledProperty));
         events.Click+=(_,_)=>CampaignAction=EnterMapEvents();
         var tabs=new StackPanel{Orientation=Orientation.Horizontal,Spacing=5,Margin=new Thickness(10,4,6,4),
-            Children={_editorTab,events,OverviewTab,_storyTab}};
+            Children={_editorTab,events,OverviewTab,DungeonTab,_storyTab}};
         ToolTip.SetTip(OverviewTab,"All the maps side by side, as they join each other");
         _storyTab.Click += (_, _) => EnterStory();
         _mapTools=tools;
         _editorTab.Click+=(_,_)=>ShowEditor();
         OverviewTab.Click+=(_,_)=>ShowOverview();
+        DungeonTab.Click+=(_,_)=>DungeonOverviewAction=EnterDungeonOverview();
+        ToolTip.SetTip(DungeonTab,"Browse all floors and linked exterior maps.");
         Closed+=(_,_)=>_overview?.Stop();
         var guide = Ui.IconButton(("M2 4 Q7 2 12 5 Q17 2 22 4 V20 Q17 18 12 21 Q7 18 2 20 Z M12 5V21",true),
             "Guide", "Open the editor guide for this page (Ctrl+F1)", () => OpenGuide());
@@ -50,6 +52,7 @@ public sealed partial class MainWindow
     }
     internal void ShowOverview()
     {
+            ClosePlan();
             CloseCampaign();
             CloseStory();
             OverviewTab.IsChecked=true;
@@ -67,6 +70,7 @@ public sealed partial class MainWindow
     }
     internal void ShowEditor()
     {
+        ClosePlan();
         CloseCampaign();
         CloseStory();
         if(_overview!=null){_overview.Stop();_pages.Children.Remove(_overview);_overview=null;_tourTargets["menu"].IsEnabled=!PaintingOnMap;}

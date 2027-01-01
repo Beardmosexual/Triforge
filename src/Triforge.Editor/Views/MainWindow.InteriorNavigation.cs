@@ -78,7 +78,7 @@ public sealed partial class MainWindow
     private List<Control> InteriorContextItems(MapNode source,PixelPoint tile,IEnumerable<MapEvent> marks)
     {
         var links=InteriorLinks(source,tile,marks);
-        return links.Select(link=>{
+        var items=links.Select(link=>{
             string verb=link.Target.Kind==MapKind.Room?"Enter":"Exit to";
             string detail=link.Arrival is {} p?$" ({p.X}, {p.Y})":link.Nearby?" (nearby entrance)":"";
             var menu=new MenuItem{Header=$"{verb} {link.Target.Name}{detail}",Name="InteriorDestination"};
@@ -86,6 +86,15 @@ public sealed partial class MainWindow
             menu.Click+=(_,_)=>InteriorNavigation=VisitInterior(source,link);
             return (Control)menu;
         }).ToList();
+        foreach(var group in links.Where(l=>l.Target.Kind==MapKind.Room&&MapCatalog.FloorOf.ContainsKey(l.Target.Id))
+            .GroupBy(l=>MapCatalog.FloorOf[l.Target.Id].Dungeon))
+        {
+            var at=MapCatalog.FloorOf[group.First().Target.Id];
+            var menu=new MenuItem{Header="Dungeon Overview · "+MapCatalog.DungeonName(at.Dungeon)};
+            menu.Click+=(_,_)=>DungeonOverviewAction=EnterDungeonOverview(at.Dungeon,at.Floor);
+            items.Add(menu);
+        }
+        return items;
     }
     internal async Task<List<Control>> NeighborInteriorContext(int sourceKey,PixelPoint tile)
     {
