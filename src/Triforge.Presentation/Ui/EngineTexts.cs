@@ -606,6 +606,7 @@ internal static class EngineTexts
     public static readonly EngineText OptionsNeedsMap = Add("options.needs.map", "Works only with the Real world or the Parchment map.", "the options' help: Place names");
     public static readonly EngineText OptionsAlwaysSo = Add("options.needs.alwaysso", "Parallel Worlds always does this.", "the options' help: a line for what Parallel Worlds does by itself");
     public static readonly EngineText OptionsNeedsOriginalHud = Add("options.needs.hud", "Parallel Worlds has its own.", "the options' help: HUD layout, that Parallel Worlds does not take from there");
+    public static readonly EngineText OptionsNeedsNewMenus = Add("options.needs.newmenus", "Not with the Classic menu style.", "the options' help: Menu letters");
     public static readonly EngineText OptionsNeedsWide = Add("options.needs.wide", "Works only with a wide or taller screen.", "the options' help: Wide camera");
     public static readonly EngineText OptionsNeedsWideOnly = Add("options.needs.wideonly", "Works only with a wide screen: see Aspect ratio.", "the options' help: Spread the HUD");
     public static readonly EngineText OptionsChangedNote = Add("options.changed", "Changed: the original game has {0}", "the options' help: a setting not as in the original game ({0}: its choice)");

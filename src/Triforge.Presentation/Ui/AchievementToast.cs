@@ -103,8 +103,13 @@ internal static class AchievementToast
         Place = box with { X = (int)at };
         float keep = p.Alpha;
         p.Alpha = keep * 0.92f;
-        p.Fill(box, UiTheme.Panel);
-        p.Fill(box with { Width = (int)bar }, UiTheme.Gold);
+        if (UiStyle.Classic)
+        {
+            p.Fill(box, UiTheme.Panel);
+            p.Fill(box with { Width = (int)bar }, UiTheme.Gold);
+        }
+        else
+            p.Panel(box, UiMetal.Gold);
         p.Alpha = keep;
         var icon = new Rectangle((int)(box.X + bar + pad), (int)(box.Y + pad), (int)iconS, (int)iconS);
         if (s_card.A != null)

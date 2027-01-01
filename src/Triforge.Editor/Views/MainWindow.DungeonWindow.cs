@@ -404,7 +404,7 @@ public sealed partial class MainWindow
                 }
                 if(_seals)
                 {
-                    var pen=new Pen(Ui.GoldInk,1.4);
+                    var pen=new Pen(Ui.Ink,1.4);
                     foreach(int x in new[]{10,15,20})
                         dc.DrawEllipse(Ui.Gold,pen,new Point((x+.5)*Bounds.Width/32,15.5*Bounds.Height/32),5,5);
                     dc.DrawRectangle(Ui.Cream,pen,new Rect(15.5*Bounds.Width/32-5,20.5*Bounds.Height/32-6,10,12),2,2);
@@ -418,7 +418,7 @@ public sealed partial class MainWindow
                         var size=new Size(art.PixelSize.Width*scale,art.PixelSize.Height*scale);
                         dc.DrawImage(art,new Rect(at.X-size.Width/2,at.Y-size.Height/2,size.Width,size.Height));
                     }
-                    else dc.DrawEllipse(Ui.Bad,new Pen(Ui.GoldInk,1.5),at,4,4);
+                    else dc.DrawEllipse(Ui.Bad,new Pen(Ui.Ink,1.5),at,4,4);
                 }
             }
         }

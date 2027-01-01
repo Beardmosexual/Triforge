@@ -146,7 +146,7 @@ public sealed partial class MainWindow
         if(_scratchGrid==null)return;
         var missing=_scratchCells.Cast<int>().Where(t=>t>=0&&!_scratchArt.ContainsKey(t)).Distinct().ToArray();
         if(missing.Length>0&&ScratchMapReady){var drawn=GameEngine.RunFirst(()=>GameEngine.PicturesOf(missing,LookArea)).GetAwaiter().GetResult();foreach(var(t,px) in drawn.TilePictures)_scratchArt[t]=px;}
-        var picture=Bitmaps.Sheet(_scratchCells.Cast<int>().Select(t=>t>=0&&_scratchArt.TryGetValue(t,out var px)?px:kEmptyChip).ToList(),_scratchCells.GetLength(1));
+        var picture=Bitmaps.Sheet(_scratchCells.Cast<int>().Select(t=>t>=0&&_scratchArt.TryGetValue(t,out var px)?px:EmptyChip()).ToList(),_scratchCells.GetLength(1));
         if(_scratchGrid.Bitmap!=null&&_scratchGrid.Columns==_scratchCells.GetLength(1)&&_scratchGrid.Rows==_scratchCells.GetLength(0)){Bitmaps.Update(_scratchGrid.Bitmap,picture,new PixelRect(0,0,picture.Width,picture.Height));_scratchGrid.InvalidateVisual();}else{var old=_scratchGrid.Bitmap;_scratchGrid.Bitmap=Bitmaps.From(picture);old?.Dispose();}
         _scratchGrid.HoverSize=StampRandomActive?new(1,1):new(Math.Max(1,_brush.GetLength(1)),Math.Max(1,_brush.GetLength(0)));
         _scratchStatus.Text=$"{_scratchCells.GetLength(1)}x{_scratchCells.GetLength(0)} | Draw with current brush; right-drag erases. Select to copy or keep a region.";

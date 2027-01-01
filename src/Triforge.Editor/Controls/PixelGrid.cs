@@ -303,7 +303,7 @@ public class PixelGrid : Control
                     {
                         // the family's icon (24 x 24) in the mark, dark
                         double g = r.Width * 0.64, sc = g / 24;
-                        var ink = new SolidColorBrush(Color.Parse("#2a1820"));
+                        var ink = Views.Ui.Ink;
                         using (ctx.PushTransform(Matrix.CreateScale(sc, sc) * Matrix.CreateTranslation(r.X + (r.Width - g) / 2, r.Y + (r.Height - g) / 2)))
                             ctx.DrawGeometry(m.GlyphStroked ? null : ink, m.GlyphStroked ? new Pen(ink, 2.6 , lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round) : null, m.Glyph);
                         continue;
@@ -338,7 +338,7 @@ public class PixelGrid : Control
                     if (m.Glyph != null)
                     {
                         double g = r.Width * 0.64, sc = g / 24;
-                        var ink = new SolidColorBrush(Color.Parse("#2a1820"));
+                        var ink = Views.Ui.Ink;
                         using (ctx.PushTransform(Matrix.CreateScale(sc, sc) * Matrix.CreateTranslation(r.X + (r.Width - g) / 2, r.Y + (r.Height - g) / 2)))
                             ctx.DrawGeometry(m.GlyphStroked ? null : ink, m.GlyphStroked ? new Pen(ink, 2.6, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round) : null, m.Glyph);
                     }

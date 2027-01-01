@@ -355,8 +355,9 @@ internal sealed class ModMenuScreen : UiScreen
         switch (l.Kind)
         {
             case ModMenu.Kind.Header:
-                p.Text(l.Label, r.X + 4 * S, r.Y + 8 * S, UiTheme.Teal, UiTextSize.Large);
-                p.Fill(new Rectangle(r.X + (int)(4 * S), r.Bottom - (int)(5 * S), r.Width - (int)(8 * S), 1), UiTheme.PanelLine);
+                p.Text(l.Label, r.X + 4 * S, r.Y + 8 * S, UiStyle.Classic ? UiTheme.Teal : UiTheme.Section, UiTextSize.Large);
+                if (UiStyle.Classic) p.Fill(new Rectangle(r.X + (int)(4 * S), r.Bottom - (int)(5 * S), r.Width - (int)(8 * S), 1), UiTheme.PanelLine);
+                else p.Rule(r.X + 4 * S, r.Bottom - 5 * S, r.Width - 8 * S);
                 return;
             case ModMenu.Kind.Text:
                 p.Paragraph(Read(l.Value), r.X + 10 * S, r.Y + 4 * S, r.Width - 20 * S, UiTheme.Text);
@@ -371,12 +372,14 @@ internal sealed class ModMenuScreen : UiScreen
         }
 
         _hit.Add((i, Rectangle.Intersect(r, _listRect)));
-        if (sel)
+        if (sel && !UiStyle.Classic)
+            p.Chosen(new Rectangle(r.X, r.Y + (int)(2 * S), r.Width, r.Height - (int)(4 * S)));
+        else if (sel)
         {
             p.Fill(r, UiTheme.Selection);
             p.Fill(new Rectangle(r.X, r.Y, (int)(3 * S), r.Height), UiTheme.Gold);
         }
-        var labelCol = !on ? UiTheme.Faint : sel ? UiTheme.Gold : UiTheme.Text;
+        var labelCol = !on ? UiTheme.Faint : sel ? UiStyle.Classic ? UiTheme.Gold : UiTheme.ChosenInk : UiTheme.Text;
         // (a long name goes as far as what the line shows on the right)
         float nameW = l.Kind == ModMenu.Kind.Toggle ? r.Width - 220 * S : l.Kind is ModMenu.Kind.Button or ModMenu.Kind.Submenu ? r.Width - 160 * S : r.Width * 0.5f;
         p.Text(p.Ellipsis(l.Label, nameW, UiTextSize.Normal), r.X + 18 * S, ty, labelCol);

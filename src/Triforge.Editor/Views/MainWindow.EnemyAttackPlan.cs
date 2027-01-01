@@ -73,7 +73,7 @@ internal sealed class EnemyAttackPlanEditor : Grid
         ColumnDefinitions = new ColumnDefinitions("240,330,*");
         RowDefinitions = new RowDefinitions("Auto,*"); RowSpacing = 12;
         var settings = new Grid { ColumnDefinitions = new ColumnDefinitions("1.3*,1.7*,110,220,140"), ColumnSpacing = 12 };
-        var header = new Border { Background = new SolidColorBrush(Color.Parse("#2c1c27")), Padding = new Thickness(10), Child = settings };
+        var header = new Border { Background = Ui.Island, Padding = new Thickness(10), Child = settings };
         Grid.SetColumnSpan(header, 3); Children.Add(header);
         void Setting(int column, Control control) { Grid.SetColumn(control, column); settings.Children.Add(control); }
         _name = new TextBox { Name = "AttackPlanName", Text = Plan.Name };

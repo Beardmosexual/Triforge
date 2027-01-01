@@ -12,7 +12,7 @@ public sealed partial class MainWindow
 {
     private DockPanel _workspaceRoot;
     private readonly DockPanel _toolDock = new() { Background = Ui.Island, Name = "WorkspaceDock" };
-    private readonly TextBlock _dockTitle = new() { FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _dockTitle = new() { Classes = { "cap" }, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly Border _dockGrip = new() { Width = 7, Background = Ui.Bg, Cursor = new Cursor(StandardCursorType.SizeWestEast) };
     private readonly Dictionary<ToggleButton, IBrush> _modeColors = new();
     internal readonly Button MoveTools = new() { Padding = new Thickness(7,3), MinHeight = 26, Classes = { "flat" } };
@@ -27,7 +27,7 @@ public sealed partial class MainWindow
         var tint = new SolidColorBrush(Color.Parse(color));
         _modeColors.Add(button, tint);
         var badge = new Border { Background = tint, CornerRadius = new CornerRadius(5), Padding = new Thickness(3),
-            Child = Ui.Icon((path,true), 16, Ui.GoldInk) };
+            Child = Ui.Icon((path,true), 16, Ui.Ink) };
         button.Padding = new Thickness(7,5);
         button.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6,
             Children = { badge, new TextBlock { Text = label, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center } } };
@@ -61,7 +61,7 @@ public sealed partial class MainWindow
         var current = new TextBlock { MinWidth = 44, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         current.Bind(TextBlock.TextProperty, _zoomText.GetObservable(TextBlock.TextProperty));
         nav.Children.Insert(3, current);
-        var toolbar = new DockPanel { Background = Ui.Island, Children = { Docked(nav,Dock.Right), _paintBar } };
+        var toolbar = new DockPanel { Background = Ui.Island, Children = { Docked(new MetalRule(),Dock.Bottom), Docked(nav,Dock.Right), _paintBar } };
         toolbar.SizeChanged += (_,e) =>
         {
             bool compact = e.NewSize.Width < 1480;

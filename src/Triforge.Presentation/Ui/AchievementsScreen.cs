@@ -155,7 +155,7 @@ internal sealed class AchievementsScreen : UiScreen
 
         float listY = fy + fh + 14 * S;
         var list = new Rectangle((int)M, (int)listY, (int)(W - 2 * M), (int)(H - 64 * S - listY));
-        p.Panel(list);
+        p.Panel(list, UiMetal.Gold);
         var items = Items;
         float rowH = Math.Max(76 * S, p.LineHeight(UiTextSize.Normal) + p.LineHeight(UiTextSize.Small) + 32 * S), pad = 14 * S;
         _rowStep = rowH;

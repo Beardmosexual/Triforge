@@ -288,9 +288,8 @@ internal sealed class DescribeScreen : UiScreen
     {
         bool focused = row == _row && column == _column;
         _hit.Add((r, row, column));
-        p.Fill(r, focused || on ? UiTheme.Gold : UiTheme.Row);
-        if (focused)
-            p.Ringed(r);
-        p.TextCentered(label, r.Center.X, r.Y + (r.Height - p.LineHeight(UiTextSize.Normal)) / 2, focused || on ? UiTheme.ChosenText : UiTheme.Text);
+        if (focused || on) p.Chosen(r, ring: focused);
+        else p.Fill(r, UiTheme.Row);
+        p.TextCentered(label, r.Center.X, r.Y + (r.Height - p.LineHeight(UiTextSize.Normal)) / 2, focused || on ? UiTheme.ChosenInk : UiTheme.Text);
     }
 }

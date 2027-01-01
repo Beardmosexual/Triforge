@@ -271,6 +271,11 @@ public sealed partial class EventHub
         /// see that button this frame.
         /// </summary>
         public GameEvent<ItemUsingArgs> ItemUsing { get; } = new("Player.ItemUsing");
+        /// <summary>
+        /// Raised at once when Link takes hold of a bush, a rock, a pot or a sign: <see cref="LiftingArgs.CanLift"/> says whether he gets it up. So a
+        /// mod can let him lift one heavy rock without the gloves, or nail one pot down, whatever he wears.
+        /// </summary>
+        public GameEvent<LiftingArgs> Lifting { get; } = new("Player.Lifting");
         /// <summary>Raised at once when Link uses, on Y, a bottle holding something a mod put in it (<see cref="Bottle.Hold"/>).</summary>
         public GameEvent<BottleUsingArgs> BottleUsing { get; } = new("Player.BottleUsing");
         /// <summary>
@@ -641,6 +646,35 @@ public enum Terrain
     Pot = 5,
     /// <summary>A big rock (the gloves lift it).</summary>
     BigRock = 6,
+}
+
+/// <summary>Link takes hold of something to lift it (<see cref="EventHub.PlayerEvents.Lifting"/>).</summary>
+public sealed class LiftingArgs
+{
+    internal LiftingArgs(int x, int y, int kind, int gloves, bool can)
+    {
+        (X, Y, Needs, CanLift) = (x, y, gloves, can);
+        Kind = kind switch
+        {
+            5 or 6 => Terrain.BigRock,
+            _ when Triforge.ZeldaGame.Ram.player_is_indoors != 0 => Terrain.Pot,
+            1 or 4 => Terrain.Rock,
+            2 => Terrain.Bush,
+            3 => Terrain.DarkBush,
+            _ => null,
+        };
+    }
+
+    /// <summary>What it is; null: a sign.</summary>
+    public Terrain? Kind { get; }
+    /// <summary>Where Link's hands are on it, x (world pixels).</summary>
+    public int X { get; }
+    /// <summary>Where, y.</summary>
+    public int Y { get; }
+    /// <summary>What the game asks for: 0 nothing, 1 the Power Glove, 2 the Titan's Mitt.</summary>
+    public int Needs { get; }
+    /// <summary>He can lift it: at first as the game has it, by what he wears.</summary>
+    public bool CanLift { get; set; }
 }
 
 /// <summary>What was broken and where (world pixels).</summary>

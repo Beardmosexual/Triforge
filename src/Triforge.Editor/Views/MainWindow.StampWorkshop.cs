@@ -11,6 +11,7 @@ namespace Triforge.Editor.Views;
 public sealed partial class MainWindow
 {
     private DockPanel _stampPalettePanel,_stampBottomBody;
+    private FrameBox _stampPaletteFrame;   // (the palette's frame in the left column, empty while the palette is in the bottom dock)
     private readonly DockPanel _stampScratchSide=new(){Name="StampScratchRightDock",Background=Ui.Island,IsVisible=false,Width=420};
     private readonly Border _stampScratchGrip=new(){Name="StampScratchResize",Width=7,Background=Ui.Bg,Cursor=new Cursor(StandardCursorType.SizeWestEast)};
     private int _scratchDockWidth=420;
@@ -61,9 +62,9 @@ public sealed partial class MainWindow
             if(active)
             {
                 EnsureStampDock();
-                if(_stampPalettePanel.Parent==_stampSideGrid)
+                if(_stampPaletteFrame.Child==_stampPalettePanel)
                 {
-                    _stampSideGrid.Children.Remove(_stampPalettePanel);
+                    _stampPaletteFrame.Child=null;_stampPaletteFrame.IsVisible=false;
                     _stampPalettePanel.Children.Remove(_search);_search.Width=270;_search.Margin=new Thickness(0);_stampNav.Children.Insert(1,_search);
                     if(_stampPaletteHeading!=null)_stampPaletteHeading.IsVisible=false;
                     _stampBottomBody.Children.Add(_stampPalettePanel);
@@ -72,7 +73,7 @@ public sealed partial class MainWindow
                     _stampSideGrid.RowDefinitions[2].Height=new GridLength(0);
                     Grid.SetRow(_stampMapTree,0);_stampSideSplitter.IsVisible=false;
                 }
-                _stampDock.Height=Math.Min(_stampHeight,Math.Max(170,Bounds.Height*.49));
+                FitStampDock();
                 _stampEventObject.IsVisible=OpenPaints&&!UpperPainting;
                 if(_shelf.Child!=_stampDock)_shelf.Child=_stampDock;
                 _shelf.IsVisible=true;
@@ -87,7 +88,7 @@ public sealed partial class MainWindow
                     _stampBottomBody.Children.Remove(_stampPalettePanel);
                     _stampNav.Children.Remove(_search);_search.Width=double.NaN;_search.Margin=new Thickness(10,3,10,3);_stampPalettePanel.Children.Insert(3,Docked(_search,Dock.Top));
                     if(_stampPaletteHeading!=null)_stampPaletteHeading.IsVisible=true;
-                    _stampSideGrid.Children.Insert(0,_stampPalettePanel);
+                    _stampPaletteFrame.Child=_stampPalettePanel;_stampPaletteFrame.IsVisible=true;
                     _stampSideGrid.RowDefinitions[0].Height=new GridLength(3,GridUnitType.Star);
                     _stampSideGrid.RowDefinitions[1].Height=GridLength.Auto;
                     _stampSideGrid.RowDefinitions[2].Height=new GridLength(2,GridUnitType.Star);
@@ -101,6 +102,16 @@ public sealed partial class MainWindow
         }
         finally{_stampArranging=false;}
     }
+    /// <summary>The library's most, by what the bars leave of the window: the map always keeps its place, in a small window too.</summary>
+    private double StampDockMost()
+    {
+        double rest=_workspaceRoot.Bounds.Height-_workspaceRoot.Children.Where(c=>c.IsVisible&&c!=_shelf&&DockPanel.GetDock(c) is Dock.Top or Dock.Bottom).Sum(c=>c.Bounds.Height);
+        return rest<=0?_stampHeight:Math.Max(120,Math.Min(rest*.55,rest-160));
+    }
+    private void FitStampDock()
+    {
+        if(_stampDock!=null)_stampDock.Height=Math.Min(_stampHeight,StampDockMost());
+    }
     private void EnsureStampDock()
     {
         if(_stampDock!=null)return;
@@ -109,8 +120,8 @@ public sealed partial class MainWindow
         var toggle=StampScratchToggle();
         var grip=new Border{Name="StampDockGrip",Height=7,Background=Ui.Bg,Cursor=new Cursor(StandardCursorType.SizeNorthSouth),Child=new Border{Width=48,Height=3,Background=Ui.Muted,CornerRadius=new CornerRadius(2)}};
         double? anchor=null;double initial=0;
-        grip.PointerPressed+=(_,e)=>{if(!e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed)return;if(e.ClickCount==2){_stampHeight=310;ArrangeStampWorkshop();return;}anchor=e.GetPosition(this).Y;initial=_stampHeight;e.Pointer.Capture(grip);};
-        grip.PointerMoved+=(_,e)=>{if(anchor is double y){_stampHeight=Math.Clamp(initial+y-e.GetPosition(this).Y,170,Math.Max(170,Bounds.Height*.49));ArrangeStampWorkshop();}};
+        grip.PointerPressed+=(_,e)=>{if(!e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed)return;if(e.ClickCount==2){_stampHeight=310;ArrangeStampWorkshop();return;}anchor=e.GetPosition(this).Y;initial=_stampDock.Height;e.Pointer.Capture(grip);};
+        grip.PointerMoved+=(_,e)=>{if(anchor is double y){_stampHeight=Math.Clamp(initial+y-e.GetPosition(this).Y,120,Math.Max(120,StampDockMost()));FitStampDock();}};
         grip.PointerReleased+=(_,e)=>e.Pointer.Capture(null);grip.PointerCaptureLost+=(_,_)=>anchor=null;
         ToolTip.SetTip(grip,"Drag to resize the tile library. Double-click resets its height.");
         var nav=_stampNav=new WrapPanel{ItemSpacing=6,LineSpacing=3,Margin=new Thickness(8,3),Children={Head("Stamp assets"),_stampJump,toggle}};

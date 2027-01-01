@@ -318,7 +318,7 @@ public sealed partial class MainWindow
             return r < 0 ? null : Crop(a, new PixelRect(l,t,r-l+1,b-t+1));
         }
         private Picture PictureOf(int[,] a) => Bitmaps.Sheet(a.Cast<int>().Select(v =>
-            v >= 0 && _look.TilePictures.TryGetValue(v, out var p) ? p : kEmptyChip).ToList(), a.GetLength(1));
+            v >= 0 && _look.TilePictures.TryGetValue(v, out var p) ? p : EmptyChip()).ToList(), a.GetLength(1));
 
         public BrushWindow(MapPicture look, int[,] map, int[,] initial)
         {

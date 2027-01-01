@@ -1334,6 +1334,8 @@ internal static class HdScene
                 continue;   // a guard's probe (Sprite_SpawnProbeAlways): invisible, flying ahead of him to look for Link
             if (sprite_type[i] == 0xbb && sprite_subtype2[i] == 0 && GameHost.Menus.IsShopKeeperHidden())
                 continue;   // a shopkeeper a mod hides (Api.Shops.KeeperHidden): its person has its own shadow
+            if (SpriteFires.IsGlowing(i))
+                continue;   // it gives light itself
             if (HasGameShadow(relX, relY))
                 continue;   // the game draws its own (sprite_flags3 & 0x10 is only one of the ways it does)
             int bx = relX - ppu.viewShiftX + e, by = relY + ppu.viewShiftY;

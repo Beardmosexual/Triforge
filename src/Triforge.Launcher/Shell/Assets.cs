@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Reflection;
+using System.Text.RegularExpressions;
 
 namespace Triforge.Launcher.Shell;
 
@@ -39,14 +40,19 @@ internal static class Assets
     /// </summary>
     public static string Page(bool phone = false)
     {
+        // the page has its look from its first moment (app.js: applyLook, when it is changed)
+        string look = Model.LauncherSettings.Current.Look;
+        string classes = string.Join(' ', new[] { phone ? "android" : "", look }).Trim();
         string logo = Bytes("img/logo.png") is { } b ? "data:image/png;base64," + Convert.ToBase64String(b) : "";
         return Text("index.html")
             .Replace("<link rel=\"stylesheet\" href=\"app.css\">", "<style>\n" + Text("app.css") + "\n</style>")
             .Replace("<link rel=\"stylesheet\" href=\"phone.css\">", phone ? "<style>\n" + Text("phone.css") + "\n</style>" : "")
             .Replace("<script src=\"phone.js\"></script>", phone ? "<script>\n" + Text("phone.js").Replace("</script", "<\\/script") + "\n</script>" : "")
-            .Replace("<html lang=\"en\">", phone ? "<html lang=\"en\" class=\"android\">" : "<html lang=\"en\">")
+            .Replace("<link rel=\"stylesheet\" href=\"new.css\">", "<style>\n" + WithPictures(Text("new.css")) + "\n</style>")
+            .Replace("<html lang=\"en\">", classes.Length != 0 ? $"<html lang=\"en\" class=\"{classes}\">" : "<html lang=\"en\">")
             .Replace("<script src=\"mock.js\" onerror=\"this.remove()\"></script>", "")
             .Replace("<script src=\"app.js\"></script>", "<script>\n" + Text("app.js").Replace("</script", "<\\/script") + "\n</script>")
+            .Replace("<script src=\"scene.js\"></script>", phone ? "" : "<script>\n" + Text("scene.js").Replace("</script", "<\\/script") + "\n</script>")
             .Replace("<script src=\"pad.js\"></script>", phone ? "" : "<script>\n" + Text("pad.js").Replace("</script", "<\\/script") + "\n</script>")
             .Replace("__LOGO__", logo);
     }
@@ -54,6 +60,10 @@ internal static class Assets
     /// <summary>The page a file is sent from, to a TV (<see cref="SentFiles"/>), its texts still to be put in.</summary>
     public static string SendPage() =>
         Text("send.html").Replace("{{logo}}", "data:image/png;base64," + Convert.ToBase64String(Bytes("img/logo.png") ?? Array.Empty<byte>()));
+
+    // A style with its small pictures and its font in it.
+    private static string WithPictures(string css) => Regex.Replace(css, @"url\(((?:img|fonts)/[^)]+)\)", m =>
+        Bytes(m.Groups[1].Value) is { } b ? $"url(data:{TypeOf(m.Groups[1].Value)};base64,{Convert.ToBase64String(b)})" : "none");
 
     private static string TypeOf(string name) => Path.GetExtension(name).ToLowerInvariant() switch
     {

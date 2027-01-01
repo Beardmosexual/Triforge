@@ -2108,6 +2108,26 @@ msgid "Last profile"
 msgstr ""
 
 #. the launcher
+msgid "Look"
+msgstr ""
+
+#. the launcher
+msgid "Style"
+msgstr ""
+
+#. the launcher
+msgid "The launcher's. The game's menus have their own, in its options."
+msgstr ""
+
+#. the launcher
+msgid "Letters"
+msgstr ""
+
+#. the launcher
+msgid "The game's are read from your own ROM, once you have added it."
+msgstr ""
+
+#. the launcher
 msgid "Reduce motion"
 msgstr ""
 
@@ -5935,6 +5955,10 @@ msgstr ""
 msgid "Works only with {0} on."
 msgstr ""
 
+#. the options' help: Menu letters
+msgid "Not with the Classic menu style."
+msgstr ""
+
 #. the options' help: Motion smoothing
 msgid "Works only with an FPS limit above 60."
 msgstr ""
@@ -7901,6 +7925,78 @@ msgstr ""
 
 #. the options, tab VIDEO, "Show play time"
 msgid "The time played on the game file, as the FPS are shown. It stops while the game is paused. A plus after it: the game file was begun before its time was counted. Title puts it in the window title and Screen in the top right corner."
+msgstr ""
+
+#. the options, tab VIDEO, "Menu style"
+msgid "Menu style"
+msgstr ""
+
+#. the options, tab VIDEO, "Menu style"
+msgid "How the engine's menus look: the pause menu, the options, the achievements and the mods' pages. Night sky, Dark World and Forest each have their own frames and backgrounds. Classic: flat browns."
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu style"
+msgid "Night sky"
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu style"
+msgid "Dark World"
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu style"
+msgid "Forest"
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu style"
+msgid "Classic"
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Moving backgrounds"
+msgid "Moving backgrounds"
+msgstr ""
+
+#. the options, tab VIDEO, "Moving backgrounds"
+msgid "What lies behind the menus drifts slowly: clouds, or the light between leaves. Off: it stands still, a little less work for a weak device."
+msgstr ""
+
+#. the launcher
+msgid "Behind the home page and in the cards. Off is lighter for a weak computer."
+msgstr ""
+
+#. the launcher
+msgid "Which look would you like?"
+msgstr ""
+
+#. the launcher
+msgid "For the launcher and the menus in the game. You can change it later in the settings of each."
+msgstr ""
+
+#. the launcher
+msgid "In the cards. Off is lighter for a weak device"
+msgstr ""
+
+#. the launcher
+msgid "Unknown look: {0}"
+msgstr ""
+
+#. the options, tab VIDEO, "Menu letters"
+msgid "Menu letters"
+msgstr ""
+
+#. the options, tab VIDEO, "Menu letters"
+msgid "The letters of the engine's menus. Triforge: pixel capitals for the titles, plain letters for the rest. Plain: nothing but plain letters. The game's: those of your own copy of the game, read from it as it runs. A text they have no letters for is in plain ones."
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu letters"
+msgid "Triforge"
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu letters"
+msgid "Plain"
+msgstr ""
+
+#. the launcher; the options, tab VIDEO, "Menu letters"
+msgid "The game's"
 msgstr ""
 
 #. the options, tab VIDEO, "Menu text size"

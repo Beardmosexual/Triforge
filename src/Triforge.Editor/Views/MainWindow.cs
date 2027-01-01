@@ -61,7 +61,7 @@ public sealed partial class MainWindow : Window
     private readonly TextBlock _where = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Foreground = Brushes.White };
     private readonly TextBlock _spriteCount = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, IsVisible = false };
     private readonly TextBlock _cell = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Foreground = Brushes.White, IsVisible = false };
-    private readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Foreground = new SolidColorBrush(Color.Parse("#d9c9d0")) };
+    private readonly TextBlock _state = new() { VerticalAlignment = VerticalAlignment.Center, FontSize = 12.5, Foreground = Ui.Soft };
     private readonly TextBlock _dataName = new() { FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Foreground = Ui.Muted };
     private readonly PictureCache _drawn = new();
     private readonly Dictionary<PaintTool, ToggleButton> _toolButtons = new();
@@ -176,7 +176,7 @@ public sealed partial class MainWindow : Window
         body.Children.Add(Docked(CreateScratchRightDock(),Dock.Right));
         body.Children.Add(CreateToolDock());
         body.Children.Add(Docked(BuildInspector(), Dock.Right));
-        body.Children.Add(mapArea);
+        body.Children.Add(new FrameBox(mapArea, "main", 9));
 
         var root = _workspaceRoot = new DockPanel { Background = Ui.Bg };
         _paintBar = new Panel { Children = { ToolStrip() } };
@@ -203,6 +203,9 @@ public sealed partial class MainWindow : Window
         Closed += (_, _) => StopTest();   // (a test still running closes with the editor)
         Closed += (_, _) => { ReleaseLock(); _autosave?.Stop(); try { if (_testGame is { HasExited: false }) _testGame.Kill(); } catch { } };
         UpdateButtons();
+        void Relook() { if (_open != null) BuildPalette(); RefreshTree(); }
+        EditorLook.Changed += Relook;
+        Closed += (_, _) => EditorLook.Changed -= Relook;
     }
 
     private static Control OverMap(Control c, HorizontalAlignment h, VerticalAlignment v)
@@ -1000,7 +1003,7 @@ public sealed partial class MainWindow : Window
         int n = SpriteCount();
         _spriteCount.IsVisible = _open != null && n > 0;
         _spriteCount.Text = n > 16 ? $"Sprites {n} / 16: the game runs 16 at once" : $"Sprites {n} / 16";
-        _spriteCount.Foreground = n > 16 ? new SolidColorBrush(Color.Parse("#ff9a6a")) : new SolidColorBrush(Color.Parse("#d9c9d0"));
+        _spriteCount.Foreground = n > 16 ? new SolidColorBrush(Color.Parse("#ff9a6a")) : Ui.Soft;
         ToolTip.SetTip(_spriteCount, "The game's sprites on this map (with the events playing a sprite's own behavior): the game runs 16 at once, the ones past it do not appear.");
     }
 

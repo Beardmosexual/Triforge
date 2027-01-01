@@ -14,6 +14,7 @@ running game into map packs.
 ## Layout (I Wanna Maker's, with RPG Maker's simplicity), in the launcher's look
 The overhaul decided with the owner on 2026-11-16 (mockups validated: the map almost the whole window, one column on
 the right, things shown as pictures, events changed in place, test from here). Done step by step (Steps, below).
+In "Classic" it is as described here; the other looks are in [gd-editor-look.md](gd-editor-look.md).
 The launcher's "Evening" (Theme.axaml, the same tokens in code: Views/Ui.cs): its colours (plum night, honey gold,
 cream), its fonts (Fraunces for titles, Nunito for text, in Assets/Fonts with their licences), rounded islands with no
 lines between them, the main button and a tool chosen honey with dark text, Test here green. Fluent's controls take
