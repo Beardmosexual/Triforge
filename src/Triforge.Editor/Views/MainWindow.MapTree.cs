@@ -154,8 +154,8 @@ public sealed partial class MainWindow
         var items = TreeItems(n);
         LastMenu = items.OfType<MenuItem>().Select(i => (string)i.Header).ToList();
         _lastMenuItems = items;
-        if (SelfTesting) return;
-        var menu = new ContextMenu();
+        if (SelfTesting && !Filming) return;
+        var menu = FilmMenu = new ContextMenu();
         foreach (var i in items) menu.Items.Add(i);
         menu.Open(at);
     }

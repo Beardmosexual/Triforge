@@ -34,6 +34,10 @@ internal static class Assets
         return m.ToArray();
     }
 
+    /// <summary>The most a page may weigh, in bytes: Windows' web view shows nothing of one too big, with no error (31/12/2026: 1.40 MB opened, 1.60 MB stayed
+    /// white; it makes an address of 2 MB at most of it, in base64).</summary>
+    internal const int MostOfPage = 1_400_000;
+
     /// <summary>
     /// index.html with app.css, app.js and the logo inside it (the tests' mock.js left out). phone: a touch screen's
     /// pages (phone.css, phone.js) with them; a computer's has the controller (pad.js: Android gives one as keys).

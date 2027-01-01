@@ -574,6 +574,47 @@ internal sealed class Bridge
                 p.Save();
                 return State.Of(_playing, true);
             }
+            // ------------------------------------------------------------ RetroAchievements
+            case "retro.choose":
+            {
+                var p = ProfileOf(a);
+                p.Achievements = Str(a, "which") == RetroAchievements.Chosen ? RetroAchievements.Chosen : null;
+                p.Save();
+                return State.Of(_playing, true);
+            }
+            case "retro.withMods":
+            {
+                var p = ProfileOf(a);
+                p.RetroWithMods = a["on"]!.GetValue<bool>() ? true : null;
+                p.Save();
+                return State.Of(_playing, true);
+            }
+            case "retro.login":
+                RetroAchievements.LogIn(Str(a, "user"), Str(a, "password"));
+                return State.Of(_playing, true);
+            case "retro.logout":
+                RetroAchievements.LogOut();
+                return State.Of(_playing, true);
+            case "retro.refresh":
+                RetroAchievements.Refresh(ProfileOf(a), a["now"]?.GetValue<bool>() == true);
+                return State.Of(_playing, true);
+            case "retro.pictures":
+                return RetroAchievements.Pictures((a["urls"] as JsonArray ?? []).Take(24).Select(u => u?.GetValue<string>()).ToArray());
+            case "achievements" when ProfileOf(a) is { Achievements: RetroAchievements.Chosen } p:
+            {
+                string print = RetroAchievements.PrintOf(p);
+                var set = RetroAchievements.Kept(print);
+                var earned = RetroAchievements.Earned(print, set);
+                return new
+                {
+                    retro = true, points = set?.Items.Sum(i => i.Points) ?? 0, pointsDone = set?.Items.Where(i => earned.ContainsKey(i.Id)).Sum(i => i.Points) ?? 0,
+                    list = (set?.Items ?? []).Select(i => new
+                    {
+                        id = i.Id, name = i.Name, description = i.Description, points = i.Points, rarity = i.Rarity, done = earned.ContainsKey(i.Id),
+                        at = earned.GetValueOrDefault(i.Id), badge = earned.ContainsKey(i.Id) ? i.Badge : i.Locked ?? i.Badge,
+                    }).ToArray(),
+                };
+            }
             case "achievements":
             {
                 var p = ProfileOf(a);
@@ -830,7 +871,7 @@ internal sealed class Bridge
             }
             case "log.save":
             {
-                string log = Path.Combine(PlayerFolder.For(GameInstall.Folder), "zelda_debug.log");
+                string log = SentFiles.LogFile;
                 if (!File.Exists(log))
                     throw new InvalidOperationException("The game has not written a log yet.");
                 string to = _window.SaveFile(Language.Say("Save the game's log"), "zelda_debug.txt", (Language.Say("Text"), new[] { "*.txt" }));

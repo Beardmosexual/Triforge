@@ -1055,6 +1055,15 @@ internal static class HdScene
         }
     }
 
+    /// <summary>The middle of Link in the picture, in the game's pixels (0 to 256 across its own width, more at the sides); null: not in a room nor outdoors.</summary>
+    public static Microsoft.Xna.Framework.Vector2? LinkInPicture()
+    {
+        if (ZeldaRtl.Env.ppu is not { } ppu || !InWorld())
+            return null;
+        var link = LinkShown;
+        return new(link.X - BG2HOFS_copy2 - ppu.viewShiftX + 8, link.Y - link.Z - BG2VOFS_copy2 + ppu.viewShiftY + 12);
+    }
+
     /// <summary>The other players' lamps: their places in the picture, and where each one faces.</summary>
     public static readonly List<(float X, float Y, int Face)> OtherLamps = new();
 

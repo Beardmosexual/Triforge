@@ -90,9 +90,10 @@ public static class AchievementBook
     public static UnlockSound SoundOf(Achievement a) =>
         a?.Sound ?? (a != null && SourceSounds.TryGetValue(a.Source, out var s) ? s : null) ?? DefaultSound ?? UnlockSound.None;
 
-    /// <summary>The game file played has its achievements on (a file opened, its option on).</summary>
+    /// <summary>The game file played has its achievements on (a file opened, its option on, the profile's achievements Triforge's).</summary>
     public static bool Active => s_file != 0 && SettingsStore.CurrentFile == s_file && SettingsStore.Current.Achievements
-                                 && !ZeldaRtl.ForeignGame;   // a replay, another player's game: not this file's
+                                 && !ZeldaRtl.ForeignGame   // a replay, another player's game: not this file's
+                                 && !Retro.RetroPlay.Chosen;   // the profile has RetroAchievements in their place
 
     /// <summary>The game file whose achievements are loaded (0: none).</summary>
     public static int File => s_file;
@@ -161,6 +162,18 @@ public static class AchievementBook
         GameLog.Log($"achievement: {a.Id} unlocked{(quiet ? " (found done)" : "")}{(a.Clean ? "" : " (not clean)")}");
         Unlocked?.Invoke(a, quiet);
         return true;
+    }
+
+    /// <summary>A mod moved the story on by itself: what the game's own set finds done by that alone is not the player's, now or later in this game file.</summary>
+    internal static void StoryMoved()
+    {
+        if (s_file == 0 || ZeldaRtl.ForeignGame)
+            return;
+        AddGameSet();
+        foreach (var a in s_all)
+            if (!a.IsUnlocked && a.Source == Achievement.GameSource && a.Condition?.Invoke() == true)
+                a.Given = true;
+        Save();
     }
 
     /// <summary>
@@ -236,7 +249,7 @@ public static class AchievementBook
         int found = 0;
         foreach (var a in s_all)
         {
-            if (a.IsUnlocked || a.Source != Achievement.GameSource)
+            if (a.IsUnlocked || a.Given || a.Source != Achievement.GameSource)
                 continue;
             if (a.Tally != null && a.Goal > 0)
             {
@@ -334,6 +347,7 @@ public static class AchievementBook
     // ------------------------------------------------------------------ the game files' achievements
 
     private sealed record Record(DateTime? At, int Progress, bool Clean);
+    private const int NotToBeWon = -1;   // (its progress: Achievement.Given)
     private static Dictionary<string, Record> s_saved = new();
 
     /// <summary>A game file's achievements file (saves/fileN.achievements.json).</summary>
@@ -369,6 +383,7 @@ public static class AchievementBook
         a.UnlockedAt = r.At;
         a.Progress = r.At != null && a.Goal > 0 ? a.Goal : Math.Max(0, r.Progress);
         a.Clean = r.Clean;
+        a.Given = r.At == null && r.Progress == NotToBeWon;
     }
 
     /// <summary>The file select copied a game file: its achievements go with it.</summary>
@@ -483,8 +498,8 @@ public static class AchievementBook
         if (s_file == 0)
             return;
         foreach (var a in s_all)
-            if (a.IsUnlocked || a.Progress > 0)
-                s_saved[a.Id] = new Record(a.UnlockedAt, a.Progress, a.Clean);
+            if (a.IsUnlocked || a.Progress > 0 || a.Given)
+                s_saved[a.Id] = new Record(a.UnlockedAt, a.Given ? NotToBeWon : a.Progress, a.Clean);
             else
                 s_saved.Remove(a.Id);
         // the game's own set is always loaded: an id of it no longer there is forgotten (a mod's waits for its mod)

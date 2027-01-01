@@ -30,6 +30,18 @@ public sealed class UiPainter
     public float S { get; internal set; }
 
     /// <summary>
+    /// What <paramref name="draw"/> draws, its texts and <see cref="S"/> with them, so many times as large: for a player's part of the window on a split
+    /// screen, where everything is smaller and must still be read.
+    /// </summary>
+    public void Larger(float times, Action draw)
+    {
+        float s = S;
+        S *= times;
+        try { draw(); }
+        finally { S = s; }
+    }
+
+    /// <summary>
     /// The screen is used with the fingers (a phone, no controller connected), and it is one made for them: it has no key to
     /// explain (<c>Hints</c> draws nothing), and what is tapped is big enough for a finger, 44 * <see cref="S"/> high or more.
     /// </summary>
@@ -674,6 +686,17 @@ public sealed class UiPainter
     {
         var f = FontOf(text ??= "", size, out float scale);
         return f.MeasureString(UiLetters.Safe(f, text)) * scale;
+    }
+
+    /// <summary>Where each letter of a line begins once it is drawn whole, then where the last one ends: from its left, window pixels (a typed text's cursor).</summary>
+    internal float[] Stops(string line, UiTextSize size)
+    {
+        var f = FontOf(line, size, out float scale);
+        string shown = UiLetters.Safe(f, line);
+        var at = new float[line.Length + 1];
+        for (int i = 1; i < at.Length; i++)
+            at[i] = f.MeasureString(shown[..i]).X * scale;
+        return at;
     }
 
     // The font a text of that size is written with, and its scale: a title with letters its font lacks (a mod's name in another script) is

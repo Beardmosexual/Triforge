@@ -672,6 +672,7 @@ internal sealed partial class MapEventRunner
             Refresh(l);
             if (l.Page?.Trigger == EventTrigger.Enter) Start(l, blocking: true);
         }
+        PrepareWalks();
     }
 
     // the event's page at work now; its sprite with it

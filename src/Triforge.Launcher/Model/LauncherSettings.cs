@@ -24,7 +24,7 @@ public sealed class LauncherSettings
     /// <summary>No animation, no transition (comfort).</summary>
     public bool ReduceMotion { get; set; }
     /// <summary>The launcher's look (docs/dev/new-look.md): "night", "dark", "forest", or "classic", the one it had before.</summary>
-    public string Style { get; set; } = "night";
+    public string Style { get; set; } = "classic";
     /// <summary>The new look's backgrounds move (the cards', the home page's scene); null: they do but on a phone or a TV, until
     /// the page finds this device too slow for it (app.js: tooSlow).</summary>
     public bool? Moving { get; set; }
@@ -35,8 +35,11 @@ public sealed class LauncherSettings
     /// profiles whose options say nothing else (the game's --menu-style). Null: not answered yet.</summary>
     public string LookAnswered { get; set; }
 
-    /// <summary>The question on the look is still to be asked: of a new player once the ROM is added, of the others once, at a start.</summary>
-    internal bool AsksLook => LookAnswered == null && LaunchArgs.Get("TF_SHOT") == null;
+    /// <summary>The version of Triforge the question was answered in: each one asks it again, once, at its first start.</summary>
+    public string LookVersion { get; set; }
+
+    /// <summary>The question on the look is still to be asked in this version: of a new player once the ROM is added, of the others at a start.</summary>
+    internal bool AsksLook => (LookAnswered == null || LookVersion != News.OwnVersion) && LaunchArgs.Get("TF_SHOT") == null;
 
     /// <summary>Whether the backgrounds move, chosen or not.</summary>
     internal bool Moves => Moving ?? !OperatingSystem.IsAndroid();
@@ -47,6 +50,7 @@ public sealed class LauncherSettings
         if (!Looks.Contains(look))
             throw new InvalidOperationException($"Unknown look: {look}");
         Style = LookAnswered = look;
+        LookVersion = News.OwnVersion;
         if (moving != Moves)
             Moving = moving;
         Save();
@@ -139,7 +143,7 @@ public sealed class LauncherSettings
         if (!CopiesChoices.Contains(s.CopiesKept))
             s.CopiesKept = 20;
         if (!Looks.Contains(s.Style))
-            s.Style = "night";
+            s.Style = "classic";
         if (!Looks.Contains(s.LookAnswered))
             s.LookAnswered = null;
         return s;

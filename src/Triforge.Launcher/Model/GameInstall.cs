@@ -176,6 +176,8 @@ public static class GameInstall
             if (Languages.Current is { } language)
                 args.AddRange(new[] { "--language", language.File });
             LauncherSettings.TellGame(args);
+            if (replay == null)
+                RetroAchievements.TellGame(args, profile);
             if (replay != null)
                 args.AddRange(new[] { "--bug-log", replay, "--only-replay" });
             else if (ProfileStore.IsShared)

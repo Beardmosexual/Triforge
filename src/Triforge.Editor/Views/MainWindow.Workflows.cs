@@ -84,7 +84,8 @@ public sealed partial class MainWindow
         ModeTab(BuildMode,"#ffab84","M2 11L12 2L22 11M5 9V21H19V9M10 21V14H14V21");
         ModeTab(EventMode,"#f1c17e",Ui.LayerEvents.Data);
         ModeTab(GenerateMode,"#c7a6ff","M10 4L12 11L19 13L12 15L10 22L8 15L1 13L8 11ZM19 1V7M16 4H22");
-        _workspaceRoot.SizeChanged += (_,_) => LimitDock();
+        _workspaceRoot.SizeChanged += (_,_) => { LimitDock(); FitStampDock(); };
+        _contextBar.SizeChanged += (_,_) => FitStampDock();
         _inspectDock.PropertyChanged += (_,e) => { if(e.Property==IsVisibleProperty) LimitDock(); };
         ToolTip.SetTip(LibraryLayout,"Show the asset library beside the map; active options remain above it.");
         ToolTip.SetTip(CanvasLayout,"More room for the map: your brushes in a bar below it");

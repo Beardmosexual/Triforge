@@ -27,6 +27,9 @@ public enum CounterPlace { Off, Title, Screen }
 /// <summary>The HUD's layout: the game's; the hearts at the left, the magic under them, the counters in the middle and the item at
 /// the right; the same with the counters at the picture's foot.</summary>
 public enum HudStyle { Original, HeartsLeft, CountersBelow }
+/// <summary>When the HUD is in the picture: always, as the game's; a few seconds when something of it changes or
+/// the item menu closes; or only then.</summary>
+public enum HudShown { Always, OnChange, AfterItemMenu }
 /// <summary>How the engine's menus look: metal frames over the night sky, the Dark World's clouds or a forest; or the flat browns they had before.</summary>
 public enum MenuStyle { NightSky, DarkWorld, Forest, Classic }
 /// <summary>The letters of the engine's menus: Triforge's own pixel capitals for the titles, plain ones, or the player's game's.</summary>
@@ -73,6 +76,8 @@ public sealed class DisplaySettings
     public string HeartColor { get; set; } = "";
     /// <summary>How the parts of the HUD are laid out.</summary>
     public HudStyle HudStyle { get; set; }
+    /// <summary>When the HUD is in the picture.</summary>
+    public HudShown HudShown { get; set; }
     /// <summary>The game's HUD at the sides of a wide picture, not where the 4:3 one ends.</summary>
     public bool HudAtEdges { get; set; }
     /// <summary>The HUD's pieces the player moved ("Life:R16,T15;Rupees:C-20,T15": from the left, the right or the centre, from
@@ -94,7 +99,7 @@ public sealed class DisplaySettings
     /// <summary>How the engine's menus look, once chosen in this profile's options; null: as answered in the launcher.</summary>
     public MenuStyle? MenuStyle { get; set; }
     /// <summary>What was answered to the launcher's question on the look (--menu-style), for the profiles that chose none.</summary>
-    public static MenuStyle MenuStyleAnswered { get; set; }
+    public static MenuStyle MenuStyleAnswered { get; set; } = Settings.MenuStyle.Classic;
     /// <summary>The look in effect.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
     public MenuStyle MenuStyleNow => MenuStyle ?? MenuStyleAnswered;

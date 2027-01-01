@@ -87,6 +87,7 @@ internal static partial class SelfTest
                 w.Close();
                 return 0;
             }
+            if (Environment.GetCommandLineArgs().Contains("--pagescroll")) { PageScroll(w, folder, Log); w.Close(); return 0; }
             if (Environment.GetCommandLineArgs().Contains("--full-neighbors")) { FullNeighborTest(w,folder,assets,Log); w.Close(); return 0; }
             Log($"game up in {sw.ElapsedMilliseconds} ms");
             foreach (var root in w.Maps[0].Children)
@@ -333,6 +334,7 @@ internal static partial class SelfTest
             if (Environment.GetCommandLineArgs().Contains("--tools9")) Tools9(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--finish10")) Finish10(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--uisize")) UiSizes(w, folder, Log);
+            if (Environment.GetCommandLineArgs().Contains("--menus")) Menus(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--sheetnames")) SheetNames(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--fix11")) Fix11(w, folder, Log);
             if (Environment.GetCommandLineArgs().Contains("--bosses")) Bosses(w, folder, Log);

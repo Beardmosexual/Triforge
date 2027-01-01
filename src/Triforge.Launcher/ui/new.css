@@ -100,7 +100,7 @@
 .new .tgl{border-radius:0}.new .tgl.on{background:#2f9a3c!important}
 .new .fchip,.new .corder,.new .corder button{background:var(--bar);border:2px solid var(--line);color:var(--bartxt)}.new .corder{padding:0}.new .corder button{border:0}
 .new .fchip.on,.new .corder button.on{background:var(--pick)!important;color:var(--picktxt)!important;border-color:var(--picked);outline:0;font-weight:800}
-.new input[type=text],.new textarea{background:#07080f;border:2px solid var(--line2);color:#fff}
+.new input[type=text],.new input[type=password],.new textarea{background:#07080f;border:2px solid var(--line2);color:#fff}
 .new .mtab tbody tr td{background:var(--row)!important;border-bottom:4px solid var(--panel)}.new .mtab th{color:var(--sec)}
 /* tabs within a page: the bar's own */
 .new :is(.ptabbar,.otabs){background:var(--over)!important;box-shadow:inset 0 -3px 0 var(--metal)!important;align-items:stretch}
@@ -131,6 +131,7 @@
 /* dialogs */
 .new .dlg-bg{background:#03040ac4!important}
 .new .dlg{border-image-source:var(--f-main)!important;background:var(--in-page) 0 0/480px 480px border-box!important;box-shadow:none!important;padding:26px 26px 22px!important;overflow:visible}
+.new.android .dlg{overflow:auto}   /* (a phone: a window higher than the screen, or than the keyboard leaves, is scrolled) */
 .new .dlg h2{color:var(--sec)}
 .new .dlg.bad{border-image-source:var(--f-lose)!important}
 .new .umod{background:var(--val)!important}
@@ -162,7 +163,7 @@
 .new.android .nav{height:auto;border:0;border-top:3px solid #000;box-shadow:inset 0 3px 0 var(--metal),inset 0 5px 0 #efe6d4!important}
 .new.android .nav button{font-size:12px!important;font-family:var(--body)!important;font-weight:800!important;text-transform:none;padding:6px 2px 0!important}.new.android .nav button.on::after{display:none}
 .new.android .body{grid-template-rows:minmax(0,1fr) auto!important}.new.android .main{padding:0}
-.new.android .m-top{background:var(--over);border-bottom:3px solid var(--metal)}
+.new.android .m-top{background:var(--over);border-bottom:3px solid var(--metal)}.new.android .m-top h1{font-size:clamp(18px,6.2vw,28px)!important}.new.android .dlg h2{font-size:clamp(15px,5vw,24px)!important}
 .new.android :is(.m-line,.m-lines>*){background:var(--row)}
 .new.android .play{width:100%}
 
@@ -236,4 +237,5 @@ html .dlg-bg:has(.lookpick){background:#0000004d!important;backdrop-filter:none!
 .mini.classic{color:#fffbe9;font-family:Nunito,sans-serif;background:#231b11;border:2px solid #3e3121;padding:14px 16px 18px}
 .mini.classic b{font-size:16px;line-height:1.15;font-family:Fraunces,serif;font-weight:700}.mini.classic i{background:#3b2e1f}.mini.classic i.on{background:#f2a52b;color:#1a1313}
 @media (max-width:760px){.lookpick{grid-template-columns:1fr 1fr;gap:10px}.lookc{padding:10px 6px}}
+@media (max-width:420px){.mini:not(.classic) b{font-size:10px;line-height:1.8}}
 @media (max-height:480px){.dlg:has(.lookpick)>p{display:none}.mini b{font-size:9px!important}.lookc{padding:6px}.lookc .nm{margin-top:2px;font-size:15px}.mini{gap:3px}.mini b{margin:0}.mini i{padding:1px 6px}.mini i:nth-of-type(n+4){display:none}.lookmove{margin-top:8px}}

@@ -198,8 +198,8 @@ public sealed partial class MainWindow : Window
         KeyDown += OnKey;
         KeyUp += OnKeyUp;
         Closing += OnClosing;
-        Closed += (_, _) => ReleaseBlends();
-        _ = Task.Run(ForgetOldBlends);
+        Closed += (_, _) => { ReleaseBlends(); ReleaseTilesets(); };
+        _ = Task.Run(() => { ForgetOldBlends(); ForgetOldTilesets(); });
         Closed += (_, _) => StopTest();   // (a test still running closes with the editor)
         Closed += (_, _) => { ReleaseLock(); _autosave?.Stop(); try { if (_testGame is { HasExited: false }) _testGame.Kill(); } catch { } };
         UpdateButtons();
@@ -730,7 +730,20 @@ public sealed partial class MainWindow : Window
         ShowTitle();
         UpdateButtons();
         _state.Text = $"Saved into \"{_data.Name}\".";
+        TellTilesetsWithoutPicture();
         return true;
+    }
+
+    // Said at the save, once for each: its tiles will not show in the game.
+    private readonly HashSet<int> _tilesetsTold = new();
+    private void TellTilesetsWithoutPicture()
+    {
+        var lost = TilesetsWithoutPicture();
+        if (lost.Count == 0) return;
+        string names = string.Join(", ", lost.Select(t => $"\"{t.Name}\""));
+        _state.Text += $" The picture of the tileset {names} is missing: Database, Tilesets, Re-import.";
+        if (lost.All(t => !_tilesetsTold.Add(t.Id)) || SelfTesting) return;
+        _ = Dialogs.Ask(this, "A tileset without its picture", $"Everything is saved, but the picture of {names} is not there any more: in the game, the maps show their ground in place of its tiles.\n\nOpen the database on Tilesets, choose it, then Re-import: its tiles' types and your maps stay as they are.", "OK");
     }
 
     /// <summary>
@@ -1293,7 +1306,7 @@ public sealed partial class MainWindow : Window
         w.EditCommon = async () => { await EditCommonEvents(w); BindBook(); };
         w.UseProject(() => _project.Name ?? "", _project.IsEmpty || _worldBroken ? null : v => _project.Name = string.IsNullOrWhiteSpace(v) ? _project.Name : v.Trim(), EmptyProject);
         w.UseRooms(_rm, _tables, DungeonRoomIds);
-        w.UseTilesets(() => _project.Tilesets ?? new(), TilesetFile, NewTileset, SetTilesetType, RenameTileset, RemoveTileset, !_project.IsEmpty && !_worldBroken);
+        w.UseTilesets(() => _project.Tilesets ?? new(), TilesetFile, NewTileset, TakeTilesetAgain, SetTilesetType, RenameTileset, RemoveTileset, !_project.IsEmpty && !_worldBroken);
         w.UseResources(id => _project.Maps.Where(m => m.Tileset == id).Select(m => m.Name).ToList(), t => _project.Maps.Where(m => m.Music == t).Select(m => m.Name).ToList());
         w.ReceiptPictures = ReceiptPicture;
         w.OriginalData = OriginalDataPath() ?? _data.DataPath;

@@ -360,7 +360,7 @@ internal sealed class PlayersScreen : UiScreen
     internal static string NameOf(int device) => device switch
     {
         Party.Touch => EngineTexts.PlayersTouch.Text,
-        Party.Keyboard => EngineTexts.PlayersKeyboard.Text,
+        Party.Keyboard => TvRemote.InHand ? EngineTexts.PlayersRemote.Text : EngineTexts.PlayersKeyboard.Text,
         Party.Everything => EngineTexts.PlayersThisDevice.Text,
         Party.LeftKeys => EngineTexts.PlayersKeysLeft.Text,
         Party.RightKeys => EngineTexts.PlayersKeysRight.Text,
@@ -635,7 +635,7 @@ internal sealed class PlayersScreen : UiScreen
         if (device == Party.Everything)
             device = InputDevice.IsController ? InputDevice.PadInUse : TouchPad.Shown ? Party.Touch : Party.Keyboard;
         if (device == Party.Keyboard)
-            return KeyCap(p, b switch { SnesButton.L => "Q", SnesButton.R => "E", _ => "Esc" }, x, cy, draw);
+            return KeyCap(p, b switch { SnesButton.L => TvRemote.InHand ? "<<" : "Q", SnesButton.R => TvRemote.InHand ? ">>" : "E", _ => TvRemote.InHand ? EngineTexts.HintBack.Text : "Esc" }, x, cy, draw);
         return p.ControllerGlyph(InputBindings.InMenus(keyboard: false)[(int)b], InputDevice.StyleOfDevice(device), x, cy, draw);
     }
 
