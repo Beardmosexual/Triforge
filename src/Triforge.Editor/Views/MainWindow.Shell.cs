@@ -83,6 +83,22 @@ public sealed partial class MainWindow
             m.SubmenuOpened += (_, _) => { foreach (var (i, p) in m.Items.OfType<MenuItem>().Zip(UiSize.Steps)) i.IsVisible = p == UiSize.Percent || UiSize.Fits(this, p); };
             return m;
         }
+        // the look: each shown on every window as the mouse goes over its line, put back if none is clicked
+        MenuItem Looks()
+        {
+            var m = new MenuItem { Header = "Look" };
+            foreach (var (id, name) in new[] { ((string)null, "The launcher's look") }.Concat(EditorLook.All.Select(a => ((string)a.Id, a.Name))))
+            {
+                var i = Check(name, () => ChooseLook(id), () => ChosenLook == id);
+                i.ToggleType = MenuItemToggleType.Radio;
+                i.PointerEntered += (_, _) => TryLook(id);
+                m.Items.Add(i);
+            }
+            m.Items.Add(S());
+            m.Items.Add(Check("Moving backgrounds", () => ChooseMoving(!EditorLook.Moves), () => EditorLook.Moves));
+            m.PropertyChanged += (_, e) => { if (e.Property == MenuItem.IsSubMenuOpenProperty && !m.IsSubMenuOpen) UseLook(); };
+            return m;
+        }
         var file = Top("_File",
             Item("Save", () => _ = SaveAsk(), "Ctrl+S"),
             Item("Save as a new game data...", () => _ = SaveAsAsk(), "Ctrl+Shift+S"),
@@ -144,6 +160,7 @@ public sealed partial class MainWindow
             Item("Zoom out", () => StepZoom(-1), "OemMinus"),
             Item("The whole map", FitMap, "F"),
             InterfaceSizes(),
+            Looks(),
             S(),
             Check("Inspector", ToggleInspector, () => InspectorVisible, "F4"),
         });
@@ -211,7 +228,7 @@ public sealed partial class MainWindow
         var logo = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 6, 0),
-            Children = { Ui.Icon(Ui.Triforce, 16, Ui.Gold), new TextBlock { Text = "GD Editor", Classes = { "title" }, FontSize = 14, VerticalAlignment = VerticalAlignment.Center } },
+            Children = { EditorLook.Either(Ui.Icon(Ui.Triforce, 16, Ui.Gold), EditorLook.Triangles(1.5)), new TextBlock { Text = "GD Editor", Classes = { "title" }, FontSize = 14, VerticalAlignment = VerticalAlignment.Center } },
         };
         var bar = new DockPanel { Height = 32 };
         bar.Children.Add(Docked(TitleChrome.Buttons(this), Dock.Right));
@@ -384,13 +401,14 @@ public sealed partial class MainWindow
             var row = new DockPanel { Children = { Docked(find, Dock.Right), header } };
             maps.Children.Insert(0, Docked(row, Dock.Top));
         }
-        var grid = new Grid { RowDefinitions = new RowDefinitions("3*,Auto,2*"), Background = Ui.Island };
-        grid.Children.Add(palette);
+        var grid = new Grid { RowDefinitions = new RowDefinitions("3*,Auto,2*"), Background = Ui.Bg };
+        grid.Children.Add(new FrameBox(palette) { Fill = Ui.Island });
         var split = new GridSplitter { Height = 5, Background = Ui.Bg, ResizeDirection = GridResizeDirection.Rows };
         Grid.SetRow(split, 1);
         grid.Children.Add(split);
-        Grid.SetRow(tree, 2);
-        grid.Children.Add(tree);
+        var mapsBox = new FrameBox(tree) { Fill = Ui.Island };
+        Grid.SetRow(mapsBox, 2);
+        grid.Children.Add(mapsBox);
         return new Border { BorderBrush = Ui.Bg, BorderThickness = new Thickness(0, 0, 3, 0), Child = grid };
     }
 
@@ -553,7 +571,7 @@ public sealed partial class MainWindow
     {
         if (_inspector != null || !_inspectDock.IsVisible) return;
         _inspectDock.IsVisible = false;
-        _inspectFrame.Children.Remove(_inspectorBody);
+        _inspectorHolder.Child = null;
         LayoutInspector();
         var win = _inspector = new Window
         {
@@ -569,12 +587,13 @@ public sealed partial class MainWindow
         TitleChrome.Use(win, top);
         var root = new DockPanel();
         root.Children.Add(Docked(top, Dock.Top));
-        root.Children.Add(_inspectorBody);
+        var floating = new FrameBox(_inspectorBody);
+        root.Children.Add(floating);
         win.Content = root;
         win.Closed += (_, _) =>
         {
-            root.Children.Remove(_inspectorBody);
-            _inspectFrame.Children.Add(_inspectorBody);
+            floating.Child = null;
+            _inspectorHolder.Child = _inspectorBody;
             _inspector = null;
             _inspectorDismissed = true;
             LayoutInspector();

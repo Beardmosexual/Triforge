@@ -299,19 +299,25 @@ public sealed partial class MainWindow
 
     // a part of the chipset (RPG Maker's): its name over it, its tiles eight to a row; a click a tile, a drag a block
     // a cell of the chipset with no tile: a quiet checker of the window's colours (not black)
-    private static readonly uint[] kEmptyChip = Enumerable.Range(0, 256).Select(i => ((i % 16 / 8) ^ (i / 16 / 8)) == 0 ? 0xff2e1f29u : 0xff382630u).ToArray();
+    private static uint[] EmptyChip()
+    {
+        static uint Of(IBrush b) => ((SolidColorBrush)b).Color is var c ? 0xff000000u | (uint)c.B << 16 | (uint)c.G << 8 | c.R : 0;
+        var (dark, light) = EditorLook.Classic ? (0xff2e1f29u, 0xff382630u) : (Of(Ui.Head), Of(Ui.Island2));
+        return Enumerable.Range(0, 256).Select(i => ((i % 16 / 8) ^ (i / 16 / 8)) == 0 ? dark : light).ToArray();
+    }
 
     private int AddChipPart(string name, int[] cells)
     {
         var ids = cells.ToList();
-        var pics = ids.Select(t => t >= 0 && _openPicture.TilePictures.TryGetValue(t, out var px) ? px : kEmptyChip).ToList();
+        var empty = EmptyChip();
+        var pics = ids.Select(t => t >= 0 && _openPicture.TilePictures.TryGetValue(t, out var px) ? px : empty).ToList();
         var grid = new PixelGrid { Zoom = 2, HorizontalAlignment = HorizontalAlignment.Left, Bitmap = Bitmaps.From(Bitmaps.Sheet(pics, PaletteColumns)) };
         int index = _sections.Count;
         _sections.Add((grid, ids));
         grid.CellPressed += (c, _) => { _paletteDrag = true; _paletteStart = c; ChooseTiles(index, new PixelRect(c, new PixelSize(1, 1))); };
         grid.CellDragged += c => { if (_paletteDrag) ChooseTiles(index, Span(_paletteStart, c)); };
         grid.CellReleased += _ => _paletteDrag = false;
-        _paletteHost.Children.Add(new TextBlock { Text = name, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.GoldInk, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(8, 1), Background = Ui.Gold, HorizontalAlignment = HorizontalAlignment.Left, Tag = name });
+        _paletteHost.Children.Add(new TextBlock { Text = name, FontSize = 11, FontWeight = FontWeight.Bold, Foreground = Ui.GoldInk, Margin = new Thickness(0, 6, 0, 0), Padding = new Thickness(8, 1), Background = Ui.Chosen, HorizontalAlignment = HorizontalAlignment.Left, Tag = name });
         _paletteHost.Children.Add(new Border { Background = Ui.MapBack, HorizontalAlignment = HorizontalAlignment.Left, Child = grid });
         return index;
     }

@@ -38,6 +38,7 @@ internal static partial class SelfTest
             AppBuilder.Configure<App>().UseSkia().WithInterFont()
                 .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
                 .SetupWithoutStarting();
+            EditorLook.Choose(LaunchArgs.Get("TF_LOOK") ?? "classic", false);
             if (assets == null || !File.Exists(assets))
                 assets = OwnData();
             if (assets == null) { Log("ERROR no game data (--assets)"); return 1; }

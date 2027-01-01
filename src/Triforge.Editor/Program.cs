@@ -13,7 +13,8 @@ public sealed record GameDataChoice(string Name, string Id, string DataPath);
 
 /// <summary>
 /// The map editor. Only the launcher opens it (Tools > Map Editor): <c>--launcher --assets &lt;zelda3_assets.dat&gt;
-/// --name &lt;the game data's name&gt; --id &lt;its id&gt;</c>, the game data chosen there. Started alone, it only says to
+/// --name &lt;the game data's name&gt; --id &lt;its id&gt;</c>, the game data chosen there, with the launcher's look
+/// (<c>--look night|dark|forest|classic --moving 0|1 --letters triforge|plain</c>). Started alone, it only says to
 /// use the launcher (as the game does). <c>--selftest &lt;folder&gt; [--assets ...] [--maps ...]</c> runs the editor's own
 /// test off screen (no window shown).
 /// </summary>
@@ -23,6 +24,7 @@ public static class Program
     public static int Main(string[] args)
     {
         SystemCulture.Settle(LaunchArgs.Get("TF_CULTURE"));   // (before anything is written or read)
+        EditorLook.FromLauncher(Arg(args, "--look"), Arg(args, "--moving"), Arg(args, "--letters"));
         string assets = Arg(args, "--assets");
         string selftest = Arg(args, "--selftest");
         if (Arg(args, "--film") is { } film)
@@ -96,8 +98,10 @@ public sealed class App : Application
             ListLow = Color.Parse("#3a2734"),
             ListMedium = Color.Parse("#1affffff"),
         };
+        var theme = new Theme();
         Styles.Add(fluent);
-        Styles.Add(new Theme());
+        Styles.Add(theme);
+        EditorLook.Install(fluent, theme);
         RequestedThemeVariant = Avalonia.Styling.ThemeVariant.Dark;
     }
 
@@ -113,6 +117,7 @@ public sealed class App : Application
         {
             desktop.ShutdownMode = ShutdownMode.OnLastWindowClose;
             MainWindow.UseInterfaceSize();
+            MainWindow.UseLook();
             desktop.MainWindow = _data != null ? new MainWindow(_data) : UseTheLauncher();
             if (desktop.MainWindow is MainWindow editor && desktop.Args?.Contains("--item-maker") == true)
                 editor.Opened += async (_, _) => await editor.EditDatabase("Items", 0);
