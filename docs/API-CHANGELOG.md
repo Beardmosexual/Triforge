@@ -2,6 +2,16 @@
 
 One section per version of the modding API (`ModApi.Version`). A major version may break mods; a minor one only adds.
 
+## 14.45
+
+- **Lift things from anywhere.** `Game.World.Lift(x, y)` takes a bush, a rock, a big rock, a sign or a pot off the ground and gives a `LiftedThing`: `MoveTo`, `Throw`, `ThrowAt`, `Drop`, `GiveToLink`. `CanLift` asks before.
+- `Game.Events.Player.Lifting`: Link takes hold of something; `CanLift` can be changed for this one thing, whatever gloves he wears.
+- `Game.World.Graves.Push(x, y)` slides a gravestone aside from anywhere, `Stands` tells whether it is still in its place.
+- `ToolWork.SuperBombWalls`: a tool opens the Pyramid's crack without a Super Bomb. `ToolUse.AlreadyDone`: what was so before (a torch that burns, a peg driven in, earth dug up).
+- **Fixed.** A mod's bomb did not open the hidden caves outdoors. Tools lit and put out torches of a room's other floor. `Dig` in the digging game gave none of its prizes. With several blocks of the
+  Cane of Somaria, a switch came up when one of two blocks on it went away. "Soft shadows" drew a shadow under what gives light itself: fireballs, fire bars, antifairies, sparks.
+- A guide: [What items do](wiki/What-Items-Do.md).
+
 ## 14.44
 
 - **Players anywhere in the world.** Each player of a file may be in a place of their own: another area, another dungeon, the other world. `Game.Players.Links` holds those who are where `Current` is, and

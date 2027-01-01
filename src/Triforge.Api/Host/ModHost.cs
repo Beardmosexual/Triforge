@@ -533,6 +533,8 @@ internal sealed class ModGameEvents : IGameEvents
     public void OnGroundDug(int x, int y) => GroundDug?.Invoke(x, y);
     public Action<int, int> PegPounded;
     public void OnPegPounded(int x, int y) => PegPounded?.Invoke(x, y);
+    public Func<int, int, int, int, bool, bool> Lifting;
+    public bool OnLifting(int x, int y, int kind, int gloves, bool can) => Lifting?.Invoke(x, y, kind, gloves, can) ?? can;
     public Action<int, int, bool> TorchChanged;
     public void OnTorchChanged(int x, int y, bool lit) => TorchChanged?.Invoke(x, y, lit);
     public Action Bonk;

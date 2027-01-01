@@ -4842,6 +4842,7 @@ The hero.
 | `GameEvent<ItemGivingArgs> ItemGiving { get; }` | Raised at once (during the frame) when the game is about to give Link an item (a chest, a person, a heart piece, a boss's heart, a prize...): [ItemGivingArgs.Source](#itemgivingargs) tells where from, and [ItemGivingArgs.Item](#itemgivingargs) may be changed to give another one (shown over his head, with its text). |
 | `GameEvent<ItemArgs> ItemReceived { get; }` | Link received an item (chest, gift, pick-up shown over his head). |
 | `GameEvent<ItemUsingArgs> ItemUsing { get; }` | Raised before the frame when the player presses Y to use the item on Y, or X, L, R for the ones put there in the item menu, Link free to use it (playing, not already using one): set [ItemUsingArgs.Cancel](#itemusingargs) and the game does not see that button this frame. |
+| `GameEvent<LiftingArgs> Lifting { get; }` | Raised at once when Link takes hold of a bush, a rock, a pot or a sign: [LiftingArgs.CanLift](#liftingargs) says whether he gets it up. So a mod can let him lift one heavy rock without the gloves, or nail one pot down, whatever he wears. |
 | `GameEvent<ValueChangedArgs> MagicChanged { get; }` | The magic meter changed. |
 | `GameEvent<PushBackArgs> PushedBack { get; }` | Raised at once when a sprite pushes Link back (its touch, a bumper...): change the push ([PushBackArgs.VelocityX](#pushbackargs), Y, Z; 0 none) before he flies. |
 | `GameEvent<RevivingArgs> Reviving { get; }` | Raised at once as the fairy of a bottle is about to bring Link, dead, back to life: with [RevivingArgs.Cancel](#revivingargs) she stays in it, and the next bottle's fairy is asked, if any. |
@@ -9951,9 +9952,11 @@ The gravestones Link can move (Game.World.Graves): the game's fifteen, or a list
 | | |
 |---|---|
 | `void Add(Grave grave)` | One stone more. |
+| `bool Push(int x, int y)` | The stone at a place of this area (world pixels, anywhere on its 32 x 32) is pushed aside, from wherever Link is and whatever its [Grave.Kind](#grave) asks of him, with what comes of it: its sound, the hole under it. False: no stone stands there (any more), or another one is still moving. Not in a mod's area larger than the game's. |
 | `void Remove(int x, int y)` | The stone whose top left is at (x, y) taken away. |
 | `void Reset()` | The game's stones back. |
 | `void Set(IEnumerable<Grave> graves)` | The stones Link can move, instead of the game's. |
+| `bool Stands(int x, int y)` | The stone whose top left is at (x, y), in this area, has not been pushed aside. |
 
 <a id="groupargs"></a>
 ## GroupArgs
@@ -11307,6 +11310,63 @@ A game found on the local network: its host's name, address, port, players, the 
 | `string Name { get; init; }` | The game's name. |
 | `int Players { get; init; }` | How many players are in. |
 | `int Port { get; init; }` | Its port. |
+
+<a id="liftedthing"></a>
+## LiftedThing
+
+```csharp
+public sealed class LiftedThing : IPlaced
+```
+
+A bush, a rock, a pot or a sign a mod took off the ground ([WorldRegistry.Lift](#worldregistry)). It stays in the air where it is put, hurts nobody and falls only when it is thrown: then it is as one Link threw, hits the enemies on its way, and breaks where it lands.
+
+```csharp
+var pot = Game.World.Lift(Game.Link.X + 64, Game.Link.Y);   // from across the room
+pot?.MoveTo(Game.Link.X, Game.Link.Y, 24);                   // each frame: it follows him
+if (Game.Actors.Enemies.FirstOrDefault() is { } enemy)
+    pot?.ThrowAt(enemy);
+```
+
+**Properties**
+
+| | |
+|---|---|
+| `int Floor { get; set; }` | The floor of the room it is on. |
+| `bool IsHeld { get; }` | It still is in the air: not thrown, nor in Link's hands, nor gone with the area. |
+| `Terrain? Kind { get; }` | What it is; null: a sign. |
+| `Sprite Sprite { get; }` | The thing, an actor as any other: its place, its looks, its effects. |
+| `int X { get; set; }` | Its place, x (world pixels, its top left). |
+| `int Y { get; set; }` | Its place on the ground, y. |
+| `int Z { get; set; }` | How high it is above it. |
+
+**Methods**
+
+| | |
+|---|---|
+| `bool Drop()` | It falls where it is, and breaks. |
+| `bool GiveToLink()` | Link has it over his head, as if he had lifted it: he throws it himself. False: his hands are not free, or it is gone. |
+| `void MoveTo(int x, int y, int z = 0, int? floor = null)` | It is put there (world pixels), `z` above the ground (0 to 120), on a floor of the room (null: the one it is on). |
+| `bool Throw(int dx, int dy, int up = 4)` | It flies off, in 1/16 pixel a frame each way (-128 to 127; `up`: upwards). Link throws with 62. False: it was not held any more. |
+| `bool ThrowAt(IPlaced target, int speed = 62, int up = 4)` | It flies at somebody, or at any place. |
+
+<a id="liftingargs"></a>
+## LiftingArgs
+
+```csharp
+public sealed class LiftingArgs
+```
+
+Link takes hold of something to lift it ([PlayerEvents.Lifting](#eventhub-playerevents)).
+
+**Properties**
+
+| | |
+|---|---|
+| `bool CanLift { get; set; }` | He can lift it: at first as the game has it, by what he wears. |
+| `Terrain? Kind { get; }` | What it is; null: a sign. |
+| `int Needs { get; }` | What the game asks for: 0 nothing, 1 the Power Glove, 2 the Titan's Mitt. |
+| `int X { get; }` | Where Link's hands are on it, x (world pixels). |
+| `int Y { get; }` | Where, y. |
 
 <a id="lightcolor"></a>
 ## LightColor
@@ -23269,6 +23329,7 @@ A tool used once ([Tool.Use](#tool)).
 
 | | |
 |---|---|
+| `IReadOnlyList<ToolHit> AlreadyDone { get; }` | What it came to that was so already, and that it left as it was: a torch that burns (for [ToolWork.LightTorches](#toolwork)) or is out ([ToolWork.PutOutTorches](#toolwork)), a peg driven in, earth dug up. So a mod can tell "nothing there" from "done before". |
 | `Box Area { get; }` | Where it is used (world pixels). |
 | `IPlaced By { get; }` | Who uses it; null: nobody. |
 | `IReadOnlyList<ToolHit> Done { get; }` | What it did so far. |
@@ -23320,6 +23381,7 @@ What a [Tool](#tool) can do. Put together as you like: `ToolWork.Pegs | ToolWork
 | `Switches` | 4096 | Crystal switches turn. |
 | `Enemies` | 8192 | Enemies are hit, as [Tool.HitsAs](#tool) says. |
 | `Collect` | 16384 | Rupees, hearts, keys and other things that lie there are Link's at once. |
+| `SuperBombWalls` | 32768 | Opens what only a Super Bomb does in the game (the Pyramid's crack), with no Super Bomb there. |
 
 <a id="torchargs"></a>
 ## TorchArgs
@@ -24595,9 +24657,11 @@ Game.World.Areas[AreaId.LinksHouse].SetTile(10, 20, OverworldTile.Grass);
 | `int Break(Box area, int? floor = null, bool rocks = false)` | Breaks everything a box touches (world pixels: a blast, a wave, an attack's hit box) as [WorldRegistry.Break](#worldregistry) does, and returns how many. A frame breaks ten bushes or seven pots at most: called each frame the attack lasts, it breaks the rest on the next ones. An actor's own box: [Actor.BreakTerrain](#actor). The pieces take the game's 16 sprite places: when none is left a bush breaks without them, as under the sword, and a pot waits. |
 | `Terrain? Break(int x, int y, int? floor = null, bool rocks = false)` | Breaks the tall grass, the bush or the pot at world pixel (x, y), as Link's sword does: its pieces, its sound, what is hidden there (rupees, hearts, a hole, a switch...) and [WorldEvents.TerrainBroken](#eventhub-worldevents). Returns what was broken, null when there was nothing. `floor`: in a room, 0 the upper floor, 1 the lower (left out: Link's). `rocks`: the small rocks too, which the game leaves to the gloves. |
 | `Terrain? BreakableAt(int x, int y, int? floor = null)` | What an attack can break at world pixel (x, y) of the area or the room Link is in: tall grass, a bush, a small rock, a pot. Null: none of these there. `floor`: in a room, 0 the upper floor, 1 the lower (left out: Link's). |
+| `bool CanLift(int x, int y, int? floor = null)` | Is there something [WorldRegistry.Lift](#worldregistry) takes? |
 | `void EnterEntrance(EntranceId entrance)` | Takes Link through entrance `entrance` (the game's 0-132 or one from Game.World.Entrances) as if he stepped into its door, now: the view closes and he arrives in its room. He must be walking around outdoors ([WorldRegistry.IsPlaying](#worldregistry), not [WorldRegistry.IsIndoors](#worldregistry)); leaving the room outdoors brings him back here. |
 | `Way FindWay(int fromX, int fromY, int toX, int toY, int? floor = null, int reach = 512, Func<int, int, bool> avoid = null)` | The way an ordinary walker of 16 x 16 pixels could take from one place to another of the area or the room Link is in, around walls, pits and water (a sprite's own: [Sprite.FindWay](#sprite)). `fromX`: Where it starts, world pixels (the top left of its body). `fromY`: Where it starts. `toX`: Where it goes. `toY`: Where it goes. `floor`: In a room, 0 the upper floor, 1 the lower (left out: Link's). `reach`: How far from its start it looks, in pixels each side (64 to 1024). `avoid`: Places to keep out of: told a world pixel, the middle of its body, true keeps it out. |
 | `bool IsOnScreen(int x, int y, int width, int height)` | Whether a rectangle of the world (world pixels) shows on the screen now, even in part. |
+| `LiftedThing Lift(int x, int y, int? floor = null)` | Takes the bush, the rock, the big rock, the sign or the pot at world pixel (x, y) off the ground, wherever Link is and whatever gloves he wears: what was hidden there comes out, [WorldEvents.TerrainBroken](#eventhub-worldevents) is raised, and the thing itself stays in the air, for the mod to move and throw. Null: nothing to lift there, or no room for it among the game's sprites now (try again on a next frame). `x`: Where, x (world pixels). `y`: Where, y. `floor`: In a room, 0 the upper floor, 1 the lower; null: Link's. |
 | `Vector2 PointOn(UiPainter painter, float x, float y)` | Where a point of the world (world pixels) is in the window, on the picture `painter` draws over: the wide camera, motion smoothing and a mod's own zoom ([GameCamera.ZoomTo](#gamecamera)) counted. Off the view, it is out of the game's picture. An actor's point: [Actor.ShownAt](#actor); sizes: [UiPainter.GameScale](Triforge.Presentation.Ui.md#uipainter). On the game's map: [GameMap.PointOn](#gamemap). `using Triforge.Presentation.Ui; Game.Ui.Hud.AddFixed(p => { foreach (var enemy in Game.Actors.Enemies) // a glow on each enemy { var (x, y) = enemy.ShownAt; p.Glow(Game.World.PointOn(p, x + 8, y + 8), 20 * p.GameScale, 20 * p.GameScale, UiTheme.Gold * 0.5f); } });` |
 
 <a id="worldrules"></a>
