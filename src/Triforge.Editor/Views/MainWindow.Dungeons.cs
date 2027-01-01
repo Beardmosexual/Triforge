@@ -18,12 +18,16 @@ public sealed partial class MainWindow
     internal static List<DungeonDraft.Patrol> NativePatrols(MapProperties props,RoomEvents roomEvents)
     {
         SpriteId[] allowed=[SpriteId.Rat,SpriteId.Rope,SpriteId.Keese,SpriteId.BlueSwordSoldier,
-            SpriteId.GreenSwordSoldier,SpriteId.GreenSpearSoldier,SpriteId.GreenStalfos,SpriteId.Stalfos,SpriteId.HardhatBeetle];
+            SpriteId.GreenSwordSoldier,SpriteId.GreenSpearSoldier,SpriteId.GreenStalfos,SpriteId.Stalfos,SpriteId.HardhatBeetle,
+            SpriteId.Kodongo,SpriteId.Terrorpin,SpriteId.ChainChomp,SpriteId.Pokey,SpriteId.BlueBari,SpriteId.RedBari,
+            SpriteId.MiniHelmasaur,SpriteId.Sluggula,SpriteId.Popo,SpriteId.Popo2,SpriteId.GreenEyegore,SpriteId.RedEyegore,
+            SpriteId.Gibdo,SpriteId.Poe,SpriteId.Wizzrobe,SpriteId.Pengator,SpriteId.BlueArcher,SpriteId.RedSpearSoldier,
+            SpriteId.BallAndChainTrooper,SpriteId.Geldman,SpriteId.Leever];
         var safe=allowed.Select(t=>(byte)t).ToHashSet();
         var seen=new Dictionary<byte,HashSet<byte>>();
         var traps=new Dictionary<byte,HashSet<byte>>();
         var trapTypes=new[]{SpriteId.BigSpike,SpriteId.SpikeBlock,SpriteId.RollerDownFirst,SpriteId.RollerUpFirst,
-            SpriteId.RollerRightFirst,SpriteId.RollerLeftFirst}.Select(t=>(byte)t).ToHashSet();
+            SpriteId.RollerRightFirst,SpriteId.RollerLeftFirst,SpriteId.FireBarClockwise,SpriteId.FireBarCounterClockwise,SpriteId.Beamos}.Select(t=>(byte)t).ToHashSet();
         for(int room=0;room<MapCatalog.RoomCount;room++)
         {
             byte bank=props.Header(room)[3];

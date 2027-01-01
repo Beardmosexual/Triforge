@@ -207,7 +207,7 @@ internal sealed partial class DungeonDraft
         }
     }
     internal sealed record Patrol(byte Sheet,byte[] Types,byte[] Traps=null);
-    internal sealed record Settings(int Seed,int Decor,int Enemies,int Treasure,int Loot,int Style,int Carving=0,int Pits=0,int Spikes=0,int Traps=0);
+    internal sealed record Settings(int Seed,int Decor,int Enemies,int Treasure,int Loot,int Style,int Carving=0,int Pits=0,int Spikes=0,int Traps=0,int Patterns=0,string Theme=null);
     internal Purpose Role(int p)=>Roles.GetValueOrDefault(p);
     internal Dictionary<int,Chamber> Furnish(Settings settings,byte floor,byte[] header,
         List<Patrol> patrols,Func<int,int> doorSlot,HashSet<int> stairs=null)
@@ -231,6 +231,12 @@ internal sealed partial class DungeonDraft
             bool treasure=Role(p)==Purpose.Treasure || !entry && Role(p)==Purpose.Auto &&
                 (p==far && settings.Treasure>0 || lootRoll<settings.Treasure);
             bool patrol=Role(p)==Purpose.Guard || !entry && Role(p)==Purpose.Auto && enemyRoll<settings.Enemies;
+            if(!entry && Role(p)!=Purpose.Rest && stairs?.Contains(p)!=true && !Styles.ContainsKey(p)
+                && settings.Patterns>=2 && settings.Carving>0 && hazards.Next(100)<settings.Carving)
+            {
+                rooms[p]=PatternRoom(p,settings,key,shape,h,patrols,treasure,patrol,p==far,rng);
+                continue;
+            }
             int layout=Styles.GetValueOrDefault(p,settings.Style);
             if(entry || settings.Decor<=0)layout=0;
             else if(layout==0 && settings.Carving>0 && hazards.Next(100)<settings.Carving)layout=10;

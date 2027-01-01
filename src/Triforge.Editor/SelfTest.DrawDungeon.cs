@@ -38,6 +38,41 @@ internal static partial class SelfTest
         Ready();
         Check(d.IsVisible && d.Plan.Rooms.Count==12 && d.ApplyButton.IsEnabled,"Open generator from New dungeon");
         Snap(d,P("initial"));
+        if(Environment.GetCommandLineArgs().Contains("--patterns"))
+        {
+            foreach(string k in new[]{"Carving","Pits","Spikes","Traps","Enemies"})d.Sliders[k].Value=100;
+            d.Sliders["Rooms"].Value=8;d.Sliders["Treasure"].Value=45;
+            var atlas=new HashSet<string>();var enemyTypes=new HashSet<byte>();var themeCrews=new HashSet<string>();
+            var native=MainWindow.NativePatrols(w.PropsModel,w.RoomEventsModel);
+            foreach(string look in new[]{"Turtle","Swamp","Castle"})
+            {
+                d.Appearance.SelectedIndex=w.TestLooks(0).FindIndex(l=>l.Name.Contains(look));Ready();
+                var used=new HashSet<byte>();
+                for(int mode=2;mode<=7;mode++)
+                {
+                    d.Encounters.SelectedIndex=mode;Ready();
+                    var rooms=d.Chambers.Where(k=>k.Key!=d.Plan.Start).ToArray();
+                    foreach(var (cell,room) in rooms)
+                    {
+                        var pic=GameEngine.Room(d.Bank*256+cell,room.Header,room.Shape);Pump(pic);
+                        var issue=d.Plan.CheckPaths(cell,room,pic.Result.Attributes,false);
+                        if(issue!=null){log($"Failed {look} {room.Architecture} {cell:X}; " + string.Join(" ",room.Guards.Select(g=>$"{(SpriteId)g.Type}@{g.X},{g.Y} {fcheck(g)}"))); string fcheck(RmSprite g)=>d.Plan.CheckPaths(cell,room with {Guards=[g]},pic.Result.Attributes,false);SavePng(Controls.Bitmaps.From(pic.Result.Picture),P("failed-pattern"));}
+                        Check(pic.Result.ByTheGame && issue==null,$"Walkable {look} / {room.Architecture} {cell:X}: {issue}");
+                        Check(room.Shape.Objects[0].Any(o=>RoomObjectBytes.Id(o) is 0x22 or 0x69),"Native rail structure");
+                        Check(native.Any(g=>g.Sheet==room.Header[3] && room.Guards.All(s=>g.Types.Contains(s.Type)||g.Traps?.Contains(s.Type)==true)),"All actors belong to the selected native bank");
+                        foreach(var g in room.Guards){used.Add(g.Type);enemyTypes.Add(g.Type);}
+                    }
+                    var example=rooms[0];d.Inspect(example.Key);Ready();Snap(d,P(look+"-"+mode));
+                    atlas.Add(example.Value.Architecture);
+                }
+                themeCrews.Add(string.Join(",",used.Order()));
+            }
+            Check(atlas.Count==6 && enemyTypes.Count>=10 && themeCrews.Count>=2,$"Six room recipes, {enemyTypes.Count} sprite types and distinct themed crews");
+            d.Encounters.SelectedIndex=1;d.Appearance.SelectedIndex=w.TestLooks(0).FindIndex(l=>l.Name.Contains("Turtle"));Ready();
+            Click(d.ApplyButton);Ready();Check(d.Accepted,"Themed room recipes commit: "+d.Notice);Pump(w.DungeonFinished);Wait();
+            Check(RoomBook.FromJson(w.TestRoomsJson).Rooms.Count==8 && w.Save(),"Save generated dungeon");
+            return;
+        }
         if(Environment.GetCommandLineArgs().Contains("--chaos"))
         {
             foreach(string k in new[]{"Carving","Pits","Spikes","Traps","Enemies"})d.Sliders[k].Value=100;

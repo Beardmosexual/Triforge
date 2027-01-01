@@ -40,17 +40,18 @@ public sealed partial class MainWindow
         internal readonly ComboBox Role=Pick("Auto","Guard","Treasure","Rest");
         internal readonly ComboBox Style=Pick(["Mixed halls",..DungeonArchitecture.Styles]);
         internal readonly ComboBox LocalStyle=Pick(["Use floor style",..DungeonArchitecture.Styles]);
+        internal readonly ComboBox Encounters=Pick(["Classic random",..DungeonDraft.EncounterNames]);
         internal readonly ComboBox Loot=Pick("Mixed supplies","20 rupees","3 bombs","10 arrows");
         internal readonly Button ApplyButton,RefineButton,ShuffleButton,ClearButton,UndoButton;
         internal Task Pending=Task.CompletedTask;
         internal bool Accepted;
         internal string Notice=>_warning.Text;
         internal readonly Button FitButton=new(){Content="Fit",Padding=new Thickness(11,7)};
-        private readonly Grid _body=new(){ColumnDefinitions=new("236,16,*,16,252")};
+        private readonly Grid _body=new(){ColumnDefinitions=new("236,16,*,16,310")};
         private readonly TextBlock _hint=Note("");
         private const string DrawHint="Drag to join rooms. Right-drag to erase. Gold outlines stay when you generate again.";
         private readonly TextBlock _totals=Note(""),_info=Note(""),_title=Head("Room"),_warning=Note("");
-        private readonly RoomImage _image=new(){Height=252,Width=252};
+        private readonly RoomImage _image=new(){Height=300,Width=300};
         private readonly List<ToggleButton> _tools=new();
         private readonly Stack<(List<DungeonDraft> drafts,int index,int count,int seed,int size,int spread,int loops)> _history=new();
         private int _mode,_last=-1,_request;
@@ -86,7 +87,7 @@ public sealed partial class MainWindow
             }
             _owner=owner;_look=look;Bank=bank;Plan=plan;_extend=extend;_patrols=patrols;
             Title=cave?"GD Editor  ·  Generate cave":"GD Editor  ·  Draw dungeon";
-            Width=1160;Height=766;MinWidth=940;MinHeight=610;Background=Ui.Bg;
+            Width=1240;Height=800;MinWidth=1020;MinHeight=610;Background=Ui.Bg;
             WindowStartupLocation=WindowStartupLocation.CenterOwner;ShowInTaskbar=false;
             PlaceName.Text=name;PlaceName.IsReadOnly=extend;
             PlaceName.TextChanged+=(_,_)=>{if(!_mute && !_closed && !_busy && ApplyButton!=null)Refresh();};
@@ -121,7 +122,10 @@ public sealed partial class MainWindow
             if(!cave)
             {
                 left.Children.Add(Head("Challenges & carving"));
-                Meter("Carving",65,0,100);Meter("Pits",45,0,100);Meter("Spikes",35,0,100);Meter("Traps",45,0,100);
+                Encounters.SelectedIndex=1;left.Children.Insert(0,Encounters);left.Children.Insert(0,Head("Encounter patterns"));
+                ToolTip.SetTip(Encounters,"Choose a themed room recipe, or mix them. Classic random retains the previous furnishing model.");
+                Encounters.SelectionChanged+=(_,_)=>{if(!_mute)Refresh();};
+                Meter("Carving",100,0,100);Meter("Pits",45,0,100);Meter("Spikes",35,0,100);Meter("Traps",45,0,100);
                 ToolTip.SetTip(Sliders["Carving"],"Vary the shapes of mixed-hall interiors, with irregular native walls and piers.");
                 ToolTip.SetTip(Sliders["Pits"],"Scatter native damage-and-return pits off the required paths.");
                 ToolTip.SetTip(Sliders["Spikes"],"Place real damaging floor spikes in clear pockets.");
@@ -254,7 +258,7 @@ public sealed partial class MainWindow
             Board.Plan=Plan;UndoButton.IsEnabled=_history.Count>0;
             if(!Plan.Rooms.Contains(Board.Selected))Board.Selected=Plan.Start;
             var settings=new DungeonDraft.Settings(KeyValue,Dial("Details"),Dial("Enemies"),Dial("Treasure"),Loot.SelectedIndex,Style.SelectedIndex,
-                Cave?0:Dial("Carving"),Cave?0:Dial("Pits"),Cave?0:Dial("Spikes"),Cave?0:Dial("Traps"));
+                Cave?0:Dial("Carving"),Cave?0:Dial("Pits"),Cave?0:Dial("Spikes"),Cave?0:Dial("Traps"),Cave?0:Encounters.SelectedIndex+1,InteriorTheme?.Motif??Appearance.SelectedItem as string);
             PreviewFloors(settings);
             if(_extend)
             {
@@ -305,6 +309,14 @@ public sealed partial class MainWindow
                 if(Cave && !(_extend && p==Plan.Start))
                     (room,pic)=await CaveGrowth.Fit(Current,p,room,KeyValue,Dial("Details"),InteriorTheme,pic);
                 if(request!=_request || _closed)return;
+                var actors=new Dictionary<byte,Bitmap>();
+                foreach(byte type in room.Guards.Select(g=>g.Type).Distinct())
+                {
+                    var art=await _owner.SpritePreview(type);
+                    if(art!=null)actors[type]=art;
+                    if(request!=_request || _closed)return;
+                }
+                _image.ActorArt=actors;
                 bool runes=false;
                 if(room.Relief!=null || !(_extend && p==Plan.Start) && CaveOverlay!=null)
                 {
@@ -368,6 +380,7 @@ public sealed partial class MainWindow
         {
             private Bitmap _bitmap;
             private List<RmSprite> _guards;
+            internal Dictionary<byte,Bitmap> ActorArt=new();
             private bool _seals;
             private DungeonDraft.ToolSpot _spot;
             private IImage _chest;
@@ -397,7 +410,16 @@ public sealed partial class MainWindow
                     dc.DrawRectangle(Ui.Cream,pen,new Rect(15.5*Bounds.Width/32-5,20.5*Bounds.Height/32-6,10,12),2,2);
                 }
                 foreach(var g in _guards)
-                    dc.DrawEllipse(Ui.Bad,new Pen(Ui.GoldInk,1.5),new Point((g.X+.5)*Bounds.Width/32,(g.Y+.5)*Bounds.Height/32),4,4);
+                {
+                    var at=new Point((g.X+.5)*Bounds.Width/32,(g.Y+.5)*Bounds.Height/32);
+                    if(ActorArt.TryGetValue(g.Type,out var art))
+                    {
+                        double scale=Bounds.Width/512;
+                        var size=new Size(art.PixelSize.Width*scale,art.PixelSize.Height*scale);
+                        dc.DrawImage(art,new Rect(at.X-size.Width/2,at.Y-size.Height/2,size.Width,size.Height));
+                    }
+                    else dc.DrawEllipse(Ui.Bad,new Pen(Ui.GoldInk,1.5),at,4,4);
+                }
             }
         }
     }
