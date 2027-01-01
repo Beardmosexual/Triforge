@@ -39,7 +39,7 @@ public sealed partial class MainWindow
             Card(0,"House");Card(1,"Shop");Card(8,"Hut");Card(2,"Castle");Card(3,"Temple");Card(4,"Block");
             Card(-1,"Bridge");Card(-2,"Tunnel");
             var names=PieceNames;
-            foreach(int kind in Enumerable.Range(13,names.Length).OrderBy(k=>IsWallNetwork(k)?-4:k is 71 or 70 or 28 or 65?-3:k is >=72 and <=81?-2:0))
+            foreach(int kind in Enumerable.Range(13,names.Length).OrderBy(k=>IsWallNetwork(k)?-5:IsSmartPiece(k)?-4:k is 71 or 70 or 28 or 65?-3:k is >=72 and <=81?-2:0))
                 Card(kind,names[kind-13]);
             var parts=new WrapPanel{ItemSpacing=4,LineSpacing=4};
             foreach(var (index,label) in new[]{(12,"Roof"),(7,"Finish"),(5,"Height"),(10,"Open interior")})
@@ -79,7 +79,7 @@ public sealed partial class MainWindow
             {
                 pieces.IsVisible=BuildRegionPicker.IsVisible=sculpt.IsVisible=modular;
                 cards.IsVisible=editing.IsVisible=parts.IsVisible=!modular;
-                hint.Text=modular?"Choose a region. Paint ground or repeat native-art pieces; right-drag to remove complete footprints.":"Click to place or drag a footprint.";
+                hint.Text=modular?"Choose a region. Smart tools stretch native sections; right-drag to remove.":"Click to place or drag a footprint.";
                 mode.Classes.Set("gold",!modular);kit.Classes.Set("gold",modular);
             }
             Page(false);
@@ -133,7 +133,7 @@ public sealed partial class MainWindow
                 }
                 else symbol=Ui.Icon(type==-1?Ui.LayerUpper:type==-2?Ui.LayerLower:Ui.Grid,24,Ui.Gold);
                 card.Content=new StackPanel{Children={symbol,new TextBlock{Text=title,HorizontalAlignment=HorizontalAlignment.Center,TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap,FontSize=12}}};
-                if(type>=26)ToolTip.SetTip(card,title+" • "+PieceGroup(type)+" • "+(IsWallNetwork(type)?"Joins all four directions":IsRegionalArea(type)?"Paint area":RegionPart(type)?.Mode=="strip"?"Repeat section":"Complete footprint"));
+                if(type>=26)ToolTip.SetTip(card,title+" • "+PieceGroup(type)+" • "+(IsSmartPiece(type)?"Smart construction / drag to size":IsWallNetwork(type)?"Joins all four directions":IsRegionalArea(type)?"Paint area":RegionPart(type)?.Mode=="strip"?"Repeat section":"Complete footprint"));
             }
             RefreshGhost();
         }

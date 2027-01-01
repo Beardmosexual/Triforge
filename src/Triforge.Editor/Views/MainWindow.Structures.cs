@@ -50,7 +50,7 @@ public sealed partial class MainWindow
         private StackPanel StructureTools()
         {
             HouseTool.SelectionChanged+=(_,_)=>{
-                if(HouseTool.SelectedIndex>=13){_size.Value=IsWallNetwork(HouseTool.SelectedIndex)?5:1;Shape.SelectedIndex=(HouseTool.SelectedIndex is 15 or 16 or 17 or 21 || IsRegionalArea(HouseTool.SelectedIndex))?1:0;}
+                if(HouseTool.SelectedIndex>=13){_size.Value=IsWallNetwork(HouseTool.SelectedIndex)?5:1;Shape.SelectedIndex=(HouseTool.SelectedIndex is 15 or 16 or 17 or 21 || IsRegionalArea(HouseTool.SelectedIndex) || IsSmartPiece(HouseTool.SelectedIndex))?1:0;}
                 Settings();
             };
             FinishChoice.SelectionChanged+=(_,_)=>Settings();
@@ -86,7 +86,7 @@ public sealed partial class MainWindow
                 25=>"Place the two walkable doorstep tiles just below a door.",
                 18=>"Place a two-tile door below a roof to fit its eaves. Doors are decorative.",
                 22=>"Place the village arch over a path. Allow six tiles across and two high. The centre stays open.",
-                >=26 when RegionPart(k) is { } r=>r.Mode=="wallnet"?"Paint a full-depth native-scale wall; use [ and ] for width. Rectangle draws a thick perimeter; right-drag through it to make a gate.":r.Mode=="path" || r.Mode=="fill"?"Paint a continuous walkable surface; right-drag erases.":r.Mode=="strip"?"Drag a line or rectangle to repeat this section; right-drag lifts complete pieces.":"Click to stamp a complete native-art section. Drag to repeat; right-drag removes the entire footprint.",
+                >=26 when RegionPart(k) is { } r=>IsSmartPiece(k)?SmartHint(r):r.Mode=="wallnet"?"Paint a full-depth native-scale wall; use [ and ] for width. Rectangle draws a thick perimeter; right-drag through it to make a gate.":r.Mode=="path" || r.Mode=="fill"?"Paint a continuous walkable surface; right-drag erases.":r.Mode=="strip"?"Drag a line or rectangle to repeat this section; right-drag lifts complete pieces.":"Click to stamp a complete native-art section. Drag to repeat; right-drag removes the entire footprint.",
                 >=13=>"Click or drag to build. Right-drag removes pieces. Open arches and paving are walkable. Doors are decorative.",
                 4=>"Draw a neighbourhood. Houses and shops face clear lanes. Height sets the tallest house.",
                 5=>"Pick a height, then touch a building. Its entrance and footprint stay in place.",
@@ -122,7 +122,7 @@ public sealed partial class MainWindow
             var stroke=new HashSet<PixelPoint>(_mask);
             if(!_regionErase && IsWallNetwork(HouseTool.SelectedIndex) && Shape.SelectedIndex==1)
                 stroke=CastleWallRing(stroke,(int)_size.Value);
-            _plots.Add(new(_regionErase?(HouseTool.SelectedIndex>=13?99:6):HouseTool.SelectedIndex,Storeys.SelectedIndex+1,
+            _plots.Add(new(_regionErase?(HouseTool.SelectedIndex>=13?ErasePiece:6):HouseTool.SelectedIndex,Storeys.SelectedIndex+1,
                 RoofChoice.SelectedIndex,EntryChoice.SelectedIndex,FinishChoice.SelectedIndex,stroke,_lotId??Guid.NewGuid().ToString("N")));
             _mask.Clear();
         }

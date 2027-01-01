@@ -10,7 +10,7 @@ public sealed partial class MainWindow
     {
         // Stable identifiers: existing modular pieces are 13-25; regional pieces
         // append from 26. Art is read from the player's own game at runtime.
-        private sealed record RegionalPart(string Group,string Name,int Bank,int W,int H,int[] IDs,bool Solid,bool Key,string Mode);
+        private sealed record RegionalPart(string Group,string Name,int Bank,int W,int H,int[] IDs,bool Solid,bool Key,string Mode, SmartSpec Smart=null);
         private static readonly RegionalPart[] RegionalParts =
         [
             new("Castle","Castle avenue",27,1,1,[1202,1197,1267],false,false,"path"),
@@ -70,6 +70,35 @@ public sealed partial class MainWindow
             new("Castle","Southwest inner turn",27,5,5,[1163,1163,1164,1158,1167,1111,1541,1134,1135,1167,1121,1122,1134,1135,1167,1108,1131,1156,1182,1183,894,1139,1140,1111,1547],true,true,"stamp"),
             new("Castle","Southeast inner turn",27,5,5,[1134,1135,1159,1163,1163,1134,1135,1167,1168,1111,1134,1135,1167,1173,1229,1156,1182,1183,1179,1108,1140,1111,1547,1217,240],true,true,"stamp"),
             new("Castle","Smart castle wall",27,1,1,[1111,1116,1108,1134,1135,1136,1163,1167,1181,1531,1534,1208,1209,1182,1183,1113,1122,1131,1134,1159,1160,1163,1164,1167,1168,1173,1179,1208,1209,1529,1534,1558],true,false,"wallnet"),
+            new("Eastern Ruins","Smart Eastern Palace frontage",30,15,8,[1406,1407,1407,1408,1407,1407,1409,1403,1410,1407,1407,1408,1407,1407,1411,1413,1414,1415,1413,1414,1415,1416,1407,1417,1414,1415,1413,1414,1415,1413,1420,1421,1422,1420,1421,1422,1420,1423,1420,1421,1422,1420,1421,1422,1420,1425,1426,1427,1428,1426,1427,1425,1429,1425,1426,1427,1428,1426,1427,1425,1425,1389,1389,1389,1389,1389,1425,1429,1425,1389,1389,1389,1389,1389,1425,1433,1389,1389,1434,1434,1434,1425,1429,1425,1434,1434,1434,1389,1389,1433,1424,1389,1389,1434,1389,1389,1441,1328,1441,1389,1389,1434,1389,1389,1412,1424,1389,1389,1434,1389,1389,1433,1328,1433,1389,1389,1434,1389,1389,1412],false,false,"smartground",new(true,false,1,1,3,0,0,8)),
+            new("Eastern Ruins","Smart temple terrace",30,2,2,[1324,1324,1318,201],true,false,"smart",new(true,false,0,0,0,0,0,0)),
+            new("Eastern Ruins","Smart temple steps",30,3,4,[1327,1328,1327,1331,1328,1331,1331,1328,1331,1336,1328,1336],false,false,"smartground",new(false,true,0,0,0,1,1,3)),
+            new("Eastern Ruins","Smart terrace corner",30,3,3,[1323,1324,1324,1322,1318,201,1330,1319,903],true,false,"smart",new(false,false,0,0,0,0,0,0)),
+            new("Death Mountain","Smart Tower of Hera frontage",3,15,8,[391,422,423,424,425,426,427,427,427,428,429,424,430,431,402,391,393,394,395,396,397,397,397,397,397,398,395,399,400,402,391,403,404,405,406,407,407,432,407,407,408,405,409,410,402,391,411,437,438,439,412,440,441,442,412,437,438,439,443,402,391,416,444,445,446,417,447,448,449,417,444,445,446,420,402,453,454,455,456,457,458,459,460,461,462,463,464,465,466,467,470,471,472,397,471,472,473,460,474,471,472,475,471,472,476,477,478,479,480,478,479,481,460,482,478,479,483,478,479,484],true,false,"smartground",new(true,false,3,3,3,0,0,4)),
+            new("Death Mountain","Smart Hera upper storey",3,13,3,[393,394,395,396,397,397,397,397,397,398,395,399,400,403,404,405,406,407,407,432,407,407,408,405,409,410,411,437,438,439,412,440,441,442,412,437,438,439,443],true,false,"smart",new(true,false,3,3,0,0,0,0)),
+            new("Death Mountain","Smart cliff face (east-west)",3,4,4,[201,201,201,201,220,220,220,220,201,201,201,201,227,227,227,227],true,false,"smart",new(true,true,0,0,0,0,0,0)),
+            new("Death Mountain","Smart cliff face (north-south)",3,3,4,[376,339,376,339,376,339,376,339,376,339,376,339],true,false,"smart",new(false,true,0,0,0,0,0,0)),
+            new("Death Mountain","Smart mountain ladder",3,2,3,[388,389,388,389,388,389],false,false,"smartground",new(false,true,0,0,0,0,0,1)),
+            new("Death Mountain","Smart mountain bridge",5,7,3,[309,312,312,312,312,312,309,304,318,318,318,318,318,304,309,328,328,328,328,328,309],false,false,"smartground",new(true,false,1,1,0,0,0,2)),
+            new("Death Mountain","Smart Turtle Rock plateau steps",7,2,3,[384,385,388,389,388,389],false,false,"smartground",new(false,true,0,0,0,0,0,1)),
+            new("Death Mountain","Smart Turtle Rock stone portal",71,6,4,[202,2356,2357,2358,2359,376,200,2365,2366,2367,2368,339,219,2371,2372,2373,2374,390,52,2375,2376,2377,2378,52],true,false,"smart",new(false,false,0,0,0,0,0,0)),
+            new("Death Mountain","Turtle Rock medallion dais",71,2,3,[2343,2344,2345,2346,2347,2348],true,false,"smartground",new(false,false,0,0,0,0,0,5)),
+            new("Death Mountain","Turtle Rock warp emblem",7,2,2,[571,572,573,574],false,false,"smartground",new(false,false,0,0,0,0,0,0)),
+            new("Village","Witch’s hut",22,4,6,[937,938,939,940,942,943,944,945,946,947,948,949,950,951,952,953,954,251,252,955,956,957,958,959],true,false,"smart",new(false,false,0,0,0,0,0,0)),
+            new("Lake & Wetlands","Smart waterfall curtain",15,3,4,[696,696,696,696,696,696,695,708,695,714,715,716],false,false,"smartground",new(true,true,1,1,0,0,2,6)),
+            new("Zora Domain","Smart Zora waterfall",129,7,3,[786,787,787,787,787,787,788,694,695,695,695,695,695,697,701,714,797,797,797,716,704],false,false,"smartground",new(true,true,1,1,0,1,1,6)),
+            new("Zora Domain","Zora river shallows",129,1,1,[711],false,false,"smartground",new(true,true,0,0,0,0,0,7)),
+            new("Zora Domain","Zora deep water",129,1,1,[717],false,false,"smartground",new(true,true,0,0,0,0,0,6)),
+            new("Zora Domain","Zora waterfall rock",129,1,1,[3348],true,false,"smart",new(false,false,0,0,0,0,0,0)),
+            new("Death Mountain","Cloud bank",5,1,1,[274,273,275,277,282,283,287,288,289,298],false,false,"cloud"),
+            new("Death Mountain","Sky void",5,1,1,[272],false,false,"pit"),
+            new("Death Mountain","Mountain abyss",5,1,1,[632],false,false,"pit"),
+            new("Village","Smart witch's hut roof",22,4,3,[937,938,939,940,942,943,944,945,946,947,948,949],true,false,"smart",new(true,false,1,1,0,0,0,0)),
+            new("Village","Witch's hut doorway",22,4,2,[954,251,252,955,956,957,958,959],true,false,"smartground",new(false,false,0,0,0,0,0,9)),
+            new("Death Mountain","Smart Dark Mountain cliff",67,4,4,[201,201,201,201,220,220,220,220,201,201,201,201,227,227,227,227],true,false,"smart",new(true,true,0,0,0,0,0,0)),
+            new("Death Mountain","Smart Dark Mountain ladder",67,2,3,[388,389,388,389,388,389],false,false,"smartground",new(false,true,0,0,0,0,0,1)),
+            new("Death Mountain","Smart Turtle Rock ledge",71,3,2,[656,656,656,285,285,285],true,false,"smart",new(true,false,0,0,0,0,0,0)),
+            new("Zora Domain","Smart rocky gorge wall",15,3,4,[301,196,196,301,196,196,206,196,196,206,196,196],true,false,"smart",new(false,true,0,0,0,0,0,0)),
         ];
         private static RegionalPart RegionPart(int kind)=>kind>=26 && kind<26+RegionalParts.Length?RegionalParts[kind-26]:null;
         internal static string[] RegionNames => RegionalParts.Select(p=>p.Group).Distinct().ToArray();
@@ -91,6 +120,7 @@ public sealed partial class MainWindow
         private uint[] RegionalArt(RegionalPart r,PartCell part,Func<int,int,PartCell> at)
         {
             if(r.Mode=="wallnet")return SmartCastleWall(part.Kind,at);
+            if(r.Mode=="cloud")return CloudBank(r,part.Kind,at);
             if(r.Mode=="keep")
             {
                 // Reuse the existing complete, native-art fortress renderer.

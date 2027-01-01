@@ -15,7 +15,7 @@ internal static partial class SelfTest
         void Wait()=>Pump(Task.Delay(125));
         if(Environment.GetCommandLineArgs().Contains("--references"))
         {
-            foreach(int area in new[]{24,27,19,34,44,20,41,16,35,49,0,3,30,53,59,67,88,94,112,116})
+            foreach(int area in new[]{24,27,19,34,44,20,41,16,35,49,0,3,30,53,59,67,88,94,112,116,5,7,15,22,23,69,71,129})
             {
                 var task=GameEngine.Run(()=>{
                     var grid=GameEngine.AreaMap(area);
@@ -62,6 +62,66 @@ internal static partial class SelfTest
         void SnapAs(string name){Wait();Snap(d,Path.Combine(folder,name+".png"));}
         bool Same(int[,] a,int[,] b)=>a.Cast<int>().SequenceEqual(b.Cast<int>());
         var lower=(int[,])w.OpenTiles.Clone();var upper=(int[,])w.OpenUpper.Clone();var marks=w.DecorModel.ToJson();
+        if(Environment.GetCommandLineArgs().Contains("--smart-regions"))
+        {
+            void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(w.BuildMode);Wait();d=w.Shapes;Pump(d.SamplesReady);Wait();Click(d.PiecesTab);Wait();
+            d.BuildRegionPicker.SelectedItem="All regions";Wait();
+            int Kind(string name)=>d.Catalog.Single(k=>(string)k.Value.Tag==name).Key;
+            var grid=w.MapGrid;
+            void Piece(string name,int x,int y,int a,int b,bool erase=false)
+            {
+                d.BuildRegionPicker.SelectedItem="All regions";Click(d.Catalog[Kind(name)]);Wait();
+                grid.TestPress(new(x,y),erase);grid.TestDrag(new(a,b));grid.TestRelease(new(a,b));Pump(d.Pending);
+            }
+            int CountKind(string name)=>d.Output.Values.Count(m=>m.Piece?.Type==Kind(name));
+            void Clear(){Click(d.DiscardDraft);Pump(d.Pending);}
+            foreach(var (id,b) in d.Catalog.Where(k=>k.Key>=83).ToArray())
+            {
+                Piece((string)b.Tag,1,1,1,1);
+                Check(d.Output.Values.Any(m=>m.Piece?.Type==id),"Native smart piece previews: "+b.Tag);
+                Clear();
+            }
+            Piece("Smart Eastern Palace frontage",2,2,24,9);
+            Check(CountKind("Smart Eastern Palace frontage")==23*8,"Eastern Palace frontage stretches to 23 tiles");
+            Piece("Smart temple steps",12,10,12,17);
+            Check(CountKind("Smart temple steps")==3*8,"Temple steps extend vertically without repeating the caps");
+            Piece("Smart temple terrace",2,10,10,10);
+            Check(CountKind("Smart temple terrace")==9*2,"Terrace extends horizontally");
+            w.FitMap();Wait();Snap(w,Path.Combine(folder,"smart-eastern.png"));Clear();
+            Piece("Sky void",1,1,28,28);
+            Check(CountKind("Sky void")==28*28-1 || CountKind("Sky void")==28*28,"Void brush covers the map except protected start");
+            Piece("Cloud bank",3,3,10,10);
+            Check(CountKind("Cloud bank")==64,"Cloud bank replaces an area of void");
+            Piece("Smart mountain bridge",3,11,26,11);
+            Check(CountKind("Smart mountain bridge")==24*3,"Bridge spans the drawn void length");
+            Check(d._extraTypes.GetValueOrDefault(d.Output[new(9,12)].Tile-BookMap.OwnBase)==0 && d._extraTypes.GetValueOrDefault(d.Output[new(9,11)].Tile-BookMap.OwnBase)==1,"Bridge deck is walkable and rails are solid");
+            Piece("Smart mountain ladder",2,19,2,27);
+            Check(CountKind("Smart mountain ladder")==2*9,"Mountain ladder length follows drag");
+            Check(d._extraTypes.GetValueOrDefault(d.Output[new(2,21)].Tile-BookMap.OwnBase)==0x1d,"Ladder keeps stair collision");
+            w.FitMap();Wait();Snap(w,Path.Combine(folder,"smart-mountain.png"));Clear();
+            Piece("Smart Tower of Hera frontage",2,2,24,9);
+            Check(CountKind("Smart Tower of Hera frontage")==23*8,"Hera frontage keeps the central stairs while widening");
+            Piece("Smart cliff face (east-west)",1,18,18,23);
+            Check(CountKind("Smart cliff face (east-west)")==18*6,"Cliff face stretches on both axes");
+            Piece("Smart Turtle Rock stone portal",20,20,20,20);
+            w.FitMap();Wait();Snap(w,Path.Combine(folder,"smart-hera.png"));Clear();
+            Piece("Zora deep water",2,2,27,27);
+            Piece("Smart Zora waterfall",5,5,22,10);
+            Check(CountKind("Smart Zora waterfall")==18*6,"Zora waterfall resizes on both axes");
+            Piece("Zora river shallows",9,17,20,22);
+            Check(CountKind("Zora river shallows")==12*6,"Shallow water is painted independently");
+            var waterfall=d.Output[new(6,6)];var shallow=d.Output[new(10,18)];
+            Check(d._extraTypes.GetValueOrDefault(waterfall.Tile-BookMap.OwnBase)==8 && d._extraTypes.GetValueOrDefault(shallow.Tile-BookMap.OwnBase)==9,"Deep and shallow water keep distinct collision");
+            w.FitMap();Wait();Snap(w,Path.Combine(folder,"smart-zora.png"));
+            Click(d.ApplyButton);Pump(w.PaintCommit);Wait();Check(w.Save(),"Save native smart terrain");
+            var copy=new MainWindow(new GameDataChoice("Smart regions","",assets)){Width=1400,Height=860};
+            copy.Show();Pump(copy.Ready);Pump(copy.Open(copy.OpenNode));Wait();
+            Check(Same(copy.OpenTiles,w.OpenTiles)&&Same(copy.OpenUpper,w.OpenUpper)&&copy.DecorModel.ToJson()==w.DecorModel.ToJson(),"Smart region panels and ground restore after reopen");
+            int fallsKind=Kind("Smart Zora waterfall");w=copy;Open();Draw(fallsKind,1,0,5,5,8,8,1,true);
+            Check(d.Output[new(5,5)].Piece==null,"Erase a selected stretch section after reopen");Cancel();
+            return;
+        }
         if(Environment.GetCommandLineArgs().Contains("--wall-kit"))
         {
             void Click(Button b)=>b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
