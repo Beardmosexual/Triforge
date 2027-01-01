@@ -11,7 +11,7 @@ namespace Triforge.Launcher.Shell;
 /// --GAME): a ROM refused or read (--TF_ROM), new, rename, notes, duplicate, turn a mod off and on, remove it, backups (make, bring back), game files
 /// exported and imported, a profile shared and imported, delete; the news, the catalogue and the mods' protections
 /// (--TF_PATCH: a hack's patch, put on --TF_ROM's; SelfTestCatalog; --TF_TFMOD2: a newer version of --TF_TFMOD's mod, for the updates); the profiles' folder chosen on a cloud
-/// drive (SelfTestFolder). Each step logged OK or FAIL.
+/// drive (SelfTestFolder); the save editor (SelfTestSaves, alone with --TF_ONLY=saves). Each step logged OK or FAIL.
 /// </summary>
 internal static class SelfTest
 {
@@ -27,6 +27,11 @@ internal static class SelfTest
         }
         try
         {
+            if (LaunchArgs.Get("TF_ONLY") == "saves")   // (that part alone: it needs neither a ROM nor the game)
+            {
+                SelfTestSaves.Run(Check, LaunchArgs.Get("TF_SAVES"));
+                goto end;
+            }
             int page = System.Text.Encoding.UTF8.GetByteCount(Assets.Page()), phonePage = System.Text.Encoding.UTF8.GetByteCount(Assets.Page(phone: true));
             Check($"the page is not too big for Windows' web view: {page / 1000} KB, a phone's {phonePage / 1000}", page is > 100_000 and <= Assets.MostOfPage && phonePage <= Assets.MostOfPage);
             // the game's data: a file that is not a ROM refused; the ROM given (--TF_ROM) read, its data the game's own
@@ -272,12 +277,14 @@ internal static class SelfTest
             SelfTestSend.Run(Check, Path.Combine(ProfileStore.LauncherFolder, "sent"));
             SelfTestFolder.Run(Check);
             SelfTestLanguage.Run(Check);
+            SelfTestSaves.Run(Check, LaunchArgs.Get("TF_SAVES"));
         }
         catch (Exception ex)
         {
             log.AppendLine("FAIL exception: " + ex);
             fails++;
         }
+    end:
         log.AppendLine(fails == 0 ? "ALL OK" : $"{fails} FAILED");
         File.WriteAllText(logPath, log.ToString());
         return fails == 0 ? 0 : 1;

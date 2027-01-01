@@ -239,3 +239,7 @@ html .dlg-bg:has(.lookpick){background:#0000004d!important;backdrop-filter:none!
 @media (max-width:760px){.lookpick{grid-template-columns:1fr 1fr;gap:10px}.lookc{padding:10px 6px}}
 @media (max-width:420px){.mini:not(.classic) b{font-size:10px;line-height:1.8}}
 @media (max-height:480px){.dlg:has(.lookpick)>p{display:none}.mini b{font-size:9px!important}.lookc{padding:6px}.lookc .nm{margin-top:2px;font-size:15px}.mini{gap:3px}.mini b{margin:0}.mini i{padding:1px 6px}.mini i:nth-of-type(n+4){display:none}.lookmove{margin-top:8px}}
+.new .pf-bar{z-index:4}
+.new .sv-groups .col:nth-child(2) .panel{border-image-source:var(--f-help)!important}
+.new .sv-chip{background:#07080f;border-color:var(--line2);color:var(--mut)}.new .sv-chip.on{background:linear-gradient(90deg,var(--ch1),var(--ch2));border-color:var(--gold);color:#fff}
+.new .sv-bar{background:var(--panel);border-top:3px solid var(--metal)}.new .sv-num input{background:#07080f;border-color:var(--line2);color:#fff}.new .sv-dun+.sv-dun,.new .sv-found+.sv-found{border-color:var(--line)}

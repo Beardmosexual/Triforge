@@ -28,6 +28,7 @@ const Bridge = (() => {
         const M = window.TF_MOCK || {};
         const copy = v => v == null ? null : JSON.parse(JSON.stringify(v));
         if (M.answers && what in M.answers) return Promise.resolve(copy(M.answers[what]));   // (a test's own answers)
+        if (what === 'save.open') return Promise.resolve(copy(((M.saves || {})[args.profile] || {})[args.slot]));
         if (what === 'mods.list') return Promise.resolve(copy(M.mods) || []);
         if (what === 'catalog.list') return Promise.resolve(copy(M.catalog) || { known: false, offline: true, mods: [] });
         if (what === 'mod.details') return M.details && M.details[args.id] ? Promise.resolve(copy(M.details[args.id])) : Promise.reject(new Error('This mod is no longer there.'));
@@ -984,7 +985,7 @@ function enter(page, profile, also) {
 function wayBack() {
   const b = S.trail[S.trail.length - 1];
   if (b && (b.page !== 'profile' || profileById(b.profile))) return b;
-  return S.page === 'mod' ? { page: S.modFrom === 'browse' ? 'browse' : 'mods' } : S.page === 'profile' ? { page: 'profiles' } : null;
+  return S.page === 'mod' ? { page: S.modFrom === 'browse' ? 'browse' : 'mods' } : S.page === 'profile' ? { page: 'profiles' } : S.page === 'save' ? { page: 'profile', profile: S.profile } : null;
 }
 function goBack() {
   const b = !onPhone() && !firstRun() && wayBack();
@@ -1007,7 +1008,7 @@ function render() {
   const scroll = document.querySelector('.main')?.scrollTop || 0;
   // the control that has the keyboard keeps it when the page is drawn again
   const focused = document.querySelector('.dlg-bg:not(.onb-over)') ? null : focusKey(document.activeElement);
-  const menuKey = S.page === 'profile' ? 'profiles' : S.page === 'mod' ? (wayBack().page === 'profile' ? 'profiles' : wayBack().page) : S.page;
+  const menuKey = ['profile', 'save'].includes(S.page) ? 'profiles' : S.page === 'mod' ? (wayBack().page === 'profile' ? 'profiles' : wayBack().page) : S.page;
   const locked = firstRun() ? 'disabled' : '';
   const phone = onPhone();
   const item = ([k, l, ic]) => `<button data-go="${k}" class="${!locked && menuKey === k ? 'on' : ''}" ${!locked && menuKey === k ? 'aria-current="page"' : ''} ${locked}>${ic}<span>${l}</span></button>`;
@@ -1028,6 +1029,7 @@ function render() {
   if (S.page === 'browse') loadCatIcons();
   if (S.page === 'mod') loadRemotePictures();
   loadPics();
+  svLeft();   // (saves.js: changes of a game file not saved)
 }
 
 function page() {
@@ -1044,6 +1046,7 @@ function page() {
     case 'data': return dataPage();
     case 'tools': return toolsPage();
     case 'settings': return launcherSettings();
+    case 'save': return savePage();
   }
   return '';
 }
@@ -1287,7 +1290,7 @@ function fileCards(p) {
     const marks = [...Array(3)].map((_, i) => `<span class="${i < f.pendants ? 'p' : ''}"></span>`).join('')
       + (f.crystals || f.pendants === 3 ? [...Array(7)].map((_, i) => `<span class="${i < f.crystals ? 'c' : ''}"></span>`).join('') : '');
     const meta = [f.frames > 0 ? time(f.frames) : null, f.place].filter(Boolean).map(esc).join(' · ');
-    return `<div class="pf-file ${f === last ? 'last' : ''}">${f === last ? '<span class="tag">Last played</span>' : ''}<div class="no">File ${slot}</div>
+    return `<div class="pf-file ${f === last ? 'last' : ''}">${f === last ? '<span class="tag">Last played</span>' : ''}<button class="ib edit" data-act="saveEdit" data-s="${slot}" data-tip="Edit" aria-label="${T(`Edit file ${slot}`)}">${I.pen}</button><div class="no">File ${slot}</div>
       <div class="nm">${esc(fileName(f))}</div>${hearts(f.hearts, f.max)}<div class="marks">${marks}</div>${meta ? `<div class="meta">${meta}</div>` : ''}</div>`;
   }).join('');
 }
@@ -1308,7 +1311,7 @@ function overview(p) {
     ? `<div class="covers">${p.moments.map(m => `<button class="cov ${m.scene === p.cover ? 'on' : ''}" data-act="cover" data-s="${esc(m.scene)}" title="${esc(SCENES[m.scene] || m.scene)}"><img src="${m.still}" alt=""><span>${esc(SCENES[m.scene] || m.scene)}</span></button>`).join('')}</div>`
     : '<p class="muted" style="font-size:12px">Play this profile to get pictures of it.</p>';
   return `<div class="pgrid"><div class="col">
-      <div class="panel"><h3 class="sec" aria-level="2">Game files</h3><div class="pf-files">${fileCards(p)}</div></div>
+      <div class="panel"><h3 class="sec" aria-level="2">Game files<button class="link" data-act="emuImport" style="margin-left:auto">From an emulator…</button></h3><div class="pf-files">${fileCards(p)}</div></div>
       <div class="panel note"><h3 class="sec" aria-level="2">My notes <span class="saved" id="saved" style="margin-left:auto">✓ Saved</span></h3><textarea id="notes" aria-label="My notes" spellcheck="false" placeholder="Anything you want to remember: where you are, what's next, a seed to try...">${esc(p.notes)}</textarea></div>
     </div><div class="col">
       <div class="panel"><h3 class="sec" aria-level="2">${p.retro ? 'RetroAchievements' : 'Achievements'}<button class="link" data-act="ptab" data-t="achievements" style="margin-left:auto">See all</button></h3>
@@ -1415,6 +1418,7 @@ function profile(p) {
   const more = S.moreOpen ? `<div class="menu pf-menu right">
       <button data-act="duplicate">Duplicate</button><button data-act="share">Share…</button>
       <button data-act="saves.export">Export the game files…</button><button data-act="saves.import">Import game files…</button>
+      <button data-act="emuImport">Import from an emulator…</button><button data-act="emuExport">Export for an emulator…</button>
       <button data-act="folder">${folderWords()}</button><button data-act="steam">Play it from Steam…</button><hr><button class="red" data-act="delete">Delete this profile…</button></div>` : '';
   const body = tab === 'options' ? `<div class="popts">${optionsOf(p)}</div>` : tab === 'achievements' ? `<div class="popts">${achievementsOf(p)}</div>`
     : tab === 'mods' ? `<div class="popts">${modsTab(p)}</div>` : tab === 'patches' ? `<div class="popts">${patchesTab(p)}</div>` : overview(p);
@@ -2549,7 +2553,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]');
   const open = S.dataMenu || S.moreOpen;
   if (open && !(a && ['dataMenu', 'moreMenu', 'dataChoose'].includes(a.dataset.act))) { S.dataMenu = S.moreOpen = false; S.keepScroll = true; render(); }
-  if (a && !a.disabled && !a.hasAttribute('disabled')) { e.stopPropagation(); (onPhone() && PHONE_ACTS[a.dataset.act] || ACTS[a.dataset.act])?.(a); return; }
+  if (a && !a.disabled && !a.hasAttribute('disabled')) { e.stopPropagation(); (onPhone() && PHONE_ACTS[a.dataset.act] || ACTS[a.dataset.act] || SV_ACTS[a.dataset.act])?.(a); return; }
   const g = e.target.closest('[data-go]');
   if (g && !g.disabled) { (g.closest('.nav') ? go : enter)(g.dataset.go, g.dataset.p); return; }
   if (S.menuOpen) { S.menuOpen = false; render(); }
@@ -2708,6 +2712,7 @@ document.addEventListener('drop', async e => {
     }
     return;
   }
+  if (await emulatorDropped(dropped)) return;
   const files = dropped, mods = files.filter(isMod), others = files.filter(f => !isMod(f));
   const all = { added: [], asked: [], problems: [] };
   for (const f of mods) {
@@ -2732,12 +2737,12 @@ document.addEventListener('drop', async e => {
   if (others.length) takeFiles();
 });
 // A file's bytes to the program, piece by piece; what it answers to the last one.
-async function sendFile(what, f, said) {
+async function sendFile(what, f, said, more) {
   const token = Math.random().toString(36).slice(2), CH = 2 * 1024 * 1024;
   for (let at = 0; ; at += CH) {
     const part = new Uint8Array(await f.slice(at, at + CH).arrayBuffer()), last = at + CH >= f.size;
     if (said) toast(`Adding ${f.name}… ${Math.min(100, Math.round((at + part.length) / Math.max(1, f.size) * 100))}%`);
-    const r = await Bridge.call(what, { token, name: f.name, data: b64(part), last });
+    const r = await Bridge.call(what, { ...more, token, name: f.name, data: b64(part), last });
     if (last) return r;
   }
 }

@@ -906,6 +906,9 @@ internal sealed class Bridge
                 ProfileStore.TellOthers(p, changed: true);
                 return State.Of(_playing, true);
             }
+            case string s when s.StartsWith("save.") || s.StartsWith("emu."):
+                NotWhilePlaying();
+                return SavesBridge.Answer(what, a, ProfileOf(a), _window, () => State.Of(_playing, true));
         }
         throw new InvalidOperationException($"Unknown request: {what}");
     }
