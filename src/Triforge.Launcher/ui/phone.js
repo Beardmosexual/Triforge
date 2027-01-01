@@ -128,7 +128,7 @@ function phDrawn(dlg, close) {
 // ------------------------------------------------------------------ the frame and the pages
 function phFrame() {
   const locked = firstRun(), root = PH.way.length ? PH.way[0].page : S.page;
-  const on = { browse: 'mods', mod: 'mods', profile: 'home', profiles: 'home' }[root] || root;
+  const on = { browse: 'mods', mod: 'mods', profile: 'home', profiles: 'home', save: 'home' }[root] || root;
   const how = PH.how && !S.keepScroll ? PH.how : '';
   PH.how = '';
   return `<div class="body m-app"><main class="main ${how}" tabindex="-1">${locked ? welcome() : phThePage()}</main>
@@ -143,6 +143,7 @@ function phThePage() {
     case 'mod': return S.modTab === 'versions' ? phVersions() : phMod();
     case 'data': return phData();
     case 'settings': return phSettings();
+    case 'save': return savePage();
   }
   return phHome();
 }
@@ -207,7 +208,9 @@ const phOf = p => esc(p.name);
 function phFiles(p) {
   return phPage('Game files', `<div class="pf-files">${fileCards(p)}</div>
     ${phSec('On this phone')}${phLines(phLine({ act: 'saves.export', icon: PI.share, title: 'Export the game files…', sub: 'Keep them elsewhere, or play them on a computer', next: '' }),
-      phLine({ act: 'saves.import', icon: PI.take, title: 'Import game files…', sub: 'They take the place of these', next: '' }))}`, { sub: phOf(p) });
+      phLine({ act: 'saves.import', icon: PI.take, title: 'Import game files…', sub: 'They take the place of these', next: '' }))}
+    ${phSec('Emulators')}${phLines(phLine({ act: 'emuImport', icon: PI.take, title: 'Import from an emulator…', sub: 'Its .srm file, or most save states', next: '' }),
+      phLine({ act: 'emuExport', icon: PI.share, title: 'Export for an emulator…', sub: 'These game files as an .srm', next: '' }))}`, { sub: phOf(p) });
 }
 function phNotes(p) {
   return phPage('My notes', `<textarea id="notes" aria-label="My notes" spellcheck="false" placeholder="Anything you want to remember: where you are, what's next, a seed to try...">${esc(p.notes)}</textarea>`,
